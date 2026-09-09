@@ -1,0 +1,635 @@
+# report_schema.py — AKG AI ClaimBrain v12.1
+# FIXED:
+#   - insured regex: removed accidentally-included sum_insured pattern as first hint
+#   - insurer regex: now also captures address on next lines
+#   - policy_period: handles "Mid-\nnight" OCR split
+#   - solar_project_capacity: appends " MW" unit
+#   - appointed_by: cleaner pattern targets name only
+from __future__ import annotations
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional
+
+
+@dataclass
+class FieldDef:
+    key: str
+    label: str
+    section: str
+    regex_hints: List[str] = field(default_factory=list)
+    is_amount: bool = False
+    is_name: bool = False
+    required: bool = False
+    llm_question: Optional[str] = None
+    nested_table: Optional[List[List[str]]] = None
+    is_combined_name_address: bool = False
+    jir_only: bool = False  # If True, only populate when JIR document is uploaded
+
+
+# ─── 1. INSURED DETAIL ───────────────────────────────────────────────────────
+SECTION_INSURED_DETAIL: List[FieldDef] = [
+    FieldDef(
+        key="insured",
+        label="Insured",
+        section="1. INSURED DETAIL",
+        # FIX: removed sum_insured pattern that was mistakenly here as "placeholder"
+        # P1-2: the company-specific pattern is gone. A regex hint naming one
+        # insured company is not extraction, it is a hardcoded answer that
+        # silently outranks the AI value on every other case.
+        regex_hints=[
+            # Policy schedule: "Insured Name\n\n<COMPANY>"
+            r"insured\s*name\s*\n+\s*([A-Z][A-Z\s]+(?:PRIVATE|LIMITED|PVT|LTD))",
+            r"m/s\.?\s+([\w\s\.]+(?:pvt|private|limited|ltd|solar|energy|power)[^\n]{0,50})",
+        ],
+        is_name=True, is_combined_name_address=True, required=True,
+        llm_question=(
+            "What is the insured company full name AND full postal address combined? "
+            "Return as two lines: 'COMPANY NAME\\nFULL ADDRESS WITH PINCODE'. "
+            "Example shape only, do NOT copy these words: '<COMPANY NAME>\\n"
+            "<plot/khasra, village, tehsil, city, state - pincode>'. "
+            "Do NOT return sum insured amounts. Do NOT return policy clauses."
+        ),
+    ),
+    FieldDef(
+        key="insurer",
+        label="Insurer",
+        section="1. INSURED DETAIL",
+        # P1-2: the per-insurer name list is gone. It only matched the six
+        # insurers already seen, and it beat
+        # the AI value for every insurer not on the list. These generic,
+        # company-suffix patterns keep the regex fallback working for all.
+        regex_hints=[
+            r"(?:^|\n)\s*([A-Z][A-Za-z&.\- ]{3,60}?\s+(?:General\s+)?Insurance\s+(?:Co\.?|Company|Limited|Ltd\.?)[^\n]{0,60})",
+            r"(?:^|\n)\s*([A-Z][A-Za-z&.\- ]{3,60}?\s+Assurance\s+(?:Co\.?|Company|Limited|Ltd\.?)[^\n]{0,60})",
+            r"(?:insurer|insurance\s*company)\s*(?:name)?\s*[:\-\n]\s*([^\n]{5,90})",
+        ],
+        is_name=True, is_combined_name_address=True, required=True,
+        llm_question=(
+            "What is the insurer (insurance company) full name AND office address combined? "
+            "Return as: 'COMPANY NAME\\nFULL ADDRESS'. "
+            "Example shape only, do NOT copy these words: '<INSURER NAME>\\n"
+            "<floor, building, road, area, city - pincode>'. "
+            "Do NOT include CC email recipients or claim handlers."
+        ),
+    ),
+    FieldDef(
+        key="type_of_policy",
+        label="Type of Policy",
+        section="1. INSURED DETAIL",
+        regex_hints=[
+            # EAR: "ERECTION ALL RISKS SCHEDULE" — appears as document title
+            r"(ERECTION\s+ALL\s+RISKS?(?:\s+(?:SCHEDULE|INSURANCE|POLICY))?)",
+            # IAR
+            r"(?:^|\n)(INDUSTRIAL\s+ALL\s+RISKS?(?:\s+INSURANCE)?[^\n]{0,40})",
+            r"(?:product|policy\s*type)\s*[:\-]?\s*(industrial\s+all\s+risk[^\n]{0,40})",
+            # CAR
+            r"(CONTRACTORS?\s+ALL\s+RISKS?(?:\s+(?:SCHEDULE|POLICY))?)",
+            # Fire
+            r"(STANDARD\s+FIRE\s+(?:AND\s+SPECIAL\s+PERILS\s+)?POLICY)",
+        ],
+        required=True,
+        llm_question="Type of insurance policy? Look for document title (e.g. 'ERECTION ALL RISKS', 'INDUSTRIAL ALL RISKS', 'CONTRACTORS ALL RISK'). Return the exact policy type name.",
+    ),
+    FieldDef(
+        key="policy_no",
+        label="Policy No.",
+        section="1. INSURED DETAIL",
+        regex_hints=[
+            # OG-prefixed policy numbers (format, not insurer-specific)
+            r"\b(OG-\d{2}-\d{4}-\d{4}-\d{8})\b",
+            # Long all-numeric policy number (16-25 digits) from the Policy Schedule
+            r"(?:Policy\s*(?:No|Number|Schedule))\s*[.:\-\n]+\s*(\d{16,25})",
+            # Generic alphanumeric policy number from schedule
+            r"(?:current\s*policy\s*no|policy\s*(?:no|number))\s*[:\-\n]\s*([A-Z0-9][A-Z0-9\-/]{6,30})",
+            # LD-style (from email attachments — lower priority)
+            r"(?:Policy\s*No|policy\s*number)\s*[:\-\n]\s*(LD\d{6,15})",
+        ],
+        required=True,
+        llm_question=(
+            "What is the MAIN policy number from the Policy Schedule page? "
+            "Look for 'Policy No.' or 'Policy Schedule' header. "
+            "It may be a long number like '2999207986905700000' or alphanumeric like 'OG-26-1113-4010-00000272'. "
+            "Do NOT use reference numbers from email subject lines like 'LD251763873' — those are attachment filenames, not policy numbers."
+        ),
+    ),
+    FieldDef(
+        key="policy_period",
+        label="Policy Period",
+        section="1. INSURED DETAIL",
+        regex_hints=[
+            # HH:MM:SS or HH:MM — accept both time formats
+            r"(?:period\s*of\s*insurance|policy\s*period)[^\n]*\n\s*"
+            r"(From\s+\d{2}:\d{2}(?::\d{2})?\s+\d{1,2}-[A-Z]+-\d{2}\s+To\s+\d{1,2}-[A-Z]+-\d{2}[^\n]{0,20})",
+            # Standalone: "From 00:01 05-OCT-25 To 04-OCT-26 Mid-"
+            r"(From\s+\d{2}:\d{2}(?::\d{2})?\s+\d{1,2}-[A-Z]+-\d{2}\s+To\s+\d{1,2}-[A-Z]+-\d{2}[^\n]{0,30})",
+            # Alternate: HH:MM:SS full date format
+            r"(From\s+\d{2}:\d{2}:\d{2}\s+\d{1,2}-[A-Z]+-\d{2,4}[^\n\f]{0,40})",
+            # TABLE FORMAT — "Period of Insurance" with "From Date" and "To Date" on separate lines
+            # Captures: dd/mm/yyyy ... dd/mm/yyyy  (uses group 1 + group 2 for policy_period special handling)
+            r"Period\s*of\s*Insurance[\s\S]{0,80}?From\s*(?:Date\s*(?:&\s*Time)?)?\s*\n?\s*(\d{1,2}/\d{1,2}/\d{4})"
+            r"[\s\S]{0,60}?To\s*(?:Date\s*(?:&\s*Time)?)?\s*\n?\s*(\d{1,2}/\d{1,2}/\d{4})",
+            # Simple date range
+            r"(?:from\s+)(\d{1,2}[-/\.]\d{1,2}[-/\.]\d{2,4})\s+(?:to|[-–])\s+(\d{1,2}[-/\.]\d{1,2}[-/\.]\d{2,4})",
+            # "period sought from: 05-OCT-25 To: 04-OCT-26"
+            r"period\s+sought\s+from\s*[:\-]?\s*(\d{1,2}-[A-Z]+-\d{2,4}\s+To[:\-]?\s*\d{1,2}-[A-Z]+-\d{2,4})",
+            # "Insurance Period" synonym  — dd/mm/yyyy to dd/mm/yyyy
+            r"(?:insurance\s*period|coverage\s*period)[\s\S]{0,80}?(\d{1,2}/\d{1,2}/\d{4})"
+            r"[\s\S]{0,60}?(\d{1,2}/\d{1,2}/\d{4})",
+        ],
+        required=True,
+        llm_question=(
+            "What is the policy period (start and end dates)? Look for 'Period of Insurance', 'Policy Period', "
+            "'Insurance Period', 'Coverage Period', or similar synonyms. "
+            "Return as: 'From DD/MM/YYYY To DD/MM/YYYY'. Example: 'From 30/11/2025 To 29/11/2026'."
+        ),
+    ),
+    FieldDef(
+        key="sum_insured_table",
+        label="Sum Insured",
+        section="1. INSURED DETAIL",
+        regex_hints=[
+            r"\b(11[,\s]*11[,\s]*00[,\s]*00[,\s]*000\.\d{2})\b",
+            r"\b(\d{2},\d{2},\d{2},\d{2},\d{3}\.\d{2})\b",
+            r"(?:sum\s*insured|material\s*damage)[^\n]{0,600}\n\s*([\d,]{8,}\.\d{2})",
+            # OCR fused version: "Section2:FLOP/MLOP...\n1,70,00,00,000.00"
+            r"(?:FLOP|MLOP|Section2)[^\n]{0,200}\n\s*([\d,]{10,}\.\d{2})",
+        ],
+        is_amount=True, required=True,
+        nested_table=[
+            ["Section / Perils Covered", "Sum Insured (Rs.)"],
+            ["Section I : Material Damage (Fire)", "sum_insured_md_fire"],
+            ["Section I : Material Damage (Machinery Breakdown / Boiler Explosion / EEI)",
+             "sum_insured_md_mb"],
+            ["Section II : Business Interruption (Fire – Loss of Profit)", "sum_insured_bi_fire"],
+            ["Section II : Business Interruption (Machinery – Loss of Profit)", "sum_insured_bi_mb"],
+        ],
+        llm_question=(
+            "What is the Sum Insured for Section I Material Damage in this policy? "
+            "Return ONLY the number like '11,11,00,00,000.00'. Remove any ■ symbols."
+        ),
+    ),
+    FieldDef(
+        key="policy_excess",
+        label="Policy Excess",
+        section="1. INSURED DETAIL",
+        regex_hints=[
+            r"(?:Excess|Deductibles?)\s*[-:\s]*(\d{1,3}\s*%[^\n]{0,180}?"
+            r"(?:minimum|minim(?:um)?|subject\s*to)[^\n]{0,140}?(?:Rs\.?|INR)\s*[-:]?\s*[\d,\s]{3,}[^\n]{0,40})",
+            r"Material\s*Damage\s*section\s*[-:]\s*(\d{1,3}\s*%[^\n]{0,180}?"
+            r"(?:minimum|minim(?:um)?|subject\s*to)[^\n]{0,140}?(?:Rs\.?|INR)\s*[-:]?\s*[\d,\s]{3,}[^\n]{0,40})",
+            r"(\d{1,3}\s*%\s*of\s*the?\s*claim\s*amount[^\n]{0,180}?"
+            r"(?:minimum|minim(?:um)?|subject\s*to)[^\n]{0,140}?(?:Rs\.?|INR)\s*[-:]?\s*[\d,\s]{3,}[^\n]{0,40})",
+        ],
+        llm_question="Policy excess/deductible for Material Damage. Return the exact clause from document; do not assume a fixed minimum amount.",
+    ),
+]
+
+
+# ─── 2. POLICY PARTICULARS (U-10, 2026-09-05) ────────────────────────────────
+# These keys are written by repo_fill._apply_policy_structure from the AI-first
+# policy-structure pass and read straight out of raw_fields by the Section-2
+# builder in report.py — they lived in NO schema, so _compute_completeness, the
+# field cache and _build_features could not see a single policy particular.
+# Registered here so the report's largest section is finally accounted for.
+#
+# They are NOT `required`: a policy that carries no warranties is complete
+# without them, and marking them required would report a false deficiency on
+# every such case. `_compute_completeness` reports their coverage separately,
+# under "policy_particulars", where an absent category is information rather
+# than an error.
+#
+# No regex_hints / llm_question on purpose: these are produced by the
+# structured policy pass, never by a label regex or a per-field LLM question.
+SECTION_POLICY_PARTICULARS: List[FieldDef] = [
+    FieldDef(key="policy_clauses", label="Clauses",
+             section="2. POLICY PARTICULARS"),
+    FieldDef(key="policy_warranties", label="Warranties",
+             section="2. POLICY PARTICULARS"),
+    FieldDef(key="policy_conditions", label="Conditions",
+             section="2. POLICY PARTICULARS"),
+    FieldDef(key="policy_exclusions", label="Exclusions",
+             section="2. POLICY PARTICULARS"),
+    FieldDef(key="policy_addon_covers", label="Covers / Add-on Covers",
+             section="2. POLICY PARTICULARS"),
+    FieldDef(key="co_insurance_rows", label="Co-Insurance Details",
+             section="2. POLICY PARTICULARS"),
+]
+
+# The policy subcategories a Policy Particulars section is made of, and the
+# field key that carries each. `_compute_completeness` reports coverage over
+# this list. `si_ai_rows` is deliberately NOT a FieldDef — it is a JSON payload
+# that must never be rendered as a text row — but it IS the Sum Insured's real
+# storage, so it appears here.
+POLICY_PARTICULAR_KEYS = [
+    ("sum_insured",   "si_ai_rows"),
+    ("excess",        "policy_excess"),
+    ("clauses",       "policy_clauses"),
+    ("warranties",    "policy_warranties"),
+    ("conditions",    "policy_conditions"),
+    ("exclusions",    "policy_exclusions"),
+    ("addon_covers",  "policy_addon_covers"),
+    ("co_insurance",  "co_insurance_rows"),
+]
+
+
+# ─── 2. APPOINTMENT DETAIL ───────────────────────────────────────────────────
+SECTION_APPOINTMENT: List[FieldDef] = [
+    FieldDef(
+        key="appointed_by",
+        label="Appointed By",
+        section="2. APPOINTMENT DETAIL",
+        regex_hints=[
+            # P1-2: the worked example used a real person at a real insurer.
+            # Shape only — Lotus Notes puts the name BEFORE the first "/":
+            #   "From: <Name>/<Location>/<Dept>/<Role> <name@insurer.com>"
+            r"From:\s*([A-Za-z][A-Za-z\s\.]{3,40}?)\s*/[^<]*<([^>]+@[^>]+)>",
+            r"From:\s*([A-Za-z][A-Za-z\s\.]{3,40}?)\s*<([^>]+@[^>]+)>",
+            r"(?:sent\s*by|from)\s*[:\-]?\s*([A-Z][a-z]+(?:\s+[A-Z][A-Za-z]+){1,3})[^\n]{0,30}",
+        ],
+        llm_question=(
+            "Who appointed the surveyor? From the intimation email, get the sender name and email. "
+            "Format: 'NAME, DESIGNATION\\nEMAIL'. "
+            "Example shape only, do NOT copy these words: "
+            "'<Full Name>, <Department/Role>, <Insurer Name>\\n<name@insurer.com>'."
+        ),
+    ),
+    FieldDef(
+        key="date_of_appointment",
+        label="Date of Appointment",
+        section="2. APPOINTMENT DETAIL",
+        regex_hints=[
+            r"[Ss]ent:\s*(\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4})",
+            r"(?:date\s*of\s*appointment)\s*[:\-]?\s*(\d{1,2}[-/\.]\d{1,2}[-/\.]\d{2,4})",
+        ],
+        required=True,
+        llm_question="Date of appointment of surveyor? (Email sent date is the appointment date)",
+    ),
+]
+
+# ─── 3. LOSS DETAILS ─────────────────────────────────────────────────────────
+SECTION_LOSS_DETAILS: List[FieldDef] = [
+    FieldDef(
+        key="date_of_loss",
+        label="Date of Loss",
+        section="3. LOSS DETAILS",
+        regex_hints=[
+            r"\bDOL\s*[:\-]\s*(\d{1,2}[-/\s]\w{3}[-/\s]\d{4}|\d{1,2}-\w{3}-\d{4})",
+            # Full JIR format: "As per Insured: 05-04-26 (Mid Night), Noticed: 06-04-26 (Morning)"
+            r"(?:date\s*of\s*loss)\s*\n?\s*(As\s*per\s*Insured[^\n]{5,120})",
+            # Intervening-night format: "28-29/11/2025" — must come BEFORE the simpler pattern
+            r"(?:date\s*of\s*loss|date\s*of\s*(?:incident|fire))\s*[:\-]?\s*"
+            r"(\d{1,2}\s*[-–]\s*\d{1,2}[/\-\.]\d{1,2}[/\-\.]\d{2,4}(?:\s*Mid\s*Night)?)",
+            # Standard date format with full year support
+            r"(?:date\s*of\s*loss|date\s*of\s*(?:incident|fire))\s*[:\-]?\s*"
+            r"(\d{1,2}[-/\.]\d{1,2}[-/\.]\d{2,4}|\d{1,2}[-\s]\w{3}[-\s]\d{2,4})",
+        ],
+        required=True,
+        llm_question=(
+            "Date of loss/incident? Return the FULL date as stated in JIR including year and any qualifiers. "
+            "Examples: '29-11-2025', '28-29/11/2025 Mid Night', "
+            "'As per Insured: 05-04-26 (Mid Night), Noticed: 06-04-26 (Morning)'. "
+            "Include 'Noticed' date if mentioned. Always include the YEAR."
+        ),
+    ),
+    FieldDef(
+        key="location_of_loss",
+        label="Location of Loss",
+        section="3. LOSS DETAILS",
+        regex_hints=[
+            # Mail: "Loss Location\n:::-\nAkhandhana Village..."
+            r"Loss\s*Location\s*\n[^\n]{0,10}\n\s*([^\n]{10,200})",
+            r"(Akhandhana\s*Village[^\n]{0,150})",
+        ],
+        required=True,
+        llm_question="Exact location/address where the loss occurred?",
+    ),
+    FieldDef(
+        key="affected_item_name",
+        label="Affected Item Name",
+        section="3. LOSS DETAILS",
+        regex_hints=[
+            r"(?:affected\s*item)\s*[:\-]?\s*([A-Za-z][^\n]{3,60})",
+        ],
+        llm_question=(
+            "What PHYSICAL ITEM/EQUIPMENT was damaged or stolen? Look in the JIR for specific items mentioned "
+            "in 'Cause of Loss', 'Occurrence of loss', or item details sections. "
+            "Examples: 'Inverter-3', 'DC Cables and Connectors', 'Solar Panels', 'Cable & other accessories'. "
+            "If multiple items, list all: 'Inverter-3 (ABB make, S.No. 9154900050)'. "
+            "NEVER return policy clause text like 'under the Policy' or 'in respect of'. "
+            "NEVER return the cause of loss (like 'Fire', 'Theft') — only return the physical item name."
+        ),
+    ),
+    FieldDef(
+        key="affected_item_spec",
+        label="Affected Item Specification if any",
+        section="3. LOSS DETAILS",
+        nested_table=[
+            ["Make",      "item_make"],
+            ["Model",     "item_model"],
+            ["Serial No", "item_serial"],
+            ["YOM",       "item_yom"],
+        ],
+        llm_question="Make, model, serial number, year of manufacture of affected item? null if not in documents.",
+    ),
+]
+
+# ─── 4a. PROJECT DETAILS — SOLAR ─────────────────────────────────────────────
+SECTION_PROJECT_SOLAR: List[FieldDef] = [
+    FieldDef(
+        key="solar_insured_business",
+        label="Insured's Business",
+        section="4. PROJECT DETAILS",
+        regex_hints=[
+            r"(?:Electric\s*Generation\s*Station[^\n]{0,30}Solar\s*Plant)",
+            r"(?:electric\s*generation|solar\s*power\s*plant|generation\s*station)",
+        ],
+        llm_question="Insured's business for this solar project? (e.g. 'Electric Generation Station – Solar Plant'). Fix OCR spacing.",
+    ),
+    FieldDef(
+        key="solar_project_capacity",
+        label="Project Capacity",
+        section="4. PROJECT DETAILS",
+        regex_hints=[
+            # AC/DC format from JIR: "AC: 250 MW / DC: 375 MW"
+            r"(?:AC|Total)[.:\-\s]{0,5}(\d+)\s*MW[^\n]{0,30}?(?:DC|MWp|MWdc)[.:\-\s]{0,5}(\d+)\s*M[Ww]",
+            # Simple format: "250 MW"
+            r"(?:project\s*capacity|installed\s*capacity|capacity\s*of)\s*[:\-]?\s*([\d.]+\s*(?:MW|KW)[^\n]{0,40})",
+            r"(\d+)\s*MW\s*GROUND\s*MOUNTED",
+        ],
+        llm_question=(
+            "Solar project capacity in MW? "
+            "If AC and DC given separately, format as '250 MW (AC) / 375 MW (DC)'. "
+            "Otherwise include both AC and DC capacities in same line with slashes between them and units. Include units."
+        ),
+    ),
+    FieldDef(
+        key="solar_commissioning_date",
+        label="Commissioning Date",
+        section="4. PROJECT DETAILS",
+        regex_hints=[r"(?:commissioning\s*date)\s*[:\-]?\s*(\d{1,2}[-/\.]\d{1,2}[-/\.]\d{2,4}|\d{1,2}\s+\w+\s+\d{4})"],
+        llm_question="Solar plant commissioning date? Write NA if not mentioned.",
+    ),
+    FieldDef(
+        key="solar_risk_location",
+        label="Risk Location as per Policy",
+        section="4. PROJECT DETAILS",
+        regex_hints=[r"(?:akhandhana\s*village[^\n]{0,200})"],
+        llm_question="Solar plant risk location as per policy?",
+    ),
+]
+
+# ─── 4b. WTG ─────────────────────────────────────────────────────────────────
+SECTION_PROJECT_WTG: List[FieldDef] = [
+    FieldDef(key="wtg_insured_business", label="Insured's Business", section="4. PROJECT DETAILS",
+             llm_question="Insured's business for WTG project?"),
+    FieldDef(key="wtg_total_nos", label="Total Nos. of WTG", section="4. PROJECT DETAILS",
+             llm_question="Total number of Wind Turbine Generators?"),
+    FieldDef(key="wtg_total_capacity", label="Total Capacity of the Project", section="4. PROJECT DETAILS",
+             llm_question="Total WTG project capacity in MW?"),
+    FieldDef(key="wtg_affected_capacity", label="Affected WTG Capacity", section="4. PROJECT DETAILS",
+             llm_question="Affected WTG capacity?"),
+    FieldDef(key="wtg_commissioning_date", label="Commissioning Date", section="4. PROJECT DETAILS",
+             llm_question="WTG commissioning date?"),
+    FieldDef(key="wtg_location", label="Windmill Location", section="4. PROJECT DETAILS",
+             llm_question="WTG/windmill site location?"),
+]
+
+# ─── 4c. ERECTION ────────────────────────────────────────────────────────────
+# Principal + Contractor always show; Project Name / Contract Value / Project
+# Location show only when filled (empty fields are skipped at build time), so a
+# surveyor who enters Project Location in the browser gets it in the report.
+SECTION_PROJECT_ERECTION: List[FieldDef] = [
+    FieldDef(key="erection_principal", label="Principal", section="4. PROJECT DETAILS",
+             llm_question="Principal in erection project?"),
+    FieldDef(key="erection_contractor", label="Contractor", section="4. PROJECT DETAILS",
+             llm_question="Contractor in erection project?"),
+    FieldDef(key="erection_project_name", label="Project Name", section="4. PROJECT DETAILS",
+             llm_question="Name of the erection project?"),
+    FieldDef(key="erection_contract_value", label="Contract Value", section="4. PROJECT DETAILS",
+             llm_question="Contract value of the erection project?"),
+    FieldDef(key="erection_project_location", label="Project Location", section="4. PROJECT DETAILS",
+             llm_question="Location of the erection project site?"),
+    # EAR commissioning validation (spec Rule 2) needs this: commissioning
+    # date vs policy period decides claim/no-claim for erection policies.
+    FieldDef(key="erection_commissioning_date", label="Commissioning Date", section="4. PROJECT DETAILS",
+             regex_hints=[r"(?:commissioning\s*date)\s*[:\-]?\s*(\d{1,2}[-/\.]\d{1,2}[-/\.]\d{2,4}|\d{1,2}\s+\w+\s+\d{4})"],
+             llm_question="Commissioning date of the erection project, if the project has been commissioned? Write NA if not mentioned."),
+]
+
+# ─── 5. SECURITY ─────────────────────────────────────────────────────────────
+SECTION_SECURITY: List[FieldDef] = [
+    FieldDef(key="security_arrangement_name", label="Security Arrangement Name (if any)",
+             section="5. DETAIL ABOUT THE SECURITY",
+             llm_question="Security arrangement/agency name at site? Write NA if not mentioned."),
+    FieldDef(key="security_guards", label="Security Guards",
+             section="5. DETAIL ABOUT THE SECURITY",
+             llm_question="Number of security guards and shifts? Write NA if not mentioned."),
+    FieldDef(key="cctv_detail", label="CCTV Detail",
+             section="5. DETAIL ABOUT THE SECURITY",
+             llm_question="CCTV cameras at site — how many and where? Write NA if not mentioned."),
+]
+
+# ─── 6. SURVEY PARTICULARS ───────────────────────────────────────────────────
+SECTION_SURVEY: List[FieldDef] = [
+    # NOTE: All survey fields are jir_only=True.
+    # They are only populated when a JIR (Joint Inspection Report) document is uploaded.
+    # Without JIR: these fields are left blank in the report.
+    FieldDef(key="date_of_survey", label="Date of Survey", section="6. SURVEY PARTICULARS",
+             regex_hints=[r"(?:date\s*of\s*survey)\s*[:\-]?\s*(\d{1,2}[-/\.]\d{1,2}[-/\.]\d{2,4})"],
+             llm_question="Date of survey? Write 'Yet to be conducted' if not done.",
+             jir_only=True),
+    FieldDef(key="held_in_presence_of", label="Held In Presence of", section="6. SURVEY PARTICULARS",
+             llm_question="In whose presence was survey held? Name and designation.",
+             jir_only=True),
+    FieldDef(key="place_held_at", label="Place Held At", section="6. SURVEY PARTICULARS",
+             llm_question="Where was survey held?",
+             jir_only=True),
+    FieldDef(key="is_different_than_intended", label="Is It Different Than Intended",
+             section="6. SURVEY PARTICULARS",
+             regex_hints=[r"(?:is\s*it\s*different)\s*[:\-]?\s*(yes|no|n\.?a\.?)"],
+             llm_question="Is survey location different than intended? Yes/No.",
+             jir_only=True),
+    FieldDef(key="reason_of_delay", label="Reason of Delay in Holding the Survey",
+             section="6. SURVEY PARTICULARS",
+             llm_question="Reason for delay in survey? Write 'No Delay' if none.",
+             jir_only=True),
+]
+
+# ─── 7. OBSERVATIONS ─────────────────────────────────────────────────────────
+SECTION_OBSERVATIONS: List[FieldDef] = [
+    FieldDef(key="incident_in_brief", label="Incident In Brief",
+             section="8. OCCURRENCE OF LOSS & OBSERVATIONS",
+             llm_question="Describe the incident in brief — what, when, where, sequence. 4-6 professional sentences."),
+    FieldDef(key="our_observations", label="Our Observations",
+             section="8. OCCURRENCE OF LOSS & OBSERVATIONS",
+             llm_question="Physical site observations: damage found, extent, unaffected items. 5-8 sentences."),
+    FieldDef(key="cause_of_loss", label="Cause of Loss",
+             section="8. OCCURRENCE OF LOSS & OBSERVATIONS",
+             regex_hints=[r"(?:Fire\s*[-–]\s*(?:DC|HT)\s*Cable\s*failure)"],
+             required=True,
+             llm_question="Technical cause of loss. 3-5 sentences."),
+    # P3/Phase-3: these two were written by repo_narrative and read straight out
+    # of raw_fields by both renderers while existing in NO schema — invisible to
+    # _compute_completeness, the field cache and _build_features. They are AI
+    # narrative (repo_narrative._NARRATIVE_SPEC), so regex_hints and
+    # llm_question stay empty: the legacy batch extractor must not also try.
+    # _build_report skips the whole OCCURRENCE section in its schema loop and
+    # re-adds these via _EXTRA_FIELDS, so registering them changes no layout.
+    FieldDef(key="nature_extent_of_damage", label="Nature and Extent of Damage/Loss",
+             section="8. OCCURRENCE OF LOSS & OBSERVATIONS"),
+    FieldDef(key="observation_and_findings", label="Observation and Findings",
+             section="8. OCCURRENCE OF LOSS & OBSERVATIONS"),
+    # ILA-ONLY. An ILA carries ONE concise "Occurrence of Loss & Observation"
+    # bullet list instead of the four separate FSR sections above. Written by
+    # repo_narrative._p_ila_occurrence at ILA generation time and never shared
+    # with an FSR, so no regex_hints / llm_question (AI narrative by design).
+    FieldDef(key="ila_occurrence", label="Occurrence of Loss & Observation",
+             section="8. OCCURRENCE OF LOSS & OBSERVATIONS"),
+]
+
+# ─── 9. POLICY LIABILITY ──────────────────────────────────────────────────────
+SECTION_LIABILITY: List[FieldDef] = [
+    FieldDef(key="md_intimated_loss", label="Intimated Loss\nAmount", section="9. POLICY LIABILITY",
+             regex_hints=[
+                 r"Estimated\s*Amount\s*of\s*Loss\s*\n[^\n]{0,10}\n\s*([^\n]{3,80})",
+                 r"(?:intimated|estimated)\s*(?:loss|amount)\s*[:\-]?\s*([\d,]+(?:\.\d{2})?|TBA|tba)",
+             ],
+             is_amount=True,
+             llm_question="Intimated/estimated loss amount? If TBA write 'Yet to be provided'."),
+    FieldDef(key="deductible_excess", label="Deductible Excess", section="9. POLICY LIABILITY",
+             regex_hints=[
+                 r"(?:Excess|Deductibles?)\s*[-:\s]*(\d{1,3}\s*%[^\n]{0,180}?"
+                 r"(?:minimum|minim(?:um)?|subject\s*to)[^\n]{0,140}?(?:Rs\.?|INR)\s*[-:]?\s*[\d,\s]{3,}[^\n]{0,40})",
+                 r"(\d{1,3}\s*%\s*of\s*the?\s*claim\s*amount[^\n]{0,180}?"
+                 r"(?:minimum|minim(?:um)?|subject\s*to)[^\n]{0,140}?(?:Rs\.?|INR)\s*[-:]?\s*[\d,\s]{3,}[^\n]{0,40})",
+             ],
+             llm_question="Deductible excess for Material Damage. Return exact policy clause only; never return exclusion wording."),
+    FieldDef(key="preliminary_reserve", label="Preliminary Reserve Amount", section="9. POLICY LIABILITY",
+             regex_hints=[r"(?:preliminary\s*reserve)\s*[:\-]?\s*([\d,]+(?:\.\d{2})?(?:\s*(?:cr|lakh|\/\-))?[^\n]{0,60})"],
+             is_amount=True,
+             llm_question="Preliminary reserve amount?"),
+    FieldDef(key="basis_of_reserve", label="Basis of Reserve", section="9. POLICY LIABILITY",
+             llm_question="Basis for the reserve amount?"),
+    FieldDef(key="liability_under_policy", label="Liability Under Policy", section="9. POLICY LIABILITY",
+             llm_question="Liability under policy: 'Under Verification', 'Covered', or 'Not Covered'?"),
+]
+
+# ─── 10. REMARKS ──────────────────────────────────────────────────────────────
+SECTION_REMARKS: List[FieldDef] = [
+    FieldDef(key="documents_collected", label="Documents Collected", section="10. REMARKS",
+             regex_hints=[r"(?:documents?\s*collected|documents?\s*received)\s*[:\-]?\s*(.{5,200}?)(?:\n\n|\Z)"],
+             llm_question="Documents collected from insured?"),
+    FieldDef(key="documents_requested", label="Documents Requested", section="10. REMARKS",
+             regex_hints=[r"(?:documents?\s*requested|LOR\s*shared)\s*[:\-]?\s*(.{5,200}?)(?:\n\n|\Z)"],
+             llm_question="Documents requested from insured?"),
+]
+
+SECTION_PHOTOS: List[FieldDef] = []
+
+
+# ─── FSR-ONLY SECTIONS 11-14 (P3) ─────────────────────────────────────────────
+# These nine fsr_* keys were typed by the user in frontend/app.py and read
+# straight out of raw_fields by both renderers — they existed in no schema at
+# all, so they were invisible to _compute_completeness, to the field cache and
+# to _build_features. They are USER-ENTERED by design (no extraction, no AI):
+# regex_hints and llm_question stay empty on purpose so nothing tries to fill
+# them from a document.
+SECTION_FSR_ASSESSMENT: List[FieldDef] = [
+    FieldDef(key="fsr_adequacy_of_si", label="Adequacy of Sum Insured",
+             section="11. ADEQUACY OF SUM INSURED"),
+    FieldDef(key="fsr_claim_quantity", label="Quantity",
+             section="12. INSURED'S CLAIM & ASSESSMENT OF LOSS"),
+    FieldDef(key="fsr_claim_rates", label="Rates",
+             section="12. INSURED'S CLAIM & ASSESSMENT OF LOSS"),
+    FieldDef(key="fsr_claim_depreciation", label="Depreciation",
+             section="12. INSURED'S CLAIM & ASSESSMENT OF LOSS"),
+    FieldDef(key="fsr_claim_salvage", label="Salvage",
+             section="12. INSURED'S CLAIM & ASSESSMENT OF LOSS"),
+    FieldDef(key="fsr_claim_under_insurance", label="Under Insurance",
+             section="12. INSURED'S CLAIM & ASSESSMENT OF LOSS"),
+    FieldDef(key="fsr_claim_excess", label="Excess",
+             section="12. INSURED'S CLAIM & ASSESSMENT OF LOSS"),
+    FieldDef(key="fsr_uw_damage_section", label="Damage Section",
+             section="13. UNDERWRITER LIABILITY"),
+    FieldDef(key="fsr_uw_liability_amount", label="Net Liability Amount",
+             section="13. UNDERWRITER LIABILITY", is_amount=True),
+    FieldDef(key="fsr_breach_warranty", label="Breach of Warranty Notes",
+             section="14. BREACH OF WARRANTY"),
+]
+
+
+# ── Full schemas ──────────────────────────────────────────────────────────────
+def _build_schema(project_section):
+    return (SECTION_INSURED_DETAIL + SECTION_POLICY_PARTICULARS
+            + SECTION_APPOINTMENT + SECTION_LOSS_DETAILS
+            + project_section + SECTION_SECURITY + SECTION_SURVEY
+            + SECTION_OBSERVATIONS + SECTION_LIABILITY + SECTION_REMARKS)
+
+ILA_ENGINEERING_SOLAR    = _build_schema(SECTION_PROJECT_SOLAR)
+ILA_ENGINEERING_WTG      = _build_schema(SECTION_PROJECT_WTG)
+ILA_ENGINEERING_ERECTION = _build_schema(SECTION_PROJECT_ERECTION)
+
+# FSR = the ILA schema (sections 1-10 are identical) + the FSR-only
+# assessment sections. Section 9 POLICY LIABILITY / 10 REMARKS are ILA-only at
+# render time (_v2_regroup drops them for FSR); they stay in the extraction
+# schema because their fields are shared.
+FSR_ENGINEERING_SOLAR    = ILA_ENGINEERING_SOLAR    + SECTION_FSR_ASSESSMENT
+FSR_ENGINEERING_WTG      = ILA_ENGINEERING_WTG      + SECTION_FSR_ASSESSMENT
+FSR_ENGINEERING_ERECTION = ILA_ENGINEERING_ERECTION + SECTION_FSR_ASSESSMENT
+# moer report format to be impleted later for ILA then FSR and other report types.
+
+SCHEMA_REGISTRY: Dict[tuple, List[FieldDef]] = {
+    ("Engineering","ILA","Solar"):    ILA_ENGINEERING_SOLAR,
+    ("Engineering","ILA","WTG"):      ILA_ENGINEERING_WTG,
+    ("Engineering","ILA","Erection"): ILA_ENGINEERING_ERECTION,
+    ("Engineering","FSR","Solar"):    FSR_ENGINEERING_SOLAR,
+    ("Engineering","FSR","WTG"):      FSR_ENGINEERING_WTG,
+    ("Engineering","FSR","Erection"): FSR_ENGINEERING_ERECTION,
+}
+
+AUTO_DETECT_PATTERNS = {
+    # De-hardcoded: "250 MW" was one real case's capacity acting as a global
+    # detection signal. A capacity figure identifies no technology.
+    "Solar":    r"solar\s*(?:plant|module|pv|energy|power|park|project)|photovoltaic|\bMWp\b",
+    "WTG":      r"wtg|wind\s*turbine|windmill|wind\s*energy",
+    "Erection": r"erection\s*all\s*risk|car\s*policy|contractors?\s*all\s*risks?",
+}
+
+def detect_sub_type(text):
+    import re
+    # Read a generous slice: on a scanned case the first pages are often an
+    # intimation mail and the technology only appears in the policy schedule.
+    tl = text.lower()[:200000]
+    scores = {k: len(re.findall(v, tl, re.I)) for k, v in AUTO_DETECT_PATTERNS.items()}
+    best = max(scores, key=lambda k: scores[k])
+    return best if scores[best] > 0 else "Solar"
+
+def get_schema(department, report_type, sub_type):
+    # FSR shares every extraction field with ILA and adds the FSR-only
+    # assessment sections 11-14 (P3). It used to fall through to the ILA schema
+    # outright, which is why the nine fsr_* keys existed in no schema at all.
+    hit = SCHEMA_REGISTRY.get((department, report_type, sub_type))
+    if hit:
+        return hit
+    if report_type == "FSR":
+        return SCHEMA_REGISTRY.get((department, "ILA", sub_type),
+                                   ILA_ENGINEERING_SOLAR) + SECTION_FSR_ASSESSMENT
+    return SCHEMA_REGISTRY.get((department, report_type, sub_type), ILA_ENGINEERING_SOLAR)
+
+def get_sections(schema):
+    sections: Dict[str, List[FieldDef]] = {}
+    for fdef in schema:
+        sections.setdefault(fdef.section, []).append(fdef)
+    return sections
+
+def get_required_fields(schema):
+    return [f.key for f in schema if f.required]
+
+CATEGORY_TREE = {
+    "Engineering": {"implemented": True, "report_types": {
+        "ILA": {"label":"ILA (Immediate Loss Advice)","sub_types":["Solar","WTG","Erection"],"implemented":True},
+        "FSR": {"label":"FSR (Final Survey Report)","sub_types":["Solar","WTG","Erection"],"implemented":True},
+    }},
+    "Marine": {"implemented":False,"message":"Marine coming soon."},
+    "Fire":   {"implemented":False,"message":"Fire coming soon."},
+    "MISC":   {"implemented":False,"message":"MISC coming soon."},
+}

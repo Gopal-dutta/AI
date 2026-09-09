@@ -1,0 +1,48 @@
+# Folders
+storage/
+Engineering_FSR_Report/
+venv/
+code/
+Reference books/
+Cases/
+
+# Python build artifacts (P0-8: 54 .pyc files were tracked and showed as
+# modified on every run)
+__pycache__/
+*.pyc
+*.pyo
+
+# Claude / Gemini
+.claude/
+.gemini/
+
+# Environment
+.env
+API KEYS.txt
+
+# Documents
+*.docx
+*.pdf
+*.txt
+*.zip
+*.bat
+
+
+# Markdown (only if you really want to ignore ALL markdown files)
+*.md
+
+# P0-8 / P10-1: these are project files, not artifacts. Without the negations
+# the environment is unreproducible from a clone (requirements.txt), the
+# project instructions are missing (CLAUDE.md), and every ad-hoc test script
+# in tools/ lives outside version control.
+!requirements.txt
+!tools/
+!tools/**
+!tools/**/__pycache__/
+tools/**/__pycache__/*.pyc
+tools/**/__pycache__/*.pyo
+tools/**/__pycache__/
+
+.gstack/
+!CLAUDE.md
+!Clauses.txt

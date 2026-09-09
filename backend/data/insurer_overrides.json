@@ -1,0 +1,3 @@
+{
+  "_doc": "v23-final-v4: Hardcoded insurer addresses REMOVED. The apply_insurer_override() call in report_prefetch.py is no longer invoked. All insurer name+address extraction is done by the multi-strategy regex extractor that reads directly from the policy document. This file is kept only for backward compatibility — adding entries here will NOT affect output."
+}

@@ -1,0 +1,384 @@
+{
+  "_doc": [
+    "AKG ClaimBrain — Engineering Insurance DOMAIN KNOWLEDGE (reference only).",
+    "",
+    "AUTHORITY ORDER (never violate):",
+    "  1. actual case documents / actual policy evidence",
+    "  2. explicit human-confirmed case data",
+    "  3. existing AKG ClaimBrain business rules",
+    "  4. THIS FILE (approved engineering-domain reference knowledge)",
+    "  5. general model knowledge",
+    "",
+    "Nothing here is a fact about any claim. This file says WHAT TO LOOK FOR and",
+    "HOW TO UNDERSTAND A TERM. It must never populate a report field, never",
+    "assert that a cover/warranty/exclusion/excess exists, and never override a",
+    "policy wording. Rates, premiums, discounts and tariff percentages are",
+    "DELIBERATELY ABSENT: Indian engineering business is de-tariffed and the",
+    "source itself says premiums are decided case to case.",
+    "",
+    "Source of the terminology: Engineering Insurance IC 77 (Sashi Publications /",
+    "The Insurance Times), pp. 127-152 — MCE/SCE, EEI, CAR, CPM, Machinery",
+    "Breakdown, Boiler Explosion, Applicable Excesses.",
+    "",
+    "To extend: add a profile object. No code change is needed."
+  ],
+
+  "ontology": {
+    "period_of_insurance": {
+      "label": "Period of insurance",
+      "aliases": ["period of insurance", "policy period", "period of cover",
+                  "from and to", "inception date", "expiry date"],
+      "note": "The window during which cover operates."
+    },
+    "testing_period": {
+      "label": "Testing / trial period",
+      "aliases": ["testing period", "test period", "trial run", "trial and testing",
+                  "hot testing", "cold testing", "trial operation"],
+      "note": "Erection covers usually include a test period for each machine. IC 77 notes it is commonly one month, extendable, and in no case beyond 12 months."
+    },
+    "commissioning": {
+      "label": "Commissioning",
+      "aliases": ["commissioning", "commissioned", "date of commissioning",
+                  "completion of testing", "taking over", "handing over",
+                  "handover to principal", "commercial production"],
+      "note": "IC 77 (p.131): an erection period of insurance commences on arrival of the first consignment at site and ends on commissioning (completion of testing) or handing over to the principal, whichever is earlier."
+    },
+    "maintenance_period": {
+      "label": "Maintenance period",
+      "aliases": ["maintenance period", "defect liability period", "DLP",
+                  "extended maintenance", "maintenance visits cover",
+                  "limited maintenance visits", "maintenance cover"],
+      "note": "An optional extension after completion. Limited Maintenance Visits covers damage caused by the contractor while performing maintenance obligations; Extended Maintenance additionally covers damage occurring in the maintenance period whose cause arose during erection."
+    },
+    "sum_insured": {
+      "label": "Sum insured",
+      "aliases": ["sum insured", "total sum insured", "declared value",
+                  "S.I.", "insured value", "present day replacement value",
+                  "FOB value", "CIF value", "landed cost at site"],
+      "note": "For engineering operational covers the sum insured is normally the present-day replacement value of a similar NEW item including duties, taxes, freight, erection and incidental costs."
+    },
+    "limit_of_indemnity": {
+      "label": "Limit of indemnity",
+      "aliases": ["limit of indemnity", "LOI", "limit of liability",
+                  "any one accident", "any one person", "AOA", "AOY",
+                  "any one year", "during the policy period"],
+      "note": "A ceiling on a cover or extension. NOT a sum insured."
+    },
+    "sub_limit": {
+      "label": "Sub-limit",
+      "aliases": ["sub limit", "sub-limit", "inner limit", "first loss basis",
+                  "covered upto", "covered up to"],
+      "note": "A limit inside a section or an add-on. NOT a sum insured."
+    },
+    "excess": {
+      "label": "Excess / deductible",
+      "aliases": ["excess", "deductible", "deductible franchise", "franchise",
+                  "policy excess", "normal excess", "testing period excess",
+                  "AOG excess", "time excess", "each and every claim"],
+      "note": "The amount the insured bears per claim/event. IC 77 calls it Deductible Franchise in the MB tariff. Different excesses commonly apply to normal, testing and AOG/collapse claims."
+    },
+    "aog_perils": {
+      "label": "Act of God perils",
+      "aliases": ["act of god", "AOG", "acts of god perils", "natural calamity",
+                  "earthquake", "landslide", "rockslide", "subsidence", "flood",
+                  "inundation", "storm", "tempest", "cyclone", "hurricane",
+                  "typhoon", "collapse"],
+      "note": "Usually a distinct excess band and often an optional/extension cover."
+    },
+    "escalation": {
+      "label": "Escalation provision",
+      "aliases": ["escalation", "escalation provision", "escalation clause",
+                  "escalation benefit"],
+      "note": "Additional sum insured for value escalation, selected at inception."
+    },
+    "surrounding_property": {
+      "label": "Surrounding property",
+      "aliases": ["surrounding property", "existing surrounding property",
+                  "owners surrounding property", "existing property"],
+      "note": "Property of the insured at or near the site that is not part of the contract works."
+    },
+    "debris_removal": {
+      "label": "Clearance and removal of debris",
+      "aliases": ["debris removal", "removal of debris", "clearance of debris",
+                  "clearance and removal of debris"],
+      "note": "An extension with its own selected limit of indemnity."
+    },
+    "third_party_liability": {
+      "label": "Third party liability",
+      "aliases": ["third party liability", "TPL", "TPD", "public liability",
+                  "third party property damage", "bodily injury"],
+      "note": "Legal liability for third-party injury/property damage connected with the works. Employees of the contractor/principal are normally outside it."
+    },
+    "express_freight": {
+      "label": "Express freight / overtime / holiday wages",
+      "aliases": ["express freight", "air freight", "overtime", "holiday rates of wages",
+                  "holiday and overtime"],
+      "note": "Extra cost extensions, each with its own selected limit; air freight is usually a separate item with its own excess."
+    },
+    "additional_customs_duty": {
+      "label": "Additional customs duty",
+      "aliases": ["additional customs duty", "additional custom duty", "customs duty"],
+      "note": "Written on a first-loss basis with a selected limit."
+    },
+    "indemnity_period": {
+      "label": "Indemnity period",
+      "aliases": ["indemnity period", "period of indemnity", "maximum indemnity period"],
+      "note": "For loss-of-profits/ICOW covers: the maximum period for which consequential loss is indemnified."
+    },
+    "time_excess": {
+      "label": "Time excess",
+      "aliases": ["time excess", "waiting period", "days of standard gross profit",
+                  "time deductible"],
+      "note": "A period-denominated excess in loss-of-profits covers (e.g. '7 days of standard gross profit'). It is an EXCESS, never a sum insured."
+    },
+    "condition_of_average": {
+      "label": "Condition of average / under-insurance",
+      "aliases": ["condition of average", "average clause", "under insurance",
+                  "underinsurance", "pro rata condition of average"],
+      "note": "Applied when the sum insured is below the replacement value."
+    },
+    "first_loss_basis": {
+      "label": "First loss basis",
+      "aliases": ["first loss", "first loss basis", "on first loss"],
+      "note": "A selected limit written without average."
+    },
+    "internal_cause": {
+      "label": "Internal cause (machinery)",
+      "aliases": ["faulty material", "defect in casting", "faulty construction",
+                  "overheating", "short circuit", "centrifugal force",
+                  "failure of safety device", "fault in erection"],
+      "note": "IC 77 Machinery Breakdown: internal causes of accidental electrical/mechanical breakdown."
+    },
+    "external_cause": {
+      "label": "External cause (machinery)",
+      "aliases": ["lack of skill", "carelessness", "entry of foreign body",
+                  "electrical over-pressure", "failure of connected machinery",
+                  "falling bodies"],
+      "note": "IC 77 Machinery Breakdown: external causes of accidental electrical/mechanical breakdown."
+    },
+    "contract_value": {
+      "label": "Contract / project value",
+      "aliases": ["contract value", "contract price", "project value",
+                  "cost of construction", "completely erected value",
+                  "erected value"],
+      "note": "The basis on which erection/construction sums insured are built up."
+    },
+    "risk_location": {
+      "label": "Risk location",
+      "aliases": ["risk location", "situation of risk", "site of erection",
+                  "project site", "location of risk", "premises"],
+      "note": ""
+    },
+    "dismantling": {
+      "label": "Dismantling cover",
+      "aliases": ["dismantling", "dismantling cover", "re-erection"],
+      "note": "An extension where existing plant must be dismantled as part of the works."
+    },
+    "storage_at_site": {
+      "label": "Storage at site",
+      "aliases": ["storage cum erection", "SCE", "storage at site",
+                  "fabricator's premises", "storage risk"],
+      "note": "Storage-cum-Erection covers the item from arrival at site through erection and testing."
+    },
+    "marine_cum_erection": {
+      "label": "Marine-cum-storage-cum-erection",
+      "aliases": ["marine cum erection", "MCE", "marine cum storage cum erection",
+                  "transit cum erection"],
+      "note": "One policy running from the manufacturer's warehouse through transit, storage, erection, testing and commissioning."
+    }
+  },
+
+  "profiles": {
+    "SOLAR": {
+      "label": "Solar power project",
+      "implemented": true,
+      "sub_type": "Solar",
+      "detect": ["solar\\s*(?:plant|module|pv|energy|power|park|project)",
+                 "photovoltaic", "\\bMWp\\b", "\\bDC\\s*capacity\\b",
+                 "string\\s*inverter", "solar\\s*cell"],
+      "policy_classes": ["Erection All Risks", "Industrial All Risks",
+                         "Standard Fire and Special Perils", "Machinery Breakdown"],
+      "concepts": ["sum_insured", "excess", "aog_perils", "commissioning",
+                   "testing_period", "maintenance_period", "debris_removal",
+                   "third_party_liability", "risk_location", "contract_value"],
+      "vocabulary": ["module", "PV module", "string", "inverter", "SCB",
+                     "transformer", "DC cable", "AC cable", "MC4 connector",
+                     "module mounting structure", "MMS", "tracker",
+                     "combiner box", "switchyard", "PPA", "plant capacity AC/DC"],
+      "document_types": ["POLICY", "ENDORSEMENT", "JIR", "MOM", "POLICE",
+                         "INTIMATION", "INVOICE", "STATEMENT"],
+      "checks": ["ear_commissioning", "testing_period_length"]
+    },
+
+    "WTG": {
+      "label": "Wind turbine generator project",
+      "implemented": true,
+      "sub_type": "WTG",
+      "detect": ["\\bWTG\\b", "wind\\s*turbine", "windmill", "wind\\s*energy",
+                 "wind\\s*farm", "nacelle", "\\brotor\\s*blade"],
+      "policy_classes": ["Erection All Risks", "Industrial All Risks",
+                         "Machinery Breakdown", "Standard Fire and Special Perils"],
+      "concepts": ["sum_insured", "excess", "aog_perils", "commissioning",
+                   "testing_period", "maintenance_period", "debris_removal",
+                   "third_party_liability", "risk_location"],
+      "vocabulary": ["nacelle", "rotor blade", "hub", "gearbox", "generator",
+                     "yaw", "pitch", "tower section", "foundation",
+                     "pooling substation", "SCADA", "WTG number", "hub height"],
+      "document_types": ["POLICY", "ENDORSEMENT", "JIR", "MOM", "POLICE",
+                         "INTIMATION", "INVOICE", "STATEMENT"],
+      "checks": ["ear_commissioning", "testing_period_length"]
+    },
+
+    "ERECTION": {
+      "label": "Erection all risks / storage-cum-erection",
+      "implemented": true,
+      "sub_type": "Erection",
+      "detect": ["erection\\s*all\\s*risks?", "\\bEAR\\b",
+                 "storage\\s*cum\\s*erection", "\\bSCE\\b",
+                 "marine\\s*cum\\s*(?:storage\\s*cum\\s*)?erection", "\\bMCE\\b",
+                 "principal\\s*(?:and|&)\\s*contractor"],
+      "policy_classes": ["Erection All Risks", "Storage cum Erection",
+                         "Marine cum Storage cum Erection"],
+      "concepts": ["marine_cum_erection", "storage_at_site", "testing_period",
+                   "commissioning", "maintenance_period", "escalation",
+                   "surrounding_property", "debris_removal",
+                   "third_party_liability", "express_freight",
+                   "additional_customs_duty", "dismantling", "contract_value",
+                   "sum_insured", "excess", "aog_perils"],
+      "vocabulary": ["principal", "employer", "contractor", "sub-contractor",
+                     "contract works", "erected value", "civil works",
+                     "permanent civil engineering works", "trial run",
+                     "taking over certificate", "consignment arrival at site"],
+      "document_types": ["POLICY", "ENDORSEMENT", "JIR", "MOM", "POLICE",
+                         "INTIMATION", "INVOICE", "GR_LR", "STATEMENT"],
+      "checks": ["ear_commissioning", "testing_period_length",
+                 "erection_transit_scope"]
+    },
+
+    "CAR": {
+      "label": "Contractors' all risks (civil works)",
+      "implemented": false,
+      "sub_type": "Erection",
+      "detect": ["contractors?\\s*all\\s*risks?", "\\bCAR\\s*polic",
+                 "civil\\s*engineering\\s*works", "works\\s*under\\s*construction"],
+      "policy_classes": ["Contractors All Risks"],
+      "concepts": ["contract_value", "escalation", "surrounding_property",
+                   "debris_removal", "third_party_liability", "express_freight",
+                   "maintenance_period", "sum_insured", "excess", "aog_perils"],
+      "vocabulary": ["civil works", "principal", "contractor", "sub-contractor",
+                     "faulty design", "defective material", "defective workmanship",
+                     "construction plant machinery and equipment",
+                     "landed cost at site", "permanent civil engineering works"],
+      "document_types": ["POLICY", "ENDORSEMENT", "JIR", "MOM", "POLICE",
+                         "INTIMATION", "INVOICE", "STATEMENT"],
+      "checks": ["testing_period_length"]
+    },
+
+    "CPM": {
+      "label": "Contractors' plant and machinery",
+      "implemented": false,
+      "sub_type": "Erection",
+      "detect": ["contractors?\\s*plant\\s*(?:and|&)\\s*machinery", "\\bCPM\\b",
+                 "plant\\s*(?:and|&)\\s*machinery\\s*polic",
+                 "excavator|mobile\\s*crane|tower\\s*crane|jumbo\\s*driller"],
+      "policy_classes": ["Contractors Plant and Machinery"],
+      "concepts": ["sum_insured", "excess", "third_party_liability",
+                   "surrounding_property", "debris_removal", "risk_location"],
+      "vocabulary": ["mobile crane", "tower crane", "hoist", "scraper",
+                     "excavator", "loader", "dumper", "batching plant",
+                     "floater risk", "shifting between sites",
+                     "exchangeable parts", "belts ropes chains blades",
+                     "registration with RTO"],
+      "document_types": ["POLICY", "ENDORSEMENT", "JIR", "POLICE",
+                         "INTIMATION", "INVOICE", "STATEMENT"],
+      "checks": ["cpm_transit_scope", "cpm_exchangeable_parts",
+                 "cpm_breakdown_exclusion"]
+    },
+
+    "MACHINERY_BREAKDOWN": {
+      "label": "Machinery breakdown",
+      "implemented": false,
+      "sub_type": "Erection",
+      "detect": ["machinery\\s*breakdown", "\\bMB\\s*polic", "\\bMBD\\b",
+                 "electrical\\s*(?:and|&)\\s*mechanical\\s*breakdown"],
+      "policy_classes": ["Machinery Breakdown", "Machinery Loss of Profits"],
+      "concepts": ["sum_insured", "excess", "internal_cause", "external_cause",
+                   "condition_of_average", "indemnity_period", "time_excess"],
+      "vocabulary": ["breakdown", "internal cause", "external cause",
+                     "deductible franchise", "name plate details",
+                     "HP KW PSI KVA RPM", "serial number", "year of manufacture",
+                     "present day replacement value", "declined machines",
+                     "exchangeable tools", "dies moulds blades cutters"],
+      "document_types": ["POLICY", "ENDORSEMENT", "JIR", "MOM",
+                         "INTIMATION", "INVOICE", "STATEMENT"],
+      "checks": ["mb_exchangeable_parts", "mb_commissioned_before_cover"]
+    },
+
+    "BOILER": {
+      "label": "Boiler explosion / pressure plant",
+      "implemented": false,
+      "sub_type": "Erection",
+      "detect": ["boiler\\s*explosion", "\\bBPP\\b", "pressure\\s*(?:plant|vessel)",
+                 "waste\\s*heat\\s*boiler", "economiser", "superheater"],
+      "policy_classes": ["Boiler Explosion", "Boiler and Pressure Plant"],
+      "concepts": ["sum_insured", "excess", "surrounding_property",
+                   "third_party_liability", "condition_of_average"],
+      "vocabulary": ["explosion", "collapse", "implosion", "fuel gas explosion",
+                     "fired pressure vessel", "unfired pressure vessel",
+                     "safety valve", "boiler attendant certificate of competency",
+                     "statutory boiler inspection", "Boiler Act",
+                     "hydraulic test"],
+      "document_types": ["POLICY", "ENDORSEMENT", "JIR", "MOM",
+                         "INTIMATION", "INVOICE", "STATEMENT"],
+      "checks": ["boiler_fire_exclusion", "boiler_statutory_inspection"]
+    },
+
+    "ELECTRONIC_EQUIPMENT": {
+      "label": "Electronic equipment insurance",
+      "implemented": false,
+      "sub_type": "Erection",
+      "detect": ["electronic\\s*equipment", "\\bEEI\\b", "\\bEDP\\b",
+                 "external\\s*data\\s*media", "increased\\s*cost\\s*of\\s*working"],
+      "policy_classes": ["Electronic Equipment Insurance"],
+      "concepts": ["sum_insured", "excess", "indemnity_period",
+                   "condition_of_average", "first_loss_basis"],
+      "vocabulary": ["hardware", "external data media", "data reconstruction",
+                     "increased cost of working", "substitute equipment",
+                     "maintenance agreement", "derangement",
+                     "electro-medical installation", "winchester drive"],
+      "document_types": ["POLICY", "ENDORSEMENT", "JIR", "INTIMATION",
+                         "INVOICE", "STATEMENT"],
+      "checks": ["eei_section_dependency"]
+    },
+
+    "DOS_RFP": {
+      "label": "Deterioration of stocks / refrigeration plant",
+      "implemented": false,
+      "sub_type": "Erection",
+      "detect": ["deterioration\\s*of\\s*stock", "\\bDOS\\b\\s*polic",
+                 "refrigeration\\s*plant", "cold\\s*storage"],
+      "policy_classes": ["Deterioration of Stocks", "Refrigeration Plant"],
+      "concepts": ["sum_insured", "excess", "time_excess"],
+      "vocabulary": ["cold storage chamber", "rise in temperature",
+                     "failure of electric supply", "FOES extension",
+                     "temperature record", "storage charges"],
+      "document_types": ["POLICY", "ENDORSEMENT", "JIR", "INTIMATION",
+                         "INVOICE", "STATEMENT"],
+      "checks": []
+    },
+
+    "GENERAL_ENGINEERING": {
+      "label": "Engineering (class not identified)",
+      "implemented": true,
+      "sub_type": "",
+      "detect": [],
+      "policy_classes": [],
+      "concepts": ["sum_insured", "limit_of_indemnity", "sub_limit", "excess",
+                   "aog_perils", "risk_location", "period_of_insurance"],
+      "vocabulary": [],
+      "document_types": ["POLICY", "ENDORSEMENT", "JIR", "MOM", "POLICE",
+                         "INTIMATION", "INVOICE", "GR_LR", "STATEMENT"],
+      "checks": []
+    }
+  }
+}

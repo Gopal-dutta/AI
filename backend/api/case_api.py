@@ -1,0 +1,448 @@
+"""case_api.py — AKG Website API Integration
+Fetches case data from AKG's website API (http://akg1.itinfras.in).
+Two endpoints:
+  1) /api/case/lookup   — resolve job number or caseId → full case summary
+  2) /api/case/list     — list all cases (for autocomplete/search)
+
+The summary data is saved as a JSON file in the workspace folder so the
+report prefetch can merge it with AI-extracted fields.
+"""
+from __future__ import annotations
+import json, logging, os, re, time
+from typing import Any, Dict, Optional
+
+import requests as http_requests
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from backend.env_loader import load_project_env
+
+load_project_env()
+router = APIRouter()
+log = logging.getLogger(__name__)
+
+# ── Config ────────────────────────────────────────────────────────────────────
+AKG_API_DEFAULT = "http://akg1.itinfras.in"
+
+
+def _api_base() -> str:
+    """Website API root, read at call time so an .env edit only needs a restart.
+
+    Tolerates a pasted browser/swagger URL: quotes, trailing slashes and a
+    trailing /swagger/... or /api/... path are stripped, scheme added if absent.
+    """
+    raw = (os.getenv("AKG_WEBSITE_API") or "").strip().strip('"').strip("'")
+    if not raw:
+        raw = AKG_API_DEFAULT
+    if not raw.startswith(("http://", "https://")):
+        raw = "http://" + raw
+    raw = re.sub(r"/(swagger|api)(/.*)?$", "", raw.rstrip("/"), flags=re.I)
+    return raw.rstrip("/")
+
+
+def _api_timeout() -> int:
+    try:
+        return int(os.getenv("AKG_API_TIMEOUT", "10"))
+    except ValueError:
+        return 10
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+
+def _upload_base():
+    base = os.getenv("UPLOAD_DIR", "./storage/uploads")
+    if not os.path.isabs(base):
+        base = os.path.join(PROJECT_ROOT, base)
+    return base
+
+
+def _workspace_dir(session_id: str) -> str:
+    from backend.rag.ingestion import sanitize_id
+    path = os.path.join(_upload_base(), sanitize_id(session_id))
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def _api_fields_path(session_id: str) -> str:
+    """Path to JSON file storing website API field data for this workspace."""
+    return os.path.join(_workspace_dir(session_id), "_api_fields.json")
+
+
+# ── Internal helpers ──────────────────────────────────────────────────────────
+
+def _fetch_all_cases() -> list:
+    """GET /api/dashboard/cases — returns list of all case summaries."""
+    try:
+        r = http_requests.get(f"{_api_base()}/api/dashboard/cases", timeout=_api_timeout())
+        r.raise_for_status()
+        return r.json()
+    except Exception as e:
+        log.warning("Failed to fetch cases list: %s", e)
+        return []
+
+
+def _fetch_case_summary(case_id: int) -> dict:
+    """GET /api/case/summary/{caseId} — returns detailed case summary."""
+    try:
+        r = http_requests.get(f"{_api_base()}/api/case/summary/{case_id}", timeout=_api_timeout())
+        r.raise_for_status()
+        return r.json()
+    except Exception as e:
+        log.warning("Failed to fetch case summary for %s: %s", case_id, e)
+        return {}
+
+
+def _norm_job(s: str) -> str:
+    """Normalise a job number for comparison: AKG_DL_25-26_00155 -> AKG/DL/25-26/155."""
+    s = re.sub(r"[\_\s.]+", "/", (s or "").strip().upper())
+    s = re.sub(r"/+", "/", s).strip("/")
+    # drop leading zeros in every all-digit segment so 00155 == 155
+    return "/".join(re.sub(r"^0+(?=\d)", "", p) if p.isdigit() else p for p in s.split("/"))
+
+
+def _resolve_case_id(input_str: str) -> Optional[int]:
+    """
+    Resolve user input (job number or case ID) to a numeric caseId.
+    Accepts, in decreasing order of confidence:
+      - Pure number:        "155"                  -> caseId 155
+      - Full job number:    "AKG/DL/25-26/00155", "akg_dl_25-26_155"
+      - Year + serial:      "25-26/00155", "25-26 155"
+      - Serial only:        "00155"  (only if it matches exactly one case)
+    """
+    raw = (input_str or "").strip()
+    if not raw:
+        return None
+
+    # Direct numeric caseId
+    if re.match(r"^\d+$", raw):
+        return int(raw)
+
+    cases = _fetch_all_cases()
+    if not cases:
+        return None
+
+    want = _norm_job(raw)
+
+    # 1) exact match on the normalised job number
+    for c in cases:
+        if _norm_job(c.get("jobNumber", "")) == want:
+            return c.get("caseId")
+
+    # 2) year-range + serial (e.g. "25-26/155") — unique across the dashboard
+    ym = re.search(r"(\d{2}\s*-\s*\d{2})\D+(\d{1,5})\s*$", want)
+    if ym:
+        year = re.sub(r"\s+", "", ym.group(1))
+        serial = ym.group(2).lstrip("0") or "0"
+        for c in cases:
+            jn = _norm_job(c.get("jobNumber", ""))
+            m = re.search(r"(\d{2}-\d{2})/(\d{1,5})$", jn)
+            if m and m.group(1) == year and m.group(2).lstrip("0") == serial:
+                return c.get("caseId")
+
+    # 3) serial only — accept ONLY when it is unambiguous (the same serial
+    #    repeats every financial year, so a blind first-hit picks a random year)
+    sm = re.search(r"(\d{3,5})\s*$", want)
+    if sm:
+        serial = sm.group(1).lstrip("0") or "0"
+        hits = [c for c in cases
+                if (lambda m: m and m.group(1).lstrip("0") == serial)(
+                    re.search(r"(\d{1,5})$", _norm_job(c.get("jobNumber", ""))))]
+        if len(hits) == 1:
+            return hits[0].get("caseId")
+        if hits:
+            log.warning("Ambiguous case input %r — %d job numbers end in %s",
+                        input_str, len(hits), serial)
+    return None
+
+
+def _find_dashboard_case(case_id: int) -> dict:
+    """Find a specific case dict in /api/dashboard/cases by caseId.
+    Returns the matching case entry from the list, or empty dict.
+    Used to source the canonical insurer NAME (the list endpoint has a cleaner
+    insurer name than the detailed summary endpoint).
+    """
+    try:
+        cases = _fetch_all_cases()
+        for c in cases:
+            if c.get("caseId") == case_id:
+                return c
+    except Exception as e:
+        log.warning("Failed to find dashboard case %s: %s", case_id, e)
+    return {}
+
+
+def _map_api_to_report_fields(summary: dict, dashboard_case: Optional[dict] = None) -> Dict[str, str]:
+    """
+    Map AKG website API response → report builder field keys.
+    Only non-empty values are included.
+
+    Args:
+        summary: response from /api/case/summary/{id}
+        dashboard_case: matching entry from /api/dashboard/cases (optional).
+            Used to source the canonical INSURER NAME (cleaner than summary).
+            Address still comes from documents / AI extraction.
+    """
+    mapped: Dict[str, str] = {}
+    dashboard_case = dashboard_case or {}
+
+    def _set(key: str, val: Any):
+        v = str(val or "").strip()
+        if v and v.lower() not in ("null", "none", "n/a", "na", ""):
+            mapped[key] = v
+
+    # ── Insured Name + Address (combined, one above another) ──
+    # v23: Priority chain: API name+addr > API name+lossAddr > API name only
+    insured_name = (summary.get("insuredName") or "").strip()
+    insured_addr = (summary.get("insuredAddress") or "").strip()
+    loss_addr = (summary.get("lossAddress") or "").strip()
+    
+    if insured_name and insured_addr:
+        _set("insured", insured_name + "\n" + insured_addr)
+    elif insured_name and loss_addr:
+        # Loss address ≈ insured premises in most cases
+        _set("insured", insured_name + "\n" + loss_addr)
+    elif insured_name:
+        _set("insured", insured_name)
+
+    # ── Insurer Name (NAME ONLY) ──
+    # Per requirement: source the insurer NAME from /api/dashboard/cases entry
+    # (cleaner than the per-case summary). Address is left for AI/documents to fill.
+    # Try common field names found in the dashboard list response.
+    insurer_name = ""
+    for k in ("insurerName", "insurerCompanyName", "insurer", "insurerCompany",
+              "insurerNameDisplay", "insurerShortName"):
+        v = (dashboard_case.get(k) or "").strip()
+        if v:
+            insurer_name = v
+            break
+
+    # Fall back to summary if dashboard doesn't have a name
+    if not insurer_name:
+        insurer_name = (summary.get("insurerName") or "").strip()
+
+    if insurer_name:
+        # Clean "HDFC/HDFC ERGO – Noida Sector 64 Branch" → "HDFC ERGO General Insurance Company Limited"
+        if "/" in insurer_name:
+            parts_slash = insurer_name.split("/", 1)
+            insurer_name = max(parts_slash, key=len).strip()
+        # Remove branch/office suffix
+        insurer_name = re.sub(r"\s*[–-]\s*\w[\w\s]*(?:Branch|Office|Division).*$", "", insurer_name, flags=re.I).strip()
+        # v23: Cut at "Limited" or "Ltd" — drop anything after (city, state, branch info)
+        ltd_m = re.match(r"(.+?(?:Limited|Ltd\.?))\b", insurer_name, re.I)
+        if ltd_m:
+            insurer_name = ltd_m.group(1).strip()
+        
+        # v23: Try insAdd from summary API for insurer address
+        ins_add = (summary.get("insAdd") or "").strip()
+        if ins_add and len(ins_add) > 10:
+            _set("insurer", insurer_name + "\n" + ins_add)
+        else:
+            # Address will be extracted from policy doc by report_prefetch.py
+            _set("insurer", insurer_name)
+
+    # ── Reference Number / Job Number ──
+    _set("ref_no", summary.get("jobNo"))
+
+    # ── Date of Appointment = intimationDate (legacy internal name) ──
+    _set("date_of_appointment", summary.get("intimationDate"))
+    # ── Date of Intimation = intimationDate (authoritative, clearly named) ──
+    # Same API field, kept under its own key so the ILA 14-day delay rule reads
+    # a Date of Intimation and not an appointment date: `date_of_appointment`
+    # can be re-derived or rejected downstream (_validate_date_of_appointment)
+    # while this one stays the API's intimation date.
+    _set("date_of_intimation", summary.get("intimationDate"))
+
+    # ── Policy Number ──
+    _set("policy_no", summary.get("policyNo"))
+
+    # ── Type of Policy ──
+    _set("type_of_policy", summary.get("policyType"))
+
+    # ── Policy Period: "From {from} To {to}" ──
+    policy_from = (summary.get("policyFrom") or "").strip()
+    policy_to = (summary.get("policyTo") or "").strip()
+    if policy_from and policy_to:
+        _set("policy_period", f"From {policy_from} To {policy_to}")
+    elif policy_from:
+        _set("policy_period", f"From {policy_from}")
+
+    # ── Insurer Claim Number = insuranceClaimNo ──
+    _set("insurer_claim_no", summary.get("insuranceClaimNo"))
+
+    # ── Appointed By = intematePerson(intemateContactNo) + intemateEmail ──
+    # Try both old and new API field names for compatibility
+    intimator_name = (summary.get("intematePerson") or summary.get("intimatorName") or "").strip()
+    intimator_email = (summary.get("intemateEmail") or summary.get("intimatorEmail") or "").strip()
+    intimator_phone = (summary.get("intemateContactNo") or "").strip()
+    if intimator_name:
+        appt_val = f"Mr. {intimator_name}" if not intimator_name.startswith(("Mr.", "Ms.", "Mrs.", "Dr.")) else intimator_name
+        if intimator_phone:
+            appt_val += f" ({intimator_phone})"
+        if intimator_email:
+            appt_val += f"\nVide: {intimator_email}"
+        _set("appointed_by", appt_val)
+
+    # ── Date of Survey ──
+    _set("date_of_survey", summary.get("surveyDate"))
+
+    # ── Insured Claim Number ──
+    _set("insured_claim_no", summary.get("insuredClaimNo"))
+
+    # ── Held in presence of = lossContactPerson (lossMobile) ──
+    contact = (summary.get("lossContactPerson") or "").strip()
+    mobile = (summary.get("lossMobile") or "").strip()
+    if contact:
+        presence = contact
+        if mobile:
+            presence += f" ({mobile})"
+        _set("held_in_presence_of", presence)
+
+    # ── Location of Loss = lossAddress ──
+    _set("location_of_loss", summary.get("lossAddress"))
+
+    # ── Date of Loss ──
+    _set("date_of_loss", summary.get("dateLoss"))
+
+    # ── Intimated Loss Amount = estimatedLoss ──
+    est = summary.get("estimatedLoss")
+    if est:
+        try:
+            val = float(str(est).replace(",", ""))
+            if val > 0:
+                _set("md_intimated_loss", f"{val:,.2f}")
+        except (ValueError, TypeError):
+            _set("md_intimated_loss", str(est))
+
+    # ── Cause of Loss (brief) ──
+    _set("cause_of_loss_brief", summary.get("causeLoss"))
+
+    # ── Internal metadata (not rendered but used for logic) ──
+    _set("_api_claim_type", summary.get("claimType"))
+    _set("_api_owner", summary.get("ownerName"))
+    _set("_api_assignee", summary.get("assigneeDetails"))
+
+    return mapped
+
+
+def _save_api_fields(session_id: str, fields: dict, summary: dict):
+    """Save API fields + raw summary to workspace JSON file."""
+    data = {
+        "source": "akg_website_api",
+        "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "case_id": summary.get("claimId", ""),
+        "job_no": summary.get("jobNo", ""),
+        "mapped_fields": fields,
+        "raw_summary": summary,
+    }
+    path = _api_fields_path(session_id)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    log.info("Saved API fields for %s → %s (%d fields)", session_id, path, len(fields))
+
+
+def load_api_fields(session_id: str) -> Dict[str, str]:
+    """Load previously saved API fields for a workspace. Returns empty dict if none."""
+    path = _api_fields_path(session_id)
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data.get("mapped_fields", {})
+    except Exception:
+        return {}
+
+
+def load_api_raw_summary(session_id: str) -> dict:
+    """Load raw API summary for a workspace."""
+    path = _api_fields_path(session_id)
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data.get("raw_summary", {})
+    except Exception:
+        return {}
+
+
+# ── API Endpoints ─────────────────────────────────────────────────────────────
+
+class CaseLookupRequest(BaseModel):
+    input: str  # job number or caseId
+    session_id: str = "my_workspace"
+
+
+@router.post("/case/lookup")
+def case_lookup(req: CaseLookupRequest):
+    """
+    Resolve job number or caseId → fetch case summary → save to workspace.
+    Returns the mapped fields + suggested workspace name.
+    """
+    case_id = _resolve_case_id(req.input)
+    if case_id is None:
+        raise HTTPException(404, f"Could not find case for input: {req.input}")
+
+    summary = _fetch_case_summary(case_id)
+    if not summary:
+        raise HTTPException(502, f"Website API returned empty for caseId={case_id}")
+
+    # Fetch the matching entry from /api/dashboard/cases (insurer name comes from here)
+    dashboard_case = _find_dashboard_case(case_id)
+
+    # Map to report fields
+    fields = _map_api_to_report_fields(summary, dashboard_case=dashboard_case)
+
+    # Determine workspace name from job number
+    job_no = summary.get("jobNo", "").strip()
+    workspace_name = req.session_id
+    if job_no:
+        # "AKG/DL/25-26/00155" → "AKG_DL_25-26_00155"
+        workspace_name = re.sub(r"[/\\]", "_", job_no).strip()
+
+    # Save to workspace
+    _save_api_fields(workspace_name, fields, summary)
+
+    return {
+        "ok": True,
+        "case_id": case_id,
+        "job_no": job_no,
+        "workspace_name": workspace_name,
+        "fields": fields,
+        "field_count": len(fields),
+    }
+
+
+@router.get("/case/list")
+def case_list():
+    """Return all cases from the AKG website dashboard API."""
+    cases = _fetch_all_cases()
+    return {"cases": cases, "count": len(cases)}
+
+
+@router.get("/case/fields/{session_id}")
+def get_api_fields(session_id: str):
+    """Get previously saved API fields for a workspace."""
+    fields = load_api_fields(session_id)
+    # Also load raw summary for job_number and case_id
+    raw = load_api_raw_summary(session_id)
+    job_no = raw.get("jobNo", "") if raw else ""
+    case_id = raw.get("claimId", "") if raw else ""
+    # If no raw summary, try from the _api_fields.json wrapper
+    if not job_no:
+        path = _api_fields_path(session_id)
+        if os.path.exists(path):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                job_no = data.get("job_no", "")
+                case_id = data.get("case_id", "")
+            except Exception:
+                pass
+    has_fields = bool(fields)
+    return {
+        "ok": has_fields,
+        "fields": fields,
+        "count": len(fields),
+        "job_number": job_no,
+        "case_id": case_id,
+    }

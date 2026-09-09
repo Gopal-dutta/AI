@@ -1,0 +1,124 @@
+{
+  "label": "P0-baseline",
+  "date": "2026-09-04",
+  "env": {
+    "streamlit": "1.56.0",
+    "backend": "uvicorn 127.0.0.1:8000",
+    "note": "run_backend.bat uses --host 0.0.0.0 = IPv4-only; same behaviour"
+  },
+  "root_cause_dominant": {
+    "finding": "frontend/app.py:15 API base uses hostname 'localhost'",
+    "detail": "localhost resolves ::1 (IPv6) before 127.0.0.1; uvicorn binds IPv4 only, so every request pays a failed-connect timeout then falls back",
+    "measured_ms_per_request": {
+      "localhost": 2043.6,
+      "127.0.0.1": 28.4
+    },
+    "penalty_per_request_ms": 2015
+  },
+  "streamlit_floor_controls": {
+    "A_two_buttons_only": {
+      "click_to_ready_ms": 89,
+      "run1_ms": 70,
+      "run2_ms": 73
+    },
+    "B_plus_app_css_18_7kb": {
+      "click_to_ready_ms": 118,
+      "run1_ms": 98,
+      "run2_ms": 113
+    },
+    "C_plus_25_sidebar_widgets": {
+      "click_to_ready_ms": 198,
+      "run1_ms": 88,
+      "run2_ms": 191
+    }
+  },
+  "real_app": {
+    "boot_ms": 11341,
+    "boot_api_calls": 5,
+    "chat_to_report_builder": {
+      "click_to_ready_ms": 4218,
+      "run1_aborted_ms": 57,
+      "run2_renders_ms": 4168,
+      "api_calls": 2,
+      "bytes": 42840,
+      "deltas": 28
+    },
+    "report_builder_to_chat": {
+      "click_to_ready_ms": 6861,
+      "api_calls": 3
+    },
+    "note": "report builder measured on 'my_workspace' (no docs) so it hits st.stop(); the 545-920 widget step-3 screen is NOT in this number"
+  },
+  "backend_endpoint_latency_ms_via_127_0_0_1": {
+    "/credits": 18.4,
+    "/health": 9.0,
+    "/workspaces": 4.3,
+    "/workspace/{sid}/files": 19.8,
+    "/photos/{sid}": 30.3,
+    "/overrides/{sid}": 19.3,
+    "/overrides/{sid}/clauses": 18.9,
+    "/case/fields/{sid}": 18.4,
+    "/upload/status/{sid}": 5.9,
+    "/report/prefetch/{sid}": 9.6,
+    "/report/jobs/session/{sid}": 22.2
+  },
+  "blocking_sleeps": {
+    "sites": [
+      715,
+      776,
+      1076,
+      1077,
+      2498,
+      2529,
+      2537
+    ],
+    "loops": {
+      "776_indexing_s": 2,
+      "1077_prefetch_s": 3,
+      "2498_report_job_s": 3
+    },
+    "effect": "held on the session thread => whole-app dim for the full duration"
+  },
+  "chat_exports": {
+    "per_assistant_message_ms": 102,
+    "per_assistant_message_b64_bytes": 60000,
+    "render_window": "messages[-40:]",
+    "eager": true
+  },
+  "report_builder_widgets": {
+    "03598_FSR_Solar": {
+      "sections": 14,
+      "schema_fields": 49,
+      "si_rows": 60,
+      "approx_widgets": 545
+    },
+    "03155_FSR_WTG": {
+      "sections": 14,
+      "schema_fields": 51,
+      "si_rows": 133,
+      "approx_widgets": 920
+    }
+  },
+  "inline_css": {
+    "lines": 380,
+    "chars": 18755,
+    "google_fonts_import": true
+  },
+  "rerun_sites": 48,
+  "caching_primitives_in_use": {
+    "st.cache_data": 0,
+    "st.cache_resource": 0,
+    "st.fragment": 0
+  },
+  "projection_after_P1": {
+    "basis": "control C (198 ms) + 2 API calls at 127.0.0.1 (28 ms each)",
+    "nav_click_ms": "~250 with hostname fix alone; ~200 with hostname fix + caching",
+    "target_ms": 300,
+    "status": "target reachable without leaving Streamlit"
+  },
+  "deferred_to_P1": [
+    "report builder step-3 open time on a real case (needs wizard driven over the socket)",
+    "single field edit on the 545/920-widget screen",
+    "behaviour while indexing / prefetch / report job runs"
+  ]
+}

@@ -1,0 +1,1591 @@
+{
+  "_readme": [
+    "GLOBAL CLAUSE REFERENCE CATALOGUE (P6).",
+    "The report prints `name` only; every other field stays here and is reachable",
+    "via backend/rag/clause_catalogue.get_clause().",
+    "",
+    "Seeded with standard market clause titles common to EAR / CAR / IAR / Fire",
+    "normalized name, by alias, and by endorsement code; a fuzzy name similarity",
+    "on its own never auto-matches (see match_clause).",
+    "",
+    "Fields per entry:",
+    "  name          canonical clause name, printed in the report",
+    "  code          endorsement / clause code as printed by insurers, if any",
+    "  family        grouping: clause | warranty | condition | exclusion | addon",
+    "  wording       full reference wording (leave empty until filled in)",
+    "  consideration what the surveyor must consider when the clause applies",
+    "  admissibility how the clause bears on admissibility",
+    "  aliases       other titles the same clause is printed under",
+    "  metadata      anything else (policy types it belongs to, notes)",
+    "Imported from Clauses.txt: 70 clauses (Engineering family)."
+  ],
+  "clauses": [
+    {
+      "name": "50:50 Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "Go Digit General Insurance Ltd. Digit Contractor’s All Risks Insurance Policy (Commercial) – Add-On Covers Page 17 of 26 In respect of the subject matter Insured hereunder consigned from outside India: • The Insured hereby undertakes to inspect each item … 50 50 Clause: Subject to project marine policy",
+      "consideration": "Applies where the loss cannot be apportioned between the marine and the erection/storage policy; the two insurers share the admitted loss equally pending final determination.",
+      "admissibility": "Does not by itself create liability; it apportions an otherwise admissible loss.",
+      "aliases": [
+        "Fifty Fifty Clause",
+        "50/50 Clause",
+        "Marine cum Erection 50:50 Clause"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "Marine cum Erection"
+        ],
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "72 Hours Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "It is agreed that any loss or damage to the Insured Property arising during any one period of seventy- two (72) consecutive hours, caused by storm, tempest, flood or earthquake shall be deemed as a single event and therefore to constitute one occurrence with …",
+      "consideration": "All loss arising from one named peril within any 72 consecutive hours is treated as a single occurrence; confirm the event window before applying more than one excess.",
+      "admissibility": "Affects the number of excesses applied, not admissibility.",
+      "aliases": [
+        "Seventy Two Hours Clause",
+        "72 Hour Clause",
+        "Hours Clause"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR",
+          "Fire"
+        ],
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Escalation Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "renewal. All the conditions of the policy in so far as they may be hereby expressly varied shall apply as if they had been incorporated herein.[cite:4] Attached to and forming part of the Policy No. _________. It is agreed and understood that otherwise subject…",
+      "consideration": "Sum insured escalates by the stated percentage over the policy period; check the escalation basis before assessing under-insurance.",
+      "admissibility": "Relevant to adequacy of sum insured and under-insurance.",
+      "aliases": [
+        "Automatic Escalation Clause",
+        "Escalation Endorsement"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR",
+          "Fire"
+        ],
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Reinstatement Value Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "",
+      "consideration": "Loss settled on reinstatement value rather than market value, subject to actual reinstatement within the stated period.",
+      "admissibility": "Governs basis of settlement; depreciation is not deducted where it operates.",
+      "aliases": [
+        "RIV Clause",
+        "Reinstatement Value Policy Clause",
+        "Replacement Value Clause"
+      ],
+      "metadata": {
+        "policy_types": [
+          "IAR",
+          "Fire",
+          "EAR"
+        ]
+      }
+    },
+    {
+      "name": "Waiver of Subrogation Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "It is hereby agreed and understood that otherwise subject to the terms exclusions, provisions and conditions contained in the Policy or endorsed thereon, the Insurers shall waive all their rights of subrogation or action which they may have or acquire agains…",
+      "consideration": "Insurer waives recovery rights against the named party; confirm the named party before pursuing recovery.",
+      "admissibility": "No effect on admissibility; affects recovery only.",
+      "aliases": [
+        "Subrogation Waiver Clause"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR"
+        ],
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Cross Liability Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "",
+      "consideration": "Each insured party is treated as though separately insured for third-party liability.",
+      "admissibility": "Relevant only to the third-party liability section.",
+      "aliases": [
+        "Cross Liabilities Clause"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR"
+        ]
+      }
+    },
+    {
+      "name": "Designation of Property Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "For the purpose of determining, where necessary, the designation of any property Insured, the Insurer shall accept the designation under which such property has been entered in the Insured's book.",
+      "consideration": "Property is classified as the insured's own books classify it, for the purpose of the schedule headings.",
+      "admissibility": "Prevents a technical decline based on the schedule heading a item sits under.",
+      "aliases": [
+        "Designation Clause"
+      ],
+      "metadata": {
+        "policy_types": [
+          "IAR",
+          "Fire"
+        ],
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Local Authorities Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "",
+      "consideration": "Extends cover to the additional cost of reinstatement required to comply with public authority requirements.",
+      "admissibility": "Extension; subject to its own limit where one is stated.",
+      "aliases": [
+        "Public Authorities Clause",
+        "Municipal Authorities Clause"
+      ],
+      "metadata": {
+        "policy_types": [
+          "IAR",
+          "Fire",
+          "EAR"
+        ]
+      }
+    },
+    {
+      "name": "Maintenance Visits Cover",
+      "code": "EAR 001",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Covers loss caused during visits made to carry out maintenance obligations after handover.",
+      "admissibility": "Applies only within the stated maintenance period.",
+      "aliases": [
+        "Maintenance Visits Clause",
+        "Visits Maintenance Cover"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR"
+        ]
+      }
+    },
+    {
+      "name": "Extended Maintenance Cover",
+      "code": "EAR 002",
+      "family": "addon",
+      "wording": "In consideration of the payment of an additional premium by the insured (which is included in the Total Premium set forth in the Schedule), it is hereby declared and agreed that the indemnity provided by the policy is extended to include Maintenance Cover fo…",
+      "consideration": "Extends cover to loss occurring in the maintenance period arising from a cause during the construction/erection period.",
+      "admissibility": "Applies only within the stated extended maintenance period.",
+      "aliases": [
+        "Extended Maintenance Clause",
+        "Guarantee Maintenance Cover"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR"
+        ],
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Warranty Concerning Underground Cables and Pipes",
+      "code": "EAR 010",
+      "family": "warranty",
+      "wording": "",
+      "consideration": "Insured must obtain and act on the authority's records of underground services before excavation; verify the records were obtained.",
+      "admissibility": "Breach can decline a loss involving struck underground services.",
+      "aliases": [
+        "Underground Cables and Pipes Warranty",
+        "Underground Services Warranty"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR"
+        ]
+      }
+    },
+    {
+      "name": "Warranty Concerning Safety Measures for Precipitation, Flood and Inundation",
+      "code": "EAR 108",
+      "family": "warranty",
+      "wording": "",
+      "consideration": "Drainage and protective measures must be designed for the stated return period; verify the design basis and that the measures were in place.",
+      "admissibility": "Breach can decline a flood/inundation loss.",
+      "aliases": [
+        "Flood and Inundation Warranty",
+        "Precipitation Flood Inundation Warranty"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR"
+        ]
+      }
+    },
+    {
+      "name": "Warranty Concerning Fire Fighting Facilities",
+      "code": "EAR 111",
+      "family": "warranty",
+      "wording": "",
+      "consideration": "Stated fire-fighting appliances and water supply must be available and serviceable at the site.",
+      "admissibility": "Breach can decline a fire loss.",
+      "aliases": [
+        "Fire Fighting Facilities Warranty",
+        "Fire Extinguishing Facilities Warranty"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR"
+        ]
+      }
+    },
+    {
+      "name": "Warranty Concerning Storage",
+      "code": "",
+      "family": "warranty",
+      "wording": "",
+      "consideration": "Materials must be stored as specified (raised platforms, covered storage, separation distances); verify the storage arrangement found at site.",
+      "admissibility": "Breach can decline a storage loss.",
+      "aliases": [
+        "Storage Warranty",
+        "Warranty Concerning Storage of Materials"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR"
+        ]
+      }
+    },
+    {
+      "name": "Watch and Ward Warranty",
+      "code": "",
+      "family": "warranty",
+      "wording": "",
+      "consideration": "Round-the-clock security must be maintained as specified; verify guard strength, shifts and patrolling actually found at site.",
+      "admissibility": "Breach can decline a theft/burglary loss.",
+      "aliases": [
+        "Security Warranty",
+        "Watch and Ward Clause",
+        "Guarding Warranty"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "Burglary"
+        ]
+      }
+    },
+    {
+      "name": "Terrorism Damage Exclusion",
+      "code": "",
+      "family": "exclusion",
+      "wording": "",
+      "consideration": "Loss caused by an act of terrorism is excluded unless the terrorism cover endorsement has been bought.",
+      "admissibility": "Excludes the loss where it applies.",
+      "aliases": [
+        "Exclusion of Terrorism Damage",
+        "Terrorism Exclusion",
+        "Terrorism Damage Exclusion Warranty"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR",
+          "Fire"
+        ]
+      }
+    },
+    {
+      "name": "Cyber Risk Exclusion",
+      "code": "",
+      "family": "exclusion",
+      "wording": "",
+      "consideration": "Loss arising from cyber acts or cyber incidents is excluded.",
+      "admissibility": "Excludes the loss where it applies.",
+      "aliases": [
+        "Cyber Exclusion",
+        "Information Technology Clarification Clause"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR",
+          "Fire"
+        ]
+      }
+    },
+    {
+      "name": "Communicable Disease Exclusion",
+      "code": "",
+      "family": "exclusion",
+      "wording": "",
+      "consideration": "Loss arising from or contributed to by a communicable disease is excluded.",
+      "admissibility": "Excludes the loss where it applies.",
+      "aliases": [
+        "Infectious Disease Exclusion",
+        "Pandemic Exclusion"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR",
+          "Fire"
+        ]
+      }
+    },
+    {
+      "name": "Sanctions Limitation and Exclusion Clause",
+      "code": "",
+      "family": "exclusion",
+      "wording": "",
+      "consideration": "No cover is provided where doing so would expose the insurer to a sanction or trade embargo.",
+      "admissibility": "Excludes the loss where it applies.",
+      "aliases": [
+        "Sanction Limitation Clause",
+        "Sanctions Clause"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR",
+          "Fire",
+          "Marine"
+        ]
+      }
+    },
+    {
+      "name": "Debris Removal Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "Covers cost of removing damaged construction plant debris",
+      "consideration": "Covers the cost of removing debris of the insured property following an admitted loss, subject to its own sub-limit.",
+      "admissibility": "Extension; only payable when the underlying loss is admitted.",
+      "aliases": [
+        "Removal of Debris",
+        "Clearance of Debris Cover"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR",
+          "Fire"
+        ],
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Professional Fees Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon and the Insured having paid the agreed premium, this Policy is extended to include Architects, Surveyors and Co…",
+      "consideration": "Covers architects', surveyors' and consulting engineers' fees necessarily incurred in reinstatement, subject to its own sub-limit.",
+      "admissibility": "Extension; only payable when the underlying loss is admitted.",
+      "aliases": [
+        "Architects Surveyors and Consulting Engineers Fees",
+        "Professional Fee Clause"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR",
+          "Fire"
+        ],
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Express Freight and Air Freight Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "It is hereby declared and agreed that the policy shall also indemnify towards Air freight incurred by the Insured in connection with the indemnifiable loss under the policy. In consideration thereof an agreed additional premium is charged hereby. Limit of in…",
+      "consideration": "Covers extra charges for express and air freight to expedite reinstatement, subject to its own sub-limit.",
+      "admissibility": "Extension; only payable when the underlying loss is admitted.",
+      "aliases": [
+        "Air Freight Clause",
+        "Express Freight Clause",
+        "Additional Custom Duty and Air Freight",
+        "Air Freight",
+        "Express Freight"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR"
+        ],
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Overtime, Night Work and Work on Public Holidays Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Covers the extra charges of overtime, night work and holiday working to expedite reinstatement, subject to its own sub-limit.",
+      "admissibility": "Extension; only payable when the underlying loss is admitted.",
+      "aliases": [
+        "Overtime and Night Work Clause",
+        "Extra Charges Clause"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR"
+        ]
+      }
+    },
+    {
+      "name": "Owner's Surrounding Property Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Covers property belonging to or held in care by the principal, situated at or adjacent to the site, subject to its own sub-limit.",
+      "admissibility": "Extension; the property must be within the described location.",
+      "aliases": [
+        "Surrounding Property Cover",
+        "Owners Existing Property Cover"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR"
+        ]
+      }
+    },
+    {
+      "name": "Off-Site Storage Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Extends cover to materials stored away from the project site, subject to its own sub-limit and any storage warranty.",
+      "admissibility": "Extension; verify the storage location falls within the described extension.",
+      "aliases": [
+        "Storage Away From Site",
+        "Offsite Storage Clause"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR"
+        ]
+      }
+    },
+    {
+      "name": "Inland Transit Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "This Section will indemnify the Insured, up to the Sum Insured specified in the Policy Schedule, in respect of insured Loss, while Insured Property is being transported on any vehicle (including loading and unloading) to the Project Site or to temporary offs…",
+      "consideration": "Extends cover to the insured items while in inland transit to the site, subject to its own sub-limit.",
+      "admissibility": "Extension; check overlap with any marine policy and the 50:50 Clause.",
+      "aliases": [
+        "Inland Transit Clause",
+        "Transit Cover"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR"
+        ],
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Testing and Commissioning Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Covers the testing and commissioning period stated in the schedule; the cover for an item ceases once it is taken over or put into operation.",
+      "admissibility": "Central to EAR admissibility — a loss after commissioning is outside the erection cover.",
+      "aliases": [
+        "Testing Cover",
+        "Commissioning Cover",
+        "Testing and Trial Operation"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR"
+        ]
+      }
+    },
+    {
+      "name": "Additional Custom Duty Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "In consideration of the insured having paid an agreed additional premium, It is hereby declared and agreed that the insured shall also be indemnified during the policy period, towards the additional Custom Duty amount mentioned in the Policy schedule against…",
+      "consideration": "Covers additional customs duty payable on replacement of imported items, subject to its own sub-limit.",
+      "admissibility": "Extension; only payable when the underlying loss is admitted.",
+      "aliases": [
+        "Custom Duty Clause",
+        "Additional Customs Duty"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR"
+        ],
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Escalation in Cost Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Covers increase in reinstatement cost between the date of loss and the date of reinstatement, subject to its own sub-limit.",
+      "admissibility": "Extension; only payable when the underlying loss is admitted.",
+      "aliases": [
+        "Cost Escalation Cover",
+        "Increased Cost of Reinstatement"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR"
+        ]
+      }
+    },
+    {
+      "name": "Condition of Average",
+      "code": "",
+      "family": "condition",
+      "wording": "",
+      "consideration": "Where the sum insured is less than the value at risk, the claim is reduced in the same proportion; this drives the under-insurance assessment.",
+      "admissibility": "Reduces the amount payable, not admissibility.",
+      "aliases": [
+        "Average Clause",
+        "Pro Rata Condition of Average",
+        "Under Insurance Clause"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR",
+          "Fire"
+        ]
+      }
+    },
+    {
+      "name": "Contribution Condition",
+      "code": "",
+      "family": "condition",
+      "wording": "",
+      "consideration": "Where another policy covers the same loss, this policy pays only its rateable proportion.",
+      "admissibility": "Affects the share payable.",
+      "aliases": [
+        "Rateable Proportion Clause",
+        "Contribution Clause"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR",
+          "Fire"
+        ]
+      }
+    },
+    {
+      "name": "Reasonable Precautions Condition",
+      "code": "",
+      "family": "condition",
+      "wording": "",
+      "consideration": "The insured must take all reasonable precautions to prevent loss and comply with statutory requirements; verify what was actually done at site.",
+      "admissibility": "Breach can decline the loss.",
+      "aliases": [
+        "Due Care Condition",
+        "Reasonable Care Clause"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR",
+          "Fire"
+        ]
+      }
+    },
+    {
+      "name": "Notification of Claim Condition",
+      "code": "",
+      "family": "condition",
+      "wording": "",
+      "consideration": "Loss must be notified to the insurer within the stated period; record the intimation date and any delay with its reason.",
+      "admissibility": "Late notification can prejudice the claim; the reason for delay must be recorded.",
+      "aliases": [
+        "Claim Notification Condition",
+        "Immediate Notice Clause"
+      ],
+      "metadata": {
+        "policy_types": [
+          "EAR",
+          "CAR",
+          "IAR",
+          "Fire",
+          "Burglary"
+        ]
+      }
+    },
+    {
+      "name": "Agreed Bank Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "It is hereby declared and agreed: - Go Digit General Insurance Ltd. Digit Contractor’s All Risks Insurance Policy (Commercial) – Add-On Covers Page 23 of 26 i. That upon any monies becoming payable under this policy the same shall be paid by the Company t…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Contractual Liability Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "In consideration of payment of an additional premium , it is agreed and understood that otherwise subject to the terms, exclusion, provisions and conditions contained in the policy or endorsed thereon, Subject to Limit as specified in the Policy Schedule, th…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Cover for Cross Liability",
+      "code": "",
+      "family": "addon",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon and subject to the Insured having paid the agreed premium, the Third Party Liability cover of the Policy shall …",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Cover for Increased Customs Duty",
+      "code": "",
+      "family": "addon",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the policy or endorsed thereon and subject to the Insured having paid the agreed extra premium, this insurance shall be extended to cover at t…",
+      "consideration": "",
+      "admissibility": "Applies to additional customs duty incurred on indemnifiable imported replacement supplies over the duty considered in the sum insured.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Cover For Insured Contract Works Taken Over Or Put Into Service",
+      "code": "",
+      "family": "addon",
+      "wording": "In consideration to payment of an additional premium, it is agreed and understood that otherwise subject to the terms, exclusion, provisions and conditions contained in the policy or endorsed thereon, subject to Limit and Deductible as specified in Policy Sc…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Cover For Testing Of Machinery And Installations",
+      "code": "",
+      "family": "addon",
+      "wording": "In consideration to payment of an additional premium, it is agreed and understood that otherwise subject to the terms, exclusion, provisions and conditions contained in the policy or endorsed thereon, Subject to Limit as Specified in the Policy Schedule, the…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Cover for Valuable Documents",
+      "code": "",
+      "family": "addon",
+      "wording": "Subject otherwise to the terms, exclusion, provisions and conditions contained in the policy, the Indemnity granted by Section 1 of this policy shall, in addition extend to indemnify the insured in Go Digit General Insurance Ltd. Digit Erection All Risks In…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Cover of Contractor’ Construction/Erection Machinery",
+      "code": "",
+      "family": "addon",
+      "wording": "In consideration of the payment of an additional premium by the insured, It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the cover under Section I of the Poli…",
+      "consideration": "",
+      "admissibility": "Usually operates only when BI/FLOP/MLOP section is triggered and policy conditions regarding damage, period and radius/supplier/customer limits are satisfied.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Cover of Extra Charges for Overtime, Night Work, and Work on Public Holidays, Express Freight including Air Freight",
+      "code": "",
+      "family": "addon",
+      "wording": "In consideration of the payment of additional premium by the insured, It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon the Insure…",
+      "consideration": "",
+      "admissibility": "Responds only when the underlying material damage claim is admissible and the expense is necessary/reasonable to expedite repair or minimise loss.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Cover of Manufacturers’ Risk",
+      "code": "",
+      "family": "addon",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon and Insured having paid the premium, Item “e” under “Special Exclusion to Section I” shall be replaced by the f…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Debris Removal/Clearance",
+      "code": "",
+      "family": "clause",
+      "wording": "Covers cost of clearing and removing debris after insured loss",
+      "consideration": "",
+      "admissibility": "Requires insured physical damage by covered peril and debris/demolition/clean-up cost connected to reinstatement/site clearance.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Defective Part Exclusion DE-4",
+      "code": "DE-4",
+      "family": "exclusion",
+      "wording": "In consideration of the payment of an additional premium by the insured, notwithstanding anything contained herein to the contrary, it is herein agreed that the Exclusion I. d under Section I is replaced with exclusion(s) below: This Policy excludes loss of…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Design Defect Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "Covers losses arising from design defects",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Design Improvement Exclusion DE-5",
+      "code": "DE-5",
+      "family": "exclusion",
+      "wording": "In consideration of the payment of an additional premium by the insured, notwithstanding anything contained herein to the contrary, it is herein agreed that the Exclusion I. d under Section I is replaced with exclusion(s) below: This policy excludes a. The…",
+      "consideration": "",
+      "admissibility": "Can materially affect betterment/undamaged-part treatment; payable only when the wording permits and the replacement is necessary due to insured damage.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Drilling Work For Water Wells",
+      "code": "",
+      "family": "clause",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the cover for well drilling work shall be restricted to loss or damage due to or resulting from the following …",
+      "consideration": "",
+      "admissibility": "Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Earthquake Extension Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "In consideration of the payment of an additional premium by the insured, It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, it is hereby Agreed and declared that…",
+      "consideration": "",
+      "admissibility": "Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Employees' Personal Effects And Tools",
+      "code": "",
+      "family": "clause",
+      "wording": "Subject otherwise to the terms, exclusions, provisions and conditions contained in the Policy and in consideration of the payment of additional premium, the Policy is extended to include loss or damage to personal effects and tools of the employees, project …",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Errors and Omissions Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "It is hereby understood and agreed, subject otherwise to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon and subject to the Insured having paid the agreed extra premium, that the Insured shall not be prejudiced in…",
+      "consideration": "",
+      "admissibility": "Extends subject matter/locations/interests only within the endorsement period, percentage/sub-limit, notification and no-other-insurance conditions.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Event Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "In the event of a claim under this policy, all occurrences related to the same cause shall be treated as one and the same event. The time of any event shall be the time at which such event commenced. Where the event comprises more than one occurrence, the t…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Exclusion of Loss, Damage or Liability Due to Flood and Inundation",
+      "code": "",
+      "family": "exclusion",
+      "wording": "Go Digit General Insurance Ltd. Digit Contractor’s All Risks Insurance Policy (Commercial) – Add-On Covers Page 19 of 26 It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endor…",
+      "consideration": "",
+      "admissibility": "Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Exclusion of Loss, Damage or Liability due to Windstorm or Wind- Related Water Damage",
+      "code": "",
+      "family": "exclusion",
+      "wording": "It is agreed and understood that, notwithstanding the terms, exclusions, provisions and conditions of the Policy or any Endorsements agreed upon, the Insurers shall not indemnify the Insured for loss or damage or liability directly or indirectly caused by or…",
+      "consideration": "",
+      "admissibility": "Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Extended Defective Condition Exclusion DE-2",
+      "code": "DE-2",
+      "family": "exclusion",
+      "wording": "In consideration of the payment of an additional premium by the insured, notwithstanding anything contained herein to the contrary, it is herein agreed that the Exclusion I. d under Section I is replaced with exclusion(s) below: This policy excludes loss of…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Floater Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "In consideration of the payment of additional premium, the policy is extended to include any amount in respect of Consulting Engineers reimbursable fees or other professional fees necessarily incurred by the Insured in the reinstatement of the Insured property…",
+      "consideration": "",
+      "admissibility": "Fees must be connected with reinstatement or approved claim substantiation as per wording; many wordings exclude ordinary claim-preparation cost unless specifically endorsed. Can materially affect betterment/undamaged-pa",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Highest Single Deductible",
+      "code": "",
+      "family": "clause",
+      "wording": "Go Digit General Insurance Ltd. Digit Erection All Risks Insurance (Commercial) – Add-On Covers Page 16 of 21 No claim or series of claims under this policy arising out of the same event shall be subject to more than one deductible or time excess, as the c…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Incompatibility Of Undamaged Machinery",
+      "code": "",
+      "family": "clause",
+      "wording": "Go Digit General Insurance Ltd. Digit Erection All Risks Insurance (Commercial) – Add-On Covers Page 12 of 21 It is hereby understood and agreed that subject otherwise to the terms, exclusions, provisions and conditions contained herein the Policy or endor… the replacement restoration or recompilation of an equipment already erected and/or to be erected under project as per insured contract(s) provisions whichever is the lesser cost to achieve compatibility in the event that the indemnifiable loss of or damage to any equipment under Section I has resulted in undamaged equipment being unavoidably inc…",
+      "consideration": "",
+      "admissibility": "Can materially affect betterment/undamaged-part treatment; payable only when the wording permits and the replacement is necessary due to insured damage.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Involuntary Betterment",
+      "code": "",
+      "family": "clause",
+      "wording": "Subject otherwise to the terms, exclusions, provisions and conditions contained in the Policy and in consideration of the payment of additional premium, it is hereby declared and agreed that in the event of replacement property of like kind and quality is no…",
+      "consideration": "",
+      "admissibility": "Can materially affect betterment/undamaged-part treatment; payable only when the wording permits and the replacement is necessary due to insured damage.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Leased Equipment Rental Costs",
+      "code": "",
+      "family": "clause",
+      "wording": "Subject otherwise to the terms, exclusions, provisions and conditions contained in the Policy and in consideration of the payment of additional premium, it is hereby declared and agreed the Insurer shall cover the Insured for their necessary continuing renta…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Limited Defective Condition Exclusion DE-3",
+      "code": "DE-3",
+      "family": "exclusion",
+      "wording": "In consideration of the payment of an additional premium by the insured, notwithstanding anything contained herein to the contrary, it is herein agreed that the Exclusion I. d under Section I is replaced with exclusion(s) below: This policy excludes loss of…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Limited Maintenance Visits Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "In consideration of the payment of additional premium by the insured (which is included in the total premium set forth in the schedule) it is hereby declared and agreed that the indemnity provided by this policy is extended to include Maintenance Cover for t…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Loss due to Breakage of Glass",
+      "code": "",
+      "family": "clause",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the policy or endorsed thereon, and Insured having paid the agreed extra premium, this Policy extends to cover loss due to breakage of glass a…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Loss Minimization Expenses",
+      "code": "",
+      "family": "clause",
+      "wording": "In consideration of the additional premium received, the basis of indemnity clause of the policy stands amended so that the deleted text reading “No deduction shall be made for depreciation in respect of parts replaced except for 1. Wear & Tear Parts, 2. Parts…",
+      "consideration": "",
+      "admissibility": "Responds only when the underlying material damage claim is admissible and the expense is necessary/reasonable to expedite repair or minimise loss.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Loss of Drawings, Plans and Documents",
+      "code": "",
+      "family": "clause",
+      "wording": "Covers loss of data, plans, documents and regeneration costs up to specified limit",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Loss Payee Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "In the event of claims being made under the policy, a form of discharge signed by an authorised representative of Insured shall be accepted as a valid discharge on behalf of all other parties interested in the insurance by the policy. An amount agreed in set…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Maintenance Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "Coverage during maintenance period after project completion",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Modification Cost / Incompatibility Expenses",
+      "code": "",
+      "family": "clause",
+      "wording": "In consideration of the payment of additional premium, it is hereby agreed and declared that, notwithstanding anything to the contrary in this policy or in any of its conditions, the insurance by this Policy extends to include costs reasonably incurred by the …",
+      "consideration": "",
+      "admissibility": "Responds only when the underlying material damage claim is admissible and the expense is necessary/reasonable to expedite repair or minimise loss. Fees must be connected with reinstatement or approved claim substantiatio",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Multiple Insured Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "It is expressly agreed that if in any section the insured comprises more than one party each operating as a separate and distinct entity, this policy of insurance shall, unless otherwise provided for in this policy of insurance, apply as if a separate policy…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "No Control Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "This Policy shall not be affected by failure of the Insured to comply with any provisions of this Policy (including the warranties or Conditions endorsed hereon) in any portion of the premises over which the Insured has no control.",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Nominated Loss Adjuster's Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "Insurer agrees that, in the event of an occurrence that is likely to give rise to a claim under this Policy, the Insured can appoint one of the following firms of Adjusters/Surveyors to act on behalf of Insurers to conduct all loss or damage surveys or adjus…",
+      "consideration": "",
+      "admissibility": "Fees must be connected with reinstatement or approved claim substantiation as per wording; many wordings exclude ordinary claim-preparation cost unless specifically endorsed.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Non-Invalidation Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "This insurance shall not be invalidated by any act or omission mis-description of occupancy or by any alteration where the risk of destruction or damage is increased unknown to or beyond the control of the Insured, provided that Insured shall give notice to …",
+      "consideration": "",
+      "admissibility": "Extends subject matter/locations/interests only within the endorsement period, percentage/sub-limit, notification and no-other-insurance conditions.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Non-Vitiation",
+      "code": "",
+      "family": "clause",
+      "wording": "Notwithstanding anything to the contrary contained in this Policy, as the various parties comprising the insured operate as separate and distinct entities the rights of each of the parties in all respect shall (notwithstanding anything contained or implied h…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Off Site Storage Premises Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "In consideration of payment of an additional premium, it is agreed and understood that otherwise subject to the terms, exclusion, provisions and conditions contained in the policy or endorsed thereon, Subject to Limit as specified in the Policy Schedule per …",
+      "consideration": "",
+      "admissibility": "Extends subject matter/locations/interests only within the endorsement period, percentage/sub-limit, notification and no-other-insurance conditions.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Omission to Insure Additions and Extensions Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "and suitable additional premium paid on prorata basis from the date of acquisition of additions may be suitably adjusted. If the insured fails to declare the values of such additions within 30 days after expiry of the policy, there shall be no refund of the ad…",
+      "consideration": "",
+      "admissibility": "Requires insured physical damage by covered peril and debris/demolition/clean-up cost connected to reinstatement/site clearance. Fees must be connected with reinstatement or approved claim substantiation as per wording;",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Outright Defect Exclusion DE-1",
+      "code": "DE-1",
+      "family": "exclusion",
+      "wording": "Notwithstanding anything contained herein to the contrary, it is herein agreed that the Exclusion I. d under Section I is replaced with exclusion(s) below: This policy excludes loss of or damage to the Property Insured due to defective design, plan, specifi…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Overtime & Holiday Work",
+      "code": "",
+      "family": "clause",
+      "wording": "Additional wages during repairs",
+      "consideration": "",
+      "admissibility": "Responds only when the underlying material damage claim is admissible and the expense is necessary/reasonable to expedite repair or minimise loss.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Overtime and Holiday Wages",
+      "code": "",
+      "family": "clause",
+      "wording": "Covers additional wages for overtime and holiday work during repairs",
+      "consideration": "",
+      "admissibility": "Responds only when the underlying material damage claim is admissible and the expense is necessary/reasonable to expedite repair or minimise loss.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Owners Surrounding Property",
+      "code": "",
+      "family": "clause",
+      "wording": "Attached to and forming part of the Policy No. _____. In consideration of the payment of the additional premium of Rs. it is hereby agreed and declared that notwithstanding anything to the contrary stated in this policy, the Company will indemnify the insured:…",
+      "consideration": "",
+      "admissibility": "Applies to additional customs duty incurred on indemnifiable imported replacement supplies over the duty considered in the sum insured.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Pair And Set Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "Subject otherwise to the terms, exclusions, provisions and conditions contained in the Policy and in consideration of the payment of additional premium, it is hereby declared and agreed that In the event of Damage by an insured peril against any article or a…",
+      "consideration": "",
+      "admissibility": "Can materially affect betterment/undamaged-part treatment; payable only when the wording permits and the replacement is necessary due to insured damage.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Primary & Non-Contributory Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "It is expressly agreed that this policy provides primary insurance cover and shall not be contributory to any other policy that may exist whether the other policy also covers the interest of the insured or not. Subject otherwise to terms, conditions and exc…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Properties Under Consignment, Care, Custody And Control",
+      "code": "",
+      "family": "clause",
+      "wording": "Notwithstanding anything to the contrary, it is hereby agreed and declared that, on payment of an additional premium, certain items of the property may be subject to hire purchase, lease or other agreements and the interest of the other parties to these agre…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Public Authority Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "Covers additional costs due to public authority requirements",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Put to Use Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "Extends coverage for completed portions put into use (Endorsement 116)",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Sectional Clause (Roads/Canals)",
+      "code": "",
+      "family": "clause",
+      "wording": "It is hereby warranted and agreed that, notwithstanding anything contained in this policy to the contrary, the following special conditions shall apply Go Digit General Insurance Ltd. Digit Contractor’s All Risks Insurance Policy (Commercial) – Add-On Cover…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Serial Losses",
+      "code": "",
+      "family": "clause",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the following clause shall apply to this insurance: Loss or damage due to faulty design (if covered by endorse…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Sound/Undamaged Property Destruction",
+      "code": "",
+      "family": "clause",
+      "wording": "It is hereby understood and agreed that subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon and subject to the Insured having paid the additional premium, in the event of total or partial damage or destruct…",
+      "consideration": "",
+      "admissibility": "Can materially affect betterment/undamaged-part treatment; payable only when the wording permits and the replacement is necessary due to insured damage.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Special Conditions Concerning Fire Fighting Facilities",
+      "code": "",
+      "family": "condition",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the Insurers shall indemnify the Insured for loss or damage resulting directly or indirectly from fire and/or …",
+      "consideration": "",
+      "admissibility": "Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Special Conditions Concerning Piling Foundation And Retaining Wall Works",
+      "code": "",
+      "family": "condition",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the Insurers shall not indemnify the Insured in respect of expenses incurred for replacing or rectifying piles or retaining wall elements a. which have become misplaced or misaligned or jammed during their construction, b. which are lost or abandoned or damaged during driving or extraction, or c. which have become obstructed by jammed or damaged piling equipment or casings, for reinstating profiles or dimensions. Go Digit General Insurance Ltd. Digit Contractor’s All Risks Insurance Policy (Commercial) – Add-On Covers Page 22 of 26 This endorsement shall not apply to loss or damage caused by natural hazards. The burden of proving that such loss or damage is covered…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Special Conditions concerning Removal of Debris from Landslides",
+      "code": "",
+      "family": "condition",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusion, provisions and conditions contained in the policy or endorsed thereon, the insurer shall not indemnify the insured in respect of: - Expenses incurred for the removal of debris from …",
+      "consideration": "",
+      "admissibility": "Requires insured physical damage by covered peril and debris/demolition/clean-up cost connected to reinstatement/site clearance.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Special Conditions Concerning The Construction Of Tunnels, Galleries, Temporary Or Permanent Subsurface Structures Or Installations",
+      "code": "",
+      "family": "condition",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the Insurers shall not indemnify the Insured in respect of t…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Special Conditions Concerning Underground Cables, Pipes And Other Facilities",
+      "code": "",
+      "family": "condition",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the Insurers shall only indemnify the Insured in respect of loss of or damage to existing underground cables a…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Special Conditions For Laying Water Supply And Sewer Pipes",
+      "code": "",
+      "family": "condition",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the Insurers shall indemnify the Insured for any loss, damage or liability due to the flooding or silting of p…",
+      "consideration": "",
+      "admissibility": "Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Temporary Repairs",
+      "code": "",
+      "family": "clause",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon and subject to the Insured having paid the agreed extra premium, the insurance shall be extended to cover: the cost of installation, testing, supervision freight and all other additional costs reasonably incurred by the Insured following Damage to property with the consent of the Insurer to expedite repairs, or to prevent or reduce further loss insofar as such costs are not more specifically insured. The liability of the Insurers shall not exceed in the aggr…",
+      "consideration": "",
+      "admissibility": "Responds only when the underlying material damage claim is admissible and the expense is necessary/reasonable to expedite repair or minimise loss.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Temporary Structures And Plant & Equipment - Temporary works including roads, camps for workers, material storage place, Buildings / sheds / site offices / support structures, portacabins",
+      "code": "",
+      "family": "clause",
+      "wording": "The insurance by this Policy extends to include loss as insured resulting from interruption of or interference with the business in consequence of damage as …",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Third Party Liability",
+      "code": "",
+      "family": "clause",
+      "wording": "Covers liability for damage to third party property or persons",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Third Party Liability with Cross Liability",
+      "code": "",
+      "family": "clause",
+      "wording": "Covers legal liability for accidental loss/damage to third party property and non-fatal/fatal injury",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Vibration, Removal Or Weakening Of Support Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon and subject to the Insured having paid the agreed extra Go Digit General Insurance Ltd. Digit Contractor’s All…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Waiver Of Contribution",
+      "code": "",
+      "family": "clause",
+      "wording": "It is hereby agreed and understood that otherwise subject to the terms exclusions, provisions and conditions contained in the Policy or endorsed thereon, this policy will be primary without the right of contribution to any other insurance carried by or on be…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Warranty Concerning Camps And Stores",
+      "code": "",
+      "family": "warranty",
+      "wording": "Go Digit General Insurance Ltd. Digit Erection All Risks Insurance (Commercial) – Add-On Covers Page 17 of 21 It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon…",
+      "consideration": "",
+      "admissibility": "Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Warranty Concerning Construction Material",
+      "code": "",
+      "family": "warranty",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the Insurers shall only indemnify the Insured for loss, damage or liability directly or indirectly caused to c…",
+      "consideration": "",
+      "admissibility": "Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Warranty Concerning Structures In Earthquake Zones",
+      "code": "",
+      "family": "warranty",
+      "wording": "It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the Insurers shall only indemnify the Insured for loss, damage or liability arising out of earthquake if the I…",
+      "consideration": "",
+      "admissibility": "Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    },
+    {
+      "name": "Wet Works",
+      "code": "",
+      "family": "clause",
+      "wording": "Notwithstanding anything contained herein to the contrary, it is hereby agreed that the following Exclusion is added to Exclusions applicable to Section 1 of the Policy. Insurers will not indemnify the Insured in respect of any Loss to Insured Property arisi…",
+      "consideration": "",
+      "admissibility": "Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.",
+      "aliases": [],
+      "metadata": {
+        "policy_family": "Engineering",
+        "source": "Clauses.txt"
+      }
+    }
+  ]
+}

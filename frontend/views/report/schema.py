@@ -1,0 +1,214 @@
+"""frontend/views/report/schema.py — which fields the editor shows, in which order.
+
+This is PRESENTATION ONLY. It mirrors the report layout the backend renders so
+the surveyor edits the same things in the same order; it never decides what a
+value is. Moved verbatim out of the old single-file app so the field list is
+readable and editable in one place.
+"""
+from __future__ import annotations
+
+PROJECT_FIELDS = {
+    "Solar": [
+        ("solar_insured_business",   "Insured's Business"),
+        ("solar_project_capacity",   "Project Capacity"),
+        ("solar_commissioning_date", "Commissioning Date"),
+        ("solar_risk_location",      "Risk Location as per Policy"),
+    ],
+    "WTG": [
+        ("wtg_insured_business",   "Insured's Business"),
+        ("wtg_total_nos",          "Total Nos. of WTG"),
+        ("wtg_total_capacity",     "Total Capacity of the Project"),
+        ("wtg_affected_capacity",  "Affected WTG Capacity"),
+        ("wtg_commissioning_date", "Commissioning Date"),
+        ("wtg_location",           "Windmill Location"),
+    ],
+    "Erection": [
+        ("erection_principal",        "Principal"),
+        ("erection_contractor",       "Contractor"),
+        ("erection_project_name",     "Project Name"),
+        ("erection_contract_value",   "Contract Value"),
+        ("erection_project_location", "Project Location"),
+    ],
+}
+
+
+def project_fields(sub_type: str):
+    return list(PROJECT_FIELDS.get(sub_type, []))
+
+
+# The Sum Insured rows are injected immediately before this key, in this section.
+SI_CARRIER_SECTION = "4. POLICY PARTICULARS"
+SI_ANCHOR_FIELD = "policy_excess"
+
+FSR_DEFAULTS = {
+    "fsr_uw_damage_section": "Material Damage Section",
+    "fsr_breach_warranty": (
+        "As per survey carried out by us, no policy condition or warranty appears to have been "
+        "breached or violated.\n\n"
+        "This report is being submitted without prejudice and is subject to the terms and conditions "
+        "of the policy of insurance."
+    ),
+    "fsr_claim_under_insurance":
+        "We request you to refer the Adequacy of Sum Insured section of the report.",
+}
+
+LONG_FIELDS = {
+    "insured", "insurer", "insured_address", "insurer_address", "policy_excess",
+    "location_of_loss", "affected_item_name", "security_guards", "cctv_detail",
+    "item_description", "affected_items_specification", "erection_project_location",
+    "page1_survey_brief", "project_description",
+    "appointed_by", "held_in_presence_of", "place_held_at", "reason_of_delay",
+    "incident_in_brief", "our_observations", "cause_of_loss",
+    "md_intimated_loss", "deductible_excess", "basis_of_reserve", "documents_requested",
+    "documents_collected", "about_the_insured", "insured_claim", "preamble",
+    "nature_extent_of_damage", "observation_and_findings", "provision_amount",
+    "pp_cause_of_loss", "pp_policy_validity", "pp_place_risk_location",
+    "pp_property_covered", "pp_risk_occupancy", "pp_insurable_interest",
+    "pp_fir_section", "status",
+    "fsr_adequacy_of_si", "fsr_claim_quantity", "fsr_claim_rates",
+    "fsr_claim_depreciation", "fsr_claim_salvage", "fsr_claim_under_insurance",
+    "fsr_claim_excess", "fsr_uw_damage_section", "fsr_breach_warranty",
+    "policy_clauses", "policy_warranties", "policy_conditions",
+    "policy_exclusions", "policy_addon_covers",
+}
+
+# Fields whose lines are auto-bulleted when the payload is built.
+BULLET_FIELDS = {
+    "incident_in_brief", "our_observations",
+    "observation_and_findings", "item_description", "provision_amount",
+    "fsr_adequacy_of_si", "fsr_claim_quantity", "fsr_claim_rates",
+    "fsr_claim_depreciation", "fsr_claim_salvage",
+    "fsr_claim_under_insurance", "fsr_claim_excess",
+    "policy_excess",
+    "policy_clauses", "policy_warranties", "policy_conditions",
+    "policy_exclusions", "policy_addon_covers",
+}
+
+POLICY_LIST_FIELDS = ("policy_clauses", "policy_warranties", "policy_conditions",
+                      "policy_exclusions", "policy_addon_covers")
+
+_SHARED = {
+    "1. PREAMBLE": [("preamble", "Preamble")],
+    "2. ABOUT THE INSURED": [("about_the_insured", "About the Insured")],
+    "3. INSURED DETAILS": [
+        ("insured",       "Insured (Name + Address combined)"),
+        ("insurer",       "Insurer (Name + Address combined)"),
+        ("insured_claim", "Insured's Claim"),
+    ],
+    "5. APPOINTMENT DETAIL": [
+        ("appointed_by",        "Appointed By"),
+        ("date_of_appointment", "Date of Appointment"),
+    ],
+    "6. LOSS DETAILS": [
+        ("date_of_loss",      "Date of Loss"),
+        ("location_of_loss",  "Location of Loss"),
+        ("affected_item_name", "Affected Item Name"),
+        ("affected_items_specification",
+         "Description / Specification (this exact text appears in the report)"),
+    ],
+    "8. DETAIL ABOUT THE SECURITY": [
+        ("security_arrangement_name", "Security Arrangement Name (if any)"),
+        ("security_guards",           "Security Guards"),
+        ("cctv_detail",               "CCTV Detail"),
+    ],
+    "9. SURVEY PARTICULARS": [
+        ("date_of_survey",             "Date of Survey"),
+        ("held_in_presence_of",        "Held In Presence of"),
+        ("place_held_at",              "Place Held At"),
+        ("is_different_than_intended", "Is It Different Than Intended"),
+        ("reason_of_delay",            "Reason of Delay in Holding the Survey"),
+    ],
+    "10. OCCURRENCE OF LOSS & OBSERVATIONS": [
+        ("incident_in_brief",        "Incident In Brief"),
+        ("cause_of_loss",            "Cause of Loss"),
+        ("nature_extent_of_damage",  "Nature and Extent of Damage/Loss"),
+        ("observation_and_findings", "Observation and Findings"),
+        ("provision_amount",         "Provision Amount (leave blank if not applicable)"),
+    ],
+}
+
+_POLICY_FSR = [
+    ("policy_no",         "Policy No."),
+    ("type_of_policy",    "Type of Policy"),
+    ("policy_period",     "Policy Period"),
+    ("policy_excess",     "Policy Excess"),
+    ("co_insurance_rows", "Co-Insurance Details (Table)"),
+    ("policy_clauses",      "Clauses"),
+    ("policy_warranties",   "Warranties"),
+    ("policy_conditions",   "Conditions"),
+    ("policy_exclusions",   "Exclusions"),
+    ("policy_addon_covers", "Covers / Add-on Covers"),
+]
+
+_POLICY_ILA = [r for r in _POLICY_FSR if r[0] != "co_insurance_rows"]
+
+
+def field_sections(report_type: str, sub_type: str) -> dict:
+    """The editor's section map for this report type. Order mirrors the report."""
+    s = dict(_SHARED)
+    s["4. POLICY PARTICULARS"] = list(_POLICY_FSR if report_type == "FSR" else _POLICY_ILA)
+    s["7. PROJECT DETAILS"] = project_fields(sub_type) + [
+        ("project_description", "Project Summary (AI narrative — editable)")]
+
+    ordered = {}
+    for name in ["1. PREAMBLE", "2. ABOUT THE INSURED", "3. INSURED DETAILS",
+                 "4. POLICY PARTICULARS", "5. APPOINTMENT DETAIL", "6. LOSS DETAILS",
+                 "7. PROJECT DETAILS", "8. DETAIL ABOUT THE SECURITY",
+                 "9. SURVEY PARTICULARS", "10. OCCURRENCE OF LOSS & OBSERVATIONS"]:
+        ordered[name] = s[name]
+
+    if report_type == "FSR":
+        ordered["11. ADEQUACY OF SUM INSURED"] = [
+            ("fsr_adequacy_of_si", "Adequacy Analysis (theory/narrative)")]
+        ordered["12. INSURED'S CLAIM & ASSESSMENT OF LOSS"] = [
+            ("fsr_claim_quantity",        "Quantity"),
+            ("fsr_claim_rates",           "Rates"),
+            ("fsr_claim_depreciation",    "Depreciation"),
+            ("fsr_claim_salvage",         "Salvage"),
+            ("fsr_claim_under_insurance", "Under Insurance"),
+            ("fsr_claim_excess",          "Excess"),
+        ]
+        ordered["13. UNDERWRITER LIABILITY"] = [
+            ("fsr_uw_damage_section",   "Damage Section (e.g. Material Damage Section)"),
+            ("fsr_uw_liability_amount", "Net Liability Amount (Rs.)"),
+        ]
+        ordered["14. BREACH OF WARRANTY"] = [
+            ("fsr_breach_warranty",
+             "Breach of Warranty Notes (leave blank for standard text)")]
+    else:
+        ordered["11. POLICY LIABILITY"] = [
+            ("md_intimated_loss",      "Intimated Loss Amount"),
+            ("deductible_excess",      "Deductible Excess"),
+            ("preliminary_reserve",    "Preliminary Reserve Amount"),
+            ("basis_of_reserve",       "Basis of Reserve"),
+            ("liability_under_policy", "Liability Under Policy"),
+            ("pp_cause_of_loss",       "Policy Purview — i. Cause of Loss"),
+            ("pp_policy_validity",     "Policy Purview — ii. Policy Validity"),
+            ("pp_place_risk_location", "Policy Purview — iii. Place (Risk Location)"),
+            ("pp_property_covered",    "Policy Purview — iv. Property (Item Covered) [user fills]"),
+            ("pp_risk_occupancy",      "Policy Purview — v. Risk Occupancy"),
+            ("pp_insurable_interest",  "Policy Purview — vi. Insurable Interest [user fills]"),
+            ("pp_fir_section",         "Policy Purview — FIR/Police Section [if applicable]"),
+        ]
+        ordered["12. REMARKS"] = [
+            ("documents_collected", "Documents Collected"),
+            ("documents_requested", "Documents Requested"),
+            ("status",              "Status (leave blank if not applicable)"),
+        ]
+    return ordered
+
+
+# Sections grouped into workspace tabs. Every section appears exactly once.
+TAB_GROUPS = [
+    ("Overview",        ["1. PREAMBLE", "2. ABOUT THE INSURED", "3. INSURED DETAILS",
+                         "5. APPOINTMENT DETAIL"]),
+    ("Policy",          ["4. POLICY PARTICULARS"]),
+    ("Loss & Project",  ["6. LOSS DETAILS", "7. PROJECT DETAILS",
+                         "8. DETAIL ABOUT THE SECURITY"]),
+    ("Survey",          ["9. SURVEY PARTICULARS",
+                         "10. OCCURRENCE OF LOSS & OBSERVATIONS"]),
+    ("Assessment",      ["11. POLICY LIABILITY", "11. ADEQUACY OF SUM INSURED",
+                         "12. INSURED'S CLAIM & ASSESSMENT OF LOSS",
+                         "13. UNDERWRITER LIABILITY", "14. BREACH OF WARRANTY",
+                         "12. REMARKS"]),
+]

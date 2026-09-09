@@ -1,0 +1,154 @@
+"""frontend/views/report/downloads.py — generate and download PDF / Word.
+
+A plain Generate runs ZERO AI on the backend: it renders the report object that
+extraction already produced, so PDF and Word always carry identical data. The
+only two buttons that spend AI credit live behind "Advanced" and say so.
+"""
+from __future__ import annotations
+
+import time
+
+import streamlit as st
+
+from services import workspace as ws
+from services.workspace import save_overrides
+from views.report import payload as payload_mod
+
+_PDF_MIME = "application/pdf"
+_DOCX_MIME = ("application/vnd.openxmlformats-officedocument"
+              ".wordprocessingml.document")
+
+
+def _format_column(ctx, fmt: str, label: str, mime: str, primary: bool) -> None:
+    job_key = f"{ctx.sub}:{fmt}"
+    job_id = st.session_state.rb_jobs.get(job_key)
+    kind = "primary" if primary else "secondary"
+    if not job_id:
+        if st.button(f"Generate {label}", key=f"gen_{fmt}_{ctx.sub}",
+                     use_container_width=True, type=kind):
+            save_overrides()
+            resp = ws.start_job(payload_mod.build(ctx, fmt))
+            if resp.get("job_id"):
+                st.session_state.rb_jobs[job_key] = resp["job_id"]
+                st.rerun()
+            else:
+                st.error(f"Could not start the {label} job: {resp.get('error', '')}")
+        return
+
+    status = ws.job_status(job_id)
+    state = status.get("status", "unknown") if isinstance(status, dict) else "unknown"
+    if state == "completed":
+        data, name = ws.download_job(job_id, f"AKG_{ctx.rtype}_{ctx.sub}.{fmt}")
+        if data is None:
+            st.error(f"{label} download failed: {name}")
+        else:
+            st.download_button(label=f"Download {label}", data=data,
+                               file_name=name, mime=mime, key=f"dl_{job_key}",
+                               use_container_width=True, type=kind)
+        if st.button(f"Rebuild {label}", key=f"regen_{fmt}_{ctx.sub}",
+                     use_container_width=True, type="tertiary"):
+            st.session_state.rb_jobs.pop(job_key, None)
+            st.session_state.get("_job_artifacts", {}).pop(job_id, None)
+            st.session_state.get("_job_status_cache", {}).pop(job_id, None)
+            st.session_state.get("_jobs_finished", set()).discard(job_id)
+            st.rerun()
+    elif state in ("queued", "running"):
+        st.button(f"Building {label}…", disabled=True, use_container_width=True)
+    elif state == "failed":
+        err = status.get("error", "") if isinstance(status, dict) else ""
+        st.error(f"{label} failed: {err[:120]}")
+        if st.button(f"Try {label} again", key=f"retry_{fmt}_{ctx.sub}",
+                     use_container_width=True):
+            st.session_state.rb_jobs.pop(job_key, None)
+            st.session_state.get("_jobs_finished", set()).discard(job_id)
+            st.rerun()
+
+
+@st.fragment(run_every="3s")
+def _job_watcher() -> None:
+    """Re-runs the whole page ONCE, at the moment the last job finishes.
+
+    A fragment, not `time.sleep(3); st.rerun()` at page scope — that blocked
+    the Streamlit worker and re-rendered the entire editor every three seconds
+    while a report was building.
+
+    It also has to stop. A watcher that reruns the app whenever a *completed*
+    job is present never stops: the rerun re-renders the watcher, which reruns
+    the app again, for as long as the finished job sits in rb_jobs. So the
+    rerun fires only on the transition from pending to done, and once a job id
+    is known to be finished its status is never fetched again.
+    """
+    jobs = [j for j in st.session_state.rb_jobs.values() if j]
+    done = st.session_state.setdefault("_jobs_finished", set())
+    watch = [j for j in jobs if j not in done]
+    if not watch:
+        return
+    pending = []
+    for jid in watch:
+        j = ws.job_status(jid)
+        if isinstance(j, dict) and j.get("status") in ("queued", "running"):
+            pending.append(jid)
+        else:
+            done.add(jid)
+    if pending:
+        st.caption("Building the report…")
+        return
+    st.rerun(scope="app")
+
+
+def render(ctx) -> None:
+    st.markdown('<div class="section-header">Generate the report</div>',
+                unsafe_allow_html=True)
+    st.caption("Renders the report data as it stands. No AI runs, so the PDF "
+               "and the Word file always carry identical content.")
+    c1, c2 = st.columns(2)
+    with c1:
+        _format_column(ctx, "pdf", "PDF", _PDF_MIME, primary=True)
+    with c2:
+        _format_column(ctx, "docx", "Word (.docx)", _DOCX_MIME, primary=False)
+    _job_watcher()
+
+    with st.expander("Advanced — these spend AI credit or discard edits",
+                     expanded=False):
+        if ctx.rtype == "FSR":
+            st.markdown("**Rewrite the narrative**")
+            st.caption("Rewrites Preamble and Occurrence of Loss with AI. "
+                       "Everything else stays exactly as extracted from the "
+                       "documents. This is the only button here that spends credit.")
+            if st.button("Regenerate narrative (AI)", key=f"regen_content_{ctx.sub}"):
+                save_overrides()
+                with st.spinner("Rewriting Preamble and Occurrence of Loss…"):
+                    gen = ws.api_post_generate(
+                        payload_mod.build(ctx, "pdf", force_regenerate=True)["request"])
+                    try:
+                        rf = (gen or {}).get("report", {}).get("raw_fields", {}) or {}
+                        for k in ("preamble", "incident_in_brief", "cause_of_loss",
+                                  "our_observations", "nature_extent_of_damage",
+                                  "observation_and_findings"):
+                            if rf.get(k):
+                                st.session_state.rb_fields[k] = rf[k]
+                    except Exception:
+                        pass
+                st.session_state.rb_jobs = {}
+                st.session_state["_jobs_finished"] = set()
+                st.session_state.rb_preview = None
+                st.success("Narrative regenerated. Generate the files again to "
+                           "pick it up.")
+                time.sleep(1)
+                st.rerun()
+            st.divider()
+
+        st.markdown("**Read the documents again**")
+        st.caption("Discards every extracted value on this screen and re-reads "
+                   "the case documents from scratch. Manual edits saved as "
+                   "overrides are kept; unsaved ones are not.")
+        if st.button("Re-extract all fields", key="re_extract_all"):
+            ws.start_prefetch(ctx.dept, ctx.rtype, ctx.sub, force=True)
+            st.session_state.rb_fields = {}
+            st.session_state.rb_jobs = {}
+            st.session_state["_jobs_finished"] = set()
+            st.session_state.rb_preview = None
+            st.session_state.rb_prefetch_status = "running"
+            st.success("Re-extraction started.")
+            time.sleep(1)
+            st.rerun()

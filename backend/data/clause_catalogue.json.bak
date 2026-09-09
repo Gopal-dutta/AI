@@ -1,0 +1,355 @@
+{
+  "_readme": [
+    "GLOBAL CLAUSE REFERENCE CATALOGUE (P6).",
+    "The report prints `name` only; every other field stays here and is reachable",
+    "via backend/rag/clause_catalogue.get_clause().",
+    "",
+    "Seeded with standard market clause titles common to EAR / CAR / IAR / Fire",
+    "policies. This is a STARTER set, not the firm's full ~352-clause reference —",
+    "append the rest here and no code changes are needed. Entries are matched by",
+    "normalized name, by alias, and by endorsement code; a fuzzy name similarity",
+    "on its own never auto-matches (see match_clause).",
+    "",
+    "Fields per entry:",
+    "  name          canonical clause name, printed in the report",
+    "  code          endorsement / clause code as printed by insurers, if any",
+    "  family        grouping: clause | warranty | condition | exclusion | addon",
+    "  wording       full reference wording (leave empty until filled in)",
+    "  consideration what the surveyor must consider when the clause applies",
+    "  admissibility how the clause bears on admissibility",
+    "  aliases       other titles the same clause is printed under",
+    "  metadata      anything else (policy types it belongs to, notes)"
+  ],
+  "clauses": [
+    {
+      "name": "50:50 Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "",
+      "consideration": "Applies where the loss cannot be apportioned between the marine and the erection/storage policy; the two insurers share the admitted loss equally pending final determination.",
+      "admissibility": "Does not by itself create liability; it apportions an otherwise admissible loss.",
+      "aliases": ["Fifty Fifty Clause", "50/50 Clause", "Marine cum Erection 50:50 Clause"],
+      "metadata": {"policy_types": ["EAR", "CAR", "Marine cum Erection"]}
+    },
+    {
+      "name": "72 Hours Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "",
+      "consideration": "All loss arising from one named peril within any 72 consecutive hours is treated as a single occurrence; confirm the event window before applying more than one excess.",
+      "admissibility": "Affects the number of excesses applied, not admissibility.",
+      "aliases": ["Seventy Two Hours Clause", "72 Hour Clause", "Hours Clause"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR", "Fire"]}
+    },
+    {
+      "name": "Escalation Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "",
+      "consideration": "Sum insured escalates by the stated percentage over the policy period; check the escalation basis before assessing under-insurance.",
+      "admissibility": "Relevant to adequacy of sum insured and under-insurance.",
+      "aliases": ["Automatic Escalation Clause", "Escalation Endorsement"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR", "Fire"]}
+    },
+    {
+      "name": "Reinstatement Value Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "",
+      "consideration": "Loss settled on reinstatement value rather than market value, subject to actual reinstatement within the stated period.",
+      "admissibility": "Governs basis of settlement; depreciation is not deducted where it operates.",
+      "aliases": ["RIV Clause", "Reinstatement Value Policy Clause", "Replacement Value Clause"],
+      "metadata": {"policy_types": ["IAR", "Fire", "EAR"]}
+    },
+    {
+      "name": "Waiver of Subrogation Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "",
+      "consideration": "Insurer waives recovery rights against the named party; confirm the named party before pursuing recovery.",
+      "admissibility": "No effect on admissibility; affects recovery only.",
+      "aliases": ["Subrogation Waiver Clause"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR"]}
+    },
+    {
+      "name": "Cross Liability Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "",
+      "consideration": "Each insured party is treated as though separately insured for third-party liability.",
+      "admissibility": "Relevant only to the third-party liability section.",
+      "aliases": ["Cross Liabilities Clause"],
+      "metadata": {"policy_types": ["EAR", "CAR"]}
+    },
+    {
+      "name": "Designation of Property Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "",
+      "consideration": "Property is classified as the insured's own books classify it, for the purpose of the schedule headings.",
+      "admissibility": "Prevents a technical decline based on the schedule heading a item sits under.",
+      "aliases": ["Designation Clause"],
+      "metadata": {"policy_types": ["IAR", "Fire"]}
+    },
+    {
+      "name": "Local Authorities Clause",
+      "code": "",
+      "family": "clause",
+      "wording": "",
+      "consideration": "Extends cover to the additional cost of reinstatement required to comply with public authority requirements.",
+      "admissibility": "Extension; subject to its own limit where one is stated.",
+      "aliases": ["Public Authorities Clause", "Municipal Authorities Clause"],
+      "metadata": {"policy_types": ["IAR", "Fire", "EAR"]}
+    },
+    {
+      "name": "Maintenance Visits Cover",
+      "code": "EAR 001",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Covers loss caused during visits made to carry out maintenance obligations after handover.",
+      "admissibility": "Applies only within the stated maintenance period.",
+      "aliases": ["Maintenance Visits Clause", "Visits Maintenance Cover"],
+      "metadata": {"policy_types": ["EAR", "CAR"]}
+    },
+    {
+      "name": "Extended Maintenance Cover",
+      "code": "EAR 002",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Extends cover to loss occurring in the maintenance period arising from a cause during the construction/erection period.",
+      "admissibility": "Applies only within the stated extended maintenance period.",
+      "aliases": ["Extended Maintenance Clause", "Guarantee Maintenance Cover"],
+      "metadata": {"policy_types": ["EAR", "CAR"]}
+    },
+    {
+      "name": "Warranty Concerning Underground Cables and Pipes",
+      "code": "EAR 010",
+      "family": "warranty",
+      "wording": "",
+      "consideration": "Insured must obtain and act on the authority's records of underground services before excavation; verify the records were obtained.",
+      "admissibility": "Breach can decline a loss involving struck underground services.",
+      "aliases": ["Underground Cables and Pipes Warranty", "Underground Services Warranty"],
+      "metadata": {"policy_types": ["EAR", "CAR"]}
+    },
+    {
+      "name": "Warranty Concerning Safety Measures for Precipitation, Flood and Inundation",
+      "code": "EAR 108",
+      "family": "warranty",
+      "wording": "",
+      "consideration": "Drainage and protective measures must be designed for the stated return period; verify the design basis and that the measures were in place.",
+      "admissibility": "Breach can decline a flood/inundation loss.",
+      "aliases": ["Flood and Inundation Warranty", "Precipitation Flood Inundation Warranty"],
+      "metadata": {"policy_types": ["EAR", "CAR"]}
+    },
+    {
+      "name": "Warranty Concerning Fire Fighting Facilities",
+      "code": "EAR 111",
+      "family": "warranty",
+      "wording": "",
+      "consideration": "Stated fire-fighting appliances and water supply must be available and serviceable at the site.",
+      "admissibility": "Breach can decline a fire loss.",
+      "aliases": ["Fire Fighting Facilities Warranty", "Fire Extinguishing Facilities Warranty"],
+      "metadata": {"policy_types": ["EAR", "CAR"]}
+    },
+    {
+      "name": "Warranty Concerning Storage",
+      "code": "",
+      "family": "warranty",
+      "wording": "",
+      "consideration": "Materials must be stored as specified (raised platforms, covered storage, separation distances); verify the storage arrangement found at site.",
+      "admissibility": "Breach can decline a storage loss.",
+      "aliases": ["Storage Warranty", "Warranty Concerning Storage of Materials"],
+      "metadata": {"policy_types": ["EAR", "CAR"]}
+    },
+    {
+      "name": "Watch and Ward Warranty",
+      "code": "",
+      "family": "warranty",
+      "wording": "",
+      "consideration": "Round-the-clock security must be maintained as specified; verify guard strength, shifts and patrolling actually found at site.",
+      "admissibility": "Breach can decline a theft/burglary loss.",
+      "aliases": ["Security Warranty", "Watch and Ward Clause", "Guarding Warranty"],
+      "metadata": {"policy_types": ["EAR", "CAR", "Burglary"]}
+    },
+    {
+      "name": "Terrorism Damage Exclusion",
+      "code": "",
+      "family": "exclusion",
+      "wording": "",
+      "consideration": "Loss caused by an act of terrorism is excluded unless the terrorism cover endorsement has been bought.",
+      "admissibility": "Excludes the loss where it applies.",
+      "aliases": ["Exclusion of Terrorism Damage", "Terrorism Exclusion", "Terrorism Damage Exclusion Warranty"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR", "Fire"]}
+    },
+    {
+      "name": "Cyber Risk Exclusion",
+      "code": "",
+      "family": "exclusion",
+      "wording": "",
+      "consideration": "Loss arising from cyber acts or cyber incidents is excluded.",
+      "admissibility": "Excludes the loss where it applies.",
+      "aliases": ["Cyber Exclusion", "Information Technology Clarification Clause"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR", "Fire"]}
+    },
+    {
+      "name": "Communicable Disease Exclusion",
+      "code": "",
+      "family": "exclusion",
+      "wording": "",
+      "consideration": "Loss arising from or contributed to by a communicable disease is excluded.",
+      "admissibility": "Excludes the loss where it applies.",
+      "aliases": ["Infectious Disease Exclusion", "Pandemic Exclusion"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR", "Fire"]}
+    },
+    {
+      "name": "Sanctions Limitation and Exclusion Clause",
+      "code": "",
+      "family": "exclusion",
+      "wording": "",
+      "consideration": "No cover is provided where doing so would expose the insurer to a sanction or trade embargo.",
+      "admissibility": "Excludes the loss where it applies.",
+      "aliases": ["Sanction Limitation Clause", "Sanctions Clause"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR", "Fire", "Marine"]}
+    },
+    {
+      "name": "Debris Removal Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Covers the cost of removing debris of the insured property following an admitted loss, subject to its own sub-limit.",
+      "admissibility": "Extension; only payable when the underlying loss is admitted.",
+      "aliases": ["Removal of Debris", "Clearance of Debris Cover"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR", "Fire"]}
+    },
+    {
+      "name": "Professional Fees Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Covers architects', surveyors' and consulting engineers' fees necessarily incurred in reinstatement, subject to its own sub-limit.",
+      "admissibility": "Extension; only payable when the underlying loss is admitted.",
+      "aliases": ["Architects Surveyors and Consulting Engineers Fees", "Professional Fee Clause"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR", "Fire"]}
+    },
+    {
+      "name": "Express Freight and Air Freight Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Covers extra charges for express and air freight to expedite reinstatement, subject to its own sub-limit.",
+      "admissibility": "Extension; only payable when the underlying loss is admitted.",
+      "aliases": ["Air Freight Clause", "Express Freight Clause", "Additional Custom Duty and Air Freight"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR"]}
+    },
+    {
+      "name": "Overtime, Night Work and Work on Public Holidays Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Covers the extra charges of overtime, night work and holiday working to expedite reinstatement, subject to its own sub-limit.",
+      "admissibility": "Extension; only payable when the underlying loss is admitted.",
+      "aliases": ["Overtime and Night Work Clause", "Extra Charges Clause"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR"]}
+    },
+    {
+      "name": "Owner's Surrounding Property Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Covers property belonging to or held in care by the principal, situated at or adjacent to the site, subject to its own sub-limit.",
+      "admissibility": "Extension; the property must be within the described location.",
+      "aliases": ["Surrounding Property Cover", "Owners Existing Property Cover"],
+      "metadata": {"policy_types": ["EAR", "CAR"]}
+    },
+    {
+      "name": "Off-Site Storage Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Extends cover to materials stored away from the project site, subject to its own sub-limit and any storage warranty.",
+      "admissibility": "Extension; verify the storage location falls within the described extension.",
+      "aliases": ["Storage Away From Site", "Offsite Storage Clause"],
+      "metadata": {"policy_types": ["EAR", "CAR"]}
+    },
+    {
+      "name": "Inland Transit Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Extends cover to the insured items while in inland transit to the site, subject to its own sub-limit.",
+      "admissibility": "Extension; check overlap with any marine policy and the 50:50 Clause.",
+      "aliases": ["Inland Transit Clause", "Transit Cover"],
+      "metadata": {"policy_types": ["EAR", "CAR"]}
+    },
+    {
+      "name": "Testing and Commissioning Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Covers the testing and commissioning period stated in the schedule; the cover for an item ceases once it is taken over or put into operation.",
+      "admissibility": "Central to EAR admissibility — a loss after commissioning is outside the erection cover.",
+      "aliases": ["Testing Cover", "Commissioning Cover", "Testing and Trial Operation"],
+      "metadata": {"policy_types": ["EAR"]}
+    },
+    {
+      "name": "Additional Custom Duty Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Covers additional customs duty payable on replacement of imported items, subject to its own sub-limit.",
+      "admissibility": "Extension; only payable when the underlying loss is admitted.",
+      "aliases": ["Custom Duty Clause", "Additional Customs Duty"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR"]}
+    },
+    {
+      "name": "Escalation in Cost Cover",
+      "code": "",
+      "family": "addon",
+      "wording": "",
+      "consideration": "Covers increase in reinstatement cost between the date of loss and the date of reinstatement, subject to its own sub-limit.",
+      "admissibility": "Extension; only payable when the underlying loss is admitted.",
+      "aliases": ["Cost Escalation Cover", "Increased Cost of Reinstatement"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR"]}
+    },
+    {
+      "name": "Condition of Average",
+      "code": "",
+      "family": "condition",
+      "wording": "",
+      "consideration": "Where the sum insured is less than the value at risk, the claim is reduced in the same proportion; this drives the under-insurance assessment.",
+      "admissibility": "Reduces the amount payable, not admissibility.",
+      "aliases": ["Average Clause", "Pro Rata Condition of Average", "Under Insurance Clause"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR", "Fire"]}
+    },
+    {
+      "name": "Contribution Condition",
+      "code": "",
+      "family": "condition",
+      "wording": "",
+      "consideration": "Where another policy covers the same loss, this policy pays only its rateable proportion.",
+      "admissibility": "Affects the share payable.",
+      "aliases": ["Rateable Proportion Clause", "Contribution Clause"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR", "Fire"]}
+    },
+    {
+      "name": "Reasonable Precautions Condition",
+      "code": "",
+      "family": "condition",
+      "wording": "",
+      "consideration": "The insured must take all reasonable precautions to prevent loss and comply with statutory requirements; verify what was actually done at site.",
+      "admissibility": "Breach can decline the loss.",
+      "aliases": ["Due Care Condition", "Reasonable Care Clause"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR", "Fire"]}
+    },
+    {
+      "name": "Notification of Claim Condition",
+      "code": "",
+      "family": "condition",
+      "wording": "",
+      "consideration": "Loss must be notified to the insurer within the stated period; record the intimation date and any delay with its reason.",
+      "admissibility": "Late notification can prejudice the claim; the reason for delay must be recorded.",
+      "aliases": ["Claim Notification Condition", "Immediate Notice Clause"],
+      "metadata": {"policy_types": ["EAR", "CAR", "IAR", "Fire", "Burglary"]}
+    }
+  ]
+}

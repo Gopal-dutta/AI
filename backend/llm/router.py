@@ -1,0 +1,939 @@
+# router.py — AKG AI ClaimBrain v13.0
+# MODE SWITCH: LLM_MODE=cloud  → cloud API, provider per CLOUD_LLM_PROVIDER
+#              LLM_MODE=local  → Ollama (original, unchanged)
+#
+# Cloud task routing (CLOUD_LLM_PROVIDER=openai, the default):
+#   task="chunk" / "fast" / "classify" → OPENAI_FAST_MODEL (gpt-5.4-mini)
+#   task="deep"  / "summary"           → OPENAI_DEEP_MODEL (gpt-5.5)
+# CLOUD_LLM_PROVIDER=anthropic keeps the old Claude Haiku/Sonnet routing.
+from __future__ import annotations
+import asyncio, json, logging, os, re, threading, time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Optional
+from backend.env_loader import load_project_env
+
+load_project_env()
+log = logging.getLogger(__name__)
+
+# ─── Credit budget tracking ──────────────────────────────────────────────────
+# Budget is the amount of API credit "allowed" for this app (CLAUDE_BUDGET_USD).
+# Every Claude call's cost is computed from the usage tokens the API returns and
+# accumulated in storage/credit_spend.json. When spent >= budget, cloud calls
+# are refused so a runaway job cannot drain the whole Anthropic balance.
+_BUDGET_USD  = float(os.getenv("CLAUDE_BUDGET_USD", "5"))
+_WARN_LEFT   = float(os.getenv("CLAUDE_BUDGET_WARN_USD", "1"))
+_SPEND_FILE  = Path(__file__).resolve().parent.parent.parent / "storage" / "credit_spend.json"
+_spend_lock  = threading.Lock()
+
+# USD per MTok: (input, output). Anthropic: cache write = 1.25x input, cache
+# read = 0.1x input. OpenAI: cached prompt tokens = 0.1x input (automatic, no
+# cache_control needed — identical prompt prefixes are cached server-side).
+# Longest key wins, so "gpt-5.5" beats "gpt-5". Override any price from .env
+# with OPENAI_PRICE_<MODEL>=in/out (e.g. OPENAI_PRICE_GPT_5_5=1.75/14).
+_PRICING = {
+    "haiku": (1.0, 5.0), "sonnet": (3.0, 15.0),
+    "gpt-5-nano": (0.05, 0.40), "gpt-5-mini": (0.25, 2.0),
+    "gpt-5.4-nano": (0.05, 0.40), "gpt-5.4-mini": (0.25, 2.0),
+    "gpt-5.4-pro": (15.0, 120.0), "gpt-5.5-pro": (15.0, 120.0),
+    "gpt-5-pro": (15.0, 120.0),
+    "gpt-5": (1.25, 10.0), "gpt-5.4": (1.25, 10.0),
+    "gpt-5.5": (1.75, 14.0),
+    # gpt-5.6 tiers (sol / terra / luna) — list price not published to the
+    # models endpoint; ESTIMATED at the 5.5 rate for the budget counter.
+    "gpt-5.6": (1.75, 14.0),
+    # Embeddings (text-embedding-3-*): input-only, no output tokens.
+    "text-embedding-3-large": (0.13, 0.0),
+    "text-embedding-3-small": (0.02, 0.0),
+    "text-embedding": (0.13, 0.0),
+}
+# Every key above whose rate is a published list price. Anything else is an
+# ESTIMATE and is reported as such by get_llm_stats() — a cost figure the
+# system guessed must never be presented as one the provider charged.
+_PRICE_PUBLISHED = {
+    "haiku", "sonnet", "gpt-5-nano", "gpt-5-mini", "gpt-5.4-nano",
+    "gpt-5.4-mini", "gpt-5.4-pro", "gpt-5.5-pro", "gpt-5-pro", "gpt-5",
+    "gpt-5.4", "gpt-5.5", "text-embedding-3-large", "text-embedding-3-small",
+}
+_PRICE_OVERRIDDEN: set = set()
+for _k, _v in list(os.environ.items()):
+    if _k.startswith("OPENAI_PRICE_") and "/" in _v:
+        try:
+            _m = _k[len("OPENAI_PRICE_"):].lower().replace("_", "-").replace("--", ".")
+            _i, _o = _v.split("/")
+            _PRICING[_m] = (float(_i), float(_o))
+            _PRICE_OVERRIDDEN.add(_m)
+        except Exception:
+            pass
+
+
+def _price_key(model: str) -> str:
+    hit = [k for k in _PRICING if k in (model or "")]
+    return max(hit, key=len) if hit else ""
+
+
+def _model_pricing(model: str) -> tuple:
+    k = _price_key(model)
+    if k:
+        return _PRICING[k]
+    return _PRICING["sonnet"]  # unknown model: assume the expensive one
+
+
+def price_basis(model: str) -> str:
+    """"published" when the rate is the provider's list price, "estimated"
+    when this file is guessing (an unpublished tier, or an unknown model
+    priced defensively), "configured" when .env set it explicitly."""
+    k = _price_key(model)
+    if not k:
+        return "estimated"
+    if k in _PRICE_OVERRIDDEN:
+        return "configured"
+    return "published" if k in _PRICE_PUBLISHED else "estimated"
+
+
+def _read_spend() -> float:
+    try:
+        return float(json.loads(_SPEND_FILE.read_text())["spent_usd"])
+    except Exception:
+        return 0.0
+
+
+def _record_spend(cost: float) -> float:
+    """Add cost to the persistent counter; returns new total."""
+    with _spend_lock:
+        total = _read_spend() + cost
+        _SPEND_FILE.parent.mkdir(parents=True, exist_ok=True)
+        _SPEND_FILE.write_text(json.dumps(
+            {"spent_usd": round(total, 6), "budget_usd": _BUDGET_USD}))
+        return total
+
+
+# P0-4: an LLM call that fails returns "" — indistinguishable from "the
+# document did not contain this". Every caller swallows the exception, so a
+# blown budget or a bad key produces a complete-looking report with blank
+# narrative and HTTP 200. Count the failures so /api/health and /api/credits
+# can say so out loud. Process-local on purpose: it answers "is this run
+# degraded", not "how many failures ever".
+_fail_lock = threading.Lock()
+_FAILS = {"count": 0, "last_error": "", "last_task": ""}
+
+
+def record_llm_failure(task: str, err: str) -> None:
+    try:
+        with _tel_lock:
+            _TEL["total"]["failures"] += 1
+    except Exception:
+        pass
+    with _fail_lock:
+        _FAILS["count"] += 1
+        _FAILS["last_task"] = str(task or "")
+        _FAILS["last_error"] = str(err or "")[:300]
+
+
+def get_llm_failures() -> dict:
+    with _fail_lock:
+        return dict(_FAILS)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# LLM telemetry (2026-09-05) — process-local, no I/O, no secrets.
+#
+# Cost and token figures in the docs were code-based ESTIMATES because nothing
+# aggregated what the provider actually returned: the numbers were logged
+# per call and then thrown away. This accumulates them so a real run can be
+# MEASURED — read it from GET /api/llm/stats, reset it before a run.
+# ─────────────────────────────────────────────────────────────────────────────
+_tel_lock = threading.Lock()
+
+
+def _new_tel() -> dict:
+    return {"calls": 0, "tokens_in": 0, "tokens_cached": 0, "tokens_out": 0,
+            "tokens_reasoning": 0, "cost_usd": 0.0, "retries": 0,
+            "truncations": 0, "failures": 0, "seconds": 0.0}
+
+
+_TEL = {"total": _new_tel(), "by_task": {}, "by_model": {},
+        "started_at": time.time()}
+
+
+def record_llm_call(task: str, model: str, tok_in: int, cached: int,
+                    tok_out: int, reasoning: int, cost: float,
+                    seconds: float, retries: int = 0,
+                    truncated: bool = False, failed: bool = False) -> None:
+    """One finished provider call. Never raises — telemetry must not break a run."""
+    try:
+        with _tel_lock:
+            for bucket in (_TEL["total"],
+                           _TEL["by_task"].setdefault(str(task or "?"), _new_tel()),
+                           _TEL["by_model"].setdefault(str(model or "?"), _new_tel())):
+                bucket["calls"] += 1
+                bucket["tokens_in"] += int(tok_in or 0)
+                bucket["tokens_cached"] += int(cached or 0)
+                bucket["tokens_out"] += int(tok_out or 0)
+                bucket["tokens_reasoning"] += int(reasoning or 0)
+                bucket["cost_usd"] += float(cost or 0.0)
+                bucket["retries"] += int(retries or 0)
+                bucket["truncations"] += 1 if truncated else 0
+                bucket["failures"] += 1 if failed else 0
+                bucket["seconds"] += float(seconds or 0.0)
+    except Exception:
+        pass
+
+
+def get_llm_stats() -> dict:
+    with _tel_lock:
+        def _r(d):
+            out = dict(d)
+            out["cost_usd"] = round(out["cost_usd"], 6)
+            out["seconds"] = round(out["seconds"], 2)
+            return out
+        by_model = {}
+        for k, v in _TEL["by_model"].items():
+            row = _r(v)
+            # Token counts are what the provider reported (OBSERVED). The money
+            # is those tokens x a rate, and for a tier whose list price is not
+            # published that rate is an ESTIMATE — say so rather than let a
+            # guessed figure read as a billed one.
+            row["price_basis"] = price_basis(k)
+            by_model[k] = row
+        return {"total": _r(_TEL["total"]),
+                "by_task": {k: _r(v) for k, v in _TEL["by_task"].items()},
+                "by_model": by_model,
+                "usage_basis": "observed_provider_usage",
+                "cost_basis": ("published_rate"
+                               if all(r["price_basis"] != "estimated"
+                                      for r in by_model.values())
+                               else "estimated_rate"),
+                "window_seconds": round(time.time() - _TEL["started_at"], 1)}
+
+
+def reset_llm_stats() -> None:
+    with _tel_lock:
+        _TEL["total"] = _new_tel()
+        _TEL["by_task"] = {}
+        _TEL["by_model"] = {}
+        _TEL["started_at"] = time.time()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Truncation signal (P0-A, 2026-09-06)
+#
+# A reasoning model that runs out of completion budget returns finish_reason=
+# "length" (chat) / status="incomplete" (responses). The text it DID emit was
+# returned to the caller as if it were the whole answer, so a JSON extraction
+# cut off mid-object was salvaged by the lenient parser and stored as that
+# document's COMPLETE field set — silent evidence loss with no marker anywhere.
+#
+# The completion contract stays `-> str` (75 call sites), so the flag rides a
+# thread-local the caller reads immediately after its own call. Every call in
+# this module runs the HTTP request on the calling thread, and the extraction
+# workers each own a thread, so the flag can never be read across calls.
+# ─────────────────────────────────────────────────────────────────────────────
+_call_state = threading.local()
+
+
+def _set_truncated(flag: bool) -> None:
+    _call_state.truncated = bool(flag)
+
+
+def last_call_truncated() -> bool:
+    """True when the most recent completion on THIS thread was cut off by the
+    completion budget. Callers that parse structured output must treat a
+    truncated answer as INCOMPLETE, never as a finished result."""
+    return bool(getattr(_call_state, "truncated", False))
+
+
+@dataclass(frozen=True)
+class CompletionOutcome:
+    """Text plus the completion state captured for that exact provider call."""
+    text: str
+    complete: bool
+    reason: str = ""
+
+
+def call_with_completion(router, method: str, *args, **kwargs) -> CompletionOutcome:
+    """Invoke one router method and atomically capture its completion state.
+
+    Non-empty or syntactically valid-looking text is not proof of completion:
+    providers may return it together with ``finish_reason=length``.
+    """
+    _set_truncated(False)
+    text = str(getattr(router, method)(*args, **kwargs) or "")
+    truncated = last_call_truncated()
+    return CompletionOutcome(
+        text=text,
+        complete=bool(text.strip()) and not truncated,
+        reason="provider_truncated" if truncated else ("" if text.strip() else "empty"),
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Provider-level execution governor (P1-H, 2026-09-06)
+#
+# doc_repo had its own semaphore, which bounded extraction only: narrative
+# generation, the legacy prefetch calls, field_extraction and chat each opened
+# their own thread pools, so the real ceiling was the sum of every pool. One
+# governor here is the only place that can bound them all, because every path
+# funnels through complete() / cached_complete().
+#
+# Nested acquisition would deadlock (a BoundedSemaphore is not reentrant), so
+# it is re-entrant per thread: a caller that already holds it passes straight
+# through instead of blocking on itself.
+# ─────────────────────────────────────────────────────────────────────────────
+def _max_llm_concurrency() -> int:
+    try:
+        return max(1, int(os.getenv("LLM_MAX_CONCURRENT_CALLS",
+                                    os.getenv("REPO_MAX_CONCURRENT_CALLS", "6"))))
+    except Exception:
+        return 6
+
+
+_LLM_GATE = threading.BoundedSemaphore(_max_llm_concurrency())
+
+
+class _Governor:
+    """Re-entrant per thread; bounds concurrent provider calls process-wide."""
+
+    def __enter__(self):
+        if getattr(_call_state, "in_gate", False):
+            self._held = False
+            return self
+        _LLM_GATE.acquire()
+        _call_state.in_gate = True
+        self._held = True
+        return self
+
+    def __exit__(self, *exc):
+        if getattr(self, "_held", False):
+            _call_state.in_gate = False
+            try:
+                _LLM_GATE.release()
+            except ValueError:
+                pass
+        return False
+
+
+def llm_gate() -> "_Governor":
+    return _Governor()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Per-case spend ledger (P1-K, 2026-09-06)
+#
+# The telemetry above is per PROCESS. This attributes each call to the case it
+# was made for, which is what answers "what did this claim cost". Written as
+# one JSON object per line (append-only, no read-modify-write), so concurrent
+# extraction threads cannot lose each other's rows.
+#
+# The case id rides the same thread-local as the truncation flag. A worker
+# thread does not inherit it, so the pools that fan out re-enter case_scope()
+# with the id captured at submit time.
+# ─────────────────────────────────────────────────────────────────────────────
+_LEDGER_DIR = Path(__file__).resolve().parent.parent.parent / "storage" / "llm_ledger"
+_ledger_lock = threading.Lock()
+_LEDGER_ON = os.getenv("LLM_LEDGER_ENABLED", "true").strip().lower() not in ("0", "false", "no")
+
+
+def set_case(case_id: str = "", op: str = "") -> None:
+    _call_state.case_id = str(case_id or "")
+    if op:
+        _call_state.op = str(op)
+
+
+def get_case() -> str:
+    return str(getattr(_call_state, "case_id", "") or "")
+
+
+class case_scope:
+    """with case_scope(session_id, "extract"): ... — attributes every provider
+    call made on this thread inside the block to that case and operation."""
+
+    def __init__(self, case_id: str, op: str = "", **detail):
+        self.case_id, self.op, self.detail = str(case_id or ""), str(op or ""), detail
+
+    def __enter__(self):
+        self._prev = (getattr(_call_state, "case_id", ""),
+                      getattr(_call_state, "op", ""),
+                      getattr(_call_state, "detail", {}))
+        _call_state.case_id, _call_state.op = self.case_id, self.op
+        _call_state.detail = dict(self.detail)
+        return self
+
+    def __exit__(self, *exc):
+        (_call_state.case_id, _call_state.op, _call_state.detail) = self._prev
+        return False
+
+
+def _ledger_path(case_id: str) -> Path:
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", case_id)[:80] or "unattributed"
+    return _LEDGER_DIR / f"{safe}.jsonl"
+
+
+def record_case_call(model: str, task: str, row: dict) -> None:
+    """Append one ledger row. Never raises — accounting must not break a run."""
+    if not _LEDGER_ON:
+        return
+    case_id = get_case()
+    if not case_id:
+        return
+    try:
+        entry = {
+            "ts": round(time.time(), 3),
+            "case": case_id,
+            "operation": str(getattr(_call_state, "op", "") or task),
+            "task": task,
+            "model": model,
+            "price_basis": price_basis(model),
+        }
+        entry.update(getattr(_call_state, "detail", {}) or {})
+        entry.update(row)
+        _LEDGER_DIR.mkdir(parents=True, exist_ok=True)
+        line = json.dumps(entry, ensure_ascii=False)
+        with _ledger_lock:
+            with open(_ledger_path(case_id), "a", encoding="utf-8") as fh:
+                fh.write(line + "\n")
+    except Exception:
+        pass
+
+
+def get_case_ledger(case_id: str) -> dict:
+    """Totals + rows for one case, read back from the ledger file."""
+    rows: list = []
+    try:
+        p = _ledger_path(case_id)
+        if p.exists():
+            for line in p.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if line:
+                    try:
+                        rows.append(json.loads(line))
+                    except Exception:
+                        continue
+    except Exception:
+        pass
+    def _zero():
+        return {"calls": 0, "tokens_in": 0, "tokens_cached": 0, "tokens_out": 0,
+                "tokens_reasoning": 0, "cost_usd": 0.0, "retries": 0,
+                "truncations": 0, "seconds": 0.0}
+    tot = _zero()
+    by_op: dict = {}
+    estimated_cost = False
+    for r in rows:
+        for b in (tot, by_op.setdefault(str(r.get("operation") or "?"), _zero())):
+            b["calls"] += 1
+            for k in ("tokens_in", "tokens_cached", "tokens_out",
+                      "tokens_reasoning", "retries"):
+                b[k] += int(r.get(k) or 0)
+            b["cost_usd"] += float(r.get("cost_usd") or 0.0)
+            b["truncations"] += 1 if r.get("truncated") else 0
+            b["seconds"] += float(r.get("seconds") or 0.0)
+        if r.get("price_basis") != "published":
+            estimated_cost = True
+    for b in [tot] + list(by_op.values()):
+        b["cost_usd"] = round(b["cost_usd"], 6)
+        b["seconds"] = round(b["seconds"], 2)
+    return {"case": case_id, "total": tot, "by_operation": by_op,
+            "rows": rows[-200:],
+            # Token counts come from the provider's usage block (OBSERVED);
+            # the money is OBSERVED usage x a rate that may be ESTIMATED.
+            "usage_basis": "observed_provider_usage",
+            "cost_basis": "estimated_rate" if estimated_cost else "published_rate"}
+
+
+def reset_case_ledger(case_id: str) -> bool:
+    try:
+        p = _ledger_path(case_id)
+        if p.exists():
+            p.unlink()
+        return True
+    except Exception:
+        return False
+
+
+def get_credit_status() -> dict:
+    spent = _read_spend()
+    left  = max(_BUDGET_USD - spent, 0.0)
+    fails = get_llm_failures()
+    return {
+        "budget_usd": round(_BUDGET_USD, 2),
+        "spent_usd":  round(spent, 4),
+        "left_usd":   round(left, 4),
+        "low":        left <= _WARN_LEFT,
+        "exhausted":  spent >= _BUDGET_USD,
+        "llm_failures":   fails["count"],
+        "last_llm_error": fails["last_error"],
+        "last_llm_task":  fails["last_task"],
+        "degraded":       fails["count"] > 0 or spent >= _BUDGET_USD,
+    }
+
+_MODE         = os.getenv("LLM_MODE", "local").lower()
+_HAIKU_MODEL  = os.getenv("CLAUDE_HAIKU_MODEL",  "claude-haiku-4-5")
+_SONNET_MODEL = os.getenv("CLAUDE_SONNET_MODEL",  "claude-sonnet-4-6")
+_ANTHROPIC_KEY= os.getenv("ANTHROPIC_API_KEY", "")
+
+# ─── Cloud provider switch ───────────────────────────────────────────────────
+# CLOUD_LLM_PROVIDER=openai    → GPT-5.x (default; every task, every module)
+# CLOUD_LLM_PROVIDER=anthropic → the original Claude Haiku/Sonnet path
+# Only this file knows the difference — LLM_MODE=cloud still means "cloud" to
+# every caller (ocr/engine.py, doc_repo, repo_narrative, query_engine ...).
+_PROVIDER      = os.getenv("CLOUD_LLM_PROVIDER", "openai").strip().lower()
+_OPENAI_KEY    = os.getenv("OPENAI_API_KEY", "").strip()
+_OA_FAST_MODEL = os.getenv("OPENAI_FAST_MODEL", "gpt-5.4-mini")
+_OA_DEEP_MODEL = os.getenv("OPENAI_DEEP_MODEL", "gpt-5.5")
+# Reasoning effort per tier: "none" | "low" | "medium" | "high". Extraction and
+# OCR cleanup are mechanical (speed matters), narrative writing is not.
+_OA_FAST_EFFORT = os.getenv("OPENAI_FAST_EFFORT", "low").strip().lower()
+_OA_DEEP_EFFORT = os.getenv("OPENAI_DEEP_EFFORT", "medium").strip().lower()
+_OA_RETRIES     = int(os.getenv("OPENAI_MAX_RETRIES", "3"))
+
+# Completion-budget headroom for hidden reasoning tokens, per effort tier.
+_REASONING_HEADROOM = {"none": 512, "low": 1536, "medium": 6144, "high": 12288}
+_OA_TIMEOUT     = float(os.getenv("OPENAI_TIMEOUT", "180"))
+_OA_BASE        = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+# The *-pro models are Responses-API only ("not a chat model" on
+# /chat/completions), so the endpoint is picked from the model name. Force it
+# for any other model with OPENAI_USE_RESPONSES=1.
+_OA_FORCE_RESP  = os.getenv("OPENAI_USE_RESPONSES", "").strip().lower() in ("1", "true", "yes")
+
+
+def _use_responses(model: str) -> bool:
+    return _OA_FORCE_RESP or "-pro" in model or model.endswith("pro")
+
+# ─── Local Ollama settings (unchanged) ───────────────────────────────────────
+_PRIMARY_MODEL = os.getenv("LOCAL_LLM_MODEL", "qwen2.5:7b")
+_VISION_MODEL  = os.getenv("VISION_MODEL",    "minicpm-v")
+_BASE_URL      = os.getenv("OLLAMA_BASE_URL",  "http://127.0.0.1:11434")
+_TIMEOUT       = int(os.getenv("OLLAMA_TIMEOUT", "300"))
+
+_llama_index_models: dict = {}
+
+
+def _get_ollama_llm(model_name: str, timeout: int = _TIMEOUT):
+    key = f"{model_name}:{timeout}"
+    if key in _llama_index_models:
+        return _llama_index_models[key]
+    try:
+        from llama_index.llms.ollama import Ollama
+    except ImportError:
+        from llama_index.llms import Ollama
+    llm = Ollama(model=model_name, base_url=_BASE_URL,
+                 request_timeout=float(timeout), context_window=8192)
+    _llama_index_models[key] = llm
+    return llm
+
+
+def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
+                     system: str = "", cache_context: str = "") -> str:
+    """Call Anthropic Messages API.
+
+    system=         short instruction block (not cached).
+    cache_context=  large reusable block (the uploaded documents). When given,
+                    it is sent as a separate system block tagged with
+                    cache_control so Anthropic caches it. The first call pays
+                    full input price + 25% write surcharge; every subsequent
+                    call that reuses the SAME cache_context within ~5 min pays
+                    only 10% of input price for that block. This is the single
+                    biggest cost lever for multi-call report generation, where
+                    the same documents feed Haiku extraction + several Sonnet
+                    narrative calls.
+    """
+    import httpx
+    model = _HAIKU_MODEL if task in ("chunk", "fast", "classify") else _SONNET_MODEL
+    t0 = time.time()
+
+    status = get_credit_status()
+    if status["exhausted"]:
+        log.error("Claude [%s] BLOCKED — budget exhausted: spent $%.2f of $%.2f "
+                  "(raise CLAUDE_BUDGET_USD in .env or reset storage/credit_spend.json)",
+                  task, status["spent_usd"], status["budget_usd"])
+        record_llm_failure(task, "budget exhausted")
+        return ""
+
+    _set_truncated(False)
+    try:
+        body = {"model": model, "max_tokens": max_tokens,
+                "messages": [{"role": "user", "content": prompt}]}
+
+        # Build the system field. Two shapes:
+        #  - plain string  → no caching (back-compat path)
+        #  - list of blocks → cached document context + optional instruction
+        sys_blocks = []
+        if cache_context and cache_context.strip():
+            sys_blocks.append({
+                "type": "text",
+                "text": cache_context.strip(),
+                "cache_control": {"type": "ephemeral"},
+            })
+        if system and system.strip():
+            sys_blocks.append({"type": "text", "text": system.strip()})
+
+        if cache_context and cache_context.strip():
+            body["system"] = sys_blocks            # list form → enables caching
+        elif system and system.strip():
+            body["system"] = system.strip()        # plain string → unchanged
+
+        headers = {"x-api-key": _ANTHROPIC_KEY,
+                   "anthropic-version": "2023-06-01",
+                   "content-type": "application/json"}
+
+        resp = httpx.post(
+            "https://api.anthropic.com/v1/messages",
+            headers=headers,
+            json=body,
+            timeout=120.0,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        text = data["content"][0]["text"].strip()
+        # P0-A: "max_tokens" means the model was still writing. Flag it so a
+        # structured caller never stores a half answer as a complete one.
+        _truncated = (data.get("stop_reason") == "max_tokens")
+        _set_truncated(_truncated)
+        if _truncated:
+            log.warning("Claude [%s] answer TRUNCATED at max_tokens — caller "
+                        "must treat it as incomplete", task)
+        u = data.get("usage", {})
+        p_in, p_out = _model_pricing(model)
+        cost = (u.get("input_tokens", 0)                * p_in
+                + u.get("output_tokens", 0)             * p_out
+                + u.get("cache_creation_input_tokens", 0) * p_in * 1.25
+                + u.get("cache_read_input_tokens", 0)     * p_in * 0.10) / 1_000_000
+        spent = _record_spend(cost)
+        left  = _BUDGET_USD - spent
+        # V-13 completion: telemetry was OpenAI-only, so a run on the Anthropic
+        # provider reported zero calls at GET /api/llm/stats.
+        record_llm_call(task, model,
+                        u.get("input_tokens", 0)
+                        + u.get("cache_creation_input_tokens", 0)
+                        + u.get("cache_read_input_tokens", 0),
+                        u.get("cache_read_input_tokens", 0),
+                        u.get("output_tokens", 0), 0, cost, time.time() - t0,
+                        truncated=_truncated)
+        record_case_call(model, task, {
+            "tokens_in": u.get("input_tokens", 0)
+            + u.get("cache_creation_input_tokens", 0)
+            + u.get("cache_read_input_tokens", 0),
+            "tokens_cached": u.get("cache_read_input_tokens", 0),
+            "tokens_out": u.get("output_tokens", 0),
+            "cost_usd": round(cost, 6), "seconds": round(time.time() - t0, 3),
+            "truncated": _truncated,
+            "cache_hit": bool(u.get("cache_read_input_tokens", 0)),
+        })
+        log.info(
+            "Claude [%s] %s %.1fs in=%s out=%s cache_write=%s cache_read=%s "
+            "cost=$%.4f spent=$%.2f left=$%.2f",
+            model, task, time.time() - t0,
+            u.get("input_tokens", 0), u.get("output_tokens", 0),
+            u.get("cache_creation_input_tokens", 0),
+            u.get("cache_read_input_tokens", 0),
+            cost, spent, left,
+        )
+        if left <= _WARN_LEFT:
+            log.warning("⚠️ Claude budget LOW — only $%.2f left of $%.2f. "
+                        "Please increase CLAUDE_BUDGET_USD / add credits.",
+                        max(left, 0.0), _BUDGET_USD)
+        return text
+    except httpx.HTTPStatusError as e:
+        # U-13: every return-"" path must register, or a degraded run reports
+        # clean and the report ships with silently blank narrative.
+        log.error(f"Claude API [{task}] failed: {e} — {e.response.text[:300]}")
+        record_llm_failure(task, f"{e} — {e.response.text[:200]}")
+        return ""
+    except Exception as e:
+        log.error(f"Claude API [{task}] failed: {e}")
+        record_llm_failure(task, str(e))
+        return ""
+
+
+def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
+                     system: str = "", cache_context: str = "") -> str:
+    """Call the OpenAI Chat Completions API (GPT-5.x).
+
+    Same signature as _claude_complete so the two are interchangeable.
+
+    cache_context= the large reusable document bundle. OpenAI caches prompt
+    PREFIXES automatically (no cache_control field), so the bundle is sent as
+    the FIRST system message and the short instruction second — that keeps the
+    prefix byte-identical across the many calls of one report run, and the
+    repeated tokens bill at 10% of input price.
+
+    Reasoning models spend part of the completion budget on hidden reasoning
+    tokens, so the request asks for max_tokens + headroom and retries once with
+    a doubled budget if the answer got truncated before any text came out.
+    """
+    import httpx
+    model  = _OA_FAST_MODEL if task in ("chunk", "fast", "classify") else _OA_DEEP_MODEL
+    effort = _OA_FAST_EFFORT if task in ("chunk", "fast", "classify") else _OA_DEEP_EFFORT
+    t0 = time.time()
+
+    _set_truncated(False)
+    status = get_credit_status()
+    if status["exhausted"]:
+        log.error("OpenAI [%s] BLOCKED — budget exhausted: spent $%.2f of $%.2f "
+                  "(raise CLAUDE_BUDGET_USD in .env or reset storage/credit_spend.json)",
+                  task, status["spent_usd"], status["budget_usd"])
+        record_llm_failure(task, "budget exhausted")
+        return ""
+
+    msgs = []
+    if cache_context and cache_context.strip():
+        msgs.append({"role": "system", "content": cache_context.strip()})
+    if system and system.strip():
+        msgs.append({"role": "system", "content": system.strip()})
+    msgs.append({"role": "user", "content": prompt})
+
+    # Reasoning models spend part of the completion budget on hidden reasoning
+    # BEFORE emitting a single visible token, so a flat +2048 headroom made
+    # every deep call come back empty with finish_reason=length and pay for a
+    # doubled retry (the "retrying with a token budget of 12096/22096" line).
+    # Size the headroom from the effort actually requested instead of retrying
+    # into it — one call, no duplicate spend.
+    budget = max_tokens + _REASONING_HEADROOM.get(effort or "none", 2048)
+    headers = {"Authorization": f"Bearer {_OPENAI_KEY}",
+               "content-type": "application/json"}
+    resp_api = _use_responses(model)
+    url      = f"{_OA_BASE}/{'responses' if resp_api else 'chat/completions'}"
+    last_err = ""
+
+    for attempt in range(1, _OA_RETRIES + 1):
+        if resp_api:
+            body = {"model": model, "input": msgs,
+                    "max_output_tokens": budget, "store": False}
+            if effort:
+                body["reasoning"] = {"effort": effort}
+        else:
+            body = {"model": model, "messages": msgs,
+                    "max_completion_tokens": budget}
+            if effort:
+                body["reasoning_effort"] = effort
+        try:
+            resp = httpx.post(url, headers=headers,
+                              json=body, timeout=_OA_TIMEOUT)
+            if resp.status_code in (408, 409, 429, 500, 502, 503, 504):
+                raise httpx.HTTPStatusError("retryable", request=resp.request,
+                                            response=resp)
+            resp.raise_for_status()
+            data = resp.json()
+            u = data.get("usage", {}) or {}
+            if resp_api:
+                # Responses API: output is a list of items; the assistant text
+                # lives in the "message" item(s), reasoning items carry none.
+                text = "".join(
+                    c.get("text", "")
+                    for o in (data.get("output") or [])
+                    if o.get("type") == "message"
+                    for c in (o.get("content") or [])
+                ).strip()
+                truncated = (data.get("status") == "incomplete")
+                tok_in  = u.get("input_tokens", 0)
+                tok_out = u.get("output_tokens", 0)
+                cached  = (u.get("input_tokens_details") or {}).get("cached_tokens", 0)
+                reasoning = (u.get("output_tokens_details") or {}).get("reasoning_tokens", 0)
+            else:
+                ch   = (data.get("choices") or [{}])[0]
+                text = ((ch.get("message") or {}).get("content") or "").strip()
+                truncated = (ch.get("finish_reason") == "length")
+                tok_in  = u.get("prompt_tokens", 0)
+                tok_out = u.get("completion_tokens", 0)
+                cached  = (u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)
+                reasoning = (u.get("completion_tokens_details") or {}).get("reasoning_tokens", 0)
+
+            p_in, p_out = _model_pricing(model)
+            cost = ((tok_in - cached) * p_in
+                    + cached * p_in * 0.10
+                    + tok_out * p_out) / 1_000_000
+            spent = _record_spend(cost)
+            left  = _BUDGET_USD - spent
+            record_llm_call(task, model, tok_in, cached, tok_out, reasoning,
+                            cost, time.time() - t0, retries=attempt - 1,
+                            truncated=bool(truncated))
+            record_case_call(model, task, {
+                "tokens_in": tok_in, "tokens_cached": cached,
+                "tokens_out": tok_out, "tokens_reasoning": reasoning,
+                "cost_usd": round(cost, 6), "seconds": round(time.time() - t0, 3),
+                "retries": attempt - 1, "truncated": bool(truncated),
+                "effort": effort, "budget_tokens": budget,
+                "cache_hit": bool(cached),
+            })
+            log.info(
+                "OpenAI [%s] %s %.1fs in=%s cached=%s out=%s reasoning=%s "
+                "cost=$%.4f spent=$%.2f left=$%.2f",
+                model, task, time.time() - t0,
+                tok_in, cached, tok_out, reasoning,
+                cost, spent, left,
+            )
+            if left <= _WARN_LEFT:
+                log.warning("⚠️ AI budget LOW — only $%.2f left of $%.2f. "
+                            "Please increase CLAUDE_BUDGET_USD / add credits.",
+                            max(left, 0.0), _BUDGET_USD)
+
+            if text:
+                # P0-A: the answer arrived, but finish_reason=length means the
+                # model was still writing. Hand it back with the flag set so a
+                # structured caller decomposes instead of storing a half object
+                # as that document's complete extraction.
+                _set_truncated(bool(truncated))
+                if truncated:
+                    log.warning("OpenAI [%s] answer TRUNCATED at %s completion "
+                                "tokens — caller must treat it as incomplete",
+                                task, budget)
+                return text
+            # Truncated by the token budget before emitting text: give it more.
+            # (Reasoning models can spend the whole budget thinking — the *-pro
+            # models especially.)
+            if truncated and attempt < _OA_RETRIES:
+                budget *= 2
+                log.warning("OpenAI [%s] empty (output truncated) — retrying "
+                            "with a token budget of %s", task, budget)
+                continue
+            return ""
+        except Exception as e:
+            last_err = f"{e}"
+            if isinstance(e, httpx.HTTPStatusError) and e.response is not None:
+                last_err += f" — {e.response.text[:300]}"
+                if e.response.status_code not in (408, 409, 429, 500, 502, 503, 504):
+                    log.error("OpenAI API [%s] failed: %s", task, last_err)
+                    record_llm_failure(task, last_err)
+                    return ""
+            if attempt < _OA_RETRIES:
+                wait = 2 ** attempt
+                log.warning("OpenAI [%s] attempt %s/%s failed (%s) — retry in %ss",
+                            task, attempt, _OA_RETRIES, last_err[:160], wait)
+                time.sleep(wait)
+    log.error("OpenAI API [%s] failed after %s attempts: %s",
+              task, _OA_RETRIES, last_err[:300])
+    record_llm_failure(task, last_err)
+    return ""
+
+
+def _cloud_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
+                    system: str = "", cache_context: str = "") -> str:
+    """Single cloud entry point — routes to OpenAI or Anthropic.
+
+    P1-H: this is also the ONE provider-level execution governor. Extraction,
+    policy structure, narrative, OCR cleanup, the legacy prefetch calls and
+    chat all reach the provider through here, so bounding it bounds the whole
+    application — which per-module semaphores never could, because their
+    ceilings added up.
+    """
+    fn = _openai_complete if _PROVIDER == "openai" else _claude_complete
+    with llm_gate():
+        return fn(prompt, task, max_tokens, system=system, cache_context=cache_context)
+
+
+def _local_response_truncated(resp) -> bool:
+    """Read common Ollama/llama-index completion metadata shapes."""
+    candidates = [getattr(resp, "raw", None),
+                  getattr(resp, "additional_kwargs", None),
+                  getattr(resp, "response_metadata", None)]
+    message = getattr(resp, "message", None)
+    if message is not None:
+        candidates.extend([getattr(message, "additional_kwargs", None),
+                           getattr(message, "response_metadata", None)])
+    for meta in candidates:
+        if not isinstance(meta, dict):
+            continue
+        reason = str(meta.get("done_reason") or meta.get("finish_reason")
+                     or meta.get("stop_reason") or "").lower()
+        if reason in {"length", "max_tokens", "max_token", "token_limit"}:
+            return True
+        if str(meta.get("status") or "").lower() == "incomplete":
+            return True
+    return False
+
+
+class LLMRouter:
+    def get_llm(self, task: str = "deep"):
+        # CRITICAL 4GB VRAM FIX (local mode): always same model, never load 2 at once
+        return _get_ollama_llm(_PRIMARY_MODEL, _TIMEOUT)
+
+    def complete(self, prompt: str, task: str = "deep", max_tokens: int = 2048,
+                 system: str = "") -> str:
+        if _MODE == "cloud":
+            return _cloud_complete(prompt, task, max_tokens, system=system)
+        # Local mode — original Ollama logic unchanged
+        _set_truncated(False)
+        llm = _get_ollama_llm(_PRIMARY_MODEL, _TIMEOUT)
+        t0 = time.time()
+        try:
+            with llm_gate():
+                resp = llm.complete(prompt)
+            _set_truncated(_local_response_truncated(resp))
+            text = str(resp).strip()
+            log.debug(f"LLM [{task}] done in {time.time()-t0:.1f}s ({len(text)} chars)")
+            return text
+        except Exception as e:
+            log.error(f"LLM complete failed [{task}]: {e}")
+            return ""
+
+    def cached_complete(self, prompt: str, cache_context: str, task: str = "deep",
+                        max_tokens: int = 2048, system: str = "") -> str:
+        """Like complete(), but sends `cache_context` (the uploaded documents)
+        as an Anthropic-cached system block. Call this for every AI step that
+        reuses the same document bundle — the repo-builder, the narrative
+        generators — so the documents are billed at full price ONCE and at 10%
+        thereafter. In local (Ollama) mode there is no caching, so it simply
+        prepends the context to the prompt and calls the normal path.
+        """
+        if _MODE == "cloud":
+            return _cloud_complete(prompt, task, max_tokens,
+                                   system=system, cache_context=cache_context)
+        # Local mode: no caching available — inline the context.
+        merged = f"{cache_context}\n\n{prompt}" if cache_context else prompt
+        return self.complete(merged, task=task, max_tokens=max_tokens, system=system)
+
+    async def acomplete(self, prompt: str, task: str = "deep") -> str:
+        return await asyncio.get_event_loop().run_in_executor(
+            None, self.complete, prompt, task)
+
+    def chat(self, messages: list, task: str = "deep") -> str:
+        if _MODE == "cloud":
+            parts = [f"{m['role'].upper()}: {m['content']}" for m in messages]
+            return _cloud_complete("\n\n".join(parts), task)
+        from llama_index.core.llms import ChatMessage
+        llm = _get_ollama_llm(_PRIMARY_MODEL, _TIMEOUT)
+        try:
+            _set_truncated(False)
+            chat_msgs = [ChatMessage(role=m["role"], content=m["content"]) for m in messages]
+            resp = llm.chat(chat_msgs)
+            _set_truncated(_local_response_truncated(resp))
+            return str(resp.message.content).strip()
+        except Exception as e:
+            log.error(f"LLM chat failed: {e}")
+            return ""
+
+    def is_available(self) -> bool:
+        if _MODE == "cloud":
+            return bool(_OPENAI_KEY if _PROVIDER == "openai" else _ANTHROPIC_KEY)
+        try:
+            import httpx
+            r = httpx.get(f"{_BASE_URL}/api/tags", timeout=3)
+            return r.status_code == 200
+        except Exception:
+            return False
+
+    def list_models(self) -> list:
+        if _MODE == "cloud":
+            return ([_OA_FAST_MODEL, _OA_DEEP_MODEL] if _PROVIDER == "openai"
+                    else [_HAIKU_MODEL, _SONNET_MODEL])
+        try:
+            import httpx
+            r = httpx.get(f"{_BASE_URL}/api/tags", timeout=5)
+            return [m["name"] for m in r.json().get("models", [])]
+        except Exception:
+            return []
+
+    def get_mode(self) -> str:
+        return _MODE
+
+    def get_provider(self) -> str:
+        return _PROVIDER if _MODE == "cloud" else "ollama"
+
+
+_router: Optional[LLMRouter] = None
+
+def get_router() -> LLMRouter:
+    global _router
+    if _router is None:
+        _router = LLMRouter()
+    return _router

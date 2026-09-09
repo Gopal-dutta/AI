@@ -1,0 +1,1969 @@
+"""
+doc_repo.py — AKG AI ClaimBrain — Document Repository builder
+=============================================================
+THE FOUNDATION of the rebuilt pipeline.
+
+Old approach (problem):
+  ~2,000 lines of insurer-specific regex in report_prefetch.py tried to pull
+  exact values (dates, amounts, item lines, policy clauses) out of every
+  document. It was brittle: a new policy format = blank/wrong fields = manual
+  fixes in ChatGPT. It was also hardcoded per insurer, violating the
+  "must work globally" rule.
+
+New approach (this module):
+  Read every document ONCE. For each document, a single cheap Haiku call
+  returns a strict JSON object containing only the exact 1-2 line values that
+  actually live in that document, each tagged with its source filename so any
+  value in the final report is verifiable against the source.
+
+  The result is the "repo": one structured dict per session that downstream
+  code reads from to fill EXACT fields (no AI), while Sonnet uses the repo +
+  the cached document text to write the NARRATIVE fields (Section 8/9, About
+  the Insured, item description).
+
+Cost control:
+  Every Haiku call here goes through router.cached_complete() with the SAME
+  document bundle as the cache_context. The bundle is billed at full price
+  once and at ~10% for every subsequent document's extraction and for the
+  later Sonnet narrative calls. This is why per-doc extraction is cheap even
+  though each call "sees" all documents for cross-reference.
+
+This module produces ONLY exact data. It never writes narrative prose.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple
+
+log = logging.getLogger(__name__)
+
+# ── Bounded concurrency ──────────────────────────────────────────────────────
+# Documents are extracted in parallel AND so are the windows inside one long
+# document. Without a single gate those two levels multiply (6 documents x N
+# windows), so one 200-page policy could open dozens of concurrent calls.
+#
+# P1-H (2026-09-06): the gate is no longer this module's own. It lives in
+# llm/router.py and every provider call in the application passes through it,
+# because a semaphore here bounded extraction ONLY — narrative, the legacy
+# prefetch calls, field_extraction and chat each opened their own pools and
+# their ceilings added up. The router's gate is re-entrant per thread, so
+# holding it here and re-entering it inside _cloud_complete is a pass-through,
+# not a deadlock.
+def _max_concurrent() -> int:
+    from backend.llm.router import _max_llm_concurrency
+    return _max_llm_concurrency()
+
+
+def _CALL_GATE():
+    from backend.llm.router import llm_gate
+    return llm_gate()
+
+# Page tuple shape used everywhere in the codebase: (filename, page_no, text)
+Page = Tuple[str, int, str]
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Document classification — cheap, local, no AI.
+# We only need a coarse type to pick the right extraction question set.
+# ─────────────────────────────────────────────────────────────────────────────
+_DOC_TYPE_SIGNALS: List[Tuple[str, List[str]]] = [
+    # (doc_type, [substrings/patterns that strongly indicate it])
+    ("JIR", [
+        r"joint\s+inspection", r"survey\s+particulars", r"occurrence\s+of\s+loss",
+        r"observations?\s*(?:&|and)\s*findings?", r"date\s+of\s+survey",
+        r"held\s+in\s+presence", r"akg\s+ref",
+    ]),
+    ("MOM", [r"minutes\s+of\s+meeting", r"\bMOM\b"]),
+    ("POLICE", [
+        r"first\s+information\s+report", r"\bF\.?I\.?R\.?\b", r"police\s+station",
+        r"e-?complaint", r"daily\s+diary", r"\bNCR\b",
+    ]),
+    ("INTIMATION", [
+        r"claim\s+intimation", r"intimation\s+(?:mail|email|letter)",
+        r"we\s+wish\s+to\s+intimate", r"loss\s+intimation", r"appointed\s+as\s+surveyor",
+        r"appointment\s+(?:letter|of\s+surveyor)",
+    ]),
+    ("INVOICE", [
+        r"tax\s+invoice", r"\binvoice\s+no\b", r"\bGST\b.*\binvoice\b",
+        r"\be-?invoice\b", r"\bIRN\b", r"bill\s+of\s+supply",
+    ]),
+    ("POLICY", [
+        r"policy\s+(?:no|number|schedule)", r"sum\s+insured", r"policy\s+period",
+        r"insured\s+name", r"erection\s+all\s+risks?", r"industrial\s+all\s+risks?",
+        r"standard\s+fire", r"warranties?", r"exclusions?", r"clauses?\b",
+    ]),
+    # P9-2: an endorsement AMENDS the schedule it attaches to, so it must be a
+    # type of its own — merged into POLICY it competed with the schedule's own
+    # values with no supersede rule and no record of what it replaced.
+    ("ENDORSEMENT", [
+        r"endorsement\s+(?:no|number|schedule|slip)", r"endorsement.{0,40}policy\s*no",
+        r"it\s+is\s+hereby\s+(?:agreed|declared|understood)\s+and\s+(?:declared|agreed)",
+        r"all\s+other\s+terms\s+and\s+conditions\s+remain\s+unaltered",
+        r"in\s+consideration\s+of\s+(?:the\s+)?additional\s+premium",
+    ]),
+    ("STATEMENT", [r"statement\s+of\s+(?:eyewitness|witness)", r"eyewitness"]),
+    ("GR_LR", [r"lorry\s+receipt", r"\bL\.?R\.?\s+no\b", r"goods\s+receipt", r"\bGR\s+no\b"]),
+]
+
+
+def classify_document(text: str, filename: str = "") -> str:
+    """Coarse document type from filename + content. No AI."""
+    # Scan a large slice (not just the first 4k chars) — in OCR'd multi-page docs
+    # the identifying tables (Survey Particulars, Security Details, Minutes of
+    # Meeting, etc.) frequently sit tens of thousands of characters down the page.
+    hay = f"{filename}\n{text[:200000]}".lower()
+    scores: Dict[str, int] = {}
+    for dtype, pats in _DOC_TYPE_SIGNALS:
+        s = 0
+        for p in pats:
+            if re.search(p, hay, re.I):
+                s += 1
+        # filename hint bonus
+        fn = filename.lower()
+        if dtype == "JIR" and ("jir" in fn or "inspection" in fn): s += 2
+        if dtype == "POLICY" and ("policy" in fn or "schedule" in fn): s += 2
+        if dtype == "ENDORSEMENT" and ("endorse" in fn or "endt" in fn): s += 3
+        if dtype == "INTIMATION" and ("intim" in fn or "mail" in fn or "appoint" in fn): s += 2
+        if dtype == "INVOICE" and ("invoice" in fn or "bill" in fn): s += 2
+        if dtype == "POLICE" and ("fir" in fn or "police" in fn or "complaint" in fn): s += 2
+        if s:
+            scores[dtype] = s
+    if not scores:
+        return "GENERAL"
+    return max(scores, key=scores.get)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Per-doc-type extraction question sets.
+# These ask ONLY for exact values that physically live in that document type.
+# Keys align with report_schema.py field keys wherever a 1:1 mapping exists.
+# Values must be verbatim from the document or null — never inferred, never
+# narrative. The model is told to return null rather than guess.
+# ─────────────────────────────────────────────────────────────────────────────
+_COMMON_RULES = (
+    "You are extracting EXACT values from ONE insurance document for a survey "
+    "report data repository. Rules:\n"
+    "- Return ONLY values that appear VERBATIM in THIS document. If a value is "
+    "not present in this document, return null. NEVER guess, infer, or fill "
+    "from general knowledge.\n"
+    "- Copy figures EXACTLY: '5970 metres' stays '5970 metres', not "
+    "'approximately 6 km'. Keep all digits in amounts.\n"
+    "- Dates: return exactly as written in the document (do not reformat).\n"
+    "- Do NOT write sentences or narrative. Single values / short lines only.\n"
+    "- If the document lists items individually (e.g. Male MC4, Female MC4, "
+    "conduit pipe), list ALL of them with their exact quantities — never lump "
+    "as 'accessories'.\n"
+    "- Output STRICT JSON only. No markdown, no commentary, no code fences."
+)
+
+# Field "menus" per doc type. The model fills only what THIS doc contains.
+_DOC_FIELDS: Dict[str, Dict[str, str]] = {
+    "POLICY": {
+        "insured": "Insured/Principal/Assured full name AND postal address, two lines 'NAME\\nADDRESS WITH PINCODE'. May be labelled Insured/Principal/Assured/Policyholder/Contractor.",
+        "insurer": ("Insurance company name AND office address as 'NAME\\nADDRESS'. "
+                    "CRITICAL ADDRESS RULE — a policy usually prints SEVERAL addresses: "
+                    "(a) Registered/Head Office (often on page 1 and in the footer, e.g. "
+                    "'Bajaj Allianz House, Airport Road, Yerawada, Pune'), and (b) a "
+                    "'Policy issuing office' / 'Correspondence address for communication by "
+                    "policyholder for claim, service request, notice' — usually inside the "
+                    "Policy Schedule pages. You MUST return the POLICY ISSUING OFFICE / "
+                    "CORRESPONDENCE address, NOT the Registered/Head Office. If no "
+                    "issuing/correspondence label exists anywhere, return the insurer branch "
+                    "address in the same city or state as the insured's address; only if the "
+                    "head office is the ONLY address printed may you return it. For "
+                    "co-insurance use the leader (highest share)."),
+        "policy_no": "Policy number exactly as printed.",
+        "policy_period": "Policy period / period of insurance (from and to).",
+        "type_of_policy": "Policy type from the document title (e.g. ERECTION ALL RISKS, INDUSTRIAL ALL RISKS, STANDARD FIRE AND SPECIAL PERILS, BURGLARY).",
+        "sum_insured": "Sum insured / total sum insured. Return the figure as a STRING exactly as printed in the document, KEEPING the original comma grouping and decimals (e.g. '84,00,00,000.00' — NOT 8400000000 or 8400000000.0). If the policy breaks it into sections (MD Fire, MD MB, BI Fire, BI MB, LoI), return a JSON object {label: amount-string} with each amount as a string in the same exact format.",
+        "policy_excess": ("ALL policy excess / deductible clauses printed ANYWHERE in the "
+                          "policy — every section's excess separately (e.g. Fire/Material "
+                          "Damage excess, Burglary excess, Business Interruption excess, "
+                          "each-and-every-claim excess, act-of-God/AOG excess, terrorism "
+                          "excess). Return a JSON array of strings, each the EXACT clause "
+                          "wording as printed, one entry per distinct excess. If only one "
+                          "excess exists in the whole policy, return an array with that one "
+                          "entry. Do NOT add commentary about what was not found."),
+        "clause_names": "List of clause/endorsement NAMES only (e.g. '50:50 Clause', '72 Hours Clause', 'Escalation Clause'). Names only — NOT their full text. Return as a JSON array of strings.",
+        "warranties": "Warranties — the EXACT wording as printed in the policy (full text). Return as a JSON array of strings, one per warranty.",
+        "conditions": "Special conditions — exact wording. JSON array of strings.",
+        "exclusions": "Exclusions — exact wording. JSON array of strings.",
+        "covers": "Covers / add-on covers / extensions listed. JSON array of strings.",
+        "co_insurance": "Co-insurance details if any (insurer names and their share %). JSON array of {insurer, share} or null.",
+        "risk_location": "Risk location / site of erection / premises address as per policy, with pincode.",
+        "project_capacity": "Project capacity if stated (e.g. 'AC: 50 MW / DC: 65 MW' or '40 MW').",
+        "commissioning_date": "Commissioning date if stated.",
+        "insured_business": "Business / occupation of the insured if stated.",
+        "wtg_total_capacity": "For WIND projects: total capacity of the wind project (e.g. '50.4 MW'), if stated.",
+        "wtg_total_nos": "For WIND projects: total number of wind turbine generators (WTGs), if stated.",
+        "erection_principal": "For ERECTION/EAR projects: the Principal / Employer / Owner named in the policy.",
+        "erection_contractor": "For ERECTION/EAR projects: the Contractor / Principal Contractor named in the policy.",
+        "erection_project_name": "For ERECTION/EAR projects: the name/title of the project or contract works as printed.",
+        "erection_contract_value": "For ERECTION/EAR projects: the contract value / contract price, figure exactly as printed.",
+        "deductible_excess": "The excess/deductible that applies to THIS claim's section, verbatim, if the schedule names one specific to the insured section. Otherwise null.",
+    },
+    "JIR": {
+        "affected_item_name": "The FULL 'Occurrence of loss' / affected-items line VERBATIM with ALL quantities and item types (e.g. 'Cable & Connector - 263 Nos / Conduit Pipe 1500 mtr / 5.07 KM Cable'). Do not summarise.",
+        "item_quantities": "Each distinct stolen/damaged item with its exact quantity. JSON array of {item, quantity}.",
+        "date_of_loss": "Date of loss exactly as written.",
+        "date_of_survey": "Date of survey exactly as written.",
+        "location_of_loss": "Location of loss / site address.",
+        "held_in_presence_of": "Persons in whose presence the survey was held (designations if given).",
+        "place_held_at": "Place where the survey/inspection was held.",
+        "estimated_loss": "Estimated / intimated loss amount as per JIR. Keep all digits.",
+        "cause_of_loss_short": "Cause of loss as stated in the JIR (short, verbatim — not your own words).",
+        "security_guards": "Security guard count if stated, e.g. 'Day: 11, Night: 11'. Verbatim. If not stated, null.",
+        "cctv_detail": "CCTV detail / count if stated, e.g. '18 Nos.'. If not stated, null.",
+        "security_arrangement": "Name of the security agency / arrangement if stated (e.g. 'Mahalaxmi Security Agency'). If not stated, null.",
+        "project_capacity": "Project capacity (AC/DC) if stated.",
+        "commissioning_date": "Commissioning date if stated.",
+        "wtg_total_capacity": "For WIND projects: total project capacity (e.g. '50.4 MW'), if stated.",
+        "wtg_total_nos": "For WIND projects: total number of WTGs, if stated.",
+        "wtg_affected_capacity": "For WIND projects: affected/damaged WTG capacity, if stated.",
+        "erection_principal": "For ERECTION/EAR projects: the Principal / Employer / Owner.",
+        "erection_contractor": "For ERECTION/EAR projects: the Contractor.",
+        "erection_project_name": "For ERECTION/EAR projects: name/title of the project or contract works.",
+        "erection_contract_value": "For ERECTION/EAR projects: contract value if stated. Keep all digits.",
+        "documents_collected": "Documents collected / handed over at the time of survey, as listed in the document. JSON array of strings. If none listed, null.",
+        "documents_requested": "Documents requested from the insured / still awaited, as listed. JSON array of strings. If none listed, null.",
+        "reason_of_delay": "Reason recorded for any delay in intimation or survey, verbatim. If none stated, null.",
+        "akg_ref": "AKG / surveyor reference number if present.",
+        "incident_count": "If the document states this was the Nth incident in N days, capture that statement verbatim.",
+    },
+    "POLICE": {
+        "police_doc_type": "Is this an 'FIR' or an 'e-complaint' or 'NCR' or 'daily diary entry'? Return the exact term used.",
+        "police_ref_no": "FIR / complaint / DD reference number.",
+        "police_date": "Date of filing exactly as written.",
+        "police_station": "Police station name.",
+        "reported_loss": "Loss/theft described in the police document (verbatim, short).",
+    },
+    "INTIMATION": {
+        "appointed_by": "Name and/or designation of the person who appointed the surveyor (intimator). May be a broker or insurer official.",
+        "intimation_date": "Date of intimation / appointment exactly as written.",
+        "broker": "Broker name if mentioned.",
+        "internal_file_no": "Insurer's internal file/claim number if mentioned.",
+        "reported_loss_amount": "Loss amount mentioned in the intimation, if any. Keep all digits.",
+        "loss_site": "Loss site / location mentioned in the intimation.",
+    },
+    "INVOICE": {
+        "invoice_no": "Invoice number exactly as printed.",
+        "invoice_date": "Invoice date exactly as written.",
+        "invoice_amount": "Invoice total / value. Keep all digits.",
+        "supplier": "Supplier / seller / consignor name.",
+        "buyer": "Buyer / consignee name.",
+        "line_items": "Line items with quantity and amount. JSON array of {description, quantity, amount}.",
+    },
+    "GR_LR": {
+        "lr_no": "LR / GR number.",
+        "lr_date": "LR / GR date.",
+        "transporter": "Transporter / carrier name.",
+        "consignor": "Consignor name.",
+        "consignee": "Consignee name.",
+    },
+    "STATEMENT": {
+        "statement_by": "Designation of person giving the statement (NOT full name).",
+        "statement_summary": "Key factual points stated, verbatim short bullets. JSON array of strings.",
+        "statement_date": "Date of statement.",
+    },
+    "MOM": {
+        "meeting_date": "Date of meeting.",
+        "attendees": "Designations of attendees (NOT full names). JSON array of strings.",
+        "decisions": "Key decisions / agreed points, verbatim short. JSON array of strings.",
+    },
+    "GENERAL": {
+        "key_values": "Any clearly-labelled exact values (dates, amounts, names, reference numbers) present in this document. JSON object of {label: value}.",
+    },
+}
+
+# An endorsement is a policy document that AMENDS an earlier schedule, so it is
+# asked the same questions as a POLICY plus what only an endorsement carries.
+# It is built here rather than typed out again so the two can never drift.
+_DOC_FIELDS["ENDORSEMENT"] = dict(_DOC_FIELDS["POLICY"])
+_DOC_FIELDS["ENDORSEMENT"].update({
+    "endorsement_no": "Endorsement number / reference exactly as printed.",
+    "endorsement_date": "Endorsement effective date exactly as written.",
+    "endorsement_effect": ("What this endorsement CHANGES, in the document's own "
+                           "words — e.g. 'Sum Insured revised to ...', 'Policy "
+                           "period extended to ...', 'Warranty XYZ added'. JSON "
+                           "array of short verbatim strings."),
+})
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Structured POLICY extraction (AI-first, P5).
+#
+# The flat `_DOC_FIELDS["POLICY"]` menu above answers "what is the sum insured"
+# with a single string. A real policy schedule is a HIERARCHY (Section I ->
+# item 1 -> sub-item 1(a) -> component "Invoice Cost"), and its add-on covers,
+# warranties, exclusions and clauses each may carry their own monetary limit.
+# Regex cannot see that structure; the model can. This second call runs ONLY for
+# documents classified POLICY, shares the same cached document bundle as the
+# flat extraction (so the input tokens are prompt-cached, not re-billed), and is
+# cached per document by src_hash exactly like the flat fields.
+# ─────────────────────────────────────────────────────────────────────────────
+_POLICY_STRUCTURE_QUESTION = """Read the WHOLE policy schedule for '{fn}' and return its
+structure as STRICT JSON. This is a structure-preserving extraction: keep the
+document's own rows, order and hierarchy. Never invent a value.
+
+Return exactly this shape:
+
+{{
+  "sum_insured_rows": [
+    {{"sl_no": "1(c)", "description": "<row label VERBATIM>", "amount": "<figure exactly as printed, or empty string>",
+      "level": 2, "section": "SECTION I - MATERIAL DAMAGE", "source_label": "<the printed label the amount sat under>",
+      "value_kind": "main_si"}}
+  ],
+  "co_insurance": [{{"sl_no": "1", "insurer": "<company>", "office": "<issuing office or empty>", "share": "75%", "role": "<leader|follower|empty>"}}],
+  "excess":        [{{"claim_type": "<e.g. Acts of God / Testing / Theft / Policy Excess>", "text": "<clause VERBATIM>"}}],
+  "clauses":       [{{"name": "<clause name>", "code": "<endorsement code or empty>", "limit": "<amount or empty>"}}],
+  "warranties":    [{{"name": "<warranty name/wording>", "code": "", "limit": ""}}],
+  "conditions":    [{{"name": "<condition>", "code": "", "limit": ""}}],
+  "exclusions":    [{{"name": "<exclusion>", "code": "", "limit": ""}}],
+  "addon_covers":  [{{"name": "<cover name>", "code": "", "limit": "<limit of indemnity, verbatim>", "excess": "<excess text or empty>"}}],
+  "coverage_status": {{"Earthquake Cover": "YES", "Terrorism Cover": "NO"}},
+  "premium":       {{"net": "<net/base premium>", "tax": "<GST/IGST total>", "total": "<total premium payable>"}}
+}}
+
+RULES — follow every one:
+1. NEVER decide what a number means from its size. Decide from its printed
+   label, its table column header, its row description and its section heading.
+   The main Sum Insured is the value declared for the insured property/project
+   under the main damage section. A figure under a "Limit of Indemnity" column
+   inside an add-on table is that add-on's sub-limit, NOT the sum insured.
+2. NEVER return a premium, GST/IGST/CGST/SGST, stamp duty, loading, discount,
+   tax or refund as a sum insured or as a cover limit.
+3. PRESERVE EMPTY ROWS. If the schedule prints a row, sub-item or a table
+   heading with no figure against it, still return it with "amount": "".
+   Do not delete it and do not guess a value for it. If the policy itself
+   prints "N/A", "Not Covered", "Nil" or "0", return that text verbatim.
+4. "level" is the nesting depth: 0 = section heading row (e.g. "SECTION I -
+   MATERIAL DAMAGE"), 1 = numbered item, 2 = lettered sub-item, 3 = component
+   line under a sub-item. "sl_no" is the printed serial ("1", "1(a)", "2") or
+   "" when the row has none. Keep the document's reading order.
+5. "value_kind" is one of: main_si, sub_limit, first_loss, loi,
+   percentage_limit. Use sub_limit for add-on / extension / clause limits.
+6. Percentage or formula limits ("Up to 10% of SI", "30% of net claim amount",
+   "5% of claim amount subject to minimum Rs. 50,000") are returned VERBATIM as
+   the amount/limit string. Do not convert them to a number.
+7. Amounts keep the document's own formatting, including Indian comma grouping
+   and decimals (e.g. "5,36,90,00,000.00").
+8. Every add-on / warranty / exclusion / clause keeps BOTH its name and its
+   limit here. Do not drop the limit because the item is not a sum insured.
+9. Anything the policy does not state stays an empty list / empty string.
+10. CO-INSURANCE: "role" is "leader" for the leading/administering insurer and
+   "follower" for the others. Use the policy's own wording ("Leader",
+   "Lead Insurer", "Follower", "Co-insurer"). If the policy does not say which
+   is the leader, return "" — do NOT infer it from the largest share.
+11. Every item in "clauses", "warranties", "conditions", "exclusions" and
+   "addon_covers" also carries "kind": "heading" for a section heading row,
+   "item" for a real separate item, "continuation" for a line that is the
+   CONTINUATION of the previous item's sentence. A policy PDF wraps sentences
+   across lines and OCR turns those wraps into line breaks — do NOT return a
+   wrapped half-sentence as its own item; mark it "continuation" (or, better,
+   join it onto the item it belongs to). Only start a new "item" where the
+   source is genuinely a separate clause/warranty/condition/exclusion/cover.
+12. CLASSIFY EACH ITEM ONCE, into the list where it belongs. An exclusion goes
+   in "exclusions" only, a warranty in "warranties" only. Do not repeat the
+   same item across lists because the policy mentions it in more than one place.
+13. RELEVANCE TO THIS LOSS. Every entry in "sum_insured_rows", "excess" and
+   "addon_covers" also carries:
+       "applies_to_loss": true|false,
+       "relevance": "<max 12 words saying why>"
+   Read the OTHER documents in the cached context (intimation, JIR, claim form,
+   police report) to learn WHAT WAS DAMAGED and WHAT CAUSED THE LOSS, then
+   decide, per row, whether that row governs THIS claim. Examples: an
+   earthquake loss makes the earthquake/AOG cover and its deductible relevant
+   and the terrorism sub-limit irrelevant; damage to plant and machinery makes
+   the Plant & Machinery sum insured relevant and the Stock sum insured
+   irrelevant unless stock was also damaged. Judge from the row's LABEL and
+   SECTION and from the reported cause and affected property — NEVER from
+   whether a number sits near words like "sum", "loss" or "premium", and never
+   from the size of the figure. A section heading row is relevant when any of
+   its children are. When the documents do not say enough to decide, return
+   true (keeping a row costs the surveyor a glance; dropping a real one costs
+   the claim). "applies_to_loss" NEVER changes an amount or a wording — it is
+   only a flag, and every row is still returned.
+
+14. CLASSIFY BEFORE YOU VALUE. Decide first which category a printed row
+   belongs to -- excess/deductible, clause, warranty, condition, exclusion,
+   cover/add-on -- and only then, from what is LEFT, decide whether it is a
+   sum insured. "sum_insured_rows" carries DECLARED MONETARY SUM INSURED
+   VALUES only. It must NEVER contain a percentage ("5% of claim amount"),
+   a formula ("in excess of 1% claim amount"), a cover caption with no figure
+   ("Add On Covers", "Professional Fees Cover"), a "COVERED UPTO INR 5 CR
+   AOA;AOY" style limit marker, a time excess ("7 Days of Standard Gross
+   Profit"), a deductible, or a bare "Nil". Those belong in "excess",
+   "addon_covers", "clauses", "warranties", "conditions" or "exclusions",
+   each carrying its own "limit" verbatim.
+15. WRITE EVERY VALUE IN FULL. Never abbreviate a clause, warranty, condition,
+   exclusion or cover, never end one with "..." and never summarise a list as
+   "and N more". If the policy prints the whole sentence, return the whole
+   sentence.
+
+Return ONLY the JSON object."""
+
+
+# -- Step 13: the reported-loss brief the relevance judgement reads ----------
+# Rule 13 of _POLICY_STRUCTURE_QUESTION asks the model to decide, per policy
+# row, whether that row governs THIS claim. It used to have to infer the loss
+# from the raw intimation/JIR text sitting in the cached bundle. This hands it
+# the case as the rest of the pipeline already understands it -- the website API
+# values, the exact fields and, once they exist, the narrative sections -- so
+# ILA and FSR judge relevance from ONE shared reading of the case instead of
+# each re-interpreting the documents. Deterministic string building, no AI call.
+_LOSS_CTX_FIELDS: List[Tuple[str, Tuple[str, ...]]] = [
+    ("Insured",                     ("insured",)),
+    ("Date of loss",                ("date_of_loss",)),
+    ("Location of loss",            ("location_of_loss", "place_of_loss")),
+    ("Type of policy",              ("type_of_policy",)),
+    ("Policy sum insured (as extracted)", ("sum_insured",)),
+    ("Policy excess (as extracted)", ("policy_excess", "deductible_excess")),
+    ("Cause of loss",               ("cause_of_loss",)),
+    ("Incident in brief",           ("incident_in_brief",)),
+    ("Nature and extent of damage", ("nature_extent_of_damage",)),
+    ("Observation and findings",    ("observation_and_findings",)),
+    ("Affected items / equipment",  ("affected_items_specification",
+                                     "item_description", "affected_item_spec")),
+]
+_LOSS_CTX_FIELD_MAX = 900
+_LOSS_CTX_MAX = 6000
+_LOSS_CTX_HDR = "===== REPORTED LOSS (this claim) ====="
+
+
+def build_loss_context(fields: Dict[str, Any]) -> str:
+    """A short, stable brief of the reported loss, built from fields the
+    pipeline already holds. Returns "" when nothing is known yet."""
+    lines: List[str] = []
+    for label, keys in _LOSS_CTX_FIELDS:
+        val = ""
+        for k in keys:
+            v = fields.get(k)
+            if isinstance(v, str) and v.strip():
+                val = v.strip()
+                break
+        if not val:
+            continue
+        val = re.sub(r"<[^>]+>", " ", val)
+        val = re.sub(r"\s+", " ", val).strip()
+        if len(val) > _LOSS_CTX_FIELD_MAX:
+            val = val[:_LOSS_CTX_FIELD_MAX].rstrip() + " ..."
+        lines.append("%s: %s" % (label, val))
+    if not lines:
+        return ""
+    body = "\n".join(lines)
+    if len(body) > _LOSS_CTX_MAX:
+        body = body[:_LOSS_CTX_MAX].rstrip() + " ..."
+    return _LOSS_CTX_HDR + "\n" + body
+
+
+def extract_policy_structure(fn: str, cache_bundle: str, router,
+                             max_tokens: int = 9000,
+                             loss_context: str = "",
+                             window: Optional[Tuple[int, int, str]] = None,
+                             domain_hints: str = "",
+                             return_status: bool = False,
+                             ) -> Dict[str, Any]:
+    """One structured pass over a POLICY document. Returns {} on any failure —
+    the caller keeps the flat fields and the legacy regex fallback.
+
+    `window` (U-3): when the policy is longer than one extraction window, the
+    caller passes (first_page, last_page, text) and this reads THAT slice
+    verbatim instead of the bundle's truncated head copy. Results are merged by
+    the caller, so a 200-page schedule is read end to end.
+    """
+    if window and window[2]:
+        _p0, _p1, _wtext = window
+        _span = f"page {_p0}" if _p0 == _p1 else f"pages {_p0}-{_p1}"
+        src = (
+            f"\n\nThe text of '{fn}', {_span}, is reproduced below. Extract the "
+            f"policy structure from THIS TEXT ONLY: everything present here, and "
+            f"nothing that is not here — the other parts of this document are "
+            f"extracted separately and merged. The case document index in the "
+            f"cached context may be read for one purpose alone: to learn what "
+            f"was damaged and what caused the loss, so that rule 13's "
+            f"\"applies_to_loss\" can be judged."
+            f"\n\n===== {fn} ({_span}) =====\n{_wtext}"
+        )
+    else:
+        src = (
+            f"\n\nThe full text of '{fn}' is in the cached context above under "
+            f"'===== DOCUMENT: {fn} ====='. Extract the policy structure from THAT "
+            f"document only. The other documents in the context may be read for one "
+            f"purpose alone: to learn what was damaged and what caused the loss, so "
+            f"that rule 13's \"applies_to_loss\" can be judged."
+        )
+    prompt = _POLICY_STRUCTURE_QUESTION.format(fn=fn) + src
+    if domain_hints:
+        # Engineering-insurance VOCABULARY only (backend/rag/engineering_domain).
+        # It says what a policy of this class may print and what wordings the
+        # same concept hides behind, so a term is RECOGNISED when it is there.
+        # It carries its own disclaimer: nothing in it may be assumed to exist,
+        # and it can never be the source of a value.
+        prompt += "\n\n" + domain_hints
+    if loss_context:
+        prompt += (
+            "\n\nThe reported loss is summarised below. Judge rule 13's "
+            '"applies_to_loss" and "relevance" against THIS, together '
+            'with the evidence documents. It describes the claim only -- '
+            'never copy an amount or a wording from it into the policy '
+            'structure.'
+            "\n\n" + loss_context
+        )
+    def _call(mt: int) -> Tuple[Dict[str, Any], bool]:
+        """(structure, complete). P0-A: `complete` is False when the provider
+        cut the answer off (finish_reason=length) or the JSON had to be
+        salvaged — a policy structure missing its tail of clauses looks exactly
+        like a policy that has none."""
+        try:
+            from backend.llm.router import call_with_completion
+            with _CALL_GATE():
+                outcome = call_with_completion(
+                    router, "cached_complete", prompt,
+                    cache_context=cache_bundle, task="deep", max_tokens=mt,
+                    system=_COMMON_RULES)
+            raw = outcome.text
+        except Exception as e:
+            log.warning("policy_structure call failed for %s: %s", fn, e)
+            return {}, False
+        parsed, whole = _parse_json_checked(raw)
+        return (parsed or {}), bool(whole and outcome.complete)
+
+    data, complete = _call(max_tokens)
+    # Completion recovery belongs to extract_policy_structure_all, which can
+    # DECOMPOSE the affected source window. This leaf never promotes a partial
+    # object by re-sending the same logical unit with a larger budget, and the
+    # partial it returns is diagnostic: `complete` is False, and every caller
+    # reads that flag before merging anything (P0-A / U-6).
+    if data and not complete:
+        log.warning("policy_structure for %s is INCOMPLETE (answer truncated) "
+                    "— stored as far as it was read; the tail of the schedule "
+                    "may be missing", fn)
+    if not isinstance(data, dict):
+        return ({}, False) if return_status else {}
+    # Keep only the keys we asked for, and only in the shapes we asked for.
+    out: Dict[str, Any] = {}
+    for k in ("sum_insured_rows", "co_insurance", "excess", "clauses",
+              "warranties", "conditions", "exclusions", "addon_covers"):
+        v = data.get(k)
+        if isinstance(v, list):
+            rows = [r for r in v if isinstance(r, dict)]
+            if rows:
+                out[k] = rows
+    for k in ("coverage_status", "premium"):
+        d = data.get(k)
+        if isinstance(d, dict) and d:
+            kept = {str(a): str(b) for a, b in d.items()
+                    if b is not None and str(b).strip()}
+            if kept:
+                out[k] = kept
+    if return_status:
+        return out, complete
+    return out if complete else {}
+
+
+# M-1 (2026-09-06) — recovery decomposition is bounded.
+# An incomplete policy window is halved and re-extracted; without a bound that
+# recursion runs until the text is indivisible (60k -> 30k -> 15k -> 7.5k ->
+# ~4k), i.e. up to 63 leaf calls for ONE original window. A binary split at
+# depth 2 is 1 + 2 + 4 = 7 calls, which is the ceiling below. The budget is
+# allocated PER ORIGINAL WINDOW, never per case, so one bad window cannot
+# starve the rest of the document or the other documents.
+_RECOVERY_MAX_DEPTH = 2
+_RECOVERY_MAX_CALLS = 7
+
+
+def extract_policy_structure_all(fn: str, cache_bundle: str, router,
+                                 loss_context: str = "",
+                                 windows: Optional[List[Tuple[int, int, str]]] = None,
+                                 domain_hints: str = "",
+                                 single_pass: bool = False
+                                 ) -> Dict[str, Any]:
+    """extract_policy_structure over EVERY window of a long policy, merged.
+
+    One window (the common case) is one call and behaves exactly as before.
+    `single_pass=True` is the small-case route: the whole document is already
+    in the cached prefix, so the window text is not repeated in the request.
+
+    Windows are INDEPENDENT jobs, so they run concurrently (bounded by
+    `_CALL_GATE`) and are merged afterwards in window order — the merge is
+    order-deterministic regardless of completion order.
+    """
+    if not windows:
+        data, ok = extract_policy_structure(
+            fn, cache_bundle, router, loss_context=loss_context,
+            domain_hints=domain_hints, return_status=True)
+        if ok:
+            return data
+        return {"_incomplete_windows": ["unknown"]}
+
+    def _recover_window(w, use_bundle=False, depth=0, budget=None):
+        """Return only complete subresults plus labels of unresolved pieces.
+
+        M-1 cost safety: the decomposition is BOUNDED per original window by
+        `_RECOVERY_MAX_DEPTH` and `_RECOVERY_MAX_CALLS`. The budget list is
+        created per original window, so one pathological window can never
+        starve the other windows or the other documents of the case.
+
+        Exhausting the budget is a cost stop, NOT permission to accept partial
+        business data: the unresolved piece is labelled and merged into
+        nothing, exactly as an indivisible incomplete window already was.
+        """
+        if budget is None:
+            budget = [_RECOVERY_MAX_CALLS]
+        label = str(w[0]) if w[0] == w[1] else "%s-%s" % (w[0], w[1])
+        if budget[0] <= 0:
+            log.warning("policy_structure for %s window %s: recovery budget of "
+                        "%d call(s) exhausted; this window stays INCOMPLETE and "
+                        "contributes no rows", fn, label, _RECOVERY_MAX_CALLS)
+            return {}, [label]
+        budget[0] -= 1
+        data, ok = extract_policy_structure(
+            fn, cache_bundle, router, loss_context=loss_context,
+            window=None if use_bundle else w,
+            domain_hints=domain_hints, return_status=True)
+        if ok:
+            return data, []
+        halves = (_split_window(w, max(4000, len(w[2]) // 2))
+                  if depth < _RECOVERY_MAX_DEPTH else [w])
+        if len(halves) <= 1:
+            log.warning("policy_structure for %s window %s remains INCOMPLETE; "
+                        "partial rows are diagnostic only and will not be merged",
+                        fn, label)
+            return {}, [label]
+        merged: Dict[str, Any] = {}
+        incomplete: List[str] = []
+        for half in halves:
+            part, missing = _recover_window(half, use_bundle=False,
+                                            depth=depth + 1, budget=budget)
+            if part:
+                _merge_policy_structure(merged, part)
+            incomplete.extend(missing)
+        return merged, incomplete
+
+    if single_pass:
+        # The legal single-pass route has one complete document in the cached
+        # prefix. If that response is incomplete, decompose this document only.
+        data, incomplete = _recover_window(windows[0], use_bundle=True)
+        if incomplete:
+            data.setdefault("_incomplete_windows", incomplete)
+        return data
+
+    def _one(iw):
+        wi, w = iw
+        try:
+            data, incomplete = _recover_window(w)
+            return wi, data, incomplete
+        except Exception as e:
+            log.warning("policy_structure window %s-%s failed for %s: %s",
+                        w[0], w[1], fn, e)
+            return wi, {}, [str(w[0]) if w[0] == w[1]
+                            else "%s-%s" % (w[0], w[1])]
+
+    workers = min(len(windows), _max_concurrent())
+    parts: Dict[int, Dict[str, Any]] = {}
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+        incomplete_by_window: Dict[int, List[str]] = {}
+        for wi, part, missing in ex.map(_one, list(enumerate(windows))):
+            parts[wi] = part or {}
+            incomplete_by_window[wi] = missing
+    out: Dict[str, Any] = {}
+    _empty = []
+    for wi in range(len(windows)):
+        if parts.get(wi):
+            _merge_policy_structure(out, parts[wi])
+        if incomplete_by_window.get(wi):
+            _empty.extend(incomplete_by_window[wi])
+        elif not parts.get(wi):
+            _empty.append("%s-%s" % (windows[wi][0], windows[wi][1]))
+    if _empty:
+        # A window that produced nothing is a HOLE in the policy structure and
+        # looks exactly like a policy that has no clauses there. Say so.
+        log.warning("policy_structure for %s: %d of %d window(s) returned "
+                    "nothing (pages %s) — clauses printed on those pages are "
+                    "NOT in this structure", fn, len(_empty), len(windows),
+                    ", ".join(_empty))
+        out.setdefault("_incomplete_windows", _empty)
+    log.info("policy_structure for %s merged over %d window(s)", fn, len(windows))
+    return out
+
+
+def _build_all_fields() -> Dict[str, str]:
+    """Union of EVERY field across all document types, so any uploaded document
+    — whatever it is classified as, or even a completely unknown / unnamed OCR
+    document — is asked for ALL possible fields. This removes the previous
+    hard-coding where, e.g., security/held-at/capacity were only ever asked of
+    a document classified 'JIR'. For a key that appears in several menus, the
+    most detailed (longest) description is kept."""
+    merged: Dict[str, str] = {}
+    # GENERAL's key_values catch-all is added last so it always survives.
+    order = [dt for dt in _DOC_FIELDS if dt != "GENERAL"] + ["GENERAL"]
+    for dt in order:
+        for k, desc in _DOC_FIELDS[dt].items():
+            if k not in merged or len(desc) > len(merged[k]):
+                merged[k] = desc
+    return merged
+
+_ALL_FIELDS: Dict[str, str] = _build_all_fields()
+
+
+def _field_menu_block() -> str:
+    """The JSON shape every document extraction must return.
+
+    ~17k characters of field menu that used to be re-sent inside EVERY
+    extraction prompt — the single largest repeated payload in the run, and the
+    one part of it that is byte-identical on every call. It now lives in the
+    cached PREFIX instead, so it is billed at full price once and at ~10%
+    thereafter. The menu itself is unchanged: every document is still asked for
+    the FULL union of fields, so an invoice can still supply item specs and an
+    unnamed OCR document still yields everything it has.
+    """
+    lines = [f'  "{k}": null,  // {desc}' for k, desc in _ALL_FIELDS.items()]
+    return ("===== REQUIRED JSON SHAPE =====\n"
+            "Every extraction answer must be a JSON object in exactly this "
+            "shape. Replace a null with the value only when it appears in the "
+            "document text you are given; keep every field you cannot find as "
+            "null.\n{\n" + "\n".join(lines) + "\n}")
+
+
+def _build_doc_question(doc_type: str, filename: str) -> str:
+    # De-hardcoded: every document is asked for the FULL union of fields, so any
+    # document can supply any field (an invoice can carry item specs, an FIR can
+    # carry security details, an unnamed OCR doc still yields everything it has).
+    return (
+        f"This document was auto-classified as: {doc_type} (file: {filename}), "
+        f"but do NOT let that limit you.\n\n"
+        f"Extract EVERY field of the REQUIRED JSON SHAPE given in the context "
+        f"above that actually appears anywhere in the text below. Fill a value "
+        f"only if it is present in that text; leave every field you cannot find "
+        f"as null. Read the WHOLE text, including tables and sections far down "
+        f"the page (survey particulars, security details, project capacity, "
+        f"held-at, etc. are often deep in the text).\n\n"
+        f"Return ONLY the JSON object, with every key of the required shape."
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Robust JSON parsing (newline-in-string tolerant) — proven approach reused
+# from the existing observation parser.
+# ─────────────────────────────────────────────────────────────────────────────
+def _provider_truncated() -> bool:
+    """True when the completion this thread just made was cut off by the token
+    budget. Router-side flag (P0-A); False if the router predates it."""
+    try:
+        from backend.llm.router import last_call_truncated
+        return bool(last_call_truncated())
+    except Exception:
+        return False
+
+
+def _parse_json_lenient(raw: str) -> Optional[dict]:
+    """Parse, salvaging a truncated object. Callers that must not accept a
+    partial answer use _parse_json_checked instead."""
+    return _parse_json_checked(raw)[0]
+
+
+def _parse_json_checked(raw: str) -> Tuple[Optional[dict], bool]:
+    """(parsed, complete).
+
+    P0-A: `complete` is False when the object had to be SALVAGED — i.e. the
+    model was cut off mid-JSON. A salvaged object parses and looks like a
+    normal result, which is exactly why it used to be stored as a document's
+    finished extraction; every field the model had not reached yet was silently
+    absent and nothing said so.
+    """
+    if not raw:
+        return None, False
+    raw = re.sub(r"```json\s*", "", raw)
+    raw = re.sub(r"```\s*$", "", raw).strip()
+    m = re.search(r"\{.*\}", raw, re.DOTALL)
+    if m:
+        raw = m.group(0)
+    try:
+        return json.loads(raw), True
+    except json.JSONDecodeError:
+        pass
+    # Escape raw newlines/tabs that sit INSIDE quoted string values. We walk the
+    # text tracking whether we're inside a JSON string; any newline seen while
+    # inside a string is replaced with the literal escape \n so json.loads works.
+    out, in_str, esc = [], False, False
+    for ch in raw:
+        if esc:
+            out.append(ch); esc = False; continue
+        if ch == "\\":
+            out.append(ch); esc = True; continue
+        if ch == '"':
+            in_str = not in_str; out.append(ch); continue
+        if in_str and ch == "\n":
+            out.append("\\n"); continue
+        if in_str and ch == "\r":
+            continue
+        if in_str and ch == "\t":
+            out.append("\\t"); continue
+        out.append(ch)
+    fixed = "".join(out)
+    try:
+        return json.loads(fixed), True
+    except json.JSONDecodeError:
+        pass
+    # Last resort: the JSON was TRUNCATED (model hit the token cap mid-object).
+    # Take from the first '{', drop any trailing partial key/value, and close
+    # all still-open strings, objects and arrays so we salvage what arrived.
+    start = fixed.find("{")
+    if start < 0:
+        return None, False
+    s = fixed[start:]
+    # If we're in the middle of a string, cut back to the last completed value.
+    in_str, esc, depth_stack, last_safe = False, False, [], None
+    res = []
+    for ch in s:
+        res.append(ch)
+        if esc:
+            esc = False; continue
+        if ch == "\\":
+            esc = True; continue
+        if ch == '"':
+            in_str = not in_str; continue
+        if in_str:
+            continue
+        if ch in "{[":
+            depth_stack.append("}" if ch == "{" else "]")
+        elif ch in "}]":
+            if depth_stack:
+                depth_stack.pop()
+        elif ch == ",":
+            last_safe = len(res)  # a complete key:value just ended
+    salvage = "".join(res)
+    if in_str:
+        # cut at last completed value (before the dangling comma point)
+        if last_safe:
+            salvage = "".join(res[:last_safe]).rstrip().rstrip(",")
+        else:
+            salvage = salvage.rsplit('"', 2)[0]
+    else:
+        salvage = salvage.rstrip().rstrip(",")
+    # close any still-open brackets
+    closers = []
+    in_str2, esc2 = False, False
+    st = []
+    for ch in salvage:
+        if esc2: esc2=False; continue
+        if ch=="\\": esc2=True; continue
+        if ch=='"': in_str2=not in_str2; continue
+        if in_str2: continue
+        if ch in "{[": st.append("}" if ch=="{" else "]")
+        elif ch in "}]":
+            if st: st.pop()
+    salvage += "".join(reversed(st))
+    try:
+        # SALVAGED, therefore INCOMPLETE — never report this as a whole answer.
+        return json.loads(salvage), False
+    except json.JSONDecodeError:
+        return None, False
+
+
+def _clean_value(v: Any) -> Any:
+    """Drop nulls and obvious non-answers; keep structure for lists/dicts."""
+    if v is None:
+        return None
+    if isinstance(v, str):
+        s = v.strip()
+        if s.lower() in ("", "null", "none", "n/a", "na", "not mentioned",
+                         "not available", "not present", "not found", "-"):
+            return None
+        return s
+    if isinstance(v, (list, dict)):
+        return v if v else None
+    return v
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# The repo builder.
+# ─────────────────────────────────────────────────────────────────────────────
+def _group_pages_by_file(pages: List[Page]) -> Dict[str, List[Page]]:
+    groups: Dict[str, List[Page]] = {}
+    for fn, pn, tx in pages:
+        groups.setdefault(fn, []).append((fn, pn, tx))
+    for fn in groups:
+        groups[fn].sort(key=lambda p: p[1])
+    return groups
+
+
+def _doc_text(file_pages: List[Page], max_chars: int = 60000) -> str:
+    """One document's text for the SHARED cross-reference bundle, bounded.
+
+    This is context, never the extraction source: every value is extracted from
+    the document's own page WINDOWS, which cover it in full (U-3). The bundle
+    exists so one document can be disambiguated against the others, and it is
+    sent as the prefix of many calls, so it has to stay bounded.
+
+    P0-B (2026-09-06): the bound used to be a HEAD cap — the tail of a long
+    document simply did not exist as far as the bundle was concerned, and a
+    policy's endorsements, schedules and signature pages live at the END. It
+    now keeps the head AND the tail and says, in the text, exactly what was left
+    out, so nothing is missing silently.
+    """
+    chunks = []
+    for _, pn, tx in file_pages:
+        t = (tx or "").strip()
+        if t:
+            chunks.append(f"[p{pn}]\n{t}")
+    whole = "\n\n".join(chunks)
+    if len(whole) <= max_chars:
+        return whole
+    head_n = int(max_chars * 0.6)
+    tail_n = max_chars - head_n
+    omitted = len(whole) - max_chars
+    return (whole[:head_n]
+            + f"\n\n[... {omitted} characters from the middle of this document "
+              f"are not reproduced in this shared index. They ARE read: this "
+              f"document is extracted separately, page window by page window. "
+              f"Never conclude that something is absent from the document "
+              f"because it is absent here ...]\n\n"
+            + whole[-tail_n:])
+
+
+def _split_oversized(text: str, win_chars: int) -> List[str]:
+    """Split one over-long page at paragraph boundaries, then at line
+    boundaries, then (last resort) hard. Never silently drops anything: the
+    concatenation of the parts is the whole text."""
+    parts, cur = [], ""
+    for block in re.split(r"(\n\s*\n)", text):
+        if not block:
+            continue
+        if cur and len(cur) + len(block) > win_chars:
+            parts.append(cur)
+            cur = ""
+        if len(block) > win_chars:
+            for line in block.splitlines(keepends=True):
+                if cur and len(cur) + len(line) > win_chars:
+                    parts.append(cur)
+                    cur = ""
+                while len(line) > win_chars:          # a single monstrous line
+                    parts.append(line[:win_chars])
+                    line = line[win_chars:]
+                cur += line
+            continue
+        cur += block
+    if cur.strip():
+        parts.append(cur)
+    return [p for p in parts if p.strip()] or [text]
+
+
+def _window_overlap_pages() -> int:
+    try:
+        return max(0, int(os.getenv("REPO_WINDOW_OVERLAP_PAGES", "1")))
+    except ValueError:
+        return 1
+
+
+def _doc_windows(file_pages: List[Page], win_chars: int) -> List[Tuple[int, int, str]]:
+    """U-3: split a document into consecutive PAGE windows, losing nothing.
+
+    `_doc_text` head-caps, so on a 200-page policy every schedule, endorsement
+    and clause list past ~60k characters was invisible to extraction - silently.
+    This splits on page boundaries instead: the caller extracts each window and
+    merges, so a document of any length is read end to end.
+
+    OVERLAP (2026-09-05): a policy schedule, an SI table or a clause routinely
+    runs across a page break, so a hard boundary can cut a row in half and lose
+    it from BOTH windows. The last REPO_WINDOW_OVERLAP_PAGES page(s) of a window
+    are therefore repeated at the head of the next one. Duplicates are harmless:
+    `_merge_flat` is fill-if-empty and `_merge_policy_structure` de-duplicates
+    on `_ps_row_key`. Set the env var to 0 to disable.
+
+    Returns [(first_page, last_page, text)]; always at least one window.
+    """
+    pages = []
+    for _, pn, tx in file_pages:
+        t = (tx or "").strip()
+        if not t:
+            continue
+        # A DOCX / TXT / image is extracted as ONE page, so a 300k-character
+        # policy wording delivered as .docx had no page boundary to split on and
+        # went to the model whole. Split an over-long page at paragraph
+        # boundaries (never mid-sentence) and label every part with its page.
+        if len(t) > win_chars:
+            for k, part in enumerate(_split_oversized(t, win_chars), start=1):
+                pages.append((pn, "[p%d.%d]\n%s" % (pn, k, part)))
+        else:
+            pages.append((pn, "[p%d]\n%s" % (pn, t)))
+    if not pages:
+        return [(0, 0, "")]
+
+    ov = _window_overlap_pages()
+    wins: List[Tuple[int, int, str]] = []
+    cur: List[Tuple[int, str]] = []
+    used = 0
+    for pn, chunk in pages:
+        if cur and used + len(chunk) > win_chars:
+            wins.append((cur[0][0], cur[-1][0], "\n\n".join(c for _, c in cur)))
+            # Carry the tail page(s) forward so a table or clause that spans the
+            # break is seen whole by at least one window.
+            carry = cur[-ov:] if ov else []
+            # Never carry so much that the next window has no room for new text.
+            while carry and sum(len(c) for _, c in carry) > win_chars // 2:
+                carry = carry[1:]
+            cur = list(carry)
+            used = sum(len(c) for _, c in cur)
+        cur.append((pn, chunk))
+        used += len(chunk)
+    if cur:
+        wins.append((cur[0][0], cur[-1][0], "\n\n".join(c for _, c in cur)))
+    return wins or [(0, 0, "")]
+
+
+_WIN_PAGE_RE = re.compile(r"^\[p\d+(?:\.\d+)?\]$", re.M)
+
+
+def _split_window(win: Tuple[int, int, str], win_chars: int
+                  ) -> List[Tuple[int, int, str]]:
+    """Split ONE extraction window in half. Lossless.
+
+    Used when a window's answer came back empty - the usual cause is a JSON
+    reply truncated by the completion budget. Re-sending the same giant request
+    with a doubled budget is the uncontrolled retry loop this architecture
+    forbids; halving the request both shrinks the answer and keeps every
+    character covered.
+
+    Splits on the page markers `_doc_windows` writes ([p12] / [p12.3]). A
+    window that is one indivisible page part is split at paragraph boundaries
+    by `_split_oversized`. The concatenation of the parts is the input, so
+    nothing is dropped. Returns [win] unchanged when it cannot be split.
+    """
+    p0, p1, text = win
+    if not text or len(text) < 2000:
+        return [win]
+    blocks = [b for b in re.split(r"\n\n(?=\[p\d)", text) if b.strip()]
+    if len(blocks) > 1:
+        mid = len(blocks) // 2
+        a, b = "\n\n".join(blocks[:mid]), "\n\n".join(blocks[mid:])
+        if a.strip() and b.strip():
+            return [(p0, p0, a), (p0, p1, b)]
+    parts = _split_oversized(text, max(4000, len(text) // 2))
+    if len(parts) > 1:
+        return [(p0, p1, t) for t in parts]
+    return [win]
+
+
+def _merge_flat(dst: Dict[str, Any], src: Dict[str, Any],
+                pages: Optional[Dict[str, str]] = None,
+                page_label: str = "") -> Dict[str, Any]:
+    """Fill-if-empty merge across windows of the SAME document. An earlier
+    window's value wins (documents read head to tail); a field only a later
+    page carries is picked up instead of being lost.
+
+    U-16: when `pages` is given, each field taken here records the page range
+    of the window it came from — document-level provenance becomes page-level
+    at window granularity, with no extra model call."""
+    for k, v in (src or {}).items():
+        if v is None:
+            continue
+        cur = dst.get(k)
+        if cur is None or (isinstance(cur, str) and not cur.strip()):
+            dst[k] = v
+            if pages is not None and page_label:
+                pages[k] = page_label
+    return dst
+
+
+def _ps_row_key(r: Dict[str, Any]) -> str:
+    """Identity of a policy-structure row, for cross-window de-duplication."""
+    name = str(r.get("description") or r.get("name") or r.get("claim_type")
+               or r.get("insurer") or "")
+    val = str(r.get("amount") or r.get("value") or r.get("limit")
+              or r.get("share") or "")
+    return (re.sub(r"\s+", " ", name).strip().lower() + "|"
+            + re.sub(r"[^\w.%]", "", val).lower())
+
+
+def _merge_policy_structure(dst: Dict[str, Any], src: Dict[str, Any]) -> Dict[str, Any]:
+    """Union the list-valued policy structure across windows of one policy.
+    Nothing is dropped; an identical row seen twice is kept once."""
+    for k, v in (src or {}).items():
+        if isinstance(v, list):
+            have = {_ps_row_key(r) for r in dst.get(k, []) if isinstance(r, dict)}
+            merged = list(dst.get(k, []))
+            for r in v:
+                if not isinstance(r, dict):
+                    continue
+                rk = _ps_row_key(r)
+                if rk in have:
+                    continue
+                have.add(rk)
+                merged.append(r)
+            if merged:
+                dst[k] = merged
+        elif isinstance(v, dict):
+            cur = dict(dst.get(k) or {})
+            for a, b in v.items():
+                if a not in cur or not str(cur.get(a) or "").strip():
+                    cur[a] = b
+            if cur:
+                dst[k] = cur
+    return dst
+
+
+# Narrative-relevance order for the shared bundle. Evidence documents first;
+# POLICY intentionally LAST (narrative sections must not source from it, and
+# if the budget ever pinches, the policy text is what gets trimmed).
+_BUNDLE_PRIORITY = ["JIR", "MOM", "POLICE", "INTIMATION", "INVOICE",
+                    "STATEMENT", "GR_LR", "GENERAL", "POLICY", "ENDORSEMENT"]
+
+def _build_cache_bundle(groups: Dict[str, List[Page]], max_chars: int = 0,
+                        doc_types: Optional[Dict[str, str]] = None) -> str:
+    """The shared, cached document bundle sent with EVERY extraction call so
+    the model can cross-reference ALL uploaded documents.
+
+    v2 — the old builder capped the whole bundle at 60k chars and BROKE out of
+    the loop, so on big cases only the first 4-5 documents were visible to the
+    narrative (FIR/JIR/invoices later in the loop were silently dropped —
+    "content from only 1-2 documents"). Now:
+      • budget default 360k chars (~90-100k tokens; Sonnet's 200k context and
+        Anthropic prompt-caching keep this cheap: full price once, ~10% after)
+      • EVERY document is guaranteed a minimum slice — nothing is invisible
+      • remaining budget is dealt in evidence-priority order (JIR/MOM, FIR,
+        intimation, invoices, statements, ... POLICY last)
+    Tunables: REPO_BUNDLE_MAX_CHARS, REPO_BUNDLE_DOC_MAX_CHARS.
+    """
+    if not groups:
+        return ""
+    budget   = max_chars or int(os.getenv("REPO_BUNDLE_MAX_CHARS", "600000"))
+    doc_cap  = int(os.getenv("REPO_BUNDLE_DOC_MAX_CHARS", "60000"))
+    min_each = 4000
+
+    docs = []   # (priority_idx, fn, dtype, full_text)
+    for fn, fpages in groups.items():
+        text  = _doc_text(fpages, max_chars=doc_cap)
+        # P7-3: reuse the caller's classification. Classifying again here ran
+        # on the CAPPED text while build_repo classified the FULL text, so the
+        # two could disagree — and the label the model is told is this one.
+        dtype = (doc_types or {}).get(fn) or classify_document(text, fn)
+        try:
+            pr = _BUNDLE_PRIORITY.index(dtype)
+        except ValueError:
+            pr = _BUNDLE_PRIORITY.index("GENERAL")
+        docs.append((pr, fn, dtype, text))
+    docs.sort(key=lambda d: d[0])
+
+    # pass 1 — guaranteed minimum slice for every document
+    alloc = {fn: min(len(t), min_each) for _, fn, _, t in docs}
+    used  = sum(alloc.values()) + 60 * len(docs)   # + headers estimate
+    # pass 2 — grow docs to full (capped) size in priority order
+    for _, fn, _, t in docs:
+        want = len(t) - alloc[fn]
+        if want <= 0:
+            continue
+        room = budget - used
+        if room <= 0:
+            break
+        give = min(want, room)
+        alloc[fn] += give
+        used += give
+
+    parts = []
+    for _, fn, dtype, t in docs:
+        parts.append(f"===== DOCUMENT: {fn} (TYPE: {dtype}) =====\n{t[:alloc[fn]]}")
+    return "\n\n".join(parts)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Cross-reference DIGEST — the extraction context (2026-09-05).
+#
+# Until now every per-document extraction call carried the FULL document bundle
+# (up to 600k chars / ~150k tokens) as its cached prefix, while the prompt told
+# the model to fill values from ONE document only and to use the others "to
+# disambiguate". So the whole case was re-sent on every call to serve a
+# disambiguation role that a few identity lines per document already fill, the
+# document being extracted was sent twice once it needed windowing (once in the
+# bundle, once in the prompt), and the prompt the model actually had to reason
+# over was two orders of magnitude larger than the task.
+#
+# Extraction now gets: this compact digest as the shared cached prefix + the
+# COMPLETE text of the window being extracted in the prompt. Nothing is lost —
+# every document is still read end to end, by its own call. The full bundle is
+# still built and still used by the narrative stage, which genuinely writes
+# from all documents at once.
+# ─────────────────────────────────────────────────────────────────────────────
+_XREF_IDENT_RE = re.compile(
+    r"^.{0,120}\b("
+    r"polic(?:y|ies)\s*(?:no|number)|claim\s*(?:no|number)|"
+    r"insured|insurer|name\s+of\s+(?:the\s+)?insured|"
+    r"period\s+of\s+insurance|policy\s+period|"
+    r"date\s+of\s+(?:loss|survey|appointment|accident|incident)|"
+    r"sum\s+insured|invoice\s*no|fir\s*no|ref(?:erence)?\s*no"
+    r")\b.{0,160}$",
+    re.I)
+
+
+def _xref_ident_lines(text: str, limit: int = 8) -> List[str]:
+    """Identity lines from deeper in a document — the handful of facts another
+    document's extraction may legitimately need to disambiguate against."""
+    out: List[str] = []
+    seen = set()
+    for ln in text.splitlines():
+        ln = re.sub(r"\s+", " ", ln).strip()
+        if not (12 <= len(ln) <= 200) or ln.lower() in seen:
+            continue
+        if _XREF_IDENT_RE.match(ln):
+            seen.add(ln.lower())
+            out.append(ln)
+            if len(out) >= limit:
+                break
+    return out
+
+
+def _build_xref_digest(groups: Dict[str, List[Page]],
+                       doc_types: Optional[Dict[str, str]] = None,
+                       per_doc: int = 0, total: int = 0) -> str:
+    """Compact "what else is in this case" context for per-document extraction.
+
+    Per document: name, type, page count, the opening slice (letterhead,
+    schedule header, subject line — where identity almost always lives) and up
+    to 8 identity lines found deeper in. Tunables: REPO_XREF_DOC_CHARS,
+    REPO_XREF_MAX_CHARS.
+    """
+    if not groups:
+        return ""
+    per_doc = per_doc or int(os.getenv("REPO_XREF_DOC_CHARS", "2500"))
+    total = total or int(os.getenv("REPO_XREF_MAX_CHARS", "60000"))
+    parts: List[str] = [
+        "===== CASE DOCUMENT INDEX (cross-reference only) =====",
+        "These are the OTHER documents uploaded for this case, in summary. Use "
+        "them ONLY to disambiguate what you read in the document you are asked "
+        "to extract. NEVER copy a value from here into your answer — the "
+        "document you must extract is reproduced in full in the request.",
+    ]
+    used = sum(len(p) for p in parts)
+    for fn, fpages in groups.items():
+        dtype = (doc_types or {}).get(fn) or "GENERAL"
+        head = _doc_text(fpages, max_chars=per_doc)
+        joined = "\n".join((tx or "") for _, _, tx in fpages)
+        idents = [ln for ln in _xref_ident_lines(joined) if ln not in head]
+        block = (f"\n----- {fn} (TYPE: {dtype}, {len(fpages)} page(s)) -----\n"
+                 f"{head[:per_doc]}")
+        if idents:
+            block += "\n[key lines] " + " | ".join(idents)
+        if used + len(block) > total:
+            block = block[:max(0, total - used)]
+            if block:
+                parts.append(block)
+            break
+        parts.append(block)
+        used += len(block)
+    return "\n".join(parts)
+
+
+# -----------------------------------------------------------------------------
+# Relevance RE-JUDGEMENT (2026-09-06)
+#
+# Rule 13 of the policy-structure prompt tags every sum-insured row, excess and
+# add-on with `applies_to_loss`. That judgement is a function of the reported
+# loss, which the pipeline only understands fully once the narrative exists --
+# so a policy extracted under a thinner loss context has to be re-judged.
+#
+# It used to be re-judged by RE-RUNNING THE WHOLE STRUCTURED EXTRACTION over
+# every window of the policy: on a 200-page schedule that is N deep calls over
+# ~60k characters each, repeated on every prefetch whose narrative moved, to
+# change nothing but a boolean flag.
+#
+# Rule 13 says the verdict is judged from "the row's LABEL and SECTION and from
+# the reported cause and affected property" -- all of which are already in the
+# extracted rows. So this re-judges from the ROWS, in one small call, and
+# writes back ONLY the flag and its reason. Amounts, wordings, order, serials
+# and every other field are untouched, and on any failure the existing flags
+# are kept (and a missing flag still means relevant).
+# -----------------------------------------------------------------------------
+_REJUDGE_LISTS = ("sum_insured_rows", "excess", "addon_covers")
+_REJUDGE_BATCH = 120
+
+_REJUDGE_PROMPT = """You are re-checking which rows of an ALREADY EXTRACTED policy
+structure govern ONE reported loss. You are NOT extracting anything: every row
+below was copied verbatim from the policy and is final.
+
+For EVERY row id listed, decide whether that row applies to the reported loss.
+
+Judge from the row's own label, its section and its kind, against the reported
+cause and the affected property. NEVER judge from the size of a figure and
+never from whether words like "sum", "loss" or "premium" appear near it. A
+section heading applies when any of its children do. When the case does not say
+enough to decide, answer true -- keeping a row costs the surveyor a glance,
+dropping a real one costs the claim.
+
+Return STRICT JSON only, no commentary:
+{"rows": [{"id": "<id exactly as given>", "applies_to_loss": true,
+           "relevance": "<max 12 words>"}]}
+
+Every id must appear exactly once. Do not add, remove, reword or re-value any
+row -- your answer changes a flag and a reason, nothing else.
+"""
+
+
+def _rejudge_rows_block(ps: Dict[str, Any]) -> List[Tuple[str, str]]:
+    """[(id, one-line description)] for every row a verdict is wanted on."""
+    out: List[Tuple[str, str]] = []
+    for lk in _REJUDGE_LISTS:
+        for i, r in enumerate(ps.get(lk) or []):
+            if not isinstance(r, dict):
+                continue
+            name = str(r.get("description") or r.get("name")
+                       or r.get("claim_type") or "").strip()
+            if not name:
+                continue
+            bits = [name]
+            sec = str(r.get("section") or "").strip()
+            if sec:
+                bits.append("section: " + sec)
+            kind = str(r.get("value_kind") or "").strip()
+            if kind:
+                bits.append("kind: " + kind)
+            lim = str(r.get("limit") or "").strip()
+            if lim:
+                bits.append("limit: " + lim)
+            out.append(("%s:%d" % (lk, i), " | ".join(bits)))
+    return out
+
+
+# Exceptions that mean the CODE is wrong, not that the provider or the
+# document was. Never swallowed silently (R-5).
+_BUG_EXC = (NameError, AttributeError, ImportError, TypeError, IndexError,
+            SyntaxError, AssertionError)
+
+
+def rejudge_policy_relevance(ps: Dict[str, Any], loss_context: str, router,
+                             cache_context: str = "", fn: str = "",
+                             stale: Optional[List[str]] = None) -> bool:
+    """Re-decide `applies_to_loss` on an already-extracted policy structure.
+
+    Mutates `ps` in place. Returns True when at least one verdict was applied.
+    Never changes an amount, a wording, an order or a serial.
+    """
+    if not ps or not loss_context or router is None:
+        return False
+    rows = _rejudge_rows_block(ps)
+    if not rows:
+        return False
+    changed = False
+    # R-2: a rejected batch leaves every row on its previous verdict and used
+    # to say so only in the log. The ids that kept a stale flag are reported
+    # through `stale` (never written into `ps` - the policy structure carries
+    # business data only). The flags themselves are never invented.
+    _stale_rows: List[str] = [] if stale is None else stale
+    for start in range(0, len(rows), _REJUDGE_BATCH):
+        batch = rows[start:start + _REJUDGE_BATCH]
+        listing = "\n".join("%s :: %s" % (rid, desc) for rid, desc in batch)
+        prompt = (_REJUDGE_PROMPT
+                  + "\n\n===== REPORTED LOSS =====\n" + loss_context
+                  + "\n\n===== POLICY ROWS (id :: label) =====\n" + listing)
+        try:
+            from backend.llm.router import call_with_completion
+            with _CALL_GATE():
+                outcome = call_with_completion(
+                    router, "cached_complete", prompt,
+                    cache_context=cache_context, task="deep",
+                    max_tokens=2000 + 30 * len(batch), system=_COMMON_RULES)
+            raw = outcome.text
+        except Exception as e:
+            log.warning("relevance re-judge call failed for %s: %s", fn, e)
+            return changed
+        data, _whole = _parse_json_checked(raw)
+        data = data or {}
+        if not _whole or not outcome.complete:
+            log.warning("relevance re-judge answer for %s was truncated — only "
+                        "the verdicts that arrived are applied; the rest keep "
+                        "their existing flag", fn)
+            _stale_rows.extend(rid for rid, _ in batch)
+            # A partial verdict list is not a completed logical batch. Applying
+            # its prefix would silently leave tail rows with a different
+            # completion contract, so retain every prior verdict in this batch.
+            continue
+        verdicts = data.get("rows")
+        if not isinstance(verdicts, list):
+            log.warning("relevance re-judge returned no usable verdicts for %s", fn)
+            _stale_rows.extend(rid for rid, _ in batch)
+            continue
+        valid = {rid for rid, _ in batch}
+        for v in verdicts:
+            if not isinstance(v, dict):
+                continue
+            rid = str(v.get("id") or "")
+            if rid not in valid or ":" not in rid:
+                continue
+            lk, _, idx = rid.rpartition(":")
+            try:
+                row = (ps.get(lk) or [])[int(idx)]
+            except (ValueError, IndexError, TypeError):
+                continue
+            if not isinstance(row, dict):
+                continue
+            row["applies_to_loss"] = bool(v.get("applies_to_loss", True))
+            rel = str(v.get("relevance") or "").strip()
+            if rel:
+                row["relevance"] = rel[:120]
+            changed = True
+    return changed
+
+
+def build_repo(
+    pages: List[Page],
+    router,
+    session_id: str = "",
+    persist: bool = True,
+    incremental: bool = True,
+    loss_context: str = "",
+) -> Dict[str, Any]:
+    """Build the structured data repository from all uploaded document pages.
+
+    incremental=True (default): if a repo JSON already exists for this session,
+    only NEW documents (filenames not already in the repo) are sent to the LLM
+    for extraction; previously-extracted documents are reused as-is. This is
+    what lets FSR-time uploads (Bills, GR Copy, MOM, FAR, ...) ADD to the repo
+    that was first built at ILA time, without re-paying for the old documents.
+    The merged repo (old + new) is what gets persisted and returned, so the
+    FSR narrative can reference EVERY document.
+
+    Set incremental=False to force a full rebuild from scratch.
+
+    Returns:
+      {
+        "documents": { filename: {"doc_type": ..., "fields": {...}} },
+        "by_field":  { field_key: [ {"value":..., "source": filename}, ... ] },
+        "doc_types": { filename: doc_type },
+        "built_at":  iso8601,
+        "elapsed_s": float,
+      }
+
+    `by_field` lets downstream code pick a value AND know which document it came
+    from (verifiability). When several documents supply the same field, all are
+    listed; the caller applies the priority rules (e.g. JIR wins for amounts).
+    """
+    t0 = time.time()
+    # Step 13: the relevance judgement inside extract_policy_structure is a
+    # function of the loss context as well as the policy text, so a policy
+    # already extracted under a thinner context has to be re-judged.
+    ctx_hash = (hashlib.md5(loss_context.encode("utf-8", "ignore")).hexdigest()
+                if loss_context else "")
+    groups = _group_pages_by_file(pages)
+    if not groups:
+        # Nothing uploaded now — but if an incremental repo exists, keep it.
+        if incremental and session_id:
+            prev = load_repo(session_id)
+            if prev:
+                return prev
+        return {"documents": {}, "by_field": {}, "doc_types": {},
+                "built_at": datetime.utcnow().isoformat(), "elapsed_s": 0.0}
+
+    # ── Incremental: reuse already-extracted documents ───────────────────────
+    prev_docs: Dict[str, Any] = {}
+    if incremental and session_id:
+        prev = load_repo(session_id) or {}
+        prev_docs = prev.get("documents", {}) or {}
+
+    # Coarse-classify every document (local, no AI).
+    doc_types: Dict[str, str] = {}
+    for fn, fpages in groups.items():
+        joined = " ".join(tx for _, _, tx in fpages)  # full text — signal tables sit deep
+        doc_types[fn] = classify_document(joined, fn)
+
+    # Files that still need extraction = new files, files whose previous
+    # extraction came back empty, AND files whose source text changed since
+    # they were extracted (e.g. OCR improved after a pipeline fix — without
+    # the hash check, garbage fields extracted from bad OCR live forever).
+    src_hash = {
+        fn: hashlib.md5(" ".join(tx for _, _, tx in fpages)
+                        .encode("utf-8", "ignore")).hexdigest()
+        for fn, fpages in groups.items()
+    }
+    to_extract = [
+        fn for fn in groups
+        if fn not in prev_docs
+        or not (prev_docs.get(fn, {}) or {}).get("fields")
+        or (prev_docs.get(fn, {}) or {}).get("src_hash") != src_hash[fn]
+    ]
+    reused = [fn for fn in groups if fn not in to_extract]
+    if reused:
+        log.info("repo incremental: reusing %d doc(s), extracting %d new",
+                 len(reused), len(to_extract))
+
+    # Shared cached bundle — must cover ALL current docs so cross-reference and
+    # later narrative have full context (old + new).
+    # Two contexts, two jobs (2026-09-05):
+    #   cache_bundle — the full document text. The NARRATIVE stage genuinely
+    #                  writes from every document at once, so it keeps this.
+    #   xref         — a compact per-document digest (name, type, opening
+    #                  slice, identity lines). EXTRACTION uses this as its
+    #                  shared cached prefix, and the document being extracted
+    #                  is reproduced IN FULL in the request. Extraction was
+    #                  never allowed to fill a value from another document, so
+    #                  the full bundle was ~150k tokens of prefix serving a
+    #                  disambiguation role a few lines per document fill.
+    cache_bundle = _build_cache_bundle(groups, doc_types=doc_types)
+    xref = _build_xref_digest(groups, doc_types=doc_types)
+    # Flat extraction adds the constant field menu to the shared prefix. The
+    # policy-structure pass keeps `xref` alone — which is a strict PREFIX of
+    # this string, so it still hits the same cached tokens.
+    _menu = _field_menu_block()
+    xref_flat = xref + "\n\n" + _menu
+
+    # -- Case AI Orchestrator: plan before spending --------------------
+    # Decides the window size from the model's real context budget and picks
+    # SINGLE-PASS vs WINDOWED extraction from the measured character counts
+    # of THIS case, under one hard rule that cost can never overrule: a
+    # document longer than one window MUST be windowed, because the shared
+    # bundle head-caps per document and that is the silent truncation U-3
+    # exists to prevent. See case_orchestrator.build_plan.
+    _plan = None
+    _single_pass = False
+    _domain_hints = ""
+    try:
+        from backend.rag.case_orchestrator import build_plan
+        _plan = build_plan(pages, doc_types=doc_types, session_id=session_id)
+        _single_pass = (_plan.extraction_context == "bundle")
+        log.info("case plan: %s, %d doc(s), %d window(s), extraction=%s (%s); "
+                 "ESTIMATED %d extraction call(s), ~$%.3f",
+                 _plan.workload, len(_plan.documents), _plan.total_windows,
+                 _plan.extraction_context, _plan.context_reason,
+                 _plan.est_extraction_calls, _plan.est_cost_usd)
+        from backend.rag import engineering_domain as _ed
+        _domain_hints = _ed.extraction_hints(_plan.profile)
+    except Exception as e:
+        log.warning("case plan unavailable (%s) - using windowed defaults", e)
+
+    # SINGLE-PASS: the whole case is small enough that the full bundle is the
+    # cheaper cached prefix, so the request points at it instead of repeating
+    # the document text. WINDOWED: the compact digest is the prefix and each
+    # window carries its own text in full. Both produce the SAME schema.
+    _prefix = (cache_bundle + "\n\n" + _menu) if _single_pass else xref_flat
+    _ps_prefix = cache_bundle if _single_pass else xref
+    # The document being extracted is read in full, one page-window at a time;
+    # a document that fits in one window is one call, exactly as before.
+    _doc_win = (_plan.win_chars if _plan is not None
+                else int(os.getenv("REPO_BUNDLE_DOC_MAX_CHARS", "60000")))
+
+    documents: Dict[str, Any] = {}
+    # Carry forward previously-extracted documents that are still present.
+    for fn in reused:
+        documents[fn] = prev_docs[fn]
+
+    # P1-K: a worker thread starts with an empty thread-local, so the case id
+    # is captured here (on the caller's thread) and re-entered per document.
+    from backend.llm.router import case_scope as _case_scope, get_case as _get_case
+    _ledger_case = _get_case() or (session_id or "")
+
+    def _extract_one(fn: str) -> Tuple[str, Dict[str, Any]]:
+        with _case_scope(_ledger_case, "extract", document=fn):
+            return _extract_one_inner(fn)
+
+    def _extract_one_inner(fn: str) -> Tuple[str, Dict[str, Any]]:
+        dtype = doc_types[fn]
+        question = _build_doc_question(dtype, fn)
+        # U-3: read the WHOLE document. One window = one call, exactly as
+        # before. A document longer than the window is split on page boundaries
+        # and each part extracted, then merged — instead of being head-truncated
+        # at REPO_BUNDLE_DOC_MAX_CHARS and losing everything past it.
+        windows = _doc_windows(groups[fn], _doc_win)
+        if len(windows) > 1:
+            log.info("repo extract %s: %d page-windows (%d pages)",
+                     fn, len(windows), len(groups[fn]))
+
+        def _prompt_for(win) -> str:
+            p0, p1, wt = win
+            span = f"page {p0}" if p0 == p1 else f"pages {p0}-{p1}"
+            if _single_pass:
+                # SMALL case: the complete text of every document is already the
+                # cached prefix, so repeating this one in the request would send
+                # it twice. Nothing is lost - the document IS in the context.
+                return (
+                    f"{question}"
+                    f"\n\nThe full text of '{fn}' is in the cached context above "
+                    f"under '===== DOCUMENT: {fn} ====='. Extract from THAT "
+                    f"document only. The other documents in the context may be "
+                    f"read ONLY to disambiguate, never to fill a value that is "
+                    f"not in '{fn}'."
+                )
+            if len(windows) == 1:
+                whole = (
+                    f"The COMPLETE text of '{fn}' ({span}) is reproduced below. "
+                    f"Extract from THIS TEXT.")
+            else:
+                whole = (
+                    f"The text of '{fn}', {span}, is reproduced below. This is "
+                    f"ONE PART of a longer document; the other parts are "
+                    f"extracted separately and merged. Fill a field only if it "
+                    f"appears in THIS TEXT.")
+            return (
+                f"{question}\n\n{whole} The case document index in the cached "
+                f"context lists the other uploaded documents; read it ONLY to "
+                f"disambiguate, never to fill a value that is not in the text "
+                f"below."
+                f"\n\n===== {fn} ({span}) =====\n{wt}"
+            )
+        # POLICY documents (esp. IAR/EAR) carry very long clause/exclusion/
+        # warranty text, so a small token cap truncates the JSON and the parse
+        # returns nothing. Give policies a much larger budget; others stay lean.
+        # Every doc is now asked the full union of fields, so the JSON is larger
+        # even for non-policy docs — give it enough room not to truncate.
+        _mt = 5000 if dtype in ("POLICY", "ENDORSEMENT") else 4000
+
+        def _call(prompt, mt):
+            """(fields, complete).
+
+            P0-A: `complete` is False when the provider stopped on the token
+            budget or the JSON had to be salvaged. A salvaged object parses and
+            reads like a finished extraction, so without this flag a document
+            cut off at field 12 of 40 was stored as if it had only 12 values.
+            """
+            try:
+                from backend.llm.router import call_with_completion
+                # "deep" tier: this is the exact-field extraction that every
+                # report value is copied from verbatim — accuracy beats speed
+                # here, so it runs on the big model (OPENAI_DEEP_MODEL).
+                with _CALL_GATE():
+                    outcome = call_with_completion(
+                        router, "cached_complete", prompt,
+                        cache_context=_prefix, task="deep", max_tokens=mt,
+                        system=_COMMON_RULES)
+                raw = outcome.text
+            except _BUG_EXC as e:
+                # R-5: a provider/network failure is an EXPECTED outcome the
+                # window decomposition below handles. A programming error is
+                # not, and returning ({}, False) for it made a broken call site
+                # look exactly like a document that yielded nothing - which is
+                # how a missing import once emptied every extraction in the
+                # product while nothing above DEBUG said so. Same resilient
+                # return, but logged as the defect it is.
+                log.error("repo extract BUG for %s: %s: %s",
+                          fn, type(e).__name__, e, exc_info=True)
+                return {}, False
+            except Exception as e:
+                log.warning("repo extract failed for %s: %s", fn, e)
+                return {}, False
+            parsed, whole = _parse_json_checked(raw)
+            cl = {k: _clean_value(v) for k, v in (parsed or {}).items()}
+            return ({k: v for k, v in cl.items() if v is not None},
+                    bool(whole and outcome.complete))
+
+        def _one_window(iw):
+            with _case_scope(_ledger_case, "extract",
+                             document=fn, window=iw[0]):
+                return _one_window_inner(iw)
+
+        def _one_window_inner(iw):
+            """One window -> its flat fields. Independent of every other window,
+            so a failure here can never make another window (or the whole case)
+            re-run."""
+            _wi, _w = iw
+            part, complete = _call(_prompt_for(_w), _mt)
+            if part and complete:
+                return _wi, part, []
+            # Either NOTHING came back, or what came back was CUT OFF mid-JSON.
+            # Both mean the answer did not cover the window; a partial object is
+            # NOT a result (P0-A) — it just happens to parse. Re-sending the
+            # SAME giant request with a doubled budget is the retry loop this
+            # architecture forbids, so DECOMPOSE first: split this window and
+            # extract the halves, which shrinks each answer AND keeps every
+            # character covered. Only a window that cannot be split falls back
+            # to a larger budget, and only once, on the first window (U-6).
+            if part and not complete:
+                log.warning("repo extract for %s window %s was TRUNCATED - "
+                            "decomposing rather than accepting a partial "
+                            "extraction as complete", fn, _wi)
+            halves = _split_window(_w, _doc_win)
+            if len(halves) > 1:
+                log.info("repo extract incomplete for %s %s - decomposing into "
+                         "%d part(s) instead of retrying the same request",
+                         fn, _wi, len(halves))
+                merged: Dict[str, Any] = {}
+                missing_parts: List[str] = []
+                for h in halves:
+                    sub, _sub_ok = _call(_prompt_for(h), _mt)
+                    if sub and _sub_ok:
+                        _merge_flat(merged, sub)
+                    else:
+                        missing_parts.append(str(h[0]) if h[0] == h[1]
+                                             else "%s-%s" % (h[0], h[1]))
+                # Neither the original partial object nor an incomplete
+                # subresult is a business result. Only complete halves merge.
+                return _wi, merged, missing_parts
+            if part:
+                log.warning("repo extract for %s window %s could not be "
+                            "completed - partial fields are diagnostic only",
+                            fn, _wi)
+            _label = str(_w[0]) if _w[0] == _w[1] else "%s-%s" % (_w[0], _w[1])
+            return _wi, {}, [_label]
+
+        cleaned: Dict[str, Any] = {}
+        field_pages: Dict[str, str] = {}
+        # Windows are independent jobs: run them concurrently (globally bounded
+        # by _CALL_GATE) and merge afterwards IN WINDOW ORDER, so the result is
+        # identical whatever order they finish in (_merge_flat is fill-if-empty
+        # and an earlier window must keep winning).
+        _parts: Dict[int, Dict[str, Any]] = {}
+        _incomplete_flat: List[str] = []
+        if len(windows) > 1:
+            _w_workers = min(len(windows), _max_concurrent())
+            with ThreadPoolExecutor(max_workers=max(1, _w_workers)) as _wex:
+                for _wi, _part, _missing in _wex.map(
+                        _one_window, list(enumerate(windows))):
+                    _parts[_wi] = _part or {}
+                    _incomplete_flat.extend(_missing)
+        else:
+            _wi, _part, _missing = _one_window((0, windows[0]))
+            _parts[_wi] = _part or {}
+            _incomplete_flat.extend(_missing)
+        for _wi in range(len(windows)):
+            _w = windows[_wi]
+            _plabel = (f"{_w[0]}" if _w[0] == _w[1] else f"{_w[0]}-{_w[1]}")
+            _merge_flat(cleaned, _parts.get(_wi) or {}, field_pages, _plabel)
+        # ── AI-first structured policy pass (P5) ─────────────────────────
+        # POLICY docs get one extra structured call that preserves the
+        # schedule's hierarchy, per-row serials and per-cover limits. Shares
+        # the same cached bundle, and is cached by src_hash with everything
+        # else, so it costs once per document version.
+        if dtype in ("POLICY", "ENDORSEMENT"):
+            try:
+                ps = extract_policy_structure_all(
+                    fn, _ps_prefix, router,
+                    loss_context=loss_context, windows=windows,
+                    domain_hints=_domain_hints, single_pass=_single_pass)
+                if ps:
+                    cleaned["policy_structure"] = ps
+                    log.info("policy_structure for %s: %s", fn,
+                             {k: len(v) if isinstance(v, list) else 1
+                              for k, v in ps.items()})
+            except Exception as e:
+                log.warning("policy_structure skipped for %s: %s", fn, e)
+        return fn, {"doc_type": dtype, "fields": cleaned,
+                    "field_pages": field_pages,
+                    "incomplete_windows": _incomplete_flat,
+                    "src_hash": src_hash.get(fn, ""),
+                    "ps_ctx": ctx_hash if dtype in ("POLICY", "ENDORSEMENT")
+                    else ""}
+
+    # Parallel — extraction calls are independent. Only NEW documents are sent.
+    #
+    # P11-1: prime the prompt cache with the FIRST document serially before
+    # fanning out. Every call sends the same digest as its prompt prefix; fired
+    # concurrently they ALL miss the cache and each pays full input price. One
+    # serial call writes the prefix, then the rest read it at ~10%.
+    if to_extract:
+        if _prefix and len(to_extract) > 1:
+            _first = to_extract[0]
+            try:
+                fn, result = _extract_one(_first)
+                documents[fn] = result
+            except Exception as e:
+                log.warning("repo cache-prime extract failed for %s: %s", _first, e)
+                documents[_first] = {"doc_type": doc_types.get(_first, "GENERAL"),
+                                     "fields": {}}
+            to_extract = to_extract[1:]
+
+    if to_extract:
+        workers = min(6, max(1, len(to_extract)))
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            futs = {ex.submit(_extract_one, fn): fn for fn in to_extract}
+            for fut in as_completed(futs):
+                try:
+                    # P0-2: no future timeout. OPENAI_TIMEOUT (300s) x retries is
+                    # the real bound; a 90s future timeout discarded answers the
+                    # call had already been billed for, and the executor waited
+                    # for the thread anyway.
+                    fn, result = fut.result()
+                    documents[fn] = result
+                except Exception as e:
+                    fn = futs[fut]
+                    log.warning("repo future failed for %s: %s", fn, e)
+                    documents[fn] = {"doc_type": doc_types.get(fn, "GENERAL"), "fields": {}}
+
+    # -- Step 13: re-judge policy relevance when the loss context changed ----
+    # A reused POLICY keeps the applies_to_loss flags it was extracted with, and
+    # on the first prefetch run those were decided before the narrative existed.
+    # Re-run that ONE structured call (not the whole document extraction).
+    # Deliberately NOT folded into `to_extract`: that path drops every cached
+    # narrative, and the narrative is part of the context -- the two would chase
+    # each other on every run.
+    if ctx_hash and router is not None:
+        for fn in reused:
+            d = documents.get(fn) or {}
+            if d.get("doc_type") not in ("POLICY", "ENDORSEMENT"):
+                continue
+            if d.get("ps_ctx") == ctx_hash:
+                continue
+            ps = dict((d.get("fields") or {}).get("policy_structure") or {})
+            if not ps:
+                # Nothing extracted to re-judge (an old repo, or a document the
+                # structured pass never produced anything for). Leave it alone
+                # rather than paying for a full re-extraction on a flag change.
+                d["ps_ctx"] = ctx_hash
+                continue
+            try:
+                _stale: List[str] = []
+                _rj = rejudge_policy_relevance(ps, loss_context, router,
+                                               cache_context=_ps_prefix, fn=fn,
+                                               stale=_stale)
+                # Surveyor-visible only, alongside `incomplete_windows`; never
+                # a statement about the policy itself.
+                d["relevance_incomplete"] = _stale
+                if _rj:
+                    d.setdefault("fields", {})["policy_structure"] = ps
+                    log.info("policy relevance re-judged for %s (rows only, "
+                             "no re-extraction)", fn)
+            except Exception as e:
+                log.warning("policy relevance refresh failed for %s: %s", fn, e)
+                continue
+            d["ps_ctx"] = ctx_hash
+
+    # A re-extracted document means its old extraction was wrong (source text
+    # changed, e.g. after an OCR fix). The field cache may still hold verbatim
+    # copies of those wrong values — refresh them so the fix actually reaches
+    # the report. API/user-edited values differ from the old extraction and
+    # are left alone (priority chain intact).
+    if session_id and prev_docs:
+        try:
+            repl: Dict[str, List[Tuple[Optional[str], Optional[str]]]] = {}
+            for fn in to_extract:
+                old_f = (prev_docs.get(fn) or {}).get("fields") or {}
+                new_f = (documents.get(fn) or {}).get("fields") or {}
+                for k, ov in old_f.items():
+                    if isinstance(ov, str) and ov.strip():
+                        nv = new_f.get(k)
+                        repl.setdefault(k, []).append(
+                            (ov, nv if isinstance(nv, str) else None))
+            # Cached AI narrative was written from the OLD document text, so it
+            # is stale too — drop it and let it regenerate from the new text.
+            try:
+                from backend.rag.repo_narrative import _NARRATIVE_SPEC
+                narr_keys = [k for k, *_ in _NARRATIVE_SPEC]
+            except Exception:
+                narr_keys = []
+            if repl or narr_keys:
+                from backend.rag.field_cache import refresh_stale_values
+                refresh_stale_values(session_id, repl, drop_keys=narr_keys)
+            # Same treatment for user overrides — they outrank everything, so a
+            # stale copy of the old extraction would freeze the fixed values.
+            try:
+                from backend.db.user_overrides_db import drop_stale_field_overrides
+                stale = {k: pairs[0][0] for k, pairs in repl.items() if pairs}
+                drop_stale_field_overrides(session_id, stale, drop_keys=narr_keys)
+            except Exception as e:
+                log.debug("override cleanup skipped: %s", e)
+        except Exception as e:
+            log.debug("field cache refresh skipped: %s", e)
+
+    # Invert into by_field for source-tagged lookup (from ALL docs old+new).
+    by_field: Dict[str, List[Dict[str, Any]]] = {}
+    for fn, data in documents.items():
+        # ensure doc_types reflects every doc we kept
+        doc_types.setdefault(fn, data.get("doc_type", "GENERAL"))
+        _fp = data.get("field_pages") or {}
+        for k, v in (data.get("fields") or {}).items():
+            by_field.setdefault(k, []).append({"value": v, "source": fn,
+                                               "pages": _fp.get(k, ""),
+                                               "doc_type": data.get("doc_type")})
+
+    repo = {
+        "documents": documents,
+        "by_field": by_field,
+        "doc_types": doc_types,
+        "_cache_bundle": cache_bundle,
+        "built_at": datetime.utcnow().isoformat(),
+        "elapsed_s": round(time.time() - t0, 2),
+    }
+    log.info("⏱ repo built: %d docs (%d new, %d reused), %d distinct fields, %.1fs",
+             len(documents), len(to_extract), len(reused), len(by_field),
+             repo["elapsed_s"])
+
+    if persist and session_id:
+        try:
+            _save_repo(session_id, repo)
+        except Exception as e:
+            log.debug("repo persist skipped: %s", e)
+
+    return repo
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Lookup helpers used by the exact-field filler (Stage 2).
+# ─────────────────────────────────────────────────────────────────────────────
+def repo_get(
+    repo: Dict[str, Any],
+    field_key: str,
+    prefer_doc_types: Optional[List[str]] = None,
+) -> Optional[Tuple[Any, str]]:
+    """Return (value, source_filename) for a field, applying doc-type priority.
+
+    prefer_doc_types: ordered list, e.g. ['JIR'] for amounts so the JIR figure
+    wins over the policy/intimation figure, per the report rules. If none of
+    the preferred types supplied the field, the first available value is used.
+    """
+    candidates = repo.get("by_field", {}).get(field_key, [])
+    if not candidates:
+        return None
+    # P9-2: an ENDORSEMENT amends the schedule it attaches to, so where both
+    # supply the same field the endorsement's value is the operative one. The
+    # superseded value is NOT discarded — it stays in by_field and
+    # repo_get_all() still returns it, so repo_fill's discrepancy pass can
+    # report what was replaced. Callers that explicitly prefer another document
+    # type (e.g. JIR for loss amounts) keep their own priority.
+    if not prefer_doc_types or "ENDORSEMENT" not in prefer_doc_types:
+        for c in candidates:
+            if c.get("doc_type") == "ENDORSEMENT" and c.get("value") is not None:
+                return c["value"], c["source"]
+    if prefer_doc_types:
+        for dt in prefer_doc_types:
+            for c in candidates:
+                if c.get("doc_type") == dt and c.get("value") is not None:
+                    return c["value"], c["source"]
+    first = candidates[0]
+    return first["value"], first["source"]
+
+
+def repo_get_all(repo: Dict[str, Any], field_key: str) -> List[Dict[str, Any]]:
+    """All source-tagged values for a field (for discrepancy reconciliation)."""
+    return list(repo.get("by_field", {}).get(field_key, []))
+
+
+def has_doc_type(repo: Dict[str, Any], doc_type: str) -> bool:
+    return doc_type in set(repo.get("doc_types", {}).values())
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Persistence — one JSON file per session, inspectable & reusable.
+# ─────────────────────────────────────────────────────────────────────────────
+def _repo_dir() -> str:
+    d = os.getenv("DOC_REPO_DIR", "./storage/doc_repo")
+    if not os.path.isabs(d):
+        try:
+            from backend.rag.ingestion import PROJECT_ROOT
+            d = os.path.join(PROJECT_ROOT, d)
+        except Exception:
+            d = os.path.abspath(d)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _repo_path(session_id: str) -> str:
+    safe = re.sub(r"[^a-zA-Z0-9_\-]", "_", session_id)[:80] or "workspace"
+    return os.path.join(_repo_dir(), f"{safe}.json")
+
+
+def _save_repo(session_id: str, repo: Dict[str, Any]) -> None:
+    with open(_repo_path(session_id), "w", encoding="utf-8") as f:
+        json.dump(repo, f, ensure_ascii=False, indent=2)
+
+
+def load_repo(session_id: str) -> Optional[Dict[str, Any]]:
+    p = _repo_path(session_id)
+    if not os.path.exists(p):
+        return None
+    try:
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None

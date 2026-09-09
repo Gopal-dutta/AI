@@ -1,0 +1,6075 @@
+"""report.py — AKG AI ClaimBrain v12.1
+- DOCX: python-docx (replaces Node.js — no npm dependency)
+- PDF: tight column widths, no KeepTogether overflow, nested tables fit columns
+- Download: StreamingResponse with Content-Disposition: attachment
+- Section 7 always before 8
+- Regarding line: uses cause_of_loss not insured (fixes "11,11..." in subject)
+"""
+from __future__ import annotations
+import json, logging, os, re, time, uuid
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple
+
+from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel
+
+from backend.env_loader import load_project_env
+from backend.db.report_jobs_db import (
+    cleanup_report_jobs, get_report_job as _db_get_report_job,
+    list_report_jobs_by_session, set_report_job, update_report_job)
+from backend.rag.query_engine import extract_report_fields, extract_report_fields_with_provenance, query_documents
+
+load_project_env()
+router = APIRouter()
+log = logging.getLogger(__name__)
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+
+def _workspace_report_path(session_id: str, report_type: str) -> str:
+    """Path to the per-workspace, per-report-type saved JSON.
+
+    Layout:  {UPLOAD_DIR}/{sanitized-case}/reports/{FSR|ILA}.json
+    e.g. case 'AKG/DL/26-27/00449' + FSR →
+         storage/uploads/AKG_DL_26-27_00449/reports/FSR.json
+
+    There is ONE file per report type per case. Generating/downloading the
+    same type again OVERWRITES (updates) this same file — never a new one.
+    """
+    from backend.rag.ingestion import sanitize_id
+    base = os.getenv("UPLOAD_DIR", "./storage/uploads")
+    if not os.path.isabs(base):
+        base = os.path.join(PROJECT_ROOT, base)
+    rt = (report_type or "ILA").upper()
+    rt = "FSR" if rt == "FSR" else "ILA"
+    d = os.path.join(base, sanitize_id(session_id), "reports")
+    os.makedirs(d, exist_ok=True)
+    return os.path.join(d, f"{rt}.json")
+
+
+def _save_workspace_report(req: "ReportRequest", report: Dict[str, Any],
+                           fields: Dict[str, Any], prov: Dict[str, Any]) -> str:
+    """Persist the full editable report state for this case + report type.
+
+    Called on EVERY generate / pdf / docx so that:
+      • the first download of the AI-generated report writes the file, and
+      • any later 'regenerate' after the user edits fields in the browser
+        UPDATES the SAME file (FSR.json or ILA.json) in place.
+
+    Stores everything needed to rebuild the report exactly: the resolved
+    fields (incl. the user's manual edits), provenance, observations, all
+    UI overrides, and the rendered report dict.
+    """
+    try:
+        path = _workspace_report_path(req.session_id, req.report_type)
+        # Preserve the original creation timestamp across updates.
+        created_at = datetime.now().isoformat()
+        revision = 1
+        if os.path.exists(path):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    _prev = json.load(f) or {}
+                created_at = _prev.get("created_at", created_at)
+                revision = int(_prev.get("revision", 0)) + 1
+            except Exception:
+                pass
+        payload = {
+            "case": req.session_id,
+            "report_type": (req.report_type or "ILA").upper(),
+            "department": req.department,
+            "sub_type": req.sub_type,
+            "created_at": created_at,
+            "updated_at": datetime.now().isoformat(),
+            # P12: which revision this is, and the immutable
+            # report_<case>_<ts>.json snapshot it was rendered from.
+            "revision": revision,
+            "snapshot": report.get("snapshot", ""),
+            # The editable state — fields hold the user's manual edits too.
+            "fields": fields,
+            "field_provenance": prov,
+            "detailed_observations": report.get("observations", {}),
+            # UI overrides so the exact same layout regenerates.
+            "custom_fields": report.get("custom_fields", {}),
+            "custom_sections": report.get("custom_sections", []),
+            "hidden_sections": report.get("hidden_sections", []),
+            "deleted_fields": req.deleted_fields or {},
+            "header_overrides": report.get("header_overrides", {}),
+            "photo_paths": report.get("photo_paths", []),
+            # Full rendered report (sections, raw_fields, observations).
+            "report": report,
+        }
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        log.info("Workspace report saved: %s", path)
+        return path
+    except Exception as e:
+        log.warning("Workspace report save failed: %s", e)
+        return ""
+
+
+# ── Narrative ownership ──────────────────────────────────────────────────────
+# COMMON narrative (preamble, About the Insured, project description, the page-1
+# brief, the affected-items specification) is generated ONCE for the case by the
+# prefetch and reused by both report types — it is handled by the prefetch and
+# the field cache, not here.
+#
+# The occurrence family below belongs to ONE report type and is NEVER shared:
+# an ILA's "Occurrence of Loss & Observation" and an FSR's four sections are
+# deliberately different documents written from the same evidence.
+_FSR_NARRATIVE_KEYS = (
+    "incident_in_brief", "cause_of_loss",
+    "nature_extent_of_damage", "observation_and_findings", "our_observations",
+)
+_ILA_NARRATIVE_KEYS = ("ila_occurrence",)
+# Back-compat: some callers/tests still import this name.
+_NARRATIVE_KEYS = _FSR_NARRATIVE_KEYS
+
+
+def _saved_narrative(session_id: str, report_type: str, keys,
+                     ref_no: str = "") -> Dict[str, str]:
+    """Report-type-specific narrative persisted for THIS report type only.
+
+    Reads the workspace report (FSR.json / ILA.json) first, then the field
+    cache's per-report-type snapshot. Never reads the other report type.
+    """
+    out: Dict[str, str] = {}
+    try:
+        path = _workspace_report_path(session_id, report_type)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                doc = json.load(f) or {}
+            sf = doc.get("fields") or {}
+            so = doc.get("detailed_observations") or {}
+            for k in keys:
+                v = sf.get(k) or so.get(k)
+                if v and str(v).strip():
+                    out[k] = str(v)
+    except Exception as e:
+        log.debug("saved narrative read skipped (%s): %s", report_type, e)
+    if ref_no and len(out) < len(keys):
+        # The workspace report may predate this case's current run; the field
+        # cache keeps a per-report-type snapshot keyed by ref_no.
+        try:
+            from backend.rag.field_cache import load_report_type_fields
+            snap = load_report_type_fields(ref_no, report_type) or {}
+            for k in keys:
+                v = snap.get(k)
+                if k not in out and v and str(v).strip():
+                    out[k] = str(v)
+        except Exception as e:
+            log.debug("field-cache narrative read skipped: %s", e)
+    return out
+
+
+def _gen_report_narrative(req: "ReportRequest", fields: Dict[str, Any],
+                          keys, depth: str) -> Dict[str, Any]:
+    """Generate the report-type-specific narrative for the report being made.
+
+    Returns {"fields": {...}, "detailed_observations": {...}} or {} when the
+    repo pipeline is off or no repo exists on disk. Never fabricates.
+    """
+    if os.getenv("USE_REPO_PIPELINE", "false").lower() != "true":
+        return {}
+    try:
+        from backend.rag.doc_repo import load_repo
+        from backend.rag.repo_narrative import generate_narrative
+        from backend.llm.router import get_router
+        repo = load_repo(req.session_id)
+        if not repo:
+            log.info("narrative gen skipped — no repo on disk for %s",
+                     req.session_id)
+            return {}
+        return generate_narrative(
+            repo, fields, get_router(), sub_type=req.sub_type,
+            cache_bundle=repo.get("_cache_bundle", ""),
+            only_missing=False, depth=depth, keys=set(keys),
+        ) or {}
+    except Exception as e:
+        log.warning("narrative generation failed (keeping existing): %s", e)
+        return {}
+
+
+def _resolve_narrative(req: "ReportRequest", fields: Dict[str, Any],
+                       prov: Dict[str, Any], obs: Dict[str, Any]) -> None:
+    """Apply the report-type-specific narrative rules. Mutates fields/prov/obs.
+
+    Rules:
+      • The COMMON sections (header, regarding, preamble, about the insured,
+        insured/policy/appointment/loss/project/security/survey particulars)
+        are NOT touched here. They were generated once for the case and are
+        reused by whichever report type is produced.
+      • report_type == FSR
+          → the four occurrence sections. Reuse the ones persisted for the FSR
+            if present; regenerate them at FSR depth on force_regenerate.
+      • report_type == ILA
+          → ONE concise "Occurrence of Loss & Observation". Reuse the one
+            persisted for the ILA if present; otherwise generate it now.
+      • Neither report type ever reads the other's occurrence content.
+
+    Manual edits are applied after this and still win.
+    """
+    rtype = (req.report_type or "ILA").upper()
+    force = bool(getattr(req, "force_regenerate", False))
+    is_fsr = rtype == "FSR"
+    keys = _FSR_NARRATIVE_KEYS if is_fsr else _ILA_NARRATIVE_KEYS
+
+    if not force:
+        saved = _saved_narrative(
+            req.session_id, rtype, keys,
+            ref_no=str(fields.get("ref_no") or fields.get("akg_ref") or ""))
+        for k, v in saved.items():
+            fields[k] = v
+            prov[k] = {"source": f"{rtype.lower()}_saved"}
+            if k in ("incident_in_brief", "our_observations", "cause_of_loss"):
+                obs[k] = v
+        # An FSR's occurrence also comes out of the case-level prefetch, so a
+        # first FSR needs no call. An ILA's does not exist until it is asked
+        # for, so generate it once and let it be persisted below.
+        if is_fsr or any(str(fields.get(k, "")).strip() for k in keys):
+            return
+
+    narr = _gen_report_narrative(req, fields, keys,
+                                 depth="fsr" if is_fsr else "ila")
+    if not narr:
+        return
+    src = f"{rtype.lower()}_narrative"
+    for k, v in (narr.get("fields") or {}).items():
+        if v and k in keys:
+            fields[k] = v
+            prov[k] = {"source": src}
+    for k, v in (narr.get("detailed_observations") or {}).items():
+        if v and k in keys:
+            obs[k] = v
+            fields[k] = v
+            prov[k] = {"source": src}
+    log.info("%s report-specific narrative generated (%s)", rtype,
+             ", ".join(keys))
+
+
+_HEADER_PATHS = [
+    os.path.join(PROJECT_ROOT,"Header.jpg"),  os.path.join(PROJECT_ROOT,"Header.jpeg"),
+    os.path.join(PROJECT_ROOT,"storage","Header.jpg"),
+    os.path.join(PROJECT_ROOT,"storage","Header.jpeg"),
+]
+_STAMP_PATHS = [
+    os.path.join(PROJECT_ROOT,"Stamp.jpg"),   os.path.join(PROJECT_ROOT,"Stamp.jpeg"),
+    os.path.join(PROJECT_ROOT,"storage","Stamp.jpg"),
+    os.path.join(PROJECT_ROOT,"storage","Stamp.jpeg"),
+]
+def _find_image(paths):
+    for p in paths:
+        if p and os.path.exists(p): return p
+    return None
+
+
+# Cache trimmed images per source path+mtime so we only crop once per render run.
+_TRIM_CACHE: Dict[str, str] = {}
+
+def _trim_white_border(path, thresh=244):
+    """Return a path to a copy of `path` with any near-white border cropped away,
+    so the header/footer banners can be drawn truly edge-to-edge with no visible
+    padding. If the image has no border (or PIL fails), the original path is
+    returned unchanged. Result is cached for the process lifetime."""
+    try:
+        if not path or not os.path.exists(path):
+            return path
+        _key = f"{path}:{os.path.getmtime(path)}"
+        if _key in _TRIM_CACHE and os.path.exists(_TRIM_CACHE[_key]):
+            return _TRIM_CACHE[_key]
+        import tempfile
+        from PIL import Image as _PImg
+        im = _PImg.open(path).convert("RGB")
+        w, h = im.size
+        gray = im.convert("L")
+        # content mask: pixels darker than threshold count as "not white"
+        mask = gray.point(lambda p: 255 if p < thresh else 0)
+        bbox = mask.getbbox()
+        if not bbox:
+            _TRIM_CACHE[_key] = path
+            return path
+        l, t, r, b = bbox
+        # If already flush to all edges, nothing to trim.
+        if l <= 1 and t <= 1 and r >= w - 1 and b >= h - 1:
+            _TRIM_CACHE[_key] = path
+            return path
+        cropped = im.crop(bbox)
+        out = os.path.join(
+            tempfile.gettempdir(),
+            "akg_trim_" + re.sub(r"[^A-Za-z0-9_.-]", "_", os.path.basename(path)) + ".png")
+        cropped.save(out)
+        _TRIM_CACHE[_key] = out
+        return out
+    except Exception:
+        return path
+
+
+class ReportRequest(BaseModel):
+    session_id: str = "my_workspace"
+    selected_documents: Optional[list] = None
+    manual_fields: Optional[Dict[str,Any]] = None
+    deleted_fields: Optional[Dict[str, list]] = None   # {section_name: [field_key, ...]}
+    # UI flexibility overrides (v24) — all optional, default empty
+    custom_fields: Optional[Dict[str, list]] = None   # {section_name: [{key, label, value}, ...]}
+    custom_sections: Optional[list] = None            # [{id, name, rows: [{key, label, value}, ...]}]
+    hidden_sections: Optional[list] = None            # ["1. INSURED DETAIL", ...]
+    photo_paths: Optional[list] = None                # absolute paths for Section 10
+    header_overrides: Optional[Dict[str, str]] = None # {ref_no, date, regarding}
+    department: str = "Engineering"
+    report_type: str = "ILA"
+    sub_type: str = "Solar"
+    insurer_name: str = ""
+    include_observation: bool = True
+    # When False (default), FSR will NOT re-run the expensive Sonnet narrative
+    # if a rich preamble+occurrence is already present (so plain pdf/docx
+    # downloads are fast and cost no tokens). The UI sets this True only on an
+    # explicit "Regenerate" action after the user edits fields.
+    force_regenerate: bool = False
+
+class ReportJobStartRequest(BaseModel):
+    request: ReportRequest
+    output_format: str = "pdf"
+
+class ReportFieldsRequest(BaseModel):
+    session_id: str = "my_workspace"
+    selected_documents: Optional[list] = None
+    use_cached: bool = True
+    force_refresh: bool = False
+    department: str = "Engineering"
+    report_type: str = "ILA"
+    sub_type: str = "Solar"
+
+
+def _set_job(jid,p): set_report_job(jid,p)
+def _get_job(jid): return _db_get_report_job(jid)
+def _update_job(jid,**kw): update_report_job(jid,**kw)
+
+def _expire_stale(session_id):
+    now = datetime.utcnow()
+    stale = max(120, int(os.getenv("REPORT_MAX_GENERATION_TIME_SEC","300")) * 2)
+    for j in list_report_jobs_by_session(session_id, limit=50):
+        if j.get("status") not in {"queued","running"}: continue
+        ts = j.get("started_at") or j.get("created_at")
+        if not ts: continue
+        try:
+            started = datetime.fromisoformat(ts.replace("Z","").replace("+00:00",""))
+            if (now-started).total_seconds() > stale:
+                _update_job(j.get("id"), status="failed", completed_at=now.isoformat(), error="Auto-failed stale job")
+        except Exception: pass
+
+# \xa0 (nbsp) and \xad (soft hyphen) come in from OCR/website API and break
+# word wrapping, Title-casing and comma splitting — normalise them here so
+# every consumer (both renderers) sees plain text.
+_GC = re.compile(r"[■□▫◆◇\xad\x00-\x08\x0b\x0c\x0e-\x1f]")
+# Any bullet-ish glyph the LLM/OCR may emit gets normalized to the dot bullet
+# BEFORE garbage-stripping (previously ● ▪ ○ were DELETED as garbage, which
+# merged bullet points onto one line with no marker left to split on).
+# NOTE: \u25e6 (white bullet) deliberately NOT in this list \u2014 it is the
+# child-bullet marker emitted by _split_loss_spec and must survive _gc
+# (both renderers draw it as a deeper-indented bullet).
+_BULLET_ALTS = "\u27a4\u25cf\u25aa\u25cb\u25ba\u2023\u2219\u2043"  # ➤ ● ▪ ○ ► ‣ ◦ ∙ ⁃
+
+def _listify(s: str) -> str:
+    """Expand a stringified Python/JSON list (e.g. policy_excess saved as
+    "['5% of claim...', '10%...']") into dot-bullet lines. Non-list strings
+    (including placeholders like "[To be provided by the surveyor]") pass
+    through unchanged."""
+    t = s.strip()
+    if len(t) >= 4 and t[0] == "[" and t[-1] == "]":
+        try:
+            import ast
+            obj = ast.literal_eval(t)
+            if isinstance(obj, (list, tuple)) and obj and \
+               all(isinstance(x, (str, int, float)) for x in obj):
+                items = [str(x).strip() for x in obj if str(x).strip()]
+                if items:
+                    return "\n".join(
+                        it if it.startswith(("\u2022", "\u27a4")) else f"\u2022 {it}"
+                        for it in items)
+        except Exception:
+            pass
+    return s
+
+def _dotify(s: str) -> str:
+    """listify + normalize every bullet glyph to the dot bullet. Preserves
+    internal newlines; no strip (safe for deep structures)."""
+    s = _listify(s)
+    for ch in _BULLET_ALTS:
+        s = s.replace(ch, "\u2022")
+    return s
+
+# -- Date format: every date printed in the report is dd-mm-yyyy ----------
+# Source data mixes yyyy-mm-dd, dd/mm/yyyy and "12 May 2025". Normalised at the
+# shared text choke points (_gc + both renderers' inline-markup helpers) so
+# section fields, narrative prose and observations all come out the same.
+_MONTHS = {m: i for i, m in enumerate(
+    ["jan", "feb", "mar", "apr", "may", "jun",
+     "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+_DATE_TOKEN_RE = re.compile(
+    r"\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b"                                # yyyy-mm-dd
+    r"|\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})\b"                              # dd-mm-yyyy
+    r"|\b(\d{1,2})\s*(?:st|nd|rd|th)?[\s-]+([A-Za-z]{3,9})\.?,?[\s-]+(\d{4})\b"  # 12 May 2025
+    r"|\b([A-Za-z]{3,9})\.?[\s-]+(\d{1,2})(?:st|nd|rd|th)?,?[\s-]+(\d{4})\b")       # May 12, 2025
+
+
+def _norm_dates(s):
+    """Rewrite every recognisable date token in *s* as dd-mm-yyyy. Anything that
+    is not a valid calendar date (policy numbers, ratios) is left untouched."""
+    if not s:
+        return s
+    s = str(s)
+    if not any(ch.isdigit() for ch in s):
+        return s
+    import datetime as _dt
+
+    def _sub(m):
+        g = m.groups()
+        try:
+            if g[0]:                       # yyyy-mm-dd
+                y, mo, d = int(g[0]), int(g[1]), int(g[2])
+            elif g[3]:                     # dd-mm-yyyy / dd-mm-yy
+                d, mo, y = int(g[3]), int(g[4]), int(g[5])
+                if y < 100:
+                    y += 2000
+            elif g[6]:                     # 12 May 2025
+                d, mo, y = int(g[6]), _MONTHS.get(g[7][:3].lower(), 0), int(g[8])
+            else:                          # May 12, 2025
+                d, mo, y = int(g[10]), _MONTHS.get(g[9][:3].lower(), 0), int(g[11])
+            _dt.date(y, mo, d)
+        except (ValueError, TypeError):
+            return m.group(0)
+        return "%02d-%02d-%04d" % (d, mo, y)
+
+    return _DATE_TOKEN_RE.sub(_sub, s)
+
+
+# Handwritten forms are ticked, and cloud OCR returns the real glyphs (✓ ✗ ☑).
+# Neither Calibri nor Times has them in the WinAnsi/TTF subset the PDF writer
+# uses, so they print as black/NUL boxes. Carry the MEANING, not the glyph.
+_TICK_MAP = {
+    "✓": "Yes", "✔": "Yes", "☑": "Yes", "✅": "Yes",
+    "√": "Yes",                       # OCR often reads a tick as √
+    "✗": "No", "✘": "No", "☒": "No", "❌": "No",
+    "☐": "-",                         # empty checkbox
+}
+_TICK_RE = re.compile("[" + "".join(_TICK_MAP) + "]")
+
+
+def _glyph_safe(s: str) -> str:
+    """Replace glyphs the report fonts cannot draw, and drop control chars."""
+    if not s:
+        return s
+    if _TICK_RE.search(s):
+        s = _TICK_RE.sub(lambda m: _TICK_MAP[m.group(0)], s)
+    # OCR of a scanned schedule returns LaTeX-ish maths glyphs the report fonts
+    # have no outline for, so "25^\u2218C" printed as "25^<box>C". Map them onto
+    # the typographic character that means the same thing.
+    s = (s.replace("^\u2218", "\u00b0").replace("\u2218", "\u00b0")
+          .replace("\u2103", "\u00b0C").replace("\u2109", "\u00b0F"))
+    # NUL / control characters reach here from OCR and render as boxes
+    return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", s)
+
+
+# ── Formal opening lines ──────────────────────────────────────────────────────
+# The model likes to open a paragraph with "We understand that ..." — a hedge
+# that reads like a draft, not a surveyor's report. The rest of the sentence is
+# fine, so only the opener is rewritten: when the sentence is about the insured
+# it becomes "M/s <Insured> ...", otherwise the hedge is simply dropped and the
+# sentence starts on its own subject. Applied at the shared text choke point so
+# every section, both renderers and every re-render get it.
+_INSURED_NAME: str = ""          # set per render by both renderers
+
+_HEDGE_RE = re.compile(
+    # sentence start, optionally behind a bullet marker ("• We understand ...")
+    r"((?:^|(?<=[.!?\n]))[ \t]*(?:[•➤◦\-\*]\s*)?)"
+    r"(?:we\s+(?:understand|are\s+given\s+to\s+understand|were\s+informed|"
+    r"are\s+informed|note)\s+that|it\s+(?:is|was)\s+understood\s+that|"
+    r"as\s+(?:we\s+)?understood(?:\s+by\s+us)?[,]?)\s+", re.I)
+_INSURED_LEAD_RE = re.compile(r"^(?:the\s+)?insured(?:'s)?\b", re.I)
+
+
+def _formal_openers(s: str) -> str:
+    """Drop hedging openers; name the insured where the sentence is about them."""
+    if not s or "nderstand" not in s and "nformed" not in s and "we note that" not in s.lower():
+        return s
+
+    out = []
+    pos = 0
+    for m in _HEDGE_RE.finditer(s):
+        out.append(s[pos:m.start()])
+        head = m.group(1) or ""
+        tail = s[m.end():]
+        nm = _INSURED_NAME.strip().rstrip(".,")
+        im = _INSURED_LEAD_RE.match(tail)
+        if im and nm:
+            lead = nm if nm.lower().startswith("m/s") else f"M/s {nm}"
+            if im.group(0).lower().endswith("'s"):
+                lead += "'s"
+            out.append(head + lead)
+            pos = m.end() + im.end()
+        else:
+            # no insured to name — drop the hedge, capitalise what follows
+            out.append(head)
+            pos = m.end()
+            if tail[:1].islower():
+                out.append(tail[0].upper())
+                pos += 1
+    out.append(s[pos:])
+    return "".join(out)
+
+
+def _gc(v):
+    return _formal_openers(_glyph_safe(_norm_dates(
+        _GC.sub("", _dotify(str(v or "")).replace("\xa0", " ")).strip())))
+
+# Field-heading labels (left column) must never carry a leading bullet/dot —
+# bullets belong only in value cells.
+_LBL_BULLET_RE = re.compile(r"^[\s•➤●▪▫○►‣◦∙⁃\-\*]+")
+def _gl(label): return _LBL_BULLET_RE.sub("", _gc(label)).strip()
+
+# Long addresses (insured/insurer) break at commas, not mid-word: greedily
+# pack comma segments into lines of at most _ADDR_WRAP_LEN chars, each line
+# ending on a comma except the last. A single segment longer than the limit
+# stays whole (the renderer soft-wraps it).
+_ADDR_WRAP_LEN = 55
+
+def _wrap_address_lines(text, max_len=_ADDR_WRAP_LEN):
+    text = (text or "").strip()
+    if not text:
+        return []
+    if len(text) <= max_len or "," not in text:
+        return [text]
+    segs = [s.strip() for s in text.split(",") if s.strip()]
+    lines, cur = [], ""
+    for s in segs:
+        cand = f"{cur}, {s}" if cur else s
+        if cur and len(cand) > max_len:
+            lines.append(cur + ",")
+            cur = s
+        else:
+            cur = cand
+    if cur:
+        lines.append(cur)
+    return lines
+
+# -- Global report typography (single source of truth, both renderers) ----
+# Body font/size, line + paragraph spacing and the page margin are set here and
+# consumed by BOTH the PDF and the DOCX renderer, so the two stay identical.
+REPORT_FONT         = "Bookman Old Style"
+# TTF basenames for the PDF, in (regular, bold, italic, bold-italic) order.
+REPORT_FONT_FILES   = ("BOOKOS.TTF", "BOOKOSB.TTF", "BOOKOSI.TTF", "BOOKOSBI.TTF")
+REPORT_FONT_PT      = 11
+REPORT_LINE_SPACING = 1.5          # Word "1.5 lines" / PDF leading = pt * 1.5
+REPORT_PARA_SPACE_PT = 6           # gap between paragraphs (0.5 line at 12pt)
+# Phase 15: an ILA is held to its page target by CONTENT, not by typography —
+# same font, same 1.5 spacing, same paragraph gaps as an FSR. The levers are the
+# budgets below plus the shorter ILA narrative prompts in repo_narrative.
+REPORT_MARGIN_CM    = 1.2          # equal on all four sides
+# Banner sizes. None = full page width at the image's true aspect (no
+# distortion). Set a number (cm) to force a height - the banner stays full
+# width, so a forced value compresses it vertically.
+HEADER_BANNER_H_CM  = None
+FOOTER_BANNER_H_CM  = None
+
+_BODY_FONTS = None
+
+
+def _regarding_indent_cm() -> float:
+    """Width of the bold 'Regarding: ' label in the body font, in cm. The DOCX
+    hanging indent uses it so the label never wraps when the font changes."""
+    try:
+        from reportlab.pdfbase import pdfmetrics
+        bf = _register_report_font()[0]
+        return round(pdfmetrics.stringWidth("Regarding:  ", bf, REPORT_FONT_PT) / 72 * 2.54, 2)
+    except Exception:
+        return 2.1
+
+
+def _register_report_font():
+    """Register the report body font (regular/bold/italic/bold-italic) for the
+    PDF and return (bold, normal). Falls back to the built-in Times faces when
+    the TTFs are not on this host, so behaviour is unchanged off Windows."""
+    global _BODY_FONTS
+    if _BODY_FONTS is not None:
+        return _BODY_FONTS
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    _r, _b, _i, _bi = REPORT_FONT_FILES
+    faces = [("AKGBody", _r), ("AKGBody-Bold", _b),
+             ("AKGBody-Italic", _i), ("AKGBody-BoldItalic", _bi)]
+    try:
+        got = {}
+        for name, fn in faces:
+            for root in (r"C:\Windows\Fonts",
+                         os.path.join(PROJECT_ROOT, "storage", "fonts")):
+                path = os.path.join(root, fn)
+                if os.path.exists(path):
+                    pdfmetrics.registerFont(TTFont(name, path))
+                    got[name] = True
+                    break
+        if "AKGBody" in got:
+            b = "AKGBody-Bold" if "AKGBody-Bold" in got else "AKGBody"
+            i = "AKGBody-Italic" if "AKGBody-Italic" in got else "AKGBody"
+            bi = "AKGBody-BoldItalic" if "AKGBody-BoldItalic" in got else b
+            # <b>/<i> inside a Paragraph resolve through the family map
+            pdfmetrics.registerFontFamily("AKGBody", normal="AKGBody", bold=b,
+                                          italic=i, boldItalic=bi)
+            _BODY_FONTS = (b, "AKGBody")
+            return _BODY_FONTS
+    except Exception:
+        pass
+    _BODY_FONTS = ("Times-Bold", "Times-Roman")
+    return _BODY_FONTS
+
+
+# ── Devanagari in the PDF ─────────────────────────────────────────────────
+# Times-Roman has no Devanagari glyphs, so Hindi OCR text printed as black
+# boxes. Register a Unicode TTF once and wrap any Devanagari run in a
+# <font> tag (reportlab has no per-glyph fallback). If no font is present
+# (non-Windows host) the wrapper is a no-op and behaviour is unchanged.
+_DEV_FONT = None
+def _register_dev_font():
+    global _DEV_FONT
+    if _DEV_FONT is not None:
+        return _DEV_FONT
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    for path, idx in ((r"C:\Windows\Fonts\Nirmala.ttc", 0),
+                      (r"C:\Windows\Fonts\mangal.ttf", None),
+                      (os.path.join(PROJECT_ROOT, "storage", "fonts",
+                                    "NotoSansDevanagari-Regular.ttf"), None)):
+        try:
+            if not os.path.exists(path):
+                continue
+            kw = {"subfontIndex": idx} if idx is not None else {}
+            pdfmetrics.registerFont(TTFont("AKGDev", path, **kw))
+            _DEV_FONT = "AKGDev"
+            return _DEV_FONT
+        except Exception:
+            continue
+    _DEV_FONT = ""
+    return _DEV_FONT
+
+_DEV_RUN_RE = re.compile(r"[ऀ-ॿ][ऀ-ॿ\s]*")
+
+def _dev_font_wrap(s: str) -> str:
+    if not s or not _DEV_RUN_RE.search(s):
+        return s
+    fn = _register_dev_font()
+    if not fn:
+        return s
+    return _DEV_RUN_RE.sub(lambda m: f'<font name="{fn}">{m.group(0)}</font>', s)
+
+# Fields whose values are narrative prose: figures/dates/% get auto-bolded.
+_RICH_KEYS = {"preamble", "about_the_insured", "item_description",
+              "affected_item_specification", "affected_items_specification",
+              "nature_extent_of_damage",
+              "observation_and_findings", "incident_in_brief", "cause_of_loss",
+              "our_observations", "ila_occurrence",
+              "insured_claim", "underwriter_liability",
+              # P6: policy lists carry <b> headings (and policy_excess a bold
+              # parent bullet). Without these the tags print literally in DOCX.
+              "policy_excess", "policy_clauses", "policy_warranties",
+              "policy_conditions", "policy_exclusions", "policy_addon_covers",
+              "breach_of_warranty"}
+# ALL-CAPS values from the website API rendered as normal Title Case.
+_CAPS_KEYS = {"insured", "insurer", "location_of_loss", "windmill_location",
+              "place_held", "place_held_at", "held_in_presence_of",
+              "affected_item_name",
+              "erection_project_location", "solar_risk_location",
+              "solar_project_location", "wtg_location", "wtg_project_location",
+              "risk_location",
+              "type_of_policy"}
+# Keys whose value shouts one WORD at a time ("OTHER Policy") rather than as a
+# whole block — see _smart_caps(word_wise=True).
+_WORDCAPS_KEYS = {"type_of_policy"}
+
+# The photographs strip carries no section number (it is an appendix, not a
+# numbered section of the report body). The numbered string stays the key used
+# by hidden_sections / the UI, so only the printed title drops the number.
+_PHOTO_TITLE = "PHOTOGRAPHS"
+
+# Bold the "Annexure: <label>" citation wherever it appears — WITH a hugging
+# paren "(Annexure: FIR)" OR without one "attached as Annexure: PO)". Only the
+# citation text itself is captured (parentheses excluded), so surrounding
+# "(attached as ...)" parens stay unbolded and no trailing ')' is swept in.
+_ANNEX_RE = re.compile(r"Annexure:\s*[^)\n]*[^)\s\n]")
+_ANNEX_TAG_RE = re.compile(r"\s*\[[A-Z_ ]{2,}\]\s*(?=\))")
+# figures worth bolding: Rs/INR amounts, bare big numbers with separators,
+# percentages, dd.mm.yyyy / dd-mm-yyyy / dd/mm/yyyy dates, invoice-style nos.
+_FIG_RE = re.compile(
+    r"(?:Rs\.?\s?|INR\s?)[\d,]+(?:\.\d+)?(?:/-)?"
+    r"|\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b"
+    # a range must be matched WHOLE ("10 to 15%"), otherwise only the second
+    # number carries the unit and only that half ends up bold
+    r"|\b\d+(?:\.\d+)?\s*(?:to|–|—|-)\s*\d+(?:\.\d+)?\s?%"
+    r"|\b\d+(?:\.\d+)?\s?%"
+    r"|\b\d{1,3}(?:,\d{2,3})+(?:\.\d+)?\b")
+
+def _smart_caps(v: str, word_wise: bool = False) -> str:
+    """ALL-CAPS blocks -> Title Case. Leaves mixed-case values untouched.
+
+    word_wise fixes each shouting WORD even in a mixed-case string. Used only
+    for _WORDCAPS_KEYS: the API supplies "OTHER", which the pipeline turns into
+    "OTHER Policy" — mixed case overall, still shouting on the page. It is not
+    the default because an acronym inside a normal sentence ("HDFC ERGO") would
+    be lower-cased with it.
+    """
+    s = str(v or "")
+    letters = [c for c in s if c.isalpha()]
+    if not letters:
+        return s
+    if sum(c.isupper() for c in letters) / len(letters) < 0.7:
+        if not word_wise:
+            return s
+        return "".join(
+            p if (p.isspace() or not p.isalpha() or not p.isupper() or len(p) < 3)
+            else p.capitalize()
+            for p in re.split(r"(\s+)", s))
+    def fix_word(w):
+        if any(c.isdigit() for c in w):
+            return w
+        if w.upper() in {"M/S", "M/S.", "LTD", "LTD.", "PVT", "PVT.", "LLP",
+                         "INDIA", "CO", "CO.", "GST", "PAN", "NO", "NO."}:
+            return {"M/S": "M/s", "M/S.": "M/s.", "LTD": "Ltd", "LTD.": "Ltd.",
+                    "PVT": "Pvt", "PVT.": "Pvt.", "LLP": "LLP", "INDIA": "India",
+                    "CO": "Co", "CO.": "Co.", "GST": "GST", "PAN": "PAN",
+                    "NO": "No", "NO.": "No."}[w.upper()]
+        # handle slash-joined names: ABHISHEK/GARGI -> Abhishek/Gargi
+        if "/" in w and w.replace("/", "").isalpha():
+            return "/".join(part.capitalize() for part in w.split("/"))
+        return w.capitalize() if len(w) > 2 else (w.capitalize() if w.isalpha() else w)
+    # split on any run of whitespace (nbsp included) but keep it, so odd
+    # OCR spacing does not glue a whole line into one "word"
+    return "".join(p if p.isspace() else fix_word(p)
+                   for p in re.split(r"(\s+)", s))
+
+# ── Annexure numbering ────────────────────────────────────────────────────────
+# Citations are written by the narrative model as document NAMES (a model cannot
+# be trusted to pick numbers, and it wrote the same file three different ways in
+# one report). The name is converted to a number HERE, at render time, in the
+# order the reader meets it — so the numbers always ascend down the page.
+# Both renderers walk the report in the same order, so both produce the same
+# numbering. Idempotent: a citation that is already a number is left alone.
+_ANNEX_CITE_RE = re.compile(r"(Annexure\s*[:\-]\s*)([^)\n]+)")
+_ANNEX_EXT_RE = re.compile(r"\.(pdf|docx?|xlsx?|jpe?g|png|tiff?|txt)$", re.I)
+
+
+def _annex_key(label: str) -> str:
+    """Normalise a citation label so the variants of one file collapse."""
+    s = _ANNEX_EXT_RE.sub("", str(label or "").strip())
+    return re.sub(r"[^a-z0-9]+", "", s.lower())
+
+
+class _AnnexNumberer:
+    """Assigns Annexure numbers in first-seen (reading) order."""
+
+    def __init__(self, known: Optional[List[str]] = None):
+        self._n: Dict[str, int] = {}
+        # File stems from provenance let "Adobe Scan" and "Adobe Scan 31 Jul
+        # 2026 _1_" resolve to the same annexure instead of two numbers.
+        self._known = [(_annex_key(k), k) for k in (known or []) if _annex_key(k)]
+
+    def _resolve(self, label: str) -> str:
+        k = _annex_key(label)
+        if not k:
+            return ""
+        if k in self._n:
+            return k
+        # unique containment against a known file stem (either direction)
+        hits = {kk for kk, _ in self._known if kk and (kk.startswith(k) or k.startswith(kk))}
+        if len(hits) == 1:
+            return hits.pop()
+        return k
+
+    def number_for(self, label: str) -> Optional[int]:
+        k = self._resolve(label)
+        if not k:
+            return None
+        if k not in self._n:
+            self._n[k] = len(self._n) + 1
+        return self._n[k]
+
+    def rewrite(self, text: str) -> str:
+        if not text or "nnexure" not in text:
+            return text
+
+        def _sub(m: "re.Match") -> str:
+            head, body = m.group(1), m.group(2).strip()
+            nums = []
+            for part in body.split(";"):
+                part = part.strip().strip(".,")
+                if not part:
+                    continue
+                if part.isdigit():          # already numbered — keep as is
+                    nums.append(int(part))
+                    continue
+                n = self.number_for(part)
+                if n:
+                    nums.append(n)
+            if not nums:
+                return m.group(0)
+            # ascending, de-duplicated, inside a single citation
+            uniq = sorted(dict.fromkeys(nums))
+            return head + ", ".join(str(n) for n in uniq)
+
+        return _ANNEX_CITE_RE.sub(_sub, text)
+
+    def register(self) -> List[Tuple[int, str]]:
+        return sorted(((v, k) for k, v in self._n.items()))
+
+
+def _annex_known_files(report: dict) -> List[str]:
+    """Source filenames this report drew from (provenance 'repo:<file>')."""
+    out: List[str] = []
+    for v in (report.get("field_provenance") or {}).values():
+        s = str((v or {}).get("source", "")) if isinstance(v, dict) else ""
+        if s.lower().startswith("repo:"):
+            fn = s[5:].strip()
+            if fn and fn not in out:
+                out.append(fn)
+    return out
+
+
+# Set per render so the shared text helpers can reach it without threading an
+# argument through every call site. Both renderers assign it before drawing.
+_ANNEX_NB: Optional[_AnnexNumberer] = None
+
+
+def _annex_apply(s: str) -> str:
+    """Numbering runs BEFORE date normalisation — otherwise _norm_dates rewrites
+    the date inside a filename ('Adobe Scan 31 Jul 2026 _1_' -> '31-07-2026 1')
+    and the same file no longer matches itself."""
+    return _ANNEX_NB.rewrite(s) if _ANNEX_NB is not None else s
+
+
+# A 20-digit policy number cannot be hyphenated or wrapped, so a justified
+# paragraph that meets one stretches the PREVIOUS line to the full measure and
+# prints "The  risk  was  covered  under" with word-wide gaps. Detecting the
+# token and left-aligning that one paragraph removes the gaps without changing
+# how every other paragraph is set.
+_LONG_TOKEN_RE = re.compile(r"\S{16,}")
+
+
+def _has_unbreakable_token(s: str, n: int = 16) -> bool:
+    plain = re.sub(r"<[^>]+>", "", str(s or ""))
+    return any(len(t) >= n for t in plain.split())
+
+
+def _set_insured_name(report: dict) -> None:
+    """Pin the insured's company name for _formal_openers (per render)."""
+    global _INSURED_NAME
+    raw = (report or {}).get("raw_fields") or {}
+    nm = str(raw.get("insured", "") or "").split("\n")[0].strip()
+    # the field often carries "Name, full postal address" — keep the name only
+    nm = re.split(r",\s*(?=(?:plot|survey|village|near|opp|no\.?|\d))", nm, 1, re.I)[0]
+    _INSURED_NAME = nm.strip().rstrip(".,")
+
+
+def _revalidate_location(report: dict) -> None:
+    """Re-decide 'Is It Different Than Intended' at RENDER time.
+
+    The stored value can be a stale "Yes — ..." from an older extraction, a
+    field-cache entry or a user override, and it is the one line in the report
+    that accuses the surveyor of surveying the wrong place. Recomputed here from
+    the two addresses actually being printed, so a re-render corrects it."""
+    raw = (report or {}).get("raw_fields") or {}
+    place = _gc(raw.get("place_held_at", ""))
+    risk = (_gc(raw.get("solar_risk_location", ""))
+            or _gc(raw.get("wtg_location", ""))
+            or _gc(raw.get("erection_project_location", ""))
+            or _gc(raw.get("location_of_loss", "")))
+    if not place or not risk:
+        return
+    try:
+        from backend.rag.loc_match import location_match
+    except Exception:
+        return
+    same, _score, why = location_match(place, risk)
+    raw["is_different_than_intended"] = "No" if same else (
+        f"Yes — the survey was held at {place}, whereas the risk location as "
+        f"per the policy is {risk}; {why}.")
+    # keep the rendered sections in step with the corrected value
+    for rows in ((report.get("sections") or {}).values()
+                 if isinstance(report.get("sections"), dict)
+                 else [s.get("rows", []) for s in (report.get("sections") or [])]):
+        for r in rows or []:
+            if isinstance(r, dict) and r.get("key") == "is_different_than_intended":
+                r["value"] = raw["is_different_than_intended"]
+
+
+def _reconcile_report_measurements(report: dict) -> None:
+    """One value per measured fact across the whole report, at RENDER time.
+
+    Each narrative section was written by its own model call, so the same
+    measurement comes back rounded differently ("supply completion 40%" in the
+    occurrence sections, "10 to 15%" in the project paragraph). Generation-time
+    reconciliation only covers the sections regenerated in that run; this pass
+    catches the cached ones too, and runs again on every re-render."""
+    raw = (report or {}).get("raw_fields") or {}
+    try:
+        from backend.rag.repo_narrative import reconcile_measurements, _NARRATIVE_SPEC
+    except Exception:
+        return
+    keys = [k for k, *_ in _NARRATIVE_SPEC] + ["project_description",
+                                               "nature_extent_of_damage"]
+    pool = {k: raw[k] for k in dict.fromkeys(keys)
+            if isinstance(raw.get(k), str) and raw.get(k)}
+    if not pool:
+        return
+    pool, notes = reconcile_measurements(pool)
+    if not notes:
+        return
+    raw.update(pool)
+    obs = (report or {}).get("observations") or {}
+    for k in obs:
+        if k in pool:
+            obs[k] = pool[k]
+    for rows in ((report.get("sections") or {}).values()
+                 if isinstance(report.get("sections"), dict)
+                 else [s.get("rows", []) for s in (report.get("sections") or [])]):
+        for r in rows or []:
+            if isinstance(r, dict) and r.get("key") in pool:
+                r["value"] = pool[r["key"]]
+    log.info("render-time measurement reconciliation: %s", "; ".join(notes[:8]))
+
+
+# 42 — GLOBAL RULE: no bold anywhere in a report VALUE. The one exception is
+# the Regarding line's "<Policy Name> Policy Number <no.>", which is composed in
+# _compose_regarding_v2 and rendered by its own code path (it never passes
+# through _decorate / _write_rich). Structural chrome — section header bars,
+# the field label column, the report title, "Ref:"/"Date:" and the signature
+# block — is layout, not value text, and is untouched.
+_B_TAG_RE = re.compile(r"</?b>", re.I)
+
+
+def _debold(s: str) -> str:
+    """Strip inline <b> markup from a value. Bold-carried MEANING (policy
+    headings, spec headings) is already expressed by structure/indent by the
+    time this runs, so only the visual weight is dropped."""
+    return _B_TAG_RE.sub("", str(s or ""))
+
+
+def _decorate(text: str, rich: bool = False) -> str:
+    """XML-escape a value for ReportLab Paragraph.
+
+    `rich` is kept in the signature (many call sites pass it) but no longer
+    bolds figures/dates/annexures — see _debold. Nothing is bolded here.
+    """
+    s = _formal_openers(_norm_dates(_annex_apply(_ANNEX_TAG_RE.sub("", str(text or "")))))
+    return _dev_font_wrap(_debold(s))
+
+# ═══ LAYOUT v2 (client format) — shared composers used by PDF and DOCX ═══
+# 37 — the loss sentence ends at the loss. A trailing address block ("... at
+# the insured premises situated at <60+ characters>") is location context and
+# is re-stated in one short line of its own.
+_PREMISES_TAIL_RE = re.compile(
+    r"[,;]?\s*(?:at|in|on)\s+(?:the\s+)?(?:insured'?s?\s+)?"
+    r"(?:premises|site|plant|works|factory|location)\b[^.]{40,}\.?\s*$", re.I)
+
+
+_REG_SPEC_TAIL_RE = re.compile(r"\s*(?:[–—-]|:)\s.*$", re.S)
+
+
+def _reg_item_summary(raw) -> str:
+    """Short damaged-item summary for the Regarding line, or "" when the case
+    data does not support one. Deterministic, no model call, nothing invented:
+    the first line of the extracted affected-item name, with any trailing
+    specification detail ("Cables — Qty 100 m") dropped."""
+    v = _gc(raw.get("affected_item_name", "") or "")
+    v = v.split(chr(10))[0].strip()
+    if not v or "apolog" in v.lower():
+        return ""
+    v = _REG_SPEC_TAIL_RE.sub("", v).strip(" ,;.")
+    return _smart_caps(v) if v else ""
+
+
+def _compose_regarding_v2(raw, base_text):
+    """Regarding is a 3-line identification block (42), not a narrative.
+
+    "This subject pertains to loss/damage to {items}, on {date of loss}. This
+    risk was covered under {Policy Name} Policy Number {Policy Number}."
+
+    Built entirely from already-extracted fields — no model runs at render
+    time. No address, no location block, no insured/policy background, no
+    survey line, no repeated loss description. `base_text` is accepted for
+    signature compatibility and is deliberately not used: it is the long
+    narrative form this contract replaces.
+
+    The ONLY bold in the whole report lives here: the policy name and number.
+    """
+    item = _reg_item_summary(raw)
+    dol = _gc(raw.get("date_of_loss", "")).split(chr(10))[0].strip().rstrip(".,")
+    ptype = _smart_caps(_gc(raw.get("type_of_policy", "")), True).strip().rstrip(".,")
+    pol_no = _gc(raw.get("policy_no", "")).split(chr(10))[0].strip().rstrip(".,")
+
+    lead = "This subject pertains to loss/damage"
+    if item:
+        lead += f" to {item}"
+    if dol:
+        lead += f", on {dol}"
+    t = lead + "."
+
+    if ptype or pol_no:
+        # bold span = "<Policy Name> Policy Number <no.>", exactly as specified
+        _name = ptype or "the captioned policy"
+        _bold = f"{_name} Policy Number {pol_no}" if pol_no else _name
+        t += f" This risk was covered under <b>{_bold}</b>."
+    return _norm_dates(_drop_coords(t))
+
+
+def _compose_page1_brief(raw, report_type="ILA"):
+    """Page-1 short survey paragraph: standard opener + AI continuation."""
+    opener = ("During the course of our investigation, we examined the loss "
+              "location, ")
+    ai = _gc(raw.get("page1_survey_brief", ""))
+    ai = re.sub(r"^during the course of our investigation[,\s]*we examined "
+                r"the loss location[,\s]*", "", ai, flags=re.I).strip()
+    if not ai:
+        ai = _gc(raw.get("cause_of_loss", "") or
+                 raw.get("nature_extent_of_damage", ""))
+        ai = re.sub(r"^during the course of our survey[,\s]*", "", ai, flags=re.I)
+        ai = ai[:450].strip()
+    if ai and ai[0].isupper() and " " in ai:
+        ai = ai[0].lower() + ai[1:]
+    out = opener + (ai if ai else "verified the reported loss and the "
+                    "supporting documents made available by the Insured.")
+    if (report_type or "ILA").upper() == "FSR":
+        out = _fsr_scrub(out)
+    return out
+
+def _compose_preamble_paras(raw, report_type="ILA"):
+    """Spec preamble = EXACTLY 2 short paragraphs:
+    P1 — formal certification built from exact fields (insurer, survey date,
+    place of loss, reported loss date).
+    P2 — AI context paragraph, closed by the standard submission line, which
+    differs by report type (ILA: 'Interim Loss Advice' / FSR: 'Final Survey
+    Report'). The closing line is added HERE so cached narratives generated
+    for one report type render correctly in the other."""
+    _fsr = (report_type or "ILA").upper() == "FSR"
+    insurer_name = _strip_ms(
+        _smart_caps(_gc(raw.get("insurer", "")))).split("\n")[0].strip().rstrip(".,")
+    loc = _smart_caps(_gc(raw.get("location_of_loss", ""))).replace("\n", ", ").strip().rstrip(".,")
+    dos = _gc(raw.get("date_of_survey", "") or raw.get("date_of_appointment", ""))
+    dol = _gc(raw.get("date_of_loss", ""))
+    p1 = "This is to certify that, at the request of "
+    p1 += insurer_name if insurer_name else "the underwriters"
+    if dos:
+        p1 += f", on {dos}"
+    p1 += " we held a survey"
+    if loc:
+        p1 += f" at the loss location at {loc}"
+    p1 += " in respect of the reported loss"
+    if dol:
+        p1 += f" stated to have occurred on {dol}"
+    p1 += "."
+    # P2 — AI context. Legacy cached narratives start mid-sentence after the
+    # old discussion opener; re-attach it there so grammar survives. New
+    # narratives (spec prompt) are standalone paragraphs.
+    std2 = ("During our inspection, we held detailed discussions with the "
+            "representatives of the Insured")
+    # 35.10: the Preamble is report context, not a project description. Plant
+    # capacity / configuration sentences belong to About the Insured; drop them
+    # here (whole sentences, same scrubber the About section uses) so a cached
+    # narrative written before the prompt rule prints correctly too.
+    ai = _drop_coords(_about_scrub(_gc(raw.get("preamble", "")))).strip()
+    ai = re.sub(rf"^{re.escape(std2)}[,\s]*", "", ai, flags=re.I).strip()
+    ai = re.sub(r"\s*\n+\s*", " ", ai).strip()   # flatten to ONE paragraph
+    if ai:
+        if ai[:4].lower() in ("and ", "and,"):
+            ai = std2 + " " + ai
+        elif ai[0].islower():
+            ai = std2 + ", " + ai
+    else:
+        ai = (std2 + " and examined the affected property, records and "
+              "supporting documents.")
+    # drop any submission line the AI wrote — the standard one is re-added
+    ai = re.sub(r"[^.!?\n]*we\s+here-?below\s+present[^.!?\n]*[.!?]?\s*$",
+                "", ai, flags=re.I).strip()
+    ai = re.sub(r"[^.!?\n]*submit(?:ting|ted)?\s+(?:this|the\s+same)\s+"
+                r"(?:as|report)[^.!?\n]*[.!?]?\s*$", "", ai, flags=re.I).strip()
+    if _fsr:
+        ai = _fsr_scrub(ai)
+    if ai and not ai.rstrip().endswith((".", "!", "?")):
+        ai = ai.rstrip() + "."
+    closing = ("Based on the survey carried out by us and verification of the "
+               "documents submitted, we here-below present our "
+               + ("Final Survey Report." if _fsr else
+                  "Immediate Loss Advice Report."))
+    p2 = (ai + " " + closing).strip()
+    return [p1, p2]
+
+_V2_SECTION_ORDER = ["3. INSURED DETAILS", "4. POLICY PARTICULARS",
+                     "5. APPOINTMENT DETAIL", "6. LOSS DETAILS",
+                     "7. PROJECT DETAILS", "8. DETAIL ABOUT THE SECURITY",
+                     "9. SURVEY PARTICULARS"]
+_V2_PREAMBLE = "1. PREAMBLE"
+_V2_ABOUT    = "2. ABOUT THE INSURED"
+_V2_OBS      = "10. OCCURRENCE OF LOSS & OBSERVATIONS"
+
+def _sec_key_norm(name):
+    """Normalize a section name so the browser's numbering/plural variants
+    (e.g. '1. INSURED DETAIL') match the report's ('3. INSURED DETAILS').
+    Strips the leading number, non-alphanumerics, and trailing plural 'S'."""
+    n = re.sub(r"^\s*\d+\.?\s*", "", str(name or "")).upper()
+    n = re.sub(r"[^A-Z0-9]", "", n)
+    return n.rstrip("S")
+
+def _norm_map(d):
+    """Return {normalized_section_name: value} from a {section_name: value} dict,
+    so custom_fields / deleted_fields can be looked up regardless of the exact
+    number/label the browser used."""
+    out = {}
+    for k, v in (d or {}).items():
+        out[_sec_key_norm(k)] = v
+    return out
+
+# Set only by the features-JSON writer (see _write_features_json): keeps blank
+# fields in the layout so they can be recorded as "EMPTY".
+_V2_KEEP_EMPTY = False
+
+
+def _v2_regroup(all_secs, raw, report_type):
+    """Re-arrange existing extracted rows into the client layout. Extraction,
+    values and nested tables are reused untouched — only grouping changes."""
+    idx = {}
+    for _rows in (all_secs or {}).values():
+        for r in _rows or []:
+            k = (r or {}).get("key")
+            if k and k not in idx:
+                idx[k] = r
+
+    _is_fsr_rg = (report_type or "").upper() == "FSR"
+
+    def row(k, label=None, value=None):
+        base = idx.get(k)
+        r = dict(base) if base else {"label": label or k, "value": "",
+                                     "key": k, "nested_table": None}
+        if label:
+            r["label"] = label
+        v = value if value is not None else (r.get("value") or _gc(raw.get(k, "")))
+        if _is_fsr_rg and isinstance(v, str):
+            v = _fsr_scrub(v)
+        # Phase 15: the policy name lists are the other unbounded block in an
+        # ILA (one case ran 94 add-on covers). Budgeted here, so both renderers
+        # and every re-render see the same trimmed list plus its count.
+        r["value"] = v          # value rules run in one pass at the end
+        if not (str(v).strip() or r.get("nested_table")):
+            # the features JSON records blank fields as EMPTY, the renderers
+            # skip them — same layout builder, one flag
+            return r if _V2_KEEP_EMPTY else None
+        return r
+
+    def sec_like(name_part):
+        for nm, rws in (all_secs or {}).items():
+            if name_part in nm:
+                return rws or []
+        return []
+
+    out = {}
+    s3 = [x for x in (row("insured", "Insured"), row("insurer", "Insurer"),
+                      row("insured_claim", "Insured's Claim")) if x]
+    if s3:
+        out["3. INSURED DETAILS"] = s3
+
+    pol = list(sec_like("POLICY PARTICULARS"))
+    if not pol:
+        pol = [x for x in (
+            row("policy_no", "Policy No."), row("type_of_policy", "Type of Policy"),
+            row("policy_period", "Policy Period"), row("sum_insured_table", "Sum Insured"),
+            row("policy_excess", "Policy Excess"), row("policy_clauses", "Clauses"),
+            row("policy_warranties", "Warranties"), row("policy_conditions", "Conditions"),
+            row("policy_exclusions", "Exclusions"),
+            row("policy_addon_covers", "Covers / Add-on Covers")) if x]
+    # Sum Insured is ONE nested table, never a run of flat "Sum Insured — X"
+    # rows. Doing the collapse here (and not only in the section builder) means
+    # re-renders of already-saved reports get the table too — the saved JSON
+    # carries the sections exactly as they were built at generation time.
+    if pol:
+        _si_flat = [i for i, r in enumerate(pol)
+                    if str((r or {}).get("key", "")).startswith("si_ai_row_")]
+        _has_si_tbl = any(str((r or {}).get("key", "")) == "sum_insured_table"
+                          and (r or {}).get("nested_table") for r in pol)
+        if _normalize_si_rows(raw) and not _has_si_tbl:
+            si_row = {"label": "Sum Insured", "value": "",
+                      "key": "sum_insured_table",
+                      "nested_table": [list(_SI_HEADER)]}
+            at = _si_flat[0] if _si_flat else None
+            pol = [r for i, r in enumerate(pol) if i not in set(_si_flat)]
+            if at is None:
+                # No flat rows to replace: sit right after Policy Period.
+                _after = [i for i, r in enumerate(pol)
+                          if str((r or {}).get("key", "")) == "policy_period"]
+                at = (_after[0] + 1) if _after else len(pol)
+            else:
+                at = min(at, len(pol))
+            pol.insert(at, si_row)
+        elif _si_flat:
+            pol = [r for i, r in enumerate(pol) if i not in set(_si_flat)]
+
+        # Co-Insurance: same treatment. A report generated before co-insurance
+        # was extracted for its report type has no row for it in the saved
+        # sections, so build it here from the field whenever one exists.
+        if not any(str((r or {}).get("key", "")) == "co_insurance_rows" for r in pol):
+            _coi_rows = _coi_table_from_field(raw.get("co_insurance_rows"))
+            if _coi_rows:
+                pol.append({"label": "Co-Insurance Details", "value": "",
+                            "key": "co_insurance_rows", "nested_table": _coi_rows})
+    if pol:
+        out["4. POLICY PARTICULARS"] = pol
+
+    s5 = [x for x in (row("appointed_by", "Appointed By",
+                          _vide(_gc(raw.get("appointed_by", "")))),
+                      row("date_of_appointment", "Date of Appointment")) if x]
+    if s5:
+        out["5. APPOINTMENT DETAIL"] = s5
+
+    # Loss Details: ILA prints item names + specification only (the narrative
+    # half goes to Section 8, see _desc_narrative); an FSR prints Name +
+    # Description + Specification, so the narrative stays here instead.
+    spec_val = _compose_affected_items(raw, _is_fsr_rg)
+    s6 = [x for x in (row("date_of_loss", "Date of Loss"),
+                      row("location_of_loss", "Location of Loss"),
+                      (row("affected_items_specification",
+                           "Affected Items Name and Specification", spec_val)
+                       if spec_val else None)) if x]
+    if s6:
+        out["6. LOSS DETAILS"] = s6
+
+    proj = [r for r in sec_like("PROJECT DETAILS")
+            if (r or {}).get("key") != "project_description"]
+    if proj:
+        out["7. PROJECT DETAILS"] = proj
+
+    # Security section — placed BEFORE Survey Particulars. Data is reused from
+    # the schema-built "DETAIL ABOUT THE SECURITY" section (matched by substring,
+    # so it works for both the ILA "5." and FSR "6." schema numbering).
+    secu = sec_like("DETAIL ABOUT THE SECURITY")
+    if secu:
+        out["8. DETAIL ABOUT THE SECURITY"] = secu
+
+    surv = sec_like("SURVEY PARTICULARS")
+    if surv:
+        out["9. SURVEY PARTICULARS"] = surv
+
+    tails = []
+    if (report_type or "").upper() != "FSR":
+        li = sec_like("POLICY LIABILITY")
+        if li:
+            tails.append(("11. POLICY LIABILITY", li))
+        rm = sec_like("REMARKS")
+        if rm:
+            tails.append(("12. REMARKS", rm))
+
+    # Value rules that must hold WHEREVER a row came from. row() only sees rows
+    # this function builds itself; a saved report brings its sections with it
+    # (sec_like), so a rule applied only in row() silently skips every
+    # re-render. One pass over everything, at the end.
+    def _fix_rows(rows):
+        for _r in rows or []:
+            _k = str((_r or {}).get("key", ""))
+            _v = (_r or {}).get("value", "")
+            if not isinstance(_v, str) or not _v:
+                continue
+            if _k in _POLICY_LIST_KEYS or _k == "policy_excess":
+                # 35.15: a saved report may still carry the old overflow line
+                # ("➤ … and 19 more as per the policy schedule"). It is a count
+                # standing in for real values — drop the line, keep the rest.
+                _v = "\n".join(_ln for _ln in _v.split("\n")
+                               if not _SI_OVERFLOW_RE.search(_ln))
+                _v = _policy_headings(_v)
+                if _k == "policy_addon_covers":
+                    # 42 -- the Covers / Add-on Covers list is cover NAMES
+                    # only. Render-time, so saved reports built before this
+                    # rule print the same way. Clause detail keeps its home in
+                    # the policy structure and the review dropdown.
+                    from backend.rag.repo_fill import _cover_name_only
+                    _v = chr(10).join(
+                        (_ln[:2] + _cover_name_only(_ln[2:])
+                         if _ln[:1] in ("➤", "•") else _cover_name_only(_ln))
+                        for _ln in _v.split(chr(10)))
+            if _k == "insurer":
+                _v = _addr_only(_strip_ms(_v))   # 35.7 address only
+            _v = _vary_we(_drop_bi_placeholder(_v))
+            if _k == "preliminary_reserve" and _v.strip().upper() in (
+                    "AWAITED", "N/A", "NA", "NONE", "-"):
+                _v = USER_FILL_PLACEHOLDER
+            _r["value"] = _v
+        return rows
+
+    for _rows in out.values():
+        _fix_rows(_rows)
+    for _sn, _rows in tails:
+        _fix_rows(_rows)
+    return out, tails
+
+
+# ── Features JSON — the report as data ───────────────────────────────────────
+# One file per CASE (not per report type), holding exactly the fields the ILA /
+# FSR prints, numbered the way the reader sees them ("10.1 Incident in Brief").
+# A blank field is recorded as "EMPTY" rather than dropped, so it is obvious
+# what the extraction did not find. The ILA hides the affected-items
+# Description; it is still stored here, because the FSR will need it.
+_FEATURES_EMPTY = "EMPTY"
+
+
+def _case_slug(report: dict) -> str:
+    """AKG/DL/26-27/02569 -> AKG_26-27_02569 (report-type independent)."""
+    raw_f = report.get("raw_fields", {}) or {}
+    hdr = report.get("header_overrides") or raw_f.get("_header_overrides") or {}
+    ref = str(hdr.get("ref_no") or raw_f.get("akg_ref") or report.get("ref_no") or "")
+    m = re.search(r"(\d{2}-\d{2})[/\\](\d{3,6})", ref)
+    if m:
+        return f"AKG_{m.group(1)}_{m.group(2).zfill(5)}"
+    return re.sub(r"[^A-Za-z0-9_-]+", "_", ref).strip("_") or "CASE"
+
+
+def _obs_features(report: dict, raw: dict, is_fsr: bool) -> List[Tuple[str, str]]:
+    """Occurrence-section fields exactly as the renderers assemble them —
+    same builder, so the features JSON always matches what was printed."""
+    blocks = [(lbl or "Occurrence of Loss and Observation", v)
+              for lbl, v in _obs_blocks(report, raw, is_fsr)]
+    return blocks + [("Provision Amount", _gc(raw.get("provision_amount", "")))]
+
+
+_OCC_LABELS = [
+    ("incident_in_brief",        "Incident In Brief"),
+    ("cause_of_loss",            "Cause of Loss"),
+    ("nature_extent_of_damage",  "Nature and Extent of Damage/Loss"),
+    ("observation_and_findings", "Observation and Findings"),
+]
+
+_BULLET_LEAD_RE = re.compile(r"^\s*[•\-\*►➤◦]\s*")
+
+
+def _as_bullets(v):
+    """Narrative text -> bullet lines, markers stripped, blanks dropped."""
+    if not v:
+        return []
+    s = str(v)
+    # AI output sometimes runs several bullets together on one line
+    if (s.count("➤") + s.count("•")) >= 2:
+        s = re.sub(r"(?<!^)(?<!\n)\s*[➤•]\s*", "\n• ", s)
+    out = []
+    for ln in s.split("\n"):
+        ln = _BULLET_LEAD_RE.sub("", ln).strip()
+        if ln:
+            out.append(ln)
+    return out
+
+
+def _merge_occurrence(parts):
+    """The four occurrence narratives as ONE bullet list, in reading order.
+
+    Deterministic — no AI. Incident, then cause, then damage, then what the
+    survey found, which is the order an ILA reads in. Exact duplicate lines are
+    dropped: the same sentence often appears in two of the four fields.
+    """
+    seen, lines = set(), []
+    for part in parts:
+        for ln in _as_bullets(part):
+            k = re.sub(r"\W+", " ", ln.lower()).strip()
+            if not k or k in seen:
+                continue
+            seen.add(k)
+            lines.append("➤ " + ln)
+    return "\n".join(lines)
+
+
+# 42 — ILA-only intimation-delay rule. The insured should intimate the
+# loss within 14 days; beyond that the ILA carries ONE extra deterministic
+# point. No model is involved: the number of days is a calendar-date
+# subtraction, and a missing / ambiguous / unparseable date produces NO point
+# rather than a guess. The authoritative pair is the website API's
+# `dateLoss` -> date_of_loss and `intimationDate` -> date_of_intimation
+# (case_api._map_summary_to_fields writes both). `intimation_date` (doc_repo)
+# and `date_of_appointment` (the legacy internal name of the SAME API
+# `intimationDate`) are fallbacks for cases carrying no API intimation date.
+_INTIMATION_KEYS = ("date_of_intimation", "intimation_date", "date_of_appointment")
+_DELAY_LIMIT_DAYS = 14
+
+
+def _one_date(raw, *keys):
+    """The single unambiguous date behind these keys, else None. Two different
+    dates in the value (a range) is ambiguous and yields None."""
+    for k in keys:
+        v = _gc(raw.get(k, "") or "")
+        if not str(v).strip():
+            continue
+        found = set(_dates_in(v))
+        if len(found) == 1:
+            return found.pop()
+        if found:
+            return None      # ambiguous — never pick one
+    return None
+
+
+def _intimation_delay_note(raw) -> str:
+    """The ILA 'Delay in Intimation' point, or "" when the rule does not fire.
+
+    Fires only when BOTH dates parse to exactly one calendar date each and the
+    gap is strictly greater than 14 days. Exactly 14 days is not a delay.
+    """
+    dol = _one_date(raw, "date_of_loss")
+    dint = _one_date(raw, *_INTIMATION_KEYS)
+    if not dol or not dint:
+        return ""
+    days = (dint - dol).days
+    if days <= _DELAY_LIMIT_DAYS:
+        return ""
+    return (f"Delay in Intimation — Insured intimated us on "
+            f"{dint.strftime('%d-%m-%Y')} and loss happened on "
+            f"{dol.strftime('%d-%m-%Y')}, so total of {days} days of delay happened.")
+
+
+def _obs_blocks(report: dict, raw: dict, is_fsr: bool) -> List[Tuple[str, str]]:
+    """Occurrence-section blocks as (sub_label, value) — ONE builder for three
+    consumers (PDF, DOCX, features JSON), so they cannot drift apart.
+
+    An FSR keeps the four semantically separate sub-sections. An ILA prints the
+    SAME four stored fields as a single unlabelled bullet list under
+    "Occurrence of Loss & Observations": one extraction, two presentations.
+    """
+    obs = report.get("observations") or {}
+
+    def val(key, *fallbacks):
+        s = _gc(raw.get(key, "") or "")
+        for fb in fallbacks:
+            if not s:
+                s = _gc(obs.get(fb, "") or "")
+        s = _vary_we(_drop_bi_placeholder(_strip_annexure_cites(s)))
+        return _fsr_scrub(s) if (is_fsr and s) else s
+
+    vals = {
+        "incident_in_brief":        val("incident_in_brief", "incident_in_brief"),
+        "cause_of_loss":            val("cause_of_loss", "cause_of_loss"),
+        "nature_extent_of_damage":  val("nature_extent_of_damage"),
+        "observation_and_findings": val("observation_and_findings", "our_observations"),
+    }
+    # The loss narrative moved out of the Loss Details spec field continues here.
+    oaf = vals["observation_and_findings"]
+    narr = _strip_annexure_cites(_desc_narrative(raw, is_fsr))
+    if narr:
+        oaf = (oaf + "\n" + narr).strip() if oaf.strip() else narr
+    # EAR commissioning validation stays the LAST point (the helper returns ""
+    # for an ILA, so this is FSR-only).
+    ear = _ear_claim_note(raw, report.get("report_type", ""), report.get("sub_type", ""))
+    if ear:
+        oaf = (oaf + "\n" + ear).strip() if oaf.strip() else ear
+    vals["observation_and_findings"] = oaf
+
+    if is_fsr:
+        return [(lbl, vals[k]) for k, lbl in _OCC_LABELS if str(vals[k]).strip()]
+
+    # ILA: ONE concise "Occurrence of Loss & Observation" list, written FOR the
+    # ILA (repo_narrative._p_ila_occurrence) and never taken from an FSR.
+    ila = val("ila_occurrence")
+    if str(ila).strip():
+        tail = "\n".join(x for x in (narr, ear) if str(x).strip())
+        if tail:
+            ila = (ila + "\n" + tail).strip()
+        # The 5-bullet ceiling is the SECTION's, not the model answer's:
+        # repo_narrative._ila_bullets caps what the model wrote, and the loss
+        # narrative is appended here, after it. Cap the printed list.
+        from backend.rag.repo_narrative import _ILA_MAX_BULLETS
+        bl = _as_bullets(ila)[:_ILA_MAX_BULLETS]
+        # The deterministic intimation-delay point is EXCEPTIONAL: added
+        # AFTER the 5-bullet ceiling and never counted as an AI
+        # observation, so an ILA may print 6 points -- and only when the
+        # 14-day rule is actually breached. An FSR never reaches here.
+        _delay = _intimation_delay_note(raw)
+        if _delay:
+            bl = [b for b in bl if "delay in intimation" not in b.lower()]
+            bl.append(_delay)
+        return [("", "\n".join("➤ " + b for b in bl))]
+
+    # Fallback for reports generated before the ILA section existed: the four
+    # stored fields merged, as they have always been rendered.
+    merged = _merge_occurrence([vals[k] for k, _ in _OCC_LABELS])
+    _delay = _intimation_delay_note(raw)
+    if _delay:
+        merged = (merged + chr(10) if merged else "") + chr(0x27a4) + " " + _delay
+    return [("", merged)] if merged else []
+
+
+def _build_features(report: dict) -> dict:
+    """The printed report as {section: {"N.i Label": value}}."""
+    global _V2_KEEP_EMPTY
+    raw = dict(report.get("raw_fields") or {})
+    rt = (report.get("report_type", "ILA") or "ILA").upper()
+    is_fsr = rt == "FSR"
+
+    import copy
+    _V2_KEEP_EMPTY = True
+    try:
+        secs, tails = _v2_regroup(copy.deepcopy(report.get("sections") or {}),
+                                  raw, rt)
+    finally:
+        _V2_KEEP_EMPTY = False
+
+    ordered: List[Tuple[str, List[Tuple[str, str]]]] = []
+    ordered.append((_V2_PREAMBLE,
+                    [("Preamble", "\n\n".join(_compose_preamble_paras(raw, rt)))]))
+    ordered.append((_V2_ABOUT, [("About the Insured",
+                                 _vary_we(_about_scrub(_gc(raw.get("about_the_insured", "")))))]))
+    for name in _V2_SECTION_ORDER:
+        rows = secs.get(name) or []
+        pairs = [(str(r.get("label", "")), str(r.get("value", "")))
+                 for r in rows if r]
+        if name.endswith("PROJECT DETAILS"):
+            pairs.append(("Project Description",
+                          _gc(raw.get("project_description", ""))))
+        ordered.append((name, pairs))
+    ordered.append((_V2_OBS, _obs_features(report, raw, is_fsr)))
+    for tname, trows in tails or []:
+        ordered.append((tname, [(str(r.get("label", "")), str(r.get("value", "")))
+                                for r in trows if r]))
+    if not is_fsr:
+        ordered.append(("PHOTOGRAPHS",
+                        [(f"Photograph {i}", os.path.basename(str(p)))
+                         for i, p in enumerate(report.get("photo_paths") or [], 1)]))
+
+    out: Dict[str, Any] = {}
+    for sec_name, pairs in ordered:
+        m = re.match(r"\s*(\d+)\.", sec_name)
+        num = m.group(1) if m else ""
+        body: Dict[str, str] = {}
+        for i, (label, value) in enumerate(pairs, 1):
+            label = _gl(label) or f"Field {i}"
+            key = f"{num}.{i} {label}" if num else f"{i}. {label}"
+            body[key] = str(value).strip() or _FEATURES_EMPTY
+        if body:
+            out[sec_name] = body
+    return out
+
+
+def _repo_doc_names(session_id: str) -> List[str]:
+    """Uploaded document filenames for this case, from the doc repo.
+
+    field_provenance often collapses to 'repo:multi', so it cannot name the
+    files an annexure number refers to; the repo always can."""
+    try:
+        from backend.rag.ingestion import sanitize_id
+        p = os.path.join(PROJECT_ROOT, "storage", "doc_repo",
+                         f"{sanitize_id(session_id)}.json")
+        with open(p, encoding="utf-8") as f:
+            return list((json.load(f) or {}).get("documents") or {})
+    except Exception:
+        return []
+
+
+def _write_features_json(report: dict, reports_dir: str,
+                         session_id: str = "") -> str:
+    """Write/merge <CASE>_Features.json next to the rendered report.
+
+    Called from both renderers AFTER the page is built, so the annexure
+    numbering recorded here is the numbering actually printed. A later FSR run
+    merges into the same file instead of replacing it."""
+    try:
+        slug = _case_slug(report)
+        path = os.path.join(reports_dir, f"{slug}_Features.json")
+        payload: Dict[str, Any] = {}
+        if os.path.exists(path):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    payload = json.load(f) or {}
+            except Exception:
+                payload = {}
+        rt = (report.get("report_type", "ILA") or "ILA").upper()
+        raw = report.get("raw_fields") or {}
+        types = [t for t in (payload.get("report_types") or []) if t != rt]
+        annex = {str(n): name for n, name in (_ANNEX_NB.register()
+                                              if _ANNEX_NB else [])}
+        # names come back normalised (lowercase, no punctuation); pair them
+        # with the real filenames wherever provenance still knows them
+        known = {}
+        for fn in list(_annex_known_files(report)) + _repo_doc_names(session_id):
+            fn = _ANNEX_EXT_RE.sub("", str(fn)).strip()
+            if not fn or fn.lower() == "multi":
+                continue
+            known.setdefault(_annex_key(fn), fn)
+            # citations in stored fields have already been date-normalised
+            # ("Adobe Scan 31 Jul 2026 _4_" -> "Adobe Scan 31-07-2026 4"), so
+            # index the filename under that spelling as well
+            known.setdefault(_annex_key(_norm_dates(fn)), fn)
+        annex = {n: known.get(k, k) for n, k in annex.items()}
+
+        sections = dict(payload.get("sections") or {})
+        sections.update(_build_features(report))
+
+        payload.update({
+            "case": str(raw.get("akg_ref", "") or report.get("ref_no", "")),
+            "case_no": slug,
+            "report_types": types + [rt],
+            "latest_report_type": rt,
+            "sub_type": report.get("sub_type", ""),
+            "department": report.get("department", ""),
+            "updated_at": datetime.now().isoformat(timespec="seconds"),
+            "annexures": annex or payload.get("annexures", {}),
+            "sections": sections,
+            # Kept even when the ILA does not print it — the FSR shows it.
+            "hidden_fields": {
+                "Affected Items Description":
+                    _clean_desc_text(
+                        _split_desc_narrative(_affected_items_raw(raw))[0])
+                    or _FEATURES_EMPTY,
+            },
+        })
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        log.info("Features JSON written: %s", path)
+        return path
+    except Exception as e:
+        log.warning("Features JSON write failed: %s", e)
+        return ""
+
+
+def _annexure_src_line(rows, provenance):
+    """Build the per-section source line, e.g.
+    'Data as per (Annexure: Policy Copy; Intimation Mail)'.
+    Sources come from field_provenance entries of the form 'repo:<filename>';
+    manual/API/default sources are skipped. Returns '' when nothing to show."""
+    docs = []
+    for r in rows or []:
+        k = (r or {}).get("key")
+        if not k:
+            continue
+        srcv = str(((provenance or {}).get(k) or {}).get("source", ""))
+        if not srcv.lower().startswith("repo:"):
+            continue
+        fn = srcv[5:].strip()
+        if not fn or fn.startswith("default"):
+            continue
+        nm = re.sub(r"\.(pdf|docx?|xlsx?|jpe?g|png|txt)$", "", fn, flags=re.I).strip()
+        if nm and nm not in docs:
+            docs.append(nm)
+    if not docs:
+        return ""
+    # Numbered here too — this line is drawn straight into the page and never
+    # passes through _decorate/_write_rich, so it would otherwise keep filenames.
+    return _annex_apply("Data as per (Annexure: " + "; ".join(docs[:6]) + ")")
+def _strip_md(text):
+    if not text: return ""
+    text = re.sub(r"\*{1,3}(.*?)\*{1,3}",r"\1",text,flags=re.DOTALL)
+    text = re.sub(r"_{1,2}(.*?)_{1,2}",r"\1",text,flags=re.DOTALL)
+    text = re.sub(r"^\s*[-*#>]+\s*","",text,flags=re.MULTILINE)
+    # Fix garbled rupee symbols
+    text = text.replace("₹", "INR ").replace("■", "INR ")
+    return _gc(text).strip()
+def _fix_spacing(text):
+    if not text: return ""
+    text = re.sub(r"(\d)([A-Z])",r"\1 \2",text)
+    for o,n in [("GROUNDMOUNTED","GROUND MOUNTED"),("SOLARPOWERPLANT","SOLAR POWER PLANT")]:
+        text = text.replace(o,n)
+    return text
+def _fmt_inr(v):
+    """Return amount as plain number — no currency symbol. Label in table already says Rs."""
+    v = _gc(v)
+    if not v: return v
+    # Remove OCR garbage prefix (■ → I before digits)
+    v = re.sub(r"^[■□▪▫●○◆◇I]+(?=\d)", "", v).strip()
+    # Strip any existing currency prefix (₹, INR, Rs.)
+    c = re.sub(r"^\s*(?:₹\s*|inr\.?\s*|rs\.?\s*)","",v,flags=re.I).strip()
+    # Normalise trailing .00 → keep as-is (e.g. 11,11,00,00,000.00)
+    return c if c else v
+def _fmt_name(v):
+    v = _gc(v)
+    if not v: return ""
+    if re.match(r"^(?:m/s\.?|ms\.?|mr\.?|mrs\.?)\s",v,re.I): return v
+    first = v.split("\n")[0]
+    if re.search(r"\b(?:pvt|private|limited|ltd|insurance|bajaj|hdfc|acme|solar|energy|power)\b",first,re.I):
+        return "M/s. "+v
+    return v
+
+_AMOUNT_KEYS = {"sum_insured_table","sum_insured_md_fire","sum_insured_md_mb",
+                "sum_insured_bi_fire","sum_insured_bi_mb","md_intimated_loss",
+                "preliminary_reserve","deductible_excess","erection_contract_value",
+                "sum_insured_item","sum_insured_total","sum_insured_loi",
+                "sum_insured_item_first_loss","provision_amount"}
+
+# Pure bare amount: digits/commas, optional decimals, optional "/-".
+_PURE_AMT_RE = re.compile(r"^\d[\d,]*(?:\.\d+)?(?:\s*/-)?$")
+def _rs(v):
+    """Prefix "Rs. " when the value is a bare amount. Prose values (e.g.
+    "5% of claim amount...") and non-numeric values left untouched."""
+    v = (v or "").strip()
+    return f"Rs. {v}" if _PURE_AMT_RE.match(v) else v
+_NAME_KEYS = {"insured","insurer"}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Sum Insured — ONE normalizer, both renderers
+#
+# The SI table used to be built twice (once in the PDF path, once in the DOCX
+# path) from three different shapes, which is why the two formats could drift
+# apart. Everything now goes through _normalize_si_rows(), which accepts:
+#
+#   si_ai_rows v2  {sl_no, description, amount, level, section, value_kind}
+#   si_ai_rows v1  {description, amount}            (no sl_no / level)
+#   legacy keys    sum_insured_md_fire, ..., si_table_<custom>
+#
+# and returns canonical rows. A row with NO amount is kept, not dropped: the
+# policy printed that line, so the report prints it too, with "Nil" against it.
+# ─────────────────────────────────────────────────────────────────────────────
+_SI_HEADER = ["Sl. No.", "Description", "Sum Insured / Limit of Indemnity"]
+_SI_NIL = "Nil"
+
+# Legacy per-key rows, in the order the report has always shown them.
+_SI_LEGACY_KEYS = [
+    ("Section I : Material Damage (Fire)", "sum_insured_md_fire"),
+    ("Section I : Material Damage (Machinery Breakdown / Boiler Explosion / "
+     "Electronic Equipment Insurance)", "sum_insured_md_mb"),
+    ("Section II : Business Interruption (Fire – Loss of Profit)", "sum_insured_bi_fire"),
+    ("Section II : Business Interruption (Machinery – Loss of Profit)", "sum_insured_bi_mb"),
+    ("Item Sum Insured (First Loss)", "sum_insured_item_first_loss"),
+    ("Item Sum Insured", "sum_insured_item"),
+    ("Total Sum Insured", "sum_insured_total"),
+    ("Sum Insured", "sum_insured_table"),
+    ("Limit of Indemnity", "sum_insured_loi"),
+]
+
+
+def _si_label_override(raw_f, key, current):
+    """Honour the report builder's rename (_label_<key>), stripping the
+    "Sum Insured — " display prefix the editor adds."""
+    o = str(raw_f.get(f"_label_{key}", "") or "").strip()
+    if not o:
+        return current
+    low = o.lower()
+    if low.startswith("sum insured —"):
+        o = o.split("—", 1)[1].strip()
+    elif low.startswith("sum insured -"):
+        o = o.split("-", 1)[1].strip()
+    return o or current
+
+
+# Policy schedules carry their own outline numbering ("A.", "B. POLICY COVERAGE
+# DETAILS", "1)", "2."). It is the SOURCE document's numbering, meaningless once
+# the rows are re-ordered or filtered here, and it collides with our own Sl. No.
+# column — so it is stripped and the heading printed in title case.
+_SI_ENUM_RE = re.compile(r"^\s*(?:[A-Z]|[ivxIVX]{1,4}|\d{1,2})\s*[.)]\s+")
+
+
+def _si_clean_desc(desc):
+    """Strip the policy's own outline prefix; title-case a shouting heading."""
+    d = _SI_ENUM_RE.sub("", str(desc or "")).strip()
+    # ALL-CAPS headings ("POLICY COVERAGE DETAILS") read as shouting in the
+    # table; mixed-case descriptions are left exactly as the policy wrote them.
+    letters = [c for c in d if c.isalpha()]
+    if letters and all(c.isupper() for c in letters):
+        d = _smart_caps(d)
+    return d
+
+
+# ── Phase 15 — an ILA is a short interim document ────────────────────────────
+# Target 5 pages. Priority, in this order: correct content, required content,
+# compact layout, page count. So the levers are (1) a compact Sum Insured
+# layout, (2) budgets on the two unbounded lists — the SI table and the policy
+# name lists — where the overflow is COUNTED IN THE REPORT, never silently
+# dropped. All of it is ILA-only; an FSR still prints everything.
+ILA_PAGE_TARGET = 6
+SI_FONT_PT = REPORT_FONT_PT   # 35.5: the SI table prints at the normal report
+                              # size in BOTH renderers. A smaller type size is
+                              # not a layout tool: a long table wraps and flows
+                              # onto the next page instead.
+# Phase 8: fields the surveyor fills in, shown as an explicit prompt rather than
+# as "Awaited" (which reads like a fact the report is waiting on).
+USER_FILL_PLACEHOLDER = "To be filled by user"
+
+ILA_MAX_SI_ROWS = 14        # ~ one page of the compact table
+ILA_MAX_LIST_ITEMS = 4
+ILA_MAX_LIST_ITEM_CHARS = 80    # a name, not a recital of the clause wording
+_POLICY_LIST_KEYS = ("policy_clauses", "policy_warranties", "policy_conditions",
+                     "policy_exclusions", "policy_addon_covers")
+
+
+# A heading carries no bullet; the values under it do (Policy Particulars
+# formatting rule). Normalised at render so reports saved with the old shape
+# ("➤ <b>Material Damage</b>" / "◦ 5% of claim amount ...") print correctly too.
+_HEAD_BULLET_RE = re.compile(r"^\s*[•➤◦]\s*(<b>.*</b>)\s*$")
+_CHILD_BULLET_RE = re.compile(r"^\s*[•➤]?\s*◦\s*")
+
+
+def _policy_headings(v):
+    out = []
+    for ln in str(v or "").split("\n"):
+        m = _HEAD_BULLET_RE.match(ln)
+        if m:
+            out.append(m.group(1))                  # bold heading, no bullet
+        else:
+            out.append(_CHILD_BULLET_RE.sub("➤ ", ln))   # its value is a bullet
+    return "\n".join(out)
+
+
+def _si_budget(rows, is_fsr):
+    """Kept as a no-op pass-through: the Sum Insured table prints every row it
+    is given. It used to cut the table at ILA_MAX_SI_ROWS and append
+    "… and N further item(s)", which replaced real extracted values with a
+    count. Content is now bounded by CLASSIFICATION (only genuine monetary sum
+    insured rows qualify — repo_fill.is_si_amount) and by RELEVANCE, never by
+    an arbitrary row cap."""
+    return rows
+
+
+def _list_budget(v, is_fsr):
+    """Pass-through. The policy lists (clauses, warranties, conditions,
+    exclusions, add-on covers) print in full: complete wording, no ellipsis, no
+    "… and N more as per the policy schedule". What appears here is exactly
+    what the report screen shows; the surveyor decides what belongs by
+    selecting from the Policy Particulars dropdown, not the renderer."""
+    return v
+
+
+def _merge_si_selection(raw_rows, sel):
+    """35.5 — put one Sum Insured dropdown candidate into the SI rows.
+
+    The candidate normally IS one of the stored rows (the relevance pass simply
+    did not tie it to this loss), so the merge marks that row relevant rather
+    than adding a second copy. A candidate with no matching row — a "Nil" line
+    the classifier kept out of the table — is inserted once, in the schedule's
+    own position where its serial says it belongs. Previous selections are
+    untouched: this only ever adds.
+    """
+    try:
+        rows = json.loads(raw_rows) if isinstance(raw_rows, str) else list(raw_rows or [])
+        if not isinstance(rows, list):
+            return raw_rows
+    except Exception:
+        return raw_rows
+    name = re.sub(r"\s+", " ", str(sel.get("name") or "")).strip().lower()
+    amt = re.sub(r"[^\d]", "", str(sel.get("amount") or ""))
+    if not name:
+        return raw_rows
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        if (re.sub(r"\s+", " ", str(r.get("description") or "")).strip().lower() == name
+                and re.sub(r"[^\d]", "", str(r.get("amount") or "")) == amt):
+            r["applies_to_loss"] = True     # already present — print it
+            r["relevance"] = "selected by the surveyor"
+            r["selected"] = True
+            return json.dumps(rows, ensure_ascii=False)
+    rows.append({
+        "sl_no": str(sel.get("sl_no") or ""),
+        "description": str(sel.get("name") or ""),
+        "amount": str(sel.get("amount") or ""),
+        "level": _si_level(sel),
+        "section": str(sel.get("section") or ""),
+        "value_kind": str(sel.get("value_kind") or "main_si"),
+        "source_label": "",
+        "source_file": str(sel.get("source_file") or ""),
+        "applies_to_loss": True,
+        "relevance": "selected by the surveyor",
+        # 35.3(4): a genuine SI line the policy left at Nil prints as Nil once
+        # the surveyor has explicitly asked for it.
+        "selected": True,
+    })
+    return json.dumps(rows, ensure_ascii=False)
+
+
+_SI_OVERFLOW_RE = re.compile(
+    r"(?:and\s+\d+\s+(?:further|more)\b|further\s+item\(s\)|"
+    r"as\s+scheduled\s+in\s+the\s+policy|as\s+per\s+the\s+policy\s+schedule)",
+    re.I)
+
+
+def _si_level(r) -> int:
+    """A Sum Insured row's nesting depth. 0 = SECTION HEADING.
+
+    Written once because `int(r.get("level", 1) or 1)` is wrong: level 0 is
+    falsy, so every heading was silently read as a level-1 item and the
+    schedule's top level disappeared from the hierarchy.
+    """
+    v = r.get("level") if hasattr(r, "get") else None
+    if v is None or str(v).strip() == "":
+        return 1
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return 1
+
+
+_SI_BLANK_RE = re.compile(r"^\s*(?:nil|none|n\.?\s*/?\s*a\.?|not\s+covered|0|-|\u2014)\s*$",
+                         re.I)
+
+
+def _si_blank_amount(v) -> bool:
+    """The schedule printed the row but no figure against it (blank, Nil, N/A,
+    Not Covered, 0). Distinct from a value that is simply not a sum insured."""
+    a = str(v or "").strip()
+    return (not a) or bool(_SI_BLANK_RE.match(a))
+
+
+def _si_row_relevant(r) -> bool:
+    """EXPLICITLY judged relevant to this loss.
+
+    Deliberately strict, and only used to decide whether a row the policy
+    printed with NO figure earns a place in the table. A missing flag is absent
+    information, not a judgement: treating it as relevant would print every
+    figure-less caption an older repo carries. The opposite, fail-open rule
+    ("no flag = keep") governs rows that DO carry a value — see
+    _si_keep_relevant.
+    """
+    return r.get("applies_to_loss") is True
+
+
+def _si_monetary_only(rows):
+    """A Sum Insured row is a MONETARY DECLARED VALUE — never a clause, a
+    warranty, a condition, an exclusion, an excess/deductible, a cover caption,
+    a percentage, a "COVERED UPTO ..." marker or a claim-amount formula. Those
+    belong to their own Policy Particulars categories and each still prints
+    there with its full text; letting them into this table is what filled it
+    with non-values and pushed the real figures off the page.
+
+    Applied here (and not only where the rows are built) so re-rendering an
+    already-saved report is filtered too.
+    """
+    from backend.rag.repo_fill import is_si_amount
+    # 35.1/35.3: a row that is itself an overflow marker ("... and 71 further
+    # item(s) as scheduled in the policy") is a count, not a value. The writer
+    # is gone, but a report saved by an older build still carries the row in
+    # its sections, so it is dropped here — at the one place every renderer and
+    # every re-render passes through.
+    rows = [r for r in rows
+            if not _SI_OVERFLOW_RE.search(str(r.get("description", "")))]
+    def _head(r):
+        return (_si_level(r) <= 0
+                or str(r.get("value_kind", "")) == "section")
+
+    kept = [r for r in rows
+            if _head(r)
+            or r.get("selected")
+            or is_si_amount(r.get("amount"))
+            # P0-C: a row the schedule prints under Sum Insured with NO figure
+            # (blank / "Nil" / "N/A") and that the relevance pass tied to THIS
+            # loss stays in the table and prints as Nil. "This cover responds
+            # and carries no declared value" is a finding the report must
+            # state; only an IRRELEVANT figure-less row is held back.
+            or (_si_blank_amount(r.get("amount")) and _si_row_relevant(r))]
+    out = []
+    for i, r in enumerate(kept):
+        # A heading survives when a real row still belongs under it ANYWHERE
+        # below — testing only the next row dropped a Section whose next line
+        # was a subsection heading, flattening the schedule's hierarchy.
+        if _head(r) and not any(not _head(n) for n in kept[i + 1:]):
+            continue              # heading whose rows all failed to qualify
+        out.append(r)
+    return out
+
+
+def _si_keep_relevant(rows):
+    """Phase 13: print the Sum Insured rows that govern THIS loss.
+
+    `applies_to_loss` is set by the policy-extraction prompt (doc_repo rule 13)
+    from the reported cause and the affected property. A row with no flag is
+    kept — older repos carry none. A section heading left with no children is
+    dropped with them, and if the filter would empty the table it is abandoned:
+    an over-eager flag must never blank the Sum Insured section.
+    """
+    def keep(r):
+        v = r.get("applies_to_loss")
+        if v is None:
+            return True
+        if isinstance(v, str):
+            return v.strip().lower() not in ("false", "no", "0")
+        return bool(v)
+
+    kept = [r for r in rows if keep(r)]
+    if not any(str(r.get("amount", "") or "").strip() for r in kept):
+        return rows                       # nothing with a figure survived
+    def _head(r):
+        return _si_level(r) <= 0 or str(r.get("value_kind", "")) == "section"
+
+    out = []
+    for i, r in enumerate(kept):
+        # A heading goes only when NOTHING is left under it. Looking at the
+        # next row alone dropped a Section whose next line was a subsection
+        # heading, flattening Section -> subsection -> item.
+        if _head(r) and not any(not _head(n) for n in kept[i + 1:]):
+            continue                      # heading whose children all went
+        out.append(r)
+    # Nothing is lost: a filtered row is still stored in si_ai_rows with its
+    # flag and its `relevance` reason, still editable in the report builder,
+    # and still counted by the validators. Only the printed table is narrowed.
+    return out
+
+
+def _si_number_rows(rows):
+    """Sl. No. generated here, never taken from the AI (Phase 12).
+
+    Numbered 1..N over the rows ACTUALLY printed, after deletions and filtering.
+    Section headings and rows with no figure of their own are left unnumbered —
+    they are captions, not entries.
+    """
+    n = 0
+    for r in rows:
+        is_heading = (_si_level(r) <= 0
+                      or str(r.get("value_kind", "")) == "section")
+        if is_heading or not str(r.get("amount", "") or "").strip():
+            r["sl_no"] = ""
+            continue
+        n += 1
+        r["sl_no"] = str(n)
+    return rows
+
+
+def _normalize_si_rows(raw_f):
+    """Canonical SI rows for both renderers.
+    Returns [{sl_no, description, amount, level, value_kind, key}]."""
+    import json as _json
+    rows = []
+    # Rows the user deleted in the report builder (keys si_ai_row_N).
+    dropped = set()
+    try:
+        _d = raw_f.get("_si_deleted_keys")
+        if _d:
+            dropped = {str(x) for x in _json.loads(_d)}
+    except Exception:
+        dropped = set()
+    ai_raw = _gc(raw_f.get("si_ai_rows", ""))
+    if ai_raw:
+        try:
+            parsed = _json.loads(ai_raw)
+        except Exception:
+            parsed = None
+        if isinstance(parsed, list):
+            for i, item in enumerate(parsed):
+                if not isinstance(item, dict):
+                    continue
+                desc = str(item.get("description", "") or "").strip()
+                if not desc:
+                    continue
+                key = f"si_ai_row_{i}"
+                if key in dropped:
+                    continue
+                try:
+                    level = int(item.get("level", 1) or 0)
+                except Exception:
+                    level = 1
+                rows.append({
+                    "sl_no": "",          # generated below, never from the AI
+                    "description": _si_clean_desc(
+                        _si_label_override(raw_f, key, desc)),
+                    "amount": str(item.get("amount", "") or "").strip(),
+                    "level": max(0, min(level, 4)),
+                    "value_kind": str(item.get("value_kind", "") or "main_si"),
+                    "key": key,
+                    # Step 13: the relevance verdict must survive into the row
+                    # the renderer sees. Without these two the filter below
+                    # saw no flag on ANY row and kept the whole schedule.
+                    "applies_to_loss": item.get("applies_to_loss"),
+                    "relevance": str(item.get("relevance", "") or ""),
+                    # 35.5: a row the surveyor picked from the Sum Insured
+                    # dropdown prints unconditionally — Nil value included.
+                    "selected": bool(item.get("selected")),
+                })
+    if rows:
+        return _si_number_rows(_si_monetary_only(_si_keep_relevant(rows)))
+
+    # ── Legacy flat keys (v1 data, or a case that never ran the repo) ───────
+    candidates = list(_SI_LEGACY_KEYS)
+    for rk, rv in raw_f.items():
+        if rk.startswith("si_table_") and rv:
+            candidates.append((raw_f.get(f"_label_{rk}",
+                               rk.replace("si_table_", "").replace("_", " ").title()), rk))
+    for label, key in candidates:
+        val = _gc(raw_f.get(key, "")).strip()
+        if not val:
+            continue
+        rows.append({
+            "sl_no": "",
+            "description": _si_clean_desc(_si_label_override(raw_f, key, label)),
+            "amount": val,
+            "level": 1,
+            "value_kind": "main_si",
+            "key": key,
+        })
+    return _si_number_rows(_si_monetary_only(_si_keep_relevant(rows)))
+
+
+def _si_amount_text(amount):
+    """Render an SI amount cell. Empty means the policy printed the row but no
+    figure -> "Nil". An explicit "N/A" / "Not Covered" / "0" is the policy's own
+    wording and is preserved verbatim (they do not mean the same thing)."""
+    a = str(amount or "").strip()
+    if not a:
+        return _SI_NIL
+    return _fmt_inr(a) or a
+
+
+def _coi_table_from_field(raw_val):
+    """co_insurance_rows JSON -> the 3-column nested table both renderers draw.
+    Returns [] when the field is absent or unusable."""
+    import json as _json
+    s = str(raw_val or "").strip()
+    if not s:
+        return []
+    try:
+        parsed = _json.loads(s)
+    except Exception:
+        return []
+    if not isinstance(parsed, list) or not parsed:
+        return []
+    out = [["S. No.", "Insurers", "%"]]
+    for i, r in enumerate(parsed, 1):
+        if not isinstance(r, dict):
+            continue
+        insurer = str(r.get("insurer", "") or "").strip()
+        if not insurer:
+            continue
+        out.append([str(r.get("sno", "") or i).strip() or str(i), insurer,
+                    str(r.get("percent", "") or "").strip()])
+    return out if len(out) > 1 else []
+
+
+def _si_esc(s):
+    """Policy row labels are verbatim text ("Plant & Equipments to be Erected"),
+    and reportlab parses Paragraph content as markup — a bare & or < raises.
+    Escape them; these cells carry no intentional markup."""
+    return (str(s or "").replace("&", "&amp;")
+                        .replace("<", "&lt;").replace(">", "&gt;"))
+
+# "Loss Items Specifications:" restructure — parent bold bullet + one "◦"
+# child bullet per ';'-separated spec (instead of one long semicolon paragraph).
+_LOSS_SPEC_HDR_RE = re.compile(
+    r"^\s*[•➤\-\*]?\s*loss\s+items?\s+specifications?\s*:?\s*", re.I)
+
+def _split_loss_spec(v):
+    """In affected-items text: the 'Loss Items Specifications:' bullet becomes
+    a bold parent bullet, and every following bullet line is split at ';' into
+    '◦ ' child lines (renderers draw them as deeper-indented dot points)."""
+    if not v or not re.search(r"loss\s+items?\s+specifications?", str(v), re.I):
+        return v
+    out, in_spec = [], False
+    for ln in str(v).split("\n"):
+        m = _LOSS_SPEC_HDR_RE.match(ln)
+        if m and not in_spec:
+            # The "Loss Items Specifications:" label is scaffolding, not
+            # content — the section itself already says what it is. Drop the
+            # heading and keep what follows as the loss description.
+            in_spec = True
+            rest = ln[m.end():].strip()
+            if rest:
+                out.append("➤ " + rest)
+        elif in_spec and ln.strip().startswith(("•", "➤", "◦")):
+            # One consolidated point per damaged material — the semicolons
+            # inside it are part of that description, not a reason to split it
+            # into a dozen fragments.
+            out.append("➤ " + re.sub(r"^\s*[•➤◦]\s*", "", ln).strip())
+        else:
+            out.append(ln)
+    return "\n".join(l for l in out if l.strip())
+
+
+# -- Affected Items: narrative vs specification ---------------------------
+# "Affected Items Name and Specification" (Loss Details) must carry ONLY the
+# item names + their specs. The loss narrative ("During the course of our
+# survey we observed ...") belongs in Section 8 (Occurrence of Loss and
+# Observations), so it is split out here and appended to Observation and
+# Findings by both renderers.
+_SPEC_HDR_LINE_RE = re.compile(r"^\s*[\u2022\u27a4\u25e6\-\*]?\s*(?:<b>)?\s*loss\s+items?\s+specifications?", re.I)
+_DESC_LBL_RE = re.compile(r"^\s*[\u2022\u27a4\u25e6]?\s*description\s*:?\s*$", re.I)
+_NARR_BULLET_LEN = 180   # ponytail: spec lines are short, narrative bullets run long
+_SPEC_KEY_RE = re.compile(
+    r"\b(?:quantity|qty|rate|amount|make\s*/\s*model|model|serial|size|"
+    r"capacity|rating|length)\s*:", re.I)
+
+
+def _split_desc_narrative(v):
+    """Split affected-items text into (narrative, specification).
+
+    Anything after a bare "Description:" label, and any over-long bullet before
+    the "Loss Items Specifications:" heading, is narrative. Everything else
+    (item names, the spec block) stays in Loss Details."""
+    if not v:
+        return "", ""
+    narr, spec, mode, seen_hdr = [], [], "spec", False
+    for ln in str(v).split("\n"):
+        if _DESC_LBL_RE.match(ln):
+            mode = "narr"
+            continue
+        if _SPEC_HDR_LINE_RE.match(ln):
+            mode, seen_hdr = "spec", True
+        elif seen_hdr:
+            mode = "spec"          # everything under the heading is specification
+        elif (mode == "spec" and ln.strip().startswith(("\u2022", "\u27a4", "\u25e6"))
+              and len(ln.strip()) > _NARR_BULLET_LEN
+              and not _SPEC_KEY_RE.search(ln)):
+            mode = "narr"
+        (narr if mode == "narr" else spec).append(ln)
+    return "\n".join(narr).strip(), "\n".join(spec).strip()
+
+
+def _affected_items_raw(raw):
+    """Source text for the affected-items field, same precedence the Loss
+    Details builder uses."""
+    v = _gc(raw.get("affected_items_specification", ""))
+    if v:
+        return v
+    return _gc(raw.get("item_description", "") or raw.get("affected_item_spec", ""))
+
+
+def _desc_narrative(raw, is_fsr=False):
+    """The loss-narrative half of the affected-items text.
+
+    ILA prints it inside Observation and Findings (Loss Details shows name +
+    spec only). An FSR prints it as the 'Description:' block of the Loss
+    Details cell instead, so it must NOT be repeated in Section 8."""
+    if is_fsr:
+        return ""
+    return _clean_desc_text(_split_desc_narrative(_affected_items_raw(raw))[0])
+
+
+def _compose_affected_items(raw, is_fsr=False):
+    """Value for 'Affected Items Name and Specification'.
+
+    ILA: <name lines> + <Loss Items Specifications block>
+    FSR: <name lines> + 'Description:' + <narrative> + <specification block>
+    Both are cleaned of document attribution and 'not stated' filler."""
+    narr, spec = _split_desc_narrative(_affected_items_raw(raw))
+    if not spec:
+        spec = _gc(raw.get("affected_item_name", ""))
+    elif not _gc(raw.get("affected_items_specification", "")):
+        nm = _gc(raw.get("affected_item_name", ""))
+        if nm and nm not in spec:
+            spec = nm + "\n" + spec
+    spec = _clean_spec_text(_split_loss_spec(spec))
+    if not (is_fsr and narr):
+        return spec
+    # split the cleaned spec into the name part and the specification block so
+    # the Description can sit between them
+    lines = spec.split("\n")
+    cut = len(lines)
+    for i, ln in enumerate(lines):
+        if _SPEC_HDR_LINE_RE.match(re.sub(r"</?b>", "", ln)):
+            cut = i
+            break
+    head, tail = lines[:cut], lines[cut:]
+    parts = [p for p in ("\n".join(head).strip(),
+                         "Description:\n" + _clean_desc_text(narr),
+                         "\n".join(tail).strip()) if p.strip()]
+    return "\n".join(parts).strip()
+
+
+# Spec lines must be clean: no document attribution, no "not stated" filler,
+# no pending-action sentences. Applied to the specification half only.
+_SPEC_PAREN_RE = re.compile(
+    r"\s*\([^()]*\b(?:as\s+per|annexure|jir|fir|not\s+stated|not\s+available|"
+    r"not\s+mentioned|not\s+provided|not\s+specified|documents?|invoices?|"
+    r"statement|report)\b[^()]*\)", re.I)
+# "as per the invoice" is document attribution and goes; "as per IS 1554/7098"
+# is part of the specification and stays.
+_SPEC_ASPER_RE = re.compile(
+    r"\s*,?\s*\bas\s+per\s+(?:the\s+)?[^,;.\n]{0,40}?"
+    r"\b(?:jir|fir|mom|invoice|bill|purchase\s+order|\bpo\b|policy|"
+    r"intimation|statement|document|record|report|annexure|estimate)s?\b"
+    r"[^,;.\n]*", re.I)
+_SPEC_DROP_RE = re.compile(
+    r"\bnot\s+(?:stated|available|mentioned|provided|specified|known)\b"
+    r"|\bsubject\s+to\b|\bmegger\b|\bquantification\b"
+    r"|\breferred\s+(?:to\s+)?in\s+(?:the\s+)?(?:jir|fir)\b"
+    r"|\bto\s+be\s+(?:reconciled|ascertained|confirmed|verified)\b", re.I)
+
+
+# Absence filler the model still emits inside a spec value ("make: not stated
+# in documents", "dimensions: not stated") even when the prompt forbids it. In
+# prose the whole clause is dropped; in a spec line the label goes with it.
+_ABSENCE_CLAUSE_RE = re.compile(
+    r"\s*[;,]?\s*[^;,()\n]{0,40}?\bnot\s+"
+    r"(?:stated|available|mentioned|provided|specified|known)\b"
+    r"(?:\s+in\s+(?:the\s+)?documents?)?", re.I)
+# parentheticals that only say a value is missing — dropped from prose too
+_ABSENCE_PAREN_RE = re.compile(
+    r"\s*\([^()]*\bnot\s+(?:stated|available|mentioned|provided|specified|"
+    r"known)\b[^()]*\)", re.I)
+# "as per the JIR", "as recorded in the joint inspection record", "as per the
+# invoice" — the report must not name where a value came from.
+_DOC_ATTR_RE = re.compile(
+    r"\s*,?\s*\b(?:as\s+(?:per|recorded\s+in|stated\s+in|noted\s+in|"
+    r"mentioned\s+in|reported\s+in|submitted\s+(?:vide|in))|vide)\s+"
+    r"(?:the\s+)?[^,;.()\n]{0,60}?"
+    r"(?:jir|fir|joint\s+inspection[^,;.()\n]*|mom|minutes[^,;.()\n]*|"
+    r"invoice[s]?|bill[s]?|purchase\s+order|po|policy|intimation|"
+    r"statement[s]?|document[s]?|record[s]?|report)\b", re.I)
+
+
+def _clean_desc_text(v):
+    """Prose cleaner for the affected-items Description / narrative half:
+    strips document attribution and 'not stated in documents' filler, keeping
+    the sentence intact. (The spec half uses the stricter _clean_spec_text.)"""
+    if not v:
+        return v
+    out = []
+    for ln in str(v).split("\n"):
+        # NOTE: prose keeps its "(Annexure: N)" citations — that is the
+        # report's own referencing convention. Only absence parentheticals go.
+        ln = _ABSENCE_PAREN_RE.sub("", ln)
+        ln = _DOC_ATTR_RE.sub("", ln)
+        ln = _ABSENCE_CLAUSE_RE.sub("", ln)
+        ln = re.sub(r"\s+([.,;])", r"\1", ln)
+        ln = re.sub(r"\s{2,}", " ", ln).rstrip(" ;,")
+        if _spec_line_empty(ln):
+            continue
+        if not ln.rstrip().endswith((".", ":", "!", "?")) and len(ln) > 40:
+            ln = ln.rstrip() + "."
+        out.append(ln)
+    return "\n".join(out).strip()
+
+
+def _spec_line_empty(ln):
+    t = re.sub(r"^[\s\u2022\u27a4\u25e6\-\*]+", "", ln).strip()
+    if not t:
+        return True
+    # a label whose value was stripped away ("make/model:")
+    return t.endswith(":") and "<b>" not in t
+
+
+def _clean_spec_text(v):
+    """Strip document references and 'not stated' filler from the affected-items
+    specification. Name + spec only."""
+    if not v:
+        return v
+    out = []
+    for ln in str(v).split("\n"):
+        if _SPEC_DROP_RE.search(ln) and "<b>" not in ln:
+            # strip the absence clause and its label first — a spec line often
+            # carries several ';'-joined facts and only one of them is filler
+            ln2 = _ABSENCE_CLAUSE_RE.sub("", _SPEC_PAREN_RE.sub("", ln))
+            if _SPEC_DROP_RE.search(ln2):
+                continue            # whole line is filler
+            ln = ln2
+        ln = _SPEC_PAREN_RE.sub("", ln)
+        ln = _DOC_ATTR_RE.sub("", ln)
+        ln = _SPEC_ASPER_RE.sub("", ln)
+        ln = re.sub(r"\s{2,}", " ", ln).rstrip(" ;,\u2014-")
+        if _spec_line_empty(ln):
+            continue
+        out.append(ln)
+    # a spec heading with every child removed is noise
+    while out and _SPEC_HDR_LINE_RE.match(re.sub(r"</?b>", "", out[-1])):
+        out.pop()
+    return "\n".join(out).strip()
+
+
+# ── FSR wording rules (spec: Guidelines for Report) ──────────────────────────
+# Rule 1: an FSR must never contain ILA/LOR wording — the FSR is issued after
+# all documents are received, so "Interim Loss Advice" and "Letter of
+# Requirements" references are impossible. Applied at RENDER time so cached
+# ILA-generated narratives are also cleaned when re-used for an FSR.
+def _fsr_scrub(v):
+    if not v:
+        return v
+    s = str(v)
+    s = re.sub(r"(?:Interim|Immediate)\s+Loss\s+Advice(\s+Report)?"
+               r"(\s*\(\s*ILA\s*\))?", "Final Survey Report", s, flags=re.I)
+    s = re.sub(r"\bILA\b", "Final Survey Report", s)
+    # drop whole sentences that reference the Letter of Requirements / LOR
+    s = re.sub(r"[^.!?\n•➤◦]*\b(?:Letter\s+of\s+Requirements?|LOR)\b[^.!?\n]*[.!?]?\s*",
+               "", s, flags=re.I)
+    s = re.sub(r"^[•➤◦]\s*$", "", s, flags=re.M)  # emptied bullets
+    s = re.sub(r"\n{3,}", "\n\n", s)
+    return s.strip()
+
+
+# "About the Insured" is about the INSURED — plant capacities and unit lists
+# ("400 TPD solvent extraction plant", "15 MW co-generation plant") belong to
+# Project Details. The prompts forbid it; this drops it from narratives written
+# before that rule, at render time, so re-renders are clean too.
+_PROJECT_SENT_RE = re.compile(
+    r"\b\d[\d,.]*\s*(?:TPD|TPH|MTPA|MW(?:p|h)?\s*(?:AC|DC)?|KW(?:p|h)?|KVA|MVA|HP)\b"
+    r"|\bplant\s+(?:configuration|capacity)\b"
+    r"|\b(?:installed|rated|aggregate|project|generation)\s+capacity\b"
+    r"|\bcapacity\s+of\s+\d"
+    r"|\b(?:MW|KW)\s*(?:AC|DC)\b", re.I)
+
+
+def _about_scrub(v):
+    """Drop whole sentences that describe the plant/project, keep the rest."""
+    s = str(v or "")
+    if not s.strip() or not _PROJECT_SENT_RE.search(s):
+        return s
+    out = []
+    for para in s.split("\n"):
+        # split on sentence ends, keeping the terminator with its sentence
+        kept = [p for p in re.split(r"(?<=[.!?])\s+", para)
+                if not _PROJECT_SENT_RE.search(p)]
+        out.append(" ".join(kept).strip())
+    return re.sub(r"\n{2,}", "\n", "\n".join(out)).strip()
+
+
+# Phase 10: "BI – Yet to be ascertained" was appended by the pipeline, not read
+# from a document. The writers are gone; this clears it from values already
+# cached, at render time, so re-renders are clean too.
+_BI_PLACEHOLDER_RE = re.compile(
+    r"^[\s•➤]*BI\s*[-–—:]\s*Yet\s+to\s+be\s+ascertained\.?\s*$", re.I | re.M)
+
+
+def _drop_bi_placeholder(v):
+    s = str(v or "")
+    if "ascertained" not in s.lower():
+        return s
+    s = _BI_PLACEHOLDER_RE.sub("", s)
+    # the same sentence inline at the end of a paragraph
+    s = re.sub(r"\s*BI\s*[-–—:]\s*Yet\s+to\s+be\s+ascertained\.?", "", s, flags=re.I)
+    return re.sub(r"\n{3,}", "\n\n", s).strip()
+
+
+# Phase 7: the first sentence of a section may open with "We ..."; a run of them
+# reads like a checklist. The prompts now forbid it. For prose already written
+# (and cached), this unwinds only the safe pattern — "We <reporting verb> that
+# X" is exactly X, with no change of meaning or voice — and only from the SECOND
+# such sentence on, so the section still opens in our own voice.
+_WE_THAT_RE = re.compile(
+    r"(?<![A-Za-z])We\s+(?:noted|observed|found|verified|saw|consider(?:ed)?|"
+    r"understand|note)\s+that\s+(\w)", re.I)
+
+
+def _vary_we(v):
+    s = str(v or "")
+    if len(_WE_THAT_RE.findall(s)) < 2:
+        return s          # a single opener is the shape we want
+    first = [True]
+
+    def _sub(m):
+        if first[0]:      # leave the section's own opening sentence alone
+            first[0] = False
+            return m.group(0)
+        return m.group(1).upper()
+    return _WE_THAT_RE.sub(_sub, s)
+
+
+# Phase 9: "M/s" is a courtesy prefix for a trading/manufacturing entity — the
+# Insured. An insurance company is named plainly. Same string can be either, so
+# the rule is applied BY FIELD (entity role), never globally.
+_MS_PREFIX_RE = re.compile(r"^\s*M\s*/\s*s\.?\s+", re.I)
+
+
+def _strip_ms(v):
+    """Drop a leading M/s from an insurer name (first line only — the rest of
+    the value is the address block)."""
+    s = str(v or "")
+    if not s:
+        return s
+    head, sep, rest = s.partition("\n")
+    return _MS_PREFIX_RE.sub("", head).strip() + sep + rest
+
+
+# 35.7 — an insurer address is ADDRESS ONLY. Policy schedules and the website
+# API carry the branch switchboard, fax, mail id and website in the same block;
+# none of that belongs in the addressee of a survey report. Done
+# deterministically (never by asking a model to rewrite an address): a line, or
+# a comma segment, that OPENS with a contact label is dropped whole, and so is
+# a bare e-mail address, URL or phone number. Building / street / locality /
+# city / state / PIN / country are untouched.
+_CONTACT_LBL = (r"(?:tele(?:phone)?|tel|phone|ph|mob(?:ile)?|cell|fax|"
+                r"e-?\s?mail|mail\s*id|website|web|url|contact(?:\s*(?:no\.?|"
+                r"number|person|details))?|helpline|customer\s*care|"
+                r"toll[\s-]*free|alt(?:ernate|ernative)?|landline|"
+                r"whatsapp|gstin|cin)")
+_CONTACT_SEG_RE = re.compile(
+    r"^\s*" + _CONTACT_LBL + r"\s*(?:nos?\.?|numbers?)?\s*[:.\-–]", re.I)
+# A fragment left behind by an upstream line split ("1800 209 8888", "+91 22
+# 6196 1323") is contact data too, even without its label. Ten or more digits,
+# or a toll-free 1800 prefix — a six-digit PIN can never reach that, so postal
+# codes and building/road numbers survive.
+_PHONE_FRAG_RE = re.compile(r"^\s*\+?[\d][\d\s\-()]*\d\s*$")
+
+
+def _is_phone_fragment(t):
+    if not _PHONE_FRAG_RE.match(t):
+        return False
+    d = re.sub(r"\D", "", t)
+    return len(d) >= 10 or d.startswith("1800")
+_EMAIL_ONLY_RE = re.compile(r"^\s*[\w.+-]+@[\w.-]+\.\w{2,}\s*$")
+_URL_ONLY_RE = re.compile(r"^\s*(?:https?://|www\.)\S+\s*$", re.I)
+_PHONE_ONLY_RE = re.compile(r"^\s*\+?\d[\d\s\-()/]{7,}\s*$")
+
+
+def _addr_only(v):
+    """Strip contact information out of an address block, keep the address."""
+    s = str(v or "")
+    if not s.strip():
+        return s
+    out_lines = []
+    for ln in s.split("\n"):
+        segs = []
+        for seg in ln.split(","):
+            t = seg.strip()
+            if not t:
+                continue
+            if (_CONTACT_SEG_RE.match(t) or _EMAIL_ONLY_RE.match(t)
+                    or _URL_ONLY_RE.match(t) or _PHONE_ONLY_RE.match(t)
+                    or _is_phone_fragment(t)):
+                continue
+            # a labelled contact sitting mid-line ("..., Tel: 022-6196 1323")
+            t = re.sub(r"\s*\b" + _CONTACT_LBL + r"\s*(?:nos?\.?|numbers?)?\s*"
+                       r"[:.\-–]\s*\S.*$", "", t, flags=re.I).strip(" ,;-")
+            if not t:
+                continue
+            segs.append(t)
+        joined = ", ".join(segs).strip(" ,;-")
+        if joined:
+            if ln.rstrip().endswith(",") and not joined.endswith(","):
+                joined += ","
+            out_lines.append(joined)
+    return "\n".join(out_lines).strip() or s.split("\n")[0].strip()
+
+
+# 35.9 — raw survey coordinates are field data, not report prose.
+_LATLON_RE = re.compile(
+    r"[\s,;(\-–—]*(?:and\s+)?(?:gps\s*)?(?:co-?ordinates?\s*[:\-–]?\s*)?"
+    r"lat(?:itude)?\.?\s*[:\-]?\s*[-+]?[\d.°'\"NSns\s-]+"
+    r"[,&/]?\s*(?:and\s+)?long?(?:itude)?\.?\s*[:\-]?\s*[-+]?[\d.°'\"EWew\s-]+\)?",
+    re.I)
+_COORD_LBL_RE = re.compile(
+    r"[\s,;(\-–—]*(?:and\s+)?(?:gps\s*)?co-?ordinates?\s*[:\-–]?\s*", re.I)
+
+
+def _drop_coords(v):
+    s = str(v or "")
+    if not re.search(r"co-?ordinate|latitude|\blat\b|\blong\b", s, re.I):
+        return s
+    s = _LATLON_RE.sub(" ", s)
+    s = _COORD_LBL_RE.sub(" ", s)
+    s = re.sub(r"\s{2,}", " ", s)
+    return s.replace(" ,", ",").replace(" .", ".").strip(" ,;-")
+
+
+# The appointment mail address is cited as "Vide", not "Email:" — house style.
+# Render-time, so cached and document-derived values print it too.
+def _vide(v):
+    return re.sub(r"^\s*(?:e-?mail|mail)\s*:", "Vide:", str(v or ""),
+                  flags=re.I | re.M)
+
+
+# Occurrence of Loss & Observations carries NO annexure citations — it is what
+# happened and what we saw, not a document index. Applied at RENDER time so
+# narratives cached before this rule are cleaned too.
+_ANNEX_CITE_STRIP_RE = re.compile(
+    r"\s*(?:,\s*)?(?:as\s+)?(?:attached|recorded|referred\s+to|marked|"
+    r"enclosed)?\s*(?:as|in|vide)?\s*"
+    r"\(\s*(?:</?b>\s*)*Annexure\s*[:\-][^)]*\)", re.I)
+_ANNEX_BARE_RE = re.compile(r"\s*(?:</?b>\s*)*\bAnnexure\s*[:\-]\s*[^\n).]*\)?", re.I)
+
+
+def _strip_annexure_cites(v):
+    if not v or "nnexure" not in str(v):
+        return v
+    s = _ANNEX_CITE_STRIP_RE.sub("", str(v))
+    s = _ANNEX_BARE_RE.sub("", s)
+    s = re.sub(r"\s+([.,;])", r"\1", s)
+    s = re.sub(r"\(\s*\)", "", s)
+    return re.sub(r"[ \t]{2,}", " ", s).strip()
+
+
+def _parse_dmy(s):
+    """Tolerant date parse: dd/mm/yyyy, dd-mm-yy, '12 May 2025'. None on fail."""
+    import datetime as _dt
+    if not s:
+        return None
+    s = str(s)
+    m = re.search(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})", s)
+    if m:
+        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if y < 100:
+            y += 2000
+        try:
+            return _dt.date(y, mo, d)
+        except ValueError:
+            return None
+    m = re.search(r"(\d{1,2})\s*(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})[,\s]+(\d{4})", s)
+    if m:
+        try:
+            return _dt.datetime.strptime(
+                f"{m.group(1)} {m.group(2)[:3].title()} {m.group(3)}", "%d %b %Y").date()
+        except ValueError:
+            return None
+    return None
+
+
+def _dates_in(s):
+    out = []
+    for m in re.finditer(r"\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}\s*(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}[,\s]+\d{4}",
+                         str(s or "")):
+        d = _parse_dmy(m.group(0))
+        if d:
+            out.append(d)
+    return out
+
+
+# Rule 2 (EAR commissioning validation): for Erection All Risk policies the
+# claim/no-claim conclusion is derived from commissioning date vs policy period
+# vs date of loss — deterministic, no AI — and appended BOLD as the LAST point
+# of Observation and Findings. FSR only; ILA must never carry this phrase.
+def _ear_claim_note(raw, report_type, sub_type=""):
+    if (report_type or "").upper() != "FSR":
+        return ""
+    pol = str(raw.get("type_of_policy", "") or "")
+    if not (re.search(r"erection|\bEAR\b|E\.A\.R", pol, re.I)
+            or (sub_type or "").lower().startswith("erect")):
+        return ""
+    dol = _parse_dmy(raw.get("date_of_loss", ""))
+    period = _dates_in(raw.get("policy_period", ""))
+    p_start = period[0] if period else None
+    p_end = period[-1] if len(period) >= 2 else None
+    # Commissioning-date key by sub_type — never read the solar/wtg keys for
+    # an Erection case (they can carry cross-subtype garbage from prefetch).
+    st = (sub_type or "").lower()
+    if st.startswith("solar"):
+        _ckeys = ("solar_commissioning_date", "commissioning_date")
+    elif st.startswith("wtg"):
+        _ckeys = ("wtg_commissioning_date", "commissioning_date")
+    else:
+        _ckeys = ("erection_commissioning_date", "commissioning_date")
+    cdate = None
+    for k in _ckeys:
+        cdate = _parse_dmy(raw.get(k, ""))
+        if cdate:
+            break
+    lead = ("As per the terms and conditions of the Erection All Risk Policy "
+            "and on verification of the policy period and the commissioning "
+            "status of the project, ")
+    if dol and p_end and dol > p_end:
+        return ("<b>" + lead + "the loss occurred after the expiry of the "
+                "policy period; we hereby issue this report as a NO CLAIM.</b>")
+    if cdate and p_start and p_end and p_start <= cdate <= p_end and (dol is None or dol >= cdate):
+        return ("<b>" + lead + "the project stood commissioned within the "
+                "policy period prior to the date of loss and the erection "
+                "cover had accordingly ceased; we hereby issue this report "
+                "as a NO CLAIM.</b>")
+    if cdate and p_end and cdate > p_end:
+        return ("<b>" + lead + "the project had not been commissioned as on "
+                "the date of loss and remained under erection during the "
+                "policy period; we hereby consider the claim as admissible "
+                "under the policy.</b>")
+    return ""
+
+
+# Machine payloads carried as strings, not prose. `_strip_md`'s markdown rule
+# `_{1,2}(.*?)_{1,2}` eats the underscores out of JSON keys — `sl_no` became
+# `slno`, `value_kind` became `valuekind` and `applies_to_loss` became
+# `appliestoloss`, which silently disabled the Sum Insured relevance filter,
+# the section-heading detection and the source filenames. These keys are read
+# back with json.loads, never printed, so no text normalisation belongs on them.
+_JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
+                      "clause_selections"}
+
+
+def _apply_fmt(fields):
+    for k,v in list(fields.items()):
+        if not v: continue
+        if k in _JSON_PAYLOAD_KEYS: continue
+        v = _strip_md(_fix_spacing(str(v)))
+        # Fix "Mid-\nnight" in policy period, remove leading "From "
+        if k == "policy_period":
+            v = re.sub(r"Mid-\s*\n?\s*night","Midnight",v,flags=re.I)
+            v = re.sub(r"^From\s+","",v,flags=re.I)
+            v = re.sub(r"\s+"," ",v).strip()
+        # Fix truncated policy excess
+        if k == "policy_excess":
+            if v.endswith("minim-"):
+                v = re.sub(r"minim-$", "minimum", v)
+        if k in _AMOUNT_KEYS:
+            v = re.sub(r"^[■□▪▫●○◆◇I]+(?=\d)", "", v).strip()  # strip OCR garbage
+            v = _rs(_fmt_inr(v))
+        elif k in _NAME_KEYS: v = _fmt_name(v)
+        # Project capacity: add MW if bare number
+        if k == "solar_project_capacity" and re.match(r"^\d+$", v.strip()):
+            v = v.strip() + " MW"
+        fields[k] = v
+    return fields
+
+# A required field can be satisfied by a differently-named store. The Sum
+# Insured is the live case: `sum_insured_table` is required and is what both
+# renderers key on, but the actual figures live in `si_ai_rows` (or, on legacy
+# reports, the flat `sum_insured_*` keys) — so completeness reported the Sum
+# Insured missing on EVERY report ever scored. Nothing else aliases today.
+_REQ_ALIASES = {
+    "sum_insured_table": ("si_ai_rows", "sum_insured_total", "sum_insured_item",
+                          "sum_insured_md_fire", "sum_insured_md_mb",
+                          "sum_insured_bi_fire", "sum_insured_bi_mb"),
+}
+
+
+def _field_present(fields, key) -> bool:
+    if str(fields.get(key, "") or "").strip():
+        return True
+    return any(str(fields.get(a, "") or "").strip()
+               for a in _REQ_ALIASES.get(key, ()))
+
+
+def _compute_completeness(fields, schema):
+    """Score the required fields, and report POLICY PARTICULARS explicitly.
+
+    U-10: "POLICY PARTICULARS" is the report's largest section and was in no
+    schema at all, so this function scored a report without ever checking a
+    policy value. Its fields are registered now (report_schema.
+    SECTION_POLICY_PARTICULARS). They stay OPTIONAL — a policy with no
+    warranties is complete without them — so their coverage is reported beside
+    the score instead of being folded into it, where an absent category would
+    read as a defect.
+    """
+    from backend.rag.report_schema import (get_required_fields, get_sections,
+                                           POLICY_PARTICULAR_KEYS)
+    req = get_required_fields(schema)
+    miss = [k for k in req if not _field_present(fields, k)]
+
+    sections = {}
+    for sec_name, fdefs in get_sections(schema).items():
+        keys = [f.key for f in fdefs]
+        absent = [k for k in keys if not _field_present(fields, k)]
+        sections[sec_name] = {"total": len(keys),
+                              "present": len(keys) - len(absent),
+                              "missing": absent}
+
+    pp_present, pp_absent = [], []
+    for label, key in POLICY_PARTICULAR_KEYS:
+        (pp_present if _field_present(fields, key) else pp_absent).append(label)
+
+    return {"score": round((len(req) - len(miss)) / max(len(req), 1) * 100, 1),
+            "missing": miss, "total": len(req),
+            "sections": sections,
+            "policy_particulars": {
+                "present": pp_present, "absent": pp_absent,
+                "score": round(len(pp_present) / max(len(POLICY_PARTICULAR_KEYS), 1) * 100, 1),
+            }}
+
+def _build_report(fields, obs, schema, department, report_type, sub_type, provenance=None, deleted_fields=None):
+    from backend.rag.report_schema import get_sections
+    sections = get_sections(schema)
+
+    # Smart defaults for claim-process fields that are typically "Awaited" at ILA stage
+    # — these come from intimation emails or later correspondence, not policy/JIR.
+    # Global: applies to any case where these fields are missing.
+    _AWAITED_DEFAULT_KEYS = {
+        "insurer_claim_no",
+        "basis_of_reserve",
+        "liability_under_policy",
+    }
+    # Phase 8: the reserve is the surveyor's judgement, not a fact anyone is
+    # waiting on a document for. "Awaited" read as an extracted value; this is
+    # an explicit prompt to the user to fill it in.
+    _USER_FILL_DEFAULTS = {"preliminary_reserve": USER_FILL_PLACEHOLDER}
+    fields = dict(fields)  # don't mutate caller's dict
+    deleted_fields = deleted_fields or {}
+    deleted_by_section = {sec: set(vals or []) for sec, vals in deleted_fields.items()}
+    # Global set of every deleted field key — used as a fallback so a field the
+    # browser marked deleted is removed even if its section was numbered/named
+    # slightly differently than the schema section.
+    _deleted_all_keys = set()
+    for _vals in deleted_by_section.values():
+        _deleted_all_keys |= set(_vals or [])
+    for k in _AWAITED_DEFAULT_KEYS:
+        cur = str(fields.get(k, "")).strip()
+        if not cur or cur.upper() in {"N/A", "NA", "NONE"}:
+            fields[k] = "Awaited"
+    for k, _ph in _USER_FILL_DEFAULTS.items():
+        cur = str(fields.get(k, "")).strip()
+        if not cur or cur.upper() in {"N/A", "NA", "NONE", "AWAITED"}:
+            fields[k] = _ph
+
+    # v22: certain "must-show" fields (survey particulars) should NEVER be
+    # filtered even when value is N.A. — the surveyor needs to assert the field
+    # was actually addressed (e.g. "No reason for delay" is meaningful info).
+    _MUST_SHOW_FIELDS = {"reason_of_delay", "is_different_than_intended"}
+
+    sections_data = {}
+    for sec_name, fdefs in sections.items():
+        if "OCCURRENCE" in sec_name.upper(): continue
+        sec_deleted = deleted_by_section.get(sec_name, set()) | _deleted_all_keys
+        rows = []
+        for fdef in fdefs:
+            if fdef.key in sec_deleted:
+                continue
+            val = _strip_md(_fix_spacing(str(fields.get(fdef.key, ""))))
+            # Skip only truly EMPTY fields. A surveyor who deliberately typed
+            # "na" / "N/A" / "none" / "-" in the browser wants it shown, so those
+            # are NOT treated as empty anymore (previously they were filtered out,
+            # which silently dropped Security details, Place Held At, etc.).
+            val_check = val.strip().lower() if val else ""
+            if not val_check or val_check == "null":
+                # v22: must-show fields stay even with N.A. value
+                if fdef.key in _MUST_SHOW_FIELDS:
+                    if not val_check:
+                        val = "No"  # default to "No" instead of blank
+                    rows.append({"label":fdef.label,"value":val,"key":fdef.key,"nested_table":fdef.nested_table})
+                    continue
+                # Exception: nested tables (sum_insured, item_spec) may still render
+                if not fdef.nested_table:
+                    continue
+            rows.append({"label":fdef.label,"value":val,"key":fdef.key,"nested_table":fdef.nested_table})
+        if rows: sections_data[sec_name] = rows
+
+    # ── FSR v19/v20: remap schema section keys to FSR numbering ─────────────
+    # Schema sections come back numbered for ILA (2.APPOINTMENT, 3.LOSS, 4.PROJECT,
+    # 5.SECURITY, 6.SURVEY, 7.PREAMBLE, 8.OBSERVATIONS). FSR needs them shifted
+    # by +1 (3.APPOINTMENT, 4.LOSS, 5.PROJECT, 6.SECURITY, 7.SURVEY, 8.PREAMBLE,
+    # 9.OBSERVATIONS) because Section 2 is now POLICY PARTICULARS.
+    # Also remap deleted_by_section keys so subsequent lookups use the new names.
+    _is_fsr_prep = (report_type or "").upper() == "FSR"
+    if _is_fsr_prep:
+        _SECTION_REMAP_FSR = {
+            "2. APPOINTMENT DETAIL":             "3. APPOINTMENT DETAIL",
+            "3. LOSS DETAILS":                    "4. LOSS DETAILS",
+            "4. PROJECT DETAILS":                 "5. PROJECT DETAILS",
+            "5. DETAIL ABOUT THE SECURITY":       "6. DETAIL ABOUT THE SECURITY",
+            "6. SURVEY PARTICULARS":              "7. SURVEY PARTICULARS",
+            "7. PREAMBLE":                        "8. PREAMBLE",
+            "8. OCCURRENCE OF LOSS & OBSERVATIONS": "9. OCCURRENCE OF LOSS & OBSERVATIONS",
+        }
+        # Remap sections_data — preserve insertion order for any other sections
+        _remapped = {}
+        for _old_k, _rows in sections_data.items():
+            _new_k = _SECTION_REMAP_FSR.get(_old_k, _old_k)
+            _remapped[_new_k] = _rows
+        sections_data = _remapped
+        # Remap deleted_by_section keys too
+        _remapped_del = {}
+        for _old_k, _vals in deleted_by_section.items():
+            _new_k = _SECTION_REMAP_FSR.get(_old_k, _old_k)
+            _remapped_del[_new_k] = _vals
+        deleted_by_section = _remapped_del
+
+    # ── Build Policy Purview as combined bullet points ──
+    pp_parts = []
+    pp_fields = [
+        ("pp_cause_of_loss", "CAUSE OF LOSS"),
+        ("pp_policy_validity", "POLICY VALIDITY"),
+        ("pp_place_risk_location", "PLACE (RISK LOCATION)"),
+        ("pp_property_covered", "PROPERTY (ITEM COVERED)"),
+        ("pp_risk_occupancy", "RISK OCCUPANCY"),
+        ("pp_insurable_interest", "INSURABLE INTEREST"),
+        ("pp_fir_section", "FIR/POLICE SECTION"),
+    ]
+    for pp_key, pp_label in pp_fields:
+        pp_val = (fields.get(pp_key, "") or "").strip()
+        if pp_val and pp_val.upper() not in ("N/A", "NA", "NONE", ""):
+            pp_parts.append(f"• <b>{pp_label}</b>: {pp_val}")
+    if pp_parts:
+        fields["pp_combined"] = "\n\n\n".join(pp_parts)  # Triple newline for generous spacing
+
+    # ── Inject non-schema fields that exist in raw_fields ──
+    # These are new fields added in FIELD_SECTIONS but not in report_schema.py
+    # Map each key to its section and label.
+    # Note: FSR uses different section structure (v19) — see below.
+    _is_fsr_prep = (report_type or "").upper() == "FSR"
+    if _is_fsr_prep:
+        # FSR v19: Section 1 = Insured only (slim); Section 2 = Policy Particulars (NEW).
+        # All sections 2-9 from ILA shift by +1 except OBSERVATIONS which becomes 9.
+        _EXTRA_FIELDS = {
+            "1. INSURED DETAIL": [
+                ("about_the_insured", "About the Insured"),
+                ("insured_claim", "Insured's Claim"),
+            ],
+            "8. PREAMBLE": [
+                ("preamble", "Preamble"),
+            ],
+            "9. OCCURRENCE OF LOSS & OBSERVATIONS": [
+                ("nature_extent_of_damage", "Nature and Extent of Damage/Loss"),
+                ("observation_and_findings", "Observation and Findings"),
+                ("provision_amount", "Provision Amount"),
+            ],
+        }
+    else:
+        # ILA — unchanged
+        _EXTRA_FIELDS = {
+            "1. INSURED DETAIL": [
+                ("about_the_insured", "About the Insured"),
+                ("insured_claim", "Insured's Claim"),
+            ],
+            "9. POLICY LIABILITY": [
+                ("pp_combined", "Policy Purview"),
+            ],
+            "7. PREAMBLE": [
+                ("preamble", "Preamble"),
+            ],
+            "8. OCCURRENCE OF LOSS & OBSERVATIONS": [
+                ("nature_extent_of_damage", "Nature and Extent of Damage/Loss"),
+                ("observation_and_findings", "Observation and Findings"),
+                ("provision_amount", "Provision Amount"),
+            ],
+            "10. REMARKS": [
+                ("status", "Status"),
+            ],
+        }
+    for sec_name, extra_fields in _EXTRA_FIELDS.items():
+        if sec_name not in sections_data:
+            sections_data[sec_name] = []
+        existing_keys = {r["key"] for r in sections_data[sec_name]}
+        for key, label in extra_fields:
+            if key in deleted_by_section.get(sec_name, set()):
+                continue
+            val = fields.get(key, "")
+            if val and val.strip() and key not in existing_keys:
+                sections_data[sec_name].append({
+                    "label": label, "value": _strip_md(str(val)), "key": key, "nested_table": None
+                })
+
+    # ── FSR v19: build the new Section 2 "POLICY PARTICULARS" ─────────────────
+    # Pulls policy_no/type_of_policy/policy_period/SI rows/policy_excess/co_insurance
+    # /5 bullet fields out of Section 1 (or directly from fields). The PDF renderer
+    # treats this as a regular section so all existing styles/page-break logic apply.
+    if True:  # v2: POLICY PARTICULARS built for BOTH ILA and FSR
+        # Keys that LEFT Section 1 and now belong in Section 2 (Policy Particulars)
+        _SEC2_KEYS = {
+            "policy_no", "type_of_policy", "policy_period",
+            "sum_insured_table", "sum_insured_md_fire", "sum_insured_md_mb",
+            "sum_insured_bi_fire", "sum_insured_bi_mb", "sum_insured_item",
+            "sum_insured_total", "sum_insured_loi",
+            "policy_excess",
+        }
+        # Remove these keys from Section 1 sections_data (they move to Section 2)
+        if "1. INSURED DETAIL" in sections_data:
+            sections_data["1. INSURED DETAIL"] = [
+                r for r in sections_data["1. INSURED DETAIL"]
+                if r.get("key") not in _SEC2_KEYS
+            ]
+        # Build Section 2 from scratch — preserve insertion order
+        _sec2 = []
+        _sec2_label_map = [
+            ("policy_no",      "Policy No."),
+            ("type_of_policy", "Type of Policy"),
+            ("policy_period",  "Policy Period"),
+        ]
+        for _k, _lbl in _sec2_label_map:
+            if _k in deleted_by_section.get("2. POLICY PARTICULARS", set()):
+                continue
+            _v = fields.get(_k, "")
+            if _v and str(_v).strip():
+                _sec2.append({"label": _lbl, "value": _strip_md(str(_v)),
+                              "key": _k, "nested_table": None})
+        # ── Sum Insured: ONE nested table, not one flat row per figure ───────
+        # The policy schedule is a table with a hierarchy; printing it as
+        # "Sum Insured — <desc>: <amount>" lines threw that structure away and
+        # silently dropped every row the policy printed without a figure. Both
+        # renderers take the nested-table branch on key "sum_insured_table" and
+        # build the 3-column table from _normalize_si_rows(); this row only has
+        # to mark that the section is present.
+        # Per-row deletions from the report builder still apply: the deleted
+        # si_ai_row_* keys are handed to the normalizer through raw.
+        _si_deleted = sorted(k for k in deleted_by_section.get("2. POLICY PARTICULARS", set())
+                             if str(k).startswith("si_ai_row_"))
+        if _si_deleted:
+            import json as _jsi_del
+            fields["_si_deleted_keys"] = _jsi_del.dumps(_si_deleted)
+        if _normalize_si_rows(fields) and \
+           "sum_insured_table" not in deleted_by_section.get("2. POLICY PARTICULARS", set()):
+            _sec2.append({
+                "label": "Sum Insured",
+                "value": "",              # value lives in the nested table
+                "key": "sum_insured_table",
+                "nested_table": [list(_SI_HEADER)],
+            })
+        # Policy Excess
+        _pe_val = fields.get("policy_excess", "")
+        if _pe_val and str(_pe_val).strip() and \
+           "policy_excess" not in deleted_by_section.get("2. POLICY PARTICULARS", set()):
+            _sec2.append({"label": "Policy Excess",
+                          "value": _strip_md(str(_pe_val)),
+                          "key": "policy_excess", "nested_table": None})
+        # Co-Insurance Details — render as a nested table (3 cols: S.No / Insurer / %)
+        _coi_raw = fields.get("co_insurance_rows", "")
+        if _coi_raw and str(_coi_raw).strip() and \
+           "co_insurance_rows" not in deleted_by_section.get("2. POLICY PARTICULARS", set()):
+            try:
+                import json as _jcoi2
+                _coi_parsed = _jcoi2.loads(_coi_raw)
+                if isinstance(_coi_parsed, list) and _coi_parsed:
+                    _coi_table_rows = [["S. No.", "Insurers", "%"]]
+                    for _r in _coi_parsed:
+                        _coi_table_rows.append([
+                            str(_r.get("sno", "")),
+                            str(_r.get("insurer", "")),
+                            str(_r.get("percent", "")),
+                        ])
+                    _sec2.append({
+                        "label": "Co-Insurance Details",
+                        "value": "",  # value carried in nested_table
+                        "key": "co_insurance_rows",
+                        "nested_table": _coi_table_rows,
+                    })
+            except Exception:
+                pass
+        # 5 bullet-style fields — pulled as long text, renderer handles bullets
+        for _bkey, _blbl in [
+            ("policy_clauses",      "Clauses"),
+            ("policy_warranties",   "Warranties"),
+            ("policy_conditions",   "Conditions"),
+            ("policy_exclusions",   "Exclusions"),
+            ("policy_addon_covers", "Covers / Add-on Covers"),
+        ]:
+            if _bkey in deleted_by_section.get("2. POLICY PARTICULARS", set()):
+                continue
+            _v = fields.get(_bkey, "")
+            if _v and str(_v).strip():
+                _sec2.append({"label": _blbl,
+                              "value": _strip_md(str(_v)),
+                              "key": _bkey, "nested_table": None})
+        if _sec2:
+            sections_data["2. POLICY PARTICULARS"] = _sec2
+
+    return {
+        "department":department,"report_type":report_type,"sub_type":sub_type,
+        "generated_at":datetime.now().strftime("%d-%m-%Y"),
+        "ref_no":fields.get("insurer_claim_no",""),
+        "issuer":{"name":"AKG INSURANCE SURVEYOR AND LOSS ASSESSORS PVT LTD",
+                  "formerly":"Formerly M/s A.K. Govil & Associates",
+                  "address":"14 A, Factory Road, C Block Basement, Near Safdarjung Hospital, Ring Road, New Delhi-110 029",
+                  "license":"IRDA/CORP/SLA-200176 Valid up to 02-10-2028","cin":"U66220DL2025PTC454794",
+                  "pan":"ABDCA7033N","gst":"07ABDCA7033N1ZH","email":"survey@akgsurveyor.com",
+                  "tel":"011-26190298","website":"www.akgsurveyor.com"},
+        "sections":sections_data,
+        "observations":{"incident_in_brief":_strip_md(obs.get("incident_in_brief","") or fields.get("incident_in_brief","")),
+                        "our_observations": _strip_md(obs.get("our_observations","")  or fields.get("our_observations","")),
+                        "cause_of_loss":    _strip_md(obs.get("cause_of_loss","")     or fields.get("cause_of_loss",""))},
+        "raw_fields":fields,"field_provenance":provenance or {},"quality":{},"deleted_fields":deleted_fields,
+    }
+
+
+def _extract_cause_phrase(cause_text: str, affected: str = "") -> str:
+    """Extract a concise cause phrase suitable for the 'Regarding' line.
+
+    The AI-generated cause_of_loss is often a multi-sentence paragraph beginning
+    with framing language like "Based on our preliminary survey findings..."
+    which makes for a nonsensical 'Regarding: caused due to Based on our...'.
+    This function extracts just the actual cause keyword + immediate context.
+    """
+    if not cause_text:
+        return f"damage to {affected}" if affected else "loss/damage"
+
+    txt = re.sub(r"\s+", " ", cause_text.strip())
+
+    # Pattern A: "cause of loss is/was [attributed/due] to <X>"
+    m = re.search(
+        r"(?:cause(?:\s*of\s*loss)?\s*(?:is|was|being)?\s*"
+        r"(?:attributed\s*to\s*|due\s*to\s*|attributable\s*to\s*)?)"
+        r"((?:fire|theft|burglary|flood|earthquake|storm|cyclone|hailstorm|"
+        r"lightning|explosion|short[\s\-]circuit|impact\s*damage|riot|strike|"
+        r"malicious\s*damage|vandalism|breakdown|leakage|collapse|subsidence|"
+        r"water\s*damage)"
+        r"[^\.,;\n]{0,80})",
+        txt, re.I)
+    if m:
+        return m.group(1).strip().rstrip(" ,;:")
+
+    # Pattern B: First cause keyword + immediate object
+    m = re.search(
+        r"\b((?:fire|theft|burglary|flood|storm|cyclone|short\s*circuit|"
+        r"explosion|impact|breakdown|leakage|collapse|earthquake|lightning)"
+        r"[^\.,;\n]{0,60})",
+        txt, re.I)
+    if m:
+        return m.group(1).strip().rstrip(" ,;:")
+
+    # Pattern C: Strip framing language + take first ~20 words
+    cleaned = re.sub(
+        r"^(?:Based\s*on[^,\.]*[,\.]\s*"
+        r"|As\s*per[^,\.]*[,\.]\s*"
+        r"|During\s*(?:the|our)[^,\.]*[,\.]\s*"
+        r"|On\s*(?:the|our)\s*survey[^,\.]*[,\.]\s*)",
+        "", txt, flags=re.I).strip()
+    first_sent = cleaned.split(".")[0]
+    words = first_sent.split()
+    if len(words) <= 22:
+        return first_sent.strip(" ,;:")
+    return " ".join(words[:22]).rstrip(" ,;:") + "..."
+
+
+# 42 -- _build_regarding_text (the old long narrative Regarding builder) was
+# deleted: the Regarding line is now the deterministic 3-line contract in
+# _compose_regarding_v2, and a manual header override is used verbatim.
+
+def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
+    from backend.rag.ingestion import IngestionPipeline
+    from backend.rag.report_schema import get_schema
+    schema = get_schema(req.department, req.report_type, req.sub_type)
+    pipeline = IngestionPipeline(req.session_id)
+    prefetch = pipeline.get_report_prefetch() or {}
+    # NEVER re-run AI here — use cached prefetch or empty fields.
+    # manual_fields from the UI always contain the user-edited values which take precedence.
+    fields = dict(prefetch.get("fields") or {})
+    prov   = dict(prefetch.get("field_provenance") or {})
+    obs    = prefetch.get("detailed_observations") or {}
+
+    # Cross-report-type carry-over: pull COMMON fields cached from the OTHER
+    # report type for this case (FSR ↔ ILA). Only fills blanks — anything the
+    # current prefetch already has, and the user's manual edits below, win.
+    try:
+        from backend.rag.field_cache import load_common_fields as _fc_load
+        _ref_for_cache = fields.get("ref_no", "") or fields.get("akg_ref", "")
+        if _ref_for_cache:
+            for _k, _v in (_fc_load(_ref_for_cache) or {}).items():
+                if _v and not str(fields.get(_k, "")).strip():
+                    fields[_k] = str(_v); prov[_k] = {"source": "field_cache"}
+    except Exception as _e:
+        log.debug("Field cache load skipped: %s", _e)
+
+    # FSR/ILA narrative rule: FSR regenerates rich preamble+occurrence from the
+    # on-disk repo; ILA copies them from an existing FSR.json. Runs before
+    # manual edits so the user's edits still take final precedence.
+    try:
+        _resolve_narrative(req, fields, prov, obs)
+    except Exception as _e:
+        log.debug("Narrative resolution skipped: %s", _e)
+
+    # P6: clauses the surveyor picked in the clause-review dropdown. Merged into
+    # the matching policy_* list BEFORE manual edits, so a manual edit still
+    # wins, and here rather than in a renderer so PDF and DOCX both get them.
+    try:
+        from backend.db.user_overrides_db import get_overrides as _get_ov
+        for _sel in (_get_ov(req.session_id) or {}).get("clause_selections") or []:
+            _name = str(_sel.get("name") or "").strip()
+            if not _name:
+                continue
+            _lst = str(_sel.get("list") or "clauses").strip().lower()
+            if _lst == "sum_insured":
+                # 35.5 — an SI candidate is APPENDED to the Sum Insured rows.
+                # Previously selected rows are preserved (the row already lives
+                # in si_ai_rows; the selection only marks it relevant so the
+                # renderer prints it), and a row absent from si_ai_rows is
+                # inserted once. Exact duplicates are never created.
+                fields["si_ai_rows"] = _merge_si_selection(
+                    fields.get("si_ai_rows", ""), _sel)
+                prov["si_ai_rows"] = {"source": "manual"}
+                continue
+            _key = "policy_" + _lst
+            _cur = str(fields.get(_key, "") or "")
+            if _name.lower() in _cur.lower():
+                continue                      # already listed by extraction
+            fields[_key] = (_cur.rstrip() + "\n" if _cur.strip() else "") + "➤ " + _name
+            prov[_key] = {"source": "manual"}
+    except Exception as _e:
+        log.debug("Clause selections skipped: %s", _e)
+
+    if req.manual_fields:
+        for k,v in req.manual_fields.items():
+            if v is not None: fields[k]=str(v); prov[k]={"source":"manual"}
+    fields = _apply_fmt(fields)
+    clean_obs = {k:_strip_md(str(obs.get(k) or fields.get(k,"")))
+                 for k in ("incident_in_brief","our_observations","cause_of_loss")}
+    # Load user overrides from DB (merge with request overrides)
+    try:
+        from backend.db.user_overrides_db import get_overrides
+        db_overrides = get_overrides(req.session_id)
+    except Exception:
+        db_overrides = {}
+
+    # Request takes precedence over DB for each override category
+    custom_fields    = req.custom_fields    if req.custom_fields    is not None else db_overrides.get("custom_fields", {})
+    custom_sections  = req.custom_sections  if req.custom_sections  is not None else db_overrides.get("custom_sections", [])
+    hidden_sections  = req.hidden_sections  if req.hidden_sections  is not None else db_overrides.get("hidden_sections", [])
+    photo_paths      = req.photo_paths      if req.photo_paths      is not None else [
+        p.get("path") for p in db_overrides.get("photos", []) if p.get("path")
+    ]
+    header_overrides = req.header_overrides if req.header_overrides is not None else db_overrides.get("header_overrides", {})
+
+    # Also apply field_overrides from DB if manual_fields wasn't given
+    if not req.manual_fields and db_overrides.get("field_overrides"):
+        for k, v in db_overrides["field_overrides"].items():
+            if v: fields[k] = str(v); prov[k] = {"source": "user_saved"}
+
+    report = _build_report(fields, clean_obs, schema, req.department, req.report_type, req.sub_type, prov, req.deleted_fields)
+    report["quality"] = _compute_completeness(fields, schema)
+    report["custom_fields"]    = custom_fields
+    report["custom_sections"]  = custom_sections
+    report["hidden_sections"]  = hidden_sections
+    report["photo_paths"]      = photo_paths
+    report["header_overrides"] = header_overrides
+    reports_dir = os.getenv("REPORTS_DIR","./storage/generated_reports")
+    if not os.path.isabs(reports_dir): reports_dir = os.path.join(PROJECT_ROOT, reports_dir)
+    os.makedirs(reports_dir, exist_ok=True)
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    jpath = os.path.join(reports_dir, f"report_{req.session_id}_{ts}.json")
+    # P12: the mutable current pointer (FSR.json/ILA.json) names the immutable
+    # snapshot it came from, so a regenerated report is traceable to the version
+    # it replaced.
+    report["snapshot"] = os.path.basename(jpath)
+    with open(jpath,"w",encoding="utf-8") as f: json.dump(report,f,ensure_ascii=False,indent=2)
+
+    # v23-final-v5: Save extracted fields to cross-report-type cache
+    # Keyed by ref_no — next time user generates the OTHER report type (FSR↔ILA),
+    # common fields will be loaded from this cache instead of re-extracted.
+    try:
+        from backend.rag.field_cache import save_fields as _fc_save
+        _ref = fields.get("ref_no", "") or report.get("ref_no", "")
+        if _ref:
+            _fc_save(_ref, req.report_type, fields, prov)
+    except Exception as _e:
+        log.debug("Field cache save skipped: %s", _e)
+
+    # Auto-save / update the per-workspace report JSON (FSR.json or ILA.json).
+    # Runs on generate AND on the pdf/docx routes (both call this), so the
+    # first AI download writes it and every later regenerate updates the same
+    # file in place — keyed by case + report type.
+    _ws_path = _save_workspace_report(req, report, fields, prov)
+
+    return {"report":report,"saved_to":jpath,"workspace_saved_to":_ws_path}
+
+
+# ── PDF Renderer ──────────────────────────────────────────────────────────────
+
+# Section 10 photographs: ONE grid shape for both renderers — 2 columns x 2
+# rows per page-block, every cell the same size, each photo scaled to fit
+# inside its cell (contain), never stretched. A block may break between its
+# two rows so the page below a short block is not left empty.
+PHOTO_GRID_COLS = 2
+PHOTO_GRID_ROWS = 2
+PHOTO_CELL_H_MM = 80
+
+
+def _valid_photos(photo_paths):
+    """The photos that actually exist on disk, in the order given.
+
+    One choke point: the section-band gate and both renderers must agree, or a
+    list of stale paths prints a PHOTOGRAPHS header with nothing under it.
+    """
+    return [p for p in (photo_paths or []) if p and os.path.exists(p)]
+
+
+def _photo_ratio(path):
+    """width/height of an image; 4:3 when PIL or the file cannot tell us."""
+    try:
+        from PIL import Image as PILImage
+        with PILImage.open(path) as im:
+            w, h = im.size
+        return (w / h) if h else 1.333
+    except Exception:
+        return 1.333
+
+
+def _render_photos_pdf(elems, photo_paths, page_width_pts):
+    """2 x 2 grid of equal cells; each photo contain-fitted inside its cell.
+
+    page_width_pts is already in ReportLab points (e.g. 186*mm) — do not
+    multiply by mm again.
+    """
+    from reportlab.platypus import Image, Table, TableStyle, Spacer
+    from reportlab.lib.units import mm
+    from reportlab.lib import colors
+
+    valid = _valid_photos(photo_paths)
+    if not valid:
+        return
+
+    cell_w = page_width_pts / PHOTO_GRID_COLS
+    cell_h = PHOTO_CELL_H_MM * mm
+    pad = 3 * mm
+    per_block = PHOTO_GRID_COLS * PHOTO_GRID_ROWS
+
+    def _cell(path):
+        ratio = _photo_ratio(path)
+        img_w = cell_w - 2 * pad
+        img_h = img_w / ratio
+        if img_h > cell_h - 2 * pad:          # contain-fit, aspect kept
+            img_h = cell_h - 2 * pad
+            img_w = img_h * ratio
+        try:
+            img = Image(path, width=img_w, height=img_h)
+            img.hAlign = "CENTER"
+            return img
+        except Exception:
+            return ""
+
+    for b in range(0, len(valid), per_block):
+        block = valid[b:b + per_block]
+        rows = []
+        for r in range(0, len(block), PHOTO_GRID_COLS):
+            cells = [_cell(p) for p in block[r:r + PHOTO_GRID_COLS]]
+            while len(cells) < PHOTO_GRID_COLS:
+                cells.append("")          # keep the grid square on a short row
+            rows.append(cells)
+        t = Table(rows,
+                  colWidths=[cell_w] * PHOTO_GRID_COLS,
+                  rowHeights=[cell_h] * len(rows),
+                  splitByRow=1)
+        t.setStyle(TableStyle([
+            ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
+            ("ALIGN",  (0,0), (-1,-1), "CENTER"),
+            ("TOPPADDING",    (0,0), (-1,-1), 3),
+            ("BOTTOMPADDING", (0,0), (-1,-1), 3),
+            ("LEFTPADDING",   (0,0), (-1,-1), 2),
+            ("RIGHTPADDING",  (0,0), (-1,-1), 2),
+            ("GRID", (0,0), (-1,-1), 0.5, colors.Color(0.8,0.8,0.8)),
+        ]))
+        elems.append(t)
+        elems.append(Spacer(1, 3*mm))
+
+
+def _nested_sum_marker_src():
+    """Source of the PDF Sum Insured table builder — used by the guards to
+    assert the split-continuation header without rendering a report."""
+    import inspect
+    return inspect.getsource(_render_pdf)
+
+
+def _render_pdf(report: Dict, session_id: str) -> str:
+    global _ANNEX_NB
+    _ANNEX_NB = _AnnexNumberer(_annex_known_files(report))
+    _set_insured_name(report)
+    _revalidate_location(report)
+    _reconcile_report_measurements(report)
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable, Image, CondPageBreak, KeepTogether, PageBreak
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT, TA_RIGHT
+
+    reports_dir = os.getenv("REPORTS_DIR","./storage/generated_reports")
+    if not os.path.isabs(reports_dir): reports_dir = os.path.join(PROJECT_ROOT, reports_dir)
+    os.makedirs(reports_dir, exist_ok=True)
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    # Build filename: AKG_{ILA|FSR}_{FY}_{case5}  e.g. AKG_FSR_26-27_00464
+    def _ref_to_filename(report_data):
+        raw_f = report_data.get("raw_fields", {})
+        hdr   = report_data.get("header_overrides") or raw_f.get("_header_overrides") or {}
+        ref   = hdr.get("ref_no") or raw_f.get("akg_ref") or ""
+        rtype = report_data.get("report_type", "ILA").upper()
+        # AKG/DL/26-27/00464 or AKG/25-26/00050
+        m = re.search(r"(\d{2}-\d{2})[/\\](\d{3,6})", str(ref))
+        if m:
+            fy   = m.group(1)           # e.g. 26-27
+            case = m.group(2).zfill(5)  # e.g. 00464
+            return f"AKG_{rtype}_{fy}_{case}"
+        return f"AKG_{rtype}_{ts}"
+
+    pdf_path = os.path.join(reports_dir, f"{_ref_to_filename(report)}.pdf")
+
+    from reportlab.platypus import BaseDocTemplate, PageTemplate, Frame
+    from reportlab.lib.pagesizes import A4 as _A4
+
+    _page_w, _page_h = _A4
+    _M = REPORT_MARGIN_CM * 10 * mm          # equal margin on all 4 sides
+    _left_m = _right_m = _top_m = _bot_m = _M
+
+    # ── Full-bleed header/footer geometry (stretch across page width with a
+    #    small ~2.5mm pad each side, per user requirement). The header banner is
+    #    canvas-drawn on the FIRST page so it can extend past the content margin;
+    #    the first-page content frame starts below it.
+    _EDGE_PAD  = 0  # v3: header/footer stretched fully edge-to-edge, zero padding
+    _hdr_img   = _trim_white_border(_find_image(_HEADER_PATHS))  # crop white border
+    _hdr_w     = _page_w                                          # full page width
+    # derive banner height from the (trimmed) image's true aspect so it fills the
+    # full width with no white padding on any side.
+    _hdr_h     = _hdr_w / 3.7          # fallback aspect
+    if _hdr_img:
+        try:
+            from reportlab.lib.utils import ImageReader as _IRhdr
+            _hiw, _hih = _IRhdr(_hdr_img).getSize()
+            _hdr_h = _hdr_w * (_hih / _hiw)
+        except Exception:
+            pass
+    if HEADER_BANNER_H_CM:
+        _hdr_h = HEADER_BANNER_H_CM * 10 * mm
+
+    # ── Page callback functions for header/footer ──────────────────────────
+    _akg_ref_for_header = [None]   # mutable container to pass ref from content
+    _akg_date_for_header = [None]  # mutable container to pass date from content
+    _company_name = "AKG Insurance Surveyor & Loss Assessors Pvt. Ltd."
+
+    _total_pages = [0]
+
+    def _draw_bottom_border(canvas, y_pos, x_left=None, x_right=None):
+        canvas.setStrokeColor(colors.HexColor("#D0D7DE"))
+        canvas.setLineWidth(0.5)
+        canvas.line(
+            x_left if x_left is not None else _left_m,
+            y_pos,
+            x_right if x_right is not None else (_page_w - _right_m),
+            y_pos,
+        )
+
+    # Resolve + trim the footer banner once (full-bleed, no white border).
+    _footer_img = os.path.join(PROJECT_ROOT, "Footer.png")
+    if not os.path.exists(_footer_img):
+        _footer_img = os.path.join(PROJECT_ROOT, "Footer.jpeg")
+    _footer_img = _trim_white_border(_footer_img) if os.path.exists(_footer_img) else None
+    _footer_h = 12*mm
+    if _footer_img:
+        try:
+            from reportlab.lib.utils import ImageReader as _IRft
+            _fiw0, _fih0 = _IRft(_footer_img).getSize()
+            _footer_h = _page_w * (_fih0 / _fiw0)   # true aspect, full bleed
+        except Exception:
+            pass
+    if FOOTER_BANNER_H_CM:
+        _footer_h = FOOTER_BANNER_H_CM * 10 * mm
+
+    def _on_first_page(canvas, doc):
+        """Page 1 ONLY: full-bleed header banner at the very top (no gap) and the
+        full-bleed footer banner flush to the bottom (no gap)."""
+        canvas.saveState()
+        # Header banner — flush to top & both sides, full page width.
+        if _hdr_img:
+            try:
+                canvas.drawImage(_hdr_img, 0, _page_h - _hdr_h,
+                                 width=_hdr_w, height=_hdr_h,
+                                 preserveAspectRatio=False, mask='auto')
+            except Exception:
+                pass
+        # Footer banner — flush to bottom & both sides, full page width.
+        if _footer_img:
+            try:
+                canvas.drawImage(_footer_img, 0, 0,
+                                 width=_page_w, height=_footer_h,
+                                 preserveAspectRatio=False, mask='auto')
+            except Exception:
+                pass
+        canvas.restoreState()
+
+    def _on_later_pages(canvas, doc):
+        """Pages 2+ : running header that mirrors the reference sheet —
+            row 1:  AKG logo (top-left)              |  company name (top-right, bold)
+            ────────────────────────── rule ──────────────────────────
+            row 2:  OUR REF No. <ref>  |  <page no.>  |  <date>
+        Footer page number ("Page X of Y") is added by the 2-pass overlay."""
+        canvas.saveState()
+        _navy = colors.HexColor("#1B3A5C")
+        # Row 1 — logo top-left
+        logo_path = os.path.join(PROJECT_ROOT, "Logo AKG.jpeg")
+        if os.path.exists(logo_path):
+            try:
+                lw, lh = 13*mm, 11*mm
+                canvas.drawImage(logo_path, _left_m, _page_h - 4*mm - lh,
+                                 width=lw, height=lh, preserveAspectRatio=True, mask="auto")
+            except Exception:
+                pass
+        # Row 1 — company name top-right (bold)
+        canvas.setFont(BF, REPORT_FONT_PT)
+        canvas.setFillColor(_navy)
+        canvas.drawRightString(_page_w - _right_m, _page_h - 8*mm, _company_name)
+        # Row 2 — ref (left) | page number (center) | date (right) — ABOVE the rule
+        ref_text  = _akg_ref_for_header[0] or "AKG/26-27/"
+        date_text = _akg_date_for_header[0] or ""
+        canvas.setFont(BF, REPORT_FONT_PT)
+        canvas.setFillColor(colors.black)
+        _row2_y = _page_h - 19.5*mm
+        canvas.drawString(_left_m, _row2_y, f"OUR REF No. {ref_text}")
+        canvas.drawCentredString(_page_w/2.0, _row2_y, str(doc.page))
+        canvas.drawRightString(_page_w - _right_m, _row2_y, date_text)
+        # Rule under BOTH rows — everything sits inside/above the header line
+        canvas.setStrokeColor(colors.HexColor("#B0BAC4"))
+        canvas.setLineWidth(0.6)
+        _rule_y = _page_h - 22*mm
+        canvas.line(_left_m, _rule_y, _page_w - _right_m, _rule_y)
+        canvas.restoreState()
+
+    # Build frames.
+    # Page 1 frame begins just below the full-bleed banner (no NextPageTemplate
+    # switch has fired yet); pages 2+ begin below the running text header (~24mm).
+    _first_top = (_hdr_h + 2*mm) if _hdr_img else _top_m
+    _later_top = 24*mm  # reserve room for the 2-row running header
+    frame_first = Frame(_left_m, _bot_m + (_footer_h if _footer_img else 10*mm),
+                        _page_w - _left_m - _right_m,
+                        _page_h - _first_top - _bot_m - (_footer_h if _footer_img else 10*mm),
+                        id='first', leftPadding=0, rightPadding=0)
+    # Frame's default 6pt left/right padding pushed plain paragraphs 6pt in
+    # while full-width tables (W = 186mm) were centred back out — that is why
+    # "Ref:" sat 6pt left of "Insurer Claim No." / the addressee block.
+    frame_later = Frame(_left_m, _bot_m, _page_w - _left_m - _right_m,
+                        _page_h - _later_top - _bot_m, id='later',
+                        leftPadding=0, rightPadding=0)
+
+    doc = BaseDocTemplate(pdf_path, pagesize=A4,
+        topMargin=_top_m, bottomMargin=_bot_m,
+        leftMargin=_left_m, rightMargin=_right_m)
+    doc.addPageTemplates([
+        PageTemplate(id='First', frames=frame_first, onPage=_on_first_page),
+        PageTemplate(id='Later', frames=frame_later, onPage=_on_later_pages),
+    ])
+
+    from reportlab.platypus import NextPageTemplate
+    elems = []
+    W = 186*mm  # usable width = 210 - 12 - 12
+    SEC  = colors.HexColor("#010A3B")  # Dark blue matching Footer.png
+    LBLU = colors.HexColor("#dbeafe")
+    BF, NF = _register_report_font()
+    COL1 = 62*mm
+    COL2 = W - COL1
+
+    NAVY = colors.HexColor("#010A3B")
+    BLACK = colors.black
+    def ps(n,**kw): return ParagraphStyle(n,**kw)
+    S = {
+        "h1":   ps("h1",  fontSize=12,fontName=BF,alignment=TA_CENTER,spaceAfter=1,textColor=BLACK),
+        "h2":   ps("h2",  fontSize=10,fontName=NF,alignment=TA_CENTER,spaceAfter=1,textColor=BLACK),
+        "h3":   ps("h3",  fontSize=9, fontName=NF,alignment=TA_CENTER,textColor=colors.HexColor("#444444"),spaceAfter=0),
+        "tit":  ps("ti",  fontSize=13,fontName=BF,alignment=TA_CENTER,spaceAfter=2,textColor=BLACK),
+        "ref":  ps("rf",  fontSize=10,fontName=BF,textColor=BLACK),
+        "wop":  ps("wp",  fontSize=10,fontName=BF,alignment=TA_CENTER,textColor=BLACK),
+        "dt":   ps("dt",  fontSize=10,fontName=BF,alignment=TA_RIGHT,textColor=BLACK),
+        # Line spacing 1.0 (Word "single"): leading = fontSize * 1.2
+        "body": ps("bo",  fontSize=10,fontName=NF,leading=12,textColor=BLACK),
+        "sech": ps("sh",  fontSize=10,fontName=BF,textColor=colors.white,alignment=TA_CENTER),
+        "lbl":  ps("lb",  fontSize=10,fontName=BF,leading=12,wordWrap="LTR",textColor=BLACK),
+        "val":  ps("vl",  fontSize=10,fontName=NF,leading=12,wordWrap="LTR",textColor=BLACK),
+        # v19: justified variant for bullet/paragraph fields — clean right edges.
+        # Used by policy_excess and Section 2 Policy Particulars bullet fields
+        # (clauses, warranties, conditions, exclusions, add-on covers).
+        "val_just": ps("vlj", fontSize=10,fontName=NF,leading=12,
+                        wordWrap="LTR",textColor=BLACK,alignment=TA_JUSTIFY,
+                        rightIndent=4),
+        # v23: bullet styles used with Paragraph(..., bulletText="•") — reportlab
+        # draws the bullet at bulletIndent (0) and ALL text lines (first + wraps)
+        # at leftIndent, so wraps align exactly under the first content char.
+        "val_just_bullet": ps("vljb", fontSize=10,fontName=NF,leading=12,
+                              wordWrap="LTR",textColor=BLACK,alignment=TA_JUSTIFY,
+                              leftIndent=9, firstLineIndent=0, rightIndent=4),
+        "obsh": ps("oh",  fontSize=10,fontName=BF,textColor=SEC,spaceBefore=2,spaceAfter=1),
+        "obsb": ps("ob",  fontSize=10,fontName=NF,leading=12,spaceAfter=4,alignment=TA_JUSTIFY,
+                   textColor=BLACK, rightIndent=4),
+        # v23: bullet style for _bullet_para (bulletText mechanism, see above)
+        "obsb_bullet": ps("obb", fontSize=10,fontName=NF,leading=12,spaceAfter=4,
+                          alignment=TA_JUSTIFY,textColor=BLACK,
+                          leftIndent=9, firstLineIndent=0, rightIndent=4),
+        "ft":   ps("ft",  fontSize=8, fontName=NF,textColor=colors.HexColor("#555555"),alignment=TA_CENTER),
+        "sign": ps("sg",  fontSize=10,fontName=NF,leading=12,textColor=BLACK),
+        "nth":  ps("nh",  fontSize=9, fontName=BF,textColor=colors.white,leading=11),
+        "ntl":  ps("nl",  fontSize=9, fontName=BF,leading=11,textColor=BLACK),
+        "ntv":  ps("nv",  fontSize=9, fontName=NF,leading=11,wordWrap="LTR",textColor=BLACK),
+        # v19: justified nested-table value for long description content
+        "ntv_just": ps("nvj", fontSize=9, fontName=NF,leading=11,wordWrap="LTR",
+                        textColor=BLACK,alignment=TA_JUSTIFY, rightIndent=4),
+        # bullet variant of ntv_just — wraps align under the text, not the dot
+        "ntv_bullet": ps("nvb", fontSize=9, fontName=NF,leading=11,wordWrap="LTR",
+                        textColor=BLACK,alignment=TA_JUSTIFY, rightIndent=4,
+                        leftIndent=8, firstLineIndent=0),
+        "q":    ps("qp",  fontSize=9, fontName=NF,textColor=BLACK),
+    }
+
+    # Global typography: every style is REPORT_FONT_PT with 1.5 line spacing,
+    # and paragraph gaps are uniform. Bold/normal face and per-style indents,
+    # colours and alignment stay as defined above.
+    _ila_tight = (report.get("report_type", "ILA") or "").upper() != "FSR"
+    _lsp = REPORT_LINE_SPACING
+    _psp = REPORT_PARA_SPACE_PT
+    _body_pt = REPORT_FONT_PT
+    for _st in S.values():
+        _st.fontSize = _body_pt
+        _st.leading  = _body_pt * _lsp
+        # bulletText defaults to Helvetica in reportlab - keep the dot on-font
+        _st.bulletFontName = NF
+        _st.bulletFontSize = _body_pt
+        if _st.spaceAfter:
+            _st.spaceAfter = _psp
+
+    _SUB_BULLET_STYLES = {}  # parent style name → derived child (◦) style
+
+    def _bullet_para(line_html, bullet_style, plain_style=None):
+        """v23: leading ➤/• becomes reportlab bulletText — bullet drawn at x=0,
+        every text line (first + wraps) at leftIndent, so wraps align exactly
+        under the first content character. Non-bullet lines use plain_style.
+        Leading ◦ = child bullet: same mechanism, one indent level deeper
+        (drawn as • — WinAnsi Times has no ◦ glyph)."""
+        plain = re.sub(r"<[^>]+>", "", line_html or "").lstrip()
+        if plain.startswith("◦"):
+            body = re.sub(r"^((?:\s*<[^>]+>)*\s*)◦\s*", r"\1",
+                          line_html, count=1)
+            st = _SUB_BULLET_STYLES.get(bullet_style.name)
+            if st is None:
+                st = ParagraphStyle(bullet_style.name + "_sub",
+                                    parent=bullet_style,
+                                    leftIndent=bullet_style.leftIndent + 10,
+                                    bulletIndent=bullet_style.leftIndent)
+                _SUB_BULLET_STYLES[bullet_style.name] = st
+            return Paragraph(body, st, bulletText="•")
+        if plain.startswith(("➤", "•")):
+            body = re.sub(r"^((?:\s*<[^>]+>)*\s*)[➤•]\s*", r"\1",
+                          line_html, count=1)
+            return Paragraph(body, bullet_style, bulletText="•")
+        return Paragraph(line_html, plain_style or bullet_style)
+
+    raw = report.get("raw_fields",{})
+    issuer = report.get("issuer",{})
+
+    # ── Header ────────────────────────────────────────────────────────────────
+    # Banner image is now canvas-drawn full-width on the first page (see
+    # _on_first_page); only the TEXT fallback remains as a flowable.
+    hi = _hdr_img
+    if not hi:
+        elems += [
+            Paragraph(issuer.get("name","AKG INSURANCE SURVEYOR"), S["h1"]),
+            Paragraph(f"({issuer.get('formerly','')})", S["h2"]),
+            Paragraph("Certified ISO 9001:2015 Company", S["h2"]),
+            Paragraph(issuer.get("address",""), S["h3"]),
+            Paragraph(f"License No. {issuer.get('license','')} | CIN: {issuer.get('cin','')} | PAN: {issuer.get('pan','')} | GST: {issuer.get('gst','')} | E-mail: {issuer.get('email','')} | Tel: {issuer.get('tel','')}", S["h3"]),
+            HRFlowable(width="100%",thickness=1,color=SEC), Spacer(1,2*mm),
+        ]
+
+    # ── Ref / WP / Date ───────────────────────────────────────────────────────
+    _hdr_override = report.get("header_overrides") or {}
+    raw["_header_overrides"] = _hdr_override  # make available to field renderers
+    akg_ref = _hdr_override.get("ref_no") or _gc(raw.get("akg_ref","AKG/26-27/"))
+    _akg_ref_for_header[0] = akg_ref  # Store for later-page headers
+    date    = _hdr_override.get("date")   or _gc(report.get("generated_at",datetime.now().strftime("%d-%m-%Y")))
+    _akg_date_for_header[0] = date  # Store for later-page running header
+    # v2: resolve header numbers up-front so the Insurer Claim No. can sit
+    # directly under the Ref line (client format).
+    pol_no = _gc(raw.get("policy_no",""))
+    ins_cn = _gc(raw.get("insurer_claim_no",""))
+    ins_claim = _gc(raw.get("insured_claim_no","Awaited"))
+    hdr = raw.get("_header_overrides", {}) or {}
+    if hdr.get("policy_no"): pol_no = hdr["policy_no"]
+    if hdr.get("insurer_claim_no"): ins_cn = hdr["insurer_claim_no"]
+    if hdr.get("insured_claim_no"): ins_claim = hdr["insured_claim_no"]
+    if pol_no: raw["policy_no"] = pol_no
+    if ins_cn: raw["insurer_claim_no"] = ins_cn
+    if ins_claim: raw["insured_claim_no"] = ins_claim
+
+    rt = Table([[Paragraph(f"<b>Ref: {akg_ref}</b>",S["ref"]),
+                 Paragraph("<b>Without Prejudice</b>",S["wop"]),
+                 Paragraph(f"<b>Date: {date}</b>",S["dt"])]],
+                colWidths=[W/3, W/3, W/3])
+    rt.setStyle(TableStyle([("VALIGN",(0,0),(-1,-1),"TOP"),("TOPPADDING",(0,0),(-1,-1),0),
+                            ("LEFTPADDING",(0,0),(-1,-1),0),("RIGHTPADDING",(0,0),(-1,-1),0)]))
+    elems += [rt]
+    elems.append(Paragraph(
+        f"<b>Insurer Claim No.:</b> {ins_cn if ins_cn else 'Awaited'}", S["ref"]))
+    elems.append(Spacer(1,2*mm))
+
+    # Insurer: first line = company name (bold), rest = address
+    # Apply header override for insurer if user edited it
+    ins_v = _addr_only(_strip_ms(_smart_caps(_gc(
+        _hdr_override.get("insurer", "") or raw.get("insurer", "")))))
+    if ins_v:
+        raw["insurer"] = ins_v  # sync back so Section 1 matches
+        lines = [ln.strip() for ln in ins_v.split("\n") if ln.strip()]
+        out_lines = lines[:1] + [wl for ln in lines[1:] for wl in _wrap_address_lines(ln)]
+        for i, ln in enumerate(out_lines):
+            style = S["body"]
+            elems.append(Paragraph(f"<b>{ln}</b>" if i == 0 else ln, style))
+    elems.append(Spacer(1,2*mm))
+
+    # Title
+    title_map = {"ILA":"IMMEDIATE LOSS ADVICE","FSR":"FINAL SURVEY REPORT"}
+    elems.append(Paragraph(f"<b><u>{title_map.get(report.get('report_type','ILA'),'IMMEDIATE LOSS ADVICE')}</u></b>",S["tit"]))
+    # Larger gap between title and Regarding section (user requested)
+    elems.append(Spacer(1,4*mm))
+
+    # Regarding — bold label LEFT-FLUSH, content wraps under content start.
+    # Use a 2-column table: left cell is "Regarding:" (no wrap), right cell is
+    # the justified body. This produces clean hanging-indent behavior where
+    # wrapped lines line up under the first content word, not under "Regarding:".
+    S_reg_lbl = ParagraphStyle("reg_lbl", parent=S["body"],
+        leftIndent=0, firstLineIndent=0, alignment=TA_LEFT,
+        fontName=BF)
+    S_reg_val = ParagraphStyle("reg_val", parent=S["body"],
+        leftIndent=0, firstLineIndent=0, alignment=TA_JUSTIFY)
+    # A manual header override wins verbatim; otherwise the deterministic
+    # 3-line Regarding contract (42).
+    _reg_ovr = str(_hdr_override.get("regarding", "") or "").strip()
+    reg_text = _reg_ovr if _reg_ovr else _compose_regarding_v2(raw, "")
+    if _has_unbreakable_token(reg_text):
+        S_reg_val = ParagraphStyle("reg_val_l", parent=S_reg_val,
+                                   alignment=TA_LEFT)
+
+    # "Regarding: " at the body font/size, so the label never wraps
+    # Wide enough for "Regarding: " in the body font at REPORT_FONT_PT — the
+    # label must never wrap. Measured, not guessed, so a font change is safe.
+    from reportlab.pdfbase import pdfmetrics as _pdfm
+    _LABEL_W = max(21*mm, _pdfm.stringWidth("Regarding:  ", BF, REPORT_FONT_PT))
+    reg_table = Table(
+        [[Paragraph("<b>Regarding:</b>", S_reg_lbl),
+          Paragraph(reg_text, S_reg_val)]],
+        colWidths=[_LABEL_W, W - _LABEL_W],
+    )
+    reg_table.setStyle(TableStyle([
+        ("VALIGN", (0,0), (-1,-1), "TOP"),
+        ("LEFTPADDING",  (0,0), (-1,-1), 0),
+        ("RIGHTPADDING", (0,0), (-1,-1), 0),
+        ("TOPPADDING",   (0,0), (-1,-1), 0),
+        ("BOTTOMPADDING",(0,0), (-1,-1), 0),
+    ]))
+    elems.append(reg_table)
+    elems.append(Spacer(1,2*mm))
+
+    # ── v2 PAGE 1: gap → survey-brief paragraph → one big photo → page break ──
+    elems.append(Spacer(1, 4*mm))
+    _p1_brief = _compose_page1_brief(raw, report.get("report_type", "ILA"))
+    _S_brief = ParagraphStyle("p1brief", parent=S["body"], alignment=TA_JUSTIFY)
+    elems.append(Paragraph(_decorate(_p1_brief, rich=True), _S_brief))
+    elems.append(Spacer(1, 4*mm))
+    # The page-1 photograph belongs to the FINAL SURVEY REPORT only. Decided
+    # from the report type, never from what the documents contain.
+    _p1_photos = (_valid_photos(report.get("photo_paths", []))
+                  if (report.get("report_type", "ILA") or "").upper() == "FSR"
+                  else [])
+    if _p1_photos:
+        try:
+            from reportlab.lib.utils import ImageReader as _IR
+            _ir = _IR(_p1_photos[0])
+            _iw, _ih = _ir.getSize()
+            _scale = min(W / _iw, (118*mm) / _ih)
+            _im = Image(_p1_photos[0], width=_iw*_scale, height=_ih*_scale)
+            _im.hAlign = "CENTER"
+            elems.append(_im)
+        except Exception:
+            pass
+    # Switch to the "Later" template BEFORE ending page 1, so that page 2 onward
+    # uses the running text header (logo/ref/name/date) instead of repeating the
+    # full-bleed banner images. (Previously this switch happened deep in the
+    # section content, which left the banner on pages 2-3.)
+    elems.append(NextPageTemplate('Later'))
+    elems.append(PageBreak())
+
+    # ── Table renderer ────────────────────────────────────────────────────────
+    brd  = colors.HexColor("#94a3b8")
+    brds = [("GRID",(0,0),(-1,-1),0.3,brd),("VALIGN",(0,0),(-1,-1),"TOP"),
+            ("TOPPADDING",(0,0),(-1,-1),3),("BOTTOMPADDING",(0,0),(-1,-1),3),
+            ("LEFTPADDING",(0,0),(-1,-1),4),("RIGHTPADDING",(0,0),(-1,-1),4)]
+
+    def _nested_sum(raw_f, total_w=None):
+        """Sum Insured — 3 columns: Sl. No. / Description / Sum Insured or
+        Limit of Indemnity.
+
+        The schedule's hierarchy is preserved by indenting Description on the
+        row's level, and EVERY row the policy printed is kept even when it
+        carries no figure (rendered "Nil"). Rows come from the shared
+        _normalize_si_rows(), so this table and the DOCX one cannot drift.
+        """
+        _tw = (total_w if total_w else COL2) - 2*mm
+        w_sl = _tw * 0.11
+        w_amt = _tw * 0.34   # wide enough for "5,36,90,00,000.00" on one line
+        w_desc = _tw - w_sl - w_amt
+
+        # Phase 14: the Sum Insured table carries its OWN type size. The body
+        # font is 12pt (item 21) which turned a 50-row schedule into five
+        # pages; this is the one component allowed to be smaller, rather than
+        # shrinking the whole report.
+        amt_style = ParagraphStyle("si_amt", parent=S["ntv"],
+                                   alignment=TA_RIGHT, fontName=NF,
+                                   fontSize=SI_FONT_PT, leading=SI_FONT_PT*1.2)
+        sl_style = ParagraphStyle("si_sl", parent=S["ntv"], fontName=NF,
+                                  fontSize=SI_FONT_PT, leading=SI_FONT_PT*1.2)
+
+        def _desc_style(level, is_section):
+            key = f"_si_desc_{level}_{int(is_section)}"
+            st = S.get(key)
+            if st is None:
+                st = ParagraphStyle(key, parent=S["ntv"],
+                                    leftIndent=max(0, level - 1) * 8,
+                                    fontSize=SI_FONT_PT,
+                                    leading=SI_FONT_PT * 1.2,
+                                    fontName=BF if is_section else NF)
+                S[key] = st
+            return st
+
+        rows = _si_budget(_normalize_si_rows(raw_f),
+                          (report.get("report_type", "") or "").upper() == "FSR")
+        _hdr_style = S.get("_si_hdr")
+        if _hdr_style is None:
+            _hdr_style = ParagraphStyle("_si_hdr", parent=S["nth"],
+                                        fontSize=SI_FONT_PT,
+                                        leading=SI_FONT_PT * 1.2)
+            S["_si_hdr"] = _hdr_style
+        tdata = [[Paragraph(h, _hdr_style) for h in _SI_HEADER]]
+        for r in rows:
+            is_section = (r["level"] == 0) or r["value_kind"] == "section"
+            tdata.append([
+                Paragraph(_si_esc(r["sl_no"]), sl_style),
+                Paragraph(_si_esc(r["description"]),
+                          _desc_style(r["level"], is_section)),
+                Paragraph(_si_esc(_si_amount_text(r["amount"])), amt_style),
+            ])
+        if len(tdata) == 1:
+            tdata.append([Paragraph("", sl_style),
+                          Paragraph("Sum Insured", _desc_style(1, False)),
+                          Paragraph("Awaited", amt_style)])
+
+        # The table may cross a page boundary (deliberate — leaving the rest
+        # of the page blank to keep it whole wastes a page). 35.6: the column
+        # header belongs to page 1 only, so the continuation carries the
+        # remaining data rows with their normal borders and no repeated header.
+        t = Table(tdata, colWidths=[w_sl, w_desc, w_amt], splitByRow=1,
+                  repeatRows=0)
+        t.setStyle(TableStyle([
+            ("BACKGROUND", (0,0), (-1,0), SEC),
+            ("TEXTCOLOR",  (0,0), (-1,0), colors.white),
+            ("FONTNAME",   (0,0), (-1,0), BF),
+            ("GRID",       (0,0), (-1,-1), 0.4, colors.HexColor("#94a3b8")),
+            ("VALIGN",     (0,0), (-1,-1), "TOP"),
+            ("TOPPADDING", (0,0), (-1,-1), 2),
+            ("BOTTOMPADDING", (0,0), (-1,-1), 2),
+            ("LEFTPADDING",   (0,0), (-1,-1), 3),
+            ("RIGHTPADDING",  (0,0), (-1,-1), 3),
+            ("ALIGN",      (2,1), (2,-1), "RIGHT"),
+        ]))
+        return t
+
+    def _nested_spec(raw_f, deleted_for_sec=None):
+        """
+        Item specification table — renders rows that have values AND are not deleted.
+        Checks deleted_for_sec for BOTH standard spec keys and custom spec_table_* keys.
+        """
+        deleted_for_sec = deleted_for_sec or set()
+        _tw = COL2 - 3*mm
+        nc1 = _tw*0.25; nc2 = _tw - nc1
+
+        # ALL possible spec rows — show whichever have values AND are not deleted
+        all_spec_keys = [
+            ("Make",       "item_make"),
+            ("Model",      "item_model"),
+            ("Serial No",  "item_serial"),
+            ("YOM",        "item_yom"),
+            ("Quantity",       "item_quantity"),
+            ("Length / Size",  "item_length"),
+            ("Rating",         "item_rating"),
+            ("Description",    "item_description"),
+        ]
+
+        tdata = []
+        for label, key in all_spec_keys:
+            # Skip if user deleted this field
+            if key in deleted_for_sec:
+                continue
+            val = _gc(raw_f.get(key, "")).strip()
+            if key == "item_description":
+                _n, _s = _split_desc_narrative(val)
+                val = _clean_spec_text(_split_loss_spec(_s))
+                # FSR keeps the Description block here; ILA moves it to Sec. 8
+                if _n and (report.get("report_type", "ILA") or "").upper() == "FSR":
+                    val = (val + "\nDescription:\n" + _clean_desc_text(_n)).strip("\n")
+            if val:  # Any value including "N/A"
+                # v19: honor user rename override (_label_<key>) if set
+                _ovr = str(raw_f.get(f"_label_{key}", "")).strip()
+                eff_label = _ovr if _ovr else label
+                # For bullet-style fields (item_description), split inline ➤ markers onto separate lines
+                _bul_cell = None
+                if key == "item_description" and (val.count("➤") + val.count("•")) >= 2:
+                    val_norm = re.sub(r'(?<!^)(?<!\n)\s*[➤•]\s*', r'\n• ', val)
+                    _bl = [l.strip() for l in val_norm.split("\n") if l.strip()]
+                    val_html = "<br/>".join(_bl)
+                    if key in _CAPS_KEYS:
+                        _bl = [_smart_caps(l, key in _WORDCAPS_KEYS) for l in _bl]
+                    # one Paragraph per bullet with reportlab bulletText, so
+                    # wrapped lines start under the text, not under the dot.
+                    _bul_cell = Table(
+                        [[_bullet_para(_decorate(l, rich=(key in _RICH_KEYS)),
+                                       S["ntv_bullet"], S["ntv_just"])] for l in _bl],
+                        colWidths=[nc2 - 4], splitByRow=1, splitInRow=1)
+                    _bul_cell.setStyle(TableStyle([
+                        ("VALIGN",(0,0),(-1,-1),"TOP"),
+                        ("LEFTPADDING",(0,0),(-1,-1),0),
+                        ("RIGHTPADDING",(0,0),(-1,-1),0),
+                        ("TOPPADDING",(0,0),(-1,-1),0),
+                        ("BOTTOMPADDING",(0,0),(-1,-1),2),
+                    ]))
+                else:
+                    val_html = val.replace("\n", "<br/>")
+                # Long description content benefits from justified alignment for clean
+                # right edges. Short fields (Make/Model/Serial) stay default left-aligned.
+                _is_long_desc = (key == "item_description") or (len(val) > 80)
+                _val_style = S["ntv_just"] if (_is_long_desc and "ntv_just" in S) else S["ntv"]
+                if key in _CAPS_KEYS:
+                    val_html = _smart_caps(val_html, key in _WORDCAPS_KEYS)
+                tdata.append([
+                    Paragraph(_gl(eff_label), S["ntl"]),
+                    _bul_cell if _bul_cell is not None else
+                    Paragraph(_decorate(val_html, rich=(key in _RICH_KEYS)), _val_style),
+                ])
+
+        # Also include custom "spec_table_" fields added by user (skip deleted ones)
+        for key, val in raw_f.items():
+            if key.startswith("spec_table_") and val and key not in deleted_for_sec:
+                label_key = f"_label_{key}"
+                custom_label = raw_f.get(label_key, key.replace("spec_table_", "").replace("_", " ").title())
+                tdata.append([
+                    Paragraph(_gl(custom_label), S["ntl"]),
+                    Paragraph(_gc(val), S["ntv"]),
+                ])
+
+        if not tdata:
+            tdata = [
+                [Paragraph("Description", S["ntl"]),
+                 Paragraph("N/A", S["ntv"])],
+            ]
+
+        t = Table(tdata, colWidths=[nc1, nc2], repeatRows=0, splitByRow=1, splitInRow=1)
+        t.setStyle(TableStyle([
+            ("BACKGROUND",(0,0),(0,-1), colors.white),
+            ("GRID",(0,0),(-1,-1), 0.4, colors.HexColor("#94a3b8")),
+            ("VALIGN",(0,0),(-1,-1),"TOP"),
+            ("LEFTPADDING",(0,0),(-1,-1),3),
+            ("RIGHTPADDING",(0,0),(-1,-1),6),
+            ("TOPPADDING",(0,0),(-1,-1),2),
+            ("BOTTOMPADDING",(0,0),(-1,-1),2),
+        ]))
+        return t
+
+    def _render_section(sec_name, rows):
+        if not rows: return
+        
+        # Check if this section has pp_combined (Policy Purview) which needs special layout
+        pp_combined_row = None
+        other_rows = []
+        for r in rows:
+            if r.get("key") == "pp_combined":
+                pp_combined_row = r
+            else:
+                other_rows.append(r)
+        
+        # Render regular rows in standard 2-column format
+        if other_rows:
+            tdata = [[Paragraph(sec_name,S["sech"]),""]]
+            # FSR v19: bullet-style policy fields rendered in Section 2 — split inline
+            # ➤ markers onto multiple lines and use justified alignment for clean edges.
+            _BULLET_POLICY_KEYS = {
+                "policy_clauses", "policy_warranties", "policy_conditions",
+                "policy_exclusions", "policy_addon_covers", "policy_excess",
+            }
+            _span_rows = []   # (label_row, table_row) pairs drawn full width
+            for r in other_rows:
+                label = r["label"]; val = r["value"]; key = r["key"]; nt = r.get("nested_table")
+                # v19: honor user rename override for any field
+                _ovr = str(raw.get(f"_label_{key}", "")).strip() if key else ""
+                if _ovr:
+                    label = _ovr
+                lc = Paragraph(f"{_gl(label)}",S["lbl"])
+                if nt and key == "sum_insured_table":
+                    # Phase 14: the SI table gets the FULL content width, not
+                    # the ~124mm value column. Squeezed into the value cell,
+                    # every description wrapped to two or three lines and the
+                    # table ran to pages. Label above, table spanning both
+                    # columns underneath.
+                    _si_label_row = len(tdata)
+                    _si_hdr_st = S.get("_si_caption")
+                    if _si_hdr_st is None:
+                        _si_hdr_st = ParagraphStyle("_si_caption", parent=S["lbl"],
+                                                    alignment=TA_CENTER)
+                        S["_si_caption"] = _si_hdr_st
+                    tdata.append([Paragraph(f"<b>{_gl(label)}</b>", _si_hdr_st), ""])
+                    tdata.append([_nested_sum(raw, W - 6), ""])
+                    _span_rows.append((_si_label_row, len(tdata) - 1))
+                    continue
+                elif nt and key == "affected_item_spec":
+                    deleted_for_sec = deleted_fields.get(sec_name, set())
+                    vc = _nested_spec(raw, deleted_for_sec)
+                elif nt and key == "co_insurance_rows":
+                    # FSR v19: Co-Insurance table — 3 cols (S.No / Insurer / %)
+                    # nt is list-of-lists with first row as header.
+                    _coi_data = list(nt or [])
+                    if not _coi_data:
+                        vc = Paragraph("", S["val"])
+                    else:
+                        _coi_para = [
+                            [Paragraph(f"<b>{str(c)}</b>", S["val"]) for c in _coi_data[0]],
+                        ]
+                        for _r2 in _coi_data[1:]:
+                            _coi_para.append([Paragraph(str(c), S["val"]) for c in _r2])
+                        # Distribute col widths: ~12% / 70% / 18%
+                        _avail = COL2 - 4  # account for padding
+                        _ct = Table(
+                            _coi_para,
+                            colWidths=[_avail*0.12, _avail*0.70, _avail*0.18],
+                            splitByRow=1,
+                        )
+                        _ct.setStyle(TableStyle([
+                            ("VALIGN",(0,0),(-1,-1),"MIDDLE"),
+                            ("ALIGN",(0,0),(0,-1),"CENTER"),    # S.No centered
+                            ("ALIGN",(2,0),(2,-1),"CENTER"),    # % centered
+                            ("ALIGN",(1,0),(1,-1),"LEFT"),      # Insurer left
+                            ("FONTSIZE",(0,0),(-1,-1),8.5),
+                            ("BACKGROUND",(0,0),(-1,0),colors.HexColor("#e8eef5")),
+                            ("GRID",(0,0),(-1,-1),0.3,brd),
+                            ("TOPPADDING",(0,0),(-1,-1),3),
+                            ("BOTTOMPADDING",(0,0),(-1,-1),3),
+                            ("LEFTPADDING",(0,0),(-1,-1),4),
+                            ("RIGHTPADDING",(0,0),(-1,-1),4),
+                        ]))
+                        vc = _ct
+                else:
+                    # Multi-line value — split on \n, join with <br/>
+                    # For bullet policy fields, split inline ➤ markers too
+                    _val_str = _gc(val)
+                    if key in _BULLET_POLICY_KEYS and (_val_str.count("➤") + _val_str.count("•")) >= 2:
+                        # Normalize inline ➤ markers (no newlines between them)
+                        if "\n" not in _val_str or _val_str.count("\n") < (_val_str.count("➤") + _val_str.count("•")) - 1:
+                            _val_str = re.sub(r"(?<!^)(?<!\n)\s*[➤•]\s*", r"\n• ", _val_str)
+                    if key in _CAPS_KEYS:
+                        _val_str = _smart_caps(_val_str, key in _WORDCAPS_KEYS)
+                    lines = [ln for ln in _val_str.split("\n") if ln.strip()]
+                    if key in ("insured", "insurer") and len(lines) >= 1:
+                        # First line (company name) bold; address lines break at
+                        # commas via _wrap_address_lines. Left-aligned — the line
+                        # breaks are deliberate, justify would stretch them.
+                        _addr = [wl for ln in lines[1:]
+                                 for wl in _wrap_address_lines(ln)]
+                        parts_v = [f"<b>{lines[0]}</b>"] + _addr
+                        vc = Paragraph("<br/>".join(parts_v), S["val"])
+                    elif key in _BULLET_POLICY_KEYS:
+                        # v21: Each bullet line becomes its own Paragraph with hanging
+                        # indent so wrapped lines align under content (not under ➤).
+                        # If there are multiple bullet lines, stack them as a sub-table.
+                        _bullet_lines = lines if lines else [""]
+                        if len(_bullet_lines) > 1:
+                            _bstyle = S.get("val_just_bullet",
+                                            S.get("val_just", S["val"]))
+                            _bul_data = [[_bullet_para(_decorate(ln), _bstyle,
+                                                       S.get("val_just", S["val"]))]
+                                         for ln in _bullet_lines]
+                            _bul_t = Table(_bul_data, colWidths=[COL2 - 4],
+                                           splitByRow=1, splitInRow=1)
+                            _bul_t.setStyle(TableStyle([
+                                ("VALIGN",(0,0),(-1,-1),"TOP"),
+                                ("LEFTPADDING",(0,0),(-1,-1),0),
+                                ("RIGHTPADDING",(0,0),(-1,-1),6),
+                                ("TOPPADDING",(0,0),(-1,-1),0),
+                                ("BOTTOMPADDING",(0,0),(-1,-1),2),
+                            ]))
+                            vc = _bul_t
+                        else:
+                            vc = _bullet_para(
+                                _bullet_lines[0] if _bullet_lines else "",
+                                S.get("val_just_bullet",
+                                      S.get("val_just", S["val"])),
+                                S.get("val_just", S["val"]),
+                            )
+                    else:
+                        # v21: any long-text value (e.g. about_the_insured, insured_claim,
+                        # location_of_loss, etc.) gets justified alignment so the right
+                        # edge is flush, not ragged. Short values stay default.
+                        _long = len(_val_str) > 80
+                        _vstyle = (S.get("val_just", S["val"]) if _long else S["val"])
+                        _bul = [l for l in lines if l.lstrip().startswith(("•", "➤", "◦"))]
+                        if len(_bul) >= 2:
+                            # any multi-bullet value: one Paragraph per bullet so
+                            # wrapped lines start under the text, not under the dot
+                            _bs = S.get("val_just_bullet", _vstyle)
+                            _bt = Table([[_bullet_para(_decorate(l, rich=(key in _RICH_KEYS)),
+                                                       _bs, _vstyle)] for l in lines],
+                                        colWidths=[COL2 - 4], splitByRow=1, splitInRow=1)
+                            _bt.setStyle(TableStyle([
+                                ("VALIGN",(0,0),(-1,-1),"TOP"),
+                                ("LEFTPADDING",(0,0),(-1,-1),0),
+                                ("RIGHTPADDING",(0,0),(-1,-1),6),
+                                ("TOPPADDING",(0,0),(-1,-1),0),
+                                ("BOTTOMPADDING",(0,0),(-1,-1),2),
+                            ]))
+                            vc = _bt
+                        else:
+                            vc = Paragraph(
+                                _decorate("<br/>".join(lines) if lines else "",
+                                          rich=(key in _RICH_KEYS)), _vstyle)
+                tdata.append([lc, vc])
+            # No repeatRows — prevents section header from repeating on new page
+            t = Table(tdata, colWidths=[COL1, COL2], repeatRows=0, splitByRow=1, splitInRow=1)
+            _span_cmds = []
+            for _lr, _tr in _span_rows:
+                _span_cmds += [("SPAN", (0, _lr), (-1, _lr)),
+                               ("SPAN", (0, _tr), (-1, _tr)),
+                               ("LEFTPADDING", (0, _tr), (-1, _tr), 1),
+                               ("RIGHTPADDING", (0, _tr), (-1, _tr), 1),
+                               ("BACKGROUND", (0, _lr), (-1, _tr), colors.white)]
+            t.setStyle(TableStyle(brds + _span_cmds + [
+                ("BACKGROUND",(0,0),(-1,0),SEC),
+                ("TEXTCOLOR",(0,0),(-1,0),colors.white),
+                ("SPAN",(0,0),(-1,0)),
+                ("ALIGN",(0,0),(-1,0),"CENTER"),
+                ("FONTNAME",(0,0),(-1,0),BF),
+                ("BACKGROUND",(0,1),(0,-1),colors.white),
+                ("TEXTCOLOR",(0,1),(0,-1),colors.black),
+                ("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#f8fafc")]),
+            ]))
+            elems.append(t)
+        elif pp_combined_row:
+            # Only pp_combined, so render section header separately
+            hdr_t = Table([[Paragraph(sec_name,S["sech"])]], colWidths=[W])
+            hdr_t.setStyle(TableStyle([
+                ("BACKGROUND",(0,0),(-1,-1),SEC),
+                ("TEXTCOLOR",(0,0),(-1,-1),colors.white),
+                ("ALIGN",(0,0),(-1,-1),"CENTER"),
+                ("FONTNAME",(0,0),(-1,-1),BF),
+                ("TOPPADDING",(0,0),(-1,-1),3),("BOTTOMPADDING",(0,0),(-1,-1),3),
+            ]))
+            elems.append(hdr_t)
+        
+        # If pp_combined is present, render it as continuous outer-box layout
+        if pp_combined_row:
+            pp_label = pp_combined_row.get("label", "Policy Purview")
+            pp_val = _gc(pp_combined_row.get("value", ""))
+            if pp_val:
+                # Split on triple newline to get individual points
+                pp_points = [p.strip() for p in pp_val.split("\n\n\n") if p.strip()]
+                if not pp_points:
+                    pp_points = [p.strip() for p in pp_val.split("\n\n") if p.strip()]
+                if not pp_points:
+                    pp_points = [pp_val.strip()]
+
+                # Build outer-box table: label row + one row per point
+                pp_rows_data = []
+                pp_rows_data.append([Paragraph(
+                    f"<b>{_gl(pp_label)}:</b>",
+                    ParagraphStyle("pplbl", parent=S["body"], fontName=BF,
+                                   textColor=SEC, spaceBefore=4, spaceAfter=2)
+                )])
+                for pt in pp_points:
+                    _pt_line = pt.replace("\n","<br/>")
+                    pp_rows_data.append([_bullet_para(
+                        _pt_line, S.get("obsb_bullet", S["obsb"]), S["obsb"])])
+
+                pp_outer = Table(pp_rows_data, colWidths=[W], splitByRow=1)
+                pp_outer.setStyle(TableStyle([
+                    ("VALIGN",(0,0),(-1,-1),"TOP"),
+                    ("TOPPADDING",(0,0),(-1,-1),3),
+                    ("BOTTOMPADDING",(0,0),(-1,-1),4),
+                    ("LEFTPADDING",(0,0),(-1,-1),8),
+                    ("RIGHTPADDING",(0,0),(-1,-1),8),
+                    # Continuous outer border
+                    ("LINEBEFORE",(0,0),(0,-1),0.5,brd),
+                    ("LINEAFTER",(0,0),(0,-1),0.5,brd),
+                    ("LINEABOVE",(0,0),(0,0),0.5,brd),
+                    ("LINEBELOW",(0,-1),(0,-1),0.5,brd),
+                    # Label row styling
+                    ("FONTNAME",(0,0),(0,0),BF),
+                    ("TEXTCOLOR",(0,0),(0,0),SEC),
+                    ("TOPPADDING",(0,0),(0,0),5),
+                ]))
+                elems.append(pp_outer)
+
+        # Source-documents line under the section (mirrors surveyor practice
+        # of "attached as (Annexure - N)" — here by uploaded document name).
+        _src_line = _annexure_src_line(rows, report.get("field_provenance", {}))
+        if _src_line:
+            elems.append(Spacer(1, 0.6*mm))
+            elems.append(Paragraph(f"<i>{_src_line}</i>",
+                                   S.get("small_grey", S.get("ntv", S["val"]))))
+
+        elems.append(Spacer(1,1*mm))
+
+    # ── Section ordering & names — FSR uses different structure (v19) ──────
+    # ILA Order: 1.INSURED, 2.APPOINTMENT, 3.LOSS, 4.PROJECT, 5.SECURITY,
+    #            6.SURVEY, 7.PREAMBLE, 8.OBS, 9.POL.LIAB, 10.REMARKS
+    # FSR Order (v19): 1.INSURED (slim), 2.POL.PARTICULARS, 3.APPOINTMENT,
+    #                  4.LOSS, 5.PROJECT, 6.SECURITY, 7.SURVEY,
+    #                  8.PREAMBLE, 9.OBS, 10.ADEQUACY, 11.CLAIM, 12.UW, 13.BREACH
+    # v2 CLIENT LAYOUT — ILA and FSR share sections 1-9:
+    # 1.PREAMBLE 2.ABOUT 3.INSURED 4.POLICY 5.APPOINTMENT 6.LOSS 7.PROJECT
+    # 8.SURVEY 9.OCCURRENCE, then FSR tails 10-13 / ILA tails 10-11.
+    _is_fsr_pdf = (report.get("report_type", "") or "").upper() == "FSR"
+    SECTION_ORDER = list(_V2_SECTION_ORDER)
+    OBS_SEC       = _V2_OBS
+    PREAMBLE_SEC  = _V2_PREAMBLE
+    LIABILITY_SEC = ""   # ILA tails handled via _v2_tails
+    REMARKS_SEC   = ""
+    SECTION_89    = []
+    SEC_10 = "10. PHOTOGRAPHS"
+    all_secs = report.get("sections",{})
+    all_secs, _v2_tails = _v2_regroup(all_secs, raw,
+                                      report.get("report_type", ""))
+
+    # UI flexibility overrides
+    custom_fields   = report.get("custom_fields", {}) or {}
+    custom_sections = report.get("custom_sections", []) or []
+    hidden_sections = set(report.get("hidden_sections", []) or [])
+    photo_paths     = _valid_photos(report.get("photo_paths", []))
+    deleted_fields  = {k: set(v or []) for k, v in (report.get("deleted_fields", {}) or {}).items()}
+    # Normalized lookups so browser section numbering/plural variants still match.
+    _custom_norm  = _norm_map(custom_fields)
+    _deleted_norm = {k: set(v or []) for k, v in _norm_map(report.get("deleted_fields", {}) or {}).items()}
+
+    def _rows_with_custom(sn, base_rows):
+        """Append custom fields AND inserted fields for a section to its base rows.
+        Custom/deleted fields are matched by normalized section name so fields the
+        browser attached under a differently-numbered/pluralized section still land
+        in the right report section."""
+        out = list(base_rows)
+        _nkey = _sec_key_norm(sn)
+        deleted_for_sec = deleted_fields.get(sn, set()) | _deleted_norm.get(_nkey, set())
+        # Legacy custom fields (from "Add Field" button at section bottom)
+        _cf_list = custom_fields.get(sn) or _custom_norm.get(_nkey) or []
+        for cf in _cf_list:
+            key = cf.get("key") or f"custom_{len(out)}"
+            if key in deleted_for_sec:
+                continue
+            val = cf.get("value", "")
+            label = cf.get("label", key)
+            if not str(val).strip():
+                continue
+            # avoid duplicating a field the base already carries (rename case)
+            _existing = next((r for r in out if r.get("key") == key), None)
+            if _existing is not None:
+                _existing["label"] = label; _existing["value"] = val
+                continue
+            out.append({"key": key, "label": label, "value": val, "nested_table": None})
+        # Inserted fields (from "Add field here" buttons) — stored in manual_fields
+        # with keys like "custom_ins_1_3_0" and labels in "_label_custom_ins_1_3_0"
+        sec_num = sn.split(".")[0].strip()
+        for k, v in raw.items():
+            if k.startswith(f"custom_ins_{sec_num}_") and v and not k.startswith("_label_"):
+                if k in deleted_for_sec:
+                    continue
+                label_k = f"_label_{k}"
+                label = raw.get(label_k, k.replace("custom_ins_","").replace("_"," ").title())
+                # Avoid duplicates
+                if not any(r.get("key") == k for r in out):
+                    out.append({"key": k, "label": label, "value": v, "nested_table": None})
+        return out
+
+    # Sections 1–6
+    # (Template switch to "Later" already happened before the page-1 break.)
+
+    # ── v2 Section 1: PREAMBLE (centered heading, standard para + AI para) ──
+    def _v2_prose_box(_title, _paras):
+        _rows = [[Paragraph(_title, S["sech"])]]
+        _rows += [[_bullet_para(_decorate(_pp, rich=True),
+                                S.get("obsb_bullet", S["obsb"]), S["obsb"])]
+                  for _pp in _paras if str(_pp).strip()]
+        _t = Table(_rows, colWidths=[W], splitByRow=1, repeatRows=0)
+        _t.setStyle(TableStyle([
+            ("BACKGROUND", (0,0), (0,0), SEC),
+            ("TEXTCOLOR",  (0,0), (0,0), colors.white),
+            ("ALIGN",      (0,0), (0,0), "CENTER"),
+            ("FONTNAME",   (0,0), (0,0), BF),
+            ("TOPPADDING", (0,0), (0,0), 3), ("BOTTOMPADDING", (0,0), (0,0), 3),
+            ("VALIGN", (0,0), (-1,-1), "TOP"),
+            ("TOPPADDING",   (0,1), (0,-1), 5),
+            ("BOTTOMPADDING",(0,1), (0,-1), 5),
+            ("LEFTPADDING",  (0,1), (0,-1), 8),
+            ("RIGHTPADDING", (0,1), (0,-1), 8),
+            ("BOX", (0,0), (-1,-1), 0.5, brd),
+            ("LINEBELOW", (0,0), (0,0), 0.5, brd),
+        ]))
+        elems.append(CondPageBreak(18*mm))
+        elems.append(_t)
+        elems.append(Spacer(1, 2*mm))
+
+    if PREAMBLE_SEC not in hidden_sections:
+        _v2_prose_box(PREAMBLE_SEC,
+                      _compose_preamble_paras(raw, report.get("report_type", "ILA")))
+
+    # ── v2 Section 2: ABOUT THE INSURED ──
+    _about_v = _vary_we(_about_scrub(_gc(raw.get("about_the_insured", ""))))
+    if _about_v and _V2_ABOUT not in hidden_sections:
+        _about_paras = [pp.strip().replace("\n", "<br/>")
+                        for pp in _about_v.split("\n\n") if pp.strip()]
+        _v2_prose_box(_V2_ABOUT, _about_paras)
+
+    for sn in SECTION_ORDER:
+        if sn in hidden_sections:
+            continue
+        rows = _rows_with_custom(sn, all_secs.get(sn,[]))
+        if rows: _render_section(sn, rows)
+        # v2: AI project narrative under the PROJECT DETAILS table
+        if sn == "7. PROJECT DETAILS":
+            _proj_desc = _gc(raw.get("project_description", ""))
+            if _proj_desc:
+                _S_pd = ParagraphStyle("projdesc", parent=S["body"],
+                                       alignment=TA_JUSTIFY)
+                for _pp in _proj_desc.split("\n\n"):
+                    _pp = _pp.strip()
+                    if _pp:
+                        elems.append(Spacer(1, 1.5*mm))
+                        elems.append(Paragraph(
+                            _decorate(_pp.replace("\n", "<br/>"), rich=True),
+                            _S_pd))
+                elems.append(Spacer(1, 2*mm))
+
+    # ── Helper: build outer-box table from bullet/paragraph content ─────────
+    def _outer_box_table(label_html, content_lines, col_w, brd_col, body_style, label_style):
+        """
+        Build a continuous outer-box table for a single labeled field.
+        
+        Layout (all in one Table, splitByRow=1):
+          Row 0:  full-width bold field label  (e.g. "Incident In Brief:")
+          Row 1+: each bullet point as its own row
+        
+        Border style:
+          - LEFT + RIGHT on ALL rows  → continuous vertical side borders
+          - TOP on row 0 only         → top cap
+          - BOTTOM on last row only   → bottom cap
+          - NO internal horizontal lines → looks like one flowing box
+        
+        This means ReportLab splits between bullet rows naturally with no gaps.
+        """
+        rows_data = []
+        
+        # Row 0: field label header
+        rows_data.append([Paragraph(label_html, label_style)])
+        
+        # Rows 1+: one row per bullet/line
+        for line in content_lines:
+            rows_data.append([Paragraph(line, body_style)])
+        
+        if not content_lines:
+            rows_data.append([Paragraph("", body_style)])
+        
+        t = Table(rows_data, colWidths=[col_w], splitByRow=1)
+        n = len(rows_data)
+        t.setStyle(TableStyle([
+            ("VALIGN",(0,0),(-1,-1),"TOP"),
+            ("TOPPADDING",(0,0),(-1,-1),3),
+            ("BOTTOMPADDING",(0,0),(-1,-1),4),
+            ("LEFTPADDING",(0,0),(-1,-1),8),
+            ("RIGHTPADDING",(0,0),(-1,-1),8),
+            # Continuous outer border: left + right on every row
+            ("LINEBEFORE",(0,0),(0,-1),0.5,brd_col),
+            ("LINEAFTER",(0,0),(0,-1),0.5,brd_col),
+            # Top cap on first row only
+            ("LINEABOVE",(0,0),(0,0),0.5,brd_col),
+            # Bottom cap on last row only
+            ("LINEBELOW",(0,-1),(0,-1),0.5,brd_col),
+            # Label row styling
+            ("FONTNAME",(0,0),(0,0),"Helvetica-Bold"),
+            ("TEXTCOLOR",(0,0),(0,0),SEC),
+            ("BOTTOMPADDING",(0,0),(0,0),2),
+            ("TOPPADDING",(0,0),(0,0),5),
+        ]))
+        return t
+
+    def _parse_obs_to_lines(val_str):
+        """
+        Parse observation/bullet field text into list of HTML strings for _outer_box_table.
+        Each bullet → one row with ➤ prefix and proper spacing.
+        Non-bullet paragraphs → one row each.
+        Also handles AI output where multiple ➤ bullets appear on the SAME line (no newlines).
+        """
+        if not val_str: return []
+        
+        # FIRST: split on inline ➤/• markers if they appear multiple times without newlines
+        # This handles AI output like: "➤ first bullet ➤ second bullet ➤ third bullet"
+        # We split BEFORE the ➤ symbol, keeping it as the bullet prefix
+        text = val_str
+        # Normalize: if there are 2+ ➤ markers in the text, ensure each is preceded by newline
+        if (text.count("➤") + text.count("•")) >= 2:
+            # Insert newline before each ➤ (except at the very start)
+            text = re.sub(r'(?<!^)(?<!\n)\s*[➤•]\s*', r'\n• ', text)
+        # Same for • markers if used
+        if text.count("•") >= 2 and "\n" not in text:
+            text = re.sub(r'(?<!^)(?<!\n)\s*•\s*', r'\n• ', text)
+        
+        raw_lines = [l.strip() for l in text.split("\n") if l.strip()]
+        is_bullets = any(l.startswith(("•","-","*","►","➤")) for l in raw_lines[:5])
+        
+        out = []
+        if is_bullets:
+            for line in raw_lines:
+                is_sub = line.startswith(("  -","   -","    -"))
+                clean = re.sub(r"^[\s]*[•\-\*►➤]\s*", "", line).strip()
+                if not clean: continue
+                if "|" in clean and clean.count("|") >= 2:
+                    parts = [p.strip() for p in clean.split("|")]
+                    st_text = " | ".join(
+                        f"<b>{p.split(':')[0].strip()}</b>: {p.split(':',1)[1].strip()}"
+                        if ':' in p else p for p in parts)
+                    pfx = "&nbsp;&nbsp;&nbsp;&nbsp;‐ " if is_sub else "• "
+                    out.append(f"{pfx}{st_text}")
+                elif is_sub:
+                    out.append(f"&nbsp;&nbsp;&nbsp;&nbsp;‐ {clean}")
+                else:
+                    out.append(f"• {clean}")
+        else:
+            paras = val_str.split("\n\n")
+            for p in paras:
+                p = p.strip().replace("\n","<br/>")
+                if p: out.append(p)
+        return out
+
+    # Section 7 — PREAMBLE (v1 path, dormant: v2 renders the preamble up-front)
+    preamble_val = _gc(raw.get("preamble", ""))
+    preamble_custom = custom_fields.get(PREAMBLE_SEC, [])
+    if False and (preamble_val or preamble_custom):
+        if preamble_val:
+            # Build ONE table: row 0 = navy header, rows 1..n = paragraph rows.
+            # Because it is a single splittable table, ReportLab keeps the header
+            # with the first paragraph and splits BETWEEN paragraphs when space
+            # runs out — so the long preamble flows across the page break with
+            # NO big empty gap after the previous section, and the header is
+            # never orphaned. Fully flexible to any preamble length.
+            pream_lines = _parse_obs_to_lines(preamble_val)
+            if not pream_lines:
+                pream_lines = [preamble_val.replace("\n", "<br/>")]
+
+            rows = [[Paragraph(PREAMBLE_SEC, S["sech"])]]
+            rows += [[Paragraph(_decorate(line, rich=True),
+                                S.get("obsb_bullet", S["obsb"])
+                                if re.sub(r"<[^>]+>", "", line).lstrip().startswith(("\u2022", "\u27a4"))
+                                else S["obsb"])]
+                     for line in pream_lines]
+            pream_t = Table(rows, colWidths=[W], splitByRow=1, repeatRows=0)
+            pream_t.setStyle(TableStyle([
+                # header row styling
+                ("BACKGROUND", (0,0), (0,0), SEC),
+                ("TEXTCOLOR",  (0,0), (0,0), colors.white),
+                ("ALIGN",      (0,0), (0,0), "CENTER"),
+                ("FONTNAME",   (0,0), (0,0), BF),
+                ("TOPPADDING", (0,0), (0,0), 3), ("BOTTOMPADDING", (0,0), (0,0), 3),
+                # body rows
+                ("VALIGN", (0,0), (-1,-1), "TOP"),
+                ("TOPPADDING",   (0,1), (0,-1), 5),
+                ("BOTTOMPADDING",(0,1), (0,-1), 5),
+                ("LEFTPADDING",  (0,1), (0,-1), 8),
+                ("RIGHTPADDING", (0,1), (0,-1), 8),
+                # outer box around the whole thing
+                ("BOX", (0,0), (-1,-1), 0.5, brd),
+                ("LINEBELOW", (0,0), (0,0), 0.5, brd),
+            ]))
+            # Small guard so the header never lands in the last sliver of a page.
+            elems.append(CondPageBreak(18*mm))
+            elems.append(pream_t)
+        else:
+            hdr_t = Table([[Paragraph(PREAMBLE_SEC, S["sech"])]], colWidths=[W])
+            hdr_t.setStyle(TableStyle([
+                ("BACKGROUND",(0,0),(-1,-1),SEC),
+                ("TEXTCOLOR",(0,0),(-1,-1),colors.white),
+                ("ALIGN",(0,0),(-1,-1),"CENTER"),
+                ("FONTNAME",(0,0),(-1,-1),BF),
+                ("TOPPADDING",(0,0),(-1,-1),3),("BOTTOMPADDING",(0,0),(-1,-1),3),
+                ("BOX",(0,0),(-1,-1),0.5,brd),
+            ]))
+            elems.append(CondPageBreak(14*mm))
+            elems.append(hdr_t)
+
+        for cf in preamble_custom:
+            cf_label = cf.get("label",""); cf_val = cf.get("value","")
+            if cf_val:
+                cf_lines = _parse_obs_to_lines(cf_val)
+                cf_t = _outer_box_table(f"<b>{_gl(cf_label)}:</b>", cf_lines, W, brd, S["obsb"], S["obsh"])
+                elems.append(cf_t)
+
+    # Section 8 — OCCURRENCE OF LOSS & OBSERVATIONS
+    obs = report.get("observations",{})
+    if OBS_SEC not in hidden_sections:
+        brd2 = colors.HexColor("#94a3b8")
+
+        # Navy section header
+        hdr_t = Table([[Paragraph(OBS_SEC, S["sech"])]], colWidths=[W])
+        hdr_t.setStyle(TableStyle([
+            ("BACKGROUND",(0,0),(-1,-1),SEC),
+            ("TEXTCOLOR",(0,0),(-1,-1),colors.white),
+            ("ALIGN",(0,0),(-1,-1),"CENTER"),
+            ("FONTNAME",(0,0),(-1,-1),BF),
+            ("TOPPADDING",(0,0),(-1,-1),3),("BOTTOMPADDING",(0,0),(-1,-1),3),
+            ("BOX",(0,0),(-1,-1),0.5,brd2),
+        ]))
+
+        # Collect all observation fields
+        # FSR = the four separate sub-sections; ILA = one unlabelled bullet
+        # list built from the same four fields (_obs_blocks, shared with the
+        # DOCX renderer and the features JSON).
+        obs_fields_raw = [(l, v) for l, v in _obs_blocks(report, raw, _is_fsr_pdf)
+                          if str(v).strip()]
+        prov_v = raw.get("provision_amount","")
+        if prov_v and prov_v.strip().upper() not in {"","N/A","NA","NONE"}:
+            obs_fields_raw.append(("Provision Amount", prov_v))
+        for cf in custom_fields.get(OBS_SEC, []):
+            if cf.get("value"): obs_fields_raw.append((cf.get("label",""), cf["value"]))
+
+        if obs_fields_raw:
+            # Avoid orphaning the navy header at the very bottom of a page.
+            elems.append(CondPageBreak(40*mm))
+            elems.append(hdr_t)
+            # Build ONE big outer-box table containing ALL fields
+            # Each field: bold label row + bullet rows
+            # Separator line drawn ABOVE each field label row (except first) to visually
+            # separate Incident In Brief / Cause of Loss / Nature of Loss etc.
+            all_rows_data = []
+            label_row_indices = []  # track which rows are field labels
+
+            for field_label, field_val in obs_fields_raw:
+                # An ILA's merged block carries no sub-label: the section header
+                # already reads "OCCURRENCE OF LOSS & OBSERVATIONS", so the
+                # bullets start straight underneath it.
+                if str(field_label).strip():
+                    label_row_indices.append(len(all_rows_data))
+                    all_rows_data.append([Paragraph(
+                        f"<b>{_gl(field_label)}</b>",
+                        ParagraphStyle("oblbl", parent=S["body"], fontName=BF,
+                                       textColor=SEC, spaceBefore=4, spaceAfter=2,
+                                       leftIndent=0)
+                    )])
+                # v20: Cause of Loss is a single flowing paragraph — render as
+                # ONE row with justified alignment, no bullet splitting.
+                if field_label == "Cause of Loss":
+                    # Flatten any stray bullets/line breaks the user may have added
+                    _cause_flat = re.sub(r"^\s*[➤•*\-]\s*", "", field_val, flags=re.M)
+                    _cause_flat = re.sub(r"\n+", " ", _cause_flat)
+                    _cause_flat = re.sub(r"\s{2,}", " ", _cause_flat).strip()
+                    # Use the obsb style which is already justified (TA_JUSTIFY)
+                    all_rows_data.append([Paragraph(_decorate(_cause_flat, rich=True), S["obsb"])])
+                    continue
+                content_lines = _parse_obs_to_lines(field_val)
+                if not content_lines:
+                    content_lines = [field_val.replace("\n","<br/>")]
+                for line in content_lines:
+                    all_rows_data.append([_bullet_para(
+                        _decorate(line, rich=True),
+                        S.get("obsb_bullet", S["obsb"]), S["obsb"])])
+
+            obs_table = Table(all_rows_data, colWidths=[W], splitByRow=1, splitInRow=1)
+            n_obs = len(all_rows_data)
+
+            style_cmds = [
+                ("VALIGN",(0,0),(-1,-1),"TOP"),
+                ("TOPPADDING",(0,0),(-1,-1),3),
+                ("BOTTOMPADDING",(0,0),(-1,-1),4),
+                ("LEFTPADDING",(0,0),(-1,-1),8),
+                ("RIGHTPADDING",(0,0),(-1,-1),8),
+                # Continuous outer border
+                ("LINEBEFORE",(0,0),(0,-1),0.5,brd2),
+                ("LINEAFTER",(0,0),(0,-1),0.5,brd2),
+                ("LINEABOVE",(0,0),(0,0),0.5,brd2),
+                ("LINEBELOW",(0,-1),(0,-1),0.5,brd2),
+            ]
+            # Separator line above each field label row except the first
+            sep_color = colors.HexColor("#94a3b8")
+            for idx in label_row_indices[1:]:  # skip first label row (already has outer top border)
+                style_cmds.append(("LINEABOVE",(0,idx),(0,idx),0.5,sep_color))
+                style_cmds.append(("TOPPADDING",(0,idx),(0,idx),6))
+
+            obs_table.setStyle(TableStyle(style_cmds))
+            elems.append(obs_table)
+
+    elems.append(Spacer(1,2*mm))
+
+    # Sections 9–10 — ILA only (FSR skips Policy Liability)
+    _is_fsr = report.get("report_type", "ILA").upper() == "FSR"
+    if not _is_fsr:
+        for sn, _tail_rows in _v2_tails:
+            if sn in hidden_sections:
+                continue
+            rows = _rows_with_custom(sn, _tail_rows)
+            if rows: _render_section(sn, rows)
+
+    # Custom user-added sections (rendered between 9 and 10)
+    for cs in custom_sections:
+        cs_name = cs.get("name", "")
+        if not cs_name or cs_name in hidden_sections:
+            continue
+        cs_rows = []
+        for r in cs.get("rows", []):
+            key = r.get("key") or f"custom_{len(cs_rows)}"
+            label = r.get("label", key)
+            val = r.get("value", "")
+            cs_rows.append({"key": key, "label": label, "value": val, "nested_table": None})
+        if cs_rows:
+            _render_section(cs_name, cs_rows)
+
+    # ── FSR-SPECIFIC SECTIONS (9-12) — global-box style matching sections 1-8 width ──
+    if _is_fsr:
+        _fsr_fields = report.get("raw_fields", {}) or {}
+
+        def _fsr_section_box(title, content_paras):
+            """Render FSR section: blue header + content as multiple rows in same bordered box.
+            
+            Each para is its own row so ReportLab can split rows across pages
+            instead of pushing the whole block to a new page (huge gap fix).
+            Uses CondPageBreak to prevent the header alone landing at page bottom.
+            """
+            # Build rows: header row + one row per paragraph
+            tdata = [[Paragraph(title, S["sech"])]]
+            
+            non_empty = [p for p in content_paras if p.strip()]
+            if not non_empty:
+                tdata.append([Paragraph("<i>[To be provided by the surveyor]</i>", S["val"])])
+            else:
+                for para in non_empty:
+                    tdata.append([Paragraph(para, S["val"])])
+            
+            t = Table(tdata, colWidths=[W], repeatRows=0, splitByRow=1, splitInRow=1)
+            
+            style_cmds = [
+                # Header row: blue background
+                ("BACKGROUND",(0,0),(-1,0),SEC),
+                ("TEXTCOLOR",(0,0),(-1,0),colors.white),
+                ("ALIGN",(0,0),(-1,0),"CENTER"),
+                ("FONTNAME",(0,0),(-1,0),BF),
+                # Borders: outer box only — no horizontal lines between content rows
+                ("BOX",(0,0),(-1,-1),0.3,brd),
+                # Header bottom border
+                ("LINEBELOW",(0,0),(-1,0),0.3,brd),
+                # Padding
+                ("VALIGN",(0,0),(-1,-1),"TOP"),
+                ("FONTSIZE",(0,0),(-1,-1),8.5),
+                ("TOPPADDING",(0,0),(-1,0),3),
+                ("BOTTOMPADDING",(0,0),(-1,0),3),
+                # Content rows: tight vertical padding, NO gap between sub-sections
+                ("TOPPADDING",(0,1),(-1,-1),3),
+                ("BOTTOMPADDING",(0,1),(-1,-1),3),
+                ("LEFTPADDING",(0,1),(-1,-1),8),
+                ("RIGHTPADDING",(0,1),(-1,-1),8),
+            ]
+            t.setStyle(TableStyle(style_cmds))
+            # CondPageBreak: if less than ~20mm left on page, break to new page
+            # so the blue title header doesn't get isolated at page bottom
+            elems.extend([CondPageBreak(20*mm), t, Spacer(1,3*mm)])
+
+        # Section 9: Adequacy of Sum Insured
+        fsr_9_title = "11. ADEQUACY OF SUM INSURED"
+        if fsr_9_title not in hidden_sections:
+            adeq_text = _fsr_fields.get("fsr_adequacy_of_si", "") or ""
+            paras = [l.strip() for l in adeq_text.split("\n") if l.strip()] if adeq_text.strip() else []
+            _fsr_section_box(fsr_9_title, paras)
+
+        # Section 10: Insured's Claim & Assessment of Loss
+        fsr_10_title = "12. INSURED'S CLAIM & ASSESSMENT OF LOSS"
+        if fsr_10_title not in hidden_sections:
+            _fsr_claim_subs = [
+                ("Quantity", "fsr_claim_quantity"),
+                ("Rates", "fsr_claim_rates"),
+                ("Depreciation", "fsr_claim_depreciation"),
+                ("Salvage", "fsr_claim_salvage"),
+                ("Under Insurance", "fsr_claim_under_insurance"),
+                ("Excess", "fsr_claim_excess"),
+            ]
+            paras10 = []
+            for sub_label, sub_key in _fsr_claim_subs:
+                sub_val = (_fsr_fields.get(sub_key, "") or "").strip()
+                if sub_val:
+                    # Normalize inline ➤ markers (no newlines between them)
+                    if (sub_val.count("➤") + sub_val.count("•")) >= 2 and sub_val.count("\n") < (sub_val.count("➤") + sub_val.count("•")) - 1:
+                        sub_val = re.sub(r'(?<!^)(?<!\n)\s*[➤•]\s*', r'\n• ', sub_val)
+                    # Bold label + content; line breaks become <br/> for HTML rendering
+                    paras10.append(f"<b><u>{sub_label}:</u></b><br/>"
+                                   f"{_decorate(sub_val.replace(chr(10), '<br/>'), rich=True)}")
+                else:
+                    paras10.append(f"<b><u>{sub_label}:</u></b><br/><i>[To be provided]</i>")
+            _fsr_section_box(fsr_10_title, paras10)
+
+        # Section 11: Underwriter Liability
+        fsr_11_title = "13. UNDERWRITER LIABILITY"
+        if fsr_11_title not in hidden_sections:
+            pol_type = _fsr_fields.get("type_of_policy", "the subject policy") or "the subject policy"
+            uw_amount = (_fsr_fields.get("fsr_uw_liability_amount", "") or "").strip()
+            uw_section = (_fsr_fields.get("fsr_uw_damage_section", "") or "").strip()
+            # Safety: if uw_section contains preamble garbage, use default
+            if uw_section and ("pursuant" in uw_section.lower() or "inspection" in uw_section.lower() or len(uw_section) > 80):
+                uw_section = "Material Damage Section"
+            if not uw_section:
+                uw_section = "Material Damage Section"
+            # Same safety for uw_amount
+            if uw_amount and ("pursuant" in uw_amount.lower() or "inspection" in uw_amount.lower()):
+                uw_amount = ""
+            uw_line1 = (f"Based on the terms, conditions, and coverage of the {pol_type}, and subject to "
+                        f"applicable excess, depreciation, and salvage deductions, the loss is admissible under "
+                        f"{uw_section} of the policy.")
+            uw_line2 = (f"Accordingly, the net liability of the underwriters is assessed at Rs. <b>{uw_amount or '[Amount]'}/-</b> "
+                        f"on RIV. Based on the information/documents as on date.")
+            _fsr_section_box(fsr_11_title, [uw_line1, uw_line2])
+
+        # Section 12: Breach of Warranty
+        fsr_12_title = "14. BREACH OF WARRANTY"
+        if fsr_12_title not in hidden_sections:
+            # P8: honour the user-entered field like the DOCX does — the PDF
+            # printed the standard text always, so the same section behaved two
+            # different ways in the two formats.
+            _bow_text = (_fsr_fields.get("fsr_breach_warranty", "") or "").strip()
+            if _bow_text:
+                bow_lines = [l.strip() for l in _bow_text.split("\n") if l.strip()]
+            else:
+                bow_lines = [
+                    "As per survey carried out by us, no policy condition or warranty appears to have been breached or violated.",
+                    "This report is being submitted without prejudice and is subject to the terms and conditions of the policy of insurance.",
+                ]
+            _fsr_section_box(fsr_12_title, bow_lines)
+
+    # Section: Photographs — printed for FSR as well as ILA (P8). A report with
+    # no photo_paths still prints nothing.
+    # An empty PHOTOGRAPHS band is a header advertising nothing — and on an
+    # ILA it costs page space that Phase 15 needs. Printed only with photos.
+    if photo_paths and SEC_10 not in hidden_sections:
+        # Same header strip as every other section: one Paragraph in S["sech"],
+        # full content width, same padding — it used to be a raw 9pt string in a
+        # 2-cell table, which drew a shorter/differently-sized band.
+        pt = Table([[Paragraph(_PHOTO_TITLE, S["sech"])]], colWidths=[W])
+        pt.setStyle(TableStyle([
+            ("BACKGROUND",(0,0),(-1,-1),SEC),
+            ("TEXTCOLOR",(0,0),(-1,-1),colors.white),
+            ("ALIGN",(0,0),(-1,-1),"CENTER"),
+            ("FONTNAME",(0,0),(-1,-1),BF),
+            ("TOPPADDING",(0,0),(-1,-1),3),("BOTTOMPADDING",(0,0),(-1,-1),3),
+            ("BOX",(0,0),(-1,-1),0.5,brd2),
+        ]))
+        elems += [pt, Spacer(1,3*mm)]
+
+        if photo_paths:
+            _render_photos_pdf(elems, photo_paths, W)
+        elems.append(Spacer(1,5*mm))
+
+    # Quality score intentionally NOT shown in final report (removed per design)
+
+    # Stamp + sign block — allow natural flow to reduce end-of-page blank gaps
+    S_sign2 = ParagraphStyle("sg2", parent=S["sign"], spaceBefore=0, spaceAfter=0)
+    # Stamp block: everything BELOW stamp image, not beside it
+    si = _find_image(_STAMP_PATHS)
+    # Phase 15: the sign-off is ~35mm of mostly air. On an ILA it is drawn
+    # compact, which is usually the difference between the last section's page
+    # and a page carrying nothing but the signature.
+    _sg = (3, 3, 6, 4)
+    _stamp_wh = (30*mm, 24*mm)
+    stamp_parts = [
+        Paragraph("<b>Issued Without Prejudice</b>", S["sign"]),
+        Spacer(1, _sg[0]*mm),
+    ]
+    if si:
+        try:
+            stamp_img = Image(si, width=_stamp_wh[0], height=_stamp_wh[1])
+            stamp_img.hAlign = "LEFT"
+            stamp_parts.append(stamp_img)
+        except Exception: pass
+    stamp_parts += [
+        Spacer(1, _sg[1]*mm),
+        Paragraph("Authorized Signatory", S_sign2),
+        Spacer(1, _sg[2]*mm),
+        Paragraph("<b>For: AKG INSURANCE SURVEYOR AND LOSS ASSESSORS PVT LTD</b>", S_sign2),
+        Spacer(1, _sg[3]*mm),
+    ]
+    # Flowed, never KeepTogether: holding a block together reserves the space
+    # it needs, which shows up as a half-page gap when the block does not fit.
+    elems.extend(stamp_parts)
+
+    doc.build(elems)
+
+    # ── 2-pass: Add "Page X of Y" format ──
+    # Read the built PDF, count pages, then stamp page numbers
+    try:
+        import io
+        from reportlab.pdfgen import canvas as pdf_canvas
+        from PyPDF2 import PdfReader, PdfWriter
+
+        reader = PdfReader(pdf_path)
+        total = len(reader.pages)
+        writer = PdfWriter()
+
+        for i, page in enumerate(reader.pages):
+            # Create overlay with "Page X of Y"
+            packet = io.BytesIO()
+            c = pdf_canvas.Canvas(packet, pagesize=A4)
+            c.setFont(_register_report_font()[1], 9)
+            c.setFillColor(colors.HexColor("#1B3A5C"))
+            page_num = i + 1
+            if i == 0:
+                # Page 1: keep the number above the bottom border/footnote band
+                c.drawCentredString(float(_page_w)/2, 28*mm, f"Page {page_num} of {total}")
+            else:
+                c.drawCentredString(float(_page_w)/2, 6*mm, f"Page {page_num} of {total}")
+            c.save()
+            packet.seek(0)
+            overlay = PdfReader(packet)
+            page.merge_page(overlay.pages[0])
+            writer.add_page(page)
+
+        with open(pdf_path, "wb") as f:
+            writer.write(f)
+    except ImportError:
+        pass  # PyPDF2 not installed — page numbers stay as "Page X"
+    except Exception as e:
+        log.warning("Page numbering 2-pass failed: %s", e)
+    _write_features_json(report, reports_dir, session_id)
+    return pdf_path
+
+
+# ── DOCX Renderer — python-docx (replaces Node.js) ────────────────────────────
+
+def _render_photos_docx(doc, photo_paths):
+    """Same 2 x 2 grid as the PDF — equal cells, contain-fit, no stretching."""
+    from docx.shared import Cm
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.enum.table import WD_ROW_HEIGHT_RULE
+
+    valid = _valid_photos(photo_paths)
+    if not valid:
+        return
+
+    total_w_cm = 18.6
+    cell_w_cm = total_w_cm / PHOTO_GRID_COLS
+    cell_h_cm = 7.6
+    per_block = PHOTO_GRID_COLS * PHOTO_GRID_ROWS
+
+    for b in range(0, len(valid), per_block):
+        block = valid[b:b + per_block]
+        n_rows = (len(block) + PHOTO_GRID_COLS - 1) // PHOTO_GRID_COLS
+        t = doc.add_table(rows=n_rows, cols=PHOTO_GRID_COLS)
+        t.alignment = WD_TABLE_ALIGNMENT.CENTER
+        t.autofit = False
+        for ci in range(PHOTO_GRID_COLS):
+            t.columns[ci].width = Cm(cell_w_cm)
+        for ri in range(n_rows):
+            row = t.rows[ri]
+            row.height_rule = WD_ROW_HEIGHT_RULE.AT_LEAST
+            row.height = Cm(cell_h_cm)
+            for ci in range(PHOTO_GRID_COLS):
+                row.cells[ci].width = Cm(cell_w_cm)   # autofit off needs both
+                idx = ri * PHOTO_GRID_COLS + ci
+                if idx >= len(block):
+                    continue
+                path = block[idx]
+                ratio = _photo_ratio(path)
+                img_w = cell_w_cm - 0.4
+                img_h = img_w / ratio
+                if img_h > cell_h_cm - 0.4:      # contain-fit
+                    img_h = cell_h_cm - 0.4
+                    img_w = img_h * ratio
+                try:
+                    cell = row.cells[ci]
+                    cell.paragraphs[0].add_run().add_picture(path, width=Cm(img_w))
+                except Exception:
+                    pass
+
+
+def _render_docx(report: Dict, session_id: str) -> str:
+    global _ANNEX_NB
+    _ANNEX_NB = _AnnexNumberer(_annex_known_files(report))
+    _set_insured_name(report)
+    _revalidate_location(report)
+    _reconcile_report_measurements(report)
+    from docx import Document
+    from docx.shared import Inches, Pt, RGBColor, Cm
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL
+    from docx.oxml.ns import qn
+    from docx.oxml import OxmlElement
+    import copy
+
+    reports_dir = os.getenv("REPORTS_DIR","./storage/generated_reports")
+    if not os.path.isabs(reports_dir): reports_dir = os.path.join(PROJECT_ROOT, reports_dir)
+    os.makedirs(reports_dir, exist_ok=True)
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    # AKG_{ILA|FSR}_{FY}_{case5}
+    raw_f = report.get("raw_fields", {})
+    hdr   = report.get("header_overrides") or raw_f.get("_header_overrides") or {}
+    ref   = hdr.get("ref_no") or raw_f.get("akg_ref") or ""
+    _rtype_d = report.get("report_type", "ILA").upper()
+    _rm   = re.search(r"(\d{2}-\d{2})[/\\](\d{3,6})", str(ref))
+    if _rm:
+        _fname = f"AKG_{_rtype_d}_{_rm.group(1)}_{_rm.group(2).zfill(5)}"
+    else:
+        _fname = f"AKG_{_rtype_d}_{ts}"
+    path = os.path.join(reports_dir, f"{_fname}.docx")
+
+    raw  = report.get("raw_fields",{})
+    obs  = report.get("observations",{})
+    # Normalize legacy arrow bullets to dot bullets in every string value so the
+    # DOCX mirrors the PDF (whose values all pass through _gc).
+    def _deep_dot(x):
+        if isinstance(x, str):  return _dotify(x)
+        if isinstance(x, list): return [_deep_dot(i) for i in x]
+        if isinstance(x, dict): return {k: _deep_dot(v) for k, v in x.items()}
+        return x
+    raw, obs = _deep_dot(raw), _deep_dot(obs)
+    secs = _deep_dot(report.get("sections",{}))
+    q    = report.get("quality",{})
+    issuer = report.get("issuer",{})
+
+    # ── DOCX styling aligned to PDF spec (mirror output) ─────────────────────
+    # PDF uses: SEC/NAVY=#010A3B, LBLU=#dbeafe, font=Times, border=#94a3b8.
+    # Matching them here makes the Word file visually identical to the PDF.
+    NAVY  = RGBColor(0x01, 0x0A, 0x3B)     # was 1a3c6e — now matches PDF SEC
+    WHITE = RGBColor(0xFF,0xFF,0xFF)
+    LBLU  = "DBEAFE"
+    NSTR  = "010A3B"                        # navy fill hex (matches PDF)
+    BORDER_HEX = "94A3B8"                   # table grid (matches PDF #94a3b8)
+    FONT_NAME  = REPORT_FONT                # matches the PDF body font
+
+    doc = Document()
+    # Word "Line and Paragraph Spacing" = 1.5 for every paragraph: no style in
+    # this renderer sets line_spacing, so Normal cascades document-wide.
+    _norm = doc.styles["Normal"]
+    _norm.font.name = REPORT_FONT
+    _norm.font.size = Pt(REPORT_FONT_PT)
+    _norm.paragraph_format.line_spacing = REPORT_LINE_SPACING
+    _norm.paragraph_format.space_after  = Pt(REPORT_PARA_SPACE_PT)
+    # Page margins
+    for section in doc.sections:
+        # Force A4 page geometry (python-docx defaults to US Letter) so the
+        # full-bleed banner/footer widths (21cm) reach both page edges and the
+        # footer anchors to the true A4 bottom (29.7cm).
+        section.page_width  = Cm(21.0)
+        section.page_height = Cm(29.7)
+        # Mirror PDF page geometry: 12mm/12mm L/R, 18mm bottom. Page-1 top is
+        # tiny so the full-bleed banner (added as the first body element) hugs
+        # the top edge with no gap; pages 2+ get a larger top margin (set on the
+        # second section further below) to make room for the running text header.
+        section.top_margin    = Cm(0.1)   # page 1: raised to the banner height below
+        section.bottom_margin = Cm(REPORT_MARGIN_CM)
+        section.left_margin   = Cm(REPORT_MARGIN_CM)
+        section.right_margin  = Cm(REPORT_MARGIN_CM)
+
+    # ── Page-number field helpers (mirror the PDF "Page X of Y") ──────────────
+    def _docx_fullbleed(paragraph, img_path, y_cm, w_cm, h_cm):
+        """Add a page-anchored, full-bleed image to `paragraph`, positioned at
+        absolute page coordinates (x=0, y=y_cm) so it truly touches the page
+        edges with no margin/indent gap. Works in both Word and LibreOffice.
+        Returns True on success."""
+        try:
+            from docx.shared import Emu
+            EMU = 360000  # EMUs per cm
+            run = paragraph.add_run()
+            run.add_picture(img_path, width=Cm(w_cm), height=Cm(h_cm))
+            drawing = run._r.find(qn("w:drawing"))
+            inline = drawing.find(qn("wp:inline"))
+            cx = str(int(round(w_cm * EMU))); cy = str(int(round(h_cm * EMU)))
+            x_emu = "0"; y_emu = str(int(round(y_cm * EMU)))
+            # grab the graphic + docPr + extent from the inline shape
+            graphic = inline.find(qn("a:graphic"))
+            docPr   = inline.find(qn("wp:docPr"))
+            anchor = OxmlElement("wp:anchor")
+            for k, v in [("distT","0"),("distB","0"),("distL","0"),("distR","0"),
+                         ("simplePos","0"),("relativeHeight","0"),("behindDoc","1"),
+                         ("locked","0"),("layoutInCell","1"),("allowOverlap","1")]:
+                anchor.set(k, v)
+            sp = OxmlElement("wp:simplePos"); sp.set("x","0"); sp.set("y","0"); anchor.append(sp)
+            pH = OxmlElement("wp:positionH"); pH.set("relativeFrom","page")
+            oH = OxmlElement("wp:posOffset"); oH.text = x_emu; pH.append(oH); anchor.append(pH)
+            pV = OxmlElement("wp:positionV"); pV.set("relativeFrom","page")
+            oV = OxmlElement("wp:posOffset"); oV.text = y_emu; pV.append(oV); anchor.append(pV)
+            ext = OxmlElement("wp:extent"); ext.set("cx",cx); ext.set("cy",cy); anchor.append(ext)
+            eff = OxmlElement("wp:effectExtent")
+            for s in ("l","t","r","b"): eff.set(s,"0")
+            anchor.append(eff)
+            anchor.append(OxmlElement("wp:wrapNone"))
+            if docPr is not None: anchor.append(docPr)
+            if graphic is not None: anchor.append(graphic)
+            inline.getparent().replace(inline, anchor)
+            return True
+        except Exception:
+            return False
+
+    def _set_font(run, size=10, bold=False, italic=False, color=None, name=None,
+                  force_size=None):
+        # Global size: every run in the report is REPORT_FONT_PT (the per-call
+        # `size` argument is kept for signature compatibility only). force_size
+        # is the one deliberate exception — the Sum Insured table sets its own
+        # type size (Phase 14) so a long schedule does not run to five pages.
+        run.font.name = name or FONT_NAME
+        run.font.size = Pt(force_size or REPORT_FONT_PT)
+        run.font.bold = bold; run.font.italic = italic
+        if color: run.font.color.rgb = color
+        # Ensure the East-Asian/complex-script font also maps to Times so Word
+        # does not silently substitute a different face on some runs.
+        try:
+            rpr = run._element.get_or_add_rPr()
+            rfonts = rpr.find(qn("w:rFonts"))
+            if rfonts is None:
+                rfonts = OxmlElement("w:rFonts"); rpr.append(rfonts)
+            for attr in ("w:ascii", "w:hAnsi", "w:cs"):
+                rfonts.set(qn(attr), name or FONT_NAME)
+        except Exception:
+            pass
+
+    def _fld(instr):
+        """Return the run elements for a Word field (e.g. PAGE, NUMPAGES)."""
+        r_b = OxmlElement("w:r"); fc_b = OxmlElement("w:fldChar")
+        fc_b.set(qn("w:fldCharType"), "begin"); r_b.append(fc_b)
+        r_i = OxmlElement("w:r"); it = OxmlElement("w:instrText")
+        it.set(qn("xml:space"), "preserve"); it.text = instr; r_i.append(it)
+        r_e = OxmlElement("w:r"); fc_e = OxmlElement("w:fldChar")
+        fc_e.set(qn("w:fldCharType"), "end"); r_e.append(fc_e)
+        return [r_b, r_i, r_e]
+
+    def _page_of_pages(paragraph, size=8, bold=False, color=None):
+        """Write 'Page {PAGE} of {NUMPAGES}' into paragraph."""
+        def _run(text):
+            r = paragraph.add_run(text); _set_font(r, size=size, bold=bold, color=color); return r
+        _run("Page ")
+        for el in _fld("PAGE"): paragraph._p.append(el)
+        _run(" of ")
+        for el in _fld("NUMPAGES"): paragraph._p.append(el)
+
+    def _bare_page(paragraph, size=9, bold=True, color=None):
+        """Write just the current page number (mirrors the reference header)."""
+        for el in _fld("PAGE"): paragraph._p.append(el)
+        # apply font to the field run(s)
+        for r in paragraph.runs:
+            _set_font(r, size=size, bold=bold, color=color)
+
+    # ── First-page (Section 0) footer: full-bleed footer banner + page no. ────
+    try:
+        _sec0 = doc.sections[0]
+        # Section 0 is a single page (a section break follows page-1 content), so
+        # its regular footer shows only on page 1. No different-first-page needed.
+        # Page-1-only header/footer: if page-1 content overflows onto a second
+        # page of this section, the banner must NOT be repeated there.
+        _sec0.different_first_page_header_footer = True
+        _sec0.footer_distance = Cm(0.0)
+        _sec0.header_distance = Cm(0.0)
+        _fpath0 = os.path.join(PROJECT_ROOT, "Footer.png")
+        if not os.path.exists(_fpath0):
+            _fpath0 = os.path.join(PROJECT_ROOT, "Footer.jpeg")
+        _fpath0 = _trim_white_border(_fpath0) if os.path.exists(_fpath0) else None
+        _foot = _sec0.first_page_footer
+        _foot.is_linked_to_previous = False
+        # the ordinary footer of section 0 stays empty, so an overflow page
+        # carries no banner at all
+        _sec0.footer.is_linked_to_previous = False
+        # Page number line first (sits above the banner image)
+        _pnp = _foot.paragraphs[0]
+        _pnp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        _pnp.paragraph_format.space_before = Pt(0); _pnp.paragraph_format.space_after = Pt(0)
+        _page_of_pages(_pnp, size=8, bold=False)
+        if _fpath0:
+            from PIL import Image as _PILImage
+            with _PILImage.open(_fpath0) as _fim:
+                _fiw, _fih = _fim.size
+            _f_aspect = _fih / _fiw
+            _fw_cm = 21.0                  # full page width, no side padding
+            _fh_cm = FOOTER_BANNER_H_CM or (_fw_cm * _f_aspect)
+            # page-1 body stops above the banner (else text prints over it) and
+            # the "Page X of Y" line sits just above the banner, not on it
+            _sec0.footer_distance = Cm(_fh_cm + 0.1)
+            _sec0.bottom_margin   = Cm(_fh_cm + 1.15)
+            _fimg_para = _foot.add_paragraph()
+            _fimg_para.paragraph_format.space_before = Pt(0)
+            _fimg_para.paragraph_format.space_after = Pt(0)
+            # page-anchored so it sits flush at the very bottom edge, full width
+            if not _docx_fullbleed(_fimg_para, _fpath0, 29.7 - _fh_cm, 21.0, _fh_cm):
+                _fimg_para.paragraph_format.left_indent = Cm(-1.2)
+                _fimg_para.add_run().add_picture(_fpath0, width=Cm(_fw_cm), height=Cm(_fh_cm))
+    except Exception:
+        pass
+
+    # Company name reused by the page-2+ running header.
+    _docx_company = "AKG Insurance Surveyor & Loss Assessors Pvt. Ltd."
+
+    def _setup_later_section(_sec):
+        """Configure the page-2+ section: larger top margin, running header
+        (logo top-left / ref below | company name top-right / date below | page
+        number centered) and a 'Page X of Y' footer — mirror of the PDF."""
+        _sec.different_first_page_header_footer = False
+        _sec.page_width  = Cm(21.0); _sec.page_height = Cm(29.7)
+        _sec.top_margin    = Cm(2.6)   # room for the 2-row running header
+        _sec.bottom_margin = Cm(REPORT_MARGIN_CM)
+        _sec.left_margin   = Cm(REPORT_MARGIN_CM); _sec.right_margin = Cm(REPORT_MARGIN_CM)
+        _sec.header_distance = Cm(0.4); _sec.footer_distance = Cm(0.4)
+        _ref_h  = _hdr_override.get("ref_no") or _gc(raw.get("akg_ref", "AKG/26-27/"))
+        _date_h = _hdr_override.get("date")   or _gc(report.get("generated_at", ""))
+        _logo_h = os.path.join(PROJECT_ROOT, "Logo AKG.jpeg")
+        # ── Header: a borderless 3-col x 2-row table ─────────────────────────
+        _hdr = _sec.header
+        _hdr.is_linked_to_previous = False
+        _hdr.paragraphs[0].text = ""
+        _htab = _hdr.add_table(rows=2, cols=3, width=Cm(18.6))
+        _htab.alignment = WD_TABLE_ALIGNMENT.CENTER
+        # Widths sized for the body font: "OUR REF No. ..." ~6.2cm on the left,
+        # the company name ~8.8cm on the right (row 0 merges the two right cells
+        # so the name never wraps).
+        _hw = (7.0, 3.1, 8.5)
+        for _i, _w in enumerate(_hw):
+            _htab.columns[_i].width = Cm(_w)
+            for _r in _htab.rows:
+                _r.cells[_i].width = Cm(_w)
+        _htab.cell(0, 1).merge(_htab.cell(0, 2))
+        _NAVY_H = RGBColor(0x1B, 0x3A, 0x5C)
+        # Row 0: logo (left) | (blank) | company name (right, bold)
+        _c_logo = _htab.cell(0, 0).paragraphs[0]
+        _c_logo.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        if os.path.exists(_logo_h):
+            try: _c_logo.add_run().add_picture(_logo_h, height=Cm(1.0))
+            except Exception: pass
+        _c_name = _htab.cell(0, 2).paragraphs[0]   # merged cell (1..2)
+        _c_name.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        _rn = _c_name.add_run(_docx_company); _set_font(_rn, size=9, bold=True, color=_NAVY_H)
+        # Row 1: OUR REF No. (left) | page number (center) | date (right)
+        _c_ref = _htab.cell(1, 0).paragraphs[0]
+        _c_ref.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        _rr = _c_ref.add_run(f"OUR REF No. {_ref_h}"); _set_font(_rr, size=9, bold=True)
+        _c_pg = _htab.cell(1, 1).paragraphs[0]
+        _c_pg.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        _bare_page(_c_pg, size=9, bold=True)
+        _c_dt = _htab.cell(1, 2).paragraphs[0]
+        _c_dt.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        _rd = _c_dt.add_run(_date_h); _set_font(_rd, size=9, bold=True)
+        # thin rule under BOTH rows — ref/page/date stay above the header line
+        for _ci in range(3):
+            _tcPr = _htab.cell(1, _ci)._tc.get_or_add_tcPr()
+            _bds = OxmlElement("w:tcBorders")
+            _bot = OxmlElement("w:bottom")
+            _bot.set(qn("w:val"), "single"); _bot.set(qn("w:sz"), "6")
+            _bot.set(qn("w:color"), "B0BAC4"); _bds.append(_bot)
+            _tcPr.append(_bds)
+        # ── Footer: Page X of Y centered ─────────────────────────────────────
+        _ftr = _sec.footer
+        _ftr.is_linked_to_previous = False
+        _fp = _ftr.paragraphs[0]
+        _fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        _page_of_pages(_fp, size=8, bold=False)
+
+    def _para(text="", size=9, bold=False, align=WD_ALIGN_PARAGRAPH.LEFT, color=None, space_after=1):
+        p = doc.add_paragraph()
+        p.alignment = align
+        p.paragraph_format.space_after = Pt(space_after)
+        p.paragraph_format.space_before = Pt(0)
+        if text:
+            r = p.add_run(text)
+            _set_font(r, size=size, bold=bold, color=color)
+        return p
+
+    def _cell_bg(cell, hex_color):
+        tc = cell._tc
+        tcPr = tc.get_or_add_tcPr()
+        shd = OxmlElement("w:shd")
+        shd.set(qn("w:val"), "clear")
+        shd.set(qn("w:color"), "auto")
+        shd.set(qn("w:fill"), hex_color)
+        tcPr.append(shd)
+
+    def _cell_borders(cell):
+        tc = cell._tc
+        tcPr = tc.get_or_add_tcPr()
+        tcBorders = OxmlElement("w:tcBorders")
+        for side in ["top","left","bottom","right"]:
+            b = OxmlElement(f"w:{side}")
+            b.set(qn("w:val"),"single"); b.set(qn("w:sz"),"4")
+            b.set(qn("w:space"),"0"); b.set(qn("w:color"),BORDER_HEX)
+            tcBorders.append(b)
+        tcPr.append(tcBorders)
+
+    def _cell_text(cell, text, size=9, bold=False, color=None,
+                   align=WD_ALIGN_PARAGRAPH.LEFT, force_size=None):
+        cell.paragraphs[0].clear()
+        for i, line in enumerate((text or "").split("\n")):
+            if i == 0: p = cell.paragraphs[0]
+            else: p = cell.add_paragraph()
+            p.alignment = align
+            p.paragraph_format.space_after = Pt(0)
+            p.paragraph_format.space_before = Pt(0)
+            if force_size:
+                p.paragraph_format.line_spacing = 1.0
+            r = p.add_run(line.strip())
+            _set_font(r, size=size, bold=bold, color=color, force_size=force_size)
+
+    def _section_header_row(table, title):
+        row = table.rows[0]
+        # Merge all cells in first row
+        if len(row.cells) > 1:
+            row.cells[0].merge(row.cells[-1])
+        cell = row.cells[0]
+        _cell_bg(cell, NSTR)
+        _cell_borders(cell)
+        _cell_text(cell, title, size=10, bold=True, color=WHITE, align=WD_ALIGN_PARAGRAPH.CENTER)
+        cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+
+    def _write_rich(par, text, size=10, rich=False):
+        """Write a value into a docx paragraph. Mirror of the PDF _decorate:
+        NOTHING here is bolded (42) — inline <b> markup is stripped and no
+        annexure / figure / date is emphasised. `rich` is kept in the
+        signature because many call sites pass it."""
+        s = _debold(_formal_openers(
+            _norm_dates(_annex_apply(_ANNEX_TAG_RE.sub("", str(text or ""))))))
+        r = par.add_run(s)
+        _set_font(r, size=size, bold=False)
+
+    def _bullet_hang(p, text, indent_cm=0.5):
+        """v23: hanging bullet — '•' + tab with a tab stop equal to the left
+        indent, so the first content char and every wrap line start at the
+        same x (wraps no longer drift right of the first line)."""
+        pf = p.paragraph_format
+        pf.left_indent = Cm(indent_cm)
+        pf.first_line_indent = Cm(-indent_cm)
+        pf.tab_stops.add_tab_stop(Cm(indent_cm))
+        return re.sub(r"^[➤•◦]\s*", "•\t", text, count=1)
+
+    def _data_row(table, label, value, bg_label=False, key="", rich=False):
+        """Add a 2-col data row.
+
+        v22 DOCX format alignment with PDF:
+        - bg_label=False by default (no blue background on label cells, matches PDF)
+        - long value text (>80 chars) is justified for clean both-edge alignment
+        - value cells split on \n and on inline ➤ markers (multi-bullet support)
+        """
+        row = table.add_row()
+        lc = row.cells[0]; vc = row.cells[1]
+        if bg_label: _cell_bg(lc, LBLU)
+        _cell_borders(lc); _cell_borders(vc)
+        _cell_text(lc, f"{_gl(label)}", size=10, bold=True)
+        lc.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+
+        # Normalize value: split inline ➤ markers onto separate lines if multiple
+        _val = value or ""
+        if key in _CAPS_KEYS:
+            _val = _smart_caps(_val, key in _WORDCAPS_KEYS)
+        if (_val.count("➤") + _val.count("•")) >= 2:
+            _val = re.sub(r"(?<!^)(?<!\n)\s*[➤•]\s*", r"\n• ", _val)
+        lines = _val.split("\n")
+        if key in ("insured", "insurer") and len(lines) > 1:
+            # Address lines break at commas; deliberate breaks stay left-aligned
+            lines = lines[:1] + [wl for ln in lines[1:]
+                                 for wl in _wrap_address_lines(ln)]
+        # Decide alignment per line: justified if long text, default otherwise
+        # Use justification when total value length > 80 chars (matches PDF behavior)
+        _use_justify = len(_val) > 80 and key not in ("insured", "insurer")
+
+        vc.paragraphs[0].clear()
+        for i, ln in enumerate(lines):
+            if i == 0: p = vc.paragraphs[0]
+            else: p = vc.add_paragraph()
+            p.paragraph_format.space_after = Pt(0); p.paragraph_format.space_before = Pt(0)
+            # v22: justify for long content, with bullet hanging indent for ➤ lines
+            stripped_line = ln.strip()
+            if _use_justify:
+                p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            if stripped_line.startswith(("➤", "•", "◦")):
+                # ◦ = child bullet — one indent level deeper than parent •
+                stripped_line = _bullet_hang(
+                    p, stripped_line,
+                    1.0 if stripped_line.startswith("◦") else 0.5)
+            _write_rich(p, stripped_line, size=10,
+                        rich=(rich or key in _RICH_KEYS))
+        vc.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+
+    def _add_main_table(title, rows_data):
+        """Add a 2-col section table with header row + source-documents line
+        (mirrors the PDF's 'Data as per (Annexure: ...)' line)."""
+        table = doc.add_table(rows=1, cols=2)
+        table.alignment = WD_TABLE_ALIGNMENT.CENTER
+        # col widths: label=6cm, value=rest
+        table.columns[0].width = Cm(6.2)
+        table.columns[1].width = Cm(12.4)
+        _section_header_row(table, title)
+        for r in rows_data:
+            label = r["label"]; val = r["value"]; key = r["key"]; nt = r.get("nested_table")
+            # v19: honor user rename override for DOCX too
+            _ovr = str(raw.get(f"_label_{key}", "")).strip() if key else ""
+            if _ovr:
+                label = _ovr
+            if nt and key == "sum_insured_table":
+                # Phase 14 (DOCX parity with the PDF): the SI table gets the
+                # FULL content width. Label on its own merged row, table on the
+                # merged row under it — inside the 12.4cm value column every
+                # description wrapped to two or three lines.
+                _lrow = table.add_row()
+                _lc_m = _lrow.cells[0].merge(_lrow.cells[1])
+                _cell_borders(_lc_m)
+                _cell_text(_lc_m, f"{_gl(label)}", size=10, bold=True,
+                           align=WD_ALIGN_PARAGRAPH.CENTER)
+                _lc_m.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+                row = table.add_row()
+                vc = row.cells[0].merge(row.cells[1])
+                _cell_borders(vc)
+                vc.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+
+                # Same 3-column Sum Insured table as the PDF, from the same
+                # shared normalizer: Sl. No. / Description / Sum Insured or
+                # Limit of Indemnity. Hierarchy shows as left indent; a row the
+                # policy printed without a figure renders "Nil" rather than
+                # being dropped.
+                si_rows = _si_budget(
+                    _normalize_si_rows(raw),
+                    (report.get("report_type", "") or "").upper() == "FSR")
+                nt2 = vc.add_table(rows=1, cols=3)
+                nt2.alignment = WD_TABLE_ALIGNMENT.LEFT
+                # 35.4: full content width (18.6cm) in the PDF's proportions
+                # (11% / 55% / 34%). Word IGNORES column widths while autofit
+                # is on and re-sized Sl. No. from its content — that is what
+                # opened the wide gap before Description. Autofit off plus a
+                # width on EVERY cell is the only combination Word honours.
+                nt2.autofit = False
+                _SI_W_CM = (2.0, 10.3, 6.3)
+                for _ci, _w in enumerate(_SI_W_CM):
+                    nt2.columns[_ci].width = Cm(_w)
+                hrow = nt2.rows[0]
+                # 35.6: the column header prints on page 1 only. Word repeats a
+                # row marked w:tblHeader on every continuation page, so that
+                # marker is deliberately NOT set here.
+                for _ci, _htxt in enumerate(_SI_HEADER):
+                    hrow.cells[_ci].width = Cm(_SI_W_CM[_ci])
+                    _cell_bg(hrow.cells[_ci], NSTR)
+                    _cell_borders(hrow.cells[_ci])
+                    _cell_text(hrow.cells[_ci], _htxt, size=9, bold=True, color=WHITE,
+                               force_size=SI_FONT_PT)
+                if not si_rows:
+                    si_rows = [{"sl_no": "", "description": "Sum Insured",
+                                "amount": "Awaited", "level": 1,
+                                "value_kind": "main_si", "key": "sum_insured_table"}]
+                for _r in si_rows:
+                    _is_sec = (_r["level"] == 0) or _r["value_kind"] == "section"
+                    dr = nt2.add_row()
+                    for _ci in range(3):
+                        dr.cells[_ci].width = Cm(_SI_W_CM[_ci])
+                        _cell_bg(dr.cells[_ci], "FFFFFF")
+                        _cell_borders(dr.cells[_ci])
+                    _cell_text(dr.cells[0], _r["sl_no"], size=9, bold=False,
+                               force_size=SI_FONT_PT)
+                    _cell_text(dr.cells[1], _r["description"], size=9, bold=_is_sec,
+                               force_size=SI_FONT_PT)
+                    _cell_text(dr.cells[2], _si_amount_text(_r["amount"]),
+                               size=9, bold=False, force_size=SI_FONT_PT)
+                    _ind = max(0, _r["level"] - 1) * 0.25
+                    if _ind:
+                        for _p in dr.cells[1].paragraphs:
+                            _p.paragraph_format.left_indent = Cm(_ind)
+
+            elif nt and key == "co_insurance_rows":
+                # The PDF has drawn this table since v19; the DOCX never did,
+                # so a co-insured policy printed an empty "Co-Insurance
+                # Details" row in Word. Same 3 columns as the PDF.
+                row = table.add_row()
+                lc = row.cells[0]; vc = row.cells[1]
+                _cell_borders(lc); _cell_borders(vc)
+                _cell_text(lc, f"{_gl(label)}", size=10, bold=True)
+                lc.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+                _coi_data = [r for r in (nt or []) if r]
+                if len(_coi_data) > 1:
+                    ct = vc.add_table(rows=0, cols=3)
+                    ct.alignment = WD_TABLE_ALIGNMENT.LEFT
+                    ct.columns[0].width = Cm(1.4)
+                    ct.columns[1].width = Cm(8.4)
+                    ct.columns[2].width = Cm(2.3)
+                    for _ri, _r in enumerate(_coi_data):
+                        cr = ct.add_row()
+                        for _ci in range(3):
+                            cell = cr.cells[_ci]
+                            _cell_bg(cell, NSTR if _ri == 0 else "FFFFFF")
+                            _cell_borders(cell)
+                            _cell_text(cell, str(_r[_ci]) if _ci < len(_r) else "",
+                                       size=9, bold=(_ri == 0),
+                                       color=WHITE if _ri == 0 else None)
+            elif nt and key == "affected_item_spec":
+                row = table.add_row()
+                lc = row.cells[0]; vc = row.cells[1]
+                # v22: no blue label bg
+                _cell_borders(lc); _cell_borders(vc)
+                _cell_text(lc, f"{_gl(label)}", size=10, bold=True)
+                lc.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+
+                # Flexible: prefer Make/Model if set, else Quantity/Length/Rating/Description
+                # CRITICAL: filter out any spec keys the user deleted
+                deleted_for_section = _deleted_docx.get(title, set())
+                _std = [(l,k) for l,k in [("Make","item_make"),("Model","item_model"),
+                        ("Serial No","item_serial"),("YOM","item_yom")]
+                        if k not in deleted_for_section]
+                _flex = [(l,k) for l,k in [("Quantity","item_quantity"),("Length / Size","item_length"),
+                        ("Rating","item_rating"),("Description","item_description")]
+                        if k not in deleted_for_section]
+                def _has_val(ks):
+                    return any(
+                        (raw.get(k,"") or "").strip() and
+                        (raw.get(k,"") or "").strip().upper() not in {"N/A","NA","NONE"}
+                        for _, k in ks)
+                active_keys = _std if _has_val(_std) or not _has_val(_flex) else _flex
+
+                # Collect custom spec_table_* fields (skip deleted ones)
+                custom_spec_fields = []
+                for skey, sval in raw.items():
+                    if skey.startswith("spec_table_") and sval and skey not in deleted_for_section:
+                        slbl = raw.get(f"_label_{skey}", skey.replace("spec_table_", "").replace("_", " ").title())
+                        custom_spec_fields.append((slbl, skey, sval))
+
+                # Build table with standard fields + custom spec_table_ fields
+                all_rows = active_keys + custom_spec_fields
+                nt2 = vc.add_table(rows=len(all_rows), cols=2)
+                nt2.alignment = WD_TABLE_ALIGNMENT.LEFT
+                nt2.columns[0].width = Cm(3); nt2.columns[1].width = Cm(9)
+                for i, row_data in enumerate(all_rows):
+                    dr = nt2.rows[i]
+                    # v22: no blue label bg
+                    _cell_borders(dr.cells[0]); _cell_borders(dr.cells[1])
+                    if len(row_data) == 2:
+                        # Standard field: (label, key)
+                        rlbl, rkey = row_data
+                        # v19: honor user rename override
+                        _ovr_sp = str(raw.get(f"_label_{rkey}", "")).strip()
+                        if _ovr_sp:
+                            rlbl = _ovr_sp
+                        _cell_text(dr.cells[0],_gl(rlbl),size=9,bold=True)
+                        _v = _gc(raw.get(rkey,""))
+                        _cell_text(dr.cells[1], _v if _v.strip() else "", size=9)
+                    else:
+                        # Custom field: (label, key, value)
+                        rlbl, rkey, rval = row_data
+                        _cell_text(dr.cells[0],_gl(rlbl),size=9,bold=True)
+                        _cell_text(dr.cells[1], _gc(rval), size=9)
+            else:
+                _data_row(table, label, val, key=key)
+        # v24: kill Word autofit — it resized the label column per section from
+        # content, so the label/value divider drifted between sections. Fixed
+        # layout + explicit per-cell widths pin the divider at 6.2cm everywhere
+        # (matches the PDF's COL1 = 62mm).
+        table.autofit = False
+        for _wr in list(table.rows)[1:]:
+            if len(_wr.cells) == 2:
+                _wr.cells[0].width = Cm(6.2)
+                _wr.cells[1].width = Cm(12.4)
+        # Source-documents line under the section — mirrors the PDF's
+        # "Data as per (Annexure: ...)" line, italic, small.
+        _src_line = _annexure_src_line(rows_data, report.get("field_provenance", {}))
+        if _src_line:
+            _sp = doc.add_paragraph()
+            _sp.paragraph_format.space_before = Pt(1)
+            _sp.paragraph_format.space_after = Pt(2)
+            _sr = _sp.add_run(_src_line)
+            _set_font(_sr, size=8)
+            _sr.italic = True
+        doc.add_paragraph().paragraph_format.space_after = Pt(2)
+
+    def _preamble_section_docx(sec_title, paras_override=None):
+        """Render a prose box section (PREAMBLE / ABOUT THE INSURED) in DOCX.
+        Mirrors the PDF: navy header + bordered single-column box."""
+        if paras_override is not None:
+            pv = "\n".join(str(x) for x in paras_override if str(x).strip())
+        else:
+            pv = _gc(raw.get("preamble", ""))
+        # Mirror the PDF's _parse_obs_to_lines: split inline bullet markers onto
+        # their own lines and, when the block is bulleted, prefix unmarked lines.
+        if (pv.count("\u2022") + pv.count("\u27a4")) >= 2:
+            pv = re.sub(r"(?<!^)(?<!\n)\s*[\u27a4\u2022]\s*", "\n\u2022 ", pv)
+        _pv_lines = [l.strip() for l in pv.split("\n") if l.strip()]
+        if any(l.startswith(("\u2022", "\u27a4")) for l in _pv_lines):
+            pv = "\n".join(
+                l if l.startswith(("\u2022", "\u27a4", "-", "*"))
+                else "\u2022 " + l
+                for l in _pv_lines)
+        pcustom = _custom_fields_docx.get(sec_title, [])
+        if not pv and not pcustom:
+            return
+        table = doc.add_table(rows=1, cols=1)
+        table.alignment = WD_TABLE_ALIGNMENT.CENTER
+        table.columns[0].width = Cm(18.6)
+        _section_header_row(table, sec_title)
+        if pv:
+            for para_text in pv.split("\n"):
+                if para_text.strip():
+                    p2 = doc.add_paragraph()
+                    p2.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                    p2.paragraph_format.space_after = Pt(3)
+                    _pline = para_text.strip()
+                    if _pline.startswith(("\u27a4", "\u2022")):
+                        _pline = _bullet_hang(p2, _pline, 0.4)
+                    _write_rich(p2, _pline, size=10, rich=True)
+        doc.add_paragraph().paragraph_format.space_after = Pt(2)
+
+    def _obs_section(sec_title=None):
+        # Header row table. Section number differs by report type (8 ILA / 9 FSR).
+        if sec_title is None:
+            sec_title = _OBS_SN
+        table = doc.add_table(rows=1, cols=1)
+        table.alignment = WD_TABLE_ALIGNMENT.CENTER
+        table.columns[0].width = Cm(18.6)
+        _section_header_row(table, sec_title)
+        doc.add_paragraph().paragraph_format.space_after = Pt(2)
+        # Same builder as the PDF (_obs_blocks): an FSR gets the four separate
+        # sub-sections, an ILA one unlabelled bullet list.
+        _is_fsr_obs_d = (report.get("report_type", "ILA") or "").upper() == "FSR"
+        _lbl2key = {lbl: key for key, lbl in _OCC_LABELS}
+        _obs_specs = [(lbl, _lbl2key.get(lbl, "_merged"), v)
+                      for lbl, v in _obs_blocks(report, raw, _is_fsr_obs_d)]
+        for sub_label, sub_key, val in _obs_specs:
+            if not (val and str(val).strip()):
+                continue
+            # Cause of Loss + Nature are flowing prose; flatten any stray bullets.
+            if sub_key in ("cause_of_loss", "nature_extent_of_damage"):
+                val = re.sub(r"^\s*[➤•*\-]\s*", "", str(val), flags=re.M)
+                val = re.sub(r"\n+", " ", val)
+                val = re.sub(r"\s{2,}", " ", val).strip()
+            if str(sub_label).strip():
+                p = doc.add_paragraph()
+                p.paragraph_format.space_after = Pt(2)
+                r = p.add_run(sub_label)
+                _set_font(r, size=10, bold=True, color=NAVY)
+                r.underline = True
+            # Split inline bullet markers onto their own lines (mirrors PDF
+            # _parse_obs_to_lines) — fixes bullets running on in one paragraph.
+            val = str(val)
+            if (val.count("\u27a4") + val.count("\u2022")) >= 2:
+                val = re.sub(r"(?<!^)(?<!\n)\s*[\u27a4\u2022]\s*", "\n\u2022 ", val)
+            for para_text in val.split("\n"):
+                if para_text.strip():
+                    p2 = doc.add_paragraph()
+                    p2.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                    p2.paragraph_format.space_after = Pt(3)
+                    _pline = para_text.strip()
+                    if _pline.startswith(("➤", "•")):
+                        _pline = _bullet_hang(p2, _pline, 0.4)
+                    _write_rich(p2, _pline, size=10, rich=True)
+        doc.add_paragraph().paragraph_format.space_after = Pt(2)
+
+    # ── BUILD DOCUMENT ────────────────────────────────────────────────────────
+    # Page-1 header banner (mirror of the PDF full-bleed banner). Added as the
+    # first body element so it appears ONLY on page 1; white border cropped and
+    # stretched to the full page width (21cm) with the top margin at ~0 so there
+    # is no gap above it.
+    hi = _trim_white_border(_find_image(_HEADER_PATHS))
+    if hi:
+        try:
+            from PIL import Image as _PILImgH
+            with _PILImgH.open(hi) as _him:
+                _hiw, _hih = _him.size
+            _bw_cm = 21.0
+            _bh_cm = HEADER_BANNER_H_CM or (_bw_cm * (_hih / _hiw))
+            p = doc.add_paragraph()
+            p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            p.paragraph_format.space_before = Pt(0)
+            p.paragraph_format.space_after = Pt(0)
+            # page-anchored full-bleed banner at the very top (x=0, y=0), full
+            # page width, edge to edge — no top/side gap.
+            if _docx_fullbleed(p, hi, 0.0, 21.0, _bh_cm):
+                # push page-1 body content down to just below the banner
+                doc.sections[0].top_margin = Cm(_bh_cm + 0.15)
+            else:
+                p.paragraph_format.left_indent = Cm(-1.2)
+                p.add_run().add_picture(hi, width=Cm(_bw_cm), height=Cm(_bh_cm))
+        except Exception: pass
+
+    # Ref / WP / Date
+    rt = doc.add_table(rows=1, cols=3)
+    rt.alignment = WD_TABLE_ALIGNMENT.CENTER
+    for c in rt.rows[0].cells:
+        tcPr = c._tc.get_or_add_tcPr()
+        nbrds = OxmlElement("w:tcBorders")
+        for side in ["top","left","bottom","right"]:
+            b = OxmlElement(f"w:{side}")
+            b.set(qn("w:val"),"none"); nbrds.append(b)
+        tcPr.append(nbrds)
+        # Zero left/right cell margins so "Ref:" sits flush with the
+        # Insurer Claim No. / addressee paragraphs below it.
+        tcMar = OxmlElement("w:tcMar")
+        for side in ["left","right"]:
+            m = OxmlElement(f"w:{side}")
+            m.set(qn("w:w"),"0"); m.set(qn("w:type"),"dxa")
+            tcMar.append(m)
+        tcPr.append(tcMar)
+    rt.columns[0].width = Cm(6.2); rt.columns[1].width = Cm(6.2); rt.columns[2].width = Cm(6.2)
+    _hdr_override = report.get("header_overrides") or {}
+    raw["_header_overrides"] = _hdr_override
+    akg_ref = _hdr_override.get("ref_no") or _gc(raw.get("akg_ref","AKG/26-27/"))
+    date    = _hdr_override.get("date")   or _gc(report.get("generated_at",""))
+    _cell_text(rt.rows[0].cells[0], f"Ref: {akg_ref}", size=10, bold=True)
+    _cell_text(rt.rows[0].cells[1], "Without Prejudice", size=10, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
+    _cell_text(rt.rows[0].cells[2], f"Date: {date}", size=10, bold=True, align=WD_ALIGN_PARAGRAPH.RIGHT)
+    # v2: resolve header numbers up-front; Insurer Claim No. sits under Ref.
+    pol_no = _gc(raw.get("policy_no",""))
+    ins_cn = _gc(raw.get("insurer_claim_no",""))
+    ins_claim = _gc(raw.get("insured_claim_no","Awaited"))
+    if _hdr_override.get("policy_no"): pol_no = _hdr_override["policy_no"]
+    if _hdr_override.get("insurer_claim_no"): ins_cn = _hdr_override["insurer_claim_no"]
+    if _hdr_override.get("insured_claim_no"): ins_claim = _hdr_override["insured_claim_no"]
+    if pol_no: raw["policy_no"] = pol_no
+    if ins_cn: raw["insurer_claim_no"] = ins_cn
+    if ins_claim: raw["insured_claim_no"] = ins_claim
+    _picn = doc.add_paragraph()
+    _picn.paragraph_format.space_after = Pt(2)
+    _ricn = _picn.add_run("Insurer Claim No.: ")
+    _set_font(_ricn, size=10, bold=True)
+    _ricn2 = _picn.add_run(ins_cn if ins_cn else "Awaited")
+    _set_font(_ricn2, size=10)
+
+    # Insurer address
+    ins_v = _addr_only(_strip_ms(_smart_caps(_gc(raw.get("insurer", "")))))
+    if ins_v:
+        _addr_lines = [ln.strip() for ln in ins_v.split("\n") if ln.strip()]
+        _addr_lines = _addr_lines[:1] + [wl for ln in _addr_lines[1:]
+                                         for wl in _wrap_address_lines(ln)]
+        for _i, ln in enumerate(_addr_lines):
+            # First line = company name, bold (mirrors the PDF addressee block)
+            _para(ln, size=10, bold=(_i == 0), space_after=0)
+    doc.add_paragraph().paragraph_format.space_after = Pt(2)
+
+    # Title
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_after = Pt(3)
+    _rtype = report.get("report_type", "ILA")
+    r = p.add_run("FINAL SURVEY REPORT" if _rtype == "FSR" else "IMMEDIATE LOSS ADVICE")
+    _set_font(r, size=13, bold=True); r.underline = True
+
+    # Regarding (same builder as PDF) with hanging indent
+    # A manual header override wins verbatim; otherwise the deterministic
+    # 3-line Regarding contract (42).
+    _reg_ovr = str(_hdr_override.get("regarding", "") or "").strip()
+    reg_text = _reg_ovr if _reg_ovr else _compose_regarding_v2(raw, "")
+    # v23: justify + hanging indent with a tab stop equal to the indent, so
+    # the first content word and every wrap line start at the same x (mirrors
+    # the PDF's 2-col Regarding table; 1.8cm ~= label width "Regarding: ").
+    p_reg = doc.add_paragraph()
+    # a long policy number cannot wrap; justifying around it opens word-wide
+    # gaps on the preceding line, so that one paragraph falls back to left
+    p_reg.alignment = (WD_ALIGN_PARAGRAPH.LEFT
+                       if _has_unbreakable_token(reg_text)
+                       else WD_ALIGN_PARAGRAPH.JUSTIFY)
+    p_reg.paragraph_format.space_after = Pt(1)
+    # Indent = width of "Regarding: " in the body font, so the label never wraps
+    # and a font change does not break the hanging indent.
+    _reg_cm = _regarding_indent_cm()
+    p_reg.paragraph_format.left_indent = Cm(_reg_cm)
+    p_reg.paragraph_format.first_line_indent = Cm(-_reg_cm)
+    p_reg.paragraph_format.tab_stops.add_tab_stop(Cm(_reg_cm))
+    r0 = p_reg.add_run("Regarding:\t")
+    _set_font(r0, size=10, bold=True)
+    # regarding may carry <b>...</b> spans (bold policy type + number)
+    for _seg in re.split(r"(<b>.*?</b>)", reg_text):
+        if not _seg:
+            continue
+        if _seg.startswith("<b>"):
+            _rr = p_reg.add_run(_seg[3:-4]); _set_font(_rr, size=10, bold=True)
+        else:
+            _rr = p_reg.add_run(_seg); _set_font(_rr, size=10)
+
+    # ── v2 PAGE 1: gap → survey-brief paragraph → one big photo → page break ──
+    doc.add_paragraph().paragraph_format.space_after = Pt(4)
+    _p1b = doc.add_paragraph()
+    _p1b.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    _p1b.paragraph_format.space_after = Pt(6)
+    _write_rich(_p1b, _compose_page1_brief(raw, report.get("report_type", "ILA")),
+                size=10, rich=True)
+    # FSR-only page-1 photograph (mirror of the PDF).
+    _p1_photos = (_valid_photos(report.get("photo_paths", []))
+                  if (report.get("report_type", "ILA") or "").upper() == "FSR"
+                  else [])
+    if _p1_photos:
+        try:
+            from PIL import Image as _PILImg2
+            with _PILImg2.open(_p1_photos[0]) as _pim:
+                _pw, _ph = _pim.size
+            _tw_cm = 18.6
+            _th_cm = _tw_cm * _ph / _pw
+            if _th_cm > 11.5:
+                _th_cm = 11.5
+                _tw_cm = _th_cm * _pw / _ph
+            _pp = doc.add_paragraph()
+            _pp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            _pp.add_run().add_picture(_p1_photos[0], width=Cm(_tw_cm), height=Cm(_th_cm))
+        except Exception:
+            pass
+    # End page 1 with a NEW-PAGE section break (not a plain page break) so that
+    # pages 2+ live in their own section with the running text header (logo/ref/
+    # name/date/page-no) and page-number footer — mirror of the PDF's First/Later
+    # page templates. The banner/footer images stay confined to section 0 (page 1).
+    try:
+        from docx.enum.section import WD_SECTION
+        _later_sec = doc.add_section(WD_SECTION.NEW_PAGE)
+        _setup_later_section(_later_sec)
+    except Exception:
+        doc.add_page_break()
+
+    # UI flexibility overrides for DOCX
+    _custom_fields_docx   = report.get("custom_fields", {}) or {}
+    _custom_sections_docx = report.get("custom_sections", []) or []
+    _hidden_docx = set(report.get("hidden_sections", []) or [])
+    _photos_docx = _valid_photos(report.get("photo_paths", []))
+    _deleted_docx = {k: set(v or []) for k, v in (report.get("deleted_fields", {}) or {}).items()}
+    _custom_norm_docx  = _norm_map(_custom_fields_docx)
+    _deleted_norm_docx = {k: set(v or []) for k, v in _norm_map(report.get("deleted_fields", {}) or {}).items()}
+    _is_fsr_docx = report.get("report_type", "ILA").upper() == "FSR"
+    # v2 CLIENT LAYOUT — ILA and FSR share sections 1-9 (mirror of the PDF).
+    _OBS_SN = _V2_OBS
+    _SECTION_ORDER_DOCX = list(_V2_SECTION_ORDER)
+    secs, _v2_tails_docx = _v2_regroup(secs, raw, report.get("report_type", ""))
+    _SEC10 = "10. PHOTOGRAPHS"
+
+    def _rows_plus_custom_docx(sn, base):
+        out = list(base)
+        _nkey = _sec_key_norm(sn)
+        deleted_for_sec = _deleted_docx.get(sn, set()) | _deleted_norm_docx.get(_nkey, set())
+        _cf_list = _custom_fields_docx.get(sn) or _custom_norm_docx.get(_nkey) or []
+        for cf in _cf_list:
+            key = cf.get("key") or f"custom_{len(out)}"
+            if key in deleted_for_sec:
+                continue
+            if not str(cf.get("value", "")).strip():
+                continue
+            _existing = next((r for r in out if r.get("key") == key), None)
+            if _existing is not None:
+                _existing["label"] = cf.get("label", _existing.get("label", ""))
+                _existing["value"] = cf.get("value", "")
+                continue
+            out.append({
+                "key": key,
+                "label": cf.get("label", ""),
+                "value": cf.get("value", ""),
+                "nested_table": None,
+            })
+        return out
+
+    # ── v2 Section 1: PREAMBLE (standard para + AI para, centered heading) ──
+    if _V2_PREAMBLE not in _hidden_docx:
+        _preamble_section_docx(
+            _V2_PREAMBLE,
+            paras_override=_compose_preamble_paras(
+                raw, report.get("report_type", "ILA")))
+    # ── v2 Section 2: ABOUT THE INSURED ──
+    _about_docx = _vary_we(_about_scrub(_gc(raw.get("about_the_insured", ""))))
+    if _about_docx and _V2_ABOUT not in _hidden_docx:
+        _preamble_section_docx(
+            _V2_ABOUT,
+            paras_override=[pp.strip() for pp in _about_docx.split("\n\n")
+                            if pp.strip()])
+
+    # Sections 3–8 (shared v2 layout)
+    for sn in _SECTION_ORDER_DOCX:
+        if sn in _hidden_docx:
+            continue
+        rows = _rows_plus_custom_docx(sn, secs.get(sn,[]))
+        if rows: _add_main_table(sn, rows)
+        # v2: AI project narrative under the PROJECT DETAILS table
+        if sn == "7. PROJECT DETAILS":
+            _pd_docx = _gc(raw.get("project_description", ""))
+            for _pp in _pd_docx.split("\n\n"):
+                _pp = _pp.strip()
+                if _pp:
+                    _ppar = doc.add_paragraph()
+                    _ppar.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                    _ppar.paragraph_format.space_after = Pt(4)
+                    _write_rich(_ppar, _pp.replace("\n", " "), size=10, rich=True)
+
+    # OBS section (Section 8 ILA, Section 9 FSR)
+    if _OBS_SN not in _hidden_docx:
+        _obs_section()
+
+    # Liability section (ILA-only — for FSR, render Sections 10-13 instead)
+    if not _is_fsr_docx:
+        for sn, _tail_rows_d in _v2_tails_docx:
+            if sn in _hidden_docx:
+                continue
+            rows = _rows_plus_custom_docx(sn, _tail_rows_d)
+            if rows: _add_main_table(sn, rows)
+    else:
+        # FSR-specific Sections 9-12 (mirror PDF structure)
+        _fsr_fields_d = report.get("raw_fields", {}) or {}
+
+        def _fsr_section_box_docx(title, content_paras):
+            """Render FSR section in DOCX: blue header + content rows in single bordered table.
+            Each para is its own row so it splits naturally across pages.
+            """
+            # Build table: 1 header row + N content rows
+            non_empty = [p for p in content_paras if p and p.strip()]
+            if not non_empty:
+                non_empty = ["[To be provided by the surveyor]"]
+            table = doc.add_table(rows=1, cols=1)
+            table.alignment = WD_TABLE_ALIGNMENT.CENTER
+            table.columns[0].width = Cm(18.6)
+            _section_header_row(table, title)
+            for para in non_empty:
+                row = table.add_row()
+                cell = row.cells[0]
+                _cell_borders(cell)
+                cell.paragraphs[0].clear()
+                # Multi-line content: each \n becomes a new paragraph in the cell
+                # Also split on inline ➤ markers if multiple bullets on one line
+                _text = para
+                if (_text.count("➤") + _text.count("•")) >= 2:
+                    _text = re.sub(r'(?<!^)(?<!\n)\s*[➤•]\s*', r'\n• ', _text)
+                lines = _text.split("\n")
+                for i, ln in enumerate(lines):
+                    if not ln.strip():
+                        continue
+                    p = cell.paragraphs[0] if i == 0 else cell.add_paragraph()
+                    p.paragraph_format.space_after = Pt(0)
+                    p.paragraph_format.space_before = Pt(0)
+                    # v22: justify long content (>80 chars) to match PDF
+                    if len(ln.strip()) > 80:
+                        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+                    # Hanging indent for bullet lines so wraps align under content
+                    _bln = ln.strip()
+                    if _bln.startswith(("➤", "•")):
+                        ln = _bullet_hang(p, _bln)
+                    # Bold + underline labels (like "Quantity:")
+                    if ":" in ln and not ln.startswith("➤") and not ln.startswith("•"):
+                        # Format: "<b><u>Label:</u></b> content"
+                        label_part, _, content_part = ln.partition(":")
+                        r1 = p.add_run(label_part + ":")
+                        _set_font(r1, size=8, bold=True)
+                        r1.underline = True
+                        if content_part.strip():
+                            _write_rich(p, " " + content_part.strip(), size=8, rich=True)
+                    else:
+                        _write_rich(p, ln.strip(), size=8, rich=True)
+                cell.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+            doc.add_paragraph().paragraph_format.space_after = Pt(2)
+
+        # Section 9: Adequacy of Sum Insured
+        fsr_9_title_d = "11. ADEQUACY OF SUM INSURED"
+        if fsr_9_title_d not in _hidden_docx:
+            adeq_text = (_fsr_fields_d.get("fsr_adequacy_of_si", "") or "").strip()
+            paras_9 = [l.strip() for l in adeq_text.split("\n") if l.strip()] if adeq_text else []
+            _fsr_section_box_docx(fsr_9_title_d, paras_9)
+
+        # Section 10: Insured's Claim & Assessment of Loss
+        fsr_10_title_d = "12. INSURED'S CLAIM & ASSESSMENT OF LOSS"
+        if fsr_10_title_d not in _hidden_docx:
+            _fsr_claim_subs_d = [
+                ("Quantity", "fsr_claim_quantity"),
+                ("Rates", "fsr_claim_rates"),
+                ("Depreciation", "fsr_claim_depreciation"),
+                ("Salvage", "fsr_claim_salvage"),
+                ("Under Insurance", "fsr_claim_under_insurance"),
+                ("Excess", "fsr_claim_excess"),
+            ]
+            paras_10 = []
+            for sub_label, sub_key in _fsr_claim_subs_d:
+                sub_val = (_fsr_fields_d.get(sub_key, "") or "").strip()
+                if sub_val:
+                    paras_10.append(f"{sub_label}:\n{sub_val}")
+                else:
+                    paras_10.append(f"{sub_label}:\n[To be provided]")
+            _fsr_section_box_docx(fsr_10_title_d, paras_10)
+
+        # Section 11: Underwriter Liability
+        fsr_11_title_d = "13. UNDERWRITER LIABILITY"
+        if fsr_11_title_d not in _hidden_docx:
+            pol_type_d = _fsr_fields_d.get("type_of_policy", "the subject policy") or "the subject policy"
+            uw_amount_d = (_fsr_fields_d.get("fsr_uw_liability_amount", "") or "").strip()
+            uw_section_d = (_fsr_fields_d.get("fsr_uw_damage_section", "") or "").strip()
+            if uw_section_d and ("pursuant" in uw_section_d.lower() or "inspection" in uw_section_d.lower() or len(uw_section_d) > 80):
+                uw_section_d = "Material Damage Section"
+            if not uw_section_d:
+                uw_section_d = "Material Damage Section"
+            if uw_amount_d and ("pursuant" in uw_amount_d.lower() or "inspection" in uw_amount_d.lower()):
+                uw_amount_d = ""
+            uw_line1 = (f"Based on the terms, conditions, and coverage of the {pol_type_d}, and subject to "
+                        f"applicable excess, depreciation, and salvage deductions, the loss is admissible under "
+                        f"{uw_section_d} of the policy.")
+            uw_line2 = (f"Accordingly, the net liability of the underwriters is assessed at Rs. {uw_amount_d or '[Amount]'}/- "
+                        f"on RIV. Based on the information/documents as on date.")
+            _fsr_section_box_docx(fsr_11_title_d, [uw_line1, uw_line2])
+
+        # Section 12: Breach of Warranty
+        fsr_12_title_d = "14. BREACH OF WARRANTY"
+        if fsr_12_title_d not in _hidden_docx:
+            bow_text_d = (_fsr_fields_d.get("fsr_breach_warranty", "") or "").strip()
+            if bow_text_d:
+                bow_lines = [l.strip() for l in bow_text_d.split("\n") if l.strip()]
+            else:
+                bow_lines = [
+                    "As per survey carried out by us, no policy condition or warranty appears to have been breached or violated.",
+                    "This report is being submitted without prejudice and is subject to the terms and conditions of the policy of insurance.",
+                ]
+            _fsr_section_box_docx(fsr_12_title_d, bow_lines)
+
+    # Custom user-added sections
+    for cs in _custom_sections_docx:
+        cs_name = cs.get("name", "")
+        if not cs_name or cs_name in _hidden_docx:
+            continue
+        cs_rows = [{
+            "key": r.get("key") or f"custom_{i}",
+            "label": r.get("label", ""),
+            "value": r.get("value", ""),
+            "nested_table": None,
+        } for i, r in enumerate(cs.get("rows", []))]
+        if cs_rows:
+            _add_main_table(cs_name, cs_rows)
+
+    # Section 10 — Photographs. Printed for FSR as well as ILA (P8).
+    _is_fsr_docx = report.get("report_type", "ILA").upper() == "FSR"
+    # No photos, no band — same rule as the PDF.
+    if _photos_docx and _SEC10 not in _hidden_docx:
+        t10 = doc.add_table(rows=1, cols=1)
+        t10.alignment = WD_TABLE_ALIGNMENT.CENTER
+        # autofit ON let Word stretch this one-cell table to the full page,
+        # so the photographs strip was wider than every other section header.
+        t10.autofit = False
+        t10.columns[0].width = Cm(18.6)
+        _section_header_row(t10, _PHOTO_TITLE)
+        # 35.12: the heading only. The empty bordered row that used to follow
+        # printed as a blue box between the heading and the photographs; the
+        # images are added as their own grid below and need no container.
+        for _r10 in t10.rows:
+            _r10.cells[0].width = Cm(18.6)
+        doc.add_paragraph().paragraph_format.space_after = Pt(6)
+
+        # Add photos (size-aware layout for DOCX)
+        if _photos_docx:
+            _render_photos_docx(doc, _photos_docx)
+
+    doc.add_paragraph().paragraph_format.space_after = Pt(10)
+
+    doc.add_paragraph().paragraph_format.space_after = Pt(6)
+
+    # Stamp + sign
+    si = _find_image(_STAMP_PATHS)
+    if si:
+        try:
+            _para("Issued Without Prejudice", size=10, bold=True)
+            p_img = doc.add_paragraph()
+            p_img.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            p_img.paragraph_format.space_after = Pt(2)
+            p_img.add_run().add_picture(si, width=Cm(3))
+            _para("Authorized Signatory", size=10, space_after=2)
+            _para("For: AKG INSURANCE SURVEYOR AND LOSS ASSESSORS PVT LTD", size=10, bold=True)
+        except Exception:
+            _para("Issued Without Prejudice", size=10, bold=True)
+            _para("Authorized Signatory", size=10)
+            _para("For: AKG INSURANCE SURVEYOR AND LOSS ASSESSORS PVT LTD", size=10, bold=True)
+    else:
+        _para("Issued Without Prejudice", size=10, bold=True)
+        _para("Authorized Signatory", size=10)
+        _para("For: AKG INSURANCE SURVEYOR AND LOSS ASSESSORS PVT LTD", size=10, bold=True)
+
+    doc.save(path)
+    _write_features_json(report, reports_dir, session_id)
+    return path
+
+
+# ── API Routes ────────────────────────────────────────────────────────────────
+@router.post("/report/generate")
+async def generate_report(req: ReportRequest): return _generate_report_impl(req)
+
+@router.post("/report/pdf")
+async def generate_pdf(req: ReportRequest):
+    gen = _generate_report_impl(req)
+    try:
+        pdf = _render_pdf(gen["report"], req.session_id)
+        return FileResponse(pdf, media_type="application/pdf", filename=os.path.basename(pdf))
+    except Exception as e: raise HTTPException(500, f"PDF failed: {e}")
+
+@router.post("/report/docx")
+async def generate_docx_api(req: ReportRequest):
+    gen = _generate_report_impl(req)
+    try:
+        dp = _render_docx(gen["report"], req.session_id)
+        return FileResponse(dp,
+            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            filename=os.path.basename(dp))
+    except Exception as e: raise HTTPException(500, f"DOCX failed: {e}")
+
+@router.post("/report/fields")
+async def get_report_fields(req: ReportFieldsRequest):
+    from backend.rag.ingestion import IngestionPipeline
+    from backend.rag.report_prefetch import precompute_report_assets
+    pipeline = IngestionPipeline(req.session_id)
+    prefetch = pipeline.get_report_prefetch() or {}
+    if req.force_refresh:
+        prefetch = precompute_report_assets(req.session_id, req.selected_documents,
+            department=req.department, report_type=req.report_type, sub_type=req.sub_type)
+    if req.use_cached and prefetch.get("status") == "ready":
+        return {"fields":prefetch.get("fields",{}),"field_provenance":prefetch.get("field_provenance",{}),"from_cache":True}
+    merged = extract_report_fields_with_provenance(req.session_id, req.selected_documents)
+    return {"fields":merged.get("fields",{}) if isinstance(merged,dict) else {},"from_cache":False}
+
+@router.get("/report/prefetch/{session_id}")
+def get_prefetch_status(session_id: str):
+    from backend.rag.ingestion import IngestionPipeline
+    return {"prefetch": IngestionPipeline(session_id).get_report_prefetch() or {"status":"not_started"}}
+
+@router.post("/report/prefetch/{session_id}/refresh")
+def refresh_prefetch(session_id: str, background_tasks: BackgroundTasks,
+                     department: str="Engineering", report_type: str="ILA", sub_type: str="Solar",
+                     force: bool = False):
+    """Start the prefetch for this case.
+
+    U-12: this had no guard at all, so every press — and every UI rerun that
+    reached it — queued another full billed extraction+narrative run even when
+    the result was already sitting there ready. The in-flight lock only stops
+    CONCURRENT runs; a completed one was re-run from scratch. A ready prefetch
+    is now returned as-is unless the caller explicitly asks to re-extract
+    (`force=true`, which is what the Re-Extract buttons send).
+    """
+    from backend.rag.report_prefetch import precompute_report_assets
+    from backend.rag.ingestion import IngestionPipeline
+    if not force:
+        cur = IngestionPipeline(session_id).get_report_prefetch() or {}
+        if cur.get("status") == "ready":
+            return {"status": "ready", "started": False}
+    background_tasks.add_task(precompute_report_assets, session_id, None, True, department, report_type, sub_type)
+    return {"status":"running","started":True}
+
+@router.post("/report/jobs/start")
+def start_report_job(req: ReportJobStartRequest, background_tasks: BackgroundTasks):
+    output = (req.output_format or "pdf").lower()
+    if output not in {"pdf","docx","json"}: raise HTTPException(400,"output_format: pdf/docx/json")
+    _expire_stale(req.request.session_id)
+    for j in list_report_jobs_by_session(req.request.session_id, limit=20):
+        if j.get("output_format")==output and j.get("status") in {"queued","running"}:
+            return {"job_id":j.get("id"),"status":j.get("status"),"message":"Job in progress",
+                    "status_url":f"/api/report/jobs/{j.get('id')}"}
+    jid = uuid.uuid4().hex
+    cleanup_report_jobs(max_age_seconds=int(os.getenv("REPORT_JOBS_TTL_SEC","86400")))
+    _set_job(jid,{"id":jid,"status":"queued","created_at":datetime.utcnow().isoformat(),
+                  "session_id":req.request.session_id,"output_format":output})
+    background_tasks.add_task(_execute_job, jid, req.request.model_dump(), output)
+    return {"job_id":jid,"status":"queued","status_url":f"/api/report/jobs/{jid}",
+            "download_url":f"/api/report/jobs/{jid}/download"}
+
+@router.get("/report/jobs/{job_id}")
+def get_job(job_id: str):
+    j = _get_job(job_id)
+    if not j: raise HTTPException(404,"Not found")
+    return j
+
+@router.get("/report/jobs/{job_id}/download")
+def download_job(job_id: str):
+    j = _get_job(job_id)
+    if not j: raise HTTPException(404,"Job not found")
+    if j.get("status") != "completed": raise HTTPException(409, f"Job is {j.get('status')}")
+    art = j.get("artifact_path")
+    if not art or not os.path.exists(art): raise HTTPException(404,"Artifact file not found")
+    mime  = j.get("mime_type","application/octet-stream")
+    fname = j.get("file_name") or os.path.basename(art)
+    def _iter():
+        with open(art,"rb") as f:
+            while chunk := f.read(65536): yield chunk
+    return StreamingResponse(_iter(), media_type=mime,
+        headers={"Content-Disposition":f'attachment; filename="{fname}"',
+                 "Content-Length":str(os.path.getsize(art))})
+
+@router.get("/report/jobs/session/{session_id}")
+def get_session_jobs(session_id: str):
+    return {"jobs":list_report_jobs_by_session(session_id, limit=50)}
+
+@router.get("/report/schema")
+def get_schema_info():
+    from backend.rag.report_schema import CATEGORY_TREE
+    return {"categories":CATEGORY_TREE}
+
+
+# ── v23-final-v5: Field cache endpoints ──
+# When website user edits a field, frontend POSTs to /api/report/cache/{ref_no}/field
+# to update the cache so next time they switch FSR↔ILA the edit is reflected.
+
+@router.get("/report/cache/{ref_no}")
+def get_field_cache(ref_no: str):
+    """Inspect cached fields for a ref_no. Returns empty dict if no cache."""
+    from backend.rag.field_cache import (
+        load_common_fields, has_cache, get_cached_report_types,
+    )
+    if not has_cache(ref_no):
+        return {"ref_no": ref_no, "exists": False, "common_fields": {}, "report_types": []}
+    return {
+        "ref_no": ref_no,
+        "exists": True,
+        "common_fields": load_common_fields(ref_no),
+        "report_types": get_cached_report_types(ref_no),
+    }
+
+
+class _FieldUpdateRequest(BaseModel):
+    key: str
+    value: Any = None
+
+
+@router.post("/report/cache/{ref_no}/field")
+def update_field_cache(ref_no: str, req: _FieldUpdateRequest):
+    """Update a single cached field. Called when user edits a field on the website."""
+    from backend.rag.field_cache import update_field
+    ok = update_field(ref_no, req.key, req.value)
+    if not ok:
+        raise HTTPException(400, "Cache update failed")
+    return {"status": "ok", "ref_no": ref_no, "key": req.key}
+
+
+class _FieldBatchRequest(BaseModel):
+    updates: Dict[str, Any]
+
+
+@router.post("/report/cache/{ref_no}/batch")
+def update_field_cache_batch(ref_no: str, req: _FieldBatchRequest):
+    """Batch update cached fields. Use this for bulk website edits."""
+    from backend.rag.field_cache import update_fields_batch
+    ok = update_fields_batch(ref_no, req.updates)
+    if not ok:
+        raise HTTPException(400, "Cache batch update failed")
+    return {"status": "ok", "ref_no": ref_no, "updated": len(req.updates)}
+
+
+def _execute_job(jid, req_dict, output_format):
+    started = time.time()
+    try:
+        _update_job(jid, status="running", started_at=datetime.utcnow().isoformat())
+        req = ReportRequest(**req_dict)
+        gen = _generate_report_impl(req)
+        rpt = gen["report"]
+        if output_format == "pdf":
+            art  = _render_pdf(rpt, req.session_id)
+            mime = "application/pdf"
+        elif output_format == "docx":
+            art  = _render_docx(rpt, req.session_id)
+            mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        else:
+            art  = gen.get("saved_to","")
+            mime = "application/json"
+        _update_job(jid, status="completed", completed_at=datetime.utcnow().isoformat(),
+                    elapsed_s=round(time.time()-started,2), artifact_path=art, mime_type=mime,
+                    file_name=os.path.basename(art), download_url=f"/api/report/jobs/{jid}/download")
+    except Exception as e:
+        _update_job(jid, status="failed", completed_at=datetime.utcnow().isoformat(),
+                    elapsed_s=round(time.time()-started,2), error=str(e))
+        log.error("Job %s failed: %s", jid, e)

@@ -1,0 +1,527 @@
+50
+Family: Engineering
+Wording: 50 Clause: Subject to project marine policy
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+ 
+50: 50 Clause
+Family: Engineering
+Wording: Go Digit General Insurance Ltd. Digit Contractor’s All Risks Insurance Policy (Commercial) – Add-On Covers Page 17 of 26 In respect of the subject matter Insured hereunder consigned from outside India: • The Insured hereby undertakes to inspect each item …
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+72 Hours Clause
+Family: Engineering
+Wording: It is agreed that any loss or damage to the Insured Property arising during any one period of seventy- two (72) consecutive hours, caused by storm, tempest, flood or earthquake shall be deemed as a single event and therefore to constitute one occurrence with …
+
+Admissibility: Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.
+
+Additional Custom Duty
+Family: Engineering
+Wording: In consideration of the insured having paid an agreed additional premium, It is hereby declared and agreed that the insured shall also be indemnified during the policy period, towards the additional Custom Duty amount mentioned in the Policy schedule against…
+
+Admissibility: Applies to additional customs duty incurred on indemnifiable imported replacement supplies over the duty considered in the sum insured.
+
+Additional Customs Duty
+Family: Engineering
+Wording: reinstated by payment of an additional premium prescribed by the Company. Subject otherwise to the terms, conditions and exceptions of the Policy. For computation of indemnity under the Additional Customs Duty extension, exchange rate applicable on date of occ…
+
+Admissibility: Applies to additional customs duty incurred on indemnifiable imported replacement supplies over the duty considered in the sum insured. Can materially affect betterment/undamaged-part treatment; payable only when the wor
+
+Agreed Bank Clause
+Family: Engineering
+Wording: It is hereby declared and agreed: - Go Digit General Insurance Ltd. Digit Contractor’s All Risks Insurance Policy (Commercial) – Add-On Covers Page 23 of 26 i. That upon any monies becoming payable under this policy the same shall be paid by the Company t…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Air Freight
+Family: Engineering
+Wording: It is hereby declared and agreed that the policy shall also indemnify towards Air freight incurred by the Insured in connection with the indemnifiable loss under the policy. In consideration thereof an agreed additional premium is charged hereby. Limit of in…
+
+Admissibility: Responds only when the underlying material damage claim is admissible and the expense is necessary/reasonable to expedite repair or minimise loss.
+
+Contractual Liability Cover
+Family: Engineering
+Wording: In consideration of payment of an additional premium , it is agreed and understood that otherwise subject to the terms, exclusion, provisions and conditions contained in the policy or endorsed thereon, Subject to Limit as specified in the Policy Schedule, th…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Cover for Cross Liability
+Family: Engineering
+Wording: It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon and subject to the Insured having paid the agreed premium, the Third Party Liability cover of the Policy shall …
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Cover for Increased Customs Duty
+Family: Engineering
+Wording: It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the policy or endorsed thereon and subject to the Insured having paid the agreed extra premium, this insurance shall be extended to cover at t…
+
+Admissibility: Applies to additional customs duty incurred on indemnifiable imported replacement supplies over the duty considered in the sum insured.
+
+Cover For Insured Contract Works Taken Over Or Put Into Service
+Family: Engineering
+Wording: In consideration to payment of an additional premium, it is agreed and understood that otherwise subject to the terms, exclusion, provisions and conditions contained in the policy or endorsed thereon, subject to Limit and Deductible as specified in Policy Sc…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Cover For Testing Of Machinery And Installations
+Family: Engineering
+Wording: In consideration to payment of an additional premium, it is agreed and understood that otherwise subject to the terms, exclusion, provisions and conditions contained in the policy or endorsed thereon, Subject to Limit as Specified in the Policy Schedule, the…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Cover for Valuable Documents
+Family: Engineering
+Wording: Subject otherwise to the terms, exclusion, provisions and conditions contained in the policy, the Indemnity granted by Section 1 of this policy shall, in addition extend to indemnify the insured in Go Digit General Insurance Ltd. Digit Erection All Risks In…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Cover of Contractor’ Construction/Erection Machinery
+Family: Engineering
+Wording: In consideration of the payment of an additional premium by the insured, It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the cover under Section I of the Poli…
+
+Admissibility: Usually operates only when BI/FLOP/MLOP section is triggered and policy conditions regarding damage, period and radius/supplier/customer limits are satisfied.
+
+Cover of Extra Charges for Overtime, Night Work, and Work on Public Holidays, Express
+Family: Engineering
+Wording: Freight including Air Freight In consideration of the payment of additional premium by the insured, It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon the Insure…
+
+Admissibility: Responds only when the underlying material damage claim is admissible and the expense is necessary/reasonable to expedite repair or minimise loss.
+
+Cover of Manufacturers’ Risk
+Family: Engineering
+Wording: It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon and Insured having paid the premium, Item “e” under “Special Exclusion to Section I” shall be replaced by the f…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Debris Removal
+Family: Engineering
+Wording: Covers cost of removing damaged construction plant debris
+
+Admissibility: Requires insured physical damage by covered peril and debris/demolition/clean-up cost connected to reinstatement/site clearance.
+
+Debris Removal/Clearance
+Family: Engineering
+Wording: Covers cost of clearing and removing debris after insured loss
+
+Admissibility: Requires insured physical damage by covered peril and debris/demolition/clean-up cost connected to reinstatement/site clearance.
+
+Defective Part Exclusion DE-4
+Family: Engineering
+Wording: In consideration of the payment of an additional premium by the insured, notwithstanding anything contained herein to the contrary, it is herein agreed that the Exclusion I. d under Section I is replaced with exclusion(s) below: This Policy excludes loss of…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Design Defect Cover
+Family: Engineering
+Wording: Covers losses arising from design defects
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Design Improvement Exclusion DE-5
+Family: Engineering
+Wording: In consideration of the payment of an additional premium by the insured, notwithstanding anything contained herein to the contrary, it is herein agreed that the Exclusion I. d under Section I is replaced with exclusion(s) below: This policy excludes a. The…
+
+Admissibility: Can materially affect betterment/undamaged-part treatment; payable only when the wording permits and the replacement is necessary due to insured damage.
+
+Designation of Property Clause
+Family: Engineering
+Wording: For the purpose of determining, where necessary, the designation of any property Insured, the Insurer shall accept the designation under which such property has been entered in the Insured's book.
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Drilling Work For Water Wells
+Family: Engineering
+Wording: It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the cover for well drilling work shall be restricted to loss or damage due to or resulting from the following …
+
+Admissibility: Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.
+
+Earthquake Extension Clause
+Family: Engineering
+Wording: In consideration of the payment of an additional premium by the insured, It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, it is hereby Agreed and declared that…
+
+Admissibility: Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.
+
+Employees' Personal Effects And Tools
+Family: Engineering
+Wording: Subject otherwise to the terms, exclusions, provisions and conditions contained in the Policy and in consideration of the payment of additional premium, the Policy is extended to include loss or damage to personal effects and tools of the employees, project …
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Errors and Omissions Clause
+Family: Engineering
+Wording: It is hereby understood and agreed, subject otherwise to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon and subject to the Insured having paid the agreed extra premium, that the Insured shall not be prejudiced in…
+
+Admissibility: Extends subject matter/locations/interests only within the endorsement period, percentage/sub-limit, notification and no-other-insurance conditions.
+
+Escalation Clause
+Family: Engineering
+Wording: renewal. All the conditions of the policy in so far as they may be hereby expressly varied shall apply as if they had been incorporated herein.[cite:4] Attached to and forming part of the Policy No. _________. It is agreed and understood that otherwise subject…
+
+Admissibility: Responds only when the underlying material damage claim is admissible and the expense is necessary/reasonable to expedite repair or minimise loss.
+
+Event Clause
+Family: Engineering
+Wording: In the event of a claim under this policy, all occurrences related to the same cause shall be treated as one and the same event. The time of any event shall be the time at which such event commenced. Where the event comprises more than one occurrence, the t…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Exclusion of Loss, Damage or Liability Due to Flood and Inundation
+Family: Engineering
+Wording: Go Digit General Insurance Ltd. Digit Contractor’s All Risks Insurance Policy (Commercial) – Add-On Covers Page 19 of 26 It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endor…
+
+Admissibility: Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.
+
+Exclusion of Loss, Damage or Liability due to Windstorm or Wind- Related Water Damage
+Family: Engineering
+Wording: It is agreed and understood that, notwithstanding the terms, exclusions, provisions and conditions of the Policy or any Endorsements agreed upon, the Insurers shall not indemnify the Insured for loss or damage or liability directly or indirectly caused by or…
+
+Admissibility: Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.
+
+Express Freight
+Family: Engineering
+Wording: Covers additional cost of express freight for urgent replacement parts (air freight excluded)
+
+Admissibility: Responds only when the underlying material damage claim is admissible and the expense is necessary/reasonable to expedite repair or minimise loss.
+
+Extended Defective Condition Exclusion DE-2
+Family: Engineering
+Wording: In consideration of the payment of an additional premium by the insured, notwithstanding anything contained herein to the contrary, it is herein agreed that the Exclusion I. d under Section I is replaced with exclusion(s) below: This policy excludes loss of…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Extended Maintenance Cover
+Family: Engineering
+Wording: In consideration of the payment of an additional premium by the insured (which is included in the Total Premium set forth in the Schedule), it is hereby declared and agreed that the indemnity provided by the policy is extended to include Maintenance Cover fo…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Floater Clause
+Family: Engineering
+Wording: In consideration of the payment of additional premium, the policy is extended to include any amount in respect of Consulting Engineers reimbursable fees or other professional fees necessarily incurred by the Insured in the reinstatement of the Insured property…
+
+Admissibility: Fees must be connected with reinstatement or approved claim substantiation as per wording; many wordings exclude ordinary claim-preparation cost unless specifically endorsed. Can materially affect betterment/undamaged-pa
+
+for reinstating profiles or dimensions.
+Family: Engineering
+Wording: Go Digit General Insurance Ltd. Digit Contractor’s All Risks Insurance Policy (Commercial) – Add-On Covers Page 22 of 26 This endorsement shall not apply to loss or damage caused by natural hazards. The burden of proving that such loss or damage is covered…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+for replacing or rectifying piles or retaining wall elements
+Family: Engineering
+Wording: a. which have become misplaced or misaligned or jammed during their construction, b. which are lost or abandoned or damaged during driving or extraction, or c. which have become obstructed by jammed or damaged piling equipment or casings,
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Highest Single Deductible
+Family: Engineering
+Wording: Go Digit General Insurance Ltd. Digit Erection All Risks Insurance (Commercial) – Add-On Covers Page 16 of 21 No claim or series of claims under this policy arising out of the same event shall be subject to more than one deductible or time excess, as the c…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Incompatibility Of Undamaged Machinery
+Family: Engineering
+Wording: Go Digit General Insurance Ltd. Digit Erection All Risks Insurance (Commercial) – Add-On Covers Page 12 of 21 It is hereby understood and agreed that subject otherwise to the terms, exclusions, provisions and conditions contained herein the Policy or endor…
+
+Admissibility: Can materially affect betterment/undamaged-part treatment; payable only when the wording permits and the replacement is necessary due to insured damage.
+
+Inland Transit
+Family: Engineering
+Wording: This Section will indemnify the Insured, up to the Sum Insured specified in the Policy Schedule, in respect of insured Loss, while Insured Property is being transported on any vehicle (including loading and unloading) to the Project Site or to temporary offs…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Involuntary Betterment
+Family: Engineering
+Wording: Subject otherwise to the terms, exclusions, provisions and conditions contained in the Policy and in consideration of the payment of additional premium, it is hereby declared and agreed that in the event of replacement property of like kind and quality is no…
+
+Admissibility: Can materially affect betterment/undamaged-part treatment; payable only when the wording permits and the replacement is necessary due to insured damage.
+
+Leased Equipment Rental Costs
+Family: Engineering
+Wording: Subject otherwise to the terms, exclusions, provisions and conditions contained in the Policy and in consideration of the payment of additional premium, it is hereby declared and agreed the Insurer shall cover the Insured for their necessary continuing renta…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Limited Defective Condition Exclusion DE-3
+Family: Engineering
+Wording: In consideration of the payment of an additional premium by the insured, notwithstanding anything contained herein to the contrary, it is herein agreed that the Exclusion I. d under Section I is replaced with exclusion(s) below: This policy excludes loss of…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Limited Maintenance Visits Cover
+Family: Engineering
+Wording: In consideration of the payment of additional premium by the insured (which is included in the total premium set forth in the schedule) it is hereby declared and agreed that the indemnity provided by this policy is extended to include Maintenance Cover for t…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Loss due to Breakage of Glass
+Family: Engineering
+Wording: It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the policy or endorsed thereon, and Insured having paid the agreed extra premium, this Policy extends to cover loss due to breakage of glass a…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Loss Minimization Expenses
+Family: Engineering
+Wording: In consideration of the additional premium received, the basis of indemnity clause of the policy stands amended so that the deleted text reading “No deduction shall be made for depreciation in respect of parts replaced except for 1. Wear & Tear Parts, 2. Parts…
+
+Admissibility: Responds only when the underlying material damage claim is admissible and the expense is necessary/reasonable to expedite repair or minimise loss.
+
+Loss of Drawings, Plans and Documents
+Family: Engineering
+Wording: Covers loss of data, plans, documents and regeneration costs up to specified limit
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Loss Payee Clause
+Family: Engineering
+Wording: In the event of claims being made under the policy, a form of discharge signed by an authorised representative of Insured shall be accepted as a valid discharge on behalf of all other parties interested in the insurance by the policy. An amount agreed in set…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Maintenance Cover
+Family: Engineering
+Wording: Coverage during maintenance period after project completion
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Modification Cost / Incompatibility Expenses
+Family: Engineering
+Wording: In consideration of the payment of additional premium, it is hereby agreed and declared that, notwithstanding anything to the contrary in this policy or in any of its conditions, the insurance by this Policy extends to include costs reasonably incurred by the …
+
+Admissibility: Responds only when the underlying material damage claim is admissible and the expense is necessary/reasonable to expedite repair or minimise loss. Fees must be connected with reinstatement or approved claim substantiatio
+
+Multiple Insured Clause
+Family: Engineering
+Wording: It is expressly agreed that if in any section the insured comprises more than one party each operating as a separate and distinct entity, this policy of insurance shall, unless otherwise provided for in this policy of insurance, apply as if a separate policy…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+No Control Clause
+Family: Engineering
+Wording: This Policy shall not be affected by failure of the Insured to comply with any provisions of this Policy (including the warranties or Conditions endorsed hereon) in any portion of the premises over which the Insured has no control.
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Nominated Loss Adjuster's Clause
+Family: Engineering
+Wording: Insurer agrees that, in the event of an occurrence that is likely to give rise to a claim under this Policy, the Insured can appoint one of the following firms of Adjusters/Surveyors to act on behalf of Insurers to conduct all loss or damage surveys or adjus…
+
+Admissibility: Fees must be connected with reinstatement or approved claim substantiation as per wording; many wordings exclude ordinary claim-preparation cost unless specifically endorsed.
+
+Non-Invalidation Clause
+Family: Engineering
+Wording: This insurance shall not be invalidated by any act or omission mis-description of occupancy or by any alteration where the risk of destruction or damage is increased unknown to or beyond the control of the Insured, provided that Insured shall give notice to …
+
+Admissibility: Extends subject matter/locations/interests only within the endorsement period, percentage/sub-limit, notification and no-other-insurance conditions.
+
+Non-Vitiation
+Family: Engineering
+Wording: Notwithstanding anything to the contrary contained in this Policy, as the various parties comprising the insured operate as separate and distinct entities the rights of each of the parties in all respect shall (notwithstanding anything contained or implied h…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Off Site Storage Premises Cover
+Family: Engineering
+Wording: In consideration of payment of an additional premium, it is agreed and understood that otherwise subject to the terms, exclusion, provisions and conditions contained in the policy or endorsed thereon, Subject to Limit as specified in the Policy Schedule per …
+
+Admissibility: Extends subject matter/locations/interests only within the endorsement period, percentage/sub-limit, notification and no-other-insurance conditions.
+
+Omission to Insure Additions and Extensions Clause
+Family: Engineering
+Wording: and suitable additional premium paid on prorata basis from the date of acquisition of additions may be suitably adjusted. If the insured fails to declare the values of such additions within 30 days after expiry of the policy, there shall be no refund of the ad…
+
+Admissibility: Requires insured physical damage by covered peril and debris/demolition/clean-up cost connected to reinstatement/site clearance. Fees must be connected with reinstatement or approved claim substantiation as per wording;
+
+Outright Defect Exclusion DE-1
+Family: Engineering
+Wording: Notwithstanding anything contained herein to the contrary, it is herein agreed that the Exclusion I. d under Section I is replaced with exclusion(s) below: This policy excludes loss of or damage to the Property Insured due to defective design, plan, specifi…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Overtime & Holiday Work
+Family: Engineering
+Wording: Additional wages during repairs
+
+Admissibility: Responds only when the underlying material damage claim is admissible and the expense is necessary/reasonable to expedite repair or minimise loss.
+
+Overtime and Holiday Wages
+Family: Engineering
+Wording: Covers additional wages for overtime and holiday work during repairs
+
+Admissibility: Responds only when the underlying material damage claim is admissible and the expense is necessary/reasonable to expedite repair or minimise loss.
+
+Owners Surrounding Property
+Family: Engineering
+Wording: Attached to and forming part of the Policy No. _____. In consideration of the payment of the additional premium of Rs. it is hereby agreed and declared that notwithstanding anything to the contrary stated in this policy, the Company will indemnify the insured:…
+
+Admissibility: Applies to additional customs duty incurred on indemnifiable imported replacement supplies over the duty considered in the sum insured.
+
+Pair And Set Clause
+Family: Engineering
+Wording: Subject otherwise to the terms, exclusions, provisions and conditions contained in the Policy and in consideration of the payment of additional premium, it is hereby declared and agreed that In the event of Damage by an insured peril against any article or a…
+
+Admissibility: Can materially affect betterment/undamaged-part treatment; payable only when the wording permits and the replacement is necessary due to insured damage.
+
+Primary & Non-Contributory Clause
+Family: Engineering
+Wording: It is expressly agreed that this policy provides primary insurance cover and shall not be contributory to any other policy that may exist whether the other policy also covers the interest of the insured or not. Subject otherwise to terms, conditions and exc…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Professional Fees
+Family: Engineering
+Wording: It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon and the Insured having paid the agreed premium, this Policy is extended to include Architects, Surveyors and Co…
+
+Admissibility: Fees must be connected with reinstatement or approved claim substantiation as per wording; many wordings exclude ordinary claim-preparation cost unless specifically endorsed.
+
+Properties Under Consignment, Care, Custody And Control
+Family: Engineering
+Wording: Notwithstanding anything to the contrary, it is hereby agreed and declared that, on payment of an additional premium, certain items of the property may be subject to hire purchase, lease or other agreements and the interest of the other parties to these agre…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Public Authority Clause
+Family: Engineering
+Wording: Covers additional costs due to public authority requirements
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Put to Use Cover
+Family: Engineering
+Wording: Extends coverage for completed portions put into use (Endorsement 116)
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Sectional Clause (Roads/Canals)
+Family: Engineering
+Wording: It is hereby warranted and agreed that, notwithstanding anything contained in this policy to the contrary, the following special conditions shall apply Go Digit General Insurance Ltd. Digit Contractor’s All Risks Insurance Policy (Commercial) – Add-On Cover…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Serial Losses
+Family: Engineering
+Wording: It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the following clause shall apply to this insurance: Loss or damage due to faulty design (if covered by endorse…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Sound/Undamaged Property Destruction
+Family: Engineering
+Wording: It is hereby understood and agreed that subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon and subject to the Insured having paid the additional premium, in the event of total or partial damage or destruct…
+
+Admissibility: Can materially affect betterment/undamaged-part treatment; payable only when the wording permits and the replacement is necessary due to insured damage.
+
+Special Conditions Concerning Fire Fighting Facilities
+Family: Engineering
+Wording: It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the Insurers shall indemnify the Insured for loss or damage resulting directly or indirectly from fire and/or …
+
+Admissibility: Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.
+
+Special Conditions Concerning Piling Foundation And Retaining Wall Works
+Family: Engineering
+Wording: It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the Insurers shall not indemnify the Insured in respect of expenses incurred
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Special Conditions concerning Removal of Debris from Landslides
+Family: Engineering
+Wording: It is agreed and understood that otherwise subject to the terms, exclusion, provisions and conditions contained in the policy or endorsed thereon, the insurer shall not indemnify the insured in respect of: - Expenses incurred for the removal of debris from …
+
+Admissibility: Requires insured physical damage by covered peril and debris/demolition/clean-up cost connected to reinstatement/site clearance.
+
+Special Conditions Concerning The Construction Of Tunnels, Galleries, Temporary Or
+Family: Engineering
+Wording: Permanent Subsurface Structures Or Installations It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the Insurers shall not indemnify the Insured in respect of t…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Special Conditions Concerning Underground Cables, Pipes And Other Facilities
+Family: Engineering
+Wording: It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the Insurers shall only indemnify the Insured in respect of loss of or damage to existing underground cables a…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Special Conditions For Laying Water Supply And Sewer Pipes
+Family: Engineering
+Wording: It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the Insurers shall indemnify the Insured for any loss, damage or liability due to the flooding or silting of p…
+
+Admissibility: Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.
+
+Temporary Repairs
+Family: Engineering
+Wording: It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon and subject to the Insured having paid the agreed extra premium, the insurance shall be extended to cover:
+
+Admissibility: Responds only when the underlying material damage claim is admissible and the expense is necessary/reasonable to expedite repair or minimise loss.
+
+Temporary Structures And Plant & Equipment - Temporary works including roads, camps for
+Family: Engineering
+Wording: workers, material storage place, Buildings / sheds / site offices / support structures, portacabins The insurance by this Policy extends to include loss as insured resulting from interruption of or interference with the business in consequence of damage as …
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+the cost of installation, testing, supervision freight and all other additional costs reasonably
+Family: Engineering
+Wording: incurred by the Insured following Damage to property with the consent of the Insurer to expedite repairs, or to prevent or reduce further loss insofar as such costs are not more specifically insured. The liability of the Insurers shall not exceed in the aggr…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+the replacement restoration or recompilation of an equipment already erected and/or to be
+Family: Engineering
+Wording: erected under project as per insured contract(s) provisions whichever is the lesser cost to achieve compatibility in the event that the indemnifiable loss of or damage to any equipment under Section I has resulted in undamaged equipment being unavoidably inc…
+
+Admissibility: Can materially affect betterment/undamaged-part treatment; payable only when the wording permits and the replacement is necessary due to insured damage.
+
+Third Party Liability
+Family: Engineering
+Wording: Covers liability for damage to third party property or persons
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Third Party Liability with Cross Liability
+Family: Engineering
+Wording: Covers legal liability for accidental loss/damage to third party property and non-fatal/fatal injury
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Vibration, Removal Or Weakening Of Support Cover
+Family: Engineering
+Wording: It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon and subject to the Insured having paid the agreed extra Go Digit General Insurance Ltd. Digit Contractor’s All…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Waiver Of Contribution
+Family: Engineering
+Wording: It is hereby agreed and understood that otherwise subject to the terms exclusions, provisions and conditions contained in the Policy or endorsed thereon, this policy will be primary without the right of contribution to any other insurance carried by or on be…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Waiver of Subrogation
+Family: Engineering
+Wording: It is hereby agreed and understood that otherwise subject to the terms exclusions, provisions and conditions contained in the Policy or endorsed thereon, the Insurers shall waive all their rights of subrogation or action which they may have or acquire agains…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
+
+Warranty Concerning Camps And Stores
+Family: Engineering
+Wording: Go Digit General Insurance Ltd. Digit Erection All Risks Insurance (Commercial) – Add-On Covers Page 17 of 21 It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon…
+
+Admissibility: Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.
+
+Warranty Concerning Construction Material
+Family: Engineering
+Wording: It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the Insurers shall only indemnify the Insured for loss, damage or liability directly or indirectly caused to c…
+
+Admissibility: Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.
+
+Warranty Concerning Structures In Earthquake Zones
+Family: Engineering
+Wording: It is agreed and understood that otherwise subject to the terms, exclusions, provisions and conditions contained in the Policy or endorsed thereon, the Insurers shall only indemnify the Insured for loss, damage or liability arising out of earthquake if the I…
+
+Admissibility: Peril/event aggregation and warranty compliance must be checked from the exact wording and schedule excess.
+
+Wet Works
+Family: Engineering
+Wording: Notwithstanding anything contained herein to the contrary, it is hereby agreed that the following Exclusion is added to Exclusions applicable to Section 1 of the Policy. Insurers will not indemnify the Insured in respect of any Loss to Insured Property arisi…
+
+Admissibility: Check that the clause is opted in the policy schedule/endorsement and the underlying policy claim is admissible.
