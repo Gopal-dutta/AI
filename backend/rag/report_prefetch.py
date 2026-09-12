@@ -12,6 +12,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
+# Canonical report text: English, one money format, one list model. Applied at
+# the field write choke point (_clean) so the report DATA is canonical, not
+# only its rendering.
+from backend.rag.report_text import canonical_report_text, fmt_money
+
 # One in-flight precompute per session (see precompute_report_assets).
 _PREFETCH_LOCKS: Dict[str, threading.Lock] = {}
 
@@ -189,9 +194,18 @@ _SHORT_VALUE_CAP = 600
 
 
 def _clean(v: str, key: str = "") -> str:
+    """The write choke point for every report field the prefetch produces.
+
+    This is where the CANONICAL rules belong — the report data itself must be
+    English, carry canonical money and carry canonical list markers, so that
+    the Report Builder, the PDF and the DOCX all see the same text. The
+    renderers' _gc() applies the same (idempotent) rules as a backstop for
+    values cached before these rules existed.
+    """
     v = _strip_md(str(v or "").strip())
     v = _fix_spacing(v)
     if _GARBAGE_TEXT.search(v[:200]): return ""
+    v = canonical_report_text(v)
     if key in _AMOUNT_KEYS: v = _fmt_inr(v)
     elif key in _NAME_KEYS: v = _fmt_name(v)
     # FIX: project capacity — append MW if just a number
@@ -845,6 +859,39 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
     return pages
 
 
+# ── Security personnel evidence ──────────────────────────────────────────────
+# A guard count may be reported only when the document labels it as security
+# personnel. These are the terms that vouch for such a count; a CCTV/camera row
+# never does, whatever numbers it carries.
+_GUARD_LBL_RE = re.compile(
+    r"\b(?:security\s*(?:guard|personnel|staff|man|men)s?|guards?|watch\s*m[ae]n|"
+    r"watchman|chowkidar|security\s*deployment|manpower\s*deployed)\b", re.I)
+# Anything that ends the guard window: the next unrelated topic. A count after
+# one of these belongs to that topic, not to the guards.
+_GUARD_STOP_RE = re.compile(
+    r"(?:cctv|camera|dvr|nvr|fire\s*extinguisher|alarm|sprinkler|stock|invoice|"
+    r"quantity|amount|sum\s*insured|lock|shutter|gate\s*pass)", re.I)
+_GUARD_WIN_CHARS = 240
+
+
+def _security_personnel_window(text: str) -> str:
+    """The slice of the document that actually talks about security personnel.
+
+    Empty when no guard label appears — and an empty window means no guard
+    count is reported at all, which is the correct answer when the evidence
+    does not support one.
+    """
+    t = str(text or "")
+    out = []
+    for m in _GUARD_LBL_RE.finditer(t):
+        win = t[m.end(): m.end() + _GUARD_WIN_CHARS]
+        stop = _GUARD_STOP_RE.search(win)
+        if stop:
+            win = win[:stop.start()]
+        out.append(win)
+    return "\n".join(out)
+
+
 def _extract_jir_regex_fields(jir_full: str, fields: Dict[str, str]) -> Dict[str, str]:
     """Pure regex extraction from JIR text. Returns a dict of fields that
     should be merged into the main fields dict ONLY if the existing value is
@@ -861,16 +908,16 @@ def _extract_jir_regex_fields(jir_full: str, fields: Dict[str, str]) -> Dict[str
     # Insured's Business — derive from JIR content
     if _is_blankish(fields.get("solar_insured_business")) or _is_blankish(fields.get("insured_business")):
         biz_key = "solar_insured_business" if "solar_insured_business" not in fields else "insured_business"
-        if re.search(r"solar|photovoltaic|PV|generation.station", jir_full, re.I):
-            out[biz_key] = "Electric Generation Station - Solar Plant"
-        elif re.search(r"wind|WTG|turbine", jir_full, re.I):
-            out[biz_key] = "Electric Generation Station - Wind Farm"
-        # Also check policy text for "Business of the Insured" label
+        # NOTE: the insured's business is a fact about the INSURED and is only
+        # ever taken from a statement of their trade. It is deliberately NOT
+        # derived from technology words appearing in the documents, nor from
+        # the report's project type -- a case may mention "solar" for a hundred
+        # reasons without the insured generating electricity. Only the
+        # label-anchored value below is evidence.
         biz_m = re.search(r"Business\s*of\s*the\s*Insured\s*\n?\s*([^\n]{5,80})", jir_full, re.I)
         if biz_m:
             biz_val = biz_m.group(1).strip()
             if biz_val.lower() not in ("na", "n/a", "none"):
-                # Combine: "Electric Generation Station - Solar Plant" + " (Solar power generation)"
                 existing_biz = out.get(biz_key, "")
                 if existing_biz and biz_val.lower() not in existing_biz.lower():
                     pass  # keep our standardized label
@@ -952,11 +999,16 @@ def _extract_jir_regex_fields(jir_full: str, fields: Dict[str, str]) -> Dict[str
         jir_full, re.I)
     sec_line = sec_line_m.group(1).strip() if sec_line_m else ""
 
-    # Parse "Total - N", "Day - N", "Night - N" from the whole JIR (not just sec_line)
-    # because the JIR often has these on separate lines.
-    total_m = re.search(r"Total\s*[-:]?\s*(\d+)", jir_full, re.I)
-    day_m = re.search(r"Day\s*[-:]?\s*(\d+)", jir_full, re.I)
-    night_m = re.search(r"Night\s*[-:]?\s*(\d+)", jir_full, re.I)
+    # Total / Day / Night counts, read ONLY from the window that a security-
+    # PERSONNEL label opens. Searching the whole JIR made any "Total - N"
+    # anywhere in the document the guard count — a CCTV row, a stock table or
+    # an invoice total all qualified — so a number that says nothing about
+    # guards was printed as "Security Guards: Total: N". A count is guard
+    # evidence only when a guard label vouches for it.
+    _guard_win = _security_personnel_window(jir_full)
+    total_m = re.search(r"Total\s*[-:]?\s*(\d+)", _guard_win, re.I) if _guard_win else None
+    day_m = re.search(r"Day\s*[-:]?\s*(\d+)", _guard_win, re.I) if _guard_win else None
+    night_m = re.search(r"Night\s*[-:]?\s*(\d+)", _guard_win, re.I) if _guard_win else None
 
     # security_arrangement_name: the actual name/agency, NOT a count
     if _is_blankish(fields.get("security_arrangement_name")):
@@ -1101,10 +1153,6 @@ def _extract_jir_regex_fields(jir_full: str, fields: Dict[str, str]) -> Dict[str
             loc_m = re.search(r"Site\s*/\s*State\s*\n?\s*([^\n]{5,80})", jir_full, re.I)
         if loc_m:
             out["wtg_location"] = loc_m.group(1).strip()
-
-    if _is_blankish(fields.get("wtg_insured_business")):
-        if re.search(r"wind\s*(?:power|turbine|energy|farm|mill)", jir_full, re.I):
-            out["wtg_insured_business"] = "Electric Generation Station – Wind Power"
 
     # ── AFFECTED ITEM NAME: fix "of WTG" / blank garbage from label OCR ───
     current_ai = fields.get("affected_item_name", "").strip()
@@ -3741,10 +3789,6 @@ def _post_process_fields(fields, all_pages, _api_fields=None,
                 full_biz = re.sub(r"^(?:or\s+)?(?:Trade|Business)\s*[:\-]\s*", "", full_biz, flags=re.I).strip()
                 if full_biz.lower() not in ("na", "n/a", "none") and len(full_biz) > len(biz):
                     fields[biz_key] = full_biz
-            elif re.search(r"solar|photovoltaic|PV", full_text, re.I):
-                fields[biz_key] = "Electric Generation Station – Solar Power Station"
-            elif re.search(r"wind|WTG|turbine", full_text, re.I):
-                fields[biz_key] = "Electric Generation Station – Wind Farm"
 
     # ── FIX APPOINTED BY: extract from intimation mail "From:" field ──────────
     # Rule: ONLY extract if API didn't provide appointed_by (intematePerson).
@@ -5205,14 +5249,32 @@ def _precompute_report_assets(
         # Format: "Insured have claimed an amount of INR X against loss of Y.
         #          However, their final claim bill along with supporting records are yet to be submitted."
         if _is_blankish(fields.get("insured_claim")):
+            # An initial ESTIMATE and a later CLAIM BILL are different business
+            # values (see repo_fill._FIELD_MAP) and neither overwrites the
+            # other. THIS field is the ESTIMATED LOSS: it states the amount the
+            # insured put on the loss at intimation, which is what the website
+            # API's estimatedLoss carries into md_intimated_loss. A later claim
+            # bill has its own field and its own place (the Regarding line
+            # quotes the current claimed amount) and is NEVER substituted here.
+            _bill_raw = (fields.get("claim_bill_amount", "") or "").strip()
             md_loss_raw = (fields.get("md_intimated_loss", "") or "").strip()
             # Clean MD loss: extract just the amount portion
             md_amt_clean = ""
             if md_loss_raw:
                 # Match: "MD – INR. 43,00,000/-" or "INR 43 Lakhs" or "43,00,000.00"
-                _m_amt = re.search(r"(?:MD[\s\-–]*)?(?:INR\.?|Rs\.?|₹)?\s*([\d,]+(?:\.\d+)?)\s*(Lakhs?|Lacs?|Crore|Cr\.?)?", md_loss_raw, re.I)
+                # A figure, not a fragment: at least three digits unless a
+                # scale word follows it, so "... within 14 days ..." in a prose
+                # value can never be quoted as the amount claimed.
+                _m_amt = re.search(
+                    r"(?:MD[\s\-–]*)?(?:INR\.?|Rs\.?|₹)?\s*"
+                    r"(\d[\d,]{2,}(?:\.\d+)?|\d+(?:\.\d+)?(?=\s*(?:Lakhs?|Lacs?|Crore|Cr\.?)))"
+                    r"\s*(Lakhs?|Lacs?|Crore|Cr\.?)?", md_loss_raw, re.I)
                 if _m_amt:
                     num = _m_amt.group(1).strip()
+                    # A whole-rupee figure prints as rupees. The API supplies
+                    # estimatedLoss with two zero decimals; paise are kept
+                    # whenever they are not zero.
+                    num = re.sub(r"\.00$", "", num)
                     unit = (_m_amt.group(2) or "").strip()
                     if unit:
                         md_amt_clean = f"INR {num} {unit}"
@@ -5228,15 +5290,17 @@ def _precompute_report_assets(
                                    "header information" in aff_for_claim.lower()):
                 aff_for_claim = ""
             
+            _pending = ("" if _bill_raw else
+                        " However, their final claim bill along with supporting "
+                        "records are yet to be submitted.")
             if md_amt_clean and aff_for_claim:
                 fields["insured_claim"] = (
-                    f"Insured have claimed an amount of {md_amt_clean} against loss of {aff_for_claim}. "
-                    f"However, their final claim bill along with supporting records are yet to be submitted."
+                    f"Insured have claimed an amount of {md_amt_clean} against loss of {aff_for_claim}."
+                    + _pending
                 )
             elif md_amt_clean:
                 fields["insured_claim"] = (
-                    f"Insured have claimed an amount of {md_amt_clean}. "
-                    f"However, their final claim bill along with supporting records are yet to be submitted."
+                    f"Insured have claimed an amount of {md_amt_clean}." + _pending
                 )
             else:
                 fields["insured_claim"] = (
@@ -5361,12 +5425,12 @@ def _precompute_report_assets(
                 # Build the request list — only ask for what's needed (saves tokens)
                 _requested = []
                 if _needs_regarding:
-                    _requested.append('''"regarding": "Single sentence in this exact format: This subject claim pertains to loss/damage to [specific damaged item with technical detail], which reportedly sustained damage due to [specific cause with technical mechanism], on [date in DD.MM.YYYY], at the insured premises situated at [full location]. Do NOT mention the policy type or policy number anywhere. One sentence only. No apology, no asking for info."''')
+                    _requested.append('''"regarding": "Single sentence in this exact format: This subject claim pertains to loss/damage to [specific damaged item with technical detail], which reportedly sustained damage due to [specific concise cause], on [date in DD.MM.YYYY]. NEVER include the location of loss, the insured address, the risk location or any address block \u2014 the sentence ends at the date. Do NOT mention the policy type or policy number anywhere. One sentence only. No apology, no asking for info."''')
                 if _needs_preamble:
                     rt_name = "Final Survey Report (FSR)" if report_type == "FSR" else "Immediate Loss Advice (ILA)"
                     _requested.append(f'''"preamble": "ONE flowing 150-200 word paragraph in first-person plural (we/our). Cover: 1) receipt of instructions from insurers with date, 2) appointment fixed with insured officials, 3) physical survey conducted on date at full location, 4) what the loss pertains to (event + items + cause), 5) what we did (inspection, statements, photographs, document review), 6) closing line submitting this {rt_name}. Formal legal-quality language. No bullet points. STRICTLY NO policy details — do not mention sum insured amounts, policy period dates, type of policy, co-insurance shares, clauses, warranties, conditions, exclusions, or add-on covers. Those belong in Policy Particulars section only. Preamble is about the SURVEY-CONDUCT narrative."''')
                 if _needs_about:
-                    _requested.append('''"about_the_insured": "3-5 sentences about the INSURED ONLY: who they are, their line of business in words, their role in this risk, and any background that helps explain the claim. NEVER describe the plant or project — no capacities or ratings (TPD, MW, MWp, KW, KVA, TPH, MTPA), no plant configuration or unit list, no equipment inventory, no commissioning year. That belongs to Project Details. Professional prose, no bullets."''')
+                    _requested.append('''"about_the_insured": "About 2 lines about the INSURED ONLY: who they are and their line of business in words. Establish the business ONLY from the case documents (invoices, letterhead, GST/registration description, the policy's description of the insured business or occupancy). NEVER derive the business from the report project type, sub-type, risk classification or report format, and never from the kind of installation surveyed or the peril that occurred; if the documents do not support a line of business, do not name one. NEVER describe the plant or project — no capacities or ratings (TPD, MW, MWp, KW, KVA, TPH, MTPA), no plant configuration or unit list, no equipment inventory, no commissioning year. That belongs to Project Details. Professional prose, no bullets."''')
                 if _needs_affected:
                     _requested.append('''"affected_item_name": "Identify the PHYSICAL EQUIPMENT/ITEM that was damaged — NOT the cause/incident description. Format: [quantity]x [make if known] [item type] [location/identifier if known]. Examples: 1x ABB 1 MW Solar Inverter (Block-4, Inverter-3) or 3037x Solar PV Modules or 5736m of 4 Sq.mm DC Cable. WRONG examples (DO NOT do this): Heavy smoke observed from Inverter (this is the incident, not the item) or Theft - Under Investigation (this is the cause). The item is what physically got damaged. Max 100 characters. Single line. No apology."''')
                 if _needs_item_desc:
@@ -6005,6 +6069,30 @@ JSON:"""
         for _sk in _STRIP_DOC_REF_KEYS:
             if fields.get(_sk):
                 fields[_sk] = _strip_doc_references(fields[_sk])
+
+        # ── Insured's Business, last resort: a lookup of the insured's NAME ──
+        # The insured's trade is a fact about the insured. It comes from the
+        # documents/API first (everything above); only when they are silent is
+        # the insured's own name looked up publicly. It is never derived from
+        # the report's project type, and what the lookup returns supports the
+        # LINE OF BUSINESS only — never a policy, coverage, project, loss or
+        # claim fact. The lookup itself is guarded and returns "" on anything
+        # it cannot tie to this insured.
+        try:
+            _biz_keys = ("solar_insured_business", "wtg_insured_business",
+                         "erection_insured_business", "insured_business",
+                         "insureds_business")
+            _biz_present = [k for k in _biz_keys if k in fields]
+            if _biz_present and all(_is_blankish(fields.get(k))
+                                    for k in _biz_present):
+                from backend.rag.business_lookup import lookup_insured_business
+                _biz = lookup_insured_business(fields.get("insured", "") or "")
+                if _biz:
+                    for _bk in _biz_present:
+                        fields[_bk] = _biz
+                        prov[_bk] = {"source": "insured_name_lookup"}
+        except Exception as _e:
+            log.debug("insured business lookup skipped: %s", _e)
 
         # API precedence (last word): no document-derived cleanup above may
         # overwrite a value the website API supplied.

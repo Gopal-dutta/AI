@@ -8,8 +8,14 @@ from pathlib import Path
 # Add backend to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+# cp1252 console: an emoji in the error path used to crash the error path.
+for _s in (sys.stdout, sys.stderr):
+    try: _s.reconfigure(encoding="utf-8")
+    except Exception: pass
+
 from backend.rag.report_prefetch import precompute_report_assets
-from backend.llm.router import Router
+# The router is a module-level factory, not a class.
+from backend.llm.router import get_router
 
 #!/usr/bin/env python3
 """Test affected_item_spec deletion persistence across PDF regeneration."""

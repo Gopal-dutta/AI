@@ -207,6 +207,13 @@ def test_si_workflow():
     return all_passed
 
 if __name__ == "__main__":
+    # The console here is cp1252: an emoji in the error path crashed the
+    # error path itself and hid the real failure.
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
     try:
         success = test_si_workflow()
         sys.exit(0 if success else 1)

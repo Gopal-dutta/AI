@@ -46,3 +46,5 @@ tools/**/__pycache__/
 .gstack/
 !CLAUDE.md
 !Clauses.txt
+
+!README.md

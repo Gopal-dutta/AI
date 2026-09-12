@@ -1,0 +1,338 @@
+"""Canonical report-text layer — ONE implementation, every consumer.
+
+Three concerns that were previously solved (inconsistently) inside the PDF
+renderer, the DOCX renderer, the prefetch cleaner and the frontend:
+
+  MONEY     every rendered amount is "Rs. <Indian-grouped>"
+  LISTS     one canonical list representation: bullet vs ordered, explicit
+            nesting level, exactly one marker per item, never both
+  ENGLISH   report data is English regardless of the source document language
+
+Nothing here extracts, judges or invents. Every function is deterministic,
+offline and idempotent: running it twice changes nothing.
+
+Import from backend only. The frontend consumes the canonical text that these
+functions already produced upstream.
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+from typing import List, NamedTuple
+
+# ─────────────────────────────────────────────────────────────────────────────
+# MONEY — one formatter for every rendered amount
+# ─────────────────────────────────────────────────────────────────────────────
+# Presentation only. Nothing here changes a calculation, a stored figure or a
+# numeric comparison; it decides how an already-decided number is printed.
+
+_CUR_PREFIX_RE = re.compile(r"^\s*(?:₹\s*|inr\.?\s*|rs\.?\s*)+", re.I)
+_BARE_AMT_RE = re.compile(r"^\d[\d,]*(?:\.\d+)?(?:\s*/-)?$")
+
+
+def group_inr(digits: str) -> str:
+    """Indian digit grouping (last three digits, then pairs). Input may already
+    be grouped, correctly or not; the grouping is always recomputed."""
+    s = (digits or "").strip().replace(",", "")
+    neg = s.startswith("-")
+    if neg:
+        s = s[1:]
+    frac = ""
+    if "." in s:
+        s, _, frac = s.partition(".")
+        frac = "." + frac if frac else ""
+    if not s.isdigit():
+        return digits
+    s = s.lstrip("0") or "0"
+    if len(s) > 3:
+        head, tail = s[:-3], s[-3:]
+        parts = []
+        while len(head) > 2:
+            parts.insert(0, head[-2:])
+            head = head[:-2]
+        if head:
+            parts.insert(0, head)
+        s = ",".join(parts + [tail])
+    return ("-" if neg else "") + s + frac
+
+
+def _trim_zero_paise(amount: str) -> str:
+    """A whole-rupee figure prints without its .00 tail; a real paise value is
+    kept. (Examples live in tools/test_report_text.py, not here: a production
+    module must carry no case figures.)"""
+    return re.sub(r"\.0+(?=\s*(?:/-)?$)", "", amount)
+
+
+def fmt_money(v) -> str:
+    """Render one monetary field as "Rs. <grouped>".
+
+    Accepts an int, a float, a bare numeric string, an already-prefixed value
+    and prose. Prose that merely CONTAINS a figure (a percentage-of-claim
+    excess with a stated minimum, say) is not a single amount, so it is routed
+    through money_in_text instead of being prefixed as a whole. Blank stays
+    blank; a non-numeric value is returned untouched.
+    """
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return str(v)
+    if isinstance(v, (int, float)):
+        s = f"{v:.2f}" if isinstance(v, float) else str(v)
+    else:
+        s = str(v).strip()
+    if not s:
+        return ""
+    body = _CUR_PREFIX_RE.sub("", s).strip()
+    if _BARE_AMT_RE.match(body):
+        return "Rs. " + _trim_zero_paise(group_inr(body.rstrip("-").rstrip("/").strip()))
+    return money_in_text(s)
+
+
+# A currency-marked figure ANYWHERE in prose. Only marked figures are touched:
+# a bare number in prose may be a quantity, a capacity or a count, and guessing
+# would print "Rs." on a panel count.
+_MONEY_IN_TEXT_RE = re.compile(
+    r"(?:₹|\bINR\b\.?|\bRs\b\.?|\bRupees\b)\s*"
+    r"(\d[\d,]*(?:\.\d+)?)",
+    re.I)
+
+
+def money_in_text(s: str) -> str:
+    """Normalise every currency-marked figure inside *s* to "Rs. <grouped>".
+
+    Leaves unmarked numbers alone. Idempotent: "Rs. 3,35,214" re-normalises to
+    itself.
+    """
+    if not s:
+        return s
+    s = str(s)
+
+    def _sub(m):
+        return "Rs. " + _trim_zero_paise(group_inr(m.group(1)))
+
+    return _MONEY_IN_TEXT_RE.sub(_sub, s)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# LISTS — one canonical representation
+# ─────────────────────────────────────────────────────────────────────────────
+# The canonical text form (what is stored, shown in the Report Builder and
+# handed to both renderers) is one item per line:
+#
+#   level 1 bullet   "• text"
+#   level 2 bullet   "◦ text"
+#   ordered          "1. text"   (the source's own numbering, preserved)
+#   heading / prose  the line itself, no marker
+#
+# The renderers turn a marker into a real hanging-indent list item. They never
+# have to decide what KIND of list a line belongs to — that is decided here,
+# once.
+
+BULLET = "•"       # • level 1
+SUB_BULLET = "◦"   # ◦ level 2
+_BULLET_GLYPHS = "•➤●▪○►‣∙⁃◦"
+_BULLET_CLASS = re.escape(_BULLET_GLYPHS)
+
+# Ordered markers, as the source prints them: 1. 1) (1) a. a) i. iv)
+_ORDERED_RE = re.compile(r"^\(?(\d{1,3}|[a-zA-Z]|[ivxlcIVXLC]{1,5})[.)]\s+")
+# A leading bullet glyph, optionally repeated ("• ➤ x" from two passes).
+_LEAD_BULLET_RE = re.compile(rf"^\s*(?:[{_BULLET_CLASS}]\s*)+")
+# Inline marker mid-line: several items flattened onto one line by extraction.
+_INLINE_BULLET_RE = re.compile(rf"(?<=\S)\s+[{_BULLET_CLASS}]\s+")
+# Only applied to a line already identified as a list line, so the blast radius
+# is bounded: a marker must follow real content and precede a word.
+_INLINE_ORDERED_RE = re.compile(r"(?<=[^\s\d,.])\s+(\d{1,3}[.)])\s+(?=[A-Za-z])")
+
+
+class ListItem(NamedTuple):
+    text: str
+    level: int          # 1 = top level, 2 = nested
+    kind: str           # "bullet" | "ordered" | "plain"
+    marker: str         # "" for bullet/plain, the source marker for ordered
+
+
+def _indent_level(raw_line: str) -> int:
+    """Nesting from leading whitespace or from the sub-bullet glyph."""
+    lead = len(raw_line) - len(raw_line.lstrip(" \t"))
+    stripped = raw_line.lstrip(" \t")
+    if stripped.startswith(SUB_BULLET):
+        return 2
+    return 2 if lead >= 3 else 1
+
+
+def parse_list(text: str) -> List[ListItem]:
+    """Split *text* into canonical list items.
+
+    The single place that decides bullet-vs-ordered. Rules, in order:
+
+      1. A line whose content begins with a source ordered marker IS ordered.
+         Any bullet glyph in front of it is extraction noise and is dropped —
+         this is what produced "• 1. First point".
+      2. A line beginning with a bullet glyph and no ordered marker is a
+         bullet, at the level its glyph/indent implies.
+      3. Anything else is plain (a heading, or a paragraph).
+      4. Items flattened onto one line are split back apart, so numbered items
+         can never print side by side.
+    """
+    if not text:
+        return []
+    out: List[ListItem] = []
+    for raw in str(text).replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if not raw.strip():
+            out.append(ListItem("", 1, "plain", ""))
+            continue
+        level = _indent_level(raw)
+        body = _LEAD_BULLET_RE.sub("", raw).strip()
+        had_bullet = body != raw.strip()
+        is_ordered_line = bool(_ORDERED_RE.match(body))
+        # Split a flattened run into separate items before classifying.
+        pieces = [body]
+        if had_bullet or is_ordered_line:
+            pieces = [p for p in _INLINE_BULLET_RE.split(body) if p.strip()]
+            pieces = [q for p in pieces
+                      for q in _INLINE_ORDERED_RE.sub(r"\n\1 ", p).split("\n")
+                      if q.strip()]
+        for piece in pieces:
+            piece = _LEAD_BULLET_RE.sub("", piece).strip()
+            m = _ORDERED_RE.match(piece)
+            if m:
+                out.append(ListItem(piece[m.end():].strip(), level,
+                                    "ordered", m.group(0).strip()))
+            elif had_bullet:
+                out.append(ListItem(piece, level, "bullet", ""))
+            else:
+                out.append(ListItem(piece, level, "plain", ""))
+    return out
+
+
+def render_list(items: List[ListItem]) -> str:
+    """Canonical text form of parsed items. Exactly one marker per item."""
+    lines = []
+    for it in items:
+        if not it.text:
+            lines.append("")
+        elif it.kind == "ordered":
+            lines.append(f"{it.marker} {it.text}")
+        elif it.kind == "bullet":
+            lines.append(f"{SUB_BULLET if it.level >= 2 else BULLET} {it.text}")
+        else:
+            lines.append(it.text)
+    return "\n".join(lines)
+
+
+def normalize_list_text(text: str) -> str:
+    """parse_list + render_list. The function every consumer calls.
+
+    Idempotent, so it is safe at more than one choke point:
+
+        "➤ a\n• 1. b\n1. c  2. d"
+        -> "• a\n1. b\n1. c\n2. d"
+    """
+    if not text or not isinstance(text, str):
+        return text
+    if not any(ch in text for ch in _BULLET_GLYPHS) and "\n" not in text \
+       and not _ORDERED_RE.match(text.lstrip()):
+        return text        # plain single-line value: nothing to normalise
+    return render_list(parse_list(text))
+
+
+def is_list_text(text: str) -> bool:
+    """True when *text* carries at least one real list item."""
+    return any(it.kind in ("bullet", "ordered") for it in parse_list(text or ""))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ENGLISH — the report language never follows the document language
+# ─────────────────────────────────────────────────────────────────────────────
+# Translation itself belongs upstream, where the model reads the document and
+# is instructed to answer in English (see the repo_narrative / doc_repo prompt
+# rules). This layer is the deterministic backstop for what still arrives in a
+# source script: it removes unsupported source-language prose rather than
+# inventing a translation, and it never touches an identifier.
+_NON_LATIN = (
+    "ऀ-ॿ"   # Devanagari
+    "ঀ-৿"   # Bengali / Assamese
+    "਀-੿"   # Gurmukhi
+    "઀-૿"   # Gujarati
+    "଀-୿"   # Odia
+    "஀-௿"   # Tamil
+    "ఀ-౿"   # Telugu
+    "ಀ-೿"   # Kannada
+    "ഀ-ൿ"   # Malayalam
+)
+_NON_LATIN_RE = re.compile(f"[{_NON_LATIN}]")
+# A parenthetical that is wholly source-script: a gloss beside English text
+# ("Copper bus-bar plates (<devanagari>)"). The English already carries the fact.
+_SCRIPT_GLOSS_RE = re.compile(
+    f"\\s*[(\\[]\\s*[^()\\[\\]]*[{_NON_LATIN}][^()\\[\\]]*\\s*[)\\]]")
+# Malformed / undisplayable output from a bad decode or a font-less glyph.
+_BAD_CHARS_RE = re.compile("[�\x00-\x08\x0b\x0c\x0e-\x1f\x7f\xad​-‏]")
+# An identifier must survive verbatim, so a segment containing one is never
+# dropped for script reasons.
+_IDENTIFIER_RE = re.compile(
+    r"[A-Za-z0-9][A-Za-z0-9/_-]{4,}"          # policy / claim / serial / model
+    r"|\b\d{4,}\b"                            # any long number
+    r"|[\w.+-]+@[\w-]+\.[\w.]+",              # e-mail
+    re.I)
+
+
+def _script_ratio(s: str) -> float:
+    letters = [c for c in s if c.isalpha()]
+    if not letters:
+        return 0.0
+    return sum(1 for c in letters if _NON_LATIN_RE.match(c)) / len(letters)
+
+
+def has_non_english(s: str) -> bool:
+    return bool(s) and bool(_NON_LATIN_RE.search(str(s)))
+
+
+def to_english_text(s: str, threshold: float = 0.34) -> str:
+    """Deterministic English backstop for one report value.
+
+    * a wholly source-script parenthetical gloss is dropped (the English beside
+      it already states the fact);
+    * a sentence or line that is mostly source script and carries no identifier
+      is dropped — omitting unsupported detail, never guessing a translation;
+    * a segment carrying an identifier is kept verbatim, script and all;
+    * malformed / undisplayable characters are removed.
+
+    Nothing is translated here and nothing is added. A value that is already
+    English is returned unchanged.
+    """
+    if not s or not isinstance(s, str):
+        return s
+    s = unicodedata.normalize("NFC", _BAD_CHARS_RE.sub("", s))
+    if not _NON_LATIN_RE.search(s):
+        return s
+    s = _SCRIPT_GLOSS_RE.sub("", s)
+
+    kept_lines = []
+    for line in s.split("\n"):
+        if not _NON_LATIN_RE.search(line):
+            kept_lines.append(line)
+            continue
+        # Sentence-level, so one source-script sentence does not cost the
+        # English sentences beside it.
+        parts = re.split(r"(?<=[.!?;])\s+|(?<=।)\s*", line)
+        keep = [p for p in parts
+                if not _NON_LATIN_RE.search(p)
+                or _IDENTIFIER_RE.search(p)
+                or _script_ratio(p) < threshold]
+        joined = " ".join(x for x in (p.strip() for p in keep) if x)
+        if joined:
+            kept_lines.append(joined)
+    out = "\n".join(kept_lines)
+    return re.sub(r"[ \t]{2,}", " ", out).strip()
+
+
+def canonical_report_text(s: str) -> str:
+    """English + canonical money + canonical lists, in that order.
+
+    The one call a report-data writer makes. Order matters: language first (so
+    a dropped segment cannot leave a stray marker), then money, then lists (so
+    the marker pass sees the final text).
+    """
+    if not s or not isinstance(s, str):
+        return s
+    return normalize_list_text(money_in_text(to_english_text(s)))

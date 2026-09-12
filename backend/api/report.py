@@ -19,6 +19,12 @@ from backend.db.report_jobs_db import (
     cleanup_report_jobs, get_report_job as _db_get_report_job,
     list_report_jobs_by_session, set_report_job, update_report_job)
 from backend.rag.query_engine import extract_report_fields, extract_report_fields_with_provenance, query_documents
+# Canonical report text - ONE money formatter, ONE list model, ONE English
+# backstop, shared by both renderers (see backend/rag/report_text.py).
+from backend.rag.report_text import (
+    fmt_money, money_in_text, normalize_list_text, is_list_text,
+    to_english_text, parse_list, BULLET, SUB_BULLET,
+)
 
 load_project_env()
 router = APIRouter()
@@ -518,13 +524,66 @@ def _formal_openers(s: str) -> str:
 
 
 def _gc(v):
-    return _formal_openers(_glyph_safe(_norm_dates(
+    """The shared text choke point - every value both renderers print.
+
+    The canonical layer runs here so a value that reached the report model
+    before these rules existed (a cached narrative, a saved report being
+    re-rendered) still prints English, with canonical money and canonical
+    list markers. The primary fix is upstream in report_prefetch._clean;
+    this is the backstop, and every function it calls is idempotent.
+    """
+    s = _formal_openers(_glyph_safe(_norm_dates(
         _GC.sub("", _dotify(str(v or "")).replace("\xa0", " ")).strip())))
+    return normalize_list_text(money_in_text(to_english_text(s)))
 
 # Field-heading labels (left column) must never carry a leading bullet/dot —
 # bullets belong only in value cells.
 _LBL_BULLET_RE = re.compile(r"^[\s•➤●▪▫○►‣◦∙⁃\-\*]+")
 def _gl(label): return _LBL_BULLET_RE.sub("", _gc(label)).strip()
+
+
+# ── Canonical list lines, ONE predicate for both renderers ───────────────────
+# A list item is a line carrying a canonical marker: the dot bullet, the
+# sub-bullet, or the SOURCE's own ordered marker ("1.", "a)", "iv."). The
+# renderers used to test for the bullet glyphs alone, so a genuinely numbered
+# item got no hanging indent and, when extraction had flattened a run onto one
+# line, was never split back apart. backend/rag/report_text decides the KIND;
+# these two helpers are only how the renderers ask about it.
+_ORDERED_LINE_RE = re.compile(
+    r"^\(?(?:\d{1,3}|[a-zA-Z]|[ivxlcIVXLC]{1,5})[.)]\s+")
+_LEAD_TAG_RE = re.compile(r"^(?:\s*<[^>]+>)*\s*")
+
+
+_MARKER_GLYPHS = ("•", "➤", "◦")
+
+
+def _list_marker(line):
+    """("kind", "marker") for a list line, else ("", ""). Markup-tolerant, so a
+    line opening with <b> is still recognised."""
+    t = _LEAD_TAG_RE.sub("", str(line or ""))
+    if t[:1] == "◦":
+        return "sub", "•"
+    if t[:1] in ("•", "➤"):
+        return "bullet", "•"
+    m = _ORDERED_LINE_RE.match(t)
+    if m:
+        return "ordered", m.group(0).strip()
+    return "", ""
+
+
+def _is_marker_line(line):
+    return bool(_list_marker(line)[0])
+
+
+def _multi_items(v):
+    """True when a value holds two or more list items.
+
+    Canonical values carry one item per line; a legacy/cached value may still
+    have them inline, so the glyph count is kept as a second signal."""
+    v = str(v or "")
+    if sum(1 for ln in v.splitlines() if _is_marker_line(ln)) >= 2:
+        return True
+    return (v.count("➤") + v.count("•")) >= 2
 
 # Long addresses (insured/insurer) break at commas, not mid-word: greedily
 # pack comma segments into lines of at most _ADDR_WRAP_LEN chars, each line
@@ -983,37 +1042,145 @@ def _reg_item_summary(raw) -> str:
     return _smart_caps(v) if v else ""
 
 
-def _compose_regarding_v2(raw, base_text):
-    """Regarding is a 3-line identification block (42), not a narrative.
+# Which figure the Regarding line quotes.
+#
+# An INITIAL ESTIMATE and a later CLAIM BILL are two different business values
+# and neither may overwrite the other. They are extracted into two separate
+# fields and both keep their own value and their own row:
+#   md_intimated_loss  — what the loss was estimated/intimated to be
+#   claim_bill_amount  — what a document identifies as the amount CLAIMED
+# Regarding quotes the CURRENT claimed amount, so the claim bill wins when one
+# is supported and the estimate is quoted when it is the only figure there is.
+# Nothing here is inferred from recency: a later document supplies a claim bill
+# only when it labels the figure as claimed (see doc_repo.claim_bill_amount).
+# `insured_claim` sits between them because it is the surveyor-visible claim
+# text, which a manual edit can correct; it is itself composed from whichever
+# of the two figures is supported.
+_CLAIM_AMOUNT_KEYS = ("claim_bill_amount", "insured_claim", "md_intimated_loss")
 
-    "This subject pertains to loss/damage to {items}, on {date of loss}. This
-    risk was covered under {Policy Name} Policy Number {Policy Number}."
+_AMT_RE = re.compile(r"\d[\d,]{2,}(?:\.\d+)?")
+
+
+def _authoritative_claim_amount(raw) -> str:
+    """The claim figure the report should quote, or "" when none is supported."""
+    for k in _CLAIM_AMOUNT_KEYS:
+        v = _gc(raw.get(k, "") or "").split(chr(10))[0].strip()
+        if not v:
+            continue
+        m = _AMT_RE.search(v)
+        if m:
+            return fmt_money(m.group(0))
+    return ""
+
+
+def _group_inr(n: str) -> str:
+    """Indian digit grouping for a bare number. A figure that already carries
+    separators is left exactly as the document wrote it."""
+    s = str(n or "")
+    if "," in s:
+        return s
+    head, _, frac = s.partition(".")
+    if not head.isdigit() or len(head) <= 3:
+        return s
+    last3, rest = head[-3:], head[:-3]
+    parts = []
+    while len(rest) > 2:
+        parts.insert(0, rest[-2:])
+        rest = rest[:-2]
+    if rest:
+        parts.insert(0, rest)
+    out = ",".join(parts + [last3])
+    return out + ("." + frac if frac else "")
+
+
+# The concise damage/incident phrase for the Regarding line. Taken from the
+# short cause line the JIR states, else the first sentence of the extracted
+# cause narrative. Never composed, never inferred — if nothing supports one,
+# the sentence simply does not carry it.
+_REG_INCIDENT_KEYS = ("cause_of_loss_short", "cause_of_loss",
+                      "nature_of_loss", "peril")
+_REG_MAX_INCIDENT = 140
+# The cause narrative usually opens by recounting the survey ("During the
+# course of our survey, we assessed that ..."). That is how we came to know the
+# cause, not the cause; the cause itself follows one of these connectives.
+_REG_CAUSE_LEAD_RE = re.compile(
+    r"\b(?:attributable to|due to|owing to|on account of|caused by|"
+    r"as a result of|resulting from|arising out of)\s+", re.I)
+# An opener that means the sentence is about US, not about the event.
+_REG_NARR_OPEN_RE = re.compile(
+    r"^\s*(?:during\b|we\b|our\b|on (?:our )?(?:inspection|visit|arrival)\b|"
+    r"upon\b|it (?:was|is)\b|as per\b|the (?:insured|surveyor) (?:stated|"
+    r"informed|reported)\b)", re.I)
+
+
+def _reg_incident_summary(raw) -> str:
+    for k in _REG_INCIDENT_KEYS:
+        v = _gc(raw.get(k, "") or "").strip()
+        if not v:
+            continue
+        v = re.sub(r"^\s*[➤•◦*-]\s*", "", v.split(chr(10))[0]).strip()
+        v = re.split(r"(?<=[a-z0-9])\.\s", v)[0].strip().rstrip(".,;")
+        v = _drop_coords(v)
+        if _REG_NARR_OPEN_RE.match(v):
+            # Keep only the clause that names the cause; if the sentence never
+            # states one, this key cannot supply the phrase.
+            m = _REG_CAUSE_LEAD_RE.search(v)
+            if not m:
+                continue
+            v = v[m.end():].strip().rstrip(".,;")
+        if len(v) < 4 or len(v) > _REG_MAX_INCIDENT:
+            continue
+        return v[0].lower() + v[1:] if v[:1].isupper() and " " in v else v
+    return ""
+
+
+def _compose_regarding_v2(raw, base_text):
+    """Regarding is a short identification block (42/43), not a narrative.
+
+    "This subject claim pertains to loss/damage to {item} valued at {amount},
+    which reportedly sustained damage due to {incident}, on {date of loss}.
+    This risk was covered under {Policy Name} Policy Number {Policy Number}."
 
     Built entirely from already-extracted fields — no model runs at render
-    time. No address, no location block, no insured/policy background, no
-    survey line, no repeated loss description. `base_text` is accepted for
-    signature compatibility and is deliberately not used: it is the long
-    narrative form this contract replaces.
+    time. Deliberately excluded: the Location of Loss, the insured's address
+    and the policy risk-location block. Every clause is optional and is emitted
+    only when the case data supports it, so nothing here can invent a figure or
+    a cause. `base_text` is accepted for signature compatibility and unused: it
+    is the long narrative form this contract replaces.
 
     The ONLY bold in the whole report lives here: the policy name and number.
     """
     item = _reg_item_summary(raw)
+    amount = _authoritative_claim_amount(raw)
+    incident = _reg_incident_summary(raw)
     dol = _gc(raw.get("date_of_loss", "")).split(chr(10))[0].strip().rstrip(".,")
     ptype = _smart_caps(_gc(raw.get("type_of_policy", "")), True).strip().rstrip(".,")
     pol_no = _gc(raw.get("policy_no", "")).split(chr(10))[0].strip().rstrip(".,")
 
-    lead = "This subject pertains to loss/damage"
+    lead = "This subject claim pertains to loss/damage"
     if item:
         lead += f" to {item}"
+    if amount:
+        lead += f" valued at {amount}"
+    if incident:
+        lead += f", which reportedly sustained damage due to {incident}"
     if dol:
         lead += f", on {dol}"
     t = lead + "."
 
     if ptype or pol_no:
-        # bold span = "<Policy Name> Policy Number <no.>", exactly as specified
-        _name = ptype or "the captioned policy"
-        _bold = f"{_name} Policy Number {pol_no}" if pol_no else _name
-        t += f" This risk was covered under <b>{_bold}</b>."
+        # The policy is named by ITS OWN name, as the policy document prints it
+        # (type_of_policy — "Burglary Insurance Policy", "Industrial All Risk
+        # Insurance Policy", ...). Never a generic stand-in, never the report
+        # type and never the project type. With no name extracted the sentence
+        # carries the number alone rather than inventing one.
+        if ptype and pol_no:
+            _bold = f"{ptype} and Policy Number {pol_no}"
+        elif ptype:
+            _bold = ptype
+        else:
+            _bold = f"Policy Number {pol_no}"
+        t += f" The risk was covered under <b>{_bold}</b>."
     return _norm_dates(_drop_coords(t))
 
 
@@ -1051,7 +1218,7 @@ def _compose_preamble_paras(raw, report_type="ILA"):
     loc = _smart_caps(_gc(raw.get("location_of_loss", ""))).replace("\n", ", ").strip().rstrip(".,")
     dos = _gc(raw.get("date_of_survey", "") or raw.get("date_of_appointment", ""))
     dol = _gc(raw.get("date_of_loss", ""))
-    p1 = "This is to certify that, at the request of "
+    p1 = "This is to certify that, as per instruction received from "
     p1 += insurer_name if insurer_name else "the underwriters"
     if dos:
         p1 += f", on {dos}"
@@ -1105,6 +1272,39 @@ _V2_SECTION_ORDER = ["3. INSURED DETAILS", "4. POLICY PARTICULARS",
 _V2_PREAMBLE = "1. PREAMBLE"
 _V2_ABOUT    = "2. ABOUT THE INSURED"
 _V2_OBS      = "10. OCCURRENCE OF LOSS & OBSERVATIONS"
+
+def _schema_field_labels(*section_consts):
+    """[(key, label)] for the given report_schema sections.
+
+    Derived from the schema itself, so the renderer's fallback list cannot
+    drift from the field definitions and no field name is duplicated here by
+    hand. Project fields are unioned across every sub-type: a Solar case simply
+    has no wtg_/erection_ values, and row() drops a blank key.
+    """
+    out, seen = [], set()
+    for const in section_consts:
+        for fd in const or []:
+            if fd.key not in seen:
+                seen.add(fd.key)
+                out.append((fd.key, fd.label))
+    return out
+
+
+try:
+    from backend.rag import report_schema as _RS
+    _PROJECT_FIELD_LABELS = _schema_field_labels(
+        _RS.SECTION_PROJECT_SOLAR, _RS.SECTION_PROJECT_WTG,
+        _RS.SECTION_PROJECT_ERECTION)
+    _SECURITY_FIELD_LABELS = _schema_field_labels(_RS.SECTION_SECURITY)
+    _SURVEY_FIELD_LABELS = _schema_field_labels(_RS.SECTION_SURVEY)
+    _LIABILITY_FIELD_LABELS = _schema_field_labels(_RS.SECTION_LIABILITY)
+    _REMARKS_FIELD_LABELS = _schema_field_labels(_RS.SECTION_REMARKS)
+except Exception as _e:                                          # pragma: no cover
+    log.warning("schema field labels unavailable: %s", _e)
+    _PROJECT_FIELD_LABELS = _SECURITY_FIELD_LABELS = []
+    _SURVEY_FIELD_LABELS = _LIABILITY_FIELD_LABELS = []
+    _REMARKS_FIELD_LABELS = []
+
 
 def _sec_key_norm(name):
     """Normalize a section name so the browser's numbering/plural variants
@@ -1235,7 +1435,25 @@ def _v2_regroup(all_secs, raw, report_type):
     if s6:
         out["6. LOSS DETAILS"] = s6
 
-    proj = [r for r in sec_like("PROJECT DETAILS")
+    def sec_or_fields(name_part, fallback):
+        """A section's rows, from the saved sections OR straight from `raw`.
+
+        Sections 3-6 above already fall back to row() when the incoming
+        sections do not carry them; 7, 8, 9 and the two ILA tails did not, so a
+        report whose sections block was built without them printed NOTHING for
+        those fields even though the fields were populated. That asymmetry is
+        why Place Held At, the security details and the project fields could be
+        extracted, be present in the report data, and still not appear. The
+        fallback is field-keyed (never case- or insurer-keyed), so it holds for
+        every case; row() drops a key whose value is blank, so an absent value
+        still prints nothing.
+        """
+        rows = [r for r in sec_like(name_part) if r]
+        if rows:
+            return rows
+        return [x for x in (row(k, lbl) for k, lbl in fallback) if x]
+
+    proj = [r for r in sec_or_fields("PROJECT DETAILS", _PROJECT_FIELD_LABELS)
             if (r or {}).get("key") != "project_description"]
     if proj:
         out["7. PROJECT DETAILS"] = proj
@@ -1243,20 +1461,20 @@ def _v2_regroup(all_secs, raw, report_type):
     # Security section — placed BEFORE Survey Particulars. Data is reused from
     # the schema-built "DETAIL ABOUT THE SECURITY" section (matched by substring,
     # so it works for both the ILA "5." and FSR "6." schema numbering).
-    secu = sec_like("DETAIL ABOUT THE SECURITY")
+    secu = sec_or_fields("DETAIL ABOUT THE SECURITY", _SECURITY_FIELD_LABELS)
     if secu:
         out["8. DETAIL ABOUT THE SECURITY"] = secu
 
-    surv = sec_like("SURVEY PARTICULARS")
+    surv = sec_or_fields("SURVEY PARTICULARS", _SURVEY_FIELD_LABELS)
     if surv:
         out["9. SURVEY PARTICULARS"] = surv
 
     tails = []
     if (report_type or "").upper() != "FSR":
-        li = sec_like("POLICY LIABILITY")
+        li = sec_or_fields("POLICY LIABILITY", _LIABILITY_FIELD_LABELS)
         if li:
             tails.append(("11. POLICY LIABILITY", li))
-        rm = sec_like("REMARKS")
+        rm = sec_or_fields("REMARKS", _REMARKS_FIELD_LABELS)
         if rm:
             tails.append(("12. REMARKS", rm))
 
@@ -1287,8 +1505,16 @@ def _v2_regroup(all_secs, raw, report_type):
                         (_ln[:2] + _cover_name_only(_ln[2:])
                          if _ln[:1] in ("➤", "•") else _cover_name_only(_ln))
                         for _ln in _v.split(chr(10)))
+            if _k in _EXCESS_KEYS:
+                _v = _excess_sentence_case(_v)
             if _k == "insurer":
                 _v = _addr_only(_strip_ms(_v))   # 35.7 address only
+            if _k in _SECURITY_KEYS:
+                _v = _sec_wording(_v)
+            if _k in _LOC_KEYS:
+                # Render-time so a saved report is filtered too (30.10). The
+                # raw field keeps every extracted location.
+                _v = _relevant_risk_locations(_v, _gc(raw.get("location_of_loss", "")))
             _v = _vary_we(_drop_bi_placeholder(_v))
             if _k == "preliminary_reserve" and _v.strip().upper() in (
                     "AWAITED", "N/A", "NA", "NONE", "-"):
@@ -1347,7 +1573,7 @@ def _as_bullets(v):
         return []
     s = str(v)
     # AI output sometimes runs several bullets together on one line
-    if (s.count("➤") + s.count("•")) >= 2:
+    if _multi_items(s):
         s = re.sub(r"(?<!^)(?<!\n)\s*[➤•]\s*", "\n• ", s)
     out = []
     for ln in s.split("\n"):
@@ -1467,20 +1693,24 @@ def _obs_blocks(report: dict, raw: dict, is_fsr: bool) -> List[Tuple[str, str]]:
         tail = "\n".join(x for x in (narr, ear) if str(x).strip())
         if tail:
             ila = (ila + "\n" + tail).strip()
-        # The 5-bullet ceiling is the SECTION's, not the model answer's:
+        # The bullet ceiling is the SECTION's, not the model answer's:
         # repo_narrative._ila_bullets caps what the model wrote, and the loss
         # narrative is appended here, after it. Cap the printed list.
         from backend.rag.repo_narrative import _ILA_MAX_BULLETS
-        bl = _as_bullets(ila)[:_ILA_MAX_BULLETS]
-        # The deterministic intimation-delay point is EXCEPTIONAL: added
-        # AFTER the 5-bullet ceiling and never counted as an AI
-        # observation, so an ILA may print 6 points -- and only when the
-        # 14-day rule is actually breached. An FSR never reaches here.
+        # The deterministic intimation-delay point is computed from the
+        # recorded dates, never written by the model, and it is counted WITHIN
+        # the section ceiling: the delay point is never added on top of an
+        # already-full list. It appears only when the 14-day rule is actually
+        # breached. An FSR never reaches here.
         _delay = _intimation_delay_note(raw)
+        _room = _ILA_MAX_BULLETS - (1 if _delay else 0)
+        bl = _as_bullets(ila)
         if _delay:
             bl = [b for b in bl if "delay in intimation" not in b.lower()]
+        bl = bl[:_room]
+        if _delay:
             bl.append(_delay)
-        return [("", "\n".join("➤ " + b for b in bl))]
+        return [("", "\n".join(f"{BULLET} " + b for b in bl))]
 
     # Fallback for reports generated before the ILA section existed: the four
     # stored fields merged, as they have always been rendered.
@@ -1680,11 +1910,22 @@ def _fmt_name(v):
         return "M/s. "+v
     return v
 
+# Every field whose value IS an amount. `fmt_money` leaves prose alone (it
+# normalises the marked figures inside it instead), so a key that sometimes
+# carries a formula ("5% of the claim amount subject to a minimum of 1,000")
+# is safe to list here — which is why this set can cover the claim and
+# assessment fields that previously printed a bare number.
 _AMOUNT_KEYS = {"sum_insured_table","sum_insured_md_fire","sum_insured_md_mb",
                 "sum_insured_bi_fire","sum_insured_bi_mb","md_intimated_loss",
                 "preliminary_reserve","deductible_excess","erection_contract_value",
                 "sum_insured_item","sum_insured_total","sum_insured_loi",
-                "sum_insured_item_first_loss","provision_amount"}
+                "sum_insured_item_first_loss","provision_amount",
+                # claim / assessment amounts. estimatedLoss and the claim bill
+                # stay DIFFERENT fields — this only decides how each prints.
+                "insured_claim","claim_bill_amount","estimated_loss",
+                "md_estimated_loss","sum_insured","liability_under_policy",
+                "fsr_uw_liability_amount","fsr_claim_salvage",
+                "fsr_claim_depreciation"}
 
 # Pure bare amount: digits/commas, optional decimals, optional "/-".
 _PURE_AMT_RE = re.compile(r"^\d[\d,]*(?:\.\d+)?(?:\s*/-)?$")
@@ -1863,6 +2104,271 @@ def _merge_si_selection(raw_rows, sel):
         "selected": True,
     })
     return json.dumps(rows, ensure_ascii=False)
+
+
+# ── Policy excess wording ───────────────────────────────────
+# A policy schedule usually prints its excess row in capitals. That is the
+# SOURCE's typography, not the report's: the report prints it in sentence case
+# like every other value. Display normalisation only -- the condition itself
+# (its percentage, its figure, its currency and its meaning) is untouched, and
+# a value that is not shouting is left exactly as written.
+_EXCESS_KEYS = {"policy_excess", "deductible_excess", "excess", "policy_deductible"}
+
+# The row often repeats its own label ("EXCESS- 5% of ...") because the label
+# column already says Excess. Only a leading label immediately followed by the
+# value is dropped.
+_EXCESS_LABEL_RE = re.compile(
+    r"^\s*(?:policy\s+)?(?:excess|deductible)\s*(?:clause)?\s*[-:–—]\s*", re.I)
+
+# Abbreviations the schedule writes in shorthand. Expanding them changes no
+# figure and no meaning; it is the same normalisation as lowering the capitals.
+_EXCESS_ABBR = ((re.compile(r"\bsub\.?\s+to\b", re.I), "subject to"),)
+
+# Tokens that must keep the case they were written in: anything carrying a
+# digit or a symbol, and acronyms/currency codes.
+_EXCESS_KEEP_RE = re.compile(r"[\d%₹/]")
+_EXCESS_ACRONYMS = {"INR", "AOA", "AOY", "MD", "BI", "FLOP", "MLOP",
+                    "GST", "USD", "EUR", "AOG", "TSI", "LOI"}
+# Written as ordinary words, not acronyms: capitalised, not shouted.
+_EXCESS_TITLE = {"RS", "CR", "LAC", "LACS", "LAKH", "LAKHS", "NOS"}
+
+
+def _excess_sentence_case(v: str) -> str:
+    out = []
+    for ln in str(v or "").split(chr(10)):
+        body = ln
+        lead = ""
+        m = re.match(r"^\s*(?:[➤•◦*-]\s*)?", body)
+        if m:
+            lead, body = body[:m.end()], body[m.end():]
+        tag = ""
+        mt = re.match(r"^\s*(<b>.*?</b>)\s*$", body, re.S)
+        if mt:                       # a bold heading row is a heading, not a value
+            out.append(ln)
+            continue
+        letters = [c for c in body if c.isalpha()]
+        if not letters or sum(c.isupper() for c in letters) / len(letters) < 0.7:
+            out.append(ln)           # already mixed case: the source's wording wins
+            continue
+        body = _EXCESS_LABEL_RE.sub("", body)
+        words = []
+        for w in re.split(r"(\s+)", body):
+            if not w.strip():
+                words.append(w)
+            elif w.strip(".,;:()").upper() in _EXCESS_TITLE:
+                words.append(w.capitalize())
+            elif _EXCESS_KEEP_RE.search(w) or w.strip(".,;:()").upper() in _EXCESS_ACRONYMS:
+                words.append(w)
+            else:
+                words.append(w.lower())
+        body = "".join(words)
+        for rx, rep in _EXCESS_ABBR:
+            body = rx.sub(rep, body)
+        body = body.strip()
+        if body and body[0].islower() and not _EXCESS_KEEP_RE.match(body[0]):
+            body = body[0].upper() + body[1:]
+        out.append(lead + tag + body)
+    return chr(10).join(out)
+
+
+# ── Security arrangement wording ─────────────────────────────────────────────
+# Applied to the security fields only. Two things a scanned JIR does to this
+# row: it writes counts as "2 no. of X" (a form the report should not print),
+# and OCR turns a small set of security words into look-alikes. Both are
+# corrections to the WORDING of an existing value — no count is created,
+# changed or moved between fields here.
+_SECURITY_KEYS = ("security_arrangement_name", "security_guards", "cctv_detail",
+                  "security_arrangement")
+
+# Generic OCR look-alikes seen on security rows. Whole words only, and only in
+# these fields, so a genuine "clock" elsewhere in the report is untouched.
+_SEC_OCR_FIX = {"clock": "lock", "clocks": "locks",
+                "guerd": "guard", "guerds": "guards",
+                "watchmen": "watchmen"}
+_SEC_NO_OF_RE = re.compile(r"\b(\d+)\s*nos?\.?\s*of\s+([A-Za-z][A-Za-z-]*)",
+                           re.I)
+
+
+def _sec_wording(v: str) -> str:
+    def _word(m):
+        w = m.group(0)
+        r = _SEC_OCR_FIX.get(w.lower())
+        if not r:
+            return w
+        return r.upper() if w.isupper() else (r.capitalize() if w[:1].isupper() else r)
+
+    s2 = re.sub(r"[A-Za-z]+", _word, str(v or ""))
+
+    def _count(m):
+        n, word = m.group(1), m.group(2)
+        try:
+            plural = int(n) != 1
+        except Exception:
+            plural = False
+        # Only an ordinary lower-case noun is pluralised. "8 no. of CCTV
+        # camera" must not become "8 CCTVs camera": the word after "of" is an
+        # acronym qualifying the head noun, not the noun being counted.
+        if (plural and word.islower() and word.isalpha()
+                and not word.endswith("s")):
+            word += "s"
+        return f"{n} {word}"
+
+    return _SEC_NO_OF_RE.sub(_count, s2)
+
+
+# ── Relevant policy risk location ────────────────────────────────────────────
+# A policy schedule routinely lists many insured locations. Extraction keeps
+# every one of them (they are real policy data and stay in the field), but the
+# report prints the risk location that the LOSS actually occurred at — printing
+# ten addresses is not "Risk Location as per Policy", it is the schedule.
+#
+# Deterministic: the comparison is backend.rag.loc_match, the same PIN + token
+# scorer that already decides "Is It Different Than Intended", so the two
+# answers cannot disagree. No model call, nothing invented.
+_LOC_KEYS = ("solar_risk_location", "solar_project_location", "wtg_location",
+             "wtg_project_location", "erection_project_location",
+             "risk_location")
+
+# "1) ...  2) ..." / "1. ... 2. ..." / "Location 3 : ..." — the shapes a policy
+# schedule uses when it prints several locations inside one field.
+_LOC_ITEM_RE = re.compile(
+    r"(?:^|\s)(?=\d{1,2}\s*[).:]\s)",
+    re.I)
+
+
+def _loc_candidates(value: str) -> list:
+    """Split a risk-location field into the separate locations it lists."""
+    v = str(value or "").strip()
+    if not v:
+        return []
+    parts = [p.strip(" ,;	") for p in v.split(chr(10))]
+    parts = [p for p in parts if p]
+    if len(parts) <= 1:
+        parts = [p.strip(" ,;	") for p in _LOC_ITEM_RE.split(v)]
+        parts = [p for p in parts if p]
+    # A line that is only a serial/label is a fragment of the next one, not a
+    # location of its own.
+    out = []
+    for p in parts:
+        if len(re.sub(r"[^A-Za-z]", "", p)) < 4 and out:
+            out[-1] = (out[-1] + " " + p).strip()
+        else:
+            out.append(p)
+    return out
+
+
+def _relevant_risk_locations(value: str, loss_location: str) -> str:
+    """Keep only the policy location(s) supported by the authoritative Location
+    of Loss. Every extracted location stays in the underlying field; this is a
+    presentation-layer selection.
+
+    - one candidate, or no Location of Loss to judge against -> unchanged
+      (nothing to choose between, and a filter with no evidence would be a
+      guess);
+    - one or more candidates match -> those, in the schedule's own order;
+    - several candidates and none is supported -> "" so the field falls to the
+      existing not-available handling rather than asserting all of them.
+    """
+    cands = _loc_candidates(value)
+    if len(cands) <= 1 or not str(loss_location or "").strip():
+        return value
+    try:
+        from backend.rag.loc_match import location_match
+    except Exception:
+        return value
+    keep = [c for c in cands if location_match(loss_location, c)[0]]
+    if not keep:
+        return ""
+    if len(keep) == len(cands):
+        return value          # every location matches — nothing was filtered
+    return chr(10).join(keep)
+
+
+def _selection_key(name, amount="") -> tuple:
+    """Identity of a Report Builder item, independent of case, document and
+    section. Two rows are the same item when their names normalise equal and,
+    for a valued row, their digits match."""
+    return (" ".join(str(name or "").split()).strip().lower(),
+            re.sub(r"[^\d]", "", str(amount or "")))
+
+
+def _apply_report_selections(session_id, fields, prov):
+    """Explicit Report Builder selections become part of the report data.
+
+    ONE generic mechanism for every selectable policy-item list — clauses,
+    warranties, conditions, exclusions, covers/add-ons, excess and Sum Insured.
+    It runs AFTER manual_fields and after the stored field_overrides, because
+    the editor posts the WHOLE field set on every download: a merge performed
+    before that point is silently overwritten by the editor's own (pre-
+    selection) copy of `si_ai_rows` and `policy_*`, which is why an explicitly
+    selected item never reached the PDF.
+
+    Authoritative in both directions:
+      - a selected item is added if extraction did not already list it;
+      - a Sum Insured row that is no longer selected loses the `selected` mark,
+        so an unselected row cannot survive in a stale copy of the rows.
+    Nothing extracted is destroyed: `si_ai_rows` keeps every row, and a policy
+    list only ever gains a line.
+
+    Returns the set of field keys it touched.
+    """
+    touched = set()
+    try:
+        from backend.db.user_overrides_db import get_overrides as _get_ov
+        sels = list((_get_ov(session_id) or {}).get("clause_selections") or [])
+    except Exception as _e:
+        log.debug("Clause selections unavailable: %s", _e)
+        return touched
+
+    si_sels = [x for x in sels
+               if str(x.get("list") or "").strip().lower() == "sum_insured"]
+    # Removal semantics: any `selected` mark left on a row the surveyor is no
+    # longer selecting is stale state and is cleared before the current picks
+    # are applied.
+    raw_si = fields.get("si_ai_rows", "")
+    if raw_si:
+        try:
+            _rows = json.loads(raw_si) if isinstance(raw_si, str) else list(raw_si or [])
+        except Exception:
+            _rows = None
+        if isinstance(_rows, list):
+            keep = {_selection_key(x.get("name"), x.get("amount")) for x in si_sels}
+            changed = False
+            for _r in _rows:
+                if not isinstance(_r, dict) or not _r.get("selected"):
+                    continue
+                if _selection_key(_r.get("description"), _r.get("amount")) not in keep:
+                    _r.pop("selected", None)
+                    if str(_r.get("relevance") or "").lower() == "selected by the surveyor":
+                        _r["applies_to_loss"] = False
+                        _r["relevance"] = ""
+                    changed = True
+            if changed:
+                fields["si_ai_rows"] = json.dumps(_rows, ensure_ascii=False)
+                touched.add("si_ai_rows")
+
+    for _sel in sels:
+        _name = str(_sel.get("name") or "").strip()
+        if not _name:
+            continue
+        _lst = str(_sel.get("list") or "clauses").strip().lower()
+        if _lst == "sum_insured":
+            fields["si_ai_rows"] = _merge_si_selection(
+                fields.get("si_ai_rows", ""), _sel)
+            prov["si_ai_rows"] = {"source": "manual"}
+            touched.add("si_ai_rows")
+            continue
+        _key = "policy_" + _lst
+        _cur = str(fields.get(_key, "") or "")
+        _norm = _selection_key(_name)[0]
+        if any(_selection_key(re.sub(r"^\s*[➤•◦*-]\s*", "", _ln))[0] == _norm
+               or _norm in _selection_key(_ln)[0]
+               for _ln in _cur.split(chr(10)) if _ln.strip()):
+            continue                          # already listed by extraction
+        fields[_key] = (_cur.rstrip() + chr(10) if _cur.strip() else "") + "➤ " + _name
+        prov[_key] = {"source": "manual"}
+        touched.add(_key)
+    return touched
 
 
 _SI_OVERFLOW_RE = re.compile(
@@ -2092,7 +2598,12 @@ def _si_amount_text(amount):
     a = str(amount or "").strip()
     if not a:
         return _SI_NIL
-    return _fmt_inr(a) or a
+    # Every rendered monetary value carries "Rs." — the column heading is
+    # "Sum Insured / Limit of Indemnity" and names no currency, so the figure
+    # has to. A policy's own non-monetary wording ("N/A", "Not Covered", a
+    # percentage, a time limit) is not an amount and fmt_money returns it
+    # unchanged.
+    return fmt_money(a) or a
 
 
 def _coi_table_from_field(raw_val):
@@ -2149,7 +2660,7 @@ def _split_loss_spec(v):
             rest = ln[m.end():].strip()
             if rest:
                 out.append("➤ " + rest)
-        elif in_spec and ln.strip().startswith(("•", "➤", "◦")):
+        elif in_spec and _is_marker_line(ln.strip()):
             # One consolidated point per damaged material — the semicolons
             # inside it are part of that description, not a reason to split it
             # into a dozen fragments.
@@ -2669,8 +3180,15 @@ def _apply_fmt(fields):
                 v = re.sub(r"minim-$", "minimum", v)
         if k in _AMOUNT_KEYS:
             v = re.sub(r"^[■□▪▫●○◆◇I]+(?=\d)", "", v).strip()  # strip OCR garbage
-            v = _rs(_fmt_inr(v))
-        elif k in _NAME_KEYS: v = _fmt_name(v)
+            # ONE money formatter (backend/rag/report_text.fmt_money): Indian
+            # grouping, "Rs. " prefix, no ₹/INR, no stray .00. Prose is not
+            # prefixed as a whole — the marked figures inside it are normalised.
+            v = fmt_money(v)
+        elif k in _NAME_KEYS:
+            v = _fmt_name(v)
+        else:
+            # Any other field may still quote an amount mid-sentence.
+            v = money_in_text(v)
         # Project capacity: add MW if bare number
         if k == "solar_project_capacity" and re.match(r"^\d+$", v.strip()):
             v = v.strip() + " MW"
@@ -3110,35 +3628,6 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     except Exception as _e:
         log.debug("Narrative resolution skipped: %s", _e)
 
-    # P6: clauses the surveyor picked in the clause-review dropdown. Merged into
-    # the matching policy_* list BEFORE manual edits, so a manual edit still
-    # wins, and here rather than in a renderer so PDF and DOCX both get them.
-    try:
-        from backend.db.user_overrides_db import get_overrides as _get_ov
-        for _sel in (_get_ov(req.session_id) or {}).get("clause_selections") or []:
-            _name = str(_sel.get("name") or "").strip()
-            if not _name:
-                continue
-            _lst = str(_sel.get("list") or "clauses").strip().lower()
-            if _lst == "sum_insured":
-                # 35.5 — an SI candidate is APPENDED to the Sum Insured rows.
-                # Previously selected rows are preserved (the row already lives
-                # in si_ai_rows; the selection only marks it relevant so the
-                # renderer prints it), and a row absent from si_ai_rows is
-                # inserted once. Exact duplicates are never created.
-                fields["si_ai_rows"] = _merge_si_selection(
-                    fields.get("si_ai_rows", ""), _sel)
-                prov["si_ai_rows"] = {"source": "manual"}
-                continue
-            _key = "policy_" + _lst
-            _cur = str(fields.get(_key, "") or "")
-            if _name.lower() in _cur.lower():
-                continue                      # already listed by extraction
-            fields[_key] = (_cur.rstrip() + "\n" if _cur.strip() else "") + "➤ " + _name
-            prov[_key] = {"source": "manual"}
-    except Exception as _e:
-        log.debug("Clause selections skipped: %s", _e)
-
     if req.manual_fields:
         for k,v in req.manual_fields.items():
             if v is not None: fields[k]=str(v); prov[k]={"source":"manual"}
@@ -3165,6 +3654,19 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     if not req.manual_fields and db_overrides.get("field_overrides"):
         for k, v in db_overrides["field_overrides"].items():
             if v: fields[k] = str(v); prov[k] = {"source": "user_saved"}
+
+    # Explicit Report Builder selections are applied LAST, after manual_fields
+    # and after the stored field_overrides — see _apply_report_selections for
+    # why anything earlier is overwritten by the editor's own copy of the same
+    # keys. Only the keys it touched are re-normalised (a second full
+    # _apply_fmt pass over already-formatted prose is not idempotent).
+    try:
+        _sel_keys = _apply_report_selections(req.session_id, fields, prov)
+        if _sel_keys:
+            fields.update(_apply_fmt({k: fields[k] for k in _sel_keys
+                                      if k in fields}))
+    except Exception as _e:
+        log.debug("Clause selections skipped: %s", _e)
 
     report = _build_report(fields, clean_obs, schema, req.department, req.report_type, req.sub_type, prov, req.deleted_fields)
     report["quality"] = _compute_completeness(fields, schema)
@@ -3572,10 +4074,24 @@ def _render_pdf(report: Dict, session_id: str) -> str:
                                     bulletIndent=bullet_style.leftIndent)
                 _SUB_BULLET_STYLES[bullet_style.name] = st
             return Paragraph(body, st, bulletText="•")
-        if plain.startswith(("➤", "•")):
+        # NOTE the order: this branch must test the bullet GLYPHS, not the
+        # general "is a list line" predicate. An ordered item satisfies that
+        # predicate too, and taking this branch would draw a bullet while
+        # leaving the number in the text body — "• 1. First point".
+        if plain.startswith(_MARKER_GLYPHS):
             body = re.sub(r"^((?:\s*<[^>]+>)*\s*)[➤•]\s*", r"\1",
                           line_html, count=1)
             return Paragraph(body, bullet_style, bulletText="•")
+        # An ORDERED item ("1.", "a)", "iv.") gets the SAME mechanism, with the
+        # source's own marker as the bulletText: the number sits outside the
+        # text body, so the first character and every wrapped line align. It
+        # used to fall through to plain_style, where the number was part of the
+        # paragraph text and wraps returned to the margin.
+        _kind, _mk = _list_marker(line_html)
+        if _kind == "ordered":
+            body = re.sub(r"^((?:\s*<[^>]+>)*\s*)" + re.escape(_mk) + r"\s*",
+                          r"\1", line_html, count=1)
+            return Paragraph(body, bullet_style, bulletText=_mk)
         return Paragraph(line_html, plain_style or bullet_style)
 
     raw = report.get("raw_fields",{})
@@ -3834,7 +4350,7 @@ def _render_pdf(report: Dict, session_id: str) -> str:
                 eff_label = _ovr if _ovr else label
                 # For bullet-style fields (item_description), split inline ➤ markers onto separate lines
                 _bul_cell = None
-                if key == "item_description" and (val.count("➤") + val.count("•")) >= 2:
+                if key == "item_description" and _multi_items(val):
                     val_norm = re.sub(r'(?<!^)(?<!\n)\s*[➤•]\s*', r'\n• ', val)
                     _bl = [l.strip() for l in val_norm.split("\n") if l.strip()]
                     val_html = "<br/>".join(_bl)
@@ -3980,7 +4496,7 @@ def _render_pdf(report: Dict, session_id: str) -> str:
                     # Multi-line value — split on \n, join with <br/>
                     # For bullet policy fields, split inline ➤ markers too
                     _val_str = _gc(val)
-                    if key in _BULLET_POLICY_KEYS and (_val_str.count("➤") + _val_str.count("•")) >= 2:
+                    if key in _BULLET_POLICY_KEYS and _multi_items(_val_str):
                         # Normalize inline ➤ markers (no newlines between them)
                         if "\n" not in _val_str or _val_str.count("\n") < (_val_str.count("➤") + _val_str.count("•")) - 1:
                             _val_str = re.sub(r"(?<!^)(?<!\n)\s*[➤•]\s*", r"\n• ", _val_str)
@@ -4029,7 +4545,7 @@ def _render_pdf(report: Dict, session_id: str) -> str:
                         # edge is flush, not ragged. Short values stay default.
                         _long = len(_val_str) > 80
                         _vstyle = (S.get("val_just", S["val"]) if _long else S["val"])
-                        _bul = [l for l in lines if l.lstrip().startswith(("•", "➤", "◦"))]
+                        _bul = [l for l in lines if _is_marker_line(l.lstrip())]
                         if len(_bul) >= 2:
                             # any multi-bullet value: one Paragraph per bullet so
                             # wrapped lines start under the text, not under the dot
@@ -4327,35 +4843,40 @@ def _render_pdf(report: Dict, session_id: str) -> str:
         # FIRST: split on inline ➤/• markers if they appear multiple times without newlines
         # This handles AI output like: "➤ first bullet ➤ second bullet ➤ third bullet"
         # We split BEFORE the ➤ symbol, keeping it as the bullet prefix
-        text = val_str
-        # Normalize: if there are 2+ ➤ markers in the text, ensure each is preceded by newline
-        if (text.count("➤") + text.count("•")) >= 2:
-            # Insert newline before each ➤ (except at the very start)
-            text = re.sub(r'(?<!^)(?<!\n)\s*[➤•]\s*', r'\n• ', text)
-        # Same for • markers if used
-        if text.count("•") >= 2 and "\n" not in text:
-            text = re.sub(r'(?<!^)(?<!\n)\s*•\s*', r'\n• ', text)
-        
-        raw_lines = [l.strip() for l in text.split("\n") if l.strip()]
-        is_bullets = any(l.startswith(("•","-","*","►","➤")) for l in raw_lines[:5])
-        
+        # The canonical list model decides what each line IS (bullet, ordered
+        # item at its own level, or plain) — see backend/rag/report_text. This
+        # block used to re-decide: it re-prefixed "• " to EVERY line, so an item
+        # that already carried the source's own numbering printed as
+        # "• 1. First point", and an inline run was split on the bullet glyph
+        # alone so numbered items stayed side by side.
+        text = normalize_list_text(val_str)
+        raw_lines = [l for l in text.split("\n") if l.strip()]
+        is_bullets = any(_is_marker_line(l) or l.lstrip().startswith(("-", "*"))
+                         for l in raw_lines[:5])
+
         out = []
         if is_bullets:
             for line in raw_lines:
-                is_sub = line.startswith(("  -","   -","    -"))
-                clean = re.sub(r"^[\s]*[•\-\*►➤]\s*", "", line).strip()
+                is_sub = (line.startswith(("  -", "   -", "    -"))
+                          or _list_marker(line)[0] == "sub")
+                _kind, _mk = _list_marker(line)
+                if _kind == "ordered":
+                    clean = line.strip()[len(_mk):].strip()
+                else:
+                    clean = re.sub(r"^[\s]*[•◦\-\*►➤]\s*", "", line).strip()
                 if not clean: continue
+                # An ordered item keeps its OWN marker; only an unmarked or
+                # bullet line is given the canonical bullet. Never both.
+                pfx = (f"{_mk} " if _kind == "ordered"
+                       else "&nbsp;&nbsp;&nbsp;&nbsp;‐ " if is_sub else "• ")
                 if "|" in clean and clean.count("|") >= 2:
                     parts = [p.strip() for p in clean.split("|")]
                     st_text = " | ".join(
                         f"<b>{p.split(':')[0].strip()}</b>: {p.split(':',1)[1].strip()}"
                         if ':' in p else p for p in parts)
-                    pfx = "&nbsp;&nbsp;&nbsp;&nbsp;‐ " if is_sub else "• "
                     out.append(f"{pfx}{st_text}")
-                elif is_sub:
-                    out.append(f"&nbsp;&nbsp;&nbsp;&nbsp;‐ {clean}")
                 else:
-                    out.append(f"• {clean}")
+                    out.append(f"{pfx}{clean}")
         else:
             paras = val_str.split("\n\n")
             for p in paras:
@@ -4615,7 +5136,7 @@ def _render_pdf(report: Dict, session_id: str) -> str:
                 sub_val = (_fsr_fields.get(sub_key, "") or "").strip()
                 if sub_val:
                     # Normalize inline ➤ markers (no newlines between them)
-                    if (sub_val.count("➤") + sub_val.count("•")) >= 2 and sub_val.count("\n") < (sub_val.count("➤") + sub_val.count("•")) - 1:
+                    if _multi_items(sub_val) and sub_val.count("\n") < (sub_val.count("➤") + sub_val.count("•")) - 1:
                         sub_val = re.sub(r'(?<!^)(?<!\n)\s*[➤•]\s*', r'\n• ', sub_val)
                     # Bold label + content; line breaks become <br/> for HTML rendering
                     paras10.append(f"<b><u>{sub_label}:</u></b><br/>"
@@ -5149,13 +5670,26 @@ def _render_docx(report: Dict, session_id: str) -> str:
         _set_font(r, size=size, bold=False)
 
     def _bullet_hang(p, text, indent_cm=0.5):
-        """v23: hanging bullet — '•' + tab with a tab stop equal to the left
+        """Hanging list item — marker + tab with a tab stop equal to the left
         indent, so the first content char and every wrap line start at the
-        same x (wraps no longer drift right of the first line)."""
+        same x (wraps no longer drift right of the first line).
+
+        The marker may be a bullet or the source's own ORDERED marker; an
+        ordered item used to get no hanging indent at all in Word, because this
+        only ever matched the bullet glyphs. It is the same mechanism either
+        way, so PDF and DOCX cannot drift apart. An ordered marker needs a
+        wider gutter than a bullet, so the indent grows with its width.
+        """
+        _kind, _mk = _list_marker(text)
+        if _kind == "ordered":
+            indent_cm = max(indent_cm, 0.35 + 0.19 * len(_mk))
         pf = p.paragraph_format
         pf.left_indent = Cm(indent_cm)
         pf.first_line_indent = Cm(-indent_cm)
         pf.tab_stops.add_tab_stop(Cm(indent_cm))
+        if _kind == "ordered":
+            return re.sub(r"^\s*" + re.escape(_mk) + r"\s*", _mk + "\t",
+                          text, count=1)
         return re.sub(r"^[➤•◦]\s*", "•\t", text, count=1)
 
     def _data_row(table, label, value, bg_label=False, key="", rich=False):
@@ -5177,7 +5711,7 @@ def _render_docx(report: Dict, session_id: str) -> str:
         _val = value or ""
         if key in _CAPS_KEYS:
             _val = _smart_caps(_val, key in _WORDCAPS_KEYS)
-        if (_val.count("➤") + _val.count("•")) >= 2:
+        if _multi_items(_val):
             _val = re.sub(r"(?<!^)(?<!\n)\s*[➤•]\s*", r"\n• ", _val)
         lines = _val.split("\n")
         if key in ("insured", "insurer") and len(lines) > 1:
@@ -5197,7 +5731,7 @@ def _render_docx(report: Dict, session_id: str) -> str:
             stripped_line = ln.strip()
             if _use_justify:
                 p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-            if stripped_line.startswith(("➤", "•", "◦")):
+            if _is_marker_line(stripped_line):
                 # ◦ = child bullet — one indent level deeper than parent •
                 stripped_line = _bullet_hang(
                     p, stripped_line,
@@ -5467,7 +6001,7 @@ def _render_docx(report: Dict, session_id: str) -> str:
                     p2.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
                     p2.paragraph_format.space_after = Pt(3)
                     _pline = para_text.strip()
-                    if _pline.startswith(("➤", "•")):
+                    if _is_marker_line(_pline):
                         _pline = _bullet_hang(p2, _pline, 0.4)
                     _write_rich(p2, _pline, size=10, rich=True)
         doc.add_paragraph().paragraph_format.space_after = Pt(2)
@@ -5735,7 +6269,7 @@ def _render_docx(report: Dict, session_id: str) -> str:
                 # Multi-line content: each \n becomes a new paragraph in the cell
                 # Also split on inline ➤ markers if multiple bullets on one line
                 _text = para
-                if (_text.count("➤") + _text.count("•")) >= 2:
+                if _multi_items(_text):
                     _text = re.sub(r'(?<!^)(?<!\n)\s*[➤•]\s*', r'\n• ', _text)
                 lines = _text.split("\n")
                 for i, ln in enumerate(lines):
@@ -5749,7 +6283,7 @@ def _render_docx(report: Dict, session_id: str) -> str:
                         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
                     # Hanging indent for bullet lines so wraps align under content
                     _bln = ln.strip()
-                    if _bln.startswith(("➤", "•")):
+                    if _is_marker_line(_bln):
                         ln = _bullet_hang(p, _bln)
                     # Bold + underline labels (like "Quantity:")
                     if ":" in ln and not ln.startswith("➤") and not ln.startswith("•"):

@@ -160,6 +160,17 @@ _COMMON_RULES = (
     "- If the document lists items individually (e.g. Male MC4, Female MC4, "
     "conduit pipe), list ALL of them with their exact quantities — never lump "
     "as 'accessories'.\n"
+    "- LANGUAGE: the report is written in ENGLISH regardless of the document's "
+    "language. A document may be in Hindi, Bengali, Assamese, Marathi, "
+    "Gujarati, Tamil, Telugu or a mixture, or carry OCR transliteration. "
+    "Return every DESCRIPTIVE value (item names, specifications, descriptions, "
+    "business, locations stated in words, reasons) in English. Return "
+    "IDENTIFIERS and official names exactly as printed, untranslated: policy, "
+    "claim, case, model, serial, registration and GST numbers, e-mail "
+    "addresses, company names. If a term has no faithful English equivalent, "
+    "transliterate it; if a detail cannot be rendered faithfully at all, return "
+    "null for it. NEVER invent a translation and never return source-language "
+    "prose as a descriptive value.\n"
     "- Output STRICT JSON only. No markdown, no commentary, no code fences."
 )
 
@@ -211,13 +222,24 @@ _DOC_FIELDS: Dict[str, Dict[str, str]] = {
     },
     "JIR": {
         "affected_item_name": "The FULL 'Occurrence of loss' / affected-items line VERBATIM with ALL quantities and item types (e.g. 'Cable & Connector - 263 Nos / Conduit Pipe 1500 mtr / 5.07 KM Cable'). Do not summarise.",
-        "item_quantities": "Each distinct stolen/damaged item with its exact quantity. JSON array of {item, quantity}.",
+        "item_quantities": ("EVERY distinct stolen/damaged/affected item listed anywhere in "
+                            "this document, one entry each, exactly as printed. JSON array of "
+                            "{item, specification, quantity, unit, category}. 'item' is the item "
+                            "name; 'specification' is its model/make/rating/size as printed and is "
+                            "null when the document prints none; 'quantity' is the bare number and "
+                            "is null when the document does not state one -- NEVER guess, infer or "
+                            "carry a quantity over from another line; 'unit' is the unit as printed "
+                            "(Nos, Pcs, Mtr, Kg, Set, ...) or null; 'category' is the grouping "
+                            "heading the document itself prints above the item, or null when it "
+                            "prints none -- never invent a grouping. Do not summarise, do not merge "
+                            "two printed lines into one, and do not drop an item because its "
+                            "quantity is unclear."),
         "date_of_loss": "Date of loss exactly as written.",
         "date_of_survey": "Date of survey exactly as written.",
         "location_of_loss": "Location of loss / site address.",
         "held_in_presence_of": "Persons in whose presence the survey was held (designations if given).",
         "place_held_at": "Place where the survey/inspection was held.",
-        "estimated_loss": "Estimated / intimated loss amount as per JIR. Keep all digits.",
+        "estimated_loss": "The INITIAL ESTIMATE of the loss — an amount the document itself labels as estimated / estimate / approximate / intimated loss. Keep all digits. This is NOT the amount later claimed: never put a figure labelled claim bill, claim amount, final claim or revised claim here, and never put an invoice total here.",
         "cause_of_loss_short": "Cause of loss as stated in the JIR (short, verbatim — not your own words).",
         "security_guards": "Security guard count if stated, e.g. 'Day: 11, Night: 11'. Verbatim. If not stated, null.",
         "cctv_detail": "CCTV detail / count if stated, e.g. '18 Nos.'. If not stated, null.",
@@ -249,13 +271,14 @@ _DOC_FIELDS: Dict[str, Dict[str, str]] = {
         "intimation_date": "Date of intimation / appointment exactly as written.",
         "broker": "Broker name if mentioned.",
         "internal_file_no": "Insurer's internal file/claim number if mentioned.",
-        "reported_loss_amount": "Loss amount mentioned in the intimation, if any. Keep all digits.",
+        "reported_loss_amount": "Loss amount reported at first notification, if any. Keep all digits. This is an initial figure, not an amount later claimed.",
         "loss_site": "Loss site / location mentioned in the intimation.",
     },
     "INVOICE": {
         "invoice_no": "Invoice number exactly as printed.",
         "invoice_date": "Invoice date exactly as written.",
         "invoice_amount": "Invoice total / value. Keep all digits.",
+        "claim_bill_amount": "The amount CLAIMED, taken only from a figure the document itself identifies as a claim bill, claim amount, amount claimed, final claim or revised claim. Keep all digits, exactly as printed. Never put an estimated / approximate / intimated loss figure here, and never infer this from an invoice total, a sum insured or any other amount that is not labelled as claimed. If the document does not label an amount that way, return null.",
         "supplier": "Supplier / seller / consignor name.",
         "buyer": "Buyer / consignee name.",
         "line_items": "Line items with quantity and amount. JSON array of {description, quantity, amount}.",

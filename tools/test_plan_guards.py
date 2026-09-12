@@ -199,8 +199,14 @@ def _p4_norm():
 def _p4_nil():
     from backend.api.report import _si_amount_text
     assert _si_amount_text("") == "Nil"
-    for verbatim in ("N/A", "Not Covered", "0"):
+    # The policy's own WORDING is kept verbatim - "N/A" and "Not Covered" are
+    # statements, not figures, and do not mean the same thing as Nil.
+    for verbatim in ("N/A", "Not Covered"):
         assert _si_amount_text(verbatim) == verbatim, verbatim
+    # A FIGURE is a figure: zero is an amount and prints like every other
+    # rendered amount (ONE money formatter, report_text.fmt_money).
+    assert _si_amount_text("0") == "Rs. 0", _si_amount_text("0")
+    assert _si_amount_text("1000000") == "Rs. 10,00,000", "Indian grouping"
 
 
 @check("P4 position-keyed SI state is cleared on re-extraction")
@@ -306,7 +312,12 @@ def _p6_excess():
     assert "<b>For Storage and Erection Claims</b>" in exc, exc
     head = [ln for ln in exc.splitlines() if "<b>" in ln][0]
     assert not head.lstrip()[0] in "➤•◦", head
-    assert "➤ 5% of the claim amount" in exc, exc
+    # ONE canonical bullet (report_text.BULLET). The renderers used to convert
+    # the arrow at render time while the Report Builder showed the arrow, so
+    # the screen and the report disagreed about the same value.
+    from backend.rag.report_text import BULLET
+    assert f"{BULLET} 5% of the claim amount" in exc, exc
+    assert "➤" not in exc, f"a non-canonical marker survived: {exc!r}"
 
 
 @check("P6 policy list keys render markup so <b> is not printed literally")

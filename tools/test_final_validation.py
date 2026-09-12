@@ -68,10 +68,13 @@ head("A. ILA Occurrence of Loss & Observation — rendered output")
 from backend.api import report as R
 from backend.rag import repo_narrative as RN
 
-# A1 — the deterministic cap never lets more than 5 through, and never pads.
-seven = "\n".join(f"- point {i}" for i in range(1, 8))
-check("A1 seven model bullets are capped at five",
-      len(RN._ila_bullets(seven).strip().split("\n")) == 5)
+# A1 — the deterministic cap. The ILA section's ceiling is RN._ILA_MAX_BULLETS:
+# at most that many, aiming at 6-7 where the evidence supports them, and it
+# NEVER pads.
+_CAP = RN._ILA_MAX_BULLETS
+nine = "\n".join(f"- point {i}" for i in range(1, 10))
+check(f"A1 nine model bullets are capped at {_CAP}",
+      len(RN._ila_bullets(nine).strip().split("\n")) == _CAP)
 check("A2 two supported points stay two (no padding)",
       len(RN._ila_bullets("- one\n- two").strip().split("\n")) == 2)
 check("A3 an empty answer produces no bullets",
@@ -96,22 +99,28 @@ _rep = {
 _blocks = R._obs_blocks(_rep, _rep["raw_fields"], False)
 _lines = [l for l in _blocks[0][1].split("\n") if l.strip()] if _blocks else []
 check("A4 the ILA prints ONE unlabelled occurrence block", len(_blocks) == 1)
-_over = len(_lines) > 5
-check("A5 the rendered ILA occurrence stays at five bullets or fewer",
+# The ceiling belongs to the SECTION, not to the model answer: the loss
+# narrative and the deterministic intimation-delay point are appended AFTER
+# _ila_bullets has run, and _obs_blocks caps the printed list again, so the
+# section total can never exceed it.
+_over = len(_lines) > _CAP
+check(f"A5 the rendered ILA occurrence stays at {_CAP} bullets or fewer",
       not _over, f"{len(_lines)} rendered")
-if _over:
-    note(f"A5: the rendered ILA occurrence carried {len(_lines)} bullets — the "
-         f"model's 5 plus the loss narrative appended by _obs_blocks. The cap "
-         f"in repo_narrative._ila_bullets is applied BEFORE that append.")
+check("A5b every printed line carries the canonical bullet",
+      all(l.strip().startswith(RN.BULLET) for l in _lines),
+      f"{[l[:12] for l in _lines]}")
 
 # A6 — bullet length. The cap is deterministic; the ~30-word limit is a PROMPT
 # instruction only, so this measures the prompt, not an enforced ceiling.
 _p = RN._p_ila_occurrence("facts", "Solar")
-check("A6 the prompt states the 5-bullet maximum", "MAXIMUM 5 bullets" in _p)
+check(f"A6 the prompt states the {_CAP}-bullet maximum",
+      f"AT MOST {_CAP} bullets" in _p)
 check("A7 the prompt states the per-bullet length limit",
-      "two printed lines" in _p and "30 words" in _p)
-check("A8 the prompt forbids padding", "NEVER invent a fact" in _p)
-check("A9 the prompt forbids storytelling", "NO storytelling" in _p)
+      "printed lines" in _p and "words" in _p)
+check("A8 the prompt forbids padding",
+      "NEVER pad" in _p and "Never invent a fact" in _p)
+check("A9 the prompt forbids storytelling / scene-setting",
+      "NO scene-setting" in _p)
 check("A10 the prompt forbids repeating the insured/project (common sections)",
       "NO background about the insured" in _p)
 note("A6-A10: bullet LENGTH and non-storytelling are prompt instructions with "

@@ -295,9 +295,10 @@ SECTION_LOSS_DETAILS: List[FieldDef] = [
         label="Location of Loss",
         section="3. LOSS DETAILS",
         regex_hints=[
-            # Mail: "Loss Location\n:::-\nAkhandhana Village..."
+            # Label-anchored only. A hint naming one case's village is that
+            # case's answer applied to every other case.
             r"Loss\s*Location\s*\n[^\n]{0,10}\n\s*([^\n]{10,200})",
-            r"(Akhandhana\s*Village[^\n]{0,150})",
+            r"(?:Loss|Incident)\s*(?:Location|Address|Site|Place)\s*[:\-]?\s*([^\n]{10,200})",
         ],
         required=True,
         llm_question="Exact location/address where the loss occurred?",
@@ -338,11 +339,20 @@ SECTION_PROJECT_SOLAR: List[FieldDef] = [
         key="solar_insured_business",
         label="Insured's Business",
         section="4. PROJECT DETAILS",
+        # Label-anchored ONLY. A technology word appearing somewhere in the case
+        # documents is not a statement of the insured's trade, and the report's
+        # project classification is not evidence of one either — a hint that
+        # matches "solar" anywhere writes the project type into a factual field
+        # for every case that happens to mention it.
         regex_hints=[
-            r"(?:Electric\s*Generation\s*Station[^\n]{0,30}Solar\s*Plant)",
-            r"(?:electric\s*generation|solar\s*power\s*plant|generation\s*station)",
+            r"(?:Business|Nature)\s*of\s*(?:the\s*)?(?:Insured|Trade|Business)\s*[:\-]?\s*([^\n]{5,120})",
+            r"(?:Occupancy|Trade|Occupation)\s*[:\-]\s*([^\n]{5,120})",
         ],
-        llm_question="Insured's business for this solar project? (e.g. 'Electric Generation Station – Solar Plant'). Fix OCR spacing.",
+        llm_question=("What business or trade does the insured carry on, as STATED in "
+                      "the documents (business-of-the-insured, occupancy, trade or "
+                      "registration description)? Never answer from the report's "
+                      "project type or from the kind of installation surveyed. "
+                      "null if the documents do not state it."),
     ),
     FieldDef(
         key="solar_project_capacity",
@@ -372,15 +382,22 @@ SECTION_PROJECT_SOLAR: List[FieldDef] = [
         key="solar_risk_location",
         label="Risk Location as per Policy",
         section="4. PROJECT DETAILS",
-        regex_hints=[r"(?:akhandhana\s*village[^\n]{0,200})"],
-        llm_question="Solar plant risk location as per policy?",
+        # Label-anchored. A hint naming one case's village is that case's answer
+        # applied to every other case.
+        regex_hints=[
+            r"(?:Risk\s*Location|Location\s*of\s*Risk|Situation\s*of\s*Risk|"
+            r"Site\s*Address)\s*[:\-]?\s*([^\n]{5,200})",
+        ],
+        llm_question="Risk location as per the policy schedule? null if not stated.",
     ),
 ]
 
 # ─── 4b. WTG ─────────────────────────────────────────────────────────────────
 SECTION_PROJECT_WTG: List[FieldDef] = [
     FieldDef(key="wtg_insured_business", label="Insured's Business", section="4. PROJECT DETAILS",
-             llm_question="Insured's business for WTG project?"),
+             llm_question=("What business or trade does the insured carry on, as STATED "
+                           "in the documents? Never answer from the report's project "
+                           "type. null if the documents do not state it.")),
     FieldDef(key="wtg_total_nos", label="Total Nos. of WTG", section="4. PROJECT DETAILS",
              llm_question="Total number of Wind Turbine Generators?"),
     FieldDef(key="wtg_total_capacity", label="Total Capacity of the Project", section="4. PROJECT DETAILS",

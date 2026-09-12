@@ -34,6 +34,10 @@ import logging
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+# Canonical list marker (see backend/rag/report_text.py) - the bullet the
+# Report Builder, the PDF and the DOCX all show.
+from backend.rag.report_text import BULLET
+
 log = logging.getLogger(__name__)
 
 
@@ -62,6 +66,14 @@ _GLOBAL_RULES = (
     "observation whichever way it is written.\n"
     "- NEVER write raw survey coordinates — no latitude/longitude values, no "
     "'COORDINATES- LAT ... LONG ...'. Name the place in words instead.\n"
+    "- WRITE IN ENGLISH, always, whatever language the documents are in. The "
+    "documents may be in Hindi, Bengali, Assamese, Marathi, Gujarati, Tamil, "
+    "Telugu or a mixture, and may include OCR transliteration. State the facts "
+    "in English prose. Keep VERBATIM and untranslated: policy, claim, case, "
+    "model, serial, registration and GST numbers, e-mail addresses, and "
+    "official company names. Where a description cannot be rendered faithfully "
+    "in English, transliterate the term or omit that detail — NEVER guess a "
+    "translation and never leave source-language prose in the report.\n"
     "- Dates in DD/MM/YYYY. Write 'INR' not the rupee symbol. Say "
     "'underwriters' not 'stakeholders'; 'we'/'our survey team' not "
     "'inspection team'.\n"
@@ -154,6 +166,46 @@ _NO_POLICY_RULE = (
     "Focus strictly on the incident, the affected property, and what was "
     "physically observed.\n"
 )
+
+
+# -----------------------------------------------------------------------------
+# What business is the insured in?
+#
+# The insured's business is a fact about the INSURED. The report's project type
+# (Solar / WTG / Erection) says what KIND OF RISK was surveyed and is never
+# evidence of a trade - see _p_about, which is deliberately not given it.
+#
+# Evidence order: what the case documents / API state, then a public lookup of
+# the insured's own name, then nothing. The lookup runs only when the case data
+# is silent, so a documented business is never second-guessed and nothing is
+# paid for when one exists. What it returns is UNCONFIRMED: it may support the
+# line of business and nothing else.
+# -----------------------------------------------------------------------------
+_BUSINESS_KEYS = ("solar_insured_business", "wtg_insured_business",
+                  "insureds_business", "insured_business",
+                  "erection_insured_business")
+
+
+def _insured_business_hint(fields: Dict[str, str]) -> str:
+    for k in _BUSINESS_KEYS:
+        if (fields.get(k) or "").strip():
+            return ""                     # the case data already says so
+    try:
+        from backend.rag.business_lookup import lookup_insured_business
+        desc = lookup_insured_business(fields.get("insured", "") or "")
+    except Exception as e:                # never block the narrative
+        log.debug("insured business lookup unavailable: %s", e)
+        return ""
+    if not desc:
+        return ""
+    return ("\nINSURED'S BUSINESS - EXTERNAL, UNCONFIRMED: a public search of "
+            "the insured's own name returned the description below. Use it ONLY "
+            "to state the insured's line of business, and only if it is "
+            "consistent with the case documents. It is NOT case evidence: never "
+            "use it for any policy, coverage, project, loss or claim fact, never "
+            "quote it verbatim, and never cite or name a source or web address. "
+            "Ignore it entirely if it does not clearly describe this insured.\n"
+            f"- {desc}\n")
 
 
 def _facts_block(fields: Dict[str, str], slim: bool = False) -> str:
@@ -371,7 +423,7 @@ def _bulletize(text: str) -> str:
         line = line.strip()
         line = re.sub(r"^[➤•\-\*]+\s*", "", line)   # strip any leading marker
         if line:
-            out.append(f"➤ {line}")
+            out.append(f"{BULLET} {line}")
     return "\n".join(out)
 
 
@@ -671,21 +723,47 @@ def _p_preamble(facts: str, sub_type: str, depth: str = "ila") -> str:
 
 
 def _p_about(facts: str, sub_type: str, depth: str = "ila") -> str:
+    """About the Insured.
+
+    `sub_type` is accepted for signature compatibility with every other prompt
+    builder and is deliberately NOT interpolated. It is the report's PROJECT
+    classification (Solar / WTG / Erection), chosen in the Report Builder — it
+    says what kind of risk is being surveyed, never what the insured's business
+    is. Naming it here is what produced "the insured is engaged in solar
+    electricity generation" for an insured whose documents describe an entirely
+    different trade.
+    """
     return (
-        f"Write 'About the Insured' (prose, 1-2 SHORT paragraphs, 2-4 "
-        f"sentences each) describing the insured's identity and business "
-        f"context relevant to this {sub_type} claim — their industry or role "
-        f"in the project and any background that helps explain the claim. "
-        f"State the insured's address at most ONCE.\n"
-        f"- Narrative context ONLY: no figures, no amounts, no policy terms, "
-        f"no loss details.\n"
-        f"- ABOUT THE INSURED, NOT ABOUT THE PROJECT. Never describe the "
-        f"plant, project or installation: no capacities or ratings (TPD, MW, "
-        f"MWp, KW, KVA, TPH, MTPA), no plant configuration or unit list (e.g. "
-        f"'400 TPD solvent extraction plant', '15 MW co-generation plant'), no "
-        f"equipment inventory, no commissioning date, no project scope or "
-        f"contract details. Those belong to 'Project Details'. Name the line "
-        f"of business in words only ('the Insured manufactures edible oils').\n\n"
+        "Write 'About the Insured' (prose, about 2 lines, at most 2 short "
+        "paragraphs) describing WHO the insured is and WHAT BUSINESS they "
+        "carry on. Keep only what is relevant to identifying the insured and "
+        "their line of business.\n"
+        "- EVIDENCE FOR THE BUSINESS: the insured's own name and constitution, "
+        "and what the case documents state about their trade — the goods or "
+        "services on their invoices, letterhead, GST/registration description, "
+        "the policy's description of the insured's business or occupancy, and "
+        "any explicit statement of their activity.\n"
+        "- NEVER derive the business from the report's project type, sub-type, "
+        "risk classification, department or report format, and never from the "
+        "kind of installation that was surveyed or the peril that occurred. A "
+        "project classification is not evidence of a trade. If the documents "
+        "do not support a line of business, and no EXTERNAL, UNCONFIRMED "
+        "note below supports one either, describe the insured WITHOUT "
+        "naming one — never guess and never fabricate.\n"
+        "- An 'EXTERNAL, UNCONFIRMED' line in the facts below, if present, "
+        "is a public description of the insured. It may support the LINE "
+        "OF BUSINESS only. Never use it for a policy, coverage, project, "
+        "loss or claim fact, never quote it verbatim, and never name or "
+        "cite its source.\n"
+        "- ABOUT THE INSURED, NOT ABOUT THE PROJECT. Never describe the "
+        "plant, project or installation: no capacities or ratings (TPD, MW, "
+        "MWp, KW, KVA, TPH, MTPA), no plant configuration or unit list, no "
+        "equipment inventory, no commissioning date, no project scope or "
+        "contract details. Those belong to 'Project Details'.\n"
+        "- No figures, no amounts, no policy terms, no loss details, no "
+        "company history, no marketing language, no web addresses, no e-mail "
+        "addresses and no telephone numbers. State the insured's address at "
+        "most ONCE.\n\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn only the description."
         + _ila_budget("about_the_insured", depth)
     )
@@ -728,25 +806,72 @@ def _p_page1_brief(facts: str, sub_type: str, depth: str = "ila") -> str:
     )
 
 
+# Project evidence = a stated fact ABOUT THE PROJECT, in any project schema.
+# The report's sub_type is not in this list on purpose.
+_PROJECT_EVIDENCE_KEYS = (
+    "solar_project_capacity", "solar_commissioning_date", "solar_risk_location",
+    "solar_project_name", "solar_project_location",
+    "wtg_total_nos", "wtg_total_capacity", "wtg_affected_capacity",
+    "wtg_commissioning_date", "wtg_location", "wtg_project_location",
+    "wtg_make_model",
+    "erection_project_name", "erection_project_location", "erection_principal",
+    "erection_contractor", "erection_contract_value",
+    "erection_commissioning_date",
+    "project_capacity", "commissioning_date", "risk_location",
+)
+_NO_PROJECT_RE = re.compile(r"^\s*none\.?\s*$", re.I)
+
+
+def _has_project_evidence(fields: Dict[str, str]) -> bool:
+    for k in _PROJECT_EVIDENCE_KEYS:
+        v = (fields.get(k) or "").strip()
+        if v and v.lower() not in ("na", "n/a", "nil", "none", "awaited",
+                                   "not available", "not stated"):
+            return True
+    return False
+
+
+def _project_para(text: str) -> str:
+    """Post-processor: an explicit NONE means the documents supported no
+    project statement, so the field stays empty rather than being filled with
+    a description of a project nobody evidenced."""
+    out = _flatten_para(text)
+    return "" if _NO_PROJECT_RE.match(out or "") else out
+
+
 def _p_project_desc(facts: str, sub_type: str, depth: str = "ila") -> str:
+    """Project Details.
+
+    `sub_type` is accepted for signature compatibility and is deliberately NOT
+    interpolated, and no technology is named as an example. The report's project
+    classification says which PROJECT DETAILS fields are printed; it is not
+    evidence that a plant, its capacity, its components or its commissioning
+    status exist. Naming the classification here, and listing "modules,
+    inverters, mounting structures" as the shape of the answer, is what produced
+    a full solar-plant description for a case whose documents describe no plant
+    at all. The caller only reaches this prompt when project evidence exists.
+    """
     return (
-        f"Write a detailed paragraph (4-8 sentences, prose) describing the "
-        f"insured {sub_type} project/plant for the PROJECT DETAILS section: "
-        f"what the project is for, its capacity, the main parts/components "
-        f"and technology involved (e.g. for solar: modules, inverters, "
-        f"structures; for WTG: make/model, tower, nacelle, blades; for "
-        f"erection: the works being erected), commissioning status, and any "
-        f"technical specifications available in the documents. Name the "
-        f"principal (project owner) and the contractor as given in the "
-        f"policy or contract documents, if stated. You may open "
-        f"with one brief sentence about the insured (who they are / their "
-        f"business) before describing the project.\n"
-        f"- Use EXACT figures from the documents; never invent specs.\n"
-        f"- STRICTLY about the insured and the project ONLY. Do NOT mention "
-        f"the loss, incident, damage, FIR, claim, survey, or inspection in "
-        f"any form — those belong to other sections.\n"
+        "Write a short paragraph for the PROJECT DETAILS section describing "
+        "ONLY the project facts the documents actually state: what the project "
+        "or insured installation is, its capacity or size, its named "
+        "components, its commissioning status, and the principal and "
+        "contractor — each ONLY where the facts below state it.\n"
+        "- Every sentence must rest on a stated fact. Use EXACT figures. "
+        "Never invent a capacity, a component list, a technology, a "
+        "configuration or a commissioning status, and never describe a kind of "
+        "installation the documents do not describe.\n"
+        "- NEVER derive any project fact from the report's project type, "
+        "sub-type, department or report format. A project classification is a "
+        "reporting category, not evidence about the site.\n"
+        "- If the facts below support only one or two project statements, "
+        "write only those. If they support none, return exactly: NONE\n"
+        "- Do NOT describe the insured or their business here — that is 'About "
+        "the Insured'.\n"
+        "- Do NOT mention the loss, incident, damage, FIR, claim, survey or "
+        "inspection in any form.\n"
         f"{_NO_POLICY_RULE}\n\n"
-        f"VERIFIED FACTS:\n{facts}\n\nReturn only the paragraph."
+        f"VERIFIED FACTS:\n{facts}\n\nReturn only the paragraph, or NONE."
         + _ila_budget("project_description", depth)
     )
 
@@ -794,34 +919,58 @@ def _p_affected_spec(facts: str, sub_type: str, depth: str = "ila") -> str:
 # different things from the same evidence.
 # ─────────────────────────────────────────────────────────────────────────────
 def _p_ila_occurrence(facts: str, sub_type: str, depth: str = "ila") -> str:
+    """The ILA's one occurrence section.
+
+    `sub_type` is accepted for signature compatibility and is deliberately NOT
+    interpolated: the report's project classification is not a fact about what
+    happened, and naming it invites the model to describe an installation the
+    evidence never mentioned.
+    """
     return (
-        f"Write the 'Occurrence of Loss & Observation' section of an INTERIM "
-        f"LOSS ADVICE for this {sub_type} claim as a SHORT BULLET LIST.\n"
-        f"- MAXIMUM 5 bullets. 4 is normal. Use FEWER if fewer are genuinely "
-        f"supported by the evidence — 3 well-founded bullets beat 5 padded "
-        f"ones. NEVER invent a fact to reach five.\n"
-        f"- Each bullet is ONE sentence, at most two printed lines "
-        f"(~30 words). Information-dense, factual, professional.\n"
-        f"- Between them the bullets must cover, in this order and only where "
-        f"the evidence supports it: what occurred (with the date as "
-        f"DD-MM-YYYY), the established or indicated cause, what was damaged "
-        f"and how badly, and what we observed/verified at survey.\n"
-        f"- NO storytelling, NO background about the insured or the project, "
-        f"NO repetition of a point already made, NO scene-setting, NO "
-        f"concluding summary bullet.\n"
-        f"- Where the cause is not established by the documents, say so "
-        f"plainly instead of asserting one.\n"
-        f"- If the affected items must be named, put ALL their names on ONE "
-        f"line, comma separated, wrapped in <b>...</b>.\n"
+        "Write the 'Occurrence of Loss & Observation' section of an INTERIM "
+        "LOSS ADVICE as a BULLET LIST.\n"
+        "- AT MOST 7 bullets. Aim for 6 to 7 when the evidence genuinely "
+        "supports that many. NEVER pad: if only 4 points are supported, write "
+        "4. Never invent a fact to reach a count.\n"
+        "- Each bullet is a self-contained point of about 3 to 4 printed lines "
+        "(roughly 45 to 65 words). Say what happened, how it happened, what "
+        "was observed or verified and what supports it. Information-dense, "
+        "with no filler sentence added to reach the length.\n"
+        "- Cover DISTINCT aspects, one per bullet, only where the evidence "
+        "supports them, in this order: (1) the loss event and its timeline, "
+        "with dates written DD-MM-YYYY; (2) how the loss occurred - the mode "
+        "or mechanism, and the cause where it is established; (3) the physical "
+        "evidence at the point of entry or at the damaged equipment; (4) what "
+        "was lost or damaged, by category; (5) what we checked, matched, "
+        "verified, or could not verify and WHY; (6) security arrangements as "
+        "observed - guards, locks, fencing, CCTV - stating plainly the reason "
+        "any footage or record could not be reviewed.\n"
+        "- State the CAUSAL LINK, not two loose facts side by side. Where a "
+        "record could not be examined, say in the same sentence what made it "
+        "unavailable, exactly as the evidence puts it.\n"
+        "- NEVER repeat a fact already made in another bullet, and never write "
+        "a summary or concluding bullet.\n"
+        "- NO background about the insured, their business or the project, NO "
+        "scene-setting, and NO generic opener such as 'During our survey, "
+        "several things were observed'.\n"
+        "- Keep separate things separate: a CCTV count is a CCTV count and is "
+        "never reported as a number of guards, and a guard count is written "
+        "only where the evidence states one.\n"
+        "- Where the cause is not established by the documents, say so plainly "
+        "instead of asserting one.\n"
+        "- Do NOT write a point about delay in intimation: it is added "
+        "deterministically from the recorded dates when it applies.\n"
+        "- If the affected items must be named, put ALL their names on ONE "
+        "line, comma separated, wrapped in <b>...</b>.\n"
         f"- {_NO_AMOUNT_RULE}"
         f"{_NO_POLICY_RULE}\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn ONLY the bullet lines, one per "
-        f"line, each starting with '- '. No heading, no preamble, no closing "
-        f"line."
+        "line, each starting with '- '. No heading, no preamble, no closing "
+        "line."
     )
 
 
-_ILA_MAX_BULLETS = 5
+_ILA_MAX_BULLETS = 7
 
 
 def _ila_bullets(text: str) -> str:
@@ -834,7 +983,7 @@ def _ila_bullets(text: str) -> str:
     for ln in text.split("\n"):
         ln = re.sub(r"^\s*(?:[-*•➤◦]|\d+[.)])\s*", "", ln).strip()
         if ln:
-            out.append("➤ " + ln)
+            out.append(f"{BULLET} " + ln)
     return "\n".join(out[:_ILA_MAX_BULLETS])
 
 
@@ -848,7 +997,7 @@ _NARRATIVE_SPEC = [
     ("about_the_insured",          _p_about,        _clean_out,    "field"),
     ("item_description",           _p_item_desc,    _clean_out,    "field"),
     ("page1_survey_brief",         _p_page1_brief,  _flatten_para, "field"),
-    ("project_description",        _p_project_desc, _flatten_para, "field"),
+    ("project_description",        _p_project_desc, _project_para, "field"),
     ("affected_items_specification", _p_affected_spec, _clean_out, "field"),
     # ON DEMAND ONLY — never produced by the case-level prefetch pass. See
     # _ON_DEMAND_FIELDS: this is generated for the ILA being created.
@@ -975,6 +1124,10 @@ def generate_narrative(
                         + _LIST_RULE + _ALL_DOCS_RULE + _NO_ANNEX_RULE)
     # Preamble (spec): no document names, no annexure citations, no doc list.
     facts_preamble = _facts_block(fields, slim=True) + _measured_rule
+    # About the Insured is the one section whose subject is the insured
+    # itself. Built on demand: when the section is cached or not being
+    # generated there is nothing to look the business up for.
+    _about_facts = {}
     out_fields: Dict[str, str] = {}
     detailed: Dict[str, str] = {}
 
@@ -1002,6 +1155,14 @@ def generate_narrative(
         # always be generated.
         if fkey == "our_observations" and not survey_present:
             continue
+        # PROJECT DETAILS describes an actual project. The report's project
+        # classification only decides which project FIELDS are printed -- it is
+        # never evidence that a project, a capacity, a component or a
+        # commissioning status exists. With no project evidence in the case
+        # there is nothing to describe, so nothing is written (and nothing is
+        # paid for); the field keeps the pipeline's existing empty behaviour.
+        if fkey == "project_description" and not _has_project_evidence(fields):
+            continue
         if only_missing:
             existing = (fields.get(fkey) or "").strip()
             # The occurrence/preamble fields are meant to be full narrative. A
@@ -1017,6 +1178,10 @@ def generate_narrative(
     def _facts_for(fkey):
         if fkey == "preamble":
             return facts_preamble
+        if fkey == "about_the_insured":
+            if "f" not in _about_facts:
+                _about_facts["f"] = facts + _insured_business_hint(fields)
+            return _about_facts["f"]
         if fkey in _OCCURRENCE_FIELDS:
             return facts_occurrence
         return facts_slim if fkey in _SLIM_FIELDS else facts

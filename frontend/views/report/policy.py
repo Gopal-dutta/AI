@@ -92,6 +92,11 @@ def si_field_list(ctx) -> list:
                 st.session_state.rb_fields[f"_label_{fk}"] = desc
         if out:
             return out
+    if "si_ai_rows" in st.session_state.rb_fields:
+        # The policy WAS read: an empty schedule (or one the user emptied) is a
+        # real state and renders empty. Falling back to the template here is
+        # what made deleting the last row look like a different screen.
+        return []
     with_vals = [(k, l) for k, l in _SI_FALLBACK
                  if str(st.session_state.rb_fields.get(k, "")).strip()
                  and str(st.session_state.rb_fields.get(k, "")).strip().upper()
@@ -108,10 +113,12 @@ def renumber_si(rows: list, deleted: set) -> None:
     for k in [k for k in list(st.session_state.rb_fields)
               if k.startswith("si_ai_row_") or k.startswith("_label_si_ai_row_")]:
         st.session_state.rb_fields.pop(k, None)
-    for k in [k for k in list(st.session_state.keys())
-              if k.startswith("fld_si_ai_row_")
-              or (k.startswith("_rn_input_") and "si_ai_row_" in k)]:
-        st.session_state.pop(k, None)
+    # Widget state is NOT deleted here. Deleting the session_state entry of a
+    # widget that is on screen in this very run is unsupported by Streamlit and
+    # leaves the browser holding a widget the server no longer knows about. The
+    # caller bumps the section's render generation instead, which changes every
+    # widget key in the section, so no value can bleed into the row that takes
+    # a removed row's place.
     store_si_rows(rows)
     for i, r in enumerate(rows):
         st.session_state.rb_fields[f"si_ai_row_{i}"] = r.get("amount", "")
@@ -169,6 +176,26 @@ def insert_si_row_after(si_index: int, ctx) -> list:
     return rows
 
 
+POLICY_SECTION = "4. POLICY PARTICULARS"
+
+
+def si_empty_state(ctx) -> None:
+    """Shown when the schedule holds no rows — extracted empty, or emptied by
+    hand. An empty list is a valid state, and it must still offer the way back:
+    without this the last delete is a dead end."""
+    if si_field_list(ctx):
+        return
+    st.caption("No Sum Insured rows in this report. Add one by hand, or bring "
+               "one back from the held-back list below.")
+    if st.button("Add Sum Insured row", key="si_add_first"):
+        rows = load_si_rows()
+        rows.append({"description": "New SI Row", "amount": "", "level": 1,
+                     "value_kind": "main_si"})
+        renumber_si(rows, ctx.deleted(POLICY_SECTION))
+        ctx.bump_gen(POLICY_SECTION)
+        st.rerun()
+
+
 # ── Sum Insured summary ─────────────────────────────────────────────────────
 def _printed(rows: list) -> list:
     return [r for r in rows
@@ -181,7 +208,10 @@ def si_summary() -> None:
     """What the Sum Insured table will contain, and why rows are missing."""
     rows = load_si_rows()
     if not rows:
-        st.caption("No Sum Insured schedule was extracted from the policy yet.")
+        # si_empty_state() states it and offers the way back; two messages for
+        # one empty list is one too many.
+        if "si_ai_rows" not in st.session_state.rb_fields:
+            st.caption("No Sum Insured schedule was extracted from the policy yet.")
         return
     printed = _printed(rows)
     held = len(rows) - len(printed)
@@ -363,7 +393,7 @@ def category_panel(cats=None, title: str = "Policy items", key: str = "pol") -> 
 
 # ── Co-insurance table ──────────────────────────────────────────────────────
 def co_insurance_editor(ctx, key: str, label: str) -> None:
-    gen = ctx.gen("4. POLICY PARTICULARS")
+    gen = ctx.gen(POLICY_SECTION)
     st.markdown(f"**{label}**")
     raw = str(ctx.fields.get(key, "") or "")
     try:
@@ -393,9 +423,7 @@ def co_insurance_editor(ctx, key: str, label: str) -> None:
                 if "total" not in str(kr.get("insurer", "")).lower():
                     kr["sno"] = str(n)
             st.session_state.rb_fields[key] = json.dumps(kept)
-            for kk in [k for k in list(st.session_state.keys())
-                       if k.startswith(("_coi_sno_", "_coi_ins_", "_coi_pct_"))]:
-                st.session_state.pop(kk, None)
+            ctx.bump_gen(POLICY_SECTION)
             st.rerun()
         new_rows.append({"sno": sno.strip(), "insurer": ins.strip(),
                          "percent": pct.strip()})
@@ -403,9 +431,7 @@ def co_insurance_editor(ctx, key: str, label: str) -> None:
     if add_c.button("Add co-insurance row", key=f"_coi_add_g{gen}"):
         new_rows.append({"sno": str(len(new_rows) + 1), "insurer": "", "percent": ""})
         st.session_state.rb_fields[key] = json.dumps(new_rows)
-        for kk in [k for k in list(st.session_state.keys())
-                   if k.startswith(("_coi_sno_", "_coi_ins_", "_coi_pct_"))]:
-            st.session_state.pop(kk, None)
+        ctx.bump_gen(POLICY_SECTION)
         st.rerun()
     ctx.edited[key] = json.dumps(new_rows)
     st.session_state.rb_fields[key] = ctx.edited[key]

@@ -127,10 +127,12 @@ def pts(text):
 
 _seven = ["Finding number %d about the reported loss." % i for i in range(1, 8)]
 _ila = occ("ILA", _seven)
-check("H  seven generated points cap at five normal points",
-      len([l for l in pts(_ila) if "Delay in Intimation" not in l]) == 5)
-check("H  a >14-day delay adds a 6th deterministic point on top of the five",
-      len(pts(_ila)) == 6 and "Delay in Intimation" in _ila)
+# 43 -- the section ceiling is 7 points and the deterministic delay point is
+# counted WITHIN it: it is never added on top of an already-full list.
+check("H  seven generated points cap at the section ceiling",
+      len([l for l in pts(_ila) if "Delay in Intimation" not in l]) == 6)
+check("H  a >14-day delay takes the last slot, not an extra one",
+      len(pts(_ila)) == 7 and "Delay in Intimation" in _ila)
 check("G  the FSR of the same case carries no delay point",
       "Delay in Intimation" not in occ("FSR", _seven), "MOCKED WORKFLOW")
 check("I  two supported findings stay two",
@@ -168,8 +170,8 @@ RAW = {
     "policy_clauses": "➤ Reinstatement Value Clause",
 }
 reg = R._compose_regarding_v2(RAW, "")
-check("J  Regarding is at most 3 sentences",
-      len([x for x in re.split(r"(?<=[.!?])\s+", reg) if x.strip()]) <= 3)
+check("J  Regarding stops at the policy sentence",
+      reg.rstrip().endswith("</b>.") and reg.count("pertains to") == 1)
 check("J  Regarding carries the damaged-item summary", "Electrical Panels" in reg)
 check("J  Regarding carries the date of loss", "24-07-2026" in reg)
 check("J  Regarding carries the policy name and number",
@@ -182,9 +184,13 @@ check("J  Regarding carries no survey line and no insured name",
 check("J  no damaged-item summary is invented without evidence",
       "loss/damage to" not in R._compose_regarding_v2(
           dict(RAW, affected_item_name=""), ""))
+# The closing sentence names the policy type and the number in full - "The
+# risk was covered under {Policy Type} and Policy Number {Policy Number}." -
+# and that phrase is the ONLY bold in the whole report.
 check("J  only the policy name + number are marked bold in Regarding",
       re.findall(r"<b>(.*?)</b>", reg) ==
-      ["Industrial All Risk Policy Policy Number OG-26-1113-4010-00000272"])
+      ["Industrial All Risk Policy and Policy Number "
+       "OG-26-1113-4010-00000272"])
 check("J  the Regarding composer makes no model call",
       "complete(" not in body(_RSRC, "def _compose_regarding_v2"))
 

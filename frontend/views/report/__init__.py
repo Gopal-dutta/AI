@@ -264,6 +264,7 @@ def _workspace() -> None:
                                            sections[POLICY_SECTION],
                                            title="", si_mode="only",
                                            show_actions=False)
+            policy.si_empty_state(ctx)
             policy.category_panel(["sum_insured"], "Sum insured rows held back",
                                   key="si")
 

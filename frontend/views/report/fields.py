@@ -79,13 +79,15 @@ def _rename_row(ctx, sec_name: str, key: str, display_label: str,
 
 
 def _delete_field(ctx, sec_name: str, key: str) -> None:
-    gen = ctx.gen(sec_name)
     deleted = ctx.deleted(sec_name)
     deleted.add(key)
     st.session_state.rb_fields.pop(key, None)
     st.session_state.rb_fields.pop(f"_label_{key}", None)
-    st.session_state.pop(f"fld_{key}", None)
-    st.session_state.pop(f"fld_{key}__g{gen}", None)
+    # The widget's own session_state entry is deliberately NOT deleted: that
+    # widget is on screen in this very run, and removing the server's record of
+    # a widget the browser still holds is what leaves the page in a state it
+    # cannot re-render. Bumping the generation re-keys every widget in the
+    # section instead, so nothing bleeds into the row that moves up.
     ctx.bump_gen(sec_name)
     if _is_si(key):
         rows = policy.load_si_rows()
@@ -191,6 +193,7 @@ def render_section(ctx, sec_name: str, field_list: list, title: str | None = Non
                              key=f"delf_{sec_name}_{key}_g{gen}",
                              use_container_width=True):
                     _delete_field(ctx, sec_name, key)
+                    save_overrides()
                     st.rerun()
         ctx.edited[key] = new_val
 

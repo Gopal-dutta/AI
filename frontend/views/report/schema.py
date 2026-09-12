@@ -62,6 +62,7 @@ LONG_FIELDS = {
     "md_intimated_loss", "deductible_excess", "basis_of_reserve", "documents_requested",
     "documents_collected", "about_the_insured", "insured_claim", "preamble",
     "nature_extent_of_damage", "observation_and_findings", "provision_amount",
+    "ila_occurrence",
     "pp_cause_of_loss", "pp_policy_validity", "pp_place_risk_location",
     "pp_property_covered", "pp_risk_occupancy", "pp_insurable_interest",
     "pp_fir_section", "status",
@@ -118,14 +119,28 @@ _SHARED = {
         ("is_different_than_intended", "Is It Different Than Intended"),
         ("reason_of_delay",            "Reason of Delay in Holding the Survey"),
     ],
-    "10. OCCURRENCE OF LOSS & OBSERVATIONS": [
-        ("incident_in_brief",        "Incident In Brief"),
-        ("cause_of_loss",            "Cause of Loss"),
-        ("nature_extent_of_damage",  "Nature and Extent of Damage/Loss"),
-        ("observation_and_findings", "Observation and Findings"),
-        ("provision_amount",         "Provision Amount (leave blank if not applicable)"),
-    ],
 }
+
+# The occurrence section belongs to ONE report type; the editor must show the
+# fields that report actually prints, and only those.
+#
+#   ILA  ->  ONE concise "Occurrence of Loss & Observation" (ila_occurrence)
+#   FSR  ->  the four sections it prints separately
+#
+# Showing the FSR four while an ILA is selected is how an edit was made to a
+# field the ILA never renders (and vice versa). The other report type's
+# narrative is still stored — it is hidden here, never destroyed.
+_OCCURRENCE_ILA = [
+    ("ila_occurrence",   "Occurrence of Loss & Observation (AI narrative — editable)"),
+    ("provision_amount", "Provision Amount (leave blank if not applicable)"),
+]
+_OCCURRENCE_FSR = [
+    ("incident_in_brief",        "Incident In Brief"),
+    ("cause_of_loss",            "Cause of Loss"),
+    ("nature_extent_of_damage",  "Nature and Extent of Damage/Loss"),
+    ("observation_and_findings", "Observation and Findings"),
+    ("provision_amount",         "Provision Amount (leave blank if not applicable)"),
+]
 
 _POLICY_FSR = [
     ("policy_no",         "Policy No."),
@@ -140,13 +155,19 @@ _POLICY_FSR = [
     ("policy_addon_covers", "Covers / Add-on Covers"),
 ]
 
-_POLICY_ILA = [r for r in _POLICY_FSR if r[0] != "co_insurance_rows"]
+# Co-Insurance is a POLICY fact, not an FSR-only one: the two report types
+# share the whole Policy Particulars section, so a co-insured policy must show
+# its shares in the editor for an ILA as well. It used to be filtered out here,
+# which is why the extracted co_insurance_rows were invisible on an ILA.
+_POLICY_ILA = list(_POLICY_FSR)
 
 
 def field_sections(report_type: str, sub_type: str) -> dict:
     """The editor's section map for this report type. Order mirrors the report."""
     s = dict(_SHARED)
     s["4. POLICY PARTICULARS"] = list(_POLICY_FSR if report_type == "FSR" else _POLICY_ILA)
+    s["10. OCCURRENCE OF LOSS & OBSERVATIONS"] = list(
+        _OCCURRENCE_FSR if report_type == "FSR" else _OCCURRENCE_ILA)
     s["7. PROJECT DETAILS"] = project_fields(sub_type) + [
         ("project_description", "Project Summary (AI narrative — editable)")]
 

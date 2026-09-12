@@ -30,6 +30,9 @@ import logging
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+# Canonical list markers and money format (see backend/rag/report_text.py).
+from backend.rag.report_text import BULLET, SUB_BULLET, fmt_money
+
 from backend.rag.doc_repo import repo_get, repo_get_all, has_doc_type
 
 log = logging.getLogger(__name__)
@@ -128,7 +131,7 @@ def _bullet_clause_names(names: List[str]) -> str:
         # Heuristic: a name is short; trim anything after the first sentence end.
         if len(n) > 80:
             n = re.split(r"[.:]", n, maxsplit=1)[0].strip()
-        out.append(f"➤ {n}")
+        out.append(f"{BULLET} {n}")
     return "\n".join(out)
 
 
@@ -168,6 +171,12 @@ _FIELD_MAP: List[Tuple[str, str, List[str], str]] = [
     ("affected_item_name",     "affected_item_name", ["JIR"],                         "item"),
     ("item_quantity",          "item_quantities",    ["JIR", "INVOICE"],              "qtylist"),
     ("md_intimated_loss",      "estimated_loss",     ["JIR"],                         "amount"),
+    # Claim amount semantics: the INITIAL ESTIMATE (md_intimated_loss, above)
+    # and the amount the insured later CLAIMS are different business values and
+    # must never overwrite one another. A figure only becomes a claim bill when
+    # the document itself labels it as claimed (see doc_repo claim_bill_amount);
+    # a later document carrying some other amount changes nothing here.
+    ("claim_bill_amount",      "claim_bill_amount",  ["INVOICE", "STATEMENT", "GENERAL"], "amount"),
 
     # Project details — Solar
     ("solar_project_capacity", "project_capacity",   ["JIR", "POLICY"],               "scalar"),
@@ -218,6 +227,93 @@ _FIELD_MAP: List[Tuple[str, str, List[str], str]] = [
     ("documents_requested",    "documents_requested",["JIR", "MOM"],                  "bullets"),
     ("reason_of_delay",        "reason_of_delay",    ["JIR", "INTIMATION"],           "scalar"),
 ]
+
+
+# ── Affected items: structured evidence, no AI ───────────────────────────────
+# The item name, its specification, its quantity and its unit are EXACT values.
+# They are extracted per item (see doc_repo item_quantities) and are written
+# into the report's affected-items cell verbatim, so the model is never asked
+# to re-state -- and therefore never gets to summarise away -- item detail.
+#
+# Nothing is invented here: an item with no stated quantity keeps its name and
+# specification and simply carries no figure. Grouping is printed only when the
+# source document itself printed one.
+
+def _item_rows(value: Any) -> List[Dict[str, str]]:
+    """Normalise the extracted item list to {name, spec, qty, unit, category}.
+
+    Accepts the current object shape and the older {item, quantity} pairs, a
+    bare list of strings, or a single string -- older repos must keep working.
+    """
+    rows: List[Dict[str, str]] = []
+
+    def _s(d: Dict[str, Any], *keys: str) -> str:
+        for k in keys:
+            v = d.get(k)
+            if v is None:
+                continue
+            t = str(v).strip()
+            if t and t.lower() not in ("null", "none", "n/a", "na", "-"):
+                return t
+        return ""
+
+    items = value if isinstance(value, list) else ([value] if value else [])
+    for it in items:
+        if isinstance(it, dict):
+            rows.append({
+                "name":     _s(it, "item", "name", "description"),
+                "spec":     _s(it, "specification", "spec", "model", "make_model"),
+                "qty":      _normalize_lengths_to_km(_s(it, "quantity", "qty")),
+                "unit":     _s(it, "unit", "uom"),
+                "category": _s(it, "category", "group"),
+            })
+        elif str(it).strip():
+            rows.append({"name": _normalize_lengths_to_km(str(it).strip()),
+                         "spec": "", "qty": "", "unit": "", "category": ""})
+    return [r for r in rows if r["name"] or r["qty"]]
+
+
+def _item_line(r: Dict[str, str]) -> str:
+    head = r["name"]
+    if r["spec"] and r["spec"].lower() not in head.lower():
+        head = f"{head} ({r['spec']})" if head else r["spec"]
+    qty = " ".join(x for x in (r["qty"], r["unit"]) if x).strip()
+    return f"{head} — {qty}" if head and qty else (head or qty)
+
+
+def _item_lines(value: Any) -> List[str]:
+    """Flat one-line-per-item rendering (the Quantity field)."""
+    return [ln for ln in (_item_line(r) for r in _item_rows(value)) if ln]
+
+
+def build_affected_items_spec(value: Any) -> str:
+    """The 'Affected Items Name and Specification' cell, from item evidence.
+
+    Bulleted, one line per item, grouped under the document's own headings when
+    it printed any. Returns "" when there is no item evidence, so the narrative
+    path still applies to a case whose documents carry no item list.
+    """
+    rows = _item_rows(value)
+    if not rows:
+        return ""
+    out: List[str] = []
+    seen_cat = None
+    for r in rows:
+        line = _item_line(r)
+        if not line:
+            continue
+        cat = r["category"]
+        if cat and cat != seen_cat:
+            out.append(f"<b>{cat}</b>")
+            seen_cat = cat
+        elif not cat:
+            seen_cat = None
+        # Canonical bullet, not an arrow: the renderers normalised ➤ to • at
+        # render time while the Report Builder showed the arrow, so the screen
+        # and the report disagreed about the same value. One marker, written at
+        # the source (backend/rag/report_text.BULLET).
+        out.append(f"{BULLET} " + line)
+    return chr(10).join(out)
 
 
 def fill_exact_fields(
@@ -345,25 +441,9 @@ def fill_exact_fields(
                 prov[fkey] = {"source": f"repo:{source}"}
 
         elif kind == "qtylist":
-            # item_quantities = [{"item": "...", "quantity": "..."}]. Render one
-            # line per item ("MC4 Connector — 400 Nos"), lengths normalised.
-            lines = []
-            if isinstance(value, list):
-                for it in value:
-                    if isinstance(it, dict):
-                        nm = str(it.get("item") or it.get("name") or "").strip()
-                        qt = str(it.get("quantity") or it.get("qty") or "").strip()
-                        qt = _normalize_lengths_to_km(qt)
-                        if nm and qt:
-                            lines.append(f"{nm} — {qt}")
-                        elif nm or qt:
-                            lines.append(nm or qt)
-                    elif str(it).strip():
-                        lines.append(_normalize_lengths_to_km(str(it).strip()))
-            elif value:
-                lines.append(_normalize_lengths_to_km(str(value).strip()))
+            lines = _item_lines(value)
             if lines:
-                fields[fkey] = "\n".join(lines)
+                fields[fkey] = chr(10).join(lines)
                 prov[fkey] = {"source": f"repo:{source}"}
 
         elif kind == "clauses":
@@ -423,6 +503,19 @@ def fill_exact_fields(
         fields["_police_doc_type"] = str(police[0]).strip()
         prov["_police_doc_type"] = {"source": f"repo:{police[1]}"}
 
+
+    # ── Affected items: structured evidence beats narrative ───────────────
+    # Item name / specification / quantity / unit are EXACT values. When the
+    # documents carry an item list, the report's affected-items cell is built
+    # from it verbatim and the model is never asked for that cell at all
+    # (generate_narrative fills only what is still blank).
+    _items = repo_get(repo, "item_quantities",
+                      prefer_doc_types=["JIR", "INVOICE", "STATEMENT"])
+    if _items and _items[0] is not None:
+        _spec = build_affected_items_spec(_items[0])
+        if _spec and _source_of("affected_items_specification") not in _PROTECTED:
+            fields["affected_items_specification"] = _spec
+            prov["affected_items_specification"] = {"source": f"repo:{_items[1]}"}
 
     # ── Structured policy pass (AI-first) ─────────────────────────────────
     # Fills sum-insured rows (hierarchical), co-insurance, excess and the five
@@ -1128,9 +1221,9 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
             #     ➤ 5% of claim amount subject to a minimum of 1,000,000
             if ctype and _norm_name(ctype) not in _norm_name(text):
                 lines.append(f"<b>{ctype}</b>")
-                lines.append(f"➤ {text}")
+                lines.append(f"{BULLET} {text}")
             else:
-                lines.append(f"➤ {text}")
+                lines.append(f"{BULLET} {text}")
         if lines:
             fields["policy_excess"] = "\n".join(lines)
             prov["policy_excess"] = {"source": src}
@@ -1177,7 +1270,7 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
             _confirmed = (pkey != "clauses"
                           or str(r.get("match_status") or "") in ("exact", "strong"))
             if _relevant(r) and _confirmed:
-                lines.append(f"➤ {text}")
+                lines.append(f"{BULLET} {text}")
             else:
                 _cand_rows.append({
                     "list": pkey,
