@@ -38,18 +38,53 @@ _LOCK  = threading.Lock()
 # ─── Cloud mode: OpenAI text-embedding-3-large ────────────────────────────────
 _INPUT_TOKEN_LIMIT = 8000          # API hard cap is 8192/input — keep margin
 _tiktoken_enc = None
+# Same retry budget as the LLM router: an embeddings 429/500 must not kill a
+# whole ingestion when every other provider call retries.
+try:
+    _EMB_RETRIES = max(1, int(os.getenv("OPENAI_MAX_RETRIES", "3")))
+except ValueError:
+    _EMB_RETRIES = 3
+try:
+    _EMB_TIMEOUT = float(os.getenv("OPENAI_EMBED_TIMEOUT", "60"))
+except ValueError:
+    _EMB_TIMEOUT = 60.0
 
-def _truncate_to_input_limit(text: str) -> str:
-    """OpenAI embeddings reject any single input over 8192 tokens
-    ("Invalid 'input[N]': maximum input length is 8192 tokens").
-    Oversized chunks only occur for pathological pages (giant OCR pages,
-    whole-document PyMuPDF fallbacks); truncating them is safe — the chunk
-    still embeds and remains retrievable.
-    Uses exact tiktoken counting when available; otherwise a script-aware
-    character heuristic (Devanagari/Indic text costs ~1-2 chars per token,
-    English ~4, so a plain char cap would still overflow on Hindi pages)."""
+
+def _record_embed_failure(err: str) -> None:
+    """An embedding failure is a run failure — register it so /api/health can
+    say the run is degraded instead of reporting clean."""
+    try:
+        from backend.llm.router import record_llm_failure
+        record_llm_failure("embed", err)
+    except Exception:
+        pass
+
+def _chars_per_token(text: str) -> float:
+    """Worst-case chars-per-token for this text's script mix. Indic scripts can
+    hit ~1 char/token where dense English is ~2.8, so a flat character cap
+    overflows on a Hindi page."""
+    sample = text[:4000]
+    non_ascii = sum(1 for c in sample if ord(c) > 127) / max(1, len(sample))
+    return 1.0 if non_ascii > 0.3 else 2.8
+
+
+def _split_to_input_limit(text: str, overlap_frac: float = 0.075) -> list:
+    """One text -> pieces each within the API's per-input token limit.
+
+    OpenAI embeddings reject any single input over 8192 tokens. There used to
+    be TWO mechanisms here and they fought each other: this function TRUNCATED
+    to the token limit, and _call then split anything still over 20,000 CHARS
+    into overlapping sub-chunks and averaged them. The truncation ran first, so
+    a pathological chunk lost its tail to exactly the loss the splitter was
+    written to avoid - and the char-based split was not token-aware anyway.
+
+    One mechanism now: split, never truncate. The caller averages the pieces
+    into a single vector representing the WHOLE text, so nothing is dropped.
+    Exact tiktoken counting when available, the script-aware character
+    heuristic otherwise.
+    """
     if not text:
-        return text
+        return [text]
     global _tiktoken_enc
     try:
         if _tiktoken_enc is None:
@@ -57,22 +92,23 @@ def _truncate_to_input_limit(text: str) -> str:
             _tiktoken_enc = tiktoken.get_encoding("cl100k_base")
         toks = _tiktoken_enc.encode(text)
         if len(toks) <= _INPUT_TOKEN_LIMIT:
-            return text
-        log.warning("embedding input truncated: %d -> %d tokens", len(toks), _INPUT_TOKEN_LIMIT)
-        return _tiktoken_enc.decode(toks[:_INPUT_TOKEN_LIMIT])
+            return [text]
+        step = max(1, _INPUT_TOKEN_LIMIT - int(_INPUT_TOKEN_LIMIT * overlap_frac))
+        out = [_tiktoken_enc.decode(toks[i:i + _INPUT_TOKEN_LIMIT])
+               for i in range(0, len(toks), step)]
+        log.info("embedding input split: %d tokens -> %d piece(s), averaged "
+                 "into one vector", len(toks), len(out))
+        return out
     except Exception:
         pass
-    # heuristic fallback: chars-per-token depends on script mix
-    sample = text[:4000]
-    non_ascii = sum(1 for c in sample if ord(c) > 127) / max(1, len(sample))
-    # worst-case ratios: Indic scripts can hit ~1 char/token, dense English ~2.8
-    chars_per_tok = 1.0 if non_ascii > 0.3 else 2.8
-    max_chars = int(_INPUT_TOKEN_LIMIT * chars_per_tok)
+    max_chars = int(_INPUT_TOKEN_LIMIT * _chars_per_token(text))
     if len(text) <= max_chars:
-        return text
-    log.warning("embedding input truncated (heuristic): %d -> %d chars", len(text), max_chars)
-    return text[:max_chars]
-
+        return [text]
+    step = max(1, max_chars - int(max_chars * overlap_frac))
+    out = [text[i:i + max_chars] for i in range(0, len(text), step)]
+    log.info("embedding input split (heuristic): %d chars -> %d piece(s)",
+             len(text), len(out))
+    return out
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -183,38 +219,22 @@ class _OpenAIEmbedding:
         log.info(f"OpenAI embedding model: {self.model_name} ({self._dim}d)")
 
     def _call(self, texts):
-        import json as _json, urllib.request, urllib.error
-        # OpenAI limit: 8192 tokens per input.
-        # Dense/non-ASCII text can be ~3 chars/token → 20000 chars = ~6700 tokens (safe).
-        # Oversized texts are split into sub-chunks, each embedded separately,
-        # then averaged → single vector that represents the FULL text, nothing lost.
-        _MAX_CHARS = 20_000
-        _OVERLAP   = 1_500
+        """One /v1/embeddings request (with bounded retry) -> one vector each.
 
-        # Build a parallel index: for each position in `clean`,
-        # record how many sub-chunks it contributes and their indices in raw_inputs.
+        A text longer than the API's per-input token limit is SPLIT (see
+        _split_to_input_limit) and its pieces averaged into one vector, so the
+        vector still represents the whole text and nothing is dropped.
+        """
+        import json as _json, time as _time, urllib.request, urllib.error
+
+        # Build a parallel index: for each position in `clean`, record how many
+        # sub-pieces it contributes, so the vectors can be reassembled 1:1.
         clean = []          # flat list of strings sent to OpenAI
         chunk_map = []      # [(original_index, sub_count)] for reassembly
-
         for orig_idx, t in enumerate(texts):
-            s = str(t).strip() or "."
-            if len(s) <= _MAX_CHARS:
-                clean.append(s)
-                chunk_map.append((orig_idx, 1))
-            else:
-                # Split with overlap so boundary context is not lost
-                subs = []
-                start = 0
-                while start < len(s):
-                    end = start + _MAX_CHARS
-                    subs.append(s[start:end])
-                    if end >= len(s):
-                        break
-                    start = end - _OVERLAP
-                for sub in subs:
-                    clean.append(sub)
-                chunk_map.append((orig_idx, len(subs)))
-                log.debug(f"Split oversized chunk ({len(s)} chars) into {len(subs)} sub-chunks")
+            subs = _split_to_input_limit(str(t).strip() or ".")
+            clean.extend(subs)
+            chunk_map.append((orig_idx, len(subs)))
 
         payload = {"model": self.model_name, "input": clean}
         # Only include dimensions for models that support it (v3 models)
@@ -222,37 +242,84 @@ class _OpenAIEmbedding:
             payload["dimensions"] = self._dim
 
         data = _json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(
-            "https://api.openai.com/v1/embeddings",
-            data=data, method="POST",
-            headers={"Authorization": f"Bearer {self._api_key}",
-                     "Content-Type": "application/json"})
-        try:
-            with urllib.request.urlopen(req, timeout=60) as resp:
-                result = _json.loads(resp.read().decode("utf-8"))
-            items = sorted(result["data"], key=lambda x: x["index"])
-            flat_vecs = [it["embedding"] for it in items]
+        t0 = _time.time()
+        result = None
+        last_err = ""
+        # Every LLM call retries; this one used to be a single urlopen with no
+        # backoff, so ONE 429 or 500 from the embeddings endpoint killed the
+        # whole ingestion of a case mid-way. Same retry budget as the router.
+        for attempt in range(1, _EMB_RETRIES + 1):
+            req = urllib.request.Request(
+                "https://api.openai.com/v1/embeddings",
+                data=data, method="POST",
+                headers={"Authorization": f"Bearer {self._api_key}",
+                         "Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=_EMB_TIMEOUT) as resp:
+                    result = _json.loads(resp.read().decode("utf-8"))
+                break
+            except urllib.error.HTTPError as e:
+                body = ""
+                try: body = e.read().decode()[:300]
+                except Exception: pass
+                last_err = f"OpenAI Embeddings HTTP {e.code}: {body}"
+                if e.code not in (408, 409, 429, 500, 502, 503, 504):
+                    _record_embed_failure(last_err)
+                    raise RuntimeError(last_err) from e
+            except Exception as e:
+                last_err = f"OpenAI Embeddings failed: {e}"
+            if attempt >= _EMB_RETRIES:
+                _record_embed_failure(last_err)
+                raise RuntimeError(last_err)
+            wait = 2 ** attempt
+            log.warning("embedding attempt %d/%d failed (%s) - retry in %ss",
+                        attempt, _EMB_RETRIES, last_err[:160], wait)
+            _time.sleep(wait)
 
-            # Reassemble: average sub-chunk embeddings → one vector per original text
-            final_vecs = []
-            flat_idx = 0
-            for orig_idx, sub_count in chunk_map:
-                if sub_count == 1:
-                    final_vecs.append(flat_vecs[flat_idx])
-                    flat_idx += 1
-                else:
-                    # Average all sub-chunk vectors element-wise
-                    sub_vecs = flat_vecs[flat_idx: flat_idx + sub_count]
-                    dim = len(sub_vecs[0])
-                    avg = [sum(sv[d] for sv in sub_vecs) / sub_count for d in range(dim)]
-                    final_vecs.append(avg)
-                    flat_idx += sub_count
-            return final_vecs
-        except urllib.error.HTTPError as e:
-            body = ""
-            try: body = e.read().decode()[:300]
-            except Exception: pass
-            raise RuntimeError(f"OpenAI Embeddings HTTP {e.code}: {body}") from e
+        items = sorted(result["data"], key=lambda x: x["index"])
+        flat_vecs = [it["embedding"] for it in items]
+        self._record_usage(result.get("usage") or {}, len(clean),
+                           _time.time() - t0)
+
+        # Reassemble: average sub-piece embeddings -> one vector per input text
+        final_vecs = []
+        flat_idx = 0
+        for orig_idx, sub_count in chunk_map:
+            if sub_count == 1:
+                final_vecs.append(flat_vecs[flat_idx])
+                flat_idx += 1
+            else:
+                sub_vecs = flat_vecs[flat_idx: flat_idx + sub_count]
+                dim = len(sub_vecs[0])
+                avg = [sum(sv[d] for sv in sub_vecs) / sub_count for d in range(dim)]
+                final_vecs.append(avg)
+                flat_idx += sub_count
+        return final_vecs
+
+    def _record_usage(self, usage: dict, n_inputs: int, seconds: float) -> None:
+        """Put embedding spend on the SAME counters as every other provider
+        call. Embeddings were invisible to CLAUDE_BUDGET_USD and to
+        GET /api/llm/stats, so a run under-reported its own cost and the budget
+        guard could not see the one call that scales with document size.
+        _PRICING already carries the text-embedding-3-* rates."""
+        try:
+            from backend.llm.router import (_model_pricing, _record_spend,
+                                            record_llm_call, record_case_call)
+            tok_in = int(usage.get("prompt_tokens")
+                         or usage.get("total_tokens") or 0)
+            p_in, _p_out = _model_pricing(self.model_name)
+            cost = tok_in * p_in / 1_000_000
+            if cost:
+                _record_spend(cost)
+            record_llm_call("embed", self.model_name, tok_in, 0, 0, 0, cost,
+                            seconds)
+            record_case_call(self.model_name, "embed", {
+                "tokens_in": tok_in, "tokens_out": 0,
+                "cost_usd": round(cost, 6), "seconds": round(seconds, 3),
+                "inputs": n_inputs,
+            })
+        except Exception as e:            # telemetry must never break a run
+            log.debug("embedding telemetry skipped: %s", e)
 
     # Both single-text entry points go through the batch path so they share the
     # content-hash cache. A query embedding is usually unique, but the repeated
@@ -272,7 +339,7 @@ class _OpenAIEmbedding:
         limit regardless of chunk size (OCR pages can be huge)."""
         MAX_ITEMS  = 64
         MAX_TOKENS = 200_000          # est. budget per request (limit 300k)
-        prepared = [_truncate_to_input_limit(t) for t in texts]
+        prepared = [str(t) for t in texts]
         # P1-G: a vector is a pure function of (text, model, dimensions), so
         # anything embedded before under the SAME model and dimensions is
         # reused instead of re-billed. Re-uploading an unchanged document now

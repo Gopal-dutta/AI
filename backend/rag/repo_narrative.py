@@ -1217,13 +1217,20 @@ def generate_narrative(
             # a half sentence in the client's report is worse than a gap the
             # surveyor can see.
             if raw and not _outcome.complete:
-                log.warning("narrative for %s was TRUNCATED — retrying with a "
-                            "larger budget", _names)
+                # ONE larger-budget retry (the completion contract allows
+                # exactly one). It used to re-send the SAME max_tokens while
+                # the log claimed otherwise, so a section that genuinely needed
+                # more room truncated identically the second time: billed
+                # twice, nothing written.
+                _retry_tokens = int(_max_tokens * 1.75)
+                log.warning("narrative for %s was TRUNCATED — one retry at %d "
+                            "completion tokens (was %d)", _names,
+                            _retry_tokens, _max_tokens)
                 _again = call_with_completion(
                     router, "cached_complete",
                     prompt + "\n\nBe concise enough to finish this section completely.",
                     cache_context=cache_bundle, task="deep",
-                    max_tokens=_max_tokens, system=_global_rules(depth))
+                    max_tokens=_retry_tokens, system=_global_rules(depth))
                 raw = _again.text if _again.complete else ""
                 if not _again.complete:
                     log.warning("narrative for %s is still incomplete; no "

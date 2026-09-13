@@ -36,6 +36,13 @@ log = logging.getLogger(__name__)
 
 _CLIENT = None
 _LOCK   = threading.Lock()
+# get_qdrant_client() re-probed the DB with get_collections() on EVERY call,
+# and several callers ask for the client two or three times to serve ONE chat
+# question — a full round trip each in server mode. The probe exists to notice a
+# DB that went bad under us, which is not a per-call event; once every
+# QDRANT_HEALTH_TTL_SEC is just as timely and costs nothing in between.
+_HEALTH_TTL = float(os.getenv("QDRANT_HEALTH_TTL_SEC", "30"))
+_last_health = 0.0
 
 
 # ── DB health check & repair ──────────────────────────────────────────────────
@@ -61,6 +68,13 @@ def _repair_meta_json(db_path: str) -> bool:
     except Exception as e:
         log.warning(f"Corrupt Qdrant meta.json ({e}) — rewriting as empty object")
     try:
+        # Rewriting this as {} un-registers EVERY collection in the DB: the
+        # point files survive under collection/<sid>/ but nothing lists them.
+        # Keep the original so the registry can be reconstructed by hand.
+        try:
+            shutil.copy2(meta_path, meta_path + ".corrupt")
+        except Exception:
+            pass
         with open(meta_path, "w", encoding="utf-8") as f:
             f.write("{}")
         return True
@@ -107,25 +121,44 @@ def _get_or_repair_db(db_path: str):
         client = QdrantClient(path=db_path)
         if _test_db_health(client):
             return client
-        log.warning("Qdrant client created but health check failed — wiping DB")
+        log.warning("Qdrant client created but health check failed")
         try:
             client.close()
         except Exception:
             pass
     except Exception as e:
-        log.warning(f"QdrantClient init failed ({e}) — wiping DB")
+        # Local Qdrant is single-process: a second process (a test run, a
+        # second uvicorn worker, a stray python) attaching to the same folder
+        # fails HERE. Treating that as corruption and deleting the folder threw
+        # away every case's vectors — re-OCR and re-embedding, real money — for
+        # a condition that resolves by closing the other process. Never wipe on
+        # a concurrent-access error.
+        if any(w in str(e).lower() for w in
+               ("already accessed", "already in use", "storage folder",
+                "lock", "being used by another")):
+            raise RuntimeError(
+                f"Local Qdrant at '{db_path}' is already open by another "
+                f"process. Close the other backend/test process and retry; "
+                f"the vectors are intact. ({e})") from e
+        log.warning(f"QdrantClient init failed ({e})")
 
-    # Pass 3: wipe and recreate
+    # Pass 3: move the unusable DB aside and start fresh.
+    # rmtree here used to destroy every case in the installation. Renaming
+    # keeps the points recoverable while still giving the app a working DB.
+    quarantine = f"{db_path}.corrupt.{int(__import__('time').time())}"
     log.warning(
-        f"Wiping corrupt Qdrant DB at '{db_path}'. "
-        f"Uploaded PDFs in storage/uploads/ are NOT affected. "
-        f"Please re-upload your documents after restart."
+        f"Qdrant DB at '{db_path}' is unusable — moving it to '{quarantine}' "
+        f"and starting a fresh one. Uploaded PDFs are NOT affected. "
+        f"Re-upload (or restore the folder) to index again."
     )
     try:
-        shutil.rmtree(db_path, ignore_errors=True)
+        os.rename(db_path, quarantine)
+    except Exception as e:
+        log.error(f"Could not move DB aside ({e}) — leaving it in place")
+    try:
         os.makedirs(db_path, exist_ok=True)
     except Exception as e:
-        log.error(f"Could not wipe DB directory: {e}")
+        log.error(f"Could not create DB directory: {e}")
 
     # Pass 4: fresh DB — always works
     client = QdrantClient(path=db_path)
@@ -136,10 +169,15 @@ def _get_or_repair_db(db_path: str):
 # ── Public API ─────────────────────────────────────────────────────────────────
 
 def get_qdrant_client():
-    global _CLIENT
+    global _CLIENT, _last_health
     if _CLIENT is not None:
+        import time as _t
+        now = _t.monotonic()
+        if now - _last_health < _HEALTH_TTL:
+            return _CLIENT
         # Re-check health in case DB went corrupt since last call
         if _test_db_health(_CLIENT):
+            _last_health = now
             return _CLIENT
         log.warning("Cached Qdrant client failed health check — recreating")
         _CLIENT = None
@@ -164,13 +202,17 @@ def get_qdrant_client():
             url = os.getenv("QDRANT_URL", "http://127.0.0.1:6333")
             log.info(f"Qdrant server: {url}")
             _CLIENT = QdrantClient(url=url)
+        # A client we just built is known good; start its probe window now.
+        import time as _t
+        _last_health = _t.monotonic()
 
     return _CLIENT
 
 
 def reset_client():
     """Force the singleton to be recreated on the next call."""
-    global _CLIENT
+    global _CLIENT, _last_health
+    _last_health = 0.0
     with _LOCK:
         if _CLIENT is not None:
             try:
@@ -181,7 +223,8 @@ def reset_client():
 
 
 def close_qdrant_client():
-    global _CLIENT
+    global _CLIENT, _last_health
+    _last_health = 0.0
     if _CLIENT is not None:
         try:
             _CLIENT.close()

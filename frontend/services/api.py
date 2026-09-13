@@ -22,12 +22,24 @@ API = "http://localhost:8000/api"
 API_TIMEOUT = 900
 
 
+def _as_dict(body, path: str) -> dict:
+    """Every call here is annotated -> dict and every caller reads it with
+    .get(). A JSON body that is not an object (a bare string, a list, null)
+    would raise AttributeError inside the view instead — which is how a
+    controlled backend outcome becomes a Streamlit traceback on screen. This is
+    the trust boundary, so the narrowing happens once, here."""
+    if isinstance(body, dict):
+        return body
+    return {"error": f"{path}: unexpected response shape "
+                     f"({type(body).__name__})", "raw": body}
+
+
 def api_post(path: str, **kwargs) -> dict:
     kwargs.setdefault("timeout", API_TIMEOUT)
     try:
         r = requests.post(f"{API}{path}", **kwargs)
         r.raise_for_status()
-        return r.json()
+        return _as_dict(r.json(), path)
     except Exception as e:
         return {"error": str(e)}
 
@@ -36,7 +48,7 @@ def api_get(path: str, timeout: int = 15) -> dict:
     try:
         r = requests.get(f"{API}{path}", timeout=timeout)
         r.raise_for_status()
-        return r.json()
+        return _as_dict(r.json(), path)
     except Exception as e:
         return {"error": str(e)}
 
@@ -45,7 +57,7 @@ def api_delete(path: str) -> dict:
     try:
         r = requests.delete(f"{API}{path}", timeout=30)
         r.raise_for_status()
-        return r.json()
+        return _as_dict(r.json(), path)
     except Exception as e:
         return {"error": str(e)}
 

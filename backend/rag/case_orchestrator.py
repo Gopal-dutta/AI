@@ -184,8 +184,17 @@ def build_plan(pages: List[Page],
                session_id: str = "",
                sub_type: str = "",
                policy_type: str = "",
-               narrative_calls: int = 11) -> CasePlan:
-    """Plan the expensive stages for one case. Pure function of the inputs."""
+               narrative_calls: int = 11,
+               xref: Optional[str] = None,
+               bundle: Optional[str] = None) -> CasePlan:
+    """Plan the expensive stages for one case. Pure function of the inputs.
+
+    `xref` / `bundle`: the two candidate prefixes, when the caller has already
+    built them. build_repo builds both immediately before calling this and the
+    bundle is up to 600,000 characters, so rebuilding them here was a second
+    full pass over every document — pure CPU and memory, no token cost, on
+    every prefetch. Omit them and they are built as before.
+    """
     from backend.rag import doc_repo as _dr
 
     plan = CasePlan(session_id=session_id)
@@ -201,13 +210,15 @@ def build_plan(pages: List[Page],
 
     # Window size first — every later number depends on it. The digest is the
     # smaller of the two possible prefixes, so size windows against it.
-    xref = _dr._build_xref_digest(groups, doc_types=doc_types)
+    if xref is None:
+        xref = _dr._build_xref_digest(groups, doc_types=doc_types)
     menu = _dr._field_menu_block()
     digest_prefix = len(xref) + len(menu) + 2
     win = window_chars(digest_prefix)
     plan.win_chars = win
 
-    bundle = _dr._build_cache_bundle(groups, doc_types=doc_types)
+    if bundle is None:
+        bundle = _dr._build_cache_bundle(groups, doc_types=doc_types)
     bundle_prefix = len(bundle) + len(menu) + 2
 
     bodies_digest: List[int] = []

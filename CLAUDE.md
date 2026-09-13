@@ -58,6 +58,12 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_final_validation.py` | ILA occurrence + cross-cutting validation |
 | `test_claim_amount_business.py` | claim-amount semantics + hardcoding audit |
 | `test_frontend_render.py`, `test_frontend_chat_index.py`, `test_frontend_contract.py` | frontend render + payload contract |
+| `test_chat_query.py` | chat backend: retrieval, citation provenance, case isolation, HTTP error categories, document-agnostic intake |
+| `test_field_matrix.py` | the field-by-field audit matrix: every report field's SOURCE -> mapper -> storage -> Builder -> PDF -> DOCX path, and its missing-data behaviour |
+| `test_document_agnostic.py` | one synthetic NON-Engineering case across nine document types: evidence aggregation, priority, SI hierarchy, report-type separation |
+| `test_xlsx_path.py` | spreadsheet intake end to end: upload validation, extraction, chunking, page scan, mapping, both renderers |
+| `test_chat_regression.py` | the twelve chat scenarios at both edges (HTTP + frontend): empty query, unknown case, case switching, provider error / malformed / truncated |
+| `test_efficiency_fixes.py` | the E-pass: Sarvam page alignment, the one case-folder resolver, atomic repo write, the narrative's larger-budget retry, the single-request chat fan-out, throttled Qdrant/partial-save, reused plan prefixes, embedding retry + telemetry + split, upload refcount, the Regarding policy sentence |
 
 Plus `python -m compileall backend frontend tools`.
 
@@ -174,7 +180,13 @@ corpus.
 
 ### 5.3 Case isolation
 
-Everything case-scoped routes through `sanitize_id(session_id)`. Two stores are
+Everything case-scoped routes through `sanitize_id(session_id)`, and
+`ingestion.session_upload_dir(session_id)` is the ONE resolver from a case id to
+its upload folder — it sanitizes AND resolves `UPLOAD_DIR` against the project
+root. A hand-rolled `os.path.join(os.getenv("UPLOAD_DIR"), session_id)` is wrong
+twice: the folder is named `sanitize_id(...)`, so a ref carrying `/` pointed at a
+path that does not exist and the scan silently found nothing; and a relative
+`UPLOAD_DIR` then depends on the process's working directory. Two stores are
 deliberately NOT session-keyed and are the contamination risk: the **field cache**
 (keyed by `ref_no`) and **field memory** (keyed by insured company name). Field
 memory is governed by an **ALLOWLIST** (`field_memory.is_rememberable`): only
@@ -369,6 +381,14 @@ report.
   covered under {Policy Type} and Policy Number {Policy Number}."* That phrase is
   the ONLY bold in the whole report. Deliberately excluded after the date of
   loss: location, address, insurer, project type, coordinates.
+  `header_overrides["regarding"]` is printed VERBATIM by both renderers (a line
+  the user deleted must not come back), so whatever seeds the Report Builder's
+  Regarding box IS the report. It is seeded from `_regarding_full` — the same
+  `_compose_regarding_v2` output the renderers use, `<b>` spans included, added
+  to the fields by `_with_regarding_full` on `/report/fields` and
+  `/report/prefetch/{sid}`. Seeding it from `_regarding_line` (the AI lead
+  sentence alone) silently dropped the closing sentence from every report the
+  builder produced.
 - **Preamble** — P1 is the deterministic certification opening *"This is to
   certify that, as per instruction received from {Insurer} ..."*; P2 is the AI
   context paragraph, closed by the report-type-correct submission line added at
@@ -432,6 +452,18 @@ the band is suppressed when no photo path exists on disk.
   pipeline and the chat pipeline make this decision the same way.
 - **The OCR cache is keyed by CONTENT**, not by path, so re-uploading a corrected
   document under the same name cannot serve the old text.
+- **A page index is a promise.** Cloud OCR reads a long PDF as several ≤10-page
+  jobs whose results are CONCATENATED, so position *i* of the joined list is
+  taken to be source page *i*. A job that returns fewer texts than the pages it
+  was given shifts every page after it, for the rest of the document, silently —
+  wrong page citations, wrong page attribution in extraction windows, one page's
+  OCR filed under another. `sarvam_ocr._align_to_pages` forces one slot per
+  source page per chunk: a short answer is padded with a blank page (visible), a
+  long one folds its surplus into the last slot (nothing dropped).
+- **pdfplumber is opened once per document**, not once per page
+  (`_plumber_all_pages`), and `_auto_rotate` runs only on the pages that are
+  actually OCR'd — it costs five Tesseract invocations, and a digital page
+  returns on the pdfplumber text without ever touching the image.
 - **Table markup.** Cloud OCR returns markdown/HTML; a label and its value sit in
   separate cells. Every label regex must see `_flatten_markup(...)` output or it
   silently matches nothing.
@@ -498,7 +530,16 @@ first window of a document. Nothing multiplies across a case.
 - Embeddings are cached by content hash (`storage/embed_cache.db`, keyed on model
   ⊕ dimensions ⊕ text), so unchanged content is never re-embedded. Changing
   `OPENAI_EMBEDDING_MODEL` requires re-ingesting every session (Qdrant
-  collections are dimension-bound).
+  collections are dimension-bound). Embedding calls retry on a retryable HTTP
+  status (same `OPENAI_MAX_RETRIES` budget as the router — one 429 must not kill
+  a whole ingestion) and their usage goes to `_record_spend` + `record_llm_call`
+  under task `embed`, so `CLAUDE_BUDGET_USD` bounds them and `/api/llm/stats`
+  reports them. An input longer than the per-input token limit is SPLIT and the
+  pieces averaged into one vector — never truncated.
+- One chat question costs ONE embedding request: the question, every subsection
+  anchor and the related terms are embedded together by
+  `query_engine._qdrant_search_many`. The Qdrant client's health probe runs at
+  most once per `QDRANT_HEALTH_TTL_SEC`, not once per `get_qdrant_client()`.
 - Budget guard: `CLAUDE_BUDGET_USD` against `storage/credit_spend.json`. Reset =
   top up, raise the limit, delete that file. A blocked call returns `""`, which
   downstream `except: pass` turns into a complete-looking report with blank
@@ -570,7 +611,9 @@ their `*_EFFORT`, `OPENAI_MAX_RETRIES`, `OPENAI_TIMEOUT`, `USE_REPO_PIPELINE`,
 `REPORT_PREFETCH_LAZY`, `OCR_ENGINE` / `OCR_CLOUD_PROVIDER` /
 `SARVAM_OCR_OUTPUT_FORMAT` / `OCR_SCAN_IMG_COVERAGE` / `OCR_MAX_PDF_PAGES`
 (0 = unlimited; a cap that bites is logged and reported to the surveyor),
-`QDRANT_MODE`, `CLAUDE_BUDGET_USD` / `CLAUDE_BUDGET_WARN_USD`,
+`QDRANT_MODE`, `QDRANT_HEALTH_TTL_SEC`, `OCR_PARTIAL_SAVE_SEC`,
+`OPENAI_EMBED_TIMEOUT`, `AKG_CASES_TTL_SEC`,
+`CLAUDE_BUDGET_USD` / `CLAUDE_BUDGET_WARN_USD`,
 `REPO_BUNDLE_DOC_MAX_CHARS`, `REPO_XREF_DOC_CHARS`, `REPO_XREF_MAX_CHARS`,
 `REPO_WINDOW_OVERLAP_PAGES`, `REPO_MAX_CONCURRENT_CALLS`,
 `LLM_MAX_CONCURRENT_CALLS`, `LLM_CONTEXT_TOKENS`, `LLM_CONTEXT_RESERVE_TOKENS`,
@@ -605,107 +648,179 @@ as `AttributeError: Open.SaveAs`.
 
 *Replace this whole section when the next implementation completes. Do not append.*
 
-**Pass:** global canonical-data correction — English report data, one money
-formatter, one list/rich-text model, report-type occurrence ownership in the
-Report Builder, Co-Insurance visibility, and the section-fallback fix that was
-losing populated fields.
+**Pass:** E-pass — whole-codebase forensic read (every backend module and the
+frontend, the five call graphs traced end to end) aimed at CORRECTNESS first and
+then at cost and time. No redesign, no rewrite, no behaviour loosened. Eighteen
+defects found and fixed; one new runnable suite proves each by EXERCISING it.
 
 **NO PROVIDER OR WEB TESTING WAS PERFORMED.** No OpenAI, Anthropic, Sarvam,
 external OCR, embedding, web-search or business-lookup request was issued; no
-document was re-processed; no token was spent. `.env`, `API KEYS.txt`,
-`Clauses.txt`, `backend/data/**`, `storage/**` and `chat.db` were not modified.
+document was re-processed; no token was spent. `storage/credit_spend.json` is
+unchanged, and `.env`, `API KEYS.txt`, `backend/data/**`, `chat.db` and the real
+case data in `storage/**` were not modified.
 
-### What changed
+### Defects fixed (root cause)
 
-| Area | Change |
-|---|---|
-| `backend/rag/report_text.py` | **NEW.** The canonical layer: `fmt_money` / `money_in_text` / `group_inr`; `parse_list` / `render_list` / `normalize_list_text` / `is_list_text` with `ListItem(text, level, kind, marker)`; `to_english_text` / `has_non_english`; `canonical_report_text`. Deterministic, offline, idempotent. |
-| `backend/rag/report_prefetch.py` | `_clean` (the field write choke point) runs `canonical_report_text`, so the report DATA is canonical, not just its rendering. |
-| `backend/api/report.py` | `_gc` applies the canonical layer as the render backstop for cached values. `_apply_fmt` uses the one money formatter over an expanded `_AMOUNT_KEYS` and normalises marked figures in every other field. `_si_amount_text` and `_authoritative_claim_amount` route through it. Shared list predicates `_list_marker` / `_is_marker_line` / `_multi_items` replace ~14 ad-hoc glyph tests. `_bullet_para` (PDF) and `_bullet_hang` (DOCX) hang-indent ORDERED items, not just bullets. The legacy bullet block no longer re-prefixes `•` to a line that already carries its own number. `sec_or_fields` gives sections 7/8/9 and the two ILA tails the same raw fallback sections 3-6 always had. Regarding and Preamble wording. |
-| `backend/rag/repo_fill.py`, `repo_narrative.py` | Every marker emitter writes the canonical bullet at the source. |
-| `backend/rag/doc_repo.py`, `repo_narrative.py` | Extraction and narrative prompts require ENGLISH output, keep identifiers verbatim, and forbid guessing a translation. |
-| `frontend/views/report/schema.py` | The occurrence section is report-type-specific (`_OCCURRENCE_ILA` / `_OCCURRENCE_FSR`); `ila_occurrence` is exposed and long-form. Co-Insurance is in Policy Particulars for BOTH report types. |
-| `tools/` | `test_report_text.py` (NEW, 123 checks) and `test_report_canonical_e2e.py` (NEW, 269 checks). Stale guards updated to the current contract in `test_plan_guards.py`, `test_report_content_42.py`, `test_report_content_43.py`, `test_report_builder_selection.py`, `test_final_validation.py`. Console-crash fix in two legacy drivers. |
+**Correctness / silent loss**
 
-### Defects fixed (root cause, not symptom)
+1. **Cloud OCR could file a page's text under a different page.** A long PDF is
+   read as several <=10-page Sarvam jobs and the results CONCATENATED, so
+   position *i* is taken to be source page *i*. A job returning fewer texts than
+   its chunk shifted every following page — for the rest of the document,
+   silently. `_align_to_pages` now forces one slot per source page per chunk.
+2. **A case ref carrying `/` made three readers scan a folder that does not
+   exist.** `_page_direct_lookup`, `_full_text_keyword_search` and the table
+   extractor built `join(getenv("UPLOAD_DIR"), session_id)` — unsanitized (the
+   folder is `sanitize_id(...)`) and unresolved (relative to the CWD). "What is
+   on page 5" answered "Page 5 was not found"; it was also a traversal path.
+   One resolver now: `ingestion.session_upload_dir`, used by every reader.
+3. **The doc repo was written non-atomically.** A crash mid-write left invalid
+   JSON, `load_repo` swallowed the parse error and returned None — which reads
+   exactly like "never extracted", so the next run re-extracted the whole case.
+   Real provider spend caused by a partial write. Now temp file + `os.replace`.
+4. **The report snapshot filename was built from the raw request body.**
+   `report_{session_id}_{ts}.json` — sanitized now.
+5. **Every report made through the Report Builder lost the only bold sentence in
+   it.** The builder seeded its Regarding box from `_regarding_line` (the AI
+   LEAD SENTENCE alone) and posts that box back as `header_overrides`, which
+   both renderers print VERBATIM — so `_compose_regarding_v2` never ran and
+   *"The risk was covered under {Policy Type} and Policy Number {No}"* (6.5)
+   was silently dropped. The box is now seeded from `_regarding_full`, the same
+   composer's output, supplied by the backend.
 
-1. **The Report Builder showed `➤` where the report printed `•`** — the arrow was
-   written at the SOURCE and converted only at render, so screen and report
-   disagreed about the same value. Fixed at the source plus one canonical model.
-2. **`• 1. First point`** — two sites re-decided what a line was and re-prefixed a
-   bullet to an item that already carried the source's own number.
-3. **Numbered items printed side by side** — inline runs were split on the bullet
-   glyph only, and ordered lines were never recognised as list items at all.
-4. **An ordered item had no hanging indent** in either renderer: it fell through
-   to a plain style, so wrapped lines returned to the margin.
-5. **Populated fields did not print.** `_v2_regroup` built sections 3-6 from
-   `raw` but sections 7/8/9 and the ILA tails ONLY from pre-built sections — so
-   Place Held At, the security details, the project fields, the Policy Liability
-   amounts and the collected-documents list silently vanished whenever the
-   sections block lacked them. This was the real cause behind "Place Held At /
-   Security / Project Summary are empty", which had looked like a generation
-   problem.
-6. **Co-Insurance was invisible on an ILA** — the editor filtered
-   `co_insurance_rows` out of the ILA policy list, while both renderers had always
-   drawn it.
-7. **The ILA editor showed the four FSR occurrence fields**, so an edit was made
-   to a field the ILA never renders, and `ila_occurrence` was exposed nowhere.
-8. **Money was inconsistent** — `_AMOUNT_KEYS` covered 14 keys, `₹`/`INR`/ungrouped
-   figures in prose were untouched, and the SI table printed bare numbers.
-9. **No language normalization existed anywhere.** Source-script prose could reach
-   the report data and the rendered report.
-10. Regarding and Preamble wording per spec.
+**Cost — paid and discarded**
+
+6. **The narrative's truncation retry re-sent the SAME token budget** while the
+   log claimed "retrying with a larger budget", so a long section truncated
+   identically twice: billed twice, nothing written. One larger-budget retry.
+7. **One chat question cost up to five separate embedding requests** (question +
+   each subsection anchor + related terms), each with its own client probe and
+   `get_collections()`. `_qdrant_search_many` embeds the whole fan-out in ONE
+   request; the keyword scan's probes are batched the same way.
+8. **`get_qdrant_client()` probed the DB on every call** — two round trips per
+   retrieval. Throttled to `QDRANT_HEALTH_TTL_SEC`.
+9. **`build_plan` rebuilt the xref digest, the 600k-char bundle and the field
+   menu that `build_repo` had just built** (it only needs their lengths).
+   They are handed in; the menu block is built once per process.
+10. **`/api/case/lookup` fetched the whole case directory twice**, uncached.
+    `AKG_CASES_TTL_SEC`.
+11. **The prompt-cache prime was defeated by a multi-window first document** —
+    its windows fanned out concurrently, so every one was a first call at full
+    input price. Window 0 now runs alone, and the prime fires even when the case
+    has a single (long) document.
+
+**Time**
+
+12. **`_auto_rotate` ran before the pdfplumber fast path** — one OSD plus four
+    brute-force quality checks, i.e. five Tesseract invocations, on every
+    DIGITAL page whose image is then never used. Moved after the early return:
+    identical output, strictly less work.
+13. **`_plumber_page` opened the whole PDF once per page.** A 300-page document
+    meant 300 full pdfplumber opens. One open per document now.
+14. **`_save_partial` rewrote the whole growing cache JSON after every 6-page
+    batch** — quadratic disk I/O on a long PDF. Time-throttled
+    (`OCR_PARTIAL_SAVE_SEC`); the complete result is still written at the end.
+
+**Reliability**
+
+15. **Embeddings had no retry.** One `urlopen`, no backoff — a single 429 or 500
+    killed the entire ingestion while every LLM call retried.
+16. **Embeddings were invisible to the budget and to telemetry.**
+    `CLAUDE_BUDGET_USD` did not bound the one call that scales with document
+    size, and `/api/llm/stats` under-reported the run. Now recorded under task
+    `embed`; a failure registers via `record_llm_failure`.
+17. **Two mechanisms fought over an oversized embedding input**: a token
+    TRUNCATION ran first, then a char-based splitter that existed to avoid
+    exactly that loss. One mechanism now — token-aware split, pieces averaged,
+    nothing dropped.
+18. **Two concurrent uploads for one case corrupted the progress record.** The
+    second replaced it and whichever finished first marked the phase "done" and
+    dropped the active flag — the UI unlocked while the case was still being
+    read. `_active` is a refcount; neither dict leaks any more.
 
 ### Verified (offline only)
 
-`compileall backend frontend tools` exit 0. All maintained suites green:
-plan guards, report spec 116, report text 123, canonical e2e 269, reuse 19,
-content 57 + 132, builder rows 77, builder selection 118, claim/business 47,
-frontend render 10, frontend chat index 29, final validation 88.
+- `compileall backend frontend tools` exit 0.
+- **New:** `tools/test_efficiency_fixes.py` — 49 checks, 0 failed. Each fix is
+  EXERCISED, not asserted from source text: a stubbed short OCR job proves page
+  11 stays on page 11; a stubbed cache proves the page lookup finds its page; a
+  raising writer proves the old repo survives; a stubbed router captures both
+  narrative budgets; a stubbed embedder counts the chat fan-out at one request;
+  a counted `pdfplumber.open` proves 8 pages cost 1 open; a stubbed 429 proves
+  the retry; two threads prove the upload refcount.
+- **Existing, all green:** plan guards · report spec 116 · report text 123 ·
+  canonical e2e 269 · reuse 19 · content 57 + 132 · builder rows 77 ·
+  builder selection 118 · final validation 88 · claim/business 47 ·
+  frontend render 10 · frontend chat index 29 · chat query 64 ·
+  field matrix 980 · document agnostic 354 · XLSX 195 · chat regression 105 ·
+  audit fixes 15. `test_frontend_contract.py` SKIPS: it needs a recorded
+  baseline for two case ids that are not on this disk (pre-existing).
+- A real saved report (`AKG_DL_26-27_03843`) re-rendered to a TEMP folder as
+  both PDF (11 pages) and DOCX. That render is what exposed defect 5.
 
-The e2e suite renders ILA and FSR to PDF **and** DOCX and asserts on the real
-output: every named field present in both formats, `Rs.` with Indian grouping and
-no `₹`/`INR`/ungrouped figure, no source-script text, no `NUL` or replacement
-character, no arrow, no bullet+number, no literal `<b>`, ordered items on separate
-lines, each report type carrying only its own occurrence content — plus real DOCX
-paragraph properties (hanging indent with a matching tab stop for a bullet AND for
-an ordered item, line spacing and paragraph spacing from the shared tunables, and
-no short single-line value justified).
+### NOT VERIFIED - and why
 
-### NOT verified — needs one real run
-
-Nothing has been through a real extraction. One real upload + prefetch + ILA/FSR
-generation would confirm: the English prompt rules against genuinely multilingual
-documents (the deterministic backstop is proven, the model's own output is not);
-extraction quality under the digest prefix; decomposition against a real
-truncation; the SI hierarchy, relevant-Nil rows and add-on limits on a real
-schedule; window overlap and the oversized-page split on a real long policy;
-content-keyed OCR against a real re-upload; and the `applies_to_loss` verdicts.
-**Reset `POST /api/llm/stats/reset` and `DELETE /api/llm/ledger/{sid}` first** —
-that single run turns every estimate into a measurement.
+- **The real run.** Unchanged from the previous pass and still the
+  highest-value next action. Nothing here proves real extraction, real
+  multilingual OCR, real provider truncation or real recovery. The cost fixes
+  above change the BASELINE, so reset `POST /api/llm/stats/reset` and
+  `DELETE /api/llm/ledger/{sid}` before measuring.
+- **Browser automation is unavailable** on this machine (no playwright, no
+  selenium, no browser tool, the app was not running). The UI is asserted at
+  the contract level only.
+- The structured AI extraction call itself is still stubbed everywhere.
+- Reports ALREADY saved carry the partial Regarding override in their
+  `header_overrides`; an override is printed verbatim by design, so those
+  reports keep it until the surveyor reopens the header box. Fix 5 applies from
+  the next Report Builder load onward.
 
 ### Open work
 
-1. **The real run above.** Highest-value next action.
-2. `backend/data/clause_catalogue.json` holds 103 entries against the firm's
-   ~352-clause reference and only 10 carry a code, so on a policy whose wording
-   differs at all EVERY clause goes to the review dropdown. Pure data, no code
-   change, and the biggest lever on manual effort per report.
-3. JIR / survey / security and loss-amount extraction is still ~2,000 lines of
-   label regex. The policy path is the template (§7).
-4. FSR "Description" vs "Specification": the two halves are split and never
-   duplicated, but which half the FSR template wants in which cell was not
-   re-litigated here — it needs the template in front of a surveyor.
-5. `_batch_extract_llm`'s per-field fan-out on an incomplete batch is the one
-   loosely-bounded cost in the recovery design (legacy path; runs only when the
-   repo pipeline produced no fields).
-6. Removing a non-Sum-Insured FIELD is a per-session view choice
-   (`_deleted_fields_<section>` is not persisted); SI rows, co-insurance rows and
-   policy-item selections DO persist.
-7. `utils/chat_actions` still uses the deprecated `st.components.v1.html`;
-   migrating needs that block's CSS scoped first or it overwrites the stylesheet.
-8. Housekeeping: `backend/data/clause_catalogue.json.bak`, a junk file named `e:`
-   at the repo root, dead `ingestion.nyaai_*` behind `USE_NYAAI=false`, orphaned
-   `backend/rag/insurer_overrides.py` + `backend/data/insurer_overrides.json`, and
-   two rotted legacy drivers (§3).
-9. **Everything from the architecture pass onward is still UNCOMMITTED.** Commit it.
+Ranked. Nothing below is a correctness defect.
+
+1. **The real run.**
+2. `/api/case/lookup` still fetches the whole directory when the TTL expires;
+   a server-side search endpoint would beat a cached full list.
+3. `_generate_report_impl` writes a new timestamped snapshot JSON on every call,
+   including separately from `/report/pdf` and `/report/docx`.
+   `storage/generated_reports/` grows without bound and nothing prunes it. The
+   same is true of `storage/report_count/<sid>/extract_NNN_*.txt`.
+4. **Proven dead:** `backend/rag/pretrain_intelligence.py` (740 lines, zero
+   importers) and `backend/rag/insurer_overrides.py` + `.json` (zero importers).
+   The NYAAI path in `ingestion.py` is unreachable behind `USE_NYAAI=false` and
+   its "decline" branch contains a `while True:` poll with no timeout.
+   `backend/data/clause_catalogue.json.bak` is a backup in source control.
+   Nothing was deleted in this pass.
+5. Three different session-id sanitizers exist: `ingestion.sanitize_id`,
+   `field_cache._safe_ref` and `photos._session_dir`. They map the same case ref
+   to three different directory names. Not currently a leak (each store is
+   internally consistent), but two distinct refs can collide in the photos one.
+6. `DELETE /api/workspace/{sid}` does not clear `chat.db:field_memory`,
+   although section 5.2 lists it as one of the six layers. Field memory is
+   allowlisted to company-stable facts, so this may be intended — decide, then
+   make the code and the doc agree. It also leaves `storage/ocr_cache` (keyed by
+   content, so harmless) and the case's llm ledger.
+7. CORS is `allow_origins=["*"]` with `allow_credentials=True` (a combination
+   browsers reject) and there is NO authentication on any route: the API must
+   not be exposed beyond localhost as it stands. Deliberately NOT changed here —
+   tightening it without knowing the deployment would break the frontend.
+8. `_external_knowledge` sends the surveyor's raw question to DuckDuckGo. The
+   case documents and the session id are not sent, but a question can contain
+   case specifics. `CHAT_EXTERNAL_LOOKUP=false` disables it.
+9. `repo_fill._normalize_lengths_to_km` rewrites "5970 metres" as "5.97 km",
+   which contradicts the extraction rule that says the figure stays verbatim.
+   It is deliberate and mirrored in report_prefetch — decide which rule wins,
+   then make the two agree.
+10. `_has_survey_document` and `_get_survey_pages` each re-read and re-parse the
+    whole OCR cache from disk, twice per prefetch, duplicating what
+    `_PAGES_MEMO` already holds.
+11. Local-mode Qdrant remains single-process: run the qdrant-touching suites
+    SEQUENTIALLY. The destructive consequence of ignoring that is gone; the
+    constraint is not.
+12. Still open from earlier passes: `field_cache.COMMON_FIELDS` legacy aliases
+    nothing writes; `_get_or_build_index` and `VectorIndexRetriever` are
+    local-mode only; `clause_catalogue.json` holds 103 of ~352 clauses;
+    JIR / survey / loss extraction is still ~2,000 lines of regex;
+    `_batch_extract_llm`'s per-field fan-out; FSR Description vs Specification;
+    `utils/chat_actions` uses `st.components.v1.html`; the two rotted legacy
+    drivers (`test_affected_items_delete.py`, `test_si_workflow_end_to_end.py`).

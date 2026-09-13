@@ -69,15 +69,41 @@ def _api_fields_path(session_id: str) -> str:
 
 # ── Internal helpers ──────────────────────────────────────────────────────────
 
-def _fetch_all_cases() -> list:
+# The dashboard list is the WHOLE case directory — thousands of rows, and it
+# changes slowly. One /case/lookup fetched it twice (once to resolve the job
+# number, once to read the insurer name), and /case/list fetched it again on
+# every frontend refresh. Cached for AKG_CASES_TTL_SEC; an empty/failed
+# response is never cached, so a transient outage does not stick.
+_cases_cache: dict = {"ts": 0.0, "rows": []}
+_cases_lock = __import__("threading").Lock()
+
+
+def _cases_ttl() -> int:
+    try:
+        return int(os.getenv("AKG_CASES_TTL_SEC", "120"))
+    except ValueError:
+        return 120
+
+
+def _fetch_all_cases(force: bool = False) -> list:
     """GET /api/dashboard/cases — returns list of all case summaries."""
+    with _cases_lock:
+        if (not force and _cases_cache["rows"]
+                and time.time() - _cases_cache["ts"] < _cases_ttl()):
+            return _cases_cache["rows"]
     try:
         r = http_requests.get(f"{_api_base()}/api/dashboard/cases", timeout=_api_timeout())
         r.raise_for_status()
-        return r.json()
+        rows = r.json()
     except Exception as e:
         log.warning("Failed to fetch cases list: %s", e)
         return []
+    if isinstance(rows, list) and rows:
+        with _cases_lock:
+            _cases_cache["rows"] = rows
+            _cases_cache["ts"] = time.time()
+        return rows
+    return rows if isinstance(rows, list) else []
 
 
 def _fetch_case_summary(case_id: int) -> dict:

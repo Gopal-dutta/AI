@@ -6,7 +6,7 @@
 - Regarding line: uses cause_of_loss not insured (fixes "11,11..." in subject)
 """
 from __future__ import annotations
-import json, logging, os, re, time, uuid
+import json, logging, os, re, threading, time, uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -195,6 +195,10 @@ def _gen_report_narrative(req: "ReportRequest", fields: Dict[str, Any],
         return {}
 
 
+# One lock per (case, report type) around the on-demand narrative generation.
+_NARRATIVE_LOCKS: Dict[Tuple[str, str], "threading.Lock"] = {}
+
+
 def _resolve_narrative(req: "ReportRequest", fields: Dict[str, Any],
                        prov: Dict[str, Any], obs: Dict[str, Any]) -> None:
     """Apply the report-type-specific narrative rules. Mutates fields/prov/obs.
@@ -219,6 +223,19 @@ def _resolve_narrative(req: "ReportRequest", fields: Dict[str, Any],
     is_fsr = rtype == "FSR"
     keys = _FSR_NARRATIVE_KEYS if is_fsr else _ILA_NARRATIVE_KEYS
 
+    # One on-demand generation per (case, report type). The PDF job and the
+    # DOCX job are separate background tasks over the same report: fired within
+    # the generation window they both found no saved ILA occurrence, both paid
+    # to write one, and the two files then carried DIFFERENT text. The second
+    # caller waits here and re-reads what the first one persisted.
+    _nl = _NARRATIVE_LOCKS.setdefault((req.session_id, rtype), threading.Lock())
+    with _nl:
+        _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
+                                  rtype == "FSR")
+
+
+def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
+                              is_fsr) -> None:
     if not force:
         saved = _saved_narrative(
             req.session_id, rtype, keys,
@@ -1901,12 +1918,26 @@ def _fmt_inr(v):
     c = re.sub(r"^\s*(?:₹\s*|inr\.?\s*|rs\.?\s*)","",v,flags=re.I).strip()
     # Normalise trailing .00 → keep as-is (e.g. 11,11,00,00,000.00)
     return c if c else v
+# "M/s." marks an ORGANISATION, so the test asks about legal/organisational
+# FORM only. It used to ask about industry ("solar", "energy", "power") and
+# even named insurers ("bajaj", "hdfc"), so a Burglary or Marine insured whose
+# name carried no engineering vocabulary silently lost the prefix that the
+# Engineering ones kept.
+_ORG_FORM_RE = re.compile(
+    r"\b(?:pvt|private|public|ltd|limited|llp|llc|inc|incorporated|corp|"
+    r"corporation|co|company|firm|enterprises?|entp|industries|udyog|"
+    r"traders?|trading|agencies|associates|brothers|bros|sons|"
+    r"works|mills|factory|manufacturers?|exports?|imports?|"
+    r"group|holdings|ventures|services|solutions|technologies|"
+    r"international|overseas|and\s+co|&\s*co|&\s*sons)\b\.?", re.I)
+
+
 def _fmt_name(v):
     v = _gc(v)
     if not v: return ""
     if re.match(r"^(?:m/s\.?|ms\.?|mr\.?|mrs\.?)\s",v,re.I): return v
     first = v.split("\n")[0]
-    if re.search(r"\b(?:pvt|private|limited|ltd|insurance|bajaj|hdfc|acme|solar|energy|power)\b",first,re.I):
+    if _ORG_FORM_RE.search(first):
         return "M/s. "+v
     return v
 
@@ -3679,7 +3710,12 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     if not os.path.isabs(reports_dir): reports_dir = os.path.join(PROJECT_ROOT, reports_dir)
     os.makedirs(reports_dir, exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    jpath = os.path.join(reports_dir, f"report_{req.session_id}_{ts}.json")
+    # session_id arrives in the request body; a raw join makes the snapshot
+    # filename a path. Same sanitizer the upload folder uses, so the snapshot
+    # name still matches the case folder it belongs to.
+    from backend.rag.ingestion import sanitize_id as _sid_snap
+    jpath = os.path.join(reports_dir,
+                         f"report_{_sid_snap(req.session_id)}_{ts}.json")
     # P12: the mutable current pointer (FSR.json/ILA.json) names the immutable
     # snapshot it came from, so a regenerated report is traceable to the version
     # it replaced.
@@ -5976,6 +6012,12 @@ def _render_docx(report: Dict, session_id: str) -> str:
         _lbl2key = {lbl: key for key, lbl in _OCC_LABELS}
         _obs_specs = [(lbl, _lbl2key.get(lbl, "_merged"), v)
                       for lbl, v in _obs_blocks(report, raw, _is_fsr_obs_d)]
+        # Provision Amount rides with the occurrence section in the PDF and in
+        # the features JSON (_obs_features). Omitting it here printed it in one
+        # format only — a PDF/DOCX parity break, and silent data loss.
+        _prov_v = raw.get("provision_amount", "")
+        if _prov_v and str(_prov_v).strip().upper() not in {"", "N/A", "NA", "NONE"}:
+            _obs_specs.append(("Provision Amount", "provision_amount", _prov_v))
         for sub_label, sub_key, val in _obs_specs:
             if not (val and str(val).strip()):
                 continue
@@ -6445,6 +6487,30 @@ async def generate_docx_api(req: ReportRequest):
             filename=os.path.basename(dp))
     except Exception as e: raise HTTPException(500, f"DOCX failed: {e}")
 
+def _with_regarding_full(fields: Dict[str, Any]) -> Dict[str, Any]:
+    """Add `_regarding_full`: the Regarding block exactly as the report prints it.
+
+    The Report Builder seeds its "Regarding" box from the fields it gets here,
+    and whatever sits in that box is posted back as header_overrides["regarding"]
+    — which BOTH renderers then use VERBATIM (an override must be verbatim, or a
+    line the user deleted would come back). The box used to be seeded from
+    `_regarding_line`, the AI LEAD SENTENCE ALONE, so every report generated
+    through the builder lost the deterministic closing sentence
+    "The risk was covered under <Policy Type> and Policy Number <No>." — the
+    only bold in the whole report (6.5). Seeding from the SAME composer the
+    renderers use puts the screen and the report back in agreement; the <b>
+    spans are kept because both renderers read them out of override text.
+    """
+    out = dict(fields or {})
+    try:
+        composed = _compose_regarding_v2(out, "")
+        if composed and composed.strip():
+            out["_regarding_full"] = composed
+    except Exception as e:
+        log.debug("regarding compose skipped: %s", e)
+    return out
+
+
 @router.post("/report/fields")
 async def get_report_fields(req: ReportFieldsRequest):
     from backend.rag.ingestion import IngestionPipeline
@@ -6455,14 +6521,17 @@ async def get_report_fields(req: ReportFieldsRequest):
         prefetch = precompute_report_assets(req.session_id, req.selected_documents,
             department=req.department, report_type=req.report_type, sub_type=req.sub_type)
     if req.use_cached and prefetch.get("status") == "ready":
-        return {"fields":prefetch.get("fields",{}),"field_provenance":prefetch.get("field_provenance",{}),"from_cache":True}
+        return {"fields":_with_regarding_full(prefetch.get("fields",{})),"field_provenance":prefetch.get("field_provenance",{}),"from_cache":True}
     merged = extract_report_fields_with_provenance(req.session_id, req.selected_documents)
-    return {"fields":merged.get("fields",{}) if isinstance(merged,dict) else {},"from_cache":False}
+    return {"fields":_with_regarding_full(merged.get("fields",{}) if isinstance(merged,dict) else {}),"from_cache":False}
 
 @router.get("/report/prefetch/{session_id}")
 def get_prefetch_status(session_id: str):
     from backend.rag.ingestion import IngestionPipeline
-    return {"prefetch": IngestionPipeline(session_id).get_report_prefetch() or {"status":"not_started"}}
+    pf = IngestionPipeline(session_id).get_report_prefetch() or {"status":"not_started"}
+    if pf.get("fields"):
+        pf = dict(pf, fields=_with_regarding_full(pf["fields"]))
+    return {"prefetch": pf}
 
 @router.post("/report/prefetch/{session_id}/refresh")
 def refresh_prefetch(session_id: str, background_tasks: BackgroundTasks,

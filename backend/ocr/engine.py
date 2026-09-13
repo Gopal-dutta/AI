@@ -244,6 +244,8 @@ OLLAMA_BASE_URL         = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 _MIN_CHARS_GOOD = 50
 _MAX_GARBLE     = 0.40
 _tess_lang_fallback: bool = False
+# Minimum seconds between mid-run partial-cache writes (see extract_pdf_text).
+_PARTIAL_SAVE_EVERY_S = float(os.getenv("OCR_PARTIAL_SAVE_SEC", "20"))
 
 
 # ── Path detection ─────────────────────────────────────────────────────────────
@@ -838,6 +840,12 @@ def _tesseract_ocr(img: Image.Image) -> Tuple[str, float]:
 
 # ── LLM text cleaning (only for low-confidence pages) ─────────────────────────
 
+# How much of a page is sent to the cleaner. The completion budget below
+# (1200 tokens) is what bounds it; anything past this is re-attached
+# verbatim rather than lost.
+_CLEAN_INPUT_CHARS = 3000
+
+
 def _llm_clean_ocr_text(raw_text: str, page_num: int) -> str:
     """
     Use LLM to fix garbled OCR output.
@@ -880,7 +888,7 @@ def _llm_clean_ocr_text(raw_text: str, page_num: int) -> str:
             "3. For section headings and paragraph text: fix word order so sentences read naturally.\n"
             "4. Keep ALL numbers, percentages, amounts exactly as they appear.\n"
             "5. Output ONLY the reconstructed text. No explanations.\n\n"
-            f"SCRAMBLED TEXT:\n{raw_text[:3000]}\n\nRECONSTRUCTED TEXT:"
+            f"SCRAMBLED TEXT:\n{raw_text[:_CLEAN_INPUT_CHARS]}\n\nRECONSTRUCTED TEXT:"
         )
     else:
         prompt = (
@@ -888,7 +896,7 @@ def _llm_clean_ocr_text(raw_text: str, page_num: int) -> str:
             "Fix character-level OCR errors only: broken words, merged text, 0/O and l/1 substitutions. "
             "Preserve ALL content and structure exactly. "
             "Output ONLY the corrected text, nothing else.\n\n"
-            f"RAW OCR TEXT:\n{raw_text[:3000]}\n\nCORRECTED TEXT:"
+            f"RAW OCR TEXT:\n{raw_text[:_CLEAN_INPUT_CHARS]}\n\nCORRECTED TEXT:"
         )
 
     tokens: List[str] = []
@@ -949,33 +957,83 @@ def _llm_clean_ocr_text(raw_text: str, page_num: int) -> str:
         done.set()
         return raw_text
 
-    if completion_ok[0] and result and len(result) >= len(raw_text) * 0.65:
-        return result
+    # Only the first _CLEAN_INPUT_CHARS were sent, so the model can only have
+    # rewritten that slice. Comparing its length against the WHOLE page made
+    # every page over ~4,600 chars discard a call it had already paid for, and
+    # a page between 3,000 and 4,600 chars ACCEPT a "cleaned" text that had
+    # silently lost its tail. Judge the slice, then re-attach the remainder
+    # verbatim so nothing is dropped either way.
+    head = raw_text[:_CLEAN_INPUT_CHARS]
+    tail = raw_text[_CLEAN_INPUT_CHARS:]
+    if completion_ok[0] and result and len(result) >= len(head) * 0.65:
+        return result + tail
     return raw_text
 
 
 # ── pdfplumber ────────────────────────────────────────────────────────────────
 
+_plumber_lock = threading.Lock()
+_plumber_memo: Dict[tuple, List[str]] = {}
+
+
+def _plumber_all_pages(abs_path: str, size: int, mtime: float) -> List[str]:
+    """Every page's pdfplumber text, from ONE open of the document.
+
+    _plumber_page used to open the whole PDF per page, and it is called once
+    per page from a thread pool — a 300-page document meant 300 full
+    pdfplumber opens (each parses the xref and the page tree) to read 300
+    pages. Opening once and keeping the text is strictly less work.
+
+    Keyed on (path, size, mtime) so a corrected re-upload is never served the
+    old text. Bounded to a couple of documents: this is a within-run memo, not
+    a cache (the durable one is the OCR cache, keyed by content).
+    """
+    key = (abs_path, size, mtime)
+    with _plumber_lock:
+        hit = _plumber_memo.get(key)
+    if hit is not None:
+        return hit
+    out: List[str] = []
+    try:
+        with pdfplumber.open(abs_path) as pdf:
+            for page in pdf.pages:
+                try:
+                    tbls  = page.extract_tables()
+                    ttext = ""
+                    if tbls:
+                        for tbl in tbls:
+                            rows = [" | ".join(str(c or "").strip() for c in row)
+                                    for row in tbl]
+                            ttext += "\n[TABLE]\n" + "\n".join(rows) + "\n[/TABLE]\n"
+                    words = page.extract_words(x_tolerance=3, y_tolerance=3,
+                                               keep_blank_chars=False,
+                                               use_text_flow=True)
+                    out.append((" ".join(w["text"] for w in words)
+                                + "\n" + ttext).strip())
+                except Exception as e:
+                    log.debug(f"pdfplumber page: {e}")
+                    out.append("")
+    except Exception as e:
+        log.debug(f"pdfplumber open {abs_path}: {e}")
+        return []
+    with _plumber_lock:
+        if len(_plumber_memo) > 2:
+            _plumber_memo.clear()
+        _plumber_memo[key] = out
+    return out
+
+
 def _plumber_page(pdf_path: str, page_idx: int) -> str:
     if not PLUMBER_OK:
         return ""
     try:
-        with pdfplumber.open(pdf_path) as pdf:
-            if page_idx >= len(pdf.pages):
-                return ""
-            page  = pdf.pages[page_idx]
-            tbls  = page.extract_tables()
-            ttext = ""
-            if tbls:
-                for tbl in tbls:
-                    rows  = [" | ".join(str(c or "").strip() for c in row) for row in tbl]
-                    ttext += "\n[TABLE]\n" + "\n".join(rows) + "\n[/TABLE]\n"
-            words = page.extract_words(x_tolerance=3, y_tolerance=3,
-                                       keep_blank_chars=False, use_text_flow=True)
-            return (" ".join(w["text"] for w in words) + "\n" + ttext).strip()
+        ap = os.path.abspath(pdf_path)
+        st = os.stat(ap)
+        pages = _plumber_all_pages(ap, st.st_size, st.st_mtime)
     except Exception as e:
         log.debug(f"pdfplumber p{page_idx}: {e}")
         return ""
+    return pages[page_idx] if 0 <= page_idx < len(pages) else ""
 
 
 # ── Cache ─────────────────────────────────────────────────────────────────────
@@ -1085,13 +1143,6 @@ def _process_page(
       3. Tesseract     — 10-step CV preprocessing
       4. LLM clean     — ONLY when confidence < 0.55
     """
-    # ── Layer 0: Global auto-rotation ─────────────────────────────────────────
-    # Run BEFORE pdfplumber check because even digital PDFs can have rotated pages.
-    # This fixes upside-down stamp paper pages (pages 4-6 in PPA-GJB25.pdf).
-    # Applied to page_img so BOTH doctr and tesseract benefit from it.
-    if page_img is not None and CV2_OK:
-        page_img = _auto_rotate(page_img)
-
     # ── Layer 1: pdfplumber ───────────────────────────────────────────────────
     plumber = _plumber_page(pdf_path, page_idx)
     plumber_conf = _text_confidence(plumber)
@@ -1106,6 +1157,17 @@ def _process_page(
 
     if page_img is None:
         return page_idx, plumber or "", "plumber_only"
+
+    # ── Layer 0: auto-rotation, for the image-OCR paths only ──────────────────
+    # Fixes upside-down / sideways scans before doctr, Tesseract or cloud OCR
+    # read the image. It used to run FIRST, ahead of the pdfplumber check —
+    # _auto_rotate costs one Tesseract OSD call plus four brute-force quality
+    # checks (five Tesseract invocations), and a digital page returns above on
+    # the plumber text without ever using the image. Rotating after the early
+    # return is the same rotation for every page that is actually OCR'd, and no
+    # work at all for the pages that are not.
+    if CV2_OK:
+        page_img = _auto_rotate(page_img)
 
     # ── Cloud mode: Google Vision API (primary OCR for scanned pages) ────────
     # In cloud mode we skip doctr/Tesseract entirely — Vision handles
@@ -1263,6 +1325,7 @@ def extract_pdf_text(
 
     all_results: Dict[int, str] = {}
     all_methods: Dict[int, str] = {}
+    _last_partial = [0.0]        # see the throttle note at the save site
 
     # ── Sarvam smart pre-pass (cloud + OCR_CLOUD_PROVIDER=sarvam only) ──────
     # Finds the scanned pages, packs ONLY those into a mini-PDF and OCRs them
@@ -1334,7 +1397,14 @@ def extract_pdf_text(
                     all_results[i] = ""
                     all_methods[i] = "failed"
 
-        _save_partial(pdf_path, all_results, all_methods, page_count)
+        # Crash-resilience snapshot. It rewrites the WHOLE accumulated document
+        # each time, so writing it after every 6-page batch is quadratic disk
+        # I/O on a long PDF (a 300-page document wrote the growing JSON 50
+        # times). Nothing depends on its freshness — the complete result is
+        # written by _save_cache below — so it is throttled by time.
+        if time.time() - _last_partial[0] >= _PARTIAL_SAVE_EVERY_S:
+            _save_partial(pdf_path, all_results, all_methods, page_count)
+            _last_partial[0] = time.time()
 
     pages, parts = [], []
     for i in range(page_count):

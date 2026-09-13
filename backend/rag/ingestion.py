@@ -10,6 +10,8 @@ import re
 import time
 import requests
 import concurrent.futures
+import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -65,13 +67,36 @@ def nyaai_query(question, document_ids=None, file=None):
     return resp.json()
 
 PROJECT_ROOT       = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
+ALLOWED_EXTENSIONS = {".pdf", ".docx", ".xlsx", ".txt", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
 IMAGE_EXTENSIONS   = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
 _META_FILENAME     = ".ingestion_meta.json"
 _PAGE_BREAK        = "--- PAGE BREAK ---"
+# One re-entrant lock for the whole read-modify-write cycle on
+# .ingestion_meta.json. Three threads write it (ingestion task, prefetch
+# daemon, refresh endpoint) and a lost update there discards the prefetch
+# blob or every document profile.
+_META_RMW_LOCK = threading.RLock()
+_META_LOCK = _META_RMW_LOCK
 
 def sanitize_id(name: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_\-]", "_", name)[:50].strip("_") or "workspace"
+
+
+def session_upload_dir(session_id: str) -> str:
+    """Absolute path of one case's upload folder. Read-only: never creates it.
+
+    The ONE place that maps a case id to its folder. Several readers built this
+    path by hand as `os.path.join(os.getenv("UPLOAD_DIR"), session_id)`, which
+    is wrong twice over: the folder is named `sanitize_id(session_id)` (so a
+    case ref carrying '/' pointed at a path that does not exist and the scan
+    silently found nothing), and UPLOAD_DIR is relative by default, so the
+    result depended on the process's working directory. It is also the
+    directory-traversal guard for a session id that arrives from a request.
+    """
+    base = os.getenv("UPLOAD_DIR", "./storage/uploads")
+    if not os.path.isabs(base):
+        base = os.path.join(PROJECT_ROOT, base)
+    return os.path.join(base, sanitize_id(session_id))
 
 # ── Local Text Extractors ───────────────────────────────────────────────────────
 def _extract_text_from_file(file_path: str) -> List[Document]:
@@ -101,6 +126,30 @@ def _extract_text_from_file(file_path: str) -> List[Document]:
             return [Document(text=text, metadata={"file_name": filename, "page": 1})] if text.strip() else []
         except Exception as e:
             log.warning(f"DOCX parse failed {filename}: {e}")
+            return []
+
+    if ext == ".xlsx":
+        # Stock statements, claim bills and quotations arrive as spreadsheets.
+        # One sheet becomes one page so a cited value keeps a location, and the
+        # rows are written as the same " | " cell join the DOCX tables use, so
+        # every label regex downstream sees the flattened markup it expects.
+        try:
+            import openpyxl
+            wb   = openpyxl.load_workbook(file_path, data_only=True, read_only=True)
+            docs = []
+            for n, ws in enumerate(wb.worksheets, start=1):
+                lines = [f"[Sheet: {ws.title}]"]
+                for row in ws.iter_rows(values_only=True):
+                    cells = [str(c).strip() for c in row if c is not None and str(c).strip()]
+                    if cells:
+                        lines.append(" | ".join(cells))
+                if len(lines) > 1:
+                    docs.append(Document(text="\n".join(lines),
+                                         metadata={"file_name": filename, "page": n}))
+            wb.close()
+            return docs
+        except Exception as e:
+            log.warning(f"XLSX parse failed {filename}: {e}")
             return []
 
     if ext in IMAGE_EXTENSIONS:
@@ -374,19 +423,54 @@ class IngestionPipeline:
         return path if os.path.isabs(path) else os.path.abspath(os.path.join(PROJECT_ROOT, path))
 
     def _load_meta(self) -> Dict:
-        if os.path.exists(self.meta_path):
-            try:
-                with open(self.meta_path, encoding="utf-8") as f:
-                    return json.load(f)
-            except Exception: pass
-        return {"files": {}, "profiles": {}}
+        # Under the same lock as the write: on Windows os.replace() fails with
+        # "Access is denied" while any other handle on the target is open, so an
+        # unsynchronised reader silently made the concurrent write disappear.
+        with _META_RMW_LOCK:
+            if os.path.exists(self.meta_path):
+                try:
+                    with open(self.meta_path, encoding="utf-8") as f:
+                        return json.load(f)
+                except Exception: pass
+            return {"files": {}, "profiles": {}}
+
+    def _merge_meta(self, updates: Dict[str, Any]) -> None:
+        """Re-read, merge the given top-level dict keys, write — all under one
+        lock. Holding a snapshot across a long ingestion and writing it back at
+        the end discarded whatever the prefetch thread stored meanwhile."""
+        with _META_RMW_LOCK:
+            meta = self._load_meta()
+            for k, v in (updates or {}).items():
+                if isinstance(v, dict) and isinstance(meta.get(k), dict):
+                    meta[k].update(v)
+                else:
+                    meta[k] = v
+            self._save_meta(meta)
 
     def _save_meta(self, meta: Dict) -> None:
+        """Write the case metadata atomically.
+
+        This file holds the report_prefetch blob and the document profiles, and
+        it is written from three places on different threads (the ingestion
+        background task, the prefetch daemon, the refresh endpoint). A plain
+        open("w") truncates first, so a crash or an interleaved write left
+        invalid JSON — and _load_meta swallows that and returns an EMPTY case,
+        silently discarding the prefetch result and every profile.
+        """
+        tmp = None
         try:
-            with open(self.meta_path, "w", encoding="utf-8") as f:
-                json.dump(meta, f, ensure_ascii=False, indent=2)
+            with _META_LOCK:
+                fd, tmp = tempfile.mkstemp(dir=self.session_dir,
+                                           prefix=".meta_", suffix=".tmp")
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    json.dump(meta, f, ensure_ascii=False, indent=2)
+                os.replace(tmp, self.meta_path)
+                tmp = None
         except Exception as e:
             log.warning(f"Meta save failed: {e}")
+            if tmp and os.path.exists(tmp):
+                try: os.remove(tmp)
+                except Exception: pass
 
     def ingest_files(self, file_paths: List[str], progress_cb=None) -> Dict:
         t0 = time.time()
@@ -498,8 +582,13 @@ class IngestionPipeline:
         workers = min(4, max(1, len(file_paths)))
         _done_n = 0
         with ThreadPoolExecutor(max_workers=workers) as ex:
-            futures = [ex.submit(_process_file, fp) for fp in file_paths]
-            for fut in futures:
+            futures = [(fp, ex.submit(_process_file, fp)) for fp in file_paths]
+            for fp, fut in futures:
+                # The document this future belongs to is tracked here: a future
+                # that raises or times out used to land in NEITHER success nor
+                # failed, so the user was told "N files indexed" with no mention
+                # that one of them was never read.
+                _name = os.path.basename(fp)
                 try:
                     fname, docs, profile = fut.result(timeout=1800)
                     if docs:
@@ -511,8 +600,10 @@ class IngestionPipeline:
                     _done_n += 1
                     _pb("reading", _done_n, len(file_paths), fname)
                 except Exception as e:
+                    log.error("ingest failed for %s: %s", _name, e)
+                    failed.append(_name)
                     _done_n += 1
-                    _pb("reading", _done_n, len(file_paths))
+                    _pb("reading", _done_n, len(file_paths), _name)
 
         if all_docs:
             _pb("chunking", len(file_paths), len(file_paths))
@@ -520,9 +611,10 @@ class IngestionPipeline:
             _pb("embedding", 0, len(chunks))
             self._embed_and_store(chunks)
             _pb("finishing", len(chunks), len(chunks))
-            meta["files"].update({f: {"indexed": True} for f in success})
-            meta["profiles"].update(profiles)
-            self._save_meta(meta)
+            self._merge_meta({
+                "files": {f: {"indexed": True} for f in success},
+                "profiles": profiles,
+            })
             
             try:
                 from backend.rag.query_engine import invalidate_index_cache
@@ -594,6 +686,7 @@ class IngestionPipeline:
         return self._load_meta().get("report_prefetch", {})
 
     def set_report_prefetch(self, payload: Dict[str, Any]) -> None:
-        meta = self._load_meta()
-        meta["report_prefetch"] = payload
-        self._save_meta(meta)
+        # Read-modify-write under one lock: a concurrent ingestion writing
+        # meta["files"] from a snapshot taken before this call would otherwise
+        # drop the prefetch blob (and vice versa).
+        self._merge_meta({"report_prefetch": payload})

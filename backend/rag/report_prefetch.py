@@ -624,14 +624,8 @@ def _build_doc_repo(session_id: str, selected_docs=None) -> Dict[str, Dict]:
     Each document is processed INDEPENDENTLY — no cross-doc confusion.
     """
     import glob as _glob
-    upload_dir = os.getenv("UPLOAD_DIR","./storage/uploads")
-    if not os.path.isabs(upload_dir):
-        try:
-            from backend.rag.ingestion import PROJECT_ROOT
-            upload_dir = os.path.join(PROJECT_ROOT, upload_dir)
-        except Exception:
-            upload_dir = os.path.abspath(upload_dir)
-    session_dir = os.path.join(upload_dir, session_id)
+    from backend.rag.ingestion import session_upload_dir
+    session_dir = session_upload_dir(session_id)
     
     repo: Dict[str, Dict] = {
         "POLICY":     {"pages": [], "full_text": "", "filenames": []},
@@ -740,22 +734,13 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
     import glob as _glob
     pages: List[Tuple[str,int,str]] = []
     _cov: List[str] = []
-    upload_dir = os.getenv("UPLOAD_DIR","./storage/uploads")
-    if not os.path.isabs(upload_dir):
-        try:
-            from backend.rag.ingestion import PROJECT_ROOT
-            upload_dir = os.path.join(PROJECT_ROOT, upload_dir)
-        except Exception:
-            upload_dir = os.path.abspath(upload_dir)
     # P0-5: session_id arrives from a path parameter
     # (/api/report/prefetch/{session_id}). Joined raw it is a directory
-    # traversal; upload.py and photos.py already sanitize, this did not.
-    try:
-        from backend.rag.ingestion import sanitize_id as _sid
-        session_id = _sid(session_id)
-    except Exception:
-        pass
-    session_dir = os.path.join(upload_dir, session_id)
+    # traversal. session_upload_dir() is the one resolver (sanitize + project
+    # root); the sanitized id is also this function's memo / coverage-note key.
+    from backend.rag.ingestion import sanitize_id as _sid, session_upload_dir
+    session_id = _sid(session_id)
+    session_dir = session_upload_dir(session_id)
     if not os.path.isdir(session_dir): return pages
     sel = {os.path.basename(d).strip().lower() for d in (selected_docs or [])}
     # Real OCR text, always. extract_pdf_text serves the OCR cache when warm
@@ -771,7 +756,7 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
     # path makes the pipeline treat it as a second, new document).
     _seen: set = set()
     _paths = []
-    for _pat in ("*.pdf", "*.docx", "*.txt", "*.png", "*.jpg", "*.jpeg",
+    for _pat in ("*.pdf", "*.docx", "*.xlsx", "*.txt", "*.png", "*.jpg", "*.jpeg",
                  "*.webp", "*.bmp", "*.tif", "*.tiff"):
         for _p in _glob.glob(os.path.join(session_dir, _pat)):
             _rp = os.path.realpath(_p)
@@ -4028,14 +4013,8 @@ def _has_survey_document(session_id: str, selected_docs=None) -> bool:
     - OCR content: Joint Inspection Report / Minutes of Meeting / Date of Survey patterns
     """
     import glob as _g
-    upload_dir = os.getenv("UPLOAD_DIR", "./storage/uploads")
-    if not os.path.isabs(upload_dir):
-        try:
-            from backend.rag.ingestion import PROJECT_ROOT
-            upload_dir = os.path.join(PROJECT_ROOT, upload_dir)
-        except Exception:
-            upload_dir = os.path.abspath(upload_dir)
-    session_dir = os.path.join(upload_dir, session_id)
+    from backend.rag.ingestion import session_upload_dir
+    session_dir = session_upload_dir(session_id)
     if not os.path.isdir(session_dir):
         return False
     sel = {os.path.basename(d).strip().lower() for d in (selected_docs or [])}
@@ -4088,14 +4067,8 @@ def _get_survey_pages(session_id: str, selected_docs=None) -> list:
     Returns list of (filename, page_no, text) tuples.
     """
     import glob as _g
-    upload_dir = os.getenv("UPLOAD_DIR", "./storage/uploads")
-    if not os.path.isabs(upload_dir):
-        try:
-            from backend.rag.ingestion import PROJECT_ROOT
-            upload_dir = os.path.join(PROJECT_ROOT, upload_dir)
-        except Exception:
-            upload_dir = os.path.abspath(upload_dir)
-    session_dir = os.path.join(upload_dir, session_id)
+    from backend.rag.ingestion import session_upload_dir
+    session_dir = session_upload_dir(session_id)
     if not os.path.isdir(session_dir):
         return []
     sel = {os.path.basename(d).strip().lower() for d in (selected_docs or [])}

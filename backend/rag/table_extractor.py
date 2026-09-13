@@ -164,10 +164,8 @@ def get_table_or_formula(
 
     log.info(f"Table extractor (doctr+LLM): {question[:60]}")
 
-    upload_dir  = os.getenv("UPLOAD_DIR", "./storage/uploads")
-    if not os.path.isabs(upload_dir):
-        upload_dir = os.path.join(PROJECT_ROOT, upload_dir)
-    session_dir = os.path.join(upload_dir, session_id)
+    from backend.rag.ingestion import session_upload_dir
+    session_dir = session_upload_dir(session_id)
     pdf_files   = glob.glob(os.path.join(session_dir, "*.pdf"))
     
     if selected_docs:

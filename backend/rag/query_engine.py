@@ -75,36 +75,67 @@ HYBRID_CONTEXT_TOP_K = int(os.getenv("HYBRID_CONTEXT_TOP_K", "5"))
 _INDEX_CACHE: Dict[str, VectorStoreIndex] = {}
 
 # ─── Cloud mode: direct Qdrant search with OpenAI query embedding ─────────────
-def _qdrant_search_direct(session_id: str, query: str, top_k: int = 8,
-                           selected_docs: Optional[List[str]] = None) -> List[Dict[str, Any]]:
-    """Cloud-mode retrieval: embed query via OpenAI → search Qdrant → return chunks."""
+def _qdrant_search_many(session_id: str, queries: List[str],
+                        top_k: int = 8,
+                        selected_docs: Optional[List[str]] = None
+                        ) -> List[List[Dict[str, Any]]]:
+    """Cloud-mode retrieval for SEVERAL query strings at once.
+
+    One chat question fans out into the question itself plus every subsection
+    number and related term, and each of those used to be its own
+    `_qdrant_search_direct` call — i.e. its own embedding HTTP request, its own
+    client health probe and its own get_collections() round trip. Up to six of
+    each for ONE question.
+
+    The embedding API takes a batch, so all the query strings are embedded in a
+    SINGLE request, and the client and the collection check are resolved once.
+    The per-vector `query_points` calls remain (Qdrant has no multi-vector
+    search here) but they are the cheap part. Same results, same order, same
+    shape; returns one hit list per query, empty where that query found nothing.
+    """
+    qs = [str(q or "").strip() for q in (queries or [])]
+    out: List[List[Dict[str, Any]]] = [[] for _ in qs]
+    live = [i for i, q in enumerate(qs) if q]
+    if not live:
+        return out
     try:
         from backend.rag.ingestion import sanitize_id
         embed_model = get_embedding_model()
-        q_vec       = embed_model.get_query_embedding(query)
+        vecs = embed_model.get_text_embedding_batch([qs[i] for i in live])
         client      = get_qdrant_client()
         collection  = sanitize_id(session_id)
         existing    = [c.name for c in client.get_collections().collections]
         if collection not in existing:
-            return []
+            return out
         selected_norm = {os.path.basename(d).strip().lower() for d in selected_docs} if selected_docs else set()
-        results = client.search(collection_name=collection, query_vector=q_vec,
-                                limit=top_k * 2, with_payload=True)
-        out = []
-        for r in results:
-            p     = r.payload or {}
-            fname = (p.get("file_name") or p.get("filename") or "").strip().lower()
-            if selected_norm and fname not in selected_norm:
-                continue
-            out.append({"text": p.get("text", ""),
-                        "metadata": {k: v for k, v in p.items() if k != "text"},
-                        "score": r.score})
-            if len(out) >= top_k:
-                break
+        for slot, q_vec in zip(live, vecs):
+            # qdrant-client removed `search()`; `query_points` is the current API
+            # and returns a response whose `.points` carry id/score/payload.
+            results = client.query_points(collection_name=collection, query=q_vec,
+                                          limit=top_k * 2, with_payload=True).points
+            hits: List[Dict[str, Any]] = []
+            for r in results:
+                p     = r.payload or {}
+                fname = (p.get("file_name") or p.get("filename") or "").strip().lower()
+                if selected_norm and fname not in selected_norm:
+                    continue
+                hits.append({"text": p.get("text", ""),
+                             "metadata": {k: v for k, v in p.items() if k != "text"},
+                             "score": r.score})
+                if len(hits) >= top_k:
+                    break
+            out[slot] = hits
         return out
     except Exception as e:
         log.error(f"Cloud Qdrant search failed: {e}")
-        return []
+        return out
+
+
+def _qdrant_search_direct(session_id: str, query: str, top_k: int = 8,
+                           selected_docs: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+    """One query. Thin wrapper over _qdrant_search_many (unchanged contract)."""
+    return _qdrant_search_many(session_id, [query], top_k=top_k,
+                               selected_docs=selected_docs)[0]
 
 # ── Prompts ───────────────────────────────────────────────────────────────────
 
@@ -459,11 +490,19 @@ def _retrieve_context(
         selected_norm = {os.path.basename(d).strip().lower() for d in selected_docs} if selected_docs else set()
         _subsec  = subsection_nums or []
         _related = related_terms or []
-        raw = _qdrant_search_direct(session_id, query, top_k=top_k, selected_docs=selected_docs)
-        for num in _subsec:
-            raw.extend(_qdrant_search_direct(session_id, num, top_k=4, selected_docs=selected_docs))
-        for term in _related[:2]:
-            raw.extend(_qdrant_search_direct(session_id, term, top_k=3, selected_docs=selected_docs))
+        # ONE embedding request for the whole fan-out. The question, every
+        # subsection anchor and the related terms used to be a separate
+        # embedding HTTP call each (plus a client probe and a get_collections()
+        # each) — up to six of each per question. Same queries, same per-query
+        # depth, one round of embeddings.
+        _fan = [(query, top_k)] + [(n, 4) for n in _subsec] \
+            + [(t, 3) for t in _related[:2]]
+        _hits = _qdrant_search_many(session_id, [q for q, _ in _fan],
+                                    top_k=max(k for _, k in _fan),
+                                    selected_docs=selected_docs)
+        raw = []
+        for (_q, _k), _h in zip(_fan, _hits):
+            raw.extend(_h[:_k])
         seen, chunks_meta, vector_cands = set(), [], []
         for r in raw:
             text = (r.get("text") or "").strip()
@@ -614,19 +653,41 @@ def _retrieve_context(
     # Keep only top-N chunks in final prompt context for faster and more focused answers.
     final = chunks_meta[:HYBRID_CONTEXT_TOP_K]
 
-    context = "\n\n---\n\n".join(text for _, _, text in final)
+    # Every chunks_meta row is (score, page, text, file_name). Unpacking it as
+    # a 3-tuple raised ValueError and took the whole local-mode answer with it.
+    # The sink is filled here too, or local mode returns an answer with no
+    # citations while cloud mode cites the same retrieval.
+    if sink is not None:
+        for _sc, _pg, _t, _fnm in final:
+            sink.append({"file": _fnm or "unknown", "page": str(_pg or ""),
+                         "score": round(float(_sc or 0.0), 3)})
+    context = "\n\n---\n\n".join(text for _, _, text, _ in final)
     return context[:MAX_CONTEXT_CHARS]
 
 
 # ── Keyword fallbacks ─────────────────────────────────────────────────────────
 
+class _Hit:
+    """Minimal stand-in for a llama_index node: the scorer below only asks for
+    `.metadata` and `.get_content()`."""
+    __slots__ = ("_text", "metadata")
+
+    def __init__(self, text: str, metadata: Dict[str, Any]):
+        self._text, self.metadata = text, metadata
+
+    def get_content(self) -> str:
+        return self._text
+
+
 def _full_text_search_from_qdrant(
     session_id: str, question: str,
     selected_docs: Optional[List[str]] = None,
     extra_keywords: Optional[List[str]] = None,   # BUG A FIX: inject subsection numbers
+    sink: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
-    index = _get_or_build_index(session_id)
-    if index is None:
+    cloud = os.getenv("LLM_MODE", "local").lower() == "cloud"
+    index = None if cloud else _get_or_build_index(session_id)
+    if not cloud and index is None:
         return ""
     selected_norm = {os.path.basename(d).strip().lower() for d in selected_docs} if selected_docs else set()
     STOP = {"what","when","where","which","that","this","from","with","have","does",
@@ -649,21 +710,46 @@ def _full_text_search_from_qdrant(
         pass
     if not keywords:
         return ""
+    # One flat (text, metadata) list either way. In cloud mode the llama_index
+    # path cannot serve this: the cloud ingest writes a flat Qdrant payload and
+    # the OpenAI embedding wrapper is not a llama_index BaseEmbedding, so
+    # `_get_or_build_index` returns None there. `_qdrant_search_direct` is the
+    # cloud retrieval primitive and it reads whatever was ingested — every file
+    # type, not just the PDFs the OCR-cache scan above can see.
     all_nodes: List = []
     seen_sigs: set  = set()
-    def _fetch(q, k):
+    # (query, depth) — the keyword scan searches the joined keywords and then
+    # each of the top few on its own. Listed first so cloud mode can embed them
+    # in ONE request instead of one HTTP call per probe.
+    _probes = [(" ".join(keywords[:5]), 20)] + \
+              [(kw, 8) for kw in keywords[:3] if len(kw) >= 4]
+
+    def _take(text, meta):
+        sig = (text or "")[:80]
+        if sig and sig not in seen_sigs:
+            seen_sigs.add(sig)
+            all_nodes.append(_Hit(text, meta or {}))
+
+    if cloud:
         try:
-            for n in VectorIndexRetriever(index=index, similarity_top_k=k).retrieve(q):
-                sig = (n.get_content() if hasattr(n, "get_content") else "")[:80]
-                if sig not in seen_sigs:
-                    seen_sigs.add(sig)
-                    all_nodes.append(n)
+            _res = _qdrant_search_many(session_id, [q for q, _ in _probes],
+                                       top_k=max(k for _, k in _probes),
+                                       selected_docs=selected_docs)
+            for (_q, _k), _hits in zip(_probes, _res):
+                for r in _hits[:_k]:
+                    _take(r.get("text") or "", r.get("metadata"))
         except Exception:
             pass
-    _fetch(" ".join(keywords[:5]), 20)
-    for kw in keywords[:3]:
-        if len(kw) >= 4:
-            _fetch(kw, 8)
+    else:
+        for q, k in _probes:
+            try:
+                for n in VectorIndexRetriever(index=index, similarity_top_k=k).retrieve(q):
+                    sig = (n.get_content() if hasattr(n, "get_content") else "")[:80]
+                    if sig not in seen_sigs:
+                        seen_sigs.add(sig)
+                        all_nodes.append(n)
+            except Exception:
+                pass
     if not all_nodes:
         return ""
     scored: List = []
@@ -696,6 +782,9 @@ def _full_text_search_from_qdrant(
         if sig not in seen2:
             seen2.add(sig)
             result.append(f"[{fname} — Page {page}]\n{text}")
+            if sink is not None:
+                sink.append({"file": fname or "unknown", "page": str(page or ""),
+                             "score": round(float(score), 3)})
             if len(result) >= 8:
                 break
     return "\n\n---\n\n".join(result)
@@ -713,8 +802,8 @@ def _full_text_keyword_search(
     import glob
     try:
         from backend.ocr.engine import _load_cache
-        upload_dir  = os.getenv("UPLOAD_DIR", "./storage/uploads")
-        session_dir = os.path.join(upload_dir, session_id)
+        from backend.rag.ingestion import session_upload_dir
+        session_dir = session_upload_dir(session_id)
         selected_norm = {os.path.basename(d).strip().lower() for d in selected_docs} if selected_docs else set()
         STOP = {"what","when","where","which","that","this","from","with","have","does",
                 "tell","give","show","list","find","about","please","document","section",
@@ -761,13 +850,17 @@ def _full_text_keyword_search(
                 if sig not in seen:
                     seen.add(sig)
                     chunks.append(f"[{fn} — Page {pn}]\n{txt}")
+                    if sink is not None:
+                        sink.append({"file": fn or "unknown", "page": str(pn or ""),
+                                     "score": round(float(score), 3)})
                     if len(chunks) >= 10:
                         break
             if chunks:
                 return "\n\n---\n\n".join(chunks)
     except Exception:
         pass
-    return _full_text_search_from_qdrant(session_id, question, selected_docs, extra_keywords)
+    return _full_text_search_from_qdrant(session_id, question, selected_docs,
+                                         extra_keywords, sink=sink)
 
 
 # ── Query classification ──────────────────────────────────────────────────────
@@ -1219,8 +1312,8 @@ def query_documents(
 def _page_direct_lookup(session_id, page_num, selected_docs=None):
     import glob
     from backend.ocr.engine import _load_cache
-    upload_dir  = os.getenv("UPLOAD_DIR", "./storage/uploads")
-    session_dir = os.path.join(upload_dir, session_id)
+    from backend.rag.ingestion import session_upload_dir
+    session_dir = session_upload_dir(session_id)
     selected_norm = {os.path.basename(d).strip().lower() for d in selected_docs} if selected_docs else set()
     results = []
     for pdf_path in glob.glob(os.path.join(session_dir, "*.pdf")):

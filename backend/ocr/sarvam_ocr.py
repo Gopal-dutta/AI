@@ -235,6 +235,40 @@ def _pdf_page_count(file_path: str) -> int:
         return 0
 
 
+def _align_to_pages(pages: List[str], expected: int, label: str = "") -> List[str]:
+    """Force one slot per source page, in order.
+
+    A long PDF is OCR'd as several <=10-page jobs and the results are
+    CONCATENATED, so position i of the joined list is taken to be source page i.
+    A job that returns fewer texts than the pages it was given shifts every
+    following page by one — page 17's text is filed under page 16, for the rest
+    of the document, silently. Callers then attribute a value to the wrong page
+    (citations, extraction windows, `sarvam_prepass`'s index mapping).
+
+    Padding a short answer with blanks keeps every other page on its own index:
+    a missing page reads as a blank page, which is visible, instead of
+    corrupting the pages after it. A longer-than-expected answer keeps its
+    extra text on the LAST slot rather than discarding it.
+    """
+    if expected <= 0:
+        return pages
+    n = len(pages)
+    if n == expected:
+        return pages
+    if n < expected:
+        log.warning("sarvam OCR returned %d text(s) for %d page(s)%s — the "
+                    "missing page(s) are recorded BLANK so the remaining pages "
+                    "keep their own page numbers", n, expected,
+                    f" of {label}" if label else "")
+        return list(pages) + [""] * (expected - n)
+    log.warning("sarvam OCR returned %d text(s) for %d page(s)%s — the surplus "
+                "is appended to the last page rather than dropped", n, expected,
+                f" of {label}" if label else "")
+    head = list(pages[:expected - 1])
+    tail = "\n\n".join(p for p in pages[expected - 1:] if p and p.strip())
+    return head + [tail]
+
+
 def _run_one_job(file_path: str, language: str, timeout: int) -> List[str]:
     """One digitization job (<= page limit pages). Tries both SDK surfaces
     from Sarvam docs so minor SDK renames don't break the pipeline."""
@@ -317,19 +351,27 @@ def sarvam_ocr_pdf(pdf_path: str, language: Optional[str] = None) -> List[str]:
         reader, n = None, 0
 
     all_pages: List[str] = []
+    _base = os.path.basename(pdf_path)
     try:
         if reader is None or n <= limit:
-            all_pages = _run_one_job(pdf_path, language, timeout)
+            all_pages = _align_to_pages(
+                _run_one_job(pdf_path, language, timeout), n, _base)
         else:
             for start in range(0, n, limit):
+                stop = min(start + limit, n)
                 w = PdfWriter()
-                for i in range(start, min(start + limit, n)):
+                for i in range(start, stop):
                     w.add_page(reader.pages[i])
                 with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tf:
                     w.write(tf)
                     chunk = tf.name
                 try:
-                    all_pages.extend(_run_one_job(chunk, language, timeout))
+                    # Each chunk is aligned to ITS OWN page count before being
+                    # appended, so a short answer cannot shift the chunks after
+                    # it (see _align_to_pages).
+                    all_pages.extend(_align_to_pages(
+                        _run_one_job(chunk, language, timeout), stop - start,
+                        "%s pages %d-%d" % (_base, start + 1, stop)))
                 finally:
                     try: os.unlink(chunk)
                     except Exception: pass

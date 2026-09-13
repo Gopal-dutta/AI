@@ -736,6 +736,9 @@ def _build_all_fields() -> Dict[str, str]:
 _ALL_FIELDS: Dict[str, str] = _build_all_fields()
 
 
+_MENU_BLOCK_CACHE: List[str] = []
+
+
 def _field_menu_block() -> str:
     """The JSON shape every document extraction must return.
 
@@ -747,12 +750,19 @@ def _field_menu_block() -> str:
     the FULL union of fields, so an invoice can still supply item specs and an
     unnamed OCR document still yields everything it has.
     """
+    # _ALL_FIELDS is a module constant, so this ~17k-character block is the
+    # same string every time. It was rebuilt on every call — once per
+    # build_repo, again per build_plan.
+    if _MENU_BLOCK_CACHE:
+        return _MENU_BLOCK_CACHE[0]
     lines = [f'  "{k}": null,  // {desc}' for k, desc in _ALL_FIELDS.items()]
-    return ("===== REQUIRED JSON SHAPE =====\n"
-            "Every extraction answer must be a JSON object in exactly this "
-            "shape. Replace a null with the value only when it appears in the "
-            "document text you are given; keep every field you cannot find as "
-            "null.\n{\n" + "\n".join(lines) + "\n}")
+    block = ("===== REQUIRED JSON SHAPE =====\n"
+             "Every extraction answer must be a JSON object in exactly this "
+             "shape. Replace a null with the value only when it appears in the "
+             "document text you are given; keep every field you cannot find as "
+             "null.\n{\n" + "\n".join(lines) + "\n}")
+    _MENU_BLOCK_CACHE.append(block)
+    return block
 
 
 def _build_doc_question(doc_type: str, filename: str) -> str:
@@ -1546,7 +1556,11 @@ def build_repo(
     _domain_hints = ""
     try:
         from backend.rag.case_orchestrator import build_plan
-        _plan = build_plan(pages, doc_types=doc_types, session_id=session_id)
+        # Hand it the two prefixes we just built — build_plan only needs their
+        # LENGTHS, and rebuilding a 600k-character bundle to measure it is a
+        # second full pass over every document.
+        _plan = build_plan(pages, doc_types=doc_types, session_id=session_id,
+                           xref=xref, bundle=cache_bundle)
         _single_pass = (_plan.extraction_context == "bundle")
         log.info("case plan: %s, %d doc(s), %d window(s), extraction=%s (%s); "
                  "ESTIMATED %d extraction call(s), ~$%.3f",
@@ -1579,11 +1593,11 @@ def build_repo(
     from backend.llm.router import case_scope as _case_scope, get_case as _get_case
     _ledger_case = _get_case() or (session_id or "")
 
-    def _extract_one(fn: str) -> Tuple[str, Dict[str, Any]]:
+    def _extract_one(fn: str, prime: bool = False) -> Tuple[str, Dict[str, Any]]:
         with _case_scope(_ledger_case, "extract", document=fn):
-            return _extract_one_inner(fn)
+            return _extract_one_inner(fn, prime)
 
-    def _extract_one_inner(fn: str) -> Tuple[str, Dict[str, Any]]:
+    def _extract_one_inner(fn: str, prime: bool = False) -> Tuple[str, Dict[str, Any]]:
         dtype = doc_types[fn]
         question = _build_doc_question(dtype, fn)
         # U-3: read the WHOLE document. One window = one call, exactly as
@@ -1730,12 +1744,23 @@ def build_repo(
         _parts: Dict[int, Dict[str, Any]] = {}
         _incomplete_flat: List[str] = []
         if len(windows) > 1:
-            _w_workers = min(len(windows), _max_concurrent())
-            with ThreadPoolExecutor(max_workers=max(1, _w_workers)) as _wex:
-                for _wi, _part, _missing in _wex.map(
-                        _one_window, list(enumerate(windows))):
-                    _parts[_wi] = _part or {}
-                    _incomplete_flat.extend(_missing)
+            _todo = list(enumerate(windows))
+            if prime:
+                # P11-1 completion: the caller primes the shared prompt prefix
+                # with this document, but a MULTI-WINDOW document then fanned
+                # its windows out concurrently — so every one of them was a
+                # first call and every one paid full input price for the
+                # prefix. Run window 0 alone; the rest read the written cache.
+                _wi, _part, _missing = _one_window(_todo[0])
+                _parts[_wi] = _part or {}
+                _incomplete_flat.extend(_missing)
+                _todo = _todo[1:]
+            if _todo:
+                _w_workers = min(len(_todo), _max_concurrent())
+                with ThreadPoolExecutor(max_workers=max(1, _w_workers)) as _wex:
+                    for _wi, _part, _missing in _wex.map(_one_window, _todo):
+                        _parts[_wi] = _part or {}
+                        _incomplete_flat.extend(_missing)
         else:
             _wi, _part, _missing = _one_window((0, windows[0]))
             _parts[_wi] = _part or {}
@@ -1776,10 +1801,13 @@ def build_repo(
     # concurrently they ALL miss the cache and each pays full input price. One
     # serial call writes the prefix, then the rest read it at ~10%.
     if to_extract:
-        if _prefix and len(to_extract) > 1:
+        # Prime whenever there is a shared prefix at all: a SINGLE document with
+        # eight windows is eight concurrent first calls, which is the same cache
+        # miss the multi-document prime exists to avoid.
+        if _prefix:
             _first = to_extract[0]
             try:
-                fn, result = _extract_one(_first)
+                fn, result = _extract_one(_first, prime=True)
                 documents[fn] = result
             except Exception as e:
                 log.warning("repo cache-prime extract failed for %s: %s", _first, e)
@@ -1977,8 +2005,30 @@ def _repo_path(session_id: str) -> str:
 
 
 def _save_repo(session_id: str, repo: Dict[str, Any]) -> None:
-    with open(_repo_path(session_id), "w", encoding="utf-8") as f:
-        json.dump(repo, f, ensure_ascii=False, indent=2)
+    """Write the repo atomically.
+
+    A plain open("w") truncates first, so a crash or a kill mid-write leaves
+    invalid JSON — and load_repo() swallows the parse error and returns None,
+    which reads exactly like "this case was never extracted". The next run then
+    re-extracts every document of the case: real provider spend, caused by a
+    partial write. Same failure and same fix as .ingestion_meta.json.
+    """
+    path = _repo_path(session_id)
+    tmp = None
+    try:
+        import tempfile
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path) or ".",
+                                   prefix=".repo_", suffix=".tmp")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(repo, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, path)
+        tmp = None
+    finally:
+        if tmp and os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
 
 
 def load_repo(session_id: str) -> Optional[Dict[str, Any]]:

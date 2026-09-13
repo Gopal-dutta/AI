@@ -16,16 +16,39 @@ from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Uploa
 
 from backend.env_loader import load_project_env
 from backend.db.chat_db import save_message
-from backend.rag.ingestion import IngestionPipeline, sanitize_id
+from backend.rag.ingestion import (ALLOWED_EXTENSIONS, IngestionPipeline,
+                                   sanitize_id)
 
 load_project_env()
 router = APIRouter()
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-ALLOWED_EXT  = {".pdf", ".docx", ".txt", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
+# ONE allowlist, owned by the extractor that has to read the file. A second
+# copy here is how .xlsx became readable everywhere downstream while the
+# upload endpoint still answered 400 for it.
+ALLOWED_EXT  = ALLOWED_EXTENSIONS
 MAX_MB       = int(os.getenv("MAX_UPLOAD_MB", "200"))
-_active: set[str] = set()
+# session -> number of ingestions currently running for it. A SET could not
+# express "two uploads in flight": the second _run_ingestion replaced the
+# progress record, and whichever finished first discarded the flag and marked
+# the phase "done" — so the UI unlocked and the Report Builder started reading
+# a case that was still being read. A refcount only reports done at zero.
+_active: dict[str, int] = {}
 _progress: dict[str, dict] = {}   # live ingestion progress per session
+_active_lock = threading.Lock()
+# Neither dict was ever pruned. Finished records are kept for a while (the UI
+# polls after completion) and then dropped.
+_PROGRESS_TTL_S = 3600
+
+
+def _prune_progress() -> None:
+    import time as _t
+    now = _t.time()
+    with _active_lock:
+        for sid in [s for s, p in _progress.items()
+                    if _active.get(s, 0) <= 0
+                    and now - float(p.get("started_at") or 0) > _PROGRESS_TTL_S]:
+            _progress.pop(sid, None)
 
 
 def _sanitize(name: str) -> str:
@@ -51,12 +74,14 @@ def _run_ingestion(session_id: str, file_paths: list[str], filenames: list[str])
     Phases 2+3 are daemon threads: they NEVER block QnA.
     QnA can run immediately after Phase 1 completes.
     """
-    _active.add(session_id)
     import time as _time
-    _progress[session_id] = {
-        "phase": "starting", "done": 0, "total": len(file_paths),
-        "current": "", "started_at": _time.time(),
-    }
+    with _active_lock:
+        _active[session_id] = _active.get(session_id, 0) + 1
+        _progress[session_id] = {
+            "phase": "starting", "done": 0, "total": len(file_paths),
+            "current": "", "started_at": _time.time(),
+        }
+    _prune_progress()
 
     def _progress_cb(phase="", done=0, total=0, current=""):
         _p = _progress.get(session_id)
@@ -92,11 +117,19 @@ def _run_ingestion(session_id: str, file_paths: list[str], filenames: list[str])
         _p = _progress.get(session_id)
         if _p is not None: _p["phase"] = "failed"
     finally:
-        # CRITICAL: unlock UI immediately after embedding — before any LLM work
-        _p = _progress.get(session_id)
-        if _p is not None and _p.get("phase") != "failed":
-            _p["phase"] = "done"
-        _active.discard(session_id)
+        # CRITICAL: unlock UI immediately after embedding — before any LLM work.
+        # "Immediately" means when THIS case has no ingestion left running: a
+        # second concurrent upload must not be declared done by the first one
+        # finishing.
+        with _active_lock:
+            _left = max(0, _active.get(session_id, 1) - 1)
+            if _left:
+                _active[session_id] = _left
+            else:
+                _active.pop(session_id, None)
+            _p = _progress.get(session_id)
+            if _p is not None and _left == 0 and _p.get("phase") != "failed":
+                _p["phase"] = "done"
 
     # Phase 2+3: run as daemon threads so they NEVER block QnA
     def _background_llm_work():
@@ -202,7 +235,7 @@ async def upload_files(
 @router.get("/upload/status/{session_id}")
 def upload_status(session_id: str):
     return {"session_id": session_id,
-            "indexing": session_id in _active,
+            "indexing": _active.get(session_id, 0) > 0,
             "progress": _progress.get(session_id)}
 
 

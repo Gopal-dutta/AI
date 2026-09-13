@@ -16,7 +16,7 @@ from components.status import esc, pill
 from services import workspace as ws
 from state.session import DOC_CODE, DOC_LABEL, open_drawer
 
-UPLOAD_TYPES = ["pdf", "docx", "txt", "png", "jpg", "jpeg", "tif", "tiff"]
+UPLOAD_TYPES = ["pdf", "docx", "xlsx", "txt", "png", "jpg", "jpeg", "tif", "tiff"]
 
 
 def doc_names() -> list:

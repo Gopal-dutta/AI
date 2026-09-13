@@ -18,7 +18,7 @@ from components.status import esc
 from services import workspace as ws
 from views.report import payload as payload_mod
 
-_SKIP_KEYS = {"_regarding_line"}
+_SKIP_KEYS = {"_regarding_line", "_regarding_full"}
 
 
 def _quality(report: dict) -> None:

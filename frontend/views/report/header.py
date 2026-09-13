@@ -110,7 +110,13 @@ def report_header(ctx) -> None:
     with st.expander("Report header — reference, regarding and page-1 brief",
                      expanded=not bool(api_f)):
         ai_ref = fields.get("akg_ref", "") or fields.get("ref_no", "")
-        ai_regarding = (fields.get("_regarding_line", "")
+        # `_regarding_full` is the Regarding block exactly as the report prints
+        # it, composed by the backend. Seeding from `_regarding_line` (the AI
+        # lead sentence alone) silently dropped the closing policy sentence
+        # from every report: whatever is in this box is posted back as a header
+        # override, and an override is printed verbatim.
+        ai_regarding = (fields.get("_regarding_full", "")
+                        or fields.get("_regarding_line", "")
                         or fields.get("regarding", "") or _fallback_regarding(fields))
         preview = []
         for lbl, val in (("Ref No", ai_ref),
