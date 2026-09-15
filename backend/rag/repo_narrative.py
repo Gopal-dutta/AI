@@ -1101,7 +1101,14 @@ def generate_narrative(
     # Measurements exactly as the documents state them. Every field gets the
     # SAME line, so the sections start consistent instead of each call rounding
     # or converting on its own; reconcile_measurements() enforces it afterwards.
-    _measured = measured_facts(cache_bundle or "")
+    #
+    # build_repo pins these from the FULL text of every document. The bundle is
+    # a reference copy whose policy slice may be capped, so reading them off it
+    # could miss a value that is in the documents — prefer the pinned set and
+    # fall back to the bundle only for a repo built before they were stored.
+    _measured = repo.get("_measured") if isinstance(repo, dict) else None
+    if not isinstance(_measured, dict) or not _measured:
+        _measured = measured_facts(cache_bundle or "")
     _measured_rule = ""
     if _measured:
         _measured_rule = (

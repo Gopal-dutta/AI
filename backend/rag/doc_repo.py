@@ -395,24 +395,12 @@ RULES — follow every one:
 12. CLASSIFY EACH ITEM ONCE, into the list where it belongs. An exclusion goes
    in "exclusions" only, a warranty in "warranties" only. Do not repeat the
    same item across lists because the policy mentions it in more than one place.
-13. RELEVANCE TO THIS LOSS. Every entry in "sum_insured_rows", "excess" and
-   "addon_covers" also carries:
-       "applies_to_loss": true|false,
-       "relevance": "<max 12 words saying why>"
-   Read the OTHER documents in the cached context (intimation, JIR, claim form,
-   police report) to learn WHAT WAS DAMAGED and WHAT CAUSED THE LOSS, then
-   decide, per row, whether that row governs THIS claim. Examples: an
-   earthquake loss makes the earthquake/AOG cover and its deductible relevant
-   and the terrorism sub-limit irrelevant; damage to plant and machinery makes
-   the Plant & Machinery sum insured relevant and the Stock sum insured
-   irrelevant unless stock was also damaged. Judge from the row's LABEL and
-   SECTION and from the reported cause and affected property — NEVER from
-   whether a number sits near words like "sum", "loss" or "premium", and never
-   from the size of the figure. A section heading row is relevant when any of
-   its children are. When the documents do not say enough to decide, return
-   true (keeping a row costs the surveyor a glance; dropping a real one costs
-   the claim). "applies_to_loss" NEVER changes an amount or a wording — it is
-   only a flag, and every row is still returned.
+13. NO RELEVANCE JUDGEMENT HERE. Return every row the schedule prints, with
+   no "applies_to_loss" and no "relevance" key. Whether a row governs THIS
+   claim is decided ONCE, later, by the relevance stage, against the finished
+   reading of the case -- this pass is a structure-preserving extraction and
+   nothing more. Deciding it twice cost a deep-model verdict per row that was
+   always overwritten.
 
 14. CLASSIFY BEFORE YOU VALUE. Decide first which category a printed row
    belongs to -- excess/deductible, clause, warranty, condition, exclusion,
@@ -508,19 +496,14 @@ def extract_policy_structure(fn: str, cache_bundle: str, router,
             f"\n\nThe text of '{fn}', {_span}, is reproduced below. Extract the "
             f"policy structure from THIS TEXT ONLY: everything present here, and "
             f"nothing that is not here — the other parts of this document are "
-            f"extracted separately and merged. The case document index in the "
-            f"cached context may be read for one purpose alone: to learn what "
-            f"was damaged and what caused the loss, so that rule 13's "
-            f"\"applies_to_loss\" can be judged."
+            f"extracted separately and merged."
             f"\n\n===== {fn} ({_span}) =====\n{_wtext}"
         )
     else:
         src = (
             f"\n\nThe full text of '{fn}' is in the cached context above under "
             f"'===== DOCUMENT: {fn} ====='. Extract the policy structure from THAT "
-            f"document only. The other documents in the context may be read for one "
-            f"purpose alone: to learn what was damaged and what caused the loss, so "
-            f"that rule 13's \"applies_to_loss\" can be judged."
+            f"document only."
         )
     prompt = _POLICY_STRUCTURE_QUESTION.format(fn=fn) + src
     if domain_hints:
@@ -530,15 +513,10 @@ def extract_policy_structure(fn: str, cache_bundle: str, router,
         # It carries its own disclaimer: nothing in it may be assumed to exist,
         # and it can never be the source of a value.
         prompt += "\n\n" + domain_hints
-    if loss_context:
-        prompt += (
-            "\n\nThe reported loss is summarised below. Judge rule 13's "
-            '"applies_to_loss" and "relevance" against THIS, together '
-            'with the evidence documents. It describes the claim only -- '
-            'never copy an amount or a wording from it into the policy '
-            'structure.'
-            "\n\n" + loss_context
-        )
+    # `loss_context` is deliberately NOT sent. This pass no longer judges
+    # relevance (rule 13), so the claim brief is not an input to it -- and a
+    # prompt carrying text the answer cannot use is input billed for nothing.
+    _ = loss_context
     def _call(mt: int) -> Tuple[Dict[str, Any], bool]:
         """(structure, complete). P0-A: `complete` is False when the provider
         cut the answer off (finish_reason=length) or the JSON had to be
@@ -670,18 +648,29 @@ def extract_policy_structure_all(fn: str, cache_bundle: str, router,
             incomplete.extend(missing)
         return merged, incomplete
 
+    from backend.llm.router import get_case as _ps_case1
     if single_pass:
         # The legal single-pass route has one complete document in the cached
         # prefix. If that response is incomplete, decompose this document only.
-        data, incomplete = _recover_window(windows[0], use_bundle=True)
+        from backend.llm.router import case_scope as _ps_scope1
+        with _ps_scope1(_ps_case1(), "policy_structure", document=fn, window=0):
+            data, incomplete = _recover_window(windows[0], use_bundle=True)
         if incomplete:
             data.setdefault("_incomplete_windows", incomplete)
         return data
 
+    from backend.llm.router import case_scope as _ps_scope, get_case as _ps_case
+    _ps_ledger_case = _ps_case()
+
     def _one(iw):
         wi, w = iw
         try:
-            data, incomplete = _recover_window(w)
+            # A pool worker starts with an empty thread-local, so these calls
+            # were attributed to no case and no operation at all — the most
+            # expensive stage of the policy path was missing from the ledger.
+            with _ps_scope(_ps_ledger_case, "policy_structure",
+                           document=fn, window=wi):
+                data, incomplete = _recover_window(w)
             return wi, data, incomplete
         except Exception as e:
             log.warning("policy_structure window %s-%s failed for %s: %s",
@@ -1149,8 +1138,27 @@ def _merge_policy_structure(dst: Dict[str, Any], src: Dict[str, Any]) -> Dict[st
 _BUNDLE_PRIORITY = ["JIR", "MOM", "POLICE", "INTIMATION", "INVOICE",
                     "STATEMENT", "GR_LR", "GENERAL", "POLICY", "ENDORSEMENT"]
 
+def _policy_bundle_cap() -> int:
+    """Per-POLICY-document ceiling for the NARRATIVE bundle. 0 disables it.
+
+    The narrative prompts forbid sourcing from the policy — `_ALL_DOCS_RULE`
+    says in so many words "Do NOT use the POLICY document as a source for these
+    sections; it is included for reference only" — yet on a real 10-document
+    case the POLICY-classified documents were 77% of the bundle, and the bundle
+    is the cached prefix of every narrative call. The one narrative section that
+    legitimately wants the policy (`about_the_insured`, for the insured's
+    business/occupancy) reads it off the SCHEDULE HEAD, and `_doc_text` keeps
+    the head. So the reference copy is capped rather than carried whole.
+    """
+    try:
+        return max(0, int(os.getenv("REPO_BUNDLE_POLICY_MAX_CHARS", "12000")))
+    except ValueError:
+        return 12000
+
+
 def _build_cache_bundle(groups: Dict[str, List[Page]], max_chars: int = 0,
-                        doc_types: Optional[Dict[str, str]] = None) -> str:
+                        doc_types: Optional[Dict[str, str]] = None,
+                        policy_cap: int = 0) -> str:
     """The shared, cached document bundle sent with EVERY extraction call so
     the model can cross-reference ALL uploaded documents.
 
@@ -1173,11 +1181,15 @@ def _build_cache_bundle(groups: Dict[str, List[Page]], max_chars: int = 0,
 
     docs = []   # (priority_idx, fn, dtype, full_text)
     for fn, fpages in groups.items():
-        text  = _doc_text(fpages, max_chars=doc_cap)
         # P7-3: reuse the caller's classification. Classifying again here ran
         # on the CAPPED text while build_repo classified the FULL text, so the
         # two could disagree — and the label the model is told is this one.
-        dtype = (doc_types or {}).get(fn) or classify_document(text, fn)
+        dtype = (doc_types or {}).get(fn) or classify_document(
+            _doc_text(fpages, max_chars=doc_cap), fn)
+        _cap = doc_cap
+        if policy_cap and dtype in ("POLICY", "ENDORSEMENT"):
+            _cap = min(doc_cap, policy_cap)
+        text = _doc_text(fpages, max_chars=_cap)
         try:
             pr = _BUNDLE_PRIORITY.index(dtype)
         except ValueError:
@@ -1313,7 +1325,14 @@ def _build_xref_digest(groups: Dict[str, List[Page]],
 # and every other field are untouched, and on any failure the existing flags
 # are kept (and a missing flag still means relevant).
 # -----------------------------------------------------------------------------
-_REJUDGE_LISTS = ("sum_insured_rows", "excess", "addon_covers")
+# Every list whose rows carry a relevance verdict. The four policy-wording
+# lists were NOT here, so a policy's whole exclusion / condition / clause /
+# warranty inventory reached Policy Particulars unjudged and printed in full —
+# a communicable-disease exclusion under a stolen-cable claim. The verdict is
+# what decides what prints (repo_fill._relevant); the rows themselves are
+# never deleted.
+_REJUDGE_LISTS = ("sum_insured_rows", "excess", "addon_covers",
+                  "clauses", "warranties", "conditions", "exclusions")
 _REJUDGE_BATCH = 120
 
 _REJUDGE_PROMPT = """You are re-checking which rows of an ALREADY EXTRACTED policy
@@ -1329,9 +1348,30 @@ section heading applies when any of its children do. When the case does not say
 enough to decide, answer true -- keeping a row costs the surveyor a glance,
 dropping a real one costs the claim.
 
+EXCLUSIONS are the exception to that default. A policy prints dozens of
+standard exclusions and almost none of them bears on any one loss. An
+exclusion applies ONLY when the reported cause, the affected property or a
+survey finding creates a GENUINE connection a surveyor would have to address.
+A communicable-disease, cyber, marine, cold-storage, unoccupied-premises,
+boiler, aircraft-pressure-wave, ground-works or confiscation exclusion does
+not apply to a theft of cable; an electrical short-circuit exclusion does not
+apply when the documented cause is theft. Not enough evidence to connect an
+exclusion to this loss = false. Never mark an exclusion true merely because a
+word in it matches a word in the case.
+
+CLAUSES, WARRANTIES and CONDITIONS apply when they are materially connected to
+this loss, the affected property, the coverage that responds or the assessment
+of this claim; administrative boilerplate with no bearing on it does not.
+
 Return STRICT JSON only, no commentary:
 {"rows": [{"id": "<id exactly as given>", "applies_to_loss": true,
            "relevance": "<max 12 words>"}]}
+
+"relevance" is REQUIRED on a row you answer true, and on every sum_insured_rows
+row whatever you answer -- those two are the only reasons anything reads. OMIT
+"relevance" entirely on any other row you answer false: the verdict is the
+answer there, and a sentence explaining a rejected exclusion is never shown to
+anyone.
 
 Every id must appear exactly once. Do not add, remove, reword or re-value any
 row -- your answer changes a flag and a reason, nothing else.
@@ -1349,13 +1389,25 @@ def _rejudge_rows_block(ps: Dict[str, Any]) -> List[Tuple[str, str]]:
                        or r.get("claim_type") or "").strip()
             if not name:
                 continue
+            if str(r.get("kind") or "").strip().lower() == "continuation":
+                # Not an item of its own — repo_fill folds it into the item
+                # above it before anything reads the list.
+                continue
             bits = [name]
+            if lk not in ("sum_insured_rows", "excess", "addon_covers"):
+                bits.append("list: " + lk)
             sec = str(r.get("section") or "").strip()
             if sec:
                 bits.append("section: " + sec)
             kind = str(r.get("value_kind") or "").strip()
             if kind:
                 bits.append("kind: " + kind)
+            # NO amount. The figure is deliberately withheld: the verdict is
+            # "does this row govern this loss", and a model that can see the
+            # number judges by its size — which is the one thing the prompt
+            # forbids. Whether a Sum Insured row carries a genuine monetary
+            # value is decided DETERMINISTICALLY (repo_fill.is_si_amount), not
+            # by the classifier, so the figure is not an input it needs.
             lim = str(r.get("limit") or "").strip()
             if lim:
                 bits.append("limit: " + lim)
@@ -1397,10 +1449,23 @@ def rejudge_policy_relevance(ps: Dict[str, Any], loss_context: str, router,
         try:
             from backend.llm.router import call_with_completion
             with _CALL_GATE():
+                # NO document bundle. Measured on a real case: this pass sent
+                # the whole 46k-token case bundle as the cached prefix of every
+                # batch, to classify a list of `id :: label` lines the prompt
+                # already carries in full — the first batch paid for 46k tokens
+                # at full price and each later one at the cached rate, for a
+                # prefix the prompt never tells the model to read. The verdict
+                # is judged from the row's own label, its section and its kind
+                # against the REPORTED LOSS block below, exactly as the prompt
+                # says; nothing in the bundle was an input to it.
+                #
+                # "classify" tier: this is grouped classification over labels,
+                # not extraction. It is the middle tier (OPENAI_CLASSIFY_MODEL,
+                # which defaults to the FAST tier), never the reasoning model.
                 outcome = call_with_completion(
                     router, "cached_complete", prompt,
-                    cache_context=cache_context, task="deep",
-                    max_tokens=2000 + 30 * len(batch), system=_COMMON_RULES)
+                    cache_context="", task="classify",
+                    max_tokens=1200 + 24 * len(batch), system=_COMMON_RULES)
             raw = outcome.text
         except Exception as e:
             log.warning("relevance re-judge call failed for %s: %s", fn, e)
@@ -1435,12 +1500,153 @@ def rejudge_policy_relevance(ps: Dict[str, Any], loss_context: str, router,
                 continue
             if not isinstance(row, dict):
                 continue
-            row["applies_to_loss"] = bool(v.get("applies_to_loss", True))
+            if "applies_to_loss" not in v:
+                # A verdict the answer simply did not contain is NOT a verdict.
+                # Defaulting it to True here re-introduced fail-open inclusion
+                # through the back door: the row must stay unjudged so the
+                # report withholds it and the surveyor is offered it.
+                continue
+            row["applies_to_loss"] = bool(v.get("applies_to_loss"))
             rel = str(v.get("relevance") or "").strip()
             if rel:
                 row["relevance"] = rel[:120]
             changed = True
     return changed
+
+
+def _refresh_relevance_over(documents: Dict[str, Any], loss_context: str,
+                            router, cache_context: str = "") -> bool:
+    """Re-judge `applies_to_loss` on every POLICY/ENDORSEMENT in `documents`
+    whose stored verdict was decided under a DIFFERENT loss context.
+
+    ONE implementation, two callers: build_repo (for documents it reused) and
+    report_prefetch once the narrative exists (§2: relevance is judged after
+    the case is understood, not before). Mutates the document dicts in place —
+    the rows are the same objects the repo's `by_field` index points at, so a
+    re-judged verdict is visible to every reader without rebuilding the index.
+    Returns True when at least one document's verdicts changed.
+    """
+    if not documents or not loss_context or router is None:
+        return False
+    ctx_hash = hashlib.md5(loss_context.encode("utf-8", "ignore")).hexdigest()
+    changed = False
+    for fn, d in documents.items():
+        if not isinstance(d, dict):
+            continue
+        if d.get("doc_type") not in ("POLICY", "ENDORSEMENT"):
+            continue
+        if d.get("ps_ctx") == ctx_hash:
+            continue
+        ps = dict((d.get("fields") or {}).get("policy_structure") or {})
+        if not ps:
+            # Nothing extracted to re-judge (an old repo, or a document the
+            # structured pass never produced anything for). Leave it alone
+            # rather than paying for a full re-extraction on a flag change.
+            d["ps_ctx"] = ctx_hash
+            continue
+        try:
+            _stale: List[str] = []
+            _rj = rejudge_policy_relevance(ps, loss_context, router,
+                                           cache_context=cache_context, fn=fn,
+                                           stale=_stale)
+            # Surveyor-visible only, alongside `incomplete_windows`; never
+            # a statement about the policy itself.
+            d["relevance_incomplete"] = _stale
+            if _rj:
+                d.setdefault("fields", {})["policy_structure"] = ps
+                changed = True
+                log.info("policy relevance re-judged for %s (rows only, "
+                         "no re-extraction)", fn)
+        except Exception as e:
+            log.warning("policy relevance refresh failed for %s: %s", fn, e)
+            continue
+        d["ps_ctx"] = ctx_hash
+    return changed
+
+
+def refresh_policy_relevance(repo: Dict[str, Any], loss_context: str, router,
+                             session_id: str = "") -> bool:
+    """Public entry point for the POST-CASE-UNDERSTANDING relevance stage.
+
+    The policy structure is extracted long before the pipeline knows what the
+    loss was; rule 13's verdicts are only as good as the loss context they
+    were judged against. Once the exact fields and the narrative exist, this
+    re-judges the verdicts — a small flag-only call per policy document, never
+    a re-extraction — and persists the repo so the next report reuses them.
+    """
+    if not repo:
+        return False
+    changed = _refresh_relevance_over(repo.get("documents") or {},
+                                      loss_context, router,
+                                      repo.get("_cache_bundle", "") or "")
+    if changed and session_id:
+        try:
+            _save_repo(session_id, repo)
+        except Exception as e:
+            log.warning("repo persist after relevance refresh failed: %s", e)
+    return changed
+
+
+# ── Is there a SCHEDULE here to structure? ───────────────────────────────────
+# `classify_document` is a coarse router: it decides which field menu a document
+# is asked for, and being generous there costs nothing. The structured POLICY
+# pass is different — it is a second, expensive call per window with a 9,000
+# token budget, and on a real case it ran over a Udyam registration certificate
+# and an intimation letter that classify_document had scored POLICY.
+#
+# These are the phrases an Indian policy SCHEDULE always prints. Measured on
+# real documents: the two genuine policies scored 8 and 5; the certificate and
+# the intimation scored 1 and 2.
+_SCHEDULE_SIGNALS = (
+    r"sum\s+insured",
+    r"period\s+of\s+insurance|policy\s+period",
+    r"\bpremium\b",
+    r"\bexcess\b|\bdeductible\b",
+    r"co-?insurance",
+    r"\bwarrant(?:y|ies)\b|\bexclusion",
+    r"\bschedule\b",
+    r"limit\s+of\s+indemnity",
+)
+_SCHEDULE_MIN_SIGNALS = 3
+
+
+def schedule_signal_count(text: str) -> int:
+    """How many distinct policy-schedule signals this document carries."""
+    t = text or ""
+    return sum(1 for p in _SCHEDULE_SIGNALS if re.search(p, t, re.I))
+
+
+def looks_like_schedule(text: str, only_policy_in_case: bool = False) -> bool:
+    """Whether the expensive structured POLICY pass is worth making.
+
+    `only_policy_in_case=True` always passes. build_repo sets it for the
+    BEST-SCORING document of each policy class (which a case's only policy
+    document trivially is), so a case can never end up with NO policy structure
+    because its schedule scored low on bad OCR or unusual wording. The gate can
+    therefore only ever skip a document that has a better-qualified sibling,
+    which is exactly the case it was written for.
+    """
+    if only_policy_in_case:
+        return True
+    return schedule_signal_count(text) >= _SCHEDULE_MIN_SIGNALS
+
+
+def _measured_from_full(groups: Dict[str, List[Page]]) -> Dict[str, str]:
+    """Measurements as the SOURCE documents state them, read from every page.
+
+    repo_narrative pins one value per measured fact across all its sections so
+    independent calls cannot drift ("1.1 metres" in one section, "1.2" in the
+    next). It used to read them off the cached bundle; the bundle is a capped
+    reference copy, so the pinning is done from the full text instead and
+    travels with the repo.
+    """
+    try:
+        from backend.rag.repo_narrative import measured_facts
+        return measured_facts("\n\n".join(
+            (tx or "") for fp in groups.values() for _, _, tx in fp))
+    except Exception as e:
+        log.debug("measured facts skipped: %s", e)
+        return {}
 
 
 def build_repo(
@@ -1477,11 +1683,6 @@ def build_repo(
     listed; the caller applies the priority rules (e.g. JIR wins for amounts).
     """
     t0 = time.time()
-    # Step 13: the relevance judgement inside extract_policy_structure is a
-    # function of the loss context as well as the policy text, so a policy
-    # already extracted under a thinner context has to be re-judged.
-    ctx_hash = (hashlib.md5(loss_context.encode("utf-8", "ignore")).hexdigest()
-                if loss_context else "")
     groups = _group_pages_by_file(pages)
     if not groups:
         # Nothing uploaded now — but if an incremental repo exists, keep it.
@@ -1582,6 +1783,23 @@ def build_repo(
     # a document that fits in one window is one call, exactly as before.
     _doc_win = (_plan.win_chars if _plan is not None
                 else int(os.getenv("REPO_BUNDLE_DOC_MAX_CHARS", "60000")))
+
+    # The BEST-QUALIFIED policy document of each class always runs the
+    # structured pass, so the schedule gate can only ever skip a document that
+    # has a better-scoring sibling of its own class — never leave the case with
+    # no policy structure at all. Counting the policy documents was not enough:
+    # with TWO policy-classified documents that both score low (bad OCR of the
+    # real schedule next to a certificate), every one of them was skipped and
+    # the case ended up with no policy structure, which is exactly the outcome
+    # the gate's safety property promises can never happen. ENDORSEMENT is
+    # forced separately because an endorsement supersedes the schedule (§5.4)
+    # and is often short enough to score low on schedule phrasing.
+    _ps_forced: set = set()
+    for _cls in ("POLICY", "ENDORSEMENT"):
+        _cands = [f for f, t in doc_types.items() if t == _cls]
+        if _cands:
+            _ps_forced.add(max(_cands, key=lambda f: schedule_signal_count(
+                " ".join(tx for _, _, tx in groups.get(f, [])))))
 
     documents: Dict[str, Any] = {}
     # Carry forward previously-extracted documents that are still present.
@@ -1774,25 +1992,41 @@ def build_repo(
         # schedule's hierarchy, per-row serials and per-cover limits. Shares
         # the same cached bundle, and is cached by src_hash with everything
         # else, so it costs once per document version.
+        _ps_skipped = ""
         if dtype in ("POLICY", "ENDORSEMENT"):
-            try:
-                ps = extract_policy_structure_all(
-                    fn, _ps_prefix, router,
-                    loss_context=loss_context, windows=windows,
-                    domain_hints=_domain_hints, single_pass=_single_pass)
-                if ps:
-                    cleaned["policy_structure"] = ps
-                    log.info("policy_structure for %s: %s", fn,
-                             {k: len(v) if isinstance(v, list) else 1
-                              for k, v in ps.items()})
-            except Exception as e:
-                log.warning("policy_structure skipped for %s: %s", fn, e)
+            _full = " ".join(tx for _, _, tx in groups[fn])
+            if not looks_like_schedule(_full, fn in _ps_forced):
+                _ps_skipped = ("only %d of %d policy-schedule signal(s)"
+                               % (schedule_signal_count(_full),
+                                  _SCHEDULE_MIN_SIGNALS))
+                log.info("policy_structure NOT run for %s — it carries %s, so "
+                         "there is no schedule here to structure (its flat "
+                         "fields are still extracted in full)", fn, _ps_skipped)
+            else:
+                try:
+                    ps = extract_policy_structure_all(
+                        fn, _ps_prefix, router,
+                        loss_context=loss_context, windows=windows,
+                        domain_hints=_domain_hints, single_pass=_single_pass)
+                    if ps:
+                        cleaned["policy_structure"] = ps
+                        log.info("policy_structure for %s: %s", fn,
+                                 {k: len(v) if isinstance(v, list) else 1
+                                  for k, v in ps.items()})
+                except Exception as e:
+                    log.warning("policy_structure skipped for %s: %s", fn, e)
         return fn, {"doc_type": dtype, "fields": cleaned,
                     "field_pages": field_pages,
                     "incomplete_windows": _incomplete_flat,
+                    "ps_skipped": _ps_skipped,
                     "src_hash": src_hash.get(fn, ""),
-                    "ps_ctx": ctx_hash if dtype in ("POLICY", "ENDORSEMENT")
-                    else ""}
+                    # NEVER JUDGED YET. The extraction pass no longer decides
+                    # rule 13 (its verdicts were always overwritten by the
+                    # relevance stage), so a freshly extracted policy carries
+                    # no loss-context stamp — which is exactly what makes the
+                    # ONE relevance stage run for it. Stamping ctx_hash here
+                    # would let that stage skip a document nothing had judged.
+                    "ps_ctx": ""}
 
     # Parallel — extraction calls are independent. Only NEW documents are sent.
     #
@@ -1832,43 +2066,14 @@ def build_repo(
                     log.warning("repo future failed for %s: %s", fn, e)
                     documents[fn] = {"doc_type": doc_types.get(fn, "GENERAL"), "fields": {}}
 
-    # -- Step 13: re-judge policy relevance when the loss context changed ----
-    # A reused POLICY keeps the applies_to_loss flags it was extracted with, and
-    # on the first prefetch run those were decided before the narrative existed.
-    # Re-run that ONE structured call (not the whole document extraction).
-    # Deliberately NOT folded into `to_extract`: that path drops every cached
-    # narrative, and the narrative is part of the context -- the two would chase
-    # each other on every run.
-    if ctx_hash and router is not None:
-        for fn in reused:
-            d = documents.get(fn) or {}
-            if d.get("doc_type") not in ("POLICY", "ENDORSEMENT"):
-                continue
-            if d.get("ps_ctx") == ctx_hash:
-                continue
-            ps = dict((d.get("fields") or {}).get("policy_structure") or {})
-            if not ps:
-                # Nothing extracted to re-judge (an old repo, or a document the
-                # structured pass never produced anything for). Leave it alone
-                # rather than paying for a full re-extraction on a flag change.
-                d["ps_ctx"] = ctx_hash
-                continue
-            try:
-                _stale: List[str] = []
-                _rj = rejudge_policy_relevance(ps, loss_context, router,
-                                               cache_context=_ps_prefix, fn=fn,
-                                               stale=_stale)
-                # Surveyor-visible only, alongside `incomplete_windows`; never
-                # a statement about the policy itself.
-                d["relevance_incomplete"] = _stale
-                if _rj:
-                    d.setdefault("fields", {})["policy_structure"] = ps
-                    log.info("policy relevance re-judged for %s (rows only, "
-                             "no re-extraction)", fn)
-            except Exception as e:
-                log.warning("policy relevance refresh failed for %s: %s", fn, e)
-                continue
-            d["ps_ctx"] = ctx_hash
+    # -- Relevance is NOT judged here ----------------------------------------
+    # It used to be judged three times over: once inside the deep extraction
+    # prompt, once here for reused documents against the pre-narrative loss
+    # context, and once more in the prefetch against the finished one. Only the
+    # last survived. There is now ONE authoritative stage — `report_prefetch`
+    # calls `refresh_policy_relevance` once the case is understood — and every
+    # policy document reaches it, reused or freshly extracted, because a
+    # document nobody has judged carries `ps_ctx == ""`.
 
     # A re-extracted document means its old extraction was wrong (source text
     # changed, e.g. after an OCR fix). The field cache may still hold verbatim
@@ -1918,11 +2123,31 @@ def build_repo(
                                                "pages": _fp.get(k, ""),
                                                "doc_type": data.get("doc_type")})
 
+    # ── The bundle the NARRATIVE gets ────────────────────────────────────────
+    # In WINDOWED mode the narrative is the bundle's only consumer (extraction
+    # reads the compact digest plus each window's own text), so the policy's
+    # reference copy can be capped — see _policy_bundle_cap. In SINGLE-PASS
+    # mode the bundle IS the extraction source, and capping it there would be
+    # the silent truncation windowing exists to prevent, so it is left whole.
+    narrative_bundle = cache_bundle
+    _pol_cap = _policy_bundle_cap()
+    if _pol_cap and not _single_pass:
+        narrative_bundle = _build_cache_bundle(groups, doc_types=doc_types,
+                                               policy_cap=_pol_cap)
+        if len(narrative_bundle) < len(cache_bundle):
+            log.info("narrative bundle: %d -> %d chars (policy reference copy "
+                     "capped at %d; extraction still reads every page)",
+                     len(cache_bundle), len(narrative_bundle), _pol_cap)
+
     repo = {
         "documents": documents,
         "by_field": by_field,
         "doc_types": doc_types,
-        "_cache_bundle": cache_bundle,
+        "_cache_bundle": narrative_bundle,
+        # Measured values are pinned from the FULL text of every document, not
+        # from the (possibly capped) narrative bundle, so a trimmed reference
+        # copy can never cost the narrative a canonical measurement.
+        "_measured": _measured_from_full(groups),
         "built_at": datetime.utcnow().isoformat(),
         "elapsed_s": round(time.time() - t0, 2),
     }

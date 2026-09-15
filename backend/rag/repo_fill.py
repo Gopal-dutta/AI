@@ -27,6 +27,7 @@ say "to be reconciled" — exactly as the rules require.
 from __future__ import annotations
 
 import logging
+import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -509,13 +510,48 @@ def fill_exact_fields(
     # documents carry an item list, the report's affected-items cell is built
     # from it verbatim and the model is never asked for that cell at all
     # (generate_narrative fills only what is still blank).
-    _items = repo_get(repo, "item_quantities",
-                      prefer_doc_types=["JIR", "INVOICE", "STATEMENT"])
+    _items = pick_loss_item_list(repo)
     if _items and _items[0] is not None:
         _spec = build_affected_items_spec(_items[0])
         if _spec and _source_of("affected_items_specification") not in _PROTECTED:
             fields["affected_items_specification"] = _spec
             prov["affected_items_specification"] = {"source": f"repo:{_items[1]}"}
+        # PROPERTY AFFECTED is not PROPERTY INSTALLED. A second document (a
+        # claim form listing the whole installed array, an invoice for the
+        # original supply) carries a DIFFERENT item list, and merging the two
+        # would report an installed count as a damaged count. The loss list
+        # comes from ONE document, chosen by pick_loss_item_list from what the
+        # rows say about themselves; the other lists are reported as
+        # unreconciled evidence, never folded in and never silently dropped.
+        try:
+            _other = [c for c in repo_get_all(repo, "item_quantities")
+                      if c.get("source") != _items[1] and c.get("value")]
+            _mine = {_norm_name((r or {}).get("item"))
+                     for r in (_items[0] or []) if isinstance(r, dict)}
+            _diff = []
+            for _c in _other:
+                for _r in (_c.get("value") or []):
+                    if not isinstance(_r, dict):
+                        continue
+                    _nm = _norm_name(_r.get("item"))
+                    _q = str(_r.get("quantity") or "").strip()
+                    if _nm and _nm not in _mine and _q:
+                        _diff.append("%s: %s %s (%s)"
+                                     % (str(_r.get("item")).strip(), _q,
+                                        str(_r.get("unit") or "").strip(),
+                                        _c.get("source")))
+            if _diff:
+                _prev = str(fields.get("_amount_discrepancies") or "").strip()
+                _note = ("ITEM_LIST_NOT_RECONCILED: the affected-item list was "
+                         "taken from %s; these item quantities appear only in "
+                         "another document and may describe installed rather "
+                         "than affected property - %s"
+                         % (_items[1], "; ".join(_diff[:12])))
+                fields["_amount_discrepancies"] = (
+                    "; ".join([p for p in (_prev,) if p] + [_note]))
+                prov["_amount_discrepancies"] = {"source": "repo:multi"}
+        except Exception as _e:
+            log.debug("item-list reconciliation note skipped: %s", _e)
 
     # ── Structured policy pass (AI-first) ─────────────────────────────────
     # Fills sum-insured rows (hierarchical), co-insurance, excess and the five
@@ -531,8 +567,19 @@ def fill_exact_fields(
     # blank. When a POLICY document exists in the repo and a list is absent,
     # fill the standard wording "As per Policy" (same as surveyor practice).
     if "POLICY" in set((repo.get("doc_types") or {}).values()):
+        # "As per Policy" is the surveyor's wording for a policy that prints NO
+        # itemised list at all. A list the policy DID print and the relevance
+        # pass held back is not that: writing the placeholder there would state
+        # something about provisions the report deliberately does not carry.
+        # NOT popped: the legacy regex fallback in report_prefetch reads it
+        # too, so that a list the structured pass produced and the relevance
+        # pass emptied is not re-filled from raw policy text with the whole
+        # unjudged inventory. Surveyor-only key; it never prints.
+        _extracted = set(str(fields.get("_policy_lists_extracted", "")).split(","))
         for _pf in ("policy_clauses", "policy_warranties", "policy_conditions",
                     "policy_exclusions", "policy_addon_covers"):
+            if _pf in _extracted:
+                continue
             if _blank(fields.get(_pf)):
                 fields[_pf] = "As per Policy"
                 prov[_pf] = {"source": "repo:default_as_per_policy"}
@@ -611,19 +658,106 @@ def _merge_policy_structures(repo: Dict[str, Any]) -> Dict[str, Any]:
     return merged
 
 
-def _relevant(row: Dict[str, Any]) -> bool:
-    """Does this policy row govern the reported loss? (doc_repo prompt rule 13)
+# AUTOMATIC INCLUSION FAILS CLOSED, ON EVERY POLICY LIST.
+#
+# The rule used to be "absent flag = relevant", which is right for EVIDENCE and
+# wrong for a REPORT: a policy prints dozens of provisions, almost none of them
+# bears on any one loss, and a missing verdict is absent information rather
+# than a judgement that the row applies. Fail-open therefore printed the whole
+# inventory whenever the relevance pass had not run, had been truncated, or had
+# simply not been asked (the case that put communicable-disease and cyber
+# exclusions into a stolen-cable ILA).
+#
+#   verdict TRUE      -> eligible for automatic inclusion
+#   verdict FALSE     -> not automatically included
+#   NO VERDICT        -> not automatically included
+#
+# NOTHING IS DELETED. Every row stays in the policy structure, every row that
+# is not auto-included becomes a Policy Particulars / Sum Insured candidate the
+# surveyor can insert with one click, and the counts (including how many
+# carried no verdict at all) are reported in _policy_discrepancies.
+#
+# Exclusions keep their EXTRA conservatism where it belongs — in the extraction
+# and re-judge prompts (doc_repo rule 13a), which forbid answering true for an
+# exclusion the evidence does not actually connect to this loss.
 
-    Absent flag = relevant. An older repo carries no flag at all, and the
-    prompt itself says to answer true when the documents do not settle it:
-    keeping a row costs a glance, dropping a real one costs the claim.
+
+# ── Which document's item list describes the LOSS? ───────────────────────────
+# PROPERTY AFFECTED is not PROPERTY INSTALLED, and the document type does not
+# tell them apart: on a real case the JIR's item list was the whole installed
+# array ("Solar Panels/Module damaged ... 424 panels" — the site's module count,
+# carried over from the plant description) while the survey observation carried
+# the actual loss ("Reported Damaged/Missing Items: DC Cable 3,500 metres").
+# Preferring by doc_type alone therefore reported an installed count as a
+# damaged count. The list is chosen from what the ROWS say about themselves.
+_LOSS_WORDS_RE = re.compile(
+    r"damag|missing|stolen|theft|burglar|affected|\bloss\b|burn|broken|"
+    r"destroy|removed", re.I)
+_STOCK_WORDS_RE = re.compile(
+    r"specification\s+of|equipment\s+detail|installed|supplied|supply|"
+    r"delivery|bill\s+of|packing\s+list|inventory|as\s+per\s+invoice", re.I)
+# Only used to break a tie between two lists that score the same.
+_ITEM_DOC_ORDER = ["JIR", "GENERAL", "STATEMENT", "INTIMATION", "INVOICE"]
+
+
+def _loss_list_score(cand: Dict[str, Any]) -> float:
+    rows = [r for r in (cand.get("value") or []) if isinstance(r, dict)]
+    if not rows:
+        return -99.0
+    ctx = " ".join(str(r.get("category") or "") + " " + str(r.get("item") or "")
+                   for r in rows)
+    score = 0.0
+    if _LOSS_WORDS_RE.search(ctx):
+        score += 3.0
+    if _STOCK_WORDS_RE.search(ctx):
+        score -= 3.0
+    if str(cand.get("doc_type") or "") == "INVOICE":
+        # An invoice states what was bought, never what was lost.
+        score -= 2.0
+    # A list that states quantities is more likely the surveyed loss than a
+    # bare mention; a list of ONE unquantified item is usually the intimation.
+    score += min(1.0, sum(1 for r in rows
+                          if str(r.get("quantity") or "").strip()) / 2.0)
+    try:
+        score -= 0.1 * _ITEM_DOC_ORDER.index(str(cand.get("doc_type") or ""))
+    except ValueError:
+        score -= 0.6
+    return score
+
+
+def pick_loss_item_list(repo: Dict[str, Any]) -> Optional[Tuple[Any, str]]:
+    """(rows, source_file) for the item list that describes THIS LOSS, or None.
+
+    Every other document's list stays in the repo as background evidence and is
+    reported as unreconciled — it is never merged in (§12: conflicting evidence
+    is flagged, not silently reconciled).
+    """
+    cands = [c for c in repo_get_all(repo, "item_quantities")
+             if isinstance(c.get("value"), list) and c.get("value")]
+    if not cands:
+        return None
+    best = max(cands, key=_loss_list_score)
+    return best.get("value"), str(best.get("source") or "")
+
+
+def _relevant(row: Dict[str, Any], list_key: str = "") -> bool:
+    """May this policy row be included in the report AUTOMATICALLY?
+
+    True only for an EXPLICIT true verdict (doc_repo prompt rule 13). False and
+    unjudged both mean "not automatically" — the row is kept as evidence and
+    offered as a candidate, never deleted. `list_key` is accepted for call-site
+    readability; the rule is now the same for every list.
     """
     v = row.get("applies_to_loss")
-    if v is None:
-        return True
     if isinstance(v, str):
-        return v.strip().lower() not in ("false", "no", "0")
-    return bool(v)
+        return v.strip().lower() in ("true", "yes", "1")
+    return v is True
+
+
+def _judged(row: Dict[str, Any]) -> bool:
+    """True when the relevance pass actually returned a verdict for this row."""
+    v = row.get("applies_to_loss")
+    return not (v is None or (isinstance(v, str) and not v.strip()))
 
 
 def _si_row(desc: str, amount: str = "", sl_no: str = "", level: int = 1,
@@ -782,8 +916,20 @@ def is_si_amount(amount: Any) -> bool:
 # figure is a GENUINE SI row with no value, not a cover caption. It does not
 # belong in the printed table (nothing to state) but it must reach the
 # surveyor, so it goes to the Sum Insured dropdown as a "Nil" candidate.
-_SI_NIL_RE = re.compile(r"^\s*(?:nil|none|n\.?\s*/?\s*a\.?|not\s+covered|0|-|—)\s*$",
-                        re.I)
+_SI_NIL_RE = re.compile(
+    r"^\s*(?:(?:rs\.?|inr|₹)\s*)?"
+    r"(?:nil|none|n\.?\s*/?\s*a\.?|not\s+applicable|not\s+covered|"
+    r"0(?:[.,]0+)?|-|—)\s*$",
+    re.I)
+
+# A schedule cell that states a BASIS or a wording instead of a figure
+# ("Market Value", "Reinstatement Value", "As per policy"). It is neither a
+# monetary sum insured nor a blank: it never enters the table as a value, and
+# it reaches the surveyor as a Sum Insured candidate saying what it is.
+_SI_WORDING_RE = re.compile(
+    r"^\s*(?:market\s+value|reinstatement(?:\s+value)?|agreed\s+value|"
+    r"book\s+value|declared\s+value|as\s+per\s+(?:policy|schedule)|"
+    r"first\s+loss(?:\s+basis)?)\b.{0,40}$", re.I)
 
 
 def _si_level(r) -> int:
@@ -800,6 +946,174 @@ def _si_level(r) -> int:
         return int(v)
     except (TypeError, ValueError):
         return 1
+
+
+# -----------------------------------------------------------------------------
+# REPORT-FACING POLICY SELECTION
+#
+# Extraction keeps EVERYTHING (5.5: evidence fails open). What reaches the
+# client's report is a strict, claim-specific subset decided HERE, in one place,
+# and written into the fields the Report Builder and BOTH renderers read - no
+# consumer re-reads raw policy text or rebuilds a list of its own.
+#
+#   dedupe boilerplate -> claim-aware SECTION GATING -> fail-closed item
+#   relevance -> materiality ranking -> cap
+#
+# The cap is a CEILING, never a target: a list with two relevant provisions
+# prints two, a list with none prints none. Nothing is deleted - everything held
+# back stays in the policy structure and is offered as a candidate with its
+# reason. Sum Insured is NOT capped and is NOT governed by this rule (see
+# _build_si_rows): a declared schedule value in an applicable section is
+# mandatory structured policy data, not an optional provision.
+# -----------------------------------------------------------------------------
+POLICY_REPORT_ITEM_CAP = 6          # report-facing ceiling per optional list
+
+
+def policy_item_cap() -> int:
+    """The one configurable ceiling, read at call time so a deployment can
+    change POLICY_REPORT_ITEM_CAP without a code change. 0 = no cap."""
+    raw = str(os.getenv("POLICY_REPORT_ITEM_CAP", "") or "").strip()
+    if not raw:
+        return POLICY_REPORT_ITEM_CAP
+    try:
+        return max(0, int(raw))
+    except ValueError:
+        return POLICY_REPORT_ITEM_CAP
+
+
+# Every list whose rows carry a section label and a relevance verdict.
+_SECTIONED_LISTS = ("sum_insured_rows", "excess", "addon_covers",
+                    "clauses", "warranties", "conditions", "exclusions")
+# The rows that say a section RESPONDS to this loss.
+_COVERAGE_LISTS = ("sum_insured_rows", "excess", "addon_covers")
+
+
+def applicable_sections(ps: Dict[str, Any]) -> Tuple[set, bool]:
+    """Which POLICY SECTIONS bear on this claim. Returns (sections, active).
+
+    Evidence-driven, never keyword matching: a section is applicable when the
+    claim-aware relevance pass (doc_repo rule 13, judged against the reported
+    cause and the affected property) tied at least ONE of that section's own
+    rows to this loss. A multi-section package policy therefore stops
+    contributing its unrelated sections, while a single-section policy and a
+    policy no verdict ever reached are left alone - gating that has no evidence
+    to act on does nothing (`active` False) rather than emptying the report.
+    """
+    sections: set = set()
+    applicable: set = set()
+    for lk in _SECTIONED_LISTS:
+        for r in ps.get(lk) or []:
+            if not isinstance(r, dict):
+                continue
+            sec = _norm_name(r.get("section"))
+            if not sec:
+                continue
+            sections.add(sec)
+            # Applicability is decided by the COVERAGE rows - the sums insured,
+            # the add-on covers and the excess that would respond - not by the
+            # wording lists. A stray true verdict on one boilerplate condition
+            # must not pull an entire unengaged section of a package policy
+            # into the report.
+            if lk in _COVERAGE_LISTS and _relevant(r, lk):
+                applicable.add(sec)
+    if len(sections) < 2 or not applicable:
+        return set(), False
+    return applicable, True
+
+
+def _section_ok(row: Dict[str, Any], applicable: set, active: bool) -> bool:
+    """A row whose section is not applicable to this claim never reaches the
+    report. A row with NO section is not gated - absent structure is not a
+    verdict."""
+    if not active:
+        return True
+    sec = _norm_name(row.get("section"))
+    return (not sec) or sec in applicable
+
+
+def _dedupe_items(items: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
+    """Collapse repeated boilerplate WITHIN one policy list (a package policy
+    reprints the same condition under every section). Headings are structure
+    and are never collapsed. Returns (kept, dropped_count)."""
+    seen: set = set()
+    out: List[Dict[str, Any]] = []
+    dropped = 0
+    for r in items:
+        if not isinstance(r, dict):
+            continue
+        if str(r.get("kind") or "").strip().lower() == "heading":
+            out.append(r)
+            continue
+        key = _norm_name(_named_item(r))[:160]
+        if not key:
+            out.append(r)
+            continue
+        if key in seen:
+            dropped += 1
+            continue
+        seen.add(key)
+        out.append(r)
+    return out, dropped
+
+
+_TERM_STOP = {
+    "the", "and", "for", "with", "that", "this", "from", "have", "been", "were",
+    "will", "shall", "any", "all", "into", "under", "over", "such", "than",
+    "insured", "insurer", "policy", "claim", "loss", "damage", "damages",
+    "cover", "covered", "coverage", "amount", "value", "report", "survey",
+    "date", "site", "item", "items", "work", "works", "total", "rupees",
+}
+
+
+def _claim_terms(fields: Dict[str, str]) -> set:
+    """Content words describing THIS claim - the cause, the peril and the
+    affected property. Used only to RANK provisions that already passed the
+    fail-closed relevance gate; never to include or exclude one."""
+    txt = " ".join(str(fields.get(k) or "") for k in (
+        "affected_item_name", "item_description", "cause_of_loss",
+        "nature_of_loss", "nature_and_extent_of_damages", "type_of_loss",
+        "incident_in_brief", "ila_occurrence", "our_observations"))
+    return {w for w in re.findall(r"[a-z]{4,}", txt.lower())
+            if w not in _TERM_STOP}
+
+
+def _materiality(row: Dict[str, Any], terms: set) -> float:
+    """How material an already-relevant provision is to THIS claim. Higher
+    ranks first when more provisions qualify than the report may carry."""
+    words = set(re.findall(r"[a-z]{4,}", _norm_name(_named_item(row))))
+    score = 2.0 * len(words & terms)
+    if str(row.get("relevance") or "").strip():
+        score += 0.5                      # the pass said WHY it applies
+    if str(row.get("match_status") or "") in ("exact", "strong"):
+        score += 0.5                      # confirmed against the catalogue
+    if str(row.get("limit") or "").strip():
+        score += 0.5                      # carries a monetary consequence
+    return score
+
+
+def _rank_and_cap(eligible: List[Tuple[int, Dict[str, Any]]], terms: set,
+                  cap: int) -> Tuple[set, List[Tuple[int, Dict[str, Any]]]]:
+    """(indices to print, entries held back by the cap).
+
+    Ranking is by claim materiality; ties keep the POLICY'S OWN ORDER, so the
+    same evidence always produces the same report (repeated prefetch is
+    idempotent). The cap never pads: fewer eligible than the cap prints fewer.
+    """
+    if cap <= 0 or len(eligible) <= cap:
+        return {i for i, _ in eligible}, []
+    ordered = sorted(eligible, key=lambda t: (-_materiality(t[1], terms), t[0]))
+    chosen = {i for i, _ in ordered[:cap]}
+    return chosen, [t for t in eligible if t[0] not in chosen]
+
+
+def _note_list(items: List[str], limit: int = 4) -> str:
+    """Diagnostics name a few examples and COUNT the rest. A discrepancy note
+    is read by a surveyor in a panel, not a dump of the whole policy."""
+    items = [i for i in items if str(i).strip()]
+    head = "; ".join(str(i)[:120] for i in items[:limit])
+    if len(items) > limit:
+        head += " and %d more" % (len(items) - limit)
+    return head
 
 
 def _si_candidate(row: Dict[str, Any], reason: str) -> Dict[str, Any]:
@@ -839,12 +1153,28 @@ def _build_si_rows(ps: Dict[str, Any]) -> Tuple[List[Dict[str, Any]],
     # a missing flag to True (the fail-open rule for rows that carry a value),
     # so the distinction has to be kept here or a figure-less caption from an
     # older repo would read as "judged relevant".
-    _judged: List[bool] = []
+    # Claim-aware SECTION GATING, decided from the relevance pass's own
+    # verdicts (see applicable_sections) - a package policy's unrelated
+    # sections stop contributing, without any keyword matching.
+    _app, _act = applicable_sections(ps)
+    # A provision is never a Sum Insured. A figure-less row whose description
+    # IS a clause / warranty / condition / exclusion name, or that reads as a
+    # sentence rather than a schedule label, is that provision's text leaking
+    # into the schedule table: it is held as a candidate, never printed.
+    _prov_names: set = set()
+    for _plk in ("clauses", "warranties", "conditions", "exclusions"):
+        for _pr in ps.get(_plk) or []:
+            if isinstance(_pr, dict):
+                _n = _norm_name(_named_item(_pr))
+                if _n:
+                    _prov_names.add(_n)
+
+    _judged_flags: List[bool] = []
     for r in ps.get("sum_insured_rows") or []:
         desc = str(r.get("description") or "").strip()
         if not desc:
             continue
-        _judged.append(r.get("applies_to_loss") is True)
+        _judged_flags.append(r.get("applies_to_loss") is True)
         try:
             # NOT `r.get("level") or 1` — level 0 is the SECTION HEADING depth
             # and 0 is falsy, so every heading the model returned was silently
@@ -853,11 +1183,49 @@ def _build_si_rows(ps: Dict[str, Any]) -> Tuple[List[Dict[str, Any]],
             level = int(_lv) if _lv is not None and str(_lv).strip() != "" else 1
         except Exception:
             level = 1
+        _amt = str(r.get("amount") or "").strip()
+        _monetary = is_si_amount(_amt)
+        _sec_ok = _section_ok(r, _app, _act)
+        _rel = _relevant(r, "sum_insured_rows")
+        _why = str(r.get("relevance") or "")
+        if level > 0 and not _monetary and _SI_WORDING_RE.match(_amt):
+            # A basis of valuation, not a figure and not a declared blank/zero.
+            _judged_flags.pop()
+            si_cands.append(_si_candidate(
+                _si_row(desc, _amt, r.get("sl_no", ""), level,
+                        r.get("section", ""), "wording",
+                        r.get("source_file", ""), r.get("source_label", ""),
+                        False, _why),
+                "the schedule states a basis of valuation, not a sum insured"))
+            continue
+        if (level > 0 and not _monetary
+                and (_norm_name(desc) in _prov_names or len(desc) > 180)):
+            _judged_flags.pop()
+            si_cands.append(_si_candidate(
+                _si_row(desc, _amt, r.get("sl_no", ""), level,
+                        r.get("section", ""), "provision_text",
+                        r.get("source_file", ""), r.get("source_label", ""),
+                        False, _why),
+                "policy provision wording, not a sum insured value"))
+            continue
+        if _monetary and _sec_ok and not _rel:
+            # A DECLARED SCHEDULE VALUE in a section this claim engages is
+            # mandatory structured policy data (it is what the claim is
+            # measured against), not an optional provision. It is preserved on
+            # its type and its section, not on a per-row LLM verdict, so a
+            # false or missing verdict can never cost the report a real sum
+            # insured. Provision lists stay fail-closed - this applies to
+            # Sum Insured only.
+            _rel = True
+            _why = _why or "applicable policy section - schedule value preserved"
+        if _monetary and not _sec_ok:
+            _rel = False
+            _why = _why or "policy section not applicable to this loss"
         rows.append(_si_row(
             desc, r.get("amount", ""), r.get("sl_no", ""), level,
             r.get("section", ""), r.get("value_kind") or "main_si",
             r.get("source_file", ""), r.get("source_label", ""),
-            _relevant(r), r.get("relevance", ""),
+            _rel, _why,
         ))
 
     # P0-D: an add-on cover's LIMIT is a real monetary exposure for this claim,
@@ -877,8 +1245,8 @@ def _build_si_rows(ps: Dict[str, Any]) -> Tuple[List[Dict[str, Any]],
             continue
         row = _si_row(nm, lim, "", 1, _ADDON_SI_SECTION, "sub_limit",
                       str(c.get("source_file") or ""), "Limit of Indemnity",
-                      _relevant(c), str(c.get("relevance") or ""))
-        if _relevant(c):
+                      _relevant(c, "addon_covers"), str(c.get("relevance") or ""))
+        if _relevant(c, "addon_covers"):
             _addon_si.append(row)
         else:
             si_cands.append(_si_candidate(
@@ -887,7 +1255,7 @@ def _build_si_rows(ps: Dict[str, Any]) -> Tuple[List[Dict[str, Any]],
         rows.append(_si_row(_ADDON_SI_SECTION, "", "", 0, _ADDON_SI_SECTION,
                             "section", "", "", True, ""))
         rows.extend(_addon_si)
-        _judged.extend([True] * (len(_addon_si) + 1))   # only relevant ones get here
+        _judged_flags.extend([True] * (len(_addon_si) + 1))   # only relevant ones get here
 
     # Keep genuine monetary sum-insured rows, the section headings that still
     # have children, and any row the relevance pass tied to THIS loss. Nothing
@@ -908,7 +1276,7 @@ def _build_si_rows(ps: Dict[str, Any]) -> Tuple[List[Dict[str, Any]],
         # RELEVANT to this loss -> it stays in the table and prints as Nil,
         # because "this cover responds and carries no declared value" is a
         # finding the report must state. Irrelevant -> dropdown candidate.
-        if _i < len(_judged) and _judged[_i]:
+        if _i < len(_judged_flags) and _judged_flags[_i]:
             _kept.append(r)
         else:
             si_cands.append(_si_candidate(
@@ -963,10 +1331,25 @@ def _build_si_rows(ps: Dict[str, Any]) -> Tuple[List[Dict[str, Any]],
     # this loss is NOT deleted: it stays in the data (the renderer skips it)
     # and it is offered in the Sum Insured dropdown so the surveyor can put it
     # back with one click. Section headings are structure, not candidates.
+    _si_unjudged = 0
+    _si_held = 0
     for r in deduped:
-        if _si_level(r) > 0 and not _relevant(r):
+        if _si_level(r) > 0 and not _relevant(r, "sum_insured_rows"):
+            _si_held += 1
+            if not _judged(r):
+                _si_unjudged += 1
             si_cands.append(_si_candidate(
-                r, r.get("relevance") or "not judged relevant to this loss"))
+                r, (str(r.get("relevance") or "").strip()
+                    or ("no relevance verdict was returned for this row"
+                        if not _judged(r) else "not relevant to this loss"))))
+    if _si_held:
+        notes.append(
+            "SI_ROWS_NOT_RELEVANT: %d Sum Insured row(s) are not printed "
+            "because they were not judged relevant to this loss%s - each is "
+            "one click away in the Sum Insured dropdown"
+            % (_si_held,
+               (" (%d of them carried no relevance verdict at all)"
+                % _si_unjudged) if _si_unjudged else ""))
 
     return deduped, notes, si_cands
 
@@ -1187,24 +1570,80 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
     _addon_excess = {_norm_name(r.get("excess")) for r in (ps.get("addon_covers") or [])
                      if isinstance(r, dict) and str(r.get("excess") or "").strip()}
     if exc and not _is_protected(prov, "policy_excess"):
-        # Phase 13: print the excess provisions that govern THIS loss. If the
-        # model marked every one irrelevant, that is a mis-read, not an
-        # excess-free policy — fall back to all of them.
-        _rel_exc = [r for r in exc if _relevant(r)]
+        # Print the excess provisions that govern THIS loss, and ONLY those.
+        # There is deliberately no "if everything was filtered, print it all"
+        # fallback any more: that is fail-open auto-inclusion, and it is what
+        # put provisions nothing had judged into the client's report. An excess
+        # that is not auto-included is still a candidate, one click away.
+        # Same selection order as the five policy lists: dedupe -> claim-aware
+        # section gate -> fail-closed verdict -> materiality ranking -> cap.
+        _exc_seen: set = set()
+        _exc_dupes = 0
+        _exc_items: List[Dict[str, Any]] = []
         for _r in exc:
-            if _rel_exc and not _relevant(_r):
-                _t = re.sub(r"\s+", " ", str(_r.get("text") or "")).strip()
-                _ct = re.sub(r"\s+", " ", str(_r.get("claim_type") or "")).strip()
-                if _t:
-                    _cand_rows.append({
-                        "list": "excess",
-                        "name": (f"{_ct} \u2014 {_t}" if _ct else _t),
-                        "code": "", "wording": _t, "suggested_name": "",
-                        "match_status": "not_relevant", "match_score": 0.0,
-                        "reason": str(_r.get("relevance") or ""),
-                        "source_file": str(_r.get("source_file") or ""),
-                    })
-        exc = _rel_exc or exc
+            if not isinstance(_r, dict):
+                continue
+            _k = (_norm_name(_r.get("claim_type")) + "|"
+                  + _norm_name(_r.get("text"))[:160])
+            if _k.strip("|") and _k in _exc_seen:
+                _exc_dupes += 1
+                continue
+            _exc_seen.add(_k)
+            _exc_items.append(_r)
+        if _exc_dupes:
+            notes.append("DUPLICATE_POLICY_ITEM: %d repeated excess provision(s) "
+                         "collapsed to one entry each" % _exc_dupes)
+        _exc_cap = policy_item_cap()
+        _exc_terms = _claim_terms(fields)
+        _exc_app, _exc_act = applicable_sections(ps)
+        _exc_eligible: List[Tuple[int, Dict[str, Any]]] = []
+        _exc_held: List[Tuple[Dict[str, Any], str]] = []
+        _exc_unjudged = 0
+        for _i, _r in enumerate(_exc_items):
+            _rel = _relevant(_r, "excess")
+            _sec = _section_ok(_r, _exc_app, _exc_act)
+            if _rel and _sec:
+                _exc_eligible.append((_i, _r))
+                continue
+            if not _rel and not _judged(_r):
+                _exc_unjudged += 1
+            _exc_held.append((_r, (
+                "this policy section does not apply to this loss" if _rel
+                else (str(_r.get("relevance") or "").strip()
+                      or ("no relevance verdict was returned for this row"
+                          if not _judged(_r) else "not relevant to this loss")))))
+        _exc_print, _exc_capped = _rank_and_cap(
+            [(i, dict(r, name=str(r.get("text") or "")))
+             for i, r in _exc_eligible], _exc_terms, _exc_cap)
+        for _r, _reason in _exc_held + [
+                (r, "relevant to this loss, but beyond the %d-item report "
+                    "limit — one click away" % _exc_cap)
+                for _i, r in _exc_capped]:
+            _t = re.sub(r"\s+", " ", str(_r.get("text") or "")).strip()
+            _ct = re.sub(r"\s+", " ", str(_r.get("claim_type") or "")).strip()
+            if _t:
+                _cand_rows.append({
+                    "list": "excess",
+                    "name": (f"{_ct} — {_t}" if _ct else _t),
+                    "code": "", "wording": _t, "suggested_name": "",
+                    "match_status": "not_relevant", "match_score": 0.0,
+                    "reason": _reason,
+                    "source_file": str(_r.get("source_file") or ""),
+                })
+        if _exc_held:
+            notes.append(
+                "POLICY_ITEMS_NOT_RELEVANT: %d of %d excess provision(s) were "
+                "not judged relevant to this loss and are candidates, not "
+                "report content%s"
+                % (len(_exc_held), len(_exc_items),
+                   (" (%d of them carried no relevance verdict at all)"
+                    % _exc_unjudged) if _exc_unjudged else ""))
+        if _exc_capped:
+            notes.append(
+                "POLICY_ITEMS_CAPPED: %d relevant excess provision(s) beyond "
+                "the %d-item report limit are candidates, not report content"
+                % (len(_exc_capped), _exc_cap))
+        exc = [r for i, r in enumerate(_exc_items) if i in _exc_print]
         lines = []
         for r in exc:
             text = re.sub(r"\s+", " ", str(r.get("text") or "")).strip()
@@ -1230,63 +1669,144 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
 
     # ── The five policy lists: NAMES only. Their monetary limits already went
     #    into the SI table above; the underlying objects keep both.
+    # ── The five policy lists: report-facing selection, decided ONCE ───────
+    #    dedupe -> claim-aware section gate -> fail-closed item relevance ->
+    #    materiality ranking -> cap. NAMES only; the monetary limits already
+    #    went to the SI table above and the underlying objects keep both.
     _unplaced_limits: List[str] = []
+    _extracted_lists: set = set()
+    _cap = policy_item_cap()
+    _terms = _claim_terms(fields)
+    _app, _act = applicable_sections(ps)
     for fkey, pkey, _section in _POLICY_LIST_MAP:
         items = ps.get(pkey) or []
         if not items or _is_protected(prov, fkey):
             continue
-        # Two decisions per item:
-        #   * kind="heading" is a sub-heading in the policy, not a clause -- it
-        #     prints as a BOLD HEADING with no bullet and the items under it are
-        #     the bullets (Policy Particulars formatting rule).
-        #   * an item is auto-inserted only when it is RELEVANT to this loss
-        #     and -- for clauses specifically -- confirmed by the master
-        #     catalogue. Everything else becomes a selectable candidate the
-        #     surveyor can insert from the Policy Particulars dropdown. Nothing
-        #     is dropped and nothing unconfirmed is assumed.
+        _extracted_lists.add(fkey)
+        # Boilerplate a package policy reprints under every section is ONE
+        # provision. Collapsed before anything is ranked or capped, so the cap
+        # is never spent twice on the same wording. `ps` keeps every row.
+        items, _dupes = _dedupe_items(items)
+        if _dupes:
+            notes.append("DUPLICATE_POLICY_ITEM: %d repeated %s collapsed to "
+                         "one entry each" % (_dupes, _section.lower()))
+
+        def _text_of(r: Dict[str, Any], _pkey: str = pkey) -> str:
+            """The printed form of one item. P0-D: the ADD-ON COVERS section
+            carries cover NAMES only — a monetary add-on limit is an exposure
+            and goes to the Sum Insured table, and a limit that cannot be a sum
+            insured (a time limit, a percentage, a formula) is reported to the
+            surveyor rather than glued onto the cover's name."""
+            n = _named_item(r)
+            lim = re.sub(r"\s+", " ", str(r.get("limit") or "")).strip()
+            if _pkey == "addon_covers":
+                if lim and not is_si_amount(lim):
+                    _unplaced_limits.append(f"{n}: {lim}")
+                return _cover_name_only(n)
+            return f"{n} — Limit: {lim}" if lim else n
+
+        def _cand(r: Dict[str, Any], reason: str,
+                  _pkey: str = pkey) -> Dict[str, Any]:
+            text = _text_of(r, _pkey)
+            return {
+                "list": _pkey,
+                "name": text,
+                "code": str(r.get("code") or ""),
+                "wording": text,
+                "suggested_name": str(r.get("suggested_name") or ""),
+                "match_status": str(r.get("match_status") or "unmatched"),
+                "match_score": r.get("match_score", 0.0),
+                "reason": reason,
+                "source_file": str(r.get("source_file") or ""),
+            }
+
+        # Eligibility, in this order: the claim-aware SECTION gate, the
+        # fail-closed item verdict (§5.5 — true prints, false and unjudged do
+        # not), and for clauses the master-catalogue confirmation.
+        _eligible: List[Tuple[int, Dict[str, Any]]] = []
+        _held_rows: List[Tuple[Dict[str, Any], str]] = []
+        _held = 0
+        _unjudged = 0
+        for _i, r in enumerate(items):
+            if not _named_item(r):
+                continue
+            if str(r.get("kind") or "").lower() == "heading":
+                continue
+            _confirmed = (pkey != "clauses"
+                          or str(r.get("match_status") or "") in ("exact", "strong"))
+            _rel = _relevant(r, pkey)
+            _sec = _section_ok(r, _app, _act)
+            if _rel and _confirmed and _sec:
+                _eligible.append((_i, r))
+                continue
+            if not _rel:
+                _held += 1
+                if not _judged(r):
+                    _unjudged += 1
+                _reason = (str(r.get("relevance") or "").strip()
+                           or ("no relevance verdict was returned for this row"
+                               if not _judged(r) else "not relevant to this loss"))
+            elif not _sec:
+                _held += 1
+                _reason = "this policy section does not apply to this loss"
+            else:
+                _reason = "not confirmed by the master catalogue"
+            _held_rows.append((r, _reason))
+
+        # More genuinely relevant provisions than a client's report can carry:
+        # rank by claim materiality and take the top `_cap`. A CEILING, never a
+        # target — two eligible provisions print two, none print none.
+        _print_idx, _capped = _rank_and_cap(_eligible, _terms, _cap)
+        for r, _reason in _held_rows:
+            _cand_rows.append(_cand(r, _reason))
+        for _ci, r in _capped:
+            _cand_rows.append(_cand(
+                r, "relevant to this loss, but beyond the %d-item report "
+                   "limit for this section — one click away" % _cap))
+
         lines = []
-        for r in items:
+        for _i, r in enumerate(items):
             n = _named_item(r)
             if not n:
                 continue
             if str(r.get("kind") or "").lower() == "heading":
-                lines.append(f"<b>{n}</b>")
+                # A heading is structure, not a provision: it prints only when
+                # an item that survived selection still sits under it.
+                if any(j > _i for j in _print_idx):
+                    lines.append(f"<b>{n}</b>")
                 continue
-            # P0-D: the ADD-ON COVERS section carries cover NAMES only. A
-            # monetary add-on limit is an exposure and goes to the Sum Insured
-            # table (see _build_si_rows); a limit that is NOT a sum insured (a
-            # time limit, a percentage, a formula) cannot go there, so it is
-            # reported to the surveyor rather than silently dropped or glued
-            # onto the cover's name. Clause / warranty / condition / exclusion
-            # limits keep printing beside their own item -- they have no other
-            # home.
-            _lim = re.sub(r"\s+", " ", str(r.get("limit") or "")).strip()
-            if pkey == "addon_covers":
-                text = _cover_name_only(n)
-                if _lim and not is_si_amount(_lim):
-                    _unplaced_limits.append(f"{n}: {_lim}")
-            else:
-                text = f"{n} \u2014 Limit: {_lim}" if _lim else n
-            _confirmed = (pkey != "clauses"
-                          or str(r.get("match_status") or "") in ("exact", "strong"))
-            if _relevant(r) and _confirmed:
-                lines.append(f"{BULLET} {text}")
-            else:
-                _cand_rows.append({
-                    "list": pkey,
-                    "name": text,
-                    "code": str(r.get("code") or ""),
-                    "wording": text,
-                    "suggested_name": str(r.get("suggested_name") or ""),
-                    "match_status": str(r.get("match_status") or "unmatched"),
-                    "match_score": r.get("match_score", 0.0),
-                    "reason": ("not relevant to this loss" if not _relevant(r)
-                               else "not confirmed by the master catalogue"),
-                    "source_file": str(r.get("source_file") or ""),
-                })
+            if _i in _print_idx:
+                lines.append(f"{BULLET} {_text_of(r)}")
+        # Section 3: what was held back is REPORTED, never hidden. The rows are
+        # still in the policy structure and in the Policy Particulars dropdown.
+        if _held:
+            notes.append(
+                "POLICY_ITEMS_NOT_RELEVANT: %d of %d %s were not judged "
+                "relevant to this loss and are candidates, not report content%s"
+                % (_held, len(items), _section.lower(),
+                   (" (%d of them carried no relevance verdict at all)"
+                    % _unjudged) if _unjudged else ""))
+        if _capped:
+            notes.append(
+                "POLICY_ITEMS_CAPPED: %d relevant %s beyond the %d-item report "
+                "limit are candidates, not report content"
+                % (len(_capped), _section.lower(), _cap))
+        if not lines and items and not _blank(fields.get(fkey)):
+            # Every extracted item was held back and a PREVIOUS run's value is
+            # still sitting in the field. Leaving it there is exactly the stale
+            # derived value section 8 forbids: the current verdicts say none of
+            # these provisions belongs in this report.
+            fields.pop(fkey, None)
+            prov.pop(fkey, None)
         if lines:
             fields[fkey] = "\n".join(lines)
             prov[fkey] = {"source": src}
+
+    # Which list fields the policy actually printed items for (whatever the
+    # relevance verdicts then did with them) — the "As per Policy" fallback
+    # must not overwrite a deliberately empty one.
+    if _extracted_lists:
+        fields["_policy_lists_extracted"] = ",".join(sorted(_extracted_lists))
 
     # Everything discovered but not auto-inserted reaches the surveyor through
     # the existing Policy Particulars dropdown.
@@ -1319,7 +1839,7 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
 
     # ── Deterministic validation — flag, never repair ───────────────────────
     if _unplaced_limits:
-        notes.append("ADDON_LIMIT_NOT_TABULATED: " + "; ".join(_unplaced_limits)
+        notes.append("ADDON_LIMIT_NOT_TABULATED: " + _note_list(_unplaced_limits)
                      + " — not a monetary sum insured, so it is not in the Sum "
                        "Insured table and the Add-on Covers section lists "
                        "names only")
@@ -1329,4 +1849,7 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
         merged = "; ".join([p for p in (prev,) if p] + notes)
         fields["_policy_discrepancies"] = merged
         prov["_policy_discrepancies"] = {"source": src}
-        log.warning("policy discrepancies: %s", merged)
+        # Diagnostics are surveyor panel content, not log volume: a package
+        # policy can produce hundreds of them on every prefetch.
+        log.info("policy discrepancies (%d chars): %s",
+                 len(merged), merged[:500])

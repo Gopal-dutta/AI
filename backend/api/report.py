@@ -197,6 +197,36 @@ def _gen_report_narrative(req: "ReportRequest", fields: Dict[str, Any],
 
 # One lock per (case, report type) around the on-demand narrative generation.
 _NARRATIVE_LOCKS: Dict[Tuple[str, str], "threading.Lock"] = {}
+# How many threads are holding or waiting on each of those locks. The table is
+# bounded, and an entry is only ever dropped while nobody is using it: a sweep
+# that measured "not held" instead would drop the lock of a thread sitting
+# between its own setdefault and its acquire, and the next caller would create
+# a SECOND lock for the same (case, report type) — the two narrative
+# generations this lock exists to serialise would then run side by side and
+# write different text into the same report.
+_NARRATIVE_LOCK_USERS: Dict[Tuple[str, str], int] = {}
+_NARRATIVE_LOCK_REG = threading.Lock()
+
+
+def _acquire_narrative_lock(key: Tuple[str, str]) -> "threading.Lock":
+    """The lock for this (case, report type), registered as in use."""
+    with _NARRATIVE_LOCK_REG:
+        if len(_NARRATIVE_LOCKS) > 64:
+            for _k in [k for k in list(_NARRATIVE_LOCKS)
+                       if k != key and not _NARRATIVE_LOCK_USERS.get(k)]:
+                _NARRATIVE_LOCKS.pop(_k, None)
+                _NARRATIVE_LOCK_USERS.pop(_k, None)
+        _NARRATIVE_LOCK_USERS[key] = _NARRATIVE_LOCK_USERS.get(key, 0) + 1
+        return _NARRATIVE_LOCKS.setdefault(key, threading.Lock())
+
+
+def _release_narrative_lock(key: Tuple[str, str]) -> None:
+    with _NARRATIVE_LOCK_REG:
+        _n = _NARRATIVE_LOCK_USERS.get(key, 1) - 1
+        if _n > 0:
+            _NARRATIVE_LOCK_USERS[key] = _n
+        else:
+            _NARRATIVE_LOCK_USERS.pop(key, None)
 
 
 def _resolve_narrative(req: "ReportRequest", fields: Dict[str, Any],
@@ -228,10 +258,16 @@ def _resolve_narrative(req: "ReportRequest", fields: Dict[str, Any],
     # the generation window they both found no saved ILA occurrence, both paid
     # to write one, and the two files then carried DIFFERENT text. The second
     # caller waits here and re-reads what the first one persisted.
-    _nl = _NARRATIVE_LOCKS.setdefault((req.session_id, rtype), threading.Lock())
-    with _nl:
-        _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
-                                  rtype == "FSR")
+    # Bounded: a (case, report type) lock nobody holds or waits on is dropped
+    # rather than accumulated for the life of the server.
+    _key = (req.session_id, rtype)
+    _nl = _acquire_narrative_lock(_key)
+    try:
+        with _nl:
+            _resolve_narrative_locked(req, fields, prov, obs, rtype, force,
+                                      keys, rtype == "FSR")
+    finally:
+        _release_narrative_lock(_key)
 
 
 def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
@@ -267,6 +303,69 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
             prov[k] = {"source": src}
     log.info("%s report-specific narrative generated (%s)", rtype,
              ", ".join(keys))
+
+
+def _persist_report_type_narrative(fields: Dict[str, Any], prov: Dict[str, Any],
+                                   report_type: str, keys) -> None:
+    """Persist the report-type occurrence family as THE asset for this type.
+
+    Written to the field cache's per-report-type snapshot, which is exactly
+    where `_saved_narrative` looks first — so whatever generated it (the Report
+    Builder opening the case, or the PDF job) the next reader reuses it instead
+    of paying to write a second, different one.
+    """
+    ref = str(fields.get("ref_no") or fields.get("akg_ref") or "").strip()
+    payload = {k: fields[k] for k in keys
+               if str(fields.get(k) or "").strip()}
+    if not (ref and payload):
+        return
+    try:
+        from backend.rag.field_cache import save_fields as _fc_save
+        _fc_save(ref, report_type, payload,
+                 {k: prov.get(k, {"source": "on_demand_narrative"})
+                  for k in payload})
+    except Exception as e:
+        log.debug("report-type narrative persist skipped: %s", e)
+
+
+def _ensure_report_type_narrative(session_id: str, fields: Dict[str, Any],
+                                  report_type: str = "ILA",
+                                  sub_type: str = "Solar",
+                                  department: str = "Engineering",
+                                  ) -> Dict[str, Any]:
+    """Return `fields` carrying the occurrence family of THIS report type.
+
+    ONE authoritative asset, read by the Report Builder and by both renderers.
+    The Builder used to read the case-level prefetch, which never contains
+    `ila_occurrence` (it is generated on demand, per report type) — so the
+    "Occurrence of Loss & Observation" box was empty while the PDF, which does
+    run the on-demand path, printed bullets the surveyor never saw and could
+    not edit. Both now go through the same resolve-then-persist path: reuse
+    what is saved, generate only when nothing is saved, and persist what was
+    generated so no second copy is ever written.
+    """
+    rtype = (report_type or "ILA").upper()
+    keys = _FSR_NARRATIVE_KEYS if rtype == "FSR" else _ILA_NARRATIVE_KEYS
+    out = dict(fields or {})
+    if all(str(out.get(k) or "").strip() for k in keys):
+        # Nothing to generate — but the asset still has to be FINAL before the
+        # Report Builder shows it, or the Builder holds the model's bullets
+        # while the report prints the composed section. Idempotent.
+        return finalise_ila_occurrence(out) if rtype != "FSR" else out
+    try:
+        req = ReportRequest(session_id=session_id, department=department,
+                            report_type=rtype, sub_type=sub_type)
+        prov: Dict[str, Any] = {}
+        _resolve_narrative(req, out, prov, {})
+        if rtype != "FSR":
+            # The Report Builder must be handed the FINAL text — the same text
+            # the PDF and the DOCX will print. Composing it here (and marking
+            # it) is what removed the renderer-side append.
+            finalise_ila_occurrence(out)
+        _persist_report_type_narrative(out, prov, rtype, keys)
+    except Exception as e:
+        log.warning("occurrence asset resolution skipped (%s): %s", rtype, e)
+    return out
 
 
 _HEADER_PATHS = [
@@ -633,8 +732,8 @@ def _wrap_address_lines(text, max_len=_ADDR_WRAP_LEN):
 REPORT_FONT         = "Bookman Old Style"
 # TTF basenames for the PDF, in (regular, bold, italic, bold-italic) order.
 REPORT_FONT_FILES   = ("BOOKOS.TTF", "BOOKOSB.TTF", "BOOKOSI.TTF", "BOOKOSBI.TTF")
-REPORT_FONT_PT      = 11
-REPORT_LINE_SPACING = 1.5          # Word "1.5 lines" / PDF leading = pt * 1.5
+REPORT_FONT_PT      = 10
+REPORT_LINE_SPACING = 1.25          # Word "1.5 lines" / PDF leading = pt * 1.5
 REPORT_PARA_SPACE_PT = 6           # gap between paragraphs (0.5 line at 12pt)
 # Phase 15: an ILA is held to its page target by CONTENT, not by typography —
 # same font, same 1.5 spacing, same paragraph gaps as an FSR. The levers are the
@@ -1664,6 +1763,76 @@ def _intimation_delay_note(raw) -> str:
             f"{dol.strftime('%d-%m-%Y')}, so total of {days} days of delay happened.")
 
 
+# ── The FINAL ILA occurrence asset ───────────────────────────────────────────
+# "Occurrence of Loss & Observation" is not the model's answer: it is the
+# model's bullets PLUS the deterministic composition the house format requires
+# — the loss narrative that moved out of the Loss Details cell, the section's
+# bullet ceiling, and the intimation-delay point computed from the recorded
+# dates. That composition used to run inside the renderer, so the text the
+# Report Builder loaded was not the text the PDF printed and the surveyor could
+# neither see nor edit the difference.
+#
+# It now runs ONCE, at report-data assembly, and the result IS the asset. The
+# marker below says so; a renderer that sees it prints the asset verbatim.
+ILA_FINAL_MARK = "_ila_occurrence_final"
+
+
+def compose_ila_occurrence(raw: dict) -> str:
+    """The FINAL ILA occurrence text, from the stored bullets + `raw`.
+
+    Deterministic, no model call, and IDEMPOTENT: composing an already-composed
+    value returns it unchanged, so re-running the finaliser (a regenerate, a
+    re-render, a Report Builder round trip) can never append the same point
+    twice or lose one. Returns "" when there is nothing to compose.
+    """
+    base = _gc(raw.get("ila_occurrence", "") or "")
+    if not str(base).strip():
+        return ""
+    bl = _as_bullets(base)
+
+    # 1. the loss narrative that belongs in this section rather than in the
+    #    Loss Details specification cell (_split_desc_narrative). Appended only
+    #    when it is not already here — that is what makes this idempotent.
+    def _norm(s: str) -> str:
+        return re.sub(r"[^a-z0-9]+", " ",
+                      re.sub(r"</?b>", "", str(s or "")).lower()).strip()
+
+    _have = {_norm(b) for b in bl}
+    for extra in _as_bullets(_strip_annexure_cites(_desc_narrative(raw, False))):
+        if _norm(extra) and _norm(extra) not in _have:
+            bl.append(extra)
+            _have.add(_norm(extra))
+
+    # 2. the section's bullet ceiling, counting the delay point WITHIN it.
+    from backend.rag.repo_narrative import _ILA_MAX_BULLETS
+    _delay = _intimation_delay_note(raw)
+    bl = [b for b in bl if "delay in intimation" not in b.lower()]
+    bl = bl[:_ILA_MAX_BULLETS - (1 if _delay else 0)]
+
+    # 3. the deterministic intimation-delay point: > 14 calendar days only,
+    #    computed from the recorded dates and never written by the model.
+    if _delay:
+        bl.append(_delay)
+    return "\n".join(f"{BULLET} " + b for b in bl)
+
+
+def finalise_ila_occurrence(fields: dict) -> dict:
+    """Compose the ILA occurrence into `fields` and mark it FINAL.
+
+    The one place the asset becomes final. Called when the Report Builder is
+    handed the case's fields and again at report assembly (after the user's
+    edits), and it is idempotent, so the second call confirms rather than
+    changes. `fields` is mutated and returned.
+    """
+    if not str(fields.get("ila_occurrence") or "").strip():
+        return fields
+    composed = compose_ila_occurrence(fields)
+    if composed:
+        fields["ila_occurrence"] = composed
+        fields[ILA_FINAL_MARK] = "1"
+    return fields
+
+
 def _obs_blocks(report: dict, raw: dict, is_fsr: bool) -> List[Tuple[str, str]]:
     """Occurrence-section blocks as (sub_label, value) — ONE builder for three
     consumers (PDF, DOCX, features JSON), so they cannot drift apart.
@@ -1707,27 +1876,20 @@ def _obs_blocks(report: dict, raw: dict, is_fsr: bool) -> List[Tuple[str, str]]:
     # ILA (repo_narrative._p_ila_occurrence) and never taken from an FSR.
     ila = val("ila_occurrence")
     if str(ila).strip():
-        tail = "\n".join(x for x in (narr, ear) if str(x).strip())
-        if tail:
-            ila = (ila + "\n" + tail).strip()
-        # The bullet ceiling is the SECTION's, not the model answer's:
-        # repo_narrative._ila_bullets caps what the model wrote, and the loss
-        # narrative is appended here, after it. Cap the printed list.
-        from backend.rag.repo_narrative import _ILA_MAX_BULLETS
-        # The deterministic intimation-delay point is computed from the
-        # recorded dates, never written by the model, and it is counted WITHIN
-        # the section ceiling: the delay point is never added on top of an
-        # already-full list. It appears only when the 14-day rule is actually
-        # breached. An FSR never reaches here.
-        _delay = _intimation_delay_note(raw)
-        _room = _ILA_MAX_BULLETS - (1 if _delay else 0)
-        bl = _as_bullets(ila)
-        if _delay:
-            bl = [b for b in bl if "delay in intimation" not in b.lower()]
-        bl = bl[:_room]
-        if _delay:
-            bl.append(_delay)
-        return [("", "\n".join(f"{BULLET} " + b for b in bl))]
+        if raw.get(ILA_FINAL_MARK):
+            # The FINAL asset. Composition already happened once, at report-data
+            # assembly time, and what the Report Builder showed IS this text —
+            # so the renderer prints it and changes nothing. Bullet glyphs and
+            # line wrapping are the only differences a renderer may introduce.
+            return [("", "\n".join(f"{BULLET} " + b
+                                   for b in _as_bullets(ila)))]
+        # A report saved before the asset was finalised (or assembled by a
+        # caller that bypassed _generate_report_impl): compose here, once,
+        # exactly as the finaliser would. Same function, so the two can never
+        # drift apart.
+        return [("", "\n".join(f"{BULLET} " + b for b in
+                               _as_bullets(compose_ila_occurrence(
+                                   dict(raw, ila_occurrence=ila)))))]
 
     # Fallback for reports generated before the ILA section existed: the four
     # stored fields merged, as they have always been rendered.
@@ -2496,22 +2658,34 @@ def _si_keep_relevant(rows):
     """Phase 13: print the Sum Insured rows that govern THIS loss.
 
     `applies_to_loss` is set by the policy-extraction prompt (doc_repo rule 13)
-    from the reported cause and the affected property. A row with no flag is
-    kept — older repos carry none. A section heading left with no children is
-    dropped with them, and if the filter would empty the table it is abandoned:
-    an over-eager flag must never blank the Sum Insured section.
+    from the reported cause and the affected property. AUTOMATIC INCLUSION
+    FAILS CLOSED: only an explicit true verdict prints. A row with no verdict
+    is absent information, not a judgement that it applies — it stays in
+    si_ai_rows with its flag, is offered in the Sum Insured dropdown, and
+    prints the moment the surveyor selects it (`selected`). A section heading
+    left with no children is dropped with them.
+
+    There is deliberately no "if the filter empties the table, abandon it"
+    fallback: that is fail-open auto-inclusion, and an empty table with every
+    row one click away is a visible state, while a table of unjudged rows is a
+    silent claim that they all govern this loss.
     """
     def keep(r):
-        v = r.get("applies_to_loss")
-        if v is None:
+        if r.get("selected"):
+            return True                   # the surveyor put it back
+        if r.get("_prerelevance"):
+            # v1 / legacy flat data from before the relevance pass existed. Not
+            # the pass's silence — the pass never saw it, and there is no
+            # candidate list to restore it from, so it is not withheld. Set in
+            # exactly one place, _normalize_si_rows.
             return True
+        v = r.get("applies_to_loss")
         if isinstance(v, str):
-            return v.strip().lower() not in ("false", "no", "0")
-        return bool(v)
+            return v.strip().lower() in ("true", "yes", "1")
+        return v is True
 
-    kept = [r for r in rows if keep(r)]
-    if not any(str(r.get("amount", "") or "").strip() for r in kept):
-        return rows                       # nothing with a figure survived
+    kept = [r for r in rows if keep(r) or _si_level(r) <= 0
+            or str(r.get("value_kind", "")) == "section"]
     def _head(r):
         return _si_level(r) <= 0 or str(r.get("value_kind", "")) == "section"
 
@@ -2592,8 +2766,19 @@ def _normalize_si_rows(raw_f):
                     # Step 13: the relevance verdict must survive into the row
                     # the renderer sees. Without these two the filter below
                     # saw no flag on ANY row and kept the whole schedule.
+                    #
+                    # ONE distinction, made here and nowhere else: a row that
+                    # carries the KEY was produced by the relevance pipeline
+                    # (repo_fill._si_row always writes a real boolean), so its
+                    # verdict — true, false or null — decides, and a null is a
+                    # row nothing judged, which does not auto-print. A row with
+                    # NO key at all is v1/legacy data from before the pass
+                    # existed: withholding it would empty the Sum Insured table
+                    # of every older case with no candidate list to restore it
+                    # from, so it is treated as included and says why.
                     "applies_to_loss": item.get("applies_to_loss"),
                     "relevance": str(item.get("relevance", "") or ""),
+                    "_prerelevance": "applies_to_loss" not in item,
                     # 35.5: a row the surveyor picked from the Sum Insured
                     # dropdown prints unconditionally — Nil value included.
                     "selected": bool(item.get("selected")),
@@ -2618,6 +2803,10 @@ def _normalize_si_rows(raw_f):
             "level": 1,
             "value_kind": "main_si",
             "key": key,
+            # A flat sum_insured_* field is the policy's own headline Sum
+            # Insured as the pipeline extracted it; no relevance pass ever ran
+            # over it, so "unjudged" here does not mean "held back".
+            "_prerelevance": True,
         })
     return _si_number_rows(_si_monetary_only(_si_keep_relevant(rows)))
 
@@ -2760,6 +2949,25 @@ def _desc_narrative(raw, is_fsr=False):
     return _clean_desc_text(_split_desc_narrative(_affected_items_raw(raw))[0])
 
 
+def _norm_item_text(s) -> str:
+    """Lower-case, markup-free, punctuation-free form for a containment test."""
+    return re.sub(r"[^a-z0-9]+", " ",
+                  re.sub(r"</?b>", "", str(s or "")).lower()).strip()
+
+
+def _name_in_spec(name: str, spec: str) -> bool:
+    """Is the affected-item NAME already stated inside the specification block?
+
+    Compared on normalised text, and per LINE: "DC Cable" appearing inside a
+    longer specification line is not the same statement as the claim-level
+    name line, but a line that already IS the name must not be repeated.
+    """
+    n = _norm_item_text(name)
+    if not n:
+        return True
+    return any(_norm_item_text(ln) == n for ln in str(spec or "").split("\n"))
+
+
 def _compose_affected_items(raw, is_fsr=False):
     """Value for 'Affected Items Name and Specification'.
 
@@ -2767,12 +2975,19 @@ def _compose_affected_items(raw, is_fsr=False):
     FSR: <name lines> + 'Description:' + <narrative> + <specification block>
     Both are cleaned of document attribution and 'not stated' filler."""
     narr, spec = _split_desc_narrative(_affected_items_raw(raw))
+    # The claim-level AFFECTED ITEM NAME and the per-item SPECIFICATION list are
+    # two different facts, and the template's cell is "Affected Items Name and
+    # Specification" — it carries both. The name used to be prepended ONLY when
+    # the specification had come from item_description, so on every case whose
+    # documents carried a real item list (`affected_items_specification`) the
+    # name — "Theft/DC cable got Theft" — was silently dropped from the report
+    # while still showing in the Report Builder. The name leads, the itemised
+    # specification follows, and neither is printed twice.
+    nm = _gc(raw.get("affected_item_name", ""))
     if not spec:
-        spec = _gc(raw.get("affected_item_name", ""))
-    elif not _gc(raw.get("affected_items_specification", "")):
-        nm = _gc(raw.get("affected_item_name", ""))
-        if nm and nm not in spec:
-            spec = nm + "\n" + spec
+        spec = nm
+    elif nm and not _name_in_spec(nm, spec):
+        spec = nm + "\n" + spec
     spec = _clean_spec_text(_split_loss_spec(spec))
     if not (is_fsr and narr):
         return spec
@@ -3698,6 +3913,17 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
                                       if k in fields}))
     except Exception as _e:
         log.debug("Clause selections skipped: %s", _e)
+
+    # The FINAL ILA occurrence asset, composed ONCE, here — after the manual
+    # edits and the Report Builder's selections, before the report object is
+    # built. Both renderers then print what is in raw_fields, unchanged.
+    # Idempotent: a value the Builder already finalised passes through as it is,
+    # including one the surveyor edited.
+    if (req.report_type or "ILA").upper() != "FSR":
+        try:
+            finalise_ila_occurrence(fields)
+        except Exception as _e:
+            log.warning("ILA occurrence finalisation skipped: %s", _e)
 
     report = _build_report(fields, clean_obs, schema, req.department, req.report_type, req.sub_type, prov, req.deleted_fields)
     report["quality"] = _compute_completeness(fields, schema)
@@ -6521,16 +6747,34 @@ async def get_report_fields(req: ReportFieldsRequest):
         prefetch = precompute_report_assets(req.session_id, req.selected_documents,
             department=req.department, report_type=req.report_type, sub_type=req.sub_type)
     if req.use_cached and prefetch.get("status") == "ready":
-        return {"fields":_with_regarding_full(prefetch.get("fields",{})),"field_provenance":prefetch.get("field_provenance",{}),"from_cache":True}
+        _f = _ensure_report_type_narrative(
+            req.session_id, prefetch.get("fields", {}), req.report_type,
+            req.sub_type, req.department)
+        return {"fields":_with_regarding_full(_f),"field_provenance":prefetch.get("field_provenance",{}),"from_cache":True}
     merged = extract_report_fields_with_provenance(req.session_id, req.selected_documents)
     return {"fields":_with_regarding_full(merged.get("fields",{}) if isinstance(merged,dict) else {}),"from_cache":False}
 
 @router.get("/report/prefetch/{session_id}")
-def get_prefetch_status(session_id: str):
+def get_prefetch_status(session_id: str, report_type: str = "",
+                        sub_type: str = "Solar",
+                        department: str = "Engineering"):
+    """The case-level prefetch, plus — when a report type is named — the
+    occurrence family that belongs to THAT report type.
+
+    `report_type` is what the Report Builder passes. The prefetch blob is
+    case-level and deliberately carries no report-type occurrence content, so
+    without this the Builder's occurrence box was empty on every ILA while the
+    generated PDF had bullets. The asset is resolved and persisted ONCE here
+    (see _ensure_report_type_narrative); the renderers then reuse it.
+    """
     from backend.rag.ingestion import IngestionPipeline
     pf = IngestionPipeline(session_id).get_report_prefetch() or {"status":"not_started"}
     if pf.get("fields"):
-        pf = dict(pf, fields=_with_regarding_full(pf["fields"]))
+        _f = pf["fields"]
+        if report_type and pf.get("status") == "ready":
+            _f = _ensure_report_type_narrative(session_id, _f, report_type,
+                                               sub_type, department)
+        pf = dict(pf, fields=_with_regarding_full(_f))
     return {"prefetch": pf}
 
 @router.post("/report/prefetch/{session_id}/refresh")

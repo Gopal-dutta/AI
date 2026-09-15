@@ -47,6 +47,24 @@ if _ROOT not in sys.path:
 CHECKS = [0, 0]
 
 
+def _forbid_provider():
+    """No real provider call, ever. A stray one must raise here rather than
+    reach the network and spend. (The embedding _call is deliberately exercised
+    by E14/E15 with a stubbed urlopen, so only the LLM paths are poisoned.)"""
+    from backend.llm import router as RT
+
+    def _boom(*a, **k):
+        raise AssertionError(
+            "a REAL provider call was attempted — this suite must be offline")
+
+    RT._cloud_complete = _boom
+    RT._openai_complete = _boom
+    RT._claude_complete = _boom
+
+
+_forbid_provider()
+
+
 def ok(cond, label):
     CHECKS[0] += 1
     if cond:
@@ -552,6 +570,14 @@ def t_two_uploads_report_done_once():
     _real_thread = threading.Thread
     U.IngestionPipeline = _Pipe
     U.save_message = lambda *a, **k: None
+    # _run_ingestion ends by starting a DAEMON thread that runs the real
+    # auto-summary and the real report prefetch — against the real provider,
+    # after this function has returned. Switch both off for the duration, or a
+    # test of the upload refcount quietly starts a whole pipeline run.
+    _envs = {k: os.environ.get(k) for k in
+             ("REPORT_PREFETCH_ENABLED", "AUTO_SUMMARY_ENABLED")}
+    os.environ["REPORT_PREFETCH_ENABLED"] = "false"
+    os.environ["AUTO_SUMMARY_ENABLED"] = "false"
     try:
         U._active.pop(sid, None)
         U._progress.pop(sid, None)
@@ -568,6 +594,17 @@ def t_two_uploads_report_done_once():
     finally:
         U.IngestionPipeline, U.save_message = _real_pipe, _real_save
         threading.Thread = _real_thread
+        for _k, _v in _envs.items():
+            if _v is None:
+                os.environ.pop(_k, None)
+            else:
+                os.environ[_k] = _v
+        # _upload_dir() makedirs the case folder, and GET /workspaces lists
+        # directories — an empty test case would show up as a real one.
+        import shutil as _sh
+        time.sleep(0.2)                      # let the daemon thread settle
+        _sh.rmtree(os.path.join(_ROOT, "storage", "uploads", sid),
+                   ignore_errors=True)
 
     ok(seen_mid["phase"] != "done",
        f"the still-running case is not reported done (phase={seen_mid['phase']})")

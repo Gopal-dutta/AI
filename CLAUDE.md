@@ -64,6 +64,28 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_xlsx_path.py` | spreadsheet intake end to end: upload validation, extraction, chunking, page scan, mapping, both renderers |
 | `test_chat_regression.py` | the twelve chat scenarios at both edges (HTTP + frontend): empty query, unknown case, case switching, provider error / malformed / truncated |
 | `test_efficiency_fixes.py` | the E-pass: Sarvam page alignment, the one case-folder resolver, atomic repo write, the narrative's larger-budget retry, the single-request chat fan-out, throttled Qdrant/partial-save, reused plan prefixes, embedding retry + telemetry + split, upload refcount, the Regarding policy sentence |
+| `test_integrity_gate.py` | the pre-real-world gate: the completion contract end to end (complete / truncated / empty / thread-local), a truncated policy structure refused as data, BOUNDED recovery, a completed unit surviving a failed sibling, the narrative's one retry, an incomplete document extraction marked rather than stored, the schedule gate never starving a case, and the lock tables never dropping a lock in use |
+| `test_quality_gate.py` | the Q-pass: fail-closed automatic inclusion on every policy list (true / false / unjudged / truncated / malformed relevance answers), Sum Insured relevance, the ONE FINAL ILA occurrence asset at both edges of the 14-day rule, the ONE ILA occurrence asset shared by Builder/PDF/DOCX, affected-item name -> report, the loss item list vs the installed inventory, stale derived state, Builder = PDF = DOCX, case isolation |
+| `test_policy_report_data.py` | the P-pass: the report-facing policy dataset — the 6-item cap (ceiling, never a target, configurable), claim-aware section gating, dedupe before the cap, fail-closed relevance intact, a valid applicable Sum Insured never lost to a per-row verdict, SI typing (0 / blank / Not Applicable / Market Value / percentage / provision wording), Builder = PDF = DOCX, idempotent prefetch, diagnostics never printed |
+| `test_cost_pass.py` | the C-pass: relevance is judged ONCE (the deep extraction pass carries no rule 13, no claim brief and no verdict field; the one stage runs outside the narrative try and cannot skip an unjudged policy), the relevance call sends no document bundle and no figures and runs on the classify tier, no list is pre-filtered out of the judgement, ZERO verdicts still keeps the Sum Insured and still withholds every provision, the stage is idempotent over an unchanged loss context, the classify tier is a real third tier, the gpt-5.6 tiers are priced apart, a pool worker's call is still attributed to its case (and never to the wrong one), cached input is never billed as uncached and reasoning is never billed twice |
+| `test_optimization_pass.py` | the O-pass: no call for a field nothing reads, the schedule gate (and that it never skips a case's only policy), the capped narrative bundle vs uncapped extraction, measurements pinned from full text, non-PDF survey detection, bounded lock tables |
+
+`tools/llm_cost_report.py` is not a test either — it reads the REAL per-case
+ledger (`storage/llm_ledger/*.jsonl`, written by real runs, no provider call of
+its own) and prints, per pipeline STAGE and with `--calls` per CALL: model,
+effort, UNCACHED input, CACHED input, output, of-which-reasoning, the cost the
+ledger recorded, the same tokens RE-PRICED at today's configured rate, cache
+hit/miss, operation, case and the reason (document + window). Cached input is
+billed at 10% and reasoning is never added to output twice — it is a subset of
+it. It is how a cost claim is supported after a real run:
+`venv\Scripts\python.exe tools\llm_cost_report.py <CASE> [--calls]`.
+
+`tools/bench_pipeline.py` is not a test — it runs the REAL prefetch over a REAL
+case with a COUNTING STUB provider and prints calls, prompt bytes, cached-prefix
+bytes and the FIELD KEY SET. It is how a cost change is measured instead of
+guessed, and how "no field disappeared" is proved:
+`BENCH_FIELDS=after.txt venv\Scripts\python.exe tools\bench_pipeline.py <CASE>`,
+then diff the key file against the same run before the change.
 
 Plus `python -m compileall backend frontend tools`.
 
@@ -206,11 +228,84 @@ Surveyor-only notes (`_coverage_notes`, `_policy_discrepancies`,
 `EXTRACTION_INCOMPLETE`, `OBSERVATION_INCOMPLETE`) render in the Report Builder's
 reconciliation panel and are **NEVER printed in the client's report**.
 
-### 5.5 Relevance fails open
+### 5.5 Evidence fails open, AUTOMATIC INCLUSION fails closed
 
-No `applies_to_loss` flag = relevant. Model unsure = the prompt says return true.
-A filter that would empty the Sum Insured table is abandoned. All-irrelevant
-excess falls back to the whole list. A heading follows its children.
+Two different questions, and they used to share one answer.
+
+**Evidence** keeps everything. No row is ever deleted because of a relevance
+verdict: it stays in the policy structure, in `si_ai_rows` with its flag, and
+in the `_clause_candidates` / Sum Insured dropdowns, one click from the report.
+
+**Automatic inclusion** in the client's report requires an EXPLICIT true
+verdict, on every PROVISION list — excess, add-on covers, clauses, warranties,
+conditions, exclusions (Sum Insured is not a provision list; see §5.7):
+
+```
+verdict TRUE   -> printed automatically
+verdict FALSE  -> not printed (candidate)
+NO VERDICT     -> not printed (candidate)
+```
+
+A missing verdict is absent information, not a judgement that the row applies.
+Fail-open printed the policy's whole provision inventory whenever the relevance
+pass had not run, had been truncated, or had not been asked. There is no
+"if the filter empties the table, abandon it" fallback and no "all-irrelevant
+excess falls back to the whole list" fallback: an empty section with every row
+one click away is a visible state, a section full of unjudged provisions is a
+silent claim that they all govern this loss. The counts held back — including
+how many carried no verdict at all — are reported in `_policy_discrepancies`.
+
+**Relevance is judged ONCE.** The structured policy pass extracts and does not
+judge (doc_repo rule 13 says so in as many words); `refresh_policy_relevance`
+in `report_prefetch`, once the narrative exists and the case is understood, is
+the ONE authoritative verdict. A freshly extracted policy is stamped
+`ps_ctx == ""` — never judged — so that stage can never skip it, and the stage
+runs OUTSIDE the narrative try/except, because a narrative failure that skipped
+it would leave a case with no verdicts at all. The conservative exclusion rule
+(13a) lives in the relevance prompt, which is where the judging happens. Two
+independent judgements is what the report must never depend on: extraction used
+to decide every verdict against a pre-narrative loss context and the re-judge
+then overwrote all of it — a deep-model verdict per row, always discarded.
+
+`repo_fill._relevant(row, list_key)` is the one predicate; `_judged(row)` is
+how "false" is told apart from "never judged". A row the surveyor SELECTED
+prints unconditionally. A heading still follows its children. The one
+exception is `_prerelevance`, set in exactly one place
+(`report._normalize_si_rows`) for v1/legacy Sum Insured shapes the relevance
+pass never saw — there is no candidate list to restore those from, so they are
+not withheld.
+
+Exclusions keep their EXTRA conservatism in the prompts (doc_repo rule 13a): an
+exclusion may be answered true only where the reported cause, the affected
+property or a survey finding creates a genuine connection.
+
+**The selection pipeline, in one place** (`repo_fill._apply_policy_structure`,
+which is also the one writer of every report-facing policy field):
+
+```
+FULL EXTRACTION (never pruned)
+  -> dedupe repeated boilerplate WITHIN each list (_dedupe_items)
+  -> claim-aware SECTION GATING            (applicable_sections)
+  -> fail-closed item relevance            (_relevant / _judged)
+  -> materiality ranking                   (_materiality)
+  -> cap                                   (policy_item_cap, default 6)
+  -> ONE authoritative field set -> Builder -> PDF / DOCX
+```
+
+**Section gating** asks which sections of a package policy this claim engages,
+and it is decided from EVIDENCE, never from keywords: a section is applicable
+when the claim-aware relevance pass tied at least one of its COVERAGE rows
+(sum insured / add-on / excess — the cover that would respond) to this loss. A
+stray true verdict on one boilerplate condition cannot pull an unengaged
+section in. Gating with nothing to act on — a single-section policy, or a
+policy no verdict ever reached — does nothing rather than emptying a case.
+
+**The cap** (`POLICY_REPORT_ITEM_CAP`, default 6) applies AFTER relevance and
+ranking, to conditions, warranties, exclusions, clauses, excess provisions and
+add-on cover names. It is a CEILING, never a target: two eligible provisions
+print two, none print none, and an unused slot is never filled. Sum Insured is
+NOT capped. What the cap held back is a candidate with that reason, and
+`POLICY_ITEMS_CAPPED` says how many.
 
 ### 5.6 Claim amount semantics
 
@@ -227,6 +322,28 @@ figure of **at least 4 digits** and must not be a percentage, `covered upto`,
 `in excess of`, a claim-amount formula, an excess/deductible, `Nil`, `N/A`,
 `Not Covered`, a day/hour/week/month limit, `whichever`, `subject to`, a
 minimum/maximum, or `AOA`/`AOY`.
+
+**A declared schedule value is mandatory structured policy data, not an
+optional provision.** It is what the claim is measured against, so a Sum
+Insured row is preserved on its TYPE and its SECTION — never on a per-row LLM
+verdict. A genuine monetary row in an APPLICABLE section prints even when the
+relevance pass answered false or answered nothing (the pass's own reason is
+kept beside it); a monetary row in a section this claim does not engage is
+withheld and offered as a candidate. Everything else is unchanged: a
+figure-less row still needs an explicit true verdict, the type checks below
+still decide what is a Sum Insured at all, and the provision lists stay
+fail-closed. Sum Insured is never capped, and its Section → subsection → main
+SI → sub-limit hierarchy is preserved.
+
+The SI table is TYPED. Each of these is a different thing and is handled as
+what it is, at the build choke point and again at render:
+`10,00,000` a value · `0` / `0.00` a DECLARED ZERO (a real stated value, not a
+blank) · `""` blank · `Nil` / `N/A` / `Not Applicable` / `Not Covered` the
+policy's own wording · `Market Value` / `Reinstatement Value` a BASIS of
+valuation (`_SI_WORDING_RE`, a candidate, never a value) · `5%` a percentage ·
+and a clause / condition / exclusion wording, which can NEVER become a Sum
+Insured row (matched against the other lists' names, or a sentence where a
+schedule label belongs).
 
 - The model classifies into excess / clause / warranty / condition / exclusion /
   cover FIRST, and only decides what is a Sum Insured from what is left.
@@ -362,11 +479,22 @@ narrative stays STORED — hidden, never destroyed. Neither type ever reads the
 other's occurrence content.
 
 ILA occurrence: at most `repo_narrative._ILA_MAX_BULLETS` (7) bullets, aiming at
-6-7 where the evidence supports them, each a self-contained point. The cap is
-the SECTION's, applied again at render after the loss narrative and the
-deterministic intimation-delay point are appended. It NEVER pads: three supported
-points stay three. It is generated ON DEMAND, so a case-level prefetch never pays
-for a report nobody asked for.
+6-7 where the evidence supports them, each a self-contained point. It NEVER
+pads: three supported points stay three. It is generated ON DEMAND, so a
+case-level prefetch never pays for a report nobody asked for.
+
+**ONE FINAL ASSET.** The section is the model's bullets PLUS deterministic
+composition: the loss narrative that moved out of the Loss Details cell, the
+section's bullet ceiling, and the intimation-delay point. That composition runs
+ONCE, at report-data assembly — `report.compose_ila_occurrence` (pure,
+idempotent) via `report.finalise_ila_occurrence`, which stamps
+`ILA_FINAL_MARK`. It is called where the Report Builder is handed the fields
+(`_ensure_report_type_narrative`) and again in `_generate_report_impl` after the
+manual edits, so what the Builder shows IS what is stored and IS what prints.
+A renderer that sees the mark prints the asset verbatim; `_obs_blocks` composes
+only for a report saved before the asset existed. **No renderer may append to,
+cap or otherwise modify the occurrence** — a bullet the surveyor deleted must
+not come back.
 
 Report-type switching NEVER regenerates a reusable asset. Regeneration happens
 only on explicit `force_regenerate`, or when evidence changes and invalidation
@@ -442,9 +570,33 @@ the band is suppressed when no photo path exists on disk.
   Every extraction call reproduces the text it must read.
 - **Two contexts.** Per-document EXTRACTION gets a compact cross-reference digest
   (`_build_xref_digest`: name, type, page count, opening slice, identity lines)
-  plus the field menu, both in the cached prefix. The NARRATIVE keeps the full
+  plus the field menu, both in the cached prefix. The NARRATIVE keeps the
   document bundle, because it genuinely writes from all documents at once. A
   prompt may point at bundle text ONLY where the cached prefix IS the bundle.
+- **The narrative bundle is a REFERENCE copy, not the extraction source.** The
+  narrative prompts forbid sourcing from the policy (`_ALL_DOCS_RULE`), yet on a
+  real case the POLICY-classified documents were 77% of the bundle — and the
+  bundle is the cached prefix of every narrative call. In WINDOWED mode (where
+  extraction reads the digest plus each window's own text) the policy's slice is
+  therefore capped at `REPO_BUNDLE_POLICY_MAX_CHARS`; the schedule HEAD survives,
+  which is where `about_the_insured` reads the occupancy. In SINGLE-PASS mode the
+  bundle IS the extraction source and is left whole — capping it there would be
+  the silent truncation windowing exists to prevent. Measured values are pinned
+  from the FULL text into `repo["_measured"]`, so a capped reference copy can
+  never cost the narrative a measurement.
+- **The structured POLICY pass extracts; it does not judge.** It is handed no
+  loss context and asks for no `applies_to_loss` / `relevance` key. Relevance
+  is a separate, later, classify-tier stage (§5.5).
+- **`classify_document` is a coarse router; the structured POLICY pass is not.**
+  Being generous about the doc type costs nothing (every document is asked the
+  full field menu anyway), but the policy-structure pass is a second expensive
+  call per window. It runs only on a document carrying at least
+  `_SCHEDULE_MIN_SIGNALS` of the phrases a policy schedule always prints
+  (`looks_like_schedule`) — measured on real cases, genuine policies scored 8
+  and 5 while a Udyam certificate and an intimation letter scored 1 and 2. A
+  case's ONLY policy-classified document ALWAYS passes, so the gate can never
+  leave a case without a policy structure; it can only skip a document that has
+  a better-qualified sibling. The skip is logged and recorded as `ps_skipped`.
 - **Scanner text layers are not digital text.** Adobe Scan and friends embed
   their own OCR of handwriting as an invisible layer. A page whose largest image
   covers ≥ `OCR_SCAN_IMG_COVERAGE` of its area is a SCAN: it never takes the
@@ -506,8 +658,12 @@ first window of a document. Nothing multiplies across a case.
 
 ## 9. Cost and concurrency
 
-- `LLM_MODE=cloud` + `CLOUD_LLM_PROVIDER=openai`. FAST tier for per-page OCR
-  cleanup and chunking; DEEP tier for extraction, policy structure and narrative.
+- `LLM_MODE=cloud` + `CLOUD_LLM_PROVIDER=openai`. THREE tiers, not two: FAST
+  (`chunk`/`fast`) for per-page OCR cleanup and chunking; CLASSIFY
+  (`OPENAI_CLASSIFY_MODEL`, defaulting to the FAST tier) for grouped
+  classification — today the policy relevance re-judge, which decides verdicts
+  from row LABELS and needs judgement, not extraction-grade reasoning; DEEP for
+  extraction, policy structure and narrative.
   No model name is hardcoded anywhere. `_REASONING_HEADROOM` sizes completion
   headroom from the effort tier — a reasoning model spends budget on hidden
   reasoning before emitting a visible token, and a flat headroom made every deep
@@ -519,6 +675,41 @@ first window of a document. Nothing multiplies across a case.
 - Prompt-prefix caching is the main cost lever: the first call primes serially,
   the rest fan out. **Do not remove the serial primes** — without them every
   concurrent first call is a cache miss and costs more.
+- **A classification call carries no document bundle.** The relevance re-judge
+  sent `repo["_cache_bundle"]` — the whole case, ~46k tokens — as the cached
+  prefix of every batch, to judge a list of `id :: label` lines its prompt
+  already carried in full. The prompt never tells the model to read that
+  prefix. Measured on a real case: the first batch paid full price for 46k
+  tokens and each later one the cached rate, for an input that was never an
+  input. Before adding a cached prefix, name the sentence in the prompt that
+  reads it.
+- **A classification call gets the MINIMUM structured input, and no figures.**
+  The relevance call carries the compact loss brief plus, per row, its label,
+  its list, its section, its kind and its limit — never the document text, and
+  never the declared AMOUNT. Withholding the figure is deliberate: the prompt
+  forbids judging from the size of a number, and whether a row is a genuine
+  Sum Insured is decided DETERMINISTICALLY (`repo_fill.is_si_amount`), so the
+  figure is not an input the classifier needs.
+- **Ask for output only where something reads it.** The re-judge returns a
+  reason per row; the only ones anything renders are a TRUE verdict's and every
+  Sum Insured row's (§5.7 keeps the pass's own reason beside a preserved
+  schedule value). A rejected exclusion's explanation is output nobody sees.
+- **Every provider call must be attributable to its case.** `case_scope` rides a
+  thread-local, and a POOL WORKER starts with an empty one: the policy-structure
+  window calls and every OCR-cleanup call were recorded against no case at all,
+  so the per-case ledger reported roughly half of what a case actually spent.
+  `router.get_case()` now falls back to the single open case when the
+  thread-local is empty — and to NOTHING when two cases are open, so
+  attribution can never cross cases. A fan-out that wants its own operation
+  name still re-enters `case_scope` (the policy-structure pool does).
+- **The gpt-5.6 tiers are priced apart** (`_PRICING`, ESTIMATED, overridable
+  with `OPENAI_PRICE_*`). One shared family rate made a sol -> terra routing
+  change show a $0.00 saving, which is how a cheap-tier move becomes
+  unmeasurable.
+- **The prefetch makes no call for a field nothing reads.** `_regarding_line` was
+  generated by a deep call on every prefetch and consumed by nobody — the
+  Regarding block is composed deterministically (§6.5). Before adding a
+  generated field, name its reader.
 - `case_orchestrator.build_plan` decides single-pass vs windowed from THIS case's
   real character counts, under one hard rule cost can never overrule:
   **single-pass is illegal when any document needs more than one window.**
@@ -605,12 +796,15 @@ stream per case (no conversation table, so no named threads or renaming);
 
 ## 12. Environment knobs
 
-`LLM_MODE`, `CLOUD_LLM_PROVIDER`, `OPENAI_FAST_MODEL` / `OPENAI_DEEP_MODEL` and
-their `*_EFFORT`, `OPENAI_MAX_RETRIES`, `OPENAI_TIMEOUT`, `USE_REPO_PIPELINE`,
+`LLM_MODE`, `CLOUD_LLM_PROVIDER`, `OPENAI_FAST_MODEL` /
+`OPENAI_CLASSIFY_MODEL` / `OPENAI_DEEP_MODEL` and their `*_EFFORT`
+(`OPENAI_CLASSIFY_*` defaults to the FAST tier), `OPENAI_PRICE_<MODEL>`, `OPENAI_MAX_RETRIES`, `OPENAI_TIMEOUT`, `USE_REPO_PIPELINE`,
 `LIGHT_INGEST`, `AUTO_SUMMARY_ENABLED`, `REPORT_PREFETCH_ENABLED` /
 `REPORT_PREFETCH_LAZY`, `OCR_ENGINE` / `OCR_CLOUD_PROVIDER` /
 `SARVAM_OCR_OUTPUT_FORMAT` / `OCR_SCAN_IMG_COVERAGE` / `OCR_MAX_PDF_PAGES`
 (0 = unlimited; a cap that bites is logged and reported to the surveyor),
+`REPO_BUNDLE_POLICY_MAX_CHARS`, `POLICY_REPORT_ITEM_CAP` (default 6; read at
+call time by `repo_fill.policy_item_cap()`, so it needs no restart),
 `QDRANT_MODE`, `QDRANT_HEALTH_TTL_SEC`, `OCR_PARTIAL_SAVE_SEC`,
 `OPENAI_EMBED_TIMEOUT`, `AKG_CASES_TTL_SEC`,
 `CLAUDE_BUDGET_USD` / `CLAUDE_BUDGET_WARN_USD`,
@@ -648,179 +842,237 @@ as `AttributeError: Open.SaveAs`.
 
 *Replace this whole section when the next implementation completes. Do not append.*
 
-**Pass:** E-pass — whole-codebase forensic read (every backend module and the
-frontend, the five call graphs traced end to end) aimed at CORRECTNESS first and
-then at cost and time. No redesign, no rewrite, no behaviour loosened. Eighteen
-defects found and fixed; one new runnable suite proves each by EXERCISING it.
+**Pass:** C-pass — the GLOBAL LLM COST + TOKEN pass, in two parts. Part one
+found the leaks by reading the REAL per-case ledger of a real run. Part two
+removed the duplicated work those leaks were hiding. Cost came down by doing
+LESS WORK; no evidence, no contract and no quality rule was traded for it.
 
-**NO PROVIDER OR WEB TESTING WAS PERFORMED.** No OpenAI, Anthropic, Sarvam,
-external OCR, embedding, web-search or business-lookup request was issued; no
-document was re-processed; no token was spent. `storage/credit_spend.json` is
-unchanged, and `.env`, `API KEYS.txt`, `backend/data/**`, `chat.db` and the real
-case data in `storage/**` were not modified.
+**Cost of this pass: zero.** No provider, embedding, OCR or network call was
+made. `tools/test_cost_pass.py` poisons `_cloud_complete` / `_openai_complete` /
+`_claude_complete`, the embedding `_call`, the three Sarvam entry points AND
+`socket.connect` / `socket.create_connection` / `urlopen` at import. No real
+03887 / 03888 run was performed.
 
-### Defects fixed (root cause)
+### The measured call graph (real run, case 03887, one prefetch)
 
-**Correctness / silent loss**
+22 ledger calls, $1.10, 604 provider-seconds, EVERY ONE on `gpt-5.6-sol`
+`effort=medium`. Input split as the provider bills it:
 
-1. **Cloud OCR could file a page's text under a different page.** A long PDF is
-   read as several <=10-page Sarvam jobs and the results CONCATENATED, so
-   position *i* is taken to be source page *i*. A job returning fewer texts than
-   its chunk shifted every following page — for the rest of the document,
-   silently. `_align_to_pages` now forces one slot per source page per chunk.
-2. **A case ref carrying `/` made three readers scan a folder that does not
-   exist.** `_page_direct_lookup`, `_full_text_keyword_search` and the table
-   extractor built `join(getenv("UPLOAD_DIR"), session_id)` — unsanitized (the
-   folder is `sanitize_id(...)`) and unresolved (relative to the CWD). "What is
-   on page 5" answered "Page 5 was not found"; it was also a traversal path.
-   One resolver now: `ingestion.session_upload_dir`, used by every reader.
-3. **The doc repo was written non-atomically.** A crash mid-write left invalid
-   JSON, `load_repo` swallowed the parse error and returned None — which reads
-   exactly like "never extracted", so the next run re-extracted the whole case.
-   Real provider spend caused by a partial write. Now temp file + `os.replace`.
-4. **The report snapshot filename was built from the raw request body.**
-   `report_{session_id}_{ts}.json` — sanitized now.
-5. **Every report made through the Report Builder lost the only bold sentence in
-   it.** The builder seeded its Regarding box from `_regarding_line` (the AI
-   LEAD SENTENCE alone) and posts that box back as `header_overrides`, which
-   both renderers print VERBATIM — so `_compose_regarding_v2` never ran and
-   *"The risk was covered under {Policy Type} and Policy Number {No}"* (6.5)
-   was silently dropped. The box is now seeded from `_regarding_full`, the same
-   composer's output, supplied by the backend.
+| stage | calls | uncached in | cached in | output | of which reasoning | cost | sec |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| extract | 9 | 100,270 | 60,208 | 25,778 | 8,994 | $0.547 | 321 |
+| prefetch (the re-judge + primes) | 5 | 118,784 | 137,517 | 13,944 | 3,706 | $0.427 | 208 |
+| narrative | 8 | 12,172 | 369,680 | 3,177 | 2,167 | $0.131 | 76 |
 
-**Cost — paid and discarded**
+### FIXED
 
-6. **The narrative's truncation retry re-sent the SAME token budget** while the
-   log claimed "retrying with a larger budget", so a long section truncated
-   identically twice: billed twice, nothing written. One larger-budget retry.
-7. **One chat question cost up to five separate embedding requests** (question +
-   each subsection anchor + related terms), each with its own client probe and
-   `get_collections()`. `_qdrant_search_many` embeds the whole fan-out in ONE
-   request; the keyword scan's probes are batched the same way.
-8. **`get_qdrant_client()` probed the DB on every call** — two round trips per
-   retrieval. Throttled to `QDRANT_HEALTH_TTL_SEC`.
-9. **`build_plan` rebuilt the xref digest, the 600k-char bundle and the field
-   menu that `build_repo` had just built** (it only needs their lengths).
-   They are handed in; the menu block is built once per process.
-10. **`/api/case/lookup` fetched the whole case directory twice**, uncached.
-    `AKG_CASES_TTL_SEC`.
-11. **The prompt-cache prime was defeated by a multi-window first document** —
-    its windows fanned out concurrently, so every one was a first call at full
-    input price. Window 0 now runs alone, and the prime fires even when the case
-    has a single (long) document.
+**F1 — the ledger was under-reporting by about half.** `case_scope` rides a
+thread-local and a POOL WORKER inherits nothing, so the policy-structure calls
+(4 on this case) and every OCR-cleanup call were attributed to no case at all.
+The evidence is in the ledger itself: a 151-second gap with nothing recorded
+inside it; `storage/credit_spend.json` says $6.39 against $3.24 of case
+ledgers. `router.get_case()` now falls back to the single OPEN case when the
+thread-local is empty — and to NOTHING when two are open, so attribution can
+never cross cases. The policy-structure pool, the re-judge and ingestion each
+re-enter `case_scope` with their own operation name.
 
-**Time**
+**F2 — a 46k-token document bundle was sent to a classification call.** The
+relevance pass passed `repo["_cache_bundle"]` as the cached prefix of every
+batch, to decide verdicts on a list of `id :: label` lines its prompt already
+carried in full — and its prompt never tells the model to read that prefix. On
+03887: 159,526 input tokens, $0.317, 185 seconds, to classify 371 labels that
+fit in ~4,000. Now `cache_context=""`.
 
-12. **`_auto_rotate` ran before the pdfplumber fast path** — one OSD plus four
-    brute-force quality checks, i.e. five Tesseract invocations, on every
-    DIGITAL page whose image is then never used. Moved after the early return:
-    identical output, strictly less work.
-13. **`_plumber_page` opened the whole PDF once per page.** A 300-page document
-    meant 300 full pdfplumber opens. One open per document now.
-14. **`_save_partial` rewrote the whole growing cache JSON after every 6-page
-    batch** — quadratic disk I/O on a long PDF. Time-throttled
-    (`OCR_PARTIAL_SAVE_SEC`); the complete result is still written at the end.
+**F3 — every call ran on the deep reasoning tier.** 85 of 85 ledger rows across
+four cases are `gpt-5.6-sol` / `medium`. `task="classify"` existed but was an
+ALIAS of the fast tier and nothing used it. There are now three real tiers —
+FAST (`chunk`/`fast`), CLASSIFY (`OPENAI_CLASSIFY_MODEL`, defaulting to FAST),
+DEEP — and grouped relevance is the one thing moved, onto terra/low. Extraction,
+policy structure and narrative stay on sol/medium.
 
-**Reliability**
+**F4 — the tiers were priced as one.** A single `gpt-5.6` rate made a sol→terra
+move show a $0.00 saving. `_PRICING` now carries `gpt-5.6-sol` / `-terra` /
+`-luna` as three ESTIMATED rates (`OPENAI_PRICE_*` overrides any of them).
 
-15. **Embeddings had no retry.** One `urlopen`, no backoff — a single 429 or 500
-    killed the entire ingestion while every LLM call retried.
-16. **Embeddings were invisible to the budget and to telemetry.**
-    `CLAUDE_BUDGET_USD` did not bound the one call that scales with document
-    size, and `/api/llm/stats` under-reported the run. Now recorded under task
-    `embed`; a failure registers via `record_llm_failure`.
-17. **Two mechanisms fought over an oversized embedding input**: a token
-    TRUNCATION ran first, then a char-based splitter that existed to avoid
-    exactly that loss. One mechanism now — token-aware split, pieces averaged,
-    nothing dropped.
-18. **Two concurrent uploads for one case corrupted the progress record.** The
-    second replaced it and whichever finished first marked the phase "done" and
-    dropped the active flag — the UI unlocked while the case was still being
-    read. `_active` is a refcount; neither dict leaks any more.
+**F5 — relevance was judged TWICE, and the first judgement was always thrown
+away.** `extract_policy_structure` decided `applies_to_loss` + a reason for
+every row, on the DEEP tier, against a loss context built before the narrative
+existed; `refresh_policy_relevance` then re-decided all of it against the
+finished one and overwrote it. Rule 13 / 13a / 13b and the claim brief are gone
+from the extraction prompt, which is now a structure-preserving extraction and
+says so. There is ONE authoritative judgement. Two structural details make that
+safe rather than merely cheaper:
 
-### Verified (offline only)
+* a freshly extracted policy is stamped `ps_ctx == ""` — NEVER JUDGED — so the
+  one stage cannot skip a document nobody has judged. Stamping the extraction's
+  context hash there would have silently left a case with no verdicts;
+* the stage was moved OUT of the narrative `try` in `report_prefetch`. It used
+  to be the last statement inside it, so a narrative failure skipped it — which
+  only ever mattered because extraction had already written a verdict on every
+  row. It no longer does.
 
-- `compileall backend frontend tools` exit 0.
-- **New:** `tools/test_efficiency_fixes.py` — 49 checks, 0 failed. Each fix is
-  EXERCISED, not asserted from source text: a stubbed short OCR job proves page
-  11 stays on page 11; a stubbed cache proves the page lookup finds its page; a
-  raising writer proves the old repo survives; a stubbed router captures both
-  narrative budgets; a stubbed embedder counts the chat fan-out at one request;
-  a counted `pdfplumber.open` proves 8 pages cost 1 open; a stubbed 429 proves
-  the retry; two threads prove the upload refcount.
-- **Existing, all green:** plan guards · report spec 116 · report text 123 ·
-  canonical e2e 269 · reuse 19 · content 57 + 132 · builder rows 77 ·
-  builder selection 118 · final validation 88 · claim/business 47 ·
-  frontend render 10 · frontend chat index 29 · chat query 64 ·
-  field matrix 980 · document agnostic 354 · XLSX 195 · chat regression 105 ·
-  audit fixes 15. `test_frontend_contract.py` SKIPS: it needs a recorded
-  baseline for two case ids that are not on this disk (pre-existing).
-- A real saved report (`AKG_DL_26-27_03843`) re-rendered to a TEMP folder as
-  both PDF (11 pages) and DOCX. That render is what exposed defect 5.
+Rule 13a's extra conservatism about exclusions was not dropped; it already
+lives, in the same words, in the relevance prompt — which is now the only place
+a verdict is decided.
 
-### NOT VERIFIED - and why
+**F6 — `build_repo`'s own relevance pass is gone.** It re-judged reused
+documents against the PRE-narrative loss context, which the prefetch stage then
+re-judged again. Three judgements, one survivor. Now zero here.
 
-- **The real run.** Unchanged from the previous pass and still the
-  highest-value next action. Nothing here proves real extraction, real
-  multilingual OCR, real provider truncation or real recovery. The cost fixes
-  above change the BASELINE, so reset `POST /api/llm/stats/reset` and
-  `DELETE /api/llm/ledger/{sid}` before measuring.
-- **Browser automation is unavailable** on this machine (no playwright, no
-  selenium, no browser tool, the app was not running). The UI is asserted at
-  the contract level only.
-- The structured AI extraction call itself is still stubbed everywhere.
-- Reports ALREADY saved carry the partial Regarding override in their
-  `header_overrides`; an override is printed verbatim by design, so those
-  reports keep it until the surveyor reopens the header box. Fix 5 applies from
-  the next Report Builder load onward.
+**F7 — the cost report told a misleading story.** It printed total input as
+though none of it were cached, and added reasoning tokens to output — reasoning
+is a SUBSET of `output_tokens` (the provider reports it under
+`output_tokens_details`), so that billed hidden reasoning twice.
+`tools/llm_cost_report.py` now prints UNCACHED and CACHED apart, output with
+of-which-reasoning beside it, cache hit/miss, model, effort, operation, case and
+the reason (document + window) — with `--calls` per call — plus two cost
+columns: what the ledger charged, and the same tokens re-priced at today's
+configured rate for that model, so a routing change is visible. Re-pricing the
+existing 03887 ledger reproduces the router's own figures to the cent, which is
+the check that the formula is the provider's.
+
+### ALREADY CORRECT — verified, not changed
+
+- **Batching.** Relevance was never one call per item: `_REJUDGE_BATCH` is 120
+  and 127 rows cost 2 calls. Proven, not assumed (`test_cost_pass` H).
+- **Prefetch idempotency.** A second run over an unchanged loss context makes
+  ZERO further classify calls (`ps_ctx` comparison); a document with no policy
+  structure and a non-POLICY document cost nothing at all.
+- **Bounded recovery.** `_RECOVERY_MAX_DEPTH` / `_RECOVERY_MAX_CALLS` per
+  original window, one larger-budget retry only on a document's first window,
+  decomposition never re-running a sibling. Untouched.
+- **Prompt-prefix caching and the serial primes.** Untouched — and deliberately
+  not used as a substitute for removing a call.
+- **Extraction, policy structure and narrative tiers.** Still sol/medium. The
+  only tier that moved is grouped classification.
+
+### REMAINING RISK
+
+1. **Terra's verdict quality has not been compared with sol's.** This is the
+   one quality-bearing change. Fail-closed inclusion means a cautious terra
+   error withholds a provision into the candidate list rather than printing a
+   wrong one, and §5.7 keeps a monetary Sum Insured in an applicable section
+   regardless — but no real verdict from it has been seen.
+2. **One judgement means one point of failure.** If the classify stage fails
+   outright there is no longer an extraction-time verdict underneath it: every
+   provision section is EMPTY and every row is a candidate. That is the
+   documented fail-closed trade (§5.5) and the reconciliation panel says how
+   many rows were held back — but the surveyor has to act on it. Proven by
+   `test_cost_pass` K: with ZERO verdicts the Sum Insured table and its
+   hierarchy survive intact and every withheld provision is offered.
+3. **Ingestion's OCR-cleanup spend is now attributable but not reduced.**
+   `OCR_LLM_CLEAN_ENABLED=true` runs a per-page FAST-tier call on every
+   low-confidence page. How many pages that is on a real case is unknown.
+4. **Every gpt-5.6 rate is an ESTIMATE.** Token counts are the provider's; the
+   dollars beside them are this repo's arithmetic.
+
+### NOT VERIFIED
+
+- **The real run on 03887 / 03888.** Deliberately not performed. It is the only
+  thing that turns the projections below into measurements.
+- **The output-token saving from F5.** The counting-stub bench models input,
+  not the model's answer, so the deep-tier output that rule 13 used to produce
+  (a verdict plus up to 12 words for each of 371 rows, across 4 windows) cannot
+  be measured offline. On 03887 the extract stage emitted 25,778 output tokens
+  for $0.36 of its $0.55; how much of that was rule 13 is unknown until a real
+  run.
+- **The policy-structure stage's real cost.** It now has a name in the ledger
+  and has never been recorded. The bench says 4 calls, 233,732 prompt chars.
+- **Latency.** No wall-clock comparison is possible offline; the stub answers
+  instantly. The re-judge's 185 real seconds should fall with a 86% smaller
+  input on a faster tier, but that is a projection.
+
+### Measured, before vs after (counting-stub bench, real case 03887)
+
+Same documents, same OCR cache, same 60 field keys throughout.
+
+| | before C-pass | after part 1 | after part 2 |
+|---|---:|---:|---:|
+| calls | 24 | 24 | 24 |
+| billed chars (prefix cached after first use) | 1,128,308 | 989,418 | 977,678 |
+| ESTIMATED input tokens | 282,077 | 247,354 | 244,419 |
+| field keys | 60 | 60 | 60 (**byte-identical set**) |
+
+−13.4% billed input overall. The bench UNDERSTATES both parts: its stub returns
+no verdicts, so the relevance stage runs ONE batch instead of the three a real
+371-row structure produces, and it models no output at all.
+
+Arithmetic on the REAL 03887 ledger for the one stage whose input changed:
+159,526 input tokens (45,839 of them re-sent as a cached prefix twice) becomes
+~22,000 — what is left is exactly the prompt each batch always carried. The
+dollars that follow depend on an ESTIMATED rate, so both figures:
+
+- holding the sol rate: $0.317 → ~$0.17 on that stage
+- at the estimated terra rate now configured: → ~$0.03
+
+### Files and functions changed
+
+| File | What |
+|---|---|
+| `backend/llm/router.py` | three ESTIMATED `gpt-5.6-*` tier rates; NEW middle tier `_OA_MID_MODEL` / `_OA_MID_EFFORT` (`OPENAI_CLASSIFY_MODEL` / `_EFFORT`, defaulting to FAST) with its own dispatch branch; `get_case()` falls back to the single open case via `_open_cases`, kept by `case_scope.__enter__/__exit__` |
+| `backend/rag/doc_repo.py` | `_POLICY_STRUCTURE_QUESTION`: rules 13 / 13a / 13b replaced by an explicit "NO RELEVANCE JUDGEMENT HERE"; `extract_policy_structure` no longer appends `loss_context`; the two window blurbs no longer point at rule 13; `"ps_ctx": ""` on a freshly extracted policy; `build_repo`'s own relevance pass removed with its dead `ctx_hash`; `rejudge_policy_relevance` sends `cache_context=""`, `task="classify"`, budget `1200 + 24*len(batch)`; `_REJUDGE_PROMPT` asks for a reason only where one is read; `_rejudge_rows_block` sends label/list/section/kind/limit and deliberately NOT the amount; `extract_policy_structure_all` re-enters `case_scope` as `policy_structure` on both paths |
+| `backend/rag/report_prefetch.py` | the relevance stage moved OUT of the narrative try, into `if _use_repo and repo:`, inside `case_scope(session_id, "rejudge")` |
+| `backend/rag/ingestion.py` | `ingest_files` is a `case_scope(session_id, "ingest")` wrapper over `_ingest_files_inner` |
+| `.env` | `OPENAI_CLASSIFY_MODEL=gpt-5.6-terra`, `OPENAI_CLASSIFY_EFFORT=low` |
+| `tools/llm_cost_report.py` | NEW — per-stage and per-call report from the real ledger; uncached/cached split, reasoning as a subset, ledger cost vs re-priced cost, reason per row |
+| `tools/test_cost_pass.py` | NEW — the C-pass suite, 74 checks |
+| `tools/test_plan_guards.py`, `tools/test_quality_gate.py`, `tools/test_report_spec.py` | five guards UPDATED to the new contract, none loosened: V-7 inspects `_ingest_files_inner`; the re-judge budget guard is behavioural (it must grow with the batch and keep per-row headroom) instead of a literal formula; the conservative-exclusion guard now reads the relevance prompt, which is where the judging moved; the three "the selection call is given the loss brief / judges semantically / copies no figures" guards now assert the same requirements against the relevance stage, plus that the extraction pass is given NO brief |
+
+### Verified offline
+
+`compileall backend frontend tools` exit 0. Suites, all 0 failed: plan guards
+(all pass) · report spec 131 (1 pre-existing failure, below) · report text 123 ·
+canonical e2e 269 · reuse 19 · content 61 + 132 · builder rows 77 · builder
+selection 118 · final validation 88 · claim/business 47 · field matrix 980 ·
+document agnostic 360 · XLSX 195 · frontend render 10 · frontend chat index 29 ·
+efficiency 49 · optimization 27 · integrity gate 36 · quality gate 142 · policy
+report data 83 · chat query 64 · chat regression 105 · **cost pass 74**. The
+qdrant-touching suites must still be run SEQUENTIALLY.
+
+`test_report_spec.py` keeps ONE failure that predates this work: *"an ILA is
+held to its page target by content, not by typography"*. An uncommitted
+working-tree edit set `REPORT_FONT_PT = 10` and `REPORT_LINE_SPACING = 1.25` in
+`backend/api/report.py`, against §6.6 (11 pt / 1.5). Either the constants or the
+guard is wrong; nobody in this pass touched them.
 
 ### Open work
 
-Ranked. Nothing below is a correctness defect.
+1. The real run, then `tools/llm_cost_report.py <CASE> --calls` and
+   `tools/rebuild_case.py --verify`. Compare terra's verdicts against the
+   sol-era ones stored in `storage/doc_repo/`.
+2. Measure the policy-structure stage now that it is attributable, and decide
+   whether its window count can be reduced without losing schedule rows.
+3. Decide whether OCR cleanup belongs on the cheapest tier, once a real run
+   says how many pages trigger it.
+4. `ps_skipped` and `POLICY_ITEMS_CAPPED` are recorded but not displayed beside
+   `POLICY_ITEMS_NOT_RELEVANT` in the reconciliation panel.
+5. Carried over: `storage/generated_reports/` and `storage/report_count/` grow
+   without bound; the proven-dead modules (`pretrain_intelligence.py`,
+   `insurer_overrides.py`, the nested `_build_doc_repo_from_pages`, the NYAAI
+   path, `clause_catalogue.json.bak`); `_smart_excess_selection`'s docstring;
+   three session-id sanitizers; `DELETE /api/workspace/{sid}` does not clear
+   `chat.db:field_memory`; CORS `allow_origins=["*"]` with no auth — **do not
+   expose the API beyond localhost as it stands**; `_external_knowledge` sends
+   the raw question to DuckDuckGo (`CHAT_EXTERNAL_LOOKUP=false` disables it);
+   `_normalize_lengths_to_km` rewrites "5970 metres" as "5.97 km" against the
+   verbatim rule; `clause_catalogue.json` holds 103 of ~352 clauses; ~2,000
+   lines of JIR/survey/loss regex; the two rotted legacy drivers.
 
-1. **The real run.**
-2. `/api/case/lookup` still fetches the whole directory when the TTL expires;
-   a server-side search endpoint would beat a cached full list.
-3. `_generate_report_impl` writes a new timestamped snapshot JSON on every call,
-   including separately from `/report/pdf` and `/report/docx`.
-   `storage/generated_reports/` grows without bound and nothing prunes it. The
-   same is true of `storage/report_count/<sid>/extract_NNN_*.txt`.
-4. **Proven dead:** `backend/rag/pretrain_intelligence.py` (740 lines, zero
-   importers) and `backend/rag/insurer_overrides.py` + `.json` (zero importers).
-   The NYAAI path in `ingestion.py` is unreachable behind `USE_NYAAI=false` and
-   its "decline" branch contains a `while True:` poll with no timeout.
-   `backend/data/clause_catalogue.json.bak` is a backup in source control.
-   Nothing was deleted in this pass.
-5. Three different session-id sanitizers exist: `ingestion.sanitize_id`,
-   `field_cache._safe_ref` and `photos._session_dir`. They map the same case ref
-   to three different directory names. Not currently a leak (each store is
-   internally consistent), but two distinct refs can collide in the photos one.
-6. `DELETE /api/workspace/{sid}` does not clear `chat.db:field_memory`,
-   although section 5.2 lists it as one of the six layers. Field memory is
-   allowlisted to company-stable facts, so this may be intended — decide, then
-   make the code and the doc agree. It also leaves `storage/ocr_cache` (keyed by
-   content, so harmless) and the case's llm ledger.
-7. CORS is `allow_origins=["*"]` with `allow_credentials=True` (a combination
-   browsers reject) and there is NO authentication on any route: the API must
-   not be exposed beyond localhost as it stands. Deliberately NOT changed here —
-   tightening it without knowing the deployment would break the frontend.
-8. `_external_knowledge` sends the surveyor's raw question to DuckDuckGo. The
-   case documents and the session id are not sent, but a question can contain
-   case specifics. `CHAT_EXTERNAL_LOOKUP=false` disables it.
-9. `repo_fill._normalize_lengths_to_km` rewrites "5970 metres" as "5.97 km",
-   which contradicts the extraction rule that says the figure stays verbatim.
-   It is deliberate and mirrored in report_prefetch — decide which rule wins,
-   then make the two agree.
-10. `_has_survey_document` and `_get_survey_pages` each re-read and re-parse the
-    whole OCR cache from disk, twice per prefetch, duplicating what
-    `_PAGES_MEMO` already holds.
-11. Local-mode Qdrant remains single-process: run the qdrant-touching suites
-    SEQUENTIALLY. The destructive consequence of ignoring that is gone; the
-    constraint is not.
-12. Still open from earlier passes: `field_cache.COMMON_FIELDS` legacy aliases
-    nothing writes; `_get_or_build_index` and `VectorIndexRetriever` are
-    local-mode only; `clause_catalogue.json` holds 103 of ~352 clauses;
-    JIR / survey / loss extraction is still ~2,000 lines of regex;
-    `_batch_extract_llm`'s per-field fan-out; FSR Description vs Specification;
-    `utils/chat_actions` uses `st.components.v1.html`; the two rotted legacy
-    drivers (`test_affected_items_delete.py`, `test_si_workflow_end_to_end.py`).
+### Earlier in the same session
+
+**P-pass** (report-facing policy data): the selection pipeline in one place
+(`repo_fill._apply_policy_structure`) — full extraction, dedupe within a list,
+claim-aware section gating, fail-closed item relevance, materiality ranking,
+the `POLICY_REPORT_ITEM_CAP` ceiling; a valid applicable Sum Insured preserved
+on TYPE and SECTION rather than on a per-row verdict; the SI table typed;
+the `_policy_lists_extracted` marker cleared BEFORE the rebuild; three regexes
+carrying a literal backspace where a word boundary was meant.
+**Q-pass**: fail-closed automatic inclusion on every provision list, the ONE
+ILA occurrence asset, the affected-item name, `pick_loss_item_list`,
+`derived_version.DERIVED_VERSION` + `tools/rebuild_case.py`. **Bump
+`DERIVED_VERSION` whenever a change alters WHAT a derived field contains.**
+**G-pass**: the schedule gate could leave a case with no policy structure; two
+lock races. **O-pass**: 26 → 23 calls, 722,754 → 555,267 billed chars, identical
+field key sets. **E-pass**: 18 correctness fixes. **One accidental provider
+spend, $0.0785**, during the O-pass — which is why any suite that touches the
+pipeline poisons the provider entry points AND the socket layer at import.

@@ -198,10 +198,17 @@ def si_empty_state(ctx) -> None:
 
 # ── Sum Insured summary ─────────────────────────────────────────────────────
 def _printed(rows: list) -> list:
+    # The SAME rule the renderers apply (report._si_keep_relevant): an
+    # explicit true verdict, a row the surveyor selected, a heading, or a
+    # legacy row from before the relevance pass existed (no key at all).
+    # Counting a null verdict as printed made the Builder's summary
+    # disagree with the PDF it describes.
     return [r for r in rows
             if r.get("selected")
             or str(r.get("value_kind", "")) == "section"
-            or r.get("applies_to_loss") in (None, True, "true", "True")]
+            or "applies_to_loss" not in r
+            or str(r.get("applies_to_loss")).strip().lower()
+            in ("true", "yes", "1")]
 
 
 def si_summary() -> None:

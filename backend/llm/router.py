@@ -3,8 +3,9 @@
 #              LLM_MODE=local  → Ollama (original, unchanged)
 #
 # Cloud task routing (CLOUD_LLM_PROVIDER=openai, the default):
-#   task="chunk" / "fast" / "classify" → OPENAI_FAST_MODEL (gpt-5.4-mini)
-#   task="deep"  / "summary"           → OPENAI_DEEP_MODEL (gpt-5.5)
+#   task="chunk" / "fast"   → OPENAI_FAST_MODEL   (cheapest tier)
+#   task="classify"         → OPENAI_CLASSIFY_MODEL (defaults to the FAST tier)
+#   task="deep" / "summary" → OPENAI_DEEP_MODEL    (reasoning tier)
 # CLOUD_LLM_PROVIDER=anthropic keeps the old Claude Haiku/Sonnet routing.
 from __future__ import annotations
 import asyncio, json, logging, os, re, threading, time
@@ -40,8 +41,14 @@ _PRICING = {
     "gpt-5": (1.25, 10.0), "gpt-5.4": (1.25, 10.0),
     "gpt-5.5": (1.75, 14.0),
     # gpt-5.6 tiers (sol / terra / luna) — list price not published to the
-    # models endpoint; ESTIMATED at the 5.5 rate for the budget counter.
+    # models endpoint. ESTIMATED, and the three tiers are priced APART: with
+    # one shared rate a routing change from sol to terra showed a $0.00 saving
+    # in the ledger, which is how a cheap-tier move becomes unmeasurable.
+    # Override any of them from .env, e.g. OPENAI_PRICE_GPT_5--6_TERRA=0.25/2.
     "gpt-5.6": (1.75, 14.0),
+    "gpt-5.6-sol": (1.75, 14.0),
+    "gpt-5.6-terra": (0.25, 2.0),
+    "gpt-5.6-luna": (0.05, 0.40),
     # Embeddings (text-embedding-3-*): input-only, no output tokens.
     "text-embedding-3-large": (0.13, 0.0),
     "text-embedding-3-small": (0.02, 0.0),
@@ -340,8 +347,25 @@ def set_case(case_id: str = "", op: str = "") -> None:
         _call_state.op = str(op)
 
 
+# Which cases have an open case_scope anywhere in the process. A worker thread
+# spawned inside a scope starts with an EMPTY thread-local, so every call it
+# made was dropped from the ledger: on a real case the four policy-structure
+# window calls (and every OCR-cleanup call) were invisible, and the per-case
+# cost the product reported was roughly half of what was actually spent. The
+# fallback is used ONLY when exactly one case is open, so two cases running at
+# once still cannot be attributed to each other.
+_open_cases: dict = {}
+_open_lock = threading.Lock()
+
+
 def get_case() -> str:
-    return str(getattr(_call_state, "case_id", "") or "")
+    own = str(getattr(_call_state, "case_id", "") or "")
+    if own:
+        return own
+    with _open_lock:
+        if len(_open_cases) == 1:
+            return next(iter(_open_cases))
+    return ""
 
 
 class case_scope:
@@ -357,10 +381,20 @@ class case_scope:
                       getattr(_call_state, "detail", {}))
         _call_state.case_id, _call_state.op = self.case_id, self.op
         _call_state.detail = dict(self.detail)
+        if self.case_id:
+            with _open_lock:
+                _open_cases[self.case_id] = _open_cases.get(self.case_id, 0) + 1
         return self
 
     def __exit__(self, *exc):
         (_call_state.case_id, _call_state.op, _call_state.detail) = self._prev
+        if self.case_id:
+            with _open_lock:
+                n = _open_cases.get(self.case_id, 0) - 1
+                if n > 0:
+                    _open_cases[self.case_id] = n
+                else:
+                    _open_cases.pop(self.case_id, None)
         return False
 
 
@@ -484,6 +518,14 @@ _OA_DEEP_MODEL = os.getenv("OPENAI_DEEP_MODEL", "gpt-5.5")
 # OCR cleanup are mechanical (speed matters), narrative writing is not.
 _OA_FAST_EFFORT = os.getenv("OPENAI_FAST_EFFORT", "low").strip().lower()
 _OA_DEEP_EFFORT = os.getenv("OPENAI_DEEP_EFFORT", "medium").strip().lower()
+# MIDDLE tier. "classify" used to share the FAST model, which left exactly two
+# tiers for three kinds of work: per-page OCR cleanup (cheapest tier is right),
+# grouped policy relevance (needs reasoning, but nothing like extraction), and
+# extraction/narrative (deep). Defaults to the FAST tier, so an .env that does
+# not set it behaves exactly as before.
+_OA_MID_MODEL = os.getenv("OPENAI_CLASSIFY_MODEL", "").strip() or _OA_FAST_MODEL
+_OA_MID_EFFORT = (os.getenv("OPENAI_CLASSIFY_EFFORT", "").strip().lower()
+                  or _OA_FAST_EFFORT)
 _OA_RETRIES     = int(os.getenv("OPENAI_MAX_RETRIES", "3"))
 
 # Completion-budget headroom for hidden reasoning tokens, per effort tier.
@@ -662,8 +704,12 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
     a doubled budget if the answer got truncated before any text came out.
     """
     import httpx
-    model  = _OA_FAST_MODEL if task in ("chunk", "fast", "classify") else _OA_DEEP_MODEL
-    effort = _OA_FAST_EFFORT if task in ("chunk", "fast", "classify") else _OA_DEEP_EFFORT
+    if task == "classify":
+        model, effort = _OA_MID_MODEL, _OA_MID_EFFORT
+    elif task in ("chunk", "fast"):
+        model, effort = _OA_FAST_MODEL, _OA_FAST_EFFORT
+    else:
+        model, effort = _OA_DEEP_MODEL, _OA_DEEP_EFFORT
     t0 = time.time()
 
     _set_truncated(False)

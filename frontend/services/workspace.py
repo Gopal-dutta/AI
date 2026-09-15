@@ -11,6 +11,8 @@ import time
 import requests
 import streamlit as st
 
+from urllib.parse import quote
+
 from services.api import (API, api_get, api_post, api_delete, last_activity,
                           invalidate_workspaces)
 
@@ -270,8 +272,20 @@ def photo_url(photo: dict) -> str:
 
 
 # ── Report prefetch / jobs ──────────────────────────────────────────────────
-def get_prefetch() -> dict:
-    pf = api_get(f"/report/prefetch/{sid()}")
+def get_prefetch(rtype: str = "", sub: str = "Solar",
+                 dept: str = "Engineering") -> dict:
+    """The case's report data. A READ — it never starts a billed extraction.
+
+    `rtype` names the report type being built, so the backend can hand back
+    the occurrence family that belongs to it (ILA: "Occurrence of Loss &
+    Observation"; FSR: the four sections). Without it the Builder showed an
+    empty occurrence box while the generated PDF carried bullets.
+    """
+    q = ""
+    if rtype:
+        q = (f"?report_type={quote(rtype)}&sub_type={quote(sub)}"
+             f"&department={quote(dept)}")
+    pf = api_get(f"/report/prefetch/{sid()}{q}", timeout=120)
     return pf.get("prefetch", {}) if isinstance(pf, dict) else {}
 
 

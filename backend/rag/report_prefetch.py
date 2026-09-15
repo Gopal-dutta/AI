@@ -19,6 +19,10 @@ from backend.rag.report_text import canonical_report_text, fmt_money
 
 # One in-flight precompute per session (see precompute_report_assets).
 _PREFETCH_LOCKS: Dict[str, threading.Lock] = {}
+# Guards the lock TABLE (not the work): sweeping an entry while another
+# thread is between its own setdefault and acquire would hand the two
+# threads two different locks for the same case.
+_LOCK_REGISTRY = threading.Lock()
 
 log = logging.getLogger(__name__)
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -3181,7 +3185,13 @@ def _ai_policy_excess(fields: Dict[str, Any], all_pages) -> None:
             if chosen:
                 policy_pages_text_exc = "\n\n".join(c[3] for c in chosen)
             else:
-                policy_pages_text_exc = full_text  # last-resort fallback
+                # Last-resort fallback: every page. `full_text` was a local of
+                # _post_process_fields and did not come with this block when it
+                # moved here, so reaching this branch raised NameError, the
+                # outer except swallowed it, and the WHOLE policy-excess
+                # extraction was silently skipped for any case where no
+                # document passed the policy filter.
+                policy_pages_text_exc = "\n".join(t for _, _, t in all_pages)
 
             if policy_pages_text_exc and len(policy_pages_text_exc) > 100:
                 _exc_prompt_tpl = """Extract ONLY the actual excess/deductible/franchise/waiting-period clauses from this policy.
@@ -4005,6 +4015,35 @@ def _flatten_markup(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", t)
 
 
+def _doc_pages(session_id: str, selected_docs=None
+               ) -> Dict[str, List[Tuple[str, int, str]]]:
+    """{filename: [(fn, page, text), ...]} for this case, in page order.
+
+    Built on `_get_all_pages`, which is memoised on the FILES (size + mtime),
+    so this is a dictionary build over text the run already holds — not a
+    second pass over the OCR cache. It also covers every allowed file type,
+    where the readers that used to glob "*.pdf" could not see a JIR that was
+    uploaded as an image, a DOCX or a spreadsheet.
+    """
+    out: Dict[str, List[Tuple[str, int, str]]] = {}
+    try:
+        for fn, pn, tx in _get_all_pages(session_id, selected_docs) or []:
+            if tx and tx.strip():
+                out.setdefault(fn, []).append((fn, pn, tx))
+    except Exception as e:
+        log.debug("document pages unavailable: %s", e)
+        return {}
+    for fn in out:
+        out[fn].sort(key=lambda p: p[1])
+    return out
+
+
+def _doc_texts(session_id: str, selected_docs=None) -> Dict[str, str]:
+    """{filename: whole document text}. Same source as `_doc_pages`."""
+    return {fn: " ".join(t for _, _, t in fp)
+            for fn, fp in _doc_pages(session_id, selected_docs).items()}
+
+
 def _has_survey_document(session_id: str, selected_docs=None) -> bool:
     """
     Return True if a JIR (Joint Inspection Report) or MOM (Minutes of Meeting)
@@ -4012,31 +4051,25 @@ def _has_survey_document(session_id: str, selected_docs=None) -> bool:
     - Filename keywords: jir, joint, inspection, mom, minutes, meeting, survey
     - OCR content: Joint Inspection Report / Minutes of Meeting / Date of Survey patterns
     """
-    import glob as _g
-    from backend.rag.ingestion import session_upload_dir
-    session_dir = session_upload_dir(session_id)
-    if not os.path.isdir(session_dir):
+    # Text comes from _get_all_pages, which is memoised on the files themselves
+    # and covers EVERY allowed file type. This used to glob "*.pdf" and re-read
+    # and re-JSON-parse the whole OCR cache for every document - twice per
+    # prefetch, for text the run already held - and a JIR uploaded as a JPG,
+    # DOCX or XLSX was invisible to it, so the survey particulars it supports
+    # were cleared as "no survey document".
+    _docs = _doc_texts(session_id, selected_docs)
+    if not _docs:
         return False
-    sel = {os.path.basename(d).strip().lower() for d in (selected_docs or [])}
     # Keywords that identify JIR or MOM documents in filename
     survey_kws = {"jir", "joint", "inspection", "mom", "minutes", "meeting",
                   "survey_report", "joint_inspection", "joint-inspection"}
-    for f in _g.glob(os.path.join(session_dir, "*.pdf")):
-        fn = os.path.basename(f).lower()
-        if sel and fn not in sel:
-            continue
-        if any(kw in fn for kw in survey_kws):
+    for fn in _docs:
+        if any(kw in fn.lower() for kw in survey_kws):
             return True
-    # Also scan OCR cache content for survey document markers
+    # Also scan the document content for survey document markers
     try:
-        from backend.ocr.engine import _load_cache
-        for f in _g.glob(os.path.join(session_dir, "*.pdf")):
-            fn = os.path.basename(f).lower()
-            if sel and fn not in sel:
-                continue
-            cache = _load_cache(f) or {}
-            pages_text = _flatten_markup(
-                " ".join(p.get("text", "") for p in cache.get("pages", [])))
+        for fn, _raw_text in _docs.items():
+            pages_text = _flatten_markup(_raw_text)
             jir_score = 0
             if re.search(r"(?:date\s*of\s*survey|survey\s*date)\s*[:\-]?\s*\d", pages_text, re.I): jir_score += 2
             if re.search(r"(?:held\s*in\s*presence|place\s*held\s*at)\s*[:\-]", pages_text, re.I): jir_score += 2
@@ -4066,23 +4099,18 @@ def _get_survey_pages(session_id: str, selected_docs=None) -> list:
     observations, cause of loss) from the correct document.
     Returns list of (filename, page_no, text) tuples.
     """
-    import glob as _g
-    from backend.rag.ingestion import session_upload_dir
-    session_dir = session_upload_dir(session_id)
-    if not os.path.isdir(session_dir):
+    # Same source as _has_survey_document: the memoised, all-file-type page set
+    # the run already loaded, instead of a second glob + OCR-cache re-parse.
+    _by_file = _doc_pages(session_id, selected_docs)
+    if not _by_file:
         return []
-    sel = {os.path.basename(d).strip().lower() for d in (selected_docs or [])}
     survey_kws = {"jir", "joint", "inspection", "mom", "minutes", "meeting"}
     pages = []
     try:
-        from backend.ocr.engine import _load_cache
-        for f in _g.glob(os.path.join(session_dir, "*.pdf")):
-            fn = os.path.basename(f).lower()
-            if sel and fn not in sel:
-                continue
+        for _fname, _fpages in _by_file.items():
+            fn = _fname.lower()
             is_survey_doc = any(kw in fn for kw in survey_kws)
-            cache = _load_cache(f) or {}
-            all_text = " ".join(p.get("text","") for p in cache.get("pages",[]))
+            all_text = " ".join(t for _, _, t in _fpages)
             if not is_survey_doc:
                 jir_score = 0
                 if re.search(r"(?:date\s*of\s*survey|survey\s*date)\s*[:\-]?\s*\d", all_text, re.I): jir_score += 2
@@ -4106,10 +4134,9 @@ def _get_survey_pages(session_id: str, selected_docs=None) -> list:
                 if jir_score >= 2:  # Lowered from 3 to 2 for better document detection
                     is_survey_doc = True
             if is_survey_doc:
-                for pg in cache.get("pages", []):
-                    t = pg.get("text","").strip()
-                    if t:
-                        pages.append((os.path.basename(f), pg.get("page",1), t))
+                for _f, _pn, _t in _fpages:
+                    if _t and _t.strip():
+                        pages.append((_f, _pn, _t.strip()))
     except Exception:
         pass
     return pages
@@ -4519,8 +4546,27 @@ def precompute_report_assets(
     # re-posts refresh on every Streamlit rerun while the status is not ready —
     # so without this guard a poll loop starts a second, third, fourth full
     # generation of the SAME case concurrently. Each one bills separately.
-    _lock = _PREFETCH_LOCKS.setdefault(session_id, threading.Lock())
-    if not _lock.acquire(blocking=False):
+    # One lock per case, kept only while cases are actively worked. A long-lived
+    # server that serves thousands of cases must not accumulate one lock and one
+    # coverage-note list per case for ever; an idle case's lock is never held,
+    # so dropping it is safe and it is recreated on the next run.
+    #
+    # The sweep, the lookup and the try-acquire happen together under
+    # _LOCK_REGISTRY. Sweeping outside it is a race that defeats the very guard
+    # this block is: between another thread's setdefault and its acquire, its
+    # (not yet held) lock could be swept away, the next caller would create a
+    # SECOND lock for the same case, and two full prefetches of one case would
+    # run - and bill - concurrently.
+    with _LOCK_REGISTRY:
+        if len(_PREFETCH_LOCKS) > 64:
+            for _k, _l in list(_PREFETCH_LOCKS.items()):
+                if _k != session_id and _l.acquire(blocking=False):
+                    _l.release()
+                    _PREFETCH_LOCKS.pop(_k, None)
+                    _COVERAGE_NOTES.pop(_k, None)
+        _lock = _PREFETCH_LOCKS.setdefault(session_id, threading.Lock())
+        _got = _lock.acquire(blocking=False)
+    if not _got:
         log.info("prefetch already running for %s — reusing the in-flight run", session_id)
         return pipeline.get_report_prefetch() or {"status": "running"}
     try:
@@ -4562,9 +4608,11 @@ def _precompute_report_assets(
     try:
         all_pages = _get_all_pages(session_id, selected_docs)
         log.info("⏱ [%.1fs] pages loaded: %d", time.time()-start, len(all_pages))
-        if sub_type in ("auto","Solar") and all_pages:
-            detected = detect_sub_type(" ".join(t for _,_,t in all_pages[:5]))
-            if sub_type == "auto": sub_type = detected
+        # Only "auto" asks to be detected. It used to run for "Solar" too and
+        # throw the answer away — the sub_type the user chose is the one that
+        # is used, so detecting it again decided nothing.
+        if sub_type == "auto" and all_pages:
+            sub_type = detect_sub_type(" ".join(t for _,_,t in all_pages[:5]))
         schema = get_schema(department, report_type, sub_type)
 
         fields: Dict[str,str] = {}
@@ -4891,11 +4939,9 @@ def _precompute_report_assets(
                 from backend.rag.repo_narrative import generate_narrative
 
                 t_repo = time.time()
-                # Step 13: hand the policy-structure pass the case as this
-                # pipeline already understands it (API fields, exact fields and
-                # any cached narrative), so `applies_to_loss` is judged against
-                # ONE shared reading of the loss instead of the model
-                # re-interpreting the raw documents per report type.
+                # `loss_context` is carried for the callers that still read
+                # it; the policy-structure pass no longer judges relevance, so
+                # it is not an input to any extraction prompt.
                 repo = build_repo(all_pages, router, session_id=session_id,
                                   persist=True,
                                   loss_context=build_loss_context(fields))
@@ -4929,6 +4975,7 @@ def _precompute_report_assets(
                     obs["paragraphs"] = [v for v in _d.values() if v]
                 log.info("⏱ [%.1fs] repo narrative done", time.time()-start)
                 _repo_narr_ok = True
+
             except Exception as e:
                 # Only the stage that actually failed is recovered. `_repo_ok`
                 # is already True if the exact fields were extracted, so a
@@ -4937,6 +4984,46 @@ def _precompute_report_assets(
                 log.warning("Repo pipeline stage failed (%s) — fields_ok=%s, "
                             "narrative_ok=%s; recovering only what failed",
                             e, _repo_ok, _repo_narr_ok)
+
+        # It runs OUTSIDE the try above on purpose. It used to sit at the end
+        # of the narrative block, so a narrative failure skipped it silently —
+        # survivable only while the deep extraction pass had already written a
+        # verdict on every row. It no longer does (there is ONE judgement, not
+        # two), so a case that never reaches this stage has no verdicts at all
+        # and fail-closed inclusion empties every provision section.
+        if _use_repo and repo:
+            # ── POLICY RELEVANCE — THE ONE AUTHORITATIVE STAGE ──────────────
+            # The policy structure is extracted without any verdict at all
+            # (doc_repo rule 13). This is where, and the only place where, a
+            # row is decided against THIS claim — now that the loss, the
+            # cause, the affected property and the survey findings are known.
+            # A flag-only classify call per policy document, never a
+            # re-extraction, and skipped for a document already judged against
+            # this same loss context (doc_repo compares the stored hash).
+            try:
+                from backend.rag.doc_repo import (refresh_policy_relevance,
+                                                  build_loss_context)
+                from backend.rag.repo_fill import _apply_policy_structure
+                from backend.llm.router import case_scope as _rj_scope
+                _lc2 = build_loss_context(fields)
+                # Its own ledger operation: this stage used to be billed under
+                # "prefetch" beside unrelated work, which is how a pass that
+                # costs whole dollars stayed invisible.
+                with _rj_scope(session_id, "rejudge"):
+                    _rj_changed = bool(_lc2 and refresh_policy_relevance(
+                        repo, _lc2, router, session_id=session_id))
+                if _rj_changed:
+                    # The marker says which lists the STRUCTURED pass
+                    # produced. It is cleared BEFORE the rebuild, never after:
+                    # popping the freshly written value let the legacy regex
+                    # fallback further down re-fill a list the relevance pass
+                    # had deliberately emptied.
+                    fields.pop("_policy_lists_extracted", None)
+                    _apply_policy_structure(repo, fields, prov)
+                    log.info("⏱ [%.1fs] policy relevance judged",
+                             time.time()-start)
+            except Exception as _e:
+                log.warning("policy relevance stage skipped: %s", _e)
 
         def _run_llm(do_fields: bool = True, do_obs: bool = True):
             nonlocal llm_fields, obs
@@ -5240,7 +5327,7 @@ def _precompute_report_assets(
                 # value can never be quoted as the amount claimed.
                 _m_amt = re.search(
                     r"(?:MD[\s\-–]*)?(?:INR\.?|Rs\.?|₹)?\s*"
-                    r"(\d[\d,]{2,}(?:\.\d+)?|\d+(?:\.\d+)?(?=\s*(?:Lakhs?|Lacs?|Crore|Cr\.?)))"
+                    r"(\d[\d,]{2,}(?:\.\d+)?|\d+(?:\.\d+)?(?=\s*(?:Lakhs?|Lacs?|Crore|Cr\.?)\b))"
                     r"\s*(Lakhs?|Lacs?|Crore|Cr\.?)?", md_loss_raw, re.I)
                 if _m_amt:
                     num = _m_amt.group(1).strip()
@@ -5280,14 +5367,24 @@ def _precompute_report_assets(
                     "Insured's final claim bill along with supporting records are yet to be submitted."
                 )
 
-        # ── CONSOLIDATED RICH-CONTENT GENERATION (1 AI call for 6 fields) ──
-        # Generates: preamble, _regarding_line, about_the_insured, nature_extent_of_damage,
-        #            affected_item_name, item_description, observation_and_findings (if empty)
-        # Plus polishes cause_of_loss if it's just a stub.
-        # Single Sonnet call replacing 6+ separate ones — faster, cheaper, more coherent.
+        # ── CONSOLIDATED RICH-CONTENT FALLBACK (one call for what is missing) ──
+        # Fills, ONLY when the repo narrative did not: preamble, about_the_insured,
+        # nature_extent_of_damage, affected_item_name, item_description,
+        # observation_and_findings; and polishes cause_of_loss if it is a stub.
+        # With the repo pipeline healthy there is nothing left to ask and no call
+        # is made at all. Regarding is NOT in this list: it is composed
+        # deterministically at render time (api/report._compose_regarding_v2).
 
         _needs_preamble = _is_blankish(fields.get("preamble"))
-        _needs_regarding = _is_blankish(fields.get("_regarding_line"))
+        # `_regarding_line` is NOT requested any more, and nothing reads it.
+        # The Regarding block is composed deterministically from the extracted
+        # fields by api/report._compose_regarding_v2 — both renderers call it,
+        # and the Report Builder is seeded from the same composer's output
+        # (`_regarding_full`). Asking the model for a lead sentence nobody
+        # prints cost ONE deep call on every prefetch, for a field whose only
+        # remaining role was to be overwritten. The other units below are real
+        # fallbacks: they fire only when the repo narrative did not fill them.
+        _needs_regarding = False
         _needs_about = _is_blankish(fields.get("about_the_insured"))
         _needs_ned = _is_blankish(fields.get("nature_extent_of_damage"))
         _aff_name = fields.get("affected_item_name", "")
@@ -5505,11 +5602,6 @@ JSON:"""
 
                     # Apply each generated field — apology filter applied later in post-processing
                     if isinstance(parsed, dict):
-                        if _needs_regarding and parsed.get("regarding"):
-                            val = _strip_md(str(parsed["regarding"])).strip()
-                            if val and len(val) > 30 and "apologize" not in val.lower():
-                                fields["_regarding_line"] = val
-
                         if _needs_preamble and parsed.get("preamble"):
                             val = _strip_md(str(parsed["preamble"])).strip()
                             if val and len(val) > 80 and "apologize" not in val.lower():
@@ -5975,7 +6067,16 @@ JSON:"""
                     ("policy_exclusions",  _extract_exclusions),
                     ("policy_addon_covers", _extract_covers),
                 ]
+                # A list the STRUCTURED pass extracted is governed by the
+                # relevance verdicts, and a list those verdicts emptied is a
+                # decision, not a hole. Re-running the legacy regex over the
+                # raw policy text there would put the whole unjudged inventory
+                # back into the report — the exact fail-open this pass closed.
+                _structured = set(str(fields.get("_policy_lists_extracted")
+                                      or "").split(","))
                 for fkey, fn in _addon_map:
+                    if fkey in _structured:
+                        continue
                     _cur = str(fields.get(fkey) or "").strip()
                     # "As per Policy" is repo_fill's placeholder for "the AI
                     # found no list". Treat it as blank here so the regex
@@ -6140,6 +6241,14 @@ JSON:"""
         for k in list(fields.keys()):
             if k in _AMOUNT_KEYS and fields[k]: fields[k]=_fmt_inr(fields[k])
             elif k in _NAME_KEYS and fields[k]: fields[k]=_fmt_name(fields[k])
+
+        # Section 8: this field set is DERIVED data — stamp the algorithm that
+        # produced it, so a later code change cannot keep serving it.
+        try:
+            from backend.rag.derived_version import stamp as _dv_stamp
+            _dv_stamp(fields)
+        except Exception as _e:
+            log.debug("derived-version stamp skipped: %s", _e)
 
         payload = {
             "status":"ready","updated_at":datetime.utcnow().isoformat(),

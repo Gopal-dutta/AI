@@ -59,6 +59,7 @@ _OVDB._DB_PATH = os.path.join(_TMP, "overrides.db")    # never the real chat.db
 
 import backend.api.report as R                         # noqa: E402
 from backend.rag.ingestion import IngestionPipeline    # noqa: E402
+from backend.rag import derived_version as _DV       # noqa: E402
 
 R.REPORTS_DIR = os.environ["REPORTS_DIR"] if hasattr(R, "REPORTS_DIR") else None
 
@@ -138,6 +139,9 @@ def seed_case(sid: str, fields: dict | None = None) -> None:
     """Write a synthetic prefetch for one case. No AI, no network."""
     f = dict(BASE_FIELDS)
     f.update(fields or {})
+    # DERIVED data carries the stamp of the algorithm that produced it, or the
+    # prefetch reader drops it as stale (backend/rag/derived_version.py).
+    _DV.stamp(f)
     IngestionPipeline(sid).set_report_prefetch({
         "status": "ready", "fields": f,
         "field_provenance": {k: {"source": "repo:test"} for k in f},

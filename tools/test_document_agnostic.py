@@ -100,27 +100,39 @@ DOC_FACTS = {
                 {"sl_no": "2", "insurer": "Zqx Second Assurance Limited",
                  "share": "20%", "role": "follower"},
             ],
+            # Automatic inclusion fails closed on every list, so a policy row
+            # only reaches the report when the relevance pass tied it to this
+            # loss. A fixture row with no verdict is the "held back" case and
+            # is asserted separately below.
             "excess": [{"claim_type": "Policy Excess",
-                        "text": "Excess of Rs 10000 for each and every claim"}],
+                        "text": "Excess of Rs 10000 for each and every claim",
+                        "applies_to_loss": True}],
             "clauses": [{"name": "Agreed Bank Clause", "code": "IC-101",
-                         "limit": ""},
+                         "limit": "", "applies_to_loss": True},
                         {"name": "Designation Of Property Clause", "code": "",
-                         "limit": ""}],
+                         "limit": "", "applies_to_loss": True}],
             "warranties": [{"name": "Zqxwarranty on electrical wiring upkeep",
-                            "code": "", "limit": ""}],
+                            "code": "", "limit": "", "applies_to_loss": True}],
             "conditions": [{"name": "Zqxcondition on stock records upkeep",
-                            "code": "", "limit": ""}],
+                            "code": "", "limit": "", "applies_to_loss": True}],
+            # An exclusion the relevance pass tied to THIS loss prints; one it
+            # never judged does not (repo_fill._FAIL_CLOSED_LISTS) - a policy's
+            # standard exclusion inventory is not report content.
             "exclusions": [{"name": "Zqxexclusion for wilful acts",
+                            "code": "", "limit": "",
+                            "applies_to_loss": True,
+                            "relevance": "wilful act alleged in this loss"},
+                           {"name": "Zqxexclusion for cold storage temperature",
                             "code": "", "limit": ""}],
             "addon_covers": [
                 # A genuine monetary sub-limit -> joins the SI table under
                 # ADD-ON COVERS, while the covers section lists NAMES only.
                 {"name": "Debris Removal Cover", "code": "",
-                 "limit": "Rs 1,50,000", "excess": ""},
+                 "limit": "Rs 1,50,000", "excess": "", "applies_to_loss": True},
                 # A limit that can never be a Sum Insured -> reported, not glued
                 # onto the name and not dropped.
                 {"name": "Architects Fees Cover", "code": "", "limit": "3%",
-                 "excess": ""},
+                 "excess": "", "applies_to_loss": True},
             ],
             "coverage_status": {"Earthquake Cover": "YES",
                                 "Terrorism Cover": "NO"},
@@ -271,6 +283,10 @@ def t_populated():
         got = str(fields.get(k, ""))
         ck(frag.lower() in got.lower(),
            f"{k}: aggregated value missing {frag!r} (got {got[:80]!r})")
+    ck("cold storage" not in str(fields.get("policy_exclusions", "")).lower(),
+       "an exclusion with no relevance verdict is not printed")
+    ck("cold storage" in str(fields.get("_clause_candidates", "")).lower(),
+       "the held-back exclusion is still offered as a candidate")
     for k in ENGINEERING_ONLY:
         ck(not str(fields.get(k, "")).strip(),
            f"{k} was populated on a case with no engineering evidence: "

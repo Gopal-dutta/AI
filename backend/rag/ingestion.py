@@ -473,6 +473,15 @@ class IngestionPipeline:
                 except Exception: pass
 
     def ingest_files(self, file_paths: List[str], progress_cb=None) -> Dict:
+        # Ingestion's own provider spend — per-page OCR cleanup and table
+        # formatting — was attributed to NO case at all, because nothing here
+        # ever opened a case_scope. It is roughly half of what a case costs and
+        # it was missing from every per-case figure the product reported.
+        from backend.llm.router import case_scope as _ing_scope
+        with _ing_scope(self.session_id, "ingest"):
+            return self._ingest_files_inner(file_paths, progress_cb)
+
+    def _ingest_files_inner(self, file_paths: List[str], progress_cb=None) -> Dict:
         t0 = time.time()
 
         def _pb(phase, done=0, total=0, current=""):
@@ -683,7 +692,29 @@ class IngestionPipeline:
         return [f for f in os.listdir(self.session_dir) if f != _META_FILENAME and os.path.isfile(os.path.join(self.session_dir, f))]
 
     def get_report_prefetch(self) -> Dict[str, Any]:
-        return self._load_meta().get("report_prefetch", {})
+        """The persisted prefetch blob, minus any DERIVED value an older
+        version of the selection rules produced.
+
+        One choke point: every reader of the prefetch (the Report Builder, the
+        report API, both renderers through it) comes through here, so a field
+        whose meaning a code change altered cannot survive as a stale value.
+        The blob on disk is left alone — a re-extraction rebuilds it from the
+        same documents, with no re-OCR and no re-embedding.
+        """
+        pf = self._load_meta().get("report_prefetch", {})
+        try:
+            from backend.rag.derived_version import drop_stale
+            if isinstance(pf, dict) and isinstance(pf.get("fields"), dict):
+                fields = dict(pf["fields"])
+                fields, n = drop_stale(fields)
+                if n:
+                    log.warning("prefetch for %s carries %d derived value(s) "
+                                "from an older algorithm version - dropped",
+                                self.session_id, n)
+                    pf = dict(pf, fields=fields)
+        except Exception as e:
+            log.debug("derived-version check skipped: %s", e)
+        return pf
 
     def set_report_prefetch(self, payload: Dict[str, Any]) -> None:
         # Read-modify-write under one lock: a concurrent ingestion writing

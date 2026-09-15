@@ -1,0 +1,89 @@
+"""backend/rag/derived_version.py — one version stamp for DERIVED report data.
+
+Four kinds of data live in this system and only one of them is safe to keep
+across a code change:
+
+    RAW SOURCE      the uploaded documents               never touched
+    EXTRACTED       OCR text, doc_repo document fields   keyed by src_hash
+    DERIVED         fields computed FROM the extraction  ← this file
+    USER OVERRIDES  manual edits, selections             always win
+
+A DERIVED value is only as good as the algorithm that produced it. When that
+algorithm's SEMANTICS change — a policy row that used to print and must now be
+held back as irrelevant — a persisted derived value keeps being served, and the
+new code never gets to run. That is how a case tested against an old
+`.ingestion_meta.json` "passes" a fix it never executed.
+
+So every derived write carries `_derived_version`, and every derived read drops
+the values whose stamp is not the current one. Nothing is deleted from disk:
+the raw documents, the OCR cache and the doc_repo extraction are untouched, so
+recomputing costs one prefetch and no re-OCR, no re-embedding and no
+re-extraction of unchanged documents.
+
+Bump DERIVED_VERSION when a change alters WHAT a derived field contains.
+"""
+from __future__ import annotations
+
+from typing import Any, Dict, Iterable, Tuple
+
+# ---------------------------------------------------------------------------
+# 2026-09-14.q1  Quality-correction pass:
+#   * policy clauses / warranties / conditions / exclusions / add-on covers are
+#     relevance-filtered (repo_fill._relevant per list; exclusions fail closed)
+#   * the "As per Policy" fallback no longer fills a deliberately empty list
+#   * held-back items are reported in _policy_discrepancies and offered as
+#     _clause_candidates
+# ---------------------------------------------------------------------------
+DERIVED_VERSION = "2026-09-14.q1"
+
+STAMP_KEY = "_derived_version"
+
+# The derived fields whose MEANING this version changed. A value of an earlier
+# version is not wrong data to keep around — it is data the current rules would
+# not have produced, so it must not be served as if the current rules had.
+VERSIONED_FIELDS: Tuple[str, ...] = (
+    "policy_clauses", "policy_warranties", "policy_conditions",
+    "policy_exclusions", "policy_addon_covers",
+    "_clause_candidates", "_policy_discrepancies",
+)
+
+STALE_NOTE = ("DERIVED_DATA_STALE: policy particulars were produced by an "
+              "earlier version of the selection rules and were dropped rather "
+              "than shown - press Re-Extract to rebuild them from the same "
+              "documents")
+
+
+def stamp(fields: Dict[str, Any]) -> Dict[str, Any]:
+    """Mark this field set as produced by the current algorithm."""
+    if isinstance(fields, dict):
+        fields[STAMP_KEY] = DERIVED_VERSION
+    return fields
+
+
+def is_current(fields: Dict[str, Any]) -> bool:
+    return str((fields or {}).get(STAMP_KEY) or "") == DERIVED_VERSION
+
+
+def drop_stale(fields: Dict[str, Any],
+               keys: Iterable[str] = VERSIONED_FIELDS) -> Tuple[Dict[str, Any], int]:
+    """Remove the versioned derived values when the stamp is not current.
+
+    Returns (fields, number dropped). A field set with no stamp at all is from
+    before stamping existed, which is exactly the case this guards against.
+    Manual edits and website-API values are not derived and never live here —
+    they are re-applied over the top by the report pipeline.
+    """
+    if not isinstance(fields, dict) or is_current(fields):
+        return fields, 0
+    dropped = 0
+    for k in keys:
+        if k in fields:
+            fields.pop(k, None)
+            dropped += 1
+    if dropped:
+        prev = str(fields.get("_coverage_notes") or "").strip()
+        parts = [p.strip() for p in prev.split(";") if p.strip()]
+        if STALE_NOTE not in parts:
+            parts.append(STALE_NOTE)
+        fields["_coverage_notes"] = "; ".join(parts)
+    return fields, dropped

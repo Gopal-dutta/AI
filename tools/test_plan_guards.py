@@ -298,9 +298,13 @@ def _p6_excess():
         "addon_covers": [{"name": "Debris Removal", "limit": "5,00,00,000",
                           "excess": "Policy Excess"}],
         "excess": [
-            {"claim_type": "", "text": "Policy Excess"},          # the stray cell
+            # Both carry a verdict: automatic inclusion fails closed, so a
+            # fixture with no verdict would test nothing about the add-on leak.
+            {"claim_type": "", "text": "Policy Excess",
+             "applies_to_loss": True},                            # the stray cell
             {"claim_type": "For Storage and Erection Claims",
-             "text": "5% of the claim amount subject to a minimum of Rs. 50,000"},
+             "text": "5% of the claim amount subject to a minimum of Rs. 50,000",
+             "applies_to_loss": True},
         ]}, "source": "policy.pdf", "doc_type": "POLICY"}]},
         "doc_types": {"policy.pdf": "POLICY"}}
     _apply_policy_structure(repo, fields, prov)
@@ -854,7 +858,11 @@ def _v7():
     assert "x" not in _LEXICAL_CACHE
     from backend.rag.ingestion import IngestionPipeline
     from backend.api.upload import clear_workspace
-    assert "invalidate_lexical_cache" in inspect.getsource(IngestionPipeline.ingest_files), (
+    # `ingest_files` is now a thin case_scope wrapper (the C-pass gave
+    # ingestion's own provider spend a case to be billed to); the work — and
+    # this invalidation — lives in `_ingest_files_inner`.
+    assert "invalidate_lexical_cache" in inspect.getsource(
+        IngestionPipeline._ingest_files_inner), (
         "a re-uploaded document would be answered from the superseded chunks "
         "for HYBRID_CACHE_TTL_SEC")
     assert "invalidate_lexical_cache" in inspect.getsource(clear_workspace)

@@ -201,9 +201,33 @@ check("L  a cover name loses its clause description",
       == "Debris Removal Cover")
 check("L  a bare cover name is unchanged",
       RF._cover_name_only("Machinery Breakdown Cover") == "Machinery Breakdown Cover")
-check("L  no cover is invented", "_relevant(r)" in _FSRC)
+# The relevance verdict is asked PER LIST now: a policy row prints only when it
+# governs this loss, and an EXCLUSION with no verdict at all is held back
+# instead of printed (repo_fill._FAIL_CLOSED_LISTS).
+check("L  no cover is invented", '_relevant(r, pkey)' in _FSRC)
+check("L  automatic inclusion fails closed on every policy list",
+      all(RF._relevant({}, _l) is False for _l in
+          ("clauses", "warranties", "conditions", "exclusions", "excess",
+           "addon_covers", "sum_insured_rows")))
+check("L  'not judged' is distinguishable from 'judged false'",
+      RF._judged({"applies_to_loss": False}) and not RF._judged({}))
+check("L  an explicit verdict always decides",
+      RF._relevant({"applies_to_loss": True}, "exclusions") is True
+      and RF._relevant({"applies_to_loss": False}, "clauses") is False)
+_lim_ps = {"warranties": [{"name": "Qx Debris Warranty", "kind": "item",
+                           "limit": "Rs 1,50,000", "applies_to_loss": True}],
+           "addon_covers": [{"name": "Qx Debris Removal Cover",
+                             "limit": "Rs 1,50,000", "applies_to_loss": True}]}
+_lim_f: dict = {}
+RF._apply_policy_structure(
+    {"documents": {"P.pdf": {"doc_type": "POLICY",
+                             "fields": {"policy_structure": _lim_ps}}},
+     "by_field": {"policy_structure": [{"value": _lim_ps, "source": "P.pdf"}]},
+     "doc_types": {"P.pdf": "POLICY"}}, _lim_f, {})
 check("M  non-cover lists keep their limit beside the item",
-      "Limit" in _FSRC.split('if pkey == "addon_covers":')[1].split("_confirmed")[0])
+      "Limit: Rs 1,50,000" in str(_lim_f.get("policy_warranties", "")))
+check("M  the add-on section stays cover NAMES only",
+      "Limit" not in str(_lim_f.get("policy_addon_covers", "")))
 check("M  the full wording still reaches the review dropdown",
       "_clause_candidates" in _FSRC)
 
@@ -251,7 +275,7 @@ def docx_bold(path):
 BAN = re.compile(r"Rs\.?\s?[\d,]|\d{1,2}-\d{1,2}-\d{4}|"
                  r"\d{1,3}(?:,\d{2,3})+|\d+\s?%|Annexure:")
 POL = "OG-26-1113-4010-00000272"
-CHROME = re.compile(r"^(?:Ref:|Date:|OUR REF|Page)|^\d{2}-\d{2}-\d{4}$", re.I)
+CHROME = re.compile(r"^(?:Ref:|Date:|OUR REF|Page\b)|^\d{2}-\d{2}-\d{4}$", re.I)
 
 for rt in ("ILA", "FSR"):
     rep = {"report_type": rt, "sub_type": "Solar", "case_id": "C42",

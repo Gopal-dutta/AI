@@ -214,23 +214,40 @@ _mixed = [
      "applies_to_loss": False},
     {"description": "Legacy row with no flag", "amount": "30", "level": 1},
 ]
+# AUTOMATIC INCLUSION FAILS CLOSED. Only an explicit true verdict prints; a
+# false one and an UNJUDGED one are both withheld and both stay one click away
+# in the Sum Insured dropdown (repo_fill._si_candidate). A table that empties
+# is a visible state; a table of unjudged rows is a silent claim that every one
+# of them governs this loss.
 _kept = _si_keep_relevant(_mixed)
 check("a Sum Insured row that does not govern this loss is not printed",
-      [r["description"] for r in _kept]
-      == ["Plant & Machinery", "Legacy row with no flag"])
-check("a row extracted before the relevance flag existed is kept",
-      any(r["description"] == "Legacy row with no flag" for r in _kept))
-check("an over-eager relevance flag never blanks the Sum Insured table",
-      len(_si_keep_relevant([{"description": "A", "amount": "10", "level": 1,
-                              "applies_to_loss": False}])) == 1)
-check("a heading left with no children is dropped with them",
+      [r["description"] for r in _kept] == ["Plant & Machinery"])
+check("a row carrying no relevance verdict is not auto-included either",
+      not any(r["description"] == "Legacy row with no flag" for r in _kept))
+check("a row the surveyor selected is printed whatever the verdict says",
+      [r["description"] for r in _si_keep_relevant(
+          [{"description": "A", "amount": "10", "level": 1,
+            "applies_to_loss": False, "selected": True}])] == ["A"])
+check("an all-irrelevant Sum Insured list empties the table rather than "
+      "printing rows nothing judged",
+      _si_keep_relevant([{"description": "A", "amount": "10", "level": 1,
+                          "applies_to_loss": False}]) == [])
+# A heading is STRUCTURE, and it follows its children (5.5): it prints when a
+# relevant row still sits under it and goes when none does.
+check("a heading keeps its place when a relevant row survives under it",
       [r["description"] for r in _si_keep_relevant([
           {"description": "ADD-ON COVERS", "amount": "", "level": 0,
            "applies_to_loss": False},
           {"description": "Terrorism", "amount": "5", "level": 1,
            "applies_to_loss": False},
           {"description": "Earthquake", "amount": "7", "level": 1,
-           "applies_to_loss": True}])] == ["Earthquake"])
+           "applies_to_loss": True}])] == ["ADD-ON COVERS", "Earthquake"])
+check("a heading left with no children is dropped with them",
+      _si_keep_relevant([
+          {"description": "ADD-ON COVERS", "amount": "", "level": 0,
+           "applies_to_loss": False},
+          {"description": "Terrorism", "amount": "5", "level": 1,
+           "applies_to_loss": False}]) == [])
 
 # -- Phase 14/15 -- ILA page budget -----------------------------------------
 import backend.api.report as _R
@@ -473,20 +490,45 @@ class _FakeRouter:
         return _json.dumps({"sum_insured_rows": [], "excess": []})
 
 
+# The loss brief belongs to the RELEVANCE stage, which is now the only place a
+# verdict is decided. The deep structure pass is a structure-preserving
+# extraction and is given no claim brief at all — it used to judge rule 13 as
+# well, and every one of those verdicts was overwritten by the stage below.
 extract_policy_structure("Policy.pdf", "bundle", _FakeRouter(), loss_context=_ctx)
-check("the policy-selection call is given the reported loss, not just the policy",
-      _LOSS_CTX_HDR in _seen["prompt"] and "Earthquake" in _seen["prompt"])
-check("the selection prompt forbids copying figures out of the loss brief",
-      "never copy an amount" in _seen["prompt"])
-_seen.clear()
-extract_policy_structure("Policy.pdf", "bundle", _FakeRouter())
-check("no loss context -> the prompt is unchanged from before Step 13",
+check("the structure pass is NOT given the reported loss — it judges nothing",
       _LOSS_CTX_HDR not in _seen["prompt"])
+check("... and asks for no verdict field",
+      '"applies_to_loss": true|false' not in _seen["prompt"])
+_seen.clear()
 
+from backend.rag.doc_repo import (rejudge_policy_relevance,   # noqa: E402
+                                  _REJUDGE_PROMPT)
+_rj_ps = {"sum_insured_rows": [{"description": "Building - Earthquake cover",
+                                "amount": "10,00,000", "level": 1}]}
+
+
+class _RjRouter:
+    def cached_complete(self, prompt, **kw):
+        _seen["prompt"] = prompt
+        _seen["kw"] = kw
+        return _json.dumps({"rows": [{"id": "sum_insured_rows:0",
+                                      "applies_to_loss": True,
+                                      "relevance": "earthquake damage"}]})
+
+
+rejudge_policy_relevance(_rj_ps, _ctx, _RjRouter(), fn="Policy.pdf")
+check("the relevance call IS given the reported loss",
+      _LOSS_CTX_HDR in _seen["prompt"] and "Earthquake" in _seen["prompt"])
+check("the relevance call carries no document bundle",
+      not (_seen["kw"].get("cache_context") or ""))
 check("relevance is judged semantically, never from nearby money words",
-      'near words like "sum", "loss" or "premium"' in _POLICY_STRUCTURE_QUESTION
-      and "from the size of the figure" in _POLICY_STRUCTURE_QUESTION)
-check("build_repo threads the loss context through to the policy pass",
+      'words like "sum", "loss" or "premium"' in _REJUDGE_PROMPT
+      and "never judge from the size of a figure" in _REJUDGE_PROMPT.lower())
+check("the relevance stage changes a flag and a reason, nothing else",
+      _rj_ps["sum_insured_rows"][0]["amount"] == "10,00,000"
+      and _rj_ps["sum_insured_rows"][0]["applies_to_loss"] is True
+      and "re-value any" in _REJUDGE_PROMPT)
+check("build_repo still threads the loss context through",
       "loss_context" in build_repo.__code__.co_varnames)
 
 # -- the flag has to survive into the row the renderer filters ---------------
@@ -537,19 +579,32 @@ check("an excess clause never becomes a Sum Insured row",
       all("each and every claim" not in r.get("description", "")
           and "5% of claim" not in r.get("description", "")
           for r in _json.loads(_f.get("si_ai_rows", "[]"))))
-check("the Sum Insured rows keep their own relevance verdict, not the excess's",
-      [r["applies_to_loss"] for r in _json.loads(_f["si_ai_rows"])] == [True, False])
+# A DECLARED MONETARY SCHEDULE VALUE is preserved on its type and its section
+# (see repo_fill._build_si_rows): the excess's verdicts govern the excess list
+# and nothing else, and a false per-row SI verdict cannot delete a real sum
+# insured. Both schedule values survive; the irrelevant EXCESS still does not.
+check("the Sum Insured rows are not governed by the excess's verdicts",
+      [r["applies_to_loss"] for r in _json.loads(_f["si_ai_rows"])] == [True, True]
+      and [r["description"] for r in _json.loads(_f["si_ai_rows"])]
+      == ["Building", "Stock in trade"])
 
 _all_bad = _json.loads(_json.dumps(_PS))
 for _r in _all_bad["excess"]:
     _r["applies_to_loss"] = False
 _f2 = {}
 _apply_policy_structure(_repo_with(_all_bad), _f2, {})
-check("an all-irrelevant excess list is a mis-read, so every clause is kept",
-      "Act of God" in _f2.get("policy_excess", "")
-      and "Terrorism" in _f2.get("policy_excess", ""))
-check("an excess entry with no flag is kept (older repos carry none)",
-      _relevant({"claim_type": "Policy Excess", "text": "Rs. 25,000"}))
+# Fail-closed auto-inclusion: the old "if everything was filtered, print it
+# all" fallback is gone. An excess nothing tied to this loss is a candidate,
+# and the surveyor is told how many were held back.
+check("an all-irrelevant excess list prints nothing rather than everything",
+      not str(_f2.get("policy_excess", "")).strip())
+check("and every held-back excess is offered as a candidate",
+      {_c.get("name", "") for _c in _json.loads(
+          _f2.get("_clause_candidates", "[]"))
+       if _c.get("list") == "excess"} and
+      "POLICY_ITEMS_NOT_RELEVANT" in _f2.get("_policy_discrepancies", ""))
+check("an excess entry with no flag is NOT auto-included",
+      not _relevant({"claim_type": "Policy Excess", "text": "Rs. 25,000"}))
 
 # -- Neither report type truncates report data (item 31.2) -------------------
 _bigsi = [{"description": "Row %d" % i, "amount": str(i), "level": 1,
