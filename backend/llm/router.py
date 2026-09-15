@@ -40,15 +40,14 @@ _PRICING = {
     "gpt-5-pro": (15.0, 120.0),
     "gpt-5": (1.25, 10.0), "gpt-5.4": (1.25, 10.0),
     "gpt-5.5": (1.75, 14.0),
-    # gpt-5.6 tiers (sol / terra / luna) — list price not published to the
-    # models endpoint. ESTIMATED, and the three tiers are priced APART: with
-    # one shared rate a routing change from sol to terra showed a $0.00 saving
-    # in the ledger, which is how a cheap-tier move becomes unmeasurable.
-    # Override any of them from .env, e.g. OPENAI_PRICE_GPT_5--6_TERRA=0.25/2.
-    "gpt-5.6": (1.75, 14.0),
-    "gpt-5.6-sol": (1.75, 14.0),
-    "gpt-5.6-terra": (0.25, 2.0),
-    "gpt-5.6-luna": (0.05, 0.40),
+    # GPT-5.6 current published standard API rates (USD / 1M tokens).
+    # Sol promotional pricing is $4/$20 through at least Nov 21, 2026;
+    # Terra is $2/$12 and Luna is $0.20/$1.20.
+    # Keep the tiers separate so routing savings are measurable.
+    "gpt-5.6": (4.0, 20.0),
+    "gpt-5.6-sol": (4.0, 20.0),
+    "gpt-5.6-terra": (2.0, 12.0),
+    "gpt-5.6-luna": (0.20, 1.20),
     # Embeddings (text-embedding-3-*): input-only, no output tokens.
     "text-embedding-3-large": (0.13, 0.0),
     "text-embedding-3-small": (0.02, 0.0),
@@ -60,7 +59,8 @@ _PRICING = {
 _PRICE_PUBLISHED = {
     "haiku", "sonnet", "gpt-5-nano", "gpt-5-mini", "gpt-5.4-nano",
     "gpt-5.4-mini", "gpt-5.4-pro", "gpt-5.5-pro", "gpt-5-pro", "gpt-5",
-    "gpt-5.4", "gpt-5.5", "text-embedding-3-large", "text-embedding-3-small",
+    "gpt-5.4", "gpt-5.5", "gpt-5.6", "gpt-5.6-sol", "gpt-5.6-terra",
+    "gpt-5.6-luna", "text-embedding-3-large", "text-embedding-3-small",
 }
 _PRICE_OVERRIDDEN: set = set()
 for _k, _v in list(os.environ.items()):
@@ -84,6 +84,33 @@ def _model_pricing(model: str) -> tuple:
     if k:
         return _PRICING[k]
     return _PRICING["sonnet"]  # unknown model: assume the expensive one
+
+
+def estimate_token_cost(model: str, tokens_in: int, cached: int = 0,
+                        tokens_out: int = 0, cache_write: int = 0) -> float:
+    """Estimate provider cost from OBSERVED usage.
+
+    `tokens_in` is total input usage. For providers that expose cache-write
+    separately (Anthropic), `cache_write` is part of that total and is billed at
+    1.25x. OpenAI GPT-5.6 cache reads are 10% of input price. GPT-5.6 requests
+    above 272K input tokens use 2x input/cache rates and 1.5x output rates.
+    """
+    p_in, p_out = _model_pricing(model)
+    total_in = max(0, int(tokens_in or 0))
+    cached_n = max(0, min(int(cached or 0), total_in))
+    write_n = max(0, min(int(cache_write or 0), total_in - cached_n))
+    uncached_n = max(0, total_in - cached_n - write_n)
+    key = _price_key(model)
+    long_ctx = key in {"gpt-5.6", "gpt-5.6-sol", "gpt-5.6-terra",
+                       "gpt-5.6-luna"} and total_in > 272_000
+    in_mult = 2.0 if long_ctx else 1.0
+    out_mult = 1.5 if long_ctx else 1.0
+    return (
+        uncached_n * p_in * in_mult
+        + cached_n * p_in * 0.10 * in_mult
+        + write_n * p_in * 1.25 * in_mult
+        + int(tokens_out or 0) * p_out * out_mult
+    ) / 1_000_000.0
 
 
 def price_basis(model: str) -> str:
@@ -154,7 +181,8 @@ _tel_lock = threading.Lock()
 
 
 def _new_tel() -> dict:
-    return {"calls": 0, "tokens_in": 0, "tokens_cached": 0, "tokens_out": 0,
+    return {"calls": 0, "tokens_in": 0, "tokens_cached": 0,
+            "tokens_cache_write": 0, "tokens_out": 0,
             "tokens_reasoning": 0, "cost_usd": 0.0, "retries": 0,
             "truncations": 0, "failures": 0, "seconds": 0.0}
 
@@ -166,7 +194,8 @@ _TEL = {"total": _new_tel(), "by_task": {}, "by_model": {},
 def record_llm_call(task: str, model: str, tok_in: int, cached: int,
                     tok_out: int, reasoning: int, cost: float,
                     seconds: float, retries: int = 0,
-                    truncated: bool = False, failed: bool = False) -> None:
+                    truncated: bool = False, failed: bool = False,
+                    cache_write: int = 0) -> None:
     """One finished provider call. Never raises — telemetry must not break a run."""
     try:
         with _tel_lock:
@@ -176,6 +205,7 @@ def record_llm_call(task: str, model: str, tok_in: int, cached: int,
                 bucket["calls"] += 1
                 bucket["tokens_in"] += int(tok_in or 0)
                 bucket["tokens_cached"] += int(cached or 0)
+                bucket["tokens_cache_write"] += int(cache_write or 0)
                 bucket["tokens_out"] += int(tok_out or 0)
                 bucket["tokens_reasoning"] += int(reasoning or 0)
                 bucket["cost_usd"] += float(cost or 0.0)
@@ -618,12 +648,16 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
                    "anthropic-version": "2023-06-01",
                    "content-type": "application/json"}
 
-        resp = httpx.post(
-            "https://api.anthropic.com/v1/messages",
-            headers=headers,
-            json=body,
-            timeout=120.0,
-        )
+        # Hold the provider governor ONLY while the network request is in
+        # flight. Retry backoff, response parsing and ledger I/O must not occupy
+        # a scarce provider slot while no provider work is happening.
+        with llm_gate():
+            resp = httpx.post(
+                "https://api.anthropic.com/v1/messages",
+                headers=headers,
+                json=body,
+                timeout=120.0,
+            )
         resp.raise_for_status()
         data = resp.json()
         text = data["content"][0]["text"].strip()
@@ -635,11 +669,13 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
             log.warning("Claude [%s] answer TRUNCATED at max_tokens — caller "
                         "must treat it as incomplete", task)
         u = data.get("usage", {})
-        p_in, p_out = _model_pricing(model)
-        cost = (u.get("input_tokens", 0)                * p_in
-                + u.get("output_tokens", 0)             * p_out
-                + u.get("cache_creation_input_tokens", 0) * p_in * 1.25
-                + u.get("cache_read_input_tokens", 0)     * p_in * 0.10) / 1_000_000
+        tok_in = (u.get("input_tokens", 0)
+                  + u.get("cache_creation_input_tokens", 0)
+                  + u.get("cache_read_input_tokens", 0))
+        cache_read = u.get("cache_read_input_tokens", 0)
+        cache_write = u.get("cache_creation_input_tokens", 0)
+        cost = estimate_token_cost(model, tok_in, cache_read,
+                                   u.get("output_tokens", 0), cache_write)
         spent = _record_spend(cost)
         left  = _BUDGET_USD - spent
         # V-13 completion: telemetry was OpenAI-only, so a run on the Anthropic
@@ -650,12 +686,13 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
                         + u.get("cache_read_input_tokens", 0),
                         u.get("cache_read_input_tokens", 0),
                         u.get("output_tokens", 0), 0, cost, time.time() - t0,
-                        truncated=_truncated)
+                        truncated=_truncated, cache_write=cache_write)
         record_case_call(model, task, {
             "tokens_in": u.get("input_tokens", 0)
             + u.get("cache_creation_input_tokens", 0)
             + u.get("cache_read_input_tokens", 0),
             "tokens_cached": u.get("cache_read_input_tokens", 0),
+            "tokens_cache_write": cache_write,
             "tokens_out": u.get("output_tokens", 0),
             "cost_usd": round(cost, 6), "seconds": round(time.time() - t0, 3),
             "truncated": _truncated,
@@ -753,8 +790,12 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
             if effort:
                 body["reasoning_effort"] = effort
         try:
-            resp = httpx.post(url, headers=headers,
-                              json=body, timeout=_OA_TIMEOUT)
+            # The semaphore covers only the actual provider request. In
+            # particular, exponential retry sleep below must not block other
+            # independent case calls from using the provider slot.
+            with llm_gate():
+                resp = httpx.post(url, headers=headers,
+                                  json=body, timeout=_OA_TIMEOUT)
             if resp.status_code in (408, 409, 429, 500, 502, 503, 504):
                 raise httpx.HTTPStatusError("retryable", request=resp.request,
                                             response=resp)
@@ -784,10 +825,7 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
                 cached  = (u.get("prompt_tokens_details") or {}).get("cached_tokens", 0)
                 reasoning = (u.get("completion_tokens_details") or {}).get("reasoning_tokens", 0)
 
-            p_in, p_out = _model_pricing(model)
-            cost = ((tok_in - cached) * p_in
-                    + cached * p_in * 0.10
-                    + tok_out * p_out) / 1_000_000
+            cost = estimate_token_cost(model, tok_in, cached, tok_out)
             spent = _record_spend(cost)
             left  = _BUDGET_USD - spent
             record_llm_call(task, model, tok_in, cached, tok_out, reasoning,
@@ -863,8 +901,10 @@ def _cloud_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
     ceilings added up.
     """
     fn = _openai_complete if _PROVIDER == "openai" else _claude_complete
-    with llm_gate():
-        return fn(prompt, task, max_tokens, system=system, cache_context=cache_context)
+    # Provider functions acquire the governor only around the actual HTTP
+    # request. Keeping the gate outside would make a 2/4/8-second retry sleep
+    # consume a concurrency slot and unnecessarily increase case latency.
+    return fn(prompt, task, max_tokens, system=system, cache_context=cache_context)
 
 
 def _local_response_truncated(resp) -> bool:
@@ -960,7 +1000,8 @@ class LLMRouter:
 
     def list_models(self) -> list:
         if _MODE == "cloud":
-            return ([_OA_FAST_MODEL, _OA_DEEP_MODEL] if _PROVIDER == "openai"
+            return ([*dict.fromkeys([_OA_FAST_MODEL, _OA_MID_MODEL, _OA_DEEP_MODEL])]
+                    if _PROVIDER == "openai"
                     else [_HAIKU_MODEL, _SONNET_MODEL])
         try:
             import httpx

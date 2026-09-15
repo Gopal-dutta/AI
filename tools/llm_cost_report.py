@@ -59,16 +59,25 @@ def _basis(model):
 
 
 def cost_now(r):
-    """Re-price one ledger row at today's configured rate for its model."""
-    p_in, p_out = _pricing(r.get("model"))
-    tin = int(r.get("tokens_in") or 0)
-    cached = int(r.get("tokens_cached") or 0)
-    # `tokens_reasoning` is a SUBSET of `tokens_out` (the provider reports it
-    # under output_tokens_details), so it is shown but never added again —
-    # adding it bills the hidden reasoning twice.
-    out = int(r.get("tokens_out") or 0)
-    return ((tin - cached) * p_in + cached * p_in * CACHED_RATE
-            + out * p_out) / 1_000_000.0
+    """Re-price one ledger row using the router's canonical usage formula."""
+    try:
+        from backend.llm.router import estimate_token_cost
+        return estimate_token_cost(
+            r.get("model") or "",
+            int(r.get("tokens_in") or 0),
+            int(r.get("tokens_cached") or 0),
+            int(r.get("tokens_out") or 0),
+            int(r.get("tokens_cache_write") or 0),
+        )
+    except Exception:
+        # Keep the report usable if router import is unavailable.
+        p_in, p_out = _pricing(r.get("model"))
+        tin = int(r.get("tokens_in") or 0)
+        cached = int(r.get("tokens_cached") or 0)
+        out = int(r.get("tokens_out") or 0)
+        return ((tin - cached) * p_in + cached * p_in * CACHED_RATE
+                + out * p_out) / 1_000_000.0
+
 
 
 def reason_of(r):
@@ -112,38 +121,48 @@ def report(rows, title, per_call=False):
     if not rows:
         print("  (no ledger rows)")
         return
-    print("=" * 126)
+    print("=" * 150)
     print(title)
-    print("=" * 126)
+    print("=" * 150)
     if per_call:
-        print(_H % ("OPERATION", "#", "UNCACHED", "CACHED", "OUTPUT",
-                    "REASONG", "COST_LEDGR", "COST_NOW", "HIT", "EFF",
-                    "MODEL", "REASON"))
-        print("-" * 126)
+        print(
+            "%-16s %4s %9s %9s %9s %9s %9s %10s %10s %4s %5s %-16s %s"
+            % ("OP", "#", "UNCACHED", "CACHED", "CACHEWRITE", "OUTPUT",
+               "REASON", "COST_LED", "COST_NOW", "HIT", "EFF",
+               "MODEL", "REASON FOR CALL")
+        )
+        print("-" * 150)
         for n, r in enumerate(rows, 1):
             tin = int(r.get("tokens_in") or 0)
             cached = int(r.get("tokens_cached") or 0)
-            print(_H % (str(r.get("operation") or "?"), n, tin - cached,
-                        cached, int(r.get("tokens_out") or 0),
-                        int(r.get("tokens_reasoning") or 0),
-                        "%.4f" % float(r.get("cost_usd") or 0.0),
-                        "%.4f" % cost_now(r),
-                        "yes" if r.get("cache_hit") else "no",
-                        str(r.get("effort") or "-")[:5],
-                        str(r.get("model") or "?")[:15], reason_of(r)))
-        print("-" * 126)
+            write = int(r.get("tokens_cache_write") or 0)
+            print(
+                "%-16s %4d %9d %9d %9d %9d %9d %10.4f %10.4f %4s %5s %-16s %s"
+                % (str(r.get("operation") or "?")[:16], n,
+                   max(0, tin - cached - write), cached, write,
+                   int(r.get("tokens_out") or 0),
+                   int(r.get("tokens_reasoning") or 0),
+                   float(r.get("cost_usd") or 0.0), cost_now(r),
+                   "yes" if r.get("cache_hit") else "no",
+                   str(r.get("effort") or "-")[:5],
+                   str(r.get("model") or "?")[:16], reason_of(r))
+            )
+        print("-" * 150)
 
     agg = collections.defaultdict(
-        lambda: {"n": 0, "unc": 0, "cached": 0, "out": 0, "rsn": 0,
-                 "led": 0.0, "now": 0.0, "sec": 0.0, "hit": 0, "retry": 0,
-                 "trunc": 0, "model": set(), "effort": set(), "basis": set()})
+        lambda: {"n": 0, "unc": 0, "cached": 0, "cache_write": 0,
+                 "out": 0, "rsn": 0, "led": 0.0, "now": 0.0,
+                 "sec": 0.0, "hit": 0, "retry": 0, "trunc": 0,
+                 "model": set(), "effort": set(), "basis": set()})
     for r in rows:
         a = agg[str(r.get("operation") or "?")]
         tin = int(r.get("tokens_in") or 0)
         cached = int(r.get("tokens_cached") or 0)
+        write = int(r.get("tokens_cache_write") or 0)
         a["n"] += 1
-        a["unc"] += tin - cached
+        a["unc"] += max(0, tin - cached - write)
         a["cached"] += cached
+        a["cache_write"] += write
         a["out"] += int(r.get("tokens_out") or 0)
         a["rsn"] += int(r.get("tokens_reasoning") or 0)
         a["led"] += float(r.get("cost_usd") or 0.0)
@@ -156,30 +175,32 @@ def report(rows, title, per_call=False):
         a["effort"].add(str(r.get("effort") or "-"))
         a["basis"].add(_basis(r.get("model")))
 
-    print(_H % ("STAGE", "CALLS", "UNCACHED", "CACHED", "OUTPUT", "REASONG",
-                "COST_LEDGR", "COST_NOW", "HIT", "MISS", "MODEL", "EFFORT"))
-    print("-" * 126)
-    tot = {k: 0 for k in ("n", "unc", "cached", "out", "rsn")}
+    print("%-18s %5s %10s %10s %10s %9s %9s %10s %10s %5s %5s  %-16s %s"
+          % ("STAGE", "CALLS", "UNCACHED", "CACHED", "CACHEWRITE",
+             "OUTPUT", "REASON", "COST_LED", "COST_NOW", "HIT", "MISS",
+             "MODEL", "EFFORT"))
+    print("-" * 150)
+    tot = {k: 0 for k in ("n", "unc", "cached", "cache_write", "out", "rsn")}
     tot.update({"led": 0.0, "now": 0.0, "sec": 0.0})
-    for op, a in sorted(agg.items(), key=lambda kv: -kv[1]["now"]):
+    for op, a in sorted(agg.items(), key=lambda kv: -kv[1]["led"]):
         for k in tot:
             tot[k] += a[k]
-        print(_H % (op, a["n"], a["unc"], a["cached"], a["out"], a["rsn"],
-                    "%.4f" % a["led"], "%.4f" % a["now"], a["hit"],
-                    a["n"] - a["hit"], "/".join(sorted(a["model"]))[:15],
-                    "/".join(sorted(a["effort"]))))
-    print("-" * 126)
-    print(_H % ("TOTAL", tot["n"], tot["unc"], tot["cached"], tot["out"],
-                tot["rsn"], "%.4f" % tot["led"], "%.4f" % tot["now"], "", "",
-                "", "%.0f sec" % tot["sec"]))
+        print("%-18s %5d %10d %10d %10d %9d %9d %10.4f %10.4f %5d %5d  %-16s %s"
+              % (op, a["n"], a["unc"], a["cached"], a["cache_write"],
+                 a["out"], a["rsn"], a["led"], a["now"], a["hit"],
+                 a["n"] - a["hit"], "/".join(sorted(a["model"]))[:16],
+                 "/".join(sorted(a["effort"]))))
+    print("-" * 150)
+    print("%-18s %5d %10d %10d %10d %9d %9d %10.4f %10.4f"
+          % ("TOTAL", tot["n"], tot["unc"], tot["cached"], tot["cache_write"],
+             tot["out"], tot["rsn"], tot["led"], tot["now"]))
+
     bad = [op for op, a in agg.items() if a["retry"] or a["trunc"]]
     if bad:
         print("retries / truncations recorded in: %s" % ", ".join(sorted(bad)))
     if any("estimated" in a["basis"] for a in agg.values()):
-        print("NOTE: some rows use a RATE this repo ESTIMATES, not one the "
-              "provider published. The token counts are the provider's; the "
-              "dollar figures beside them are not.")
-
+        print("NOTE: at least one row uses an ESTIMATED price basis; "
+              "provider token counts are observed, dollars are rate estimates.")
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]

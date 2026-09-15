@@ -1458,7 +1458,11 @@ def _x9():
     import inspect, threading
     from backend.llm import router as R
     src = inspect.getsource(R._cloud_complete)
-    assert "llm_gate()" in src, "the dispatcher does not pass through the gate"
+    oi = inspect.getsource(R._openai_complete)
+    cl = inspect.getsource(R._claude_complete)
+    assert ("llm_gate()" in oi and "llm_gate()" in cl
+            and "llm_gate()" not in src), (
+        "the provider gate must surround the HTTP request, not retry/backoff")
     # Re-entrant: a caller that already holds it must not block on itself.
     done = []
 

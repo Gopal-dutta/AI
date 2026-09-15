@@ -1018,7 +1018,7 @@ def _external_web_snippet(question: str) -> Tuple[str, str]:
 
 
 def _external_knowledge(question: str, router) -> Optional[Dict[str, Any]]:
-    if os.getenv("CHAT_EXTERNAL_LOOKUP", "true").strip().lower() in ("0", "false", "no"):
+    if os.getenv("CHAT_EXTERNAL_LOOKUP", "false").strip().lower() in ("0", "false", "no"):
         return None
     q = (question or "").strip()
     if len(q) < 8:

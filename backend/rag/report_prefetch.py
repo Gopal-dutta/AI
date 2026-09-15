@@ -5002,16 +5002,19 @@ def _precompute_report_assets(
             # this same loss context (doc_repo compares the stored hash).
             try:
                 from backend.rag.doc_repo import (refresh_policy_relevance,
-                                                  build_loss_context)
+                                                  build_loss_context,
+                                                  build_loss_context_key)
                 from backend.rag.repo_fill import _apply_policy_structure
                 from backend.llm.router import case_scope as _rj_scope
                 _lc2 = build_loss_context(fields)
+                _lc2_key = build_loss_context_key(fields)
                 # Its own ledger operation: this stage used to be billed under
                 # "prefetch" beside unrelated work, which is how a pass that
                 # costs whole dollars stayed invisible.
                 with _rj_scope(session_id, "rejudge"):
                     _rj_changed = bool(_lc2 and refresh_policy_relevance(
-                        repo, _lc2, router, session_id=session_id))
+                        repo, _lc2, router, session_id=session_id,
+                        context_key=_lc2_key))
                 if _rj_changed:
                     # The marker says which lists the STRUCTURED pass
                     # produced. It is cleared BEFORE the rebuild, never after:
@@ -6012,29 +6015,67 @@ JSON:"""
         # _ai_extract_key_fields duplicates _post_process_fields — skip it
         _ai_key_result = {}
 
-        # ── AI SUM INSURED: inline call (no extra thread) ──────────────────────
-        # Runs synchronously AFTER the main LLM thread — uses Haiku, fast
-        _si_result: list = []
-        try:
-            if policy_text_repo and router and _is_blankish(fields.get("si_ai_rows")):
-                # v22: Pass FULL policy text — regex pre-extraction needs to scan
-                # the entire document (some summary tables live past char 18,000).
-                # The function will truncate context internally before sending to AI.
+        # ── LEGACY AI SUM INSURED FALLBACK — ONLY WHEN THE AUTHORITATIVE REPO
+        #    DID NOT PRODUCE A COMPLETE SI DATASET ──────────────────────────────
+        #
+        # The P-pass/repo pipeline is now the authoritative SI extractor. The
+        # old `_ai_extract_sum_insured()` is a deep-model duplicate of that work
+        # and used to run BEFORE build_repo, so a normal policy paid for:
+        #   1) deep policy extraction
+        #   2) deep policy-structure extraction
+        #   3) another deep SI extraction over the same policy text
+        #
+        # Do NOT pay #3 when the structured repo already covered every genuine
+        # policy/endorsement document. If the repo failed, a policy structure is
+        # incomplete, or the legacy pipeline is in use, retain the old extractor
+        # as a recovery path. This is a cost optimisation, not an evidence cap.
+        _need_legacy_si = _is_blankish(fields.get("si_ai_rows"))
+        if _need_legacy_si and policy_text_repo and router:
+            _repo_si_complete = False
+            if _use_repo and repo:
+                _repo_si_complete = True
+                _repo_docs = repo.get("documents") or {}
+                _has_policy_doc = False
+                for _dfn, _dd in _repo_docs.items():
+                    if not isinstance(_dd, dict):
+                        continue
+                    _dt = str(_dd.get("doc_type") or "").upper()
+                    if _dt not in ("POLICY", "ENDORSEMENT"):
+                        continue
+                    _has_policy_doc = True
+                    _psd = ((_dd.get("fields") or {}).get("policy_structure")
+                            if isinstance(_dd.get("fields"), dict) else None)
+                    _skip_reason = str(_dd.get("ps_skipped") or "").strip()
+                    _incomplete = bool(_dd.get("incomplete_windows"))
+                    # A document deliberately skipped because it is not a
+                    # schedule does not make the structured SI pass incomplete.
+                    if not _psd and not _skip_reason:
+                        _repo_si_complete = False
+                        break
+                    if _incomplete:
+                        _repo_si_complete = False
+                        break
+                _repo_si_complete = _repo_si_complete and _has_policy_doc
+            if not _repo_si_complete:
                 _si_notes: List[str] = []
-                _si_result = _ai_extract_sum_insured(policy_text_repo, router,
-                                                     _si_notes)
-                log.info("AI+regex extracted %d SI rows", len(_si_result))
-                for _sn in _si_notes:
-                    _prev_si = str(fields.get("_coverage_notes") or "").strip()
-                    fields["_coverage_notes"] = (
-                        (_prev_si + "; " + _sn) if _prev_si else _sn)
-        except Exception as e:
-            log.warning("AI SI extraction failed: %s", e)
-
-        log.info("⏱ [%.1fs] SI extraction done: %d rows", time.time()-start, len(_si_result))
-        # Apply SI rows
-        if _si_result:
-            fields["si_ai_rows"] = json.dumps(_si_result)
+                try:
+                    _si_result = _ai_extract_sum_insured(
+                        policy_text_repo, router, _si_notes)
+                    log.info("legacy AI SI fallback: %d rows", len(_si_result))
+                    if _si_result:
+                        fields["si_ai_rows"] = json.dumps(
+                            _si_result, ensure_ascii=False)
+                    for _sn in _si_notes:
+                        _prev_si = str(fields.get("_coverage_notes") or "").strip()
+                        fields["_coverage_notes"] = (
+                            (_prev_si + "; " + _sn) if _prev_si else _sn)
+                except Exception as e:
+                    log.warning("legacy AI SI fallback failed: %s", e)
+            else:
+                log.info("legacy AI SI extraction skipped: structured policy "
+                         "repository is complete and authoritative")
+        elif _need_legacy_si:
+            log.info("legacy AI SI extraction skipped: no policy text/router")
 
         # ─── POLICY PARTICULARS FALLBACK (regex, NO AI) ───────────────────────
         # Co-Insurance table + the 5 policy section blocks (Clauses, Warranties,

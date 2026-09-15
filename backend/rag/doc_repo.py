@@ -474,6 +474,47 @@ def build_loss_context(fields: Dict[str, Any]) -> str:
     return _LOSS_CTX_HDR + "\n" + body
 
 
+# Stable evidence used to decide whether a previously-built relevance context
+# is still the same CASE. Report-specific narrative prose is deliberately not
+# part of this key: ILA and FSR can phrase the same loss differently, and that
+# must not force a second policy re-judgement. Source-document fingerprinting
+# still forces re-judgement when new/changed evidence arrives.
+_LOSS_CONTEXT_STABLE_KEYS = (
+    "insured", "date_of_loss", "location_of_loss", "place_of_loss",
+    "type_of_policy", "sum_insured", "policy_excess", "deductible_excess",
+    "cause_of_loss", "nature_of_loss", "affected_item_name",
+    "item_description", "affected_item_spec", "affected_items_specification",
+)
+
+
+def build_loss_context_key(fields: Dict[str, Any]) -> str:
+    """Stable hash of claim facts, excluding report-specific narrative prose."""
+    parts: List[str] = []
+    for key in _LOSS_CONTEXT_STABLE_KEYS:
+        value = fields.get(key)
+        if isinstance(value, (str, int, float)) and str(value).strip():
+            value = re.sub(r"\s+", " ", str(value)).strip()
+            parts.append("%s=%s" % (key, value[:900]))
+    return hashlib.md5(
+        "\n".join(parts).encode("utf-8", "ignore")
+    ).hexdigest()
+
+
+def _policy_source_fingerprint(repo: Dict[str, Any]) -> str:
+    """Fingerprint policy/endorsement source versions only."""
+    rows = []
+    for fn, doc in sorted((repo.get("documents") or {}).items()):
+        if not isinstance(doc, dict):
+            continue
+        dtype = str(doc.get("doc_type") or "").upper()
+        if dtype in ("POLICY", "ENDORSEMENT"):
+            rows.append((fn, str(doc.get("src_hash") or "")))
+    return hashlib.md5(
+        json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+
+
+
 def extract_policy_structure(fn: str, cache_bundle: str, router,
                              max_tokens: int = 9000,
                              loss_context: str = "",
@@ -731,13 +772,13 @@ _MENU_BLOCK_CACHE: List[str] = []
 def _field_menu_block() -> str:
     """The JSON shape every document extraction must return.
 
-    ~17k characters of field menu that used to be re-sent inside EVERY
-    extraction prompt — the single largest repeated payload in the run, and the
-    one part of it that is byte-identical on every call. It now lives in the
-    cached PREFIX instead, so it is billed at full price once and at ~10%
-    thereafter. The menu itself is unchanged: every document is still asked for
-    the FULL union of fields, so an invoice can still supply item specs and an
-    unnamed OCR document still yields everything it has.
+    ~17k characters of field vocabulary that is kept in the shared cached
+    prefix. The vocabulary remains complete so an invoice can still supply item
+    specs and an unnamed OCR document can still yield any field it actually
+    contains. The IMPORTANT cost rule is that the RESPONSE is sparse: the model
+    returns only keys for values it actually found and omits missing/null keys.
+    This preserves evidence coverage while avoiding thousands of repeated null
+    JSON values in every extraction response.
     """
     # _ALL_FIELDS is a module constant, so this ~17k-character block is the
     # same string every time. It was rebuilt on every call — once per
@@ -755,19 +796,23 @@ def _field_menu_block() -> str:
 
 
 def _build_doc_question(doc_type: str, filename: str) -> str:
-    # De-hardcoded: every document is asked for the FULL union of fields, so any
-    # document can supply any field (an invoice can carry item specs, an FIR can
-    # carry security details, an unnamed OCR doc still yields everything it has).
+    # Keep the FULL field vocabulary in the shared cached prefix so no evidence
+    # category is removed.  But make the response SPARSE: returning hundreds of
+    # null keys on every document was pure output-token overhead.  A missing key
+    # means the same thing as an explicit null to the parser, while a present key
+    # still carries the exact value found in this document.
     return (
         f"This document was auto-classified as: {doc_type} (file: {filename}), "
         f"but do NOT let that limit you.\n\n"
-        f"Extract EVERY field of the REQUIRED JSON SHAPE given in the context "
-        f"above that actually appears anywhere in the text below. Fill a value "
-        f"only if it is present in that text; leave every field you cannot find "
-        f"as null. Read the WHOLE text, including tables and sections far down "
-        f"the page (survey particulars, security details, project capacity, "
-        f"held-at, etc. are often deep in the text).\n\n"
-        f"Return ONLY the JSON object, with every key of the required shape."
+        f"Extract EVERY field from the REQUIRED FIELD VOCABULARY given in the "
+        f"cached context that actually appears anywhere in the text below. "
+        f"Return ONLY fields for which the value is explicitly supported by "
+        f"THIS document. OMIT fields that are missing; do NOT emit nulls. "
+        f"Never invent, infer, or borrow a value from another document. "
+        f"Read the WHOLE text, including tables and sections far down the page "
+        f"(survey particulars, security details, project capacity, held-at, etc. "
+        f"are often deep in the text).\n\n"
+        f"Return ONLY one valid JSON object containing the found fields."
     )
 
 
@@ -1565,21 +1610,41 @@ def _refresh_relevance_over(documents: Dict[str, Any], loss_context: str,
 
 
 def refresh_policy_relevance(repo: Dict[str, Any], loss_context: str, router,
-                             session_id: str = "") -> bool:
-    """Public entry point for the POST-CASE-UNDERSTANDING relevance stage.
+                             session_id: str = "", context_key: str = "") -> bool:
+    """Run the ONE authoritative policy relevance stage.
 
-    The policy structure is extracted long before the pipeline knows what the
-    loss was; rule 13's verdicts are only as good as the loss context they
-    were judged against. Once the exact fields and the narrative exist, this
-    re-judges the verdicts — a small flag-only call per policy document, never
-    a re-extraction — and persists the repo so the next report reuses them.
+    ILA and FSR may generate different narrative prose for the same loss. Reuse
+    the first rich relevance context when stable claim facts and policy source
+    versions are unchanged; invalidate it when new/changed policy evidence or
+    stable claim facts arrive.
     """
     if not repo:
         return False
-    changed = _refresh_relevance_over(repo.get("documents") or {},
-                                      loss_context, router,
-                                      repo.get("_cache_bundle", "") or "")
-    if changed and session_id:
+
+    source_fp = _policy_source_fingerprint(repo)
+    cache = repo.get("_relevance_cache") or {}
+    can_reuse = bool(
+        context_key
+        and cache.get("core_hash") == context_key
+        and cache.get("source_fp") == source_fp
+        and cache.get("context")
+    )
+    effective_context = (
+        str(cache.get("context") or "") if can_reuse else loss_context
+    )
+    changed = False
+    if effective_context:
+        changed = _refresh_relevance_over(
+            repo.get("documents") or {},
+            effective_context, router,
+            repo.get("_cache_bundle", "") or "")
+    if effective_context and context_key:
+        repo["_relevance_cache"] = {
+            "core_hash": context_key,
+            "source_fp": source_fp,
+            "context": effective_context,
+        }
+    if (changed or (effective_context and context_key)) and session_id:
         try:
             _save_repo(session_id, repo)
         except Exception as e:

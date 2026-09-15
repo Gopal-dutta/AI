@@ -175,8 +175,9 @@ ok(_sol != _terra and _terra != _luna,
 ok(_terra[0] < _sol[0] and _terra[1] < _sol[1],
    "D  terra is cheaper than sol on both input and output")
 ok(_luna[0] < _terra[0], "D  luna is cheaper than terra")
-ok(RT.price_basis("gpt-5.6-terra") in ("estimated", "configured"),
-   "D  every tier rate is reported as an ESTIMATE, never as a published one")
+ok(all(RT.price_basis(m) == "published"
+        for m in ("gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna")),
+   "D  current GPT-5.6 tier rates are marked published")
 ok(RT._price_key("gpt-5.6-sol") == "gpt-5.6-sol",
    "D  the longest key wins, so a tier is never priced as the family")
 
@@ -479,6 +480,63 @@ ok("w3" in LCR.reason_of({"document": "Policy.PDF", "window": 3}),
 ok("TRUNCATED" in LCR.reason_of({"truncated": True}),
    "M  ... and says so when the answer was cut off")
 
+
+
+
+# ═══ N — sparse extraction output: evidence coverage stays broad, nulls stop costing
+print("\nN  flat extraction returns sparse JSON")
+_q = DR._build_doc_question("POLICY", "Policy.pdf")
+ok("OMIT fields that are missing" in _q and "do NOT emit nulls" in _q,
+   "N  the extraction prompt requests only supported fields")
+ok("Extract EVERY field" in _q,
+   "N  the full field vocabulary/evidence coverage is still requested")
+ok('"insured": null' not in _q and "null,  //" not in _q,
+   "N  the 17K field menu does not leak into the per-call prompt")
+
+# ═══ O — legacy AI SI is a recovery path, not a normal duplicate
+print("\nO  legacy AI SI is deferred behind the structured policy repository")
+_rp_src = open(os.path.join(_ROOT, "backend", "rag", "report_prefetch.py"),
+               encoding="utf-8").read()
+ok("LEGACY AI SUM INSURED FALLBACK" in _rp_src,
+   "O  the legacy SI extractor is explicitly marked as fallback")
+_si_pos = _rp_src.rfind("_ai_extract_sum_insured(")
+_repo_pos = _rp_src.rfind("refresh_policy_relevance")
+ok(_si_pos > _repo_pos,
+   "O  legacy SI extraction is positioned after the authoritative repo stage")
+ok("_repo_si_complete = _repo_si_complete and _has_policy_doc" in _rp_src
+   and "if not _repo_si_complete:" in _rp_src,
+   "O  complete repo policy structures suppress duplicate SI extraction")
+
+# ═══ P — current GPT-5.6 pricing and long-context accounting
+print("\nP  current GPT-5.6 pricing")
+ok(RT._model_pricing("gpt-5.6-sol") == (4.0, 20.0),
+   "P  Sol uses current $4/$20 standard rate")
+ok(RT._model_pricing("gpt-5.6-terra") == (2.0, 12.0),
+   "P  Terra uses current $2/$12 standard rate")
+ok(RT._model_pricing("gpt-5.6-luna") == (0.20, 1.20),
+   "P  Luna uses current $0.20/$1.20 standard rate")
+ok(abs(RT.estimate_token_cost("gpt-5.6-sol", 100000, 0, 1000)
+       - ((100000 * 4.0) + (1000 * 20.0)) / 1_000_000) < 1e-12,
+   "P  normal Sol usage uses standard pricing")
+ok(RT.estimate_token_cost("gpt-5.6-sol", 273000, 0, 1000)
+   > RT.estimate_token_cost("gpt-5.6-sol", 271000, 0, 1000),
+   "P  >272K input usage receives the long-context multiplier")
+
+
+
+
+# ═══ Q — ILA/FSR narrative wording does not re-pay policy relevance
+print("\nQ  relevance context is reusable across report types")
+_DR = open(os.path.join(_ROOT, "backend", "rag", "doc_repo.py"),
+           encoding="utf-8").read()
+_RP = open(os.path.join(_ROOT, "backend", "rag", "report_prefetch.py"),
+           encoding="utf-8").read()
+ok("build_loss_context_key" in _DR and "_relevance_cache" in _DR,
+   "Q  stable case-context relevance cache exists")
+ok("context_key=_lc2_key" in _RP,
+   "Q  prefetch passes the stable context key")
+ok("source_fp" in _DR and "core_hash" in _DR,
+   "Q  new/changed policy sources or stable claim facts invalidate it")
 
 print("\n%d checks, %d failed" % (CHECKS[0], CHECKS[1]))
 sys.exit(1 if CHECKS[1] else 0)
