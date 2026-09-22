@@ -129,6 +129,24 @@ _FSR_NARRATIVE_KEYS = (
 _ILA_NARRATIVE_KEYS = ("ila_occurrence",)
 # Back-compat: some callers/tests still import this name.
 _NARRATIVE_KEYS = _FSR_NARRATIVE_KEYS
+# The Fire ILA's report-type narrative (repo_narrative FIRE_NARRATIVE_KEYS).
+_FIRE_ILA_NARRATIVE_KEYS = ("fire_circumstances", "fire_eyewitness",
+                            "fire_nature_extent", "fire_observations",
+                            "fire_pp_cause", "fire_semantic")
+
+
+def _is_fire_ila(department: str, report_type: str) -> bool:
+    """Department Fire, report type ILA: the Fire ILA profile."""
+    return (str(department or "").strip().lower() == "fire"
+            and str(report_type or "ILA").upper() != "FSR")
+
+
+def _narrative_keys(report_type: str, department: str = ""):
+    """The occurrence family that belongs to THIS report (type + department)."""
+    if _is_fire_ila(department, report_type):
+        return _FIRE_ILA_NARRATIVE_KEYS
+    return (_FSR_NARRATIVE_KEYS if str(report_type or "ILA").upper() == "FSR"
+            else _ILA_NARRATIVE_KEYS)
 
 
 def _saved_narrative(session_id: str, report_type: str, keys,
@@ -174,7 +192,8 @@ def _gen_report_narrative(req: "ReportRequest", fields: Dict[str, Any],
     Returns {"fields": {...}, "detailed_observations": {...}} or {} when the
     repo pipeline is off or no repo exists on disk. Never fabricates.
     """
-    if os.getenv("USE_REPO_PIPELINE", "false").lower() != "true":
+    if (os.getenv("USE_REPO_PIPELINE", "false").lower() != "true"
+            and not _is_fire_ila(req.department, req.report_type)):
         return {}
     try:
         from backend.rag.doc_repo import load_repo
@@ -249,9 +268,10 @@ def _resolve_narrative(req: "ReportRequest", fields: Dict[str, Any],
     Manual edits are applied after this and still win.
     """
     rtype = (req.report_type or "ILA").upper()
+    dept = getattr(req, "department", "Engineering") or "Engineering"
     force = bool(getattr(req, "force_regenerate", False))
     is_fsr = rtype == "FSR"
-    keys = _FSR_NARRATIVE_KEYS if is_fsr else _ILA_NARRATIVE_KEYS
+    keys = _narrative_keys(rtype, dept)
 
     # One on-demand generation per (case, report type). The PDF job and the
     # DOCX job are separate background tasks over the same report: fired within
@@ -345,19 +365,21 @@ def _ensure_report_type_narrative(session_id: str, fields: Dict[str, Any],
     generated so no second copy is ever written.
     """
     rtype = (report_type or "ILA").upper()
-    keys = _FSR_NARRATIVE_KEYS if rtype == "FSR" else _ILA_NARRATIVE_KEYS
+    keys = _narrative_keys(rtype, department)
+    _fire = _is_fire_ila(department, rtype)
     out = dict(fields or {})
     if all(str(out.get(k) or "").strip() for k in keys):
         # Nothing to generate — but the asset still has to be FINAL before the
         # Report Builder shows it, or the Builder holds the model's bullets
         # while the report prints the composed section. Idempotent.
-        return finalise_ila_occurrence(out) if rtype != "FSR" else out
+        return (finalise_ila_occurrence(out) if rtype != "FSR" and not _fire
+                else out)
     try:
         req = ReportRequest(session_id=session_id, department=department,
                             report_type=rtype, sub_type=sub_type)
         prov: Dict[str, Any] = {}
         _resolve_narrative(req, out, prov, {})
-        if rtype != "FSR":
+        if rtype != "FSR" and not _fire:
             # The Report Builder must be handed the FINAL text — the same text
             # the PDF and the DOCX will print. Composing it here (and marking
             # it) is what removed the renderer-side append.
@@ -732,8 +754,8 @@ def _wrap_address_lines(text, max_len=_ADDR_WRAP_LEN):
 REPORT_FONT         = "Bookman Old Style"
 # TTF basenames for the PDF, in (regular, bold, italic, bold-italic) order.
 REPORT_FONT_FILES   = ("BOOKOS.TTF", "BOOKOSB.TTF", "BOOKOSI.TTF", "BOOKOSBI.TTF")
-REPORT_FONT_PT      = 10
-REPORT_LINE_SPACING = 1.25          # Word "1.5 lines" / PDF leading = pt * 1.5
+REPORT_FONT_PT      = 11
+REPORT_LINE_SPACING = 1.5           # Word "1.5 lines" / PDF leading = pt * 1.5
 REPORT_PARA_SPACE_PT = 6           # gap between paragraphs (0.5 line at 12pt)
 # Phase 15: an ILA is held to its page target by CONTENT, not by typography —
 # same font, same 1.5 spacing, same paragraph gaps as an FSR. The levers are the
@@ -1088,7 +1110,7 @@ def _reconcile_report_measurements(report: dict) -> None:
     keys = [k for k, *_ in _NARRATIVE_SPEC] + ["project_description",
                                                "nature_extent_of_damage"]
     pool = {k: raw[k] for k in dict.fromkeys(keys)
-            if isinstance(raw.get(k), str) and raw.get(k)}
+            if isinstance(raw.get(k), str) and raw.get(k) and k != "fire_semantic"}
     if not pool:
         return
     pool, notes = reconcile_measurements(pool)
@@ -3407,7 +3429,10 @@ def _ear_claim_note(raw, report_type, sub_type=""):
 # the section-heading detection and the source filenames. These keys are read
 # back with json.loads, never printed, so no text normalisation belongs on them.
 _JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
-                      "clause_selections"}
+                      "clause_selections",
+                      # Fire ILA structured data (repo_fill / repo_narrative)
+                      "fire_si_rows", "fire_excess_rows", "fire_property_definitions",
+                      "fire_claimed_contents", "fire_semantic", "_fire_candidates"}
 
 
 def _apply_fmt(fields):
@@ -3495,6 +3520,522 @@ def _compute_completeness(fields, schema):
                 "present": pp_present, "absent": pp_absent,
                 "score": round(len(pp_present) / max(len(POLICY_PARTICULAR_KEYS), 1) * 100, 1),
             }}
+
+# ═══ FIRE ILA — the report model (department Fire, report type ILA) ══════════
+# ONE deterministic composer, no model call. It reads the report fields the
+# pipeline already holds and returns the whole Fire ILA — page 1, every section
+# in order — plus a field-level provenance record. Both renderers print THIS
+# model and recompose it from raw_fields on every render (so a saved report is
+# printed under today's rules), which makes PDF == DOCX structural, not manual.
+#
+# Missing data, one convention for the whole report:
+#   FIRE_USER_FILL  a value the surveyor supplies or confirms (survey date,
+#                   provision, reserve, insurable interest, status without an
+#                   LOR date, a section with no evidence, a sum insured nothing
+#                   judged applicable). Inside a sentence it prints as a
+#                   bracketed slot.
+#   FIRE_NOT_FOUND  the policy was read and does not state the value
+#                   (occupancy / type of shop).
+FIRE_USER_FILL = "To be Filled by User"
+FIRE_NOT_FOUND = "Not found in the document."
+_FIRE_SLOT = f"[{FIRE_USER_FILL}]"
+FIRE_ILA_TITLE = "IMMEDIATE LOSS ADVICE REPORT"
+FIRE_ILA_SUBTITLE = "(ISSUED WITHOUT PREJUDICE)"
+_FIRE_PP_INTRO = ("The relevant details of the Policy of Insurance procured by "
+                  "the Insured are provided as under:")
+_FIRE_PREAMBLE_P2 = ("During the survey, we recorded the statement of the "
+                     "insured/representative, took photographs evidencing the "
+                     "damage, and explained the list of required documents.")
+_FIRE_PREAMBLE_P3 = ("Based on our inspection, preliminary verification, and "
+                     "discussions held during the survey, we hereby submit this "
+                     "Immediate Loss Advice Report (ILA).")
+_FIRE_OBS_MAX = 7                  # model bullets; the stock line adds one more
+
+# The data-source matrix: every Fire ILA value, where it comes from, and how.
+FIRE_SOURCE_MAP = [
+    # (report value, source class, source / rule)
+    ("Ref. No.",                 "API",           "jobNo"),
+    ("Insurers' Claim No.",      "API",           "insuranceClaimNo (Awaited when blank)"),
+    ("Insurer name + address",   "API",           "insurerName + insAdd; policy issuing office when the API has no address"),
+    ("Insured name + address",   "API",           "insuredName + insuredAddress; policy address when blank"),
+    ("Policy type / number",     "API",           "policyType / policyNo"),
+    ("Period of insurance",      "API",           "policyFrom / policyTo"),
+    ("Date of loss",             "API",           "dateLoss"),
+    ("Date of intimation",       "API",           "intimationDate"),
+    ("Date of survey",           "API",           "surveyDate (else survey notes)"),
+    ("Place of loss",            "API",           "lossAddress (else claim documents)"),
+    ("Cause of loss (claim)",    "API",           "causeLoss, one line"),
+    ("Loss claimed",             "API",           "estimatedLoss ONLY"),
+    ("Eyewitness name",          "API",           "intematePerson"),
+    ("LOR date (status)",        "API",           "lorDate"),
+    ("Type of shop",             "POLICY",        "occupancy printed in the policy (one Fire policy read)"),
+    ("Risk location",            "POLICY",        "risk location printed in the policy schedule"),
+    ("Sum insured rows",         "POLICY",        "schedule rows, printed only on an explicit applicable verdict"),
+    ("Excess",                   "POLICY",        "excess rows, printed only on an explicit applicable verdict"),
+    ("Property definition",      "POLICY",        "the policy's own definition of the insured category"),
+    ("Affected items",           "CLAIM DOCUMENT","item name + specification (same logic as Engineering)"),
+    ("Stock figures",            "CLAIM DOCUMENT","stock statement: total / damaged / safe"),
+    ("Claimed contents",         "CLAIM DOCUMENT","claim letter / bill, never the policy"),
+    ("Time of loss",             "CLAIM DOCUMENT","statement / survey notes / fire report"),
+    ("About the insured",        "LLM",           "common narrative, generated once per case"),
+    ("Circumstances of loss",    "LLM",           "fire_circumstances (claim documents only)"),
+    ("Eyewitness statement",     "LLM",           "fire_eyewitness (first-person summary)"),
+    ("Nature & extent",          "LLM",           "fire_nature_extent"),
+    ("Observations (bullets)",   "LLM",           "fire_observations"),
+    ("Purview: cause of loss",   "LLM",           "fire_pp_cause"),
+    ("Premises / use / business / property match / occupancy conformity",
+                                 "LLM",           "fire_semantic (judged against structured policy facts)"),
+    ("Total sum insured",        "DETERMINISTIC", "sum of printed rows, nested rows not added twice"),
+    ("Policy validity",          "DETERMINISTIC", "date of loss vs policy period"),
+    ("Risk location match",      "DETERMINISTIC", "loc_match.location_match"),
+    ("Time of day",              "DETERMINISTIC", "hour of the time of loss"),
+    ("Stock comparison bullet",  "DETERMINISTIC", "stock statement figures, only when stated"),
+    ("Insured's claim / Provision / Status sentences", "DETERMINISTIC", "fixed templates, interpolated"),
+    ("Preamble P2/P3, headings, labels", "STATIC",    "fixed report wording"),
+    ("Provision amount / Insurable interest", "STATIC", "To be Filled by User"),
+]
+
+
+def _fire_source(prov: dict, key: str):
+    """(source, source_document, deterministic_or_llm, evidence) of a field."""
+    p = (prov or {}).get(key) or {}
+    s = str(p.get("source") or "")
+    pages = str(p.get("pages") or "")
+    if s in ("website_api", "api"):
+        return "API", "_api_fields.json", "api", ""
+    if s == "repo:policy_structure":
+        return ("POLICY", "structured Fire policy extraction (one read)",
+                "llm_extraction+deterministic_selection", "")
+    if s == "repo:multi":
+        return "CLAIM DOCUMENT", "several claim documents", "deterministic", ""
+    if s.startswith("repo:"):
+        return ("DOCUMENT", s[5:], "llm_extraction_verbatim",
+                f"pages {pages}" if pages else "")
+    if s in ("manual", "user_saved"):
+        return "USER", "Report Builder edit", "user_edit", ""
+    if s.endswith("_narrative") or s.endswith("_saved"):
+        return ("LLM", "claim documents (policy text excluded)", "llm_narrative", "")
+    if s == "field_cache":
+        return "CACHE", "field cache (earlier run of this case)", "cached", ""
+    return (s or "missing"), "", (s or "missing"), ""
+
+
+def _fire_json(raw: dict, key: str):
+    try:
+        return json.loads(raw.get(key) or "null")
+    except (ValueError, TypeError):
+        return None
+
+
+def _fire_date(v) -> str:
+    """dd-mm-yyyy of the first date in `v`; the value as written if none."""
+    d = _parse_dmy(v)
+    if d:
+        return d.strftime("%d-%m-%Y")
+    return _norm_dates(_gc(v).split("\n")[0].strip())
+
+
+def _fire_deshout(v: str) -> str:
+    v = (v or "").strip()
+    return (v[:1].upper() + v[1:].lower()) if v.isupper() else v
+
+
+def _fire_duration(t) -> str:
+    """Part of the day of a recorded time of loss: '5:00 AM' -> 'morning'.
+    From the stated hour when there is one, else from a stated part of day."""
+    s = str(t or "").lower()
+    m = re.search(r"\b(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?\s*m\.?|p\.?\s*m\.?|hrs?|hours)?\b", s)
+    if m:
+        h = int(m.group(1))
+        ap = (m.group(3) or "").replace(".", "").replace(" ", "")
+        if ap.startswith("p") and h < 12:
+            h += 12
+        elif ap.startswith("a") and h == 12:
+            h = 0
+        if 0 <= h <= 23 and (ap or m.group(2)):
+            return ("early hours" if h < 4 else "morning" if h < 12 else
+                    "afternoon" if h < 16 else "evening" if h < 20 else "night")
+    for w in ("early hours", "early morning", "morning", "afternoon", "evening",
+              "midnight", "night"):
+        if w in s:
+            return "night" if w == "midnight" else w
+    return ""
+
+
+def _fire_paras(v) -> List[str]:
+    return [p.strip() for p in re.split(r"\n\s*\n|\n", _gc(v)) if p.strip()]
+
+
+def compose_fire_ila(report: dict) -> dict:
+    """The complete Fire ILA model + provenance. Pure; zero AI."""
+    from backend.rag.repo_fill import fire_si_counted, fire_si_total
+    from backend.rag.loc_match import location_match
+    raw = dict((report or {}).get("raw_fields") or {})
+    prov = (report or {}).get("field_provenance") or {}
+    hdr = (report or {}).get("header_overrides") or raw.get("_header_overrides") or {}
+    P: List[Dict[str, str]] = []
+
+    def rec(field, value, key="", source="", doc="", kind="", evidence=""):
+        if key and not source:
+            source, doc, kind, evidence = _fire_source(prov, key)
+        if value in ("", None, FIRE_USER_FILL, FIRE_NOT_FOUND) and not source:
+            source, kind = "missing", "user_fill" if value != FIRE_NOT_FOUND else "not_found"
+        P.append({"field": field, "value": value, "source": source,
+                  "source_document": doc, "deterministic_or_llm": kind,
+                  "evidence_reference": evidence})
+        return value
+
+    sem = _fire_json(raw, "fire_semantic") or {}
+    sem = sem if isinstance(sem, dict) else {}
+    pm = sem.get("property_match") if isinstance(sem.get("property_match"), dict) else {}
+    sem_src = _fire_source(prov, "fire_semantic")
+
+    def _first(*keys):
+        for k in keys:
+            if _gc(raw.get(k)).strip():
+                return k
+        return ""
+
+    # ── Page 1 ───────────────────────────────────────────────────────────────
+    ref = _gc(hdr.get("ref_no") or raw.get("ref_no") or raw.get("akg_ref")).strip()
+    date = _gc(hdr.get("date") or (report or {}).get("generated_at")
+               or datetime.now().strftime("%d-%m-%Y")).strip()
+    ins_v = _addr_only(_strip_ms(_smart_caps(_gc(hdr.get("insurer") or raw.get("insurer")))))
+    ins_lines = [ln.strip() for ln in ins_v.split("\n") if ln.strip()]
+    ins_lines = ins_lines[:1] + [w for ln in ins_lines[1:] for w in _wrap_address_lines(ln)]
+    claim_no = _gc(hdr.get("insurer_claim_no") or raw.get("insurer_claim_no")).strip() or "Awaited"
+    insd = _smart_caps(_gc(raw.get("insured")))
+    insd_lines = [ln.strip() for ln in insd.split("\n") if ln.strip()]
+    insd_lines = insd_lines[:1] + [w for ln in insd_lines[1:] for w in _wrap_address_lines(ln)]
+    insured_name = insd_lines[0] if insd_lines else FIRE_USER_FILL
+    ptype = _smart_caps(_gc(raw.get("type_of_policy")), True).strip().rstrip(".,")
+    pno = _gc(hdr.get("policy_no") or raw.get("policy_no")).split("\n")[0].strip()
+    policy_tn = "\n".join(x for x in (ptype, pno) if x) or FIRE_USER_FILL
+    if hdr.get("ref_no"):
+        rec("Ref. No.", ref, source="USER", doc="header override", kind="user_edit")
+    else:
+        rec("Ref. No.", ref or FIRE_USER_FILL, _first("ref_no", "akg_ref"))
+    rec("Date", date, source="DETERMINISTIC", doc="report date / header override",
+        kind="deterministic")
+    rec("Insurer", "\n".join(ins_lines) or FIRE_USER_FILL, "insurer")
+    rec("Insurers' Claim No.", claim_no, "insurer_claim_no")
+    rec("Name of the Insured", insured_name, "insured")
+    rec("Policy Type & No.", policy_tn, "policy_no")
+    page1 = {"title": FIRE_ILA_TITLE, "subtitle": FIRE_ILA_SUBTITLE,
+             "ref_no": ref or FIRE_USER_FILL, "date": date,
+             "insurer_lines": ins_lines, "claim_no": claim_no,
+             "box": [["NAME OF THE INSURED", insured_name],
+                     ["POLICY TYPE & NO.", policy_tn]]}
+
+    # ── Claim details ────────────────────────────────────────────────────────
+    k_dol = _first("date_of_loss")
+    k_doi = _first("date_of_intimation", "intimation_date", "date_of_appointment")
+    k_dos = _first("date_of_survey")
+    dol, doi, dos = (_fire_date(raw.get(k)) if k else "" for k in (k_dol, k_doi, k_dos))
+    place = _smart_caps(_gc(raw.get("location_of_loss"))).replace("\n", ", ").strip().rstrip(".,")
+    k_cause = _first("cause_of_loss_brief", "cause_of_loss_short")
+    cause_brief = _fire_deshout(_gc(raw.get(k_cause)).split("\n")[0]) if k_cause else ""
+    affected = _debold(_compose_affected_items(raw)).strip()
+    # LOSS CLAIMED is the API's estimatedLoss and nothing else: a document
+    # estimate that filled md_intimated_loss when the API was blank is not it.
+    _lsrc = str((prov.get("md_intimated_loss") or {}).get("source") or "")
+    loss_claimed = (fmt_money(_gc(raw.get("md_intimated_loss")))
+                    if _lsrc in ("website_api", "api", "manual", "user_saved")
+                    and _gc(raw.get("md_intimated_loss")).strip() else "")
+    provision_amt = (fmt_money(_gc(raw.get("fire_provision_amount")))
+                     if _gc(raw.get("fire_provision_amount")).strip() else "")
+    claim_rows = [
+        ["DATE OF LOSS", rec("Date of Loss", dol or FIRE_USER_FILL, k_dol)],
+        ["DATE OF INTIMATION TO US", rec("Date of Intimation", doi or FIRE_USER_FILL, k_doi)],
+        ["DATE OF SURVEY", rec("Date of Survey", dos or FIRE_USER_FILL, k_dos)],
+        ["PLACE OF LOSS", rec("Place of Loss", place or FIRE_USER_FILL, "location_of_loss")],
+        ["CAUSE OF LOSS", rec("Cause of Loss (claim details)", cause_brief or FIRE_USER_FILL, k_cause)],
+        ["AFFECTED ITEMS", rec("Affected Items", affected or FIRE_USER_FILL,
+                               _first("affected_items_specification", "affected_item_name"))],
+        ["LOSS CLAIMED", rec("Loss Claimed", loss_claimed or FIRE_USER_FILL,
+                             "md_intimated_loss" if loss_claimed else "")],
+        ["PROVISION AMOUNT", rec("Provision Amount", provision_amt or FIRE_USER_FILL,
+                                 "fire_provision_amount" if provision_amt else "")],
+    ]
+
+    # ── Policy particulars ───────────────────────────────────────────────────
+    _per = _dates_in(raw.get("policy_period"))
+    period = (f"From {_per[0].strftime('%d-%m-%Y')} To {_per[-1].strftime('%d-%m-%Y')}"
+              if len(_per) >= 2 else _gc(raw.get("policy_period")).strip())
+    occupancy = _gc(raw.get("fire_policy_occupancy")).strip()
+    si_rows = [r for r in (_fire_json(raw, "fire_si_rows") or []) if isinstance(r, dict)]
+    counted = fire_si_counted(si_rows)
+    total = fire_si_total(si_rows)
+    total_txt = fmt_money(str(total)) if total is not None else ""
+    si_src = _fire_source(prov, "fire_si_rows")
+    for r, c in zip(si_rows, counted):
+        rec("Sum Insured: " + str(r.get("description") or ""),
+            fmt_money(r.get("amount")), source=si_src[0],
+            doc=str(r.get("source_file") or si_src[1]), kind=si_src[2],
+            evidence=(str(r.get("relevance") or "") + ("" if c else
+                      " (nested under a printed row - not added to the total)")).strip())
+    rec("Total Sum Insured", total_txt or FIRE_USER_FILL, source="DETERMINISTIC" if total_txt else "",
+        doc="sum of the printed sum insured rows", kind="deterministic" if total_txt else "")
+    ex_rows = [r for r in (_fire_json(raw, "fire_excess_rows") or []) if isinstance(r, dict)]
+    ex_lines = [money_in_text(f"{r.get('claim_type')}: {r.get('text')}" if len(ex_rows) > 1
+                              and r.get("claim_type") else str(r.get("text") or ""))
+                for r in ex_rows]
+    ex_src = _fire_source(prov, "fire_excess_rows")
+    for r in ex_rows:
+        rec("Excess: " + str(r.get("claim_type") or ""), money_in_text(str(r.get("text") or "")),
+            source=ex_src[0], doc=str(r.get("source_file") or ex_src[1]), kind=ex_src[2],
+            evidence=str(r.get("relevance") or ""))
+    if not ex_rows:
+        rec("Excess", FIRE_USER_FILL)
+    si_table = None
+    if si_rows:
+        si_table = {"header": ["Insured Item", "Sum Insured"],
+                    "rows": [[_gc(r.get("description")), fmt_money(r.get("amount")), not c]
+                             for r, c in zip(si_rows, counted)],
+                    "total": total_txt}
+    # Keep the applicable excess visibly attached to Policy Particulars before
+    # the nested SI table continues onto the following page.
+    pol_rows = [
+        {"label": "POLICY TYPE & NO.", "value": policy_tn},
+        {"label": "INSURER", "value": "\n".join(ins_lines) or FIRE_USER_FILL, "bold_first": bool(ins_lines)},
+        {"label": "INSURED", "value": "\n".join(insd_lines) or FIRE_USER_FILL, "bold_first": bool(insd_lines)},
+        {"label": "PERIOD OF INSURANCE", "value": rec("Period of Insurance", period or FIRE_USER_FILL, "policy_period")},
+        {"label": "TYPE OF SHOP", "value": rec("Type of Shop", occupancy or FIRE_NOT_FOUND,
+                                                "fire_policy_occupancy" if occupancy else "")},
+        {"label": "EXCESS", "value": "\n".join(ex_lines) or FIRE_USER_FILL},
+        {"label": "TOTAL SUM INSURED", "value": total_txt or FIRE_USER_FILL},
+        {"label": "SUM INSURED", "value": "" if si_table else FIRE_USER_FILL, "table": si_table},
+    ]
+    rec("Insured", "\n".join(insd_lines) or FIRE_USER_FILL, "insured")
+
+    # ── Preamble ─────────────────────────────────────────────────────────────
+    premises = re.sub(r"^the\s+", "", str(sem.get("affected_premises") or "").strip(), flags=re.I)
+    p1 = (f"Pursuant to the instructions received from your office vide email dated "
+          f"{doi or _FIRE_SLOT}, we contacted the insured and upon mutual confirmation, "
+          f"we carried out physical inspection of the {premises or 'affected premises'} "
+          f"situated at {('“' + place + '”') if place else _FIRE_SLOT} on "
+          f"{dos or _FIRE_SLOT}, in the presence of the insured.")
+    rec("Preamble paragraph 1", p1, source="DETERMINISTIC", doc="template + intimation "
+        "date, survey date, place of loss" + (" + affected premises (LLM)" if premises else ""),
+        kind="deterministic" + ("+llm_phrase" if premises else ""))
+
+    # ── Narrative sections ──────────────────────────────────────────────────
+    about = [p.strip() for p in _vary_we(_about_scrub(_gc(raw.get("about_the_insured")))).split("\n\n")
+             if p.strip()]
+    rec("About the Insured", "\n\n".join(about) or FIRE_USER_FILL, "about_the_insured" if about else "")
+    circ = _fire_paras(raw.get("fire_circumstances"))
+    rec("Circumstances of Loss", "\n\n".join(circ) or FIRE_USER_FILL, "fire_circumstances" if circ else "")
+    stmt = _fire_paras(raw.get("fire_eyewitness"))
+    person = _gc(raw.get("intimate_person")).strip()
+    rec("Eyewitness name", person, "intimate_person" if person else "")
+    rec("Statement of Eyewitness", " ".join(stmt) or FIRE_USER_FILL, "fire_eyewitness" if stmt else "")
+    nature = _fire_paras(raw.get("fire_nature_extent"))
+    rec("Nature & Extent of Damage", " ".join(nature) or FIRE_USER_FILL, "fire_nature_extent" if nature else "")
+    obs = [re.sub(r"^\s*[•➤◦\-*]\s*", "", ln).strip()
+           for ln in _gc(raw.get("fire_observations")).split("\n") if ln.strip()][:_FIRE_OBS_MAX]
+    obs = [o for o in obs if o]
+    rec("Observations & Findings (LLM bullets)", "\n".join(obs) or "", "fire_observations" if obs else "")
+    stock = {k: _gc(raw.get(f"fire_stock_{k}")).strip() for k in ("total", "damaged", "safe")}
+    stock_line = ""
+    if stock["total"] and (stock["damaged"] or stock["safe"]):
+        stock_line = (f"The stock statement indicated total stock of {fmt_money(stock['total'])} "
+                      f"prior to the incident"
+                      + (f", of which stock valued at {fmt_money(stock['damaged'])} was "
+                         f"reported damaged/burnt" if stock["damaged"] else "")
+                      + ((" while" if stock["damaged"] else ", of which") + f" stock valued at "
+                         f"{fmt_money(stock['safe'])} remained safe/unaffected" if stock["safe"] else "")
+                      + ".")
+    elif stock["damaged"] or stock["safe"]:
+        stock_line = ("The stock statement indicated stock valued at "
+                      + " and stock valued at ".join(
+                          f"{fmt_money(v)} as {w}" for v, w in (
+                              (stock["damaged"], "damaged/burnt"), (stock["safe"], "safe/unaffected")) if v)
+                      + ".")
+    if stock_line:
+        obs.append(stock_line)
+        rec("Observations: stock comparison", stock_line, source="DETERMINISTIC",
+            doc=str((prov.get("fire_stock_damaged") or prov.get("fire_stock_total")
+                     or {}).get("source") or "").replace("repo:", ""),
+            kind="deterministic")
+
+    # ── Policy purview ───────────────────────────────────────────────────────
+    ppc = _fire_paras(raw.get("fire_pp_cause"))
+    rec("Purview: Cause of Loss", "\n\n".join(ppc) or FIRE_USER_FILL, "fire_pp_cause" if ppc else "")
+    d_loss, validity = _parse_dmy(raw.get(k_dol)) if k_dol else None, FIRE_USER_FILL
+    if d_loss and len(_per) >= 2:
+        _dur = _fire_duration(raw.get("fire_time_of_loss"))
+        _ds = d_loss.strftime("%d-%m-%Y")
+        validity = ((f"The subject incident of loss occurred in the {_dur} of {_ds}" if _dur
+                     else f"The subject incident of loss occurred on {_ds}")
+                    + f", while the policy period is valid from {_per[0].strftime('%d-%m-%Y')} "
+                      f"to {_per[-1].strftime('%d-%m-%Y')}. Hence, the date of loss "
+                    + ("falls within the policy period and the policy was valid and in force "
+                       "as on the date of loss." if _per[0] <= d_loss <= _per[-1] else
+                       "does not fall within the policy period and the policy was not valid."))
+    rec("Purview: Policy Validity", validity, source="DETERMINISTIC" if validity != FIRE_USER_FILL else "",
+        doc="date of loss vs policy period" + (" + time of loss" if raw.get("fire_time_of_loss") else ""),
+        kind="deterministic" if validity != FIRE_USER_FILL else "")
+    risk = _smart_caps(_gc(raw.get("fire_risk_location"))).replace("\n", ", ").strip().rstrip(".,")
+    if risk and place:
+        same = location_match(risk, place)[0]
+        place_txt = (f"The risk location was printed in the policy schedules as “{risk}” which "
+                     f"{'matches' if same else 'does not match'} with the loss location “{place}”.")
+    elif place:
+        place_txt = (f"The risk location was not found in the policy document. The loss "
+                     f"location is “{place}”.")
+    else:
+        place_txt = FIRE_USER_FILL
+    rec("Purview: Place (Risk Location)", place_txt, source="DETERMINISTIC" if place else "",
+        doc="loc_match(policy risk location, loss location)", kind="deterministic" if place else "")
+    cat = str(pm.get("insured_category") or "").strip()
+    items = str(pm.get("damaged_items") or "").strip()
+    verdict = str(pm.get("comes_under_definition") or "").strip().lower()
+    excluded = str(pm.get("excluded_items") or "").strip()
+    defs = [d for d in (_fire_json(raw, "fire_property_definitions") or []) if isinstance(d, dict)]
+    _def = next((d for d in defs if _norm_item_text(d.get("name")) == _norm_item_text(cat)), None) \
+        or next((d for d in defs if _norm_item_text(d.get("name")) and
+                 _norm_item_text(d.get("name")) in _norm_item_text(cat)), None)
+    if cat and items and verdict in ("yes", "no"):
+        plural = ("," in items) or (" and " in items)
+        verb = (("come" if plural else "comes") if verdict == "yes"
+                else ("do not come" if plural else "does not come"))
+        prop_txt = (f"The insurance coverage has been obtained against ‘{cat}’ and the claim "
+                    f"has been lodged for {items}, which {verb} under the definition of ‘{cat}’"
+                    + (f" (“{_def['definition']}”)" if _def else "")
+                    + f". Hence, we found the damaged items are "
+                    + ("covered" if verdict == "yes" else "not covered") + " under the policy.")
+        if excluded and verdict == "yes":
+            prop_txt += (f" However, {excluded} "
+                         + ("do" if ("," in excluded or " and " in excluded) else "does")
+                         + f" not come under the definition of ‘{cat}’.")
+    else:
+        prop_txt = FIRE_USER_FILL
+    rec("Purview: Property (Item Covered)", prop_txt,
+        source="LLM+DETERMINISTIC" if prop_txt != FIRE_USER_FILL else "",
+        doc="fire_semantic.property_match + policy definition" if prop_txt != FIRE_USER_FILL else "",
+        kind="llm_match+deterministic_template" if prop_txt != FIRE_USER_FILL else "")
+    use = str(sem.get("actual_premises_use") or "").strip()
+    conf = str(sem.get("occupancy_conforms") or "").strip().lower()
+    if not occupancy:
+        occ_txt = FIRE_NOT_FOUND
+    elif use and conf in ("yes", "no"):
+        occ_txt = (f"As per the policy, the type of premises/shop is described as ‘{occupancy}’. "
+                   f"On verification during the course of survey, we observed that the affected "
+                   f"premises is {use}. Thus, the occupancy at the risk location is in "
+                   + ("conformity" if conf == "yes" else "non-conformity")
+                   + " with the occupancy mentioned in the policy.")
+    else:
+        occ_txt = (f"As per the policy, the type of premises/shop is described as ‘{occupancy}’. "
+                   f"Actual use of the affected premises and its conformity with the policy "
+                   f"occupancy: {FIRE_USER_FILL}.")
+    rec("Purview: Risk Occupancy", occ_txt,
+        source=("POLICY+LLM" if occupancy else ""),
+        doc="policy occupancy + fire_semantic.actual_premises_use / occupancy_conforms"
+            if occupancy else "", kind="deterministic_template+llm_judgement" if occupancy else "")
+    rec("Purview: Insurable Interest", FIRE_USER_FILL, source="STATIC", kind="static")
+    purview = [
+        {"num": "i.", "title": "CAUSE OF LOSS", "paras": ppc or [FIRE_USER_FILL]},
+        {"num": "ii.", "title": "POLICY VALIDITY", "paras": [validity]},
+        {"num": "iii.", "title": "PLACE (RISK LOCATION)", "paras": [place_txt]},
+        {"num": "iv.", "title": "PROPERTY (ITEM COVERED)", "paras": [prop_txt]},
+        {"num": "v.", "title": "RISK OCCUPANCY", "paras": [occ_txt]},
+        {"num": "vi.", "title": "INSURABLE INTEREST", "paras": [FIRE_USER_FILL]},
+    ]
+
+    # ── Insured's claim / Provision / Status ────────────────────────────────
+    nature_word = str(sem.get("loss_nature") or "").strip().lower()
+    if not nature_word:
+        _c = cause_brief.lower()
+        nature_word = ("fire damage" if "fire" in _c else "theft" if re.search(r"theft|burglar", _c)
+                       else "water damage" if re.search(r"wet|water|flood|rain", _c) else "damage")
+    biz = re.sub(r"^the\s+", "", str(sem.get("insured_business_short") or "").strip(), flags=re.I)
+    comp = [r for r in (_fire_json(raw, "fire_claimed_contents") or []) if isinstance(r, dict)]
+    comp = [r for r in comp if str(r.get("description") or "").strip()]
+    comp_total = sum(v for v in (_amount_value_of(r.get("amount")) for r in comp) if v) if comp else 0
+    claim_txt = (f"The insured has intimated a provisional loss of {loss_claimed or 'Rs. ' + _FIRE_SLOT} "
+                 f"towards {nature_word} to the contents of the "
+                 f"{biz or 'insured premises'}")
+    if comp_total:
+        claim_txt += f", comprising contents amounting to {fmt_money(str(comp_total))}"
+        if len(comp) > 1:
+            claim_txt += " (" + "; ".join(
+                f"{(str(r['description'])[:1].lower() + str(r['description'])[1:])}: "
+                f"{fmt_money(r.get('amount'))}" for r in comp) + ")"
+    claim_txt += "."
+    rec("Insured's Claim", claim_txt, source="DETERMINISTIC", doc="template: estimatedLoss (API)"
+        + (" + claimed contents (claim documents)" if comp_total else "")
+        + (" + loss nature / business (LLM)" if sem else ""), kind="deterministic_template")
+    applicable_si_parts = []
+    for row, applies in zip(si_rows, counted):
+        amount = fmt_money(row.get("amount"))
+        if not applies or not amount:
+            continue
+        label = re.sub(r"\s*\([^)]*\)", "", str(row.get("description") or "")).strip()
+        if label:
+            applicable_si_parts.append(f"{label} SI of {amount}")
+    if total_txt and applicable_si_parts:
+        total_si_sentence = ("The applicable total Sum Insured under the relevant sections is "
+                              f"{total_txt}, comprising " + ", ".join(applicable_si_parts[:-1])
+                              + (" and " if len(applicable_si_parts) > 1 else "")
+                              + (applicable_si_parts[-1] if applicable_si_parts else "") + ".")
+    else:
+        total_si_sentence = (f"The applicable total Sum Insured under the relevant sections is "
+                             f"{total_txt or 'Rs. ' + _FIRE_SLOT}.")
+    prov_txt = (f"The Insured estimated their loss of {loss_claimed or 'Rs. ' + _FIRE_SLOT}. "
+                f"{total_si_sentence} "
+                f"Hence, based on our physical inspection and preliminary verification of the "
+                f"available information, the Underwriters are advised to maintain the "
+                f"precautionary reserve amount of {provision_amt or 'Rs. ' + _FIRE_SLOT} (approx.) "
+                f"at this stage (subject to the terms and conditions of the policy and revision "
+                f"upon receipt of the required documents from the Insured).")
+    rec("Provision Amount paragraph", prov_txt, source="DETERMINISTIC",
+        doc="template: estimatedLoss + total sum insured + user input", kind="deterministic_template")
+    k_lor = _first("lor_date")
+    status = (f"We have shared our List of preliminary required documents (LOR) with the "
+              f"insured vide email dated {_fire_date(raw.get(k_lor))} and the same are yet "
+              f"to be submitted by the insured." if k_lor else FIRE_USER_FILL)
+    rec("Status", status, k_lor)
+
+    stmt_section = ({"key": "eyewitness", "title": "STATEMENT OF EYEWITNESS", "kind": "statement",
+                     "intro": fire_eyewitness_intro(person),
+                     "quote": stmt}
+                    if stmt else
+                    {"key": "eyewitness", "title": "STATEMENT OF EYEWITNESS", "kind": "paras",
+                     "paras": [FIRE_USER_FILL]})
+    sections = [
+        {"key": "claim_details", "title": "CLAIM DETAILS", "kind": "table",
+         "rows": [{"label": a, "value": b} for a, b in claim_rows]},
+        {"key": "policy_particulars", "title": "POLICY PARTICULARS", "kind": "table",
+         "intro": _FIRE_PP_INTRO, "rows": pol_rows},
+        {"key": "preamble", "title": "PREAMBLE", "kind": "paras",
+         "paras": [p1, _FIRE_PREAMBLE_P2, _FIRE_PREAMBLE_P3]},
+        {"key": "about", "title": "ABOUT THE INSURED", "kind": "paras",
+         "paras": about or [FIRE_USER_FILL]},
+        {"key": "circumstances", "title": "CIRCUMSTANCES OF LOSS", "kind": "paras",
+         "paras": circ or [FIRE_USER_FILL]},
+        stmt_section,
+        {"key": "nature", "title": "NATURE & EXTENT OF DAMAGE", "kind": "paras",
+         "paras": [" ".join(nature)] if nature else [FIRE_USER_FILL]},
+        ({"key": "observations", "title": "OBSERVATIONS & FINDINGS", "kind": "bullets",
+          "items": obs} if obs else
+         {"key": "observations", "title": "OBSERVATIONS & FINDINGS", "kind": "paras",
+          "paras": [FIRE_USER_FILL]}),
+        {"key": "purview", "title": "POLICY PURVIEW", "kind": "subsections",
+         "subsections": purview},
+        {"key": "insured_claim", "title": "INSURED’S CLAIM", "kind": "paras", "paras": [claim_txt]},
+        {"key": "provision", "title": "PROVISION AMOUNT", "kind": "paras", "paras": [prov_txt]},
+        {"key": "status", "title": "STATUS", "kind": "paras", "paras": [status]},
+    ]
+    return {"profile": "fire_ila", "page1": page1, "sections": sections,
+            "provenance": P, "source_map": [
+                {"value": a, "source_class": b, "rule": c} for a, b, c in FIRE_SOURCE_MAP]}
+
+
+def _amount_value_of(v):
+    """Whole rupees of the first figure in `v` (repo_fill's one parser)."""
+    from backend.rag.repo_fill import _amount_value
+    return _amount_value(v)
+
 
 def _build_report(fields, obs, schema, department, report_type, sub_type, provenance=None, deleted_fields=None):
     from backend.rag.report_schema import get_sections
@@ -3919,7 +4460,8 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     # built. Both renderers then print what is in raw_fields, unchanged.
     # Idempotent: a value the Builder already finalised passes through as it is,
     # including one the surveyor edited.
-    if (req.report_type or "ILA").upper() != "FSR":
+    if ((req.report_type or "ILA").upper() != "FSR"
+            and not _is_fire_ila(req.department, req.report_type)):
         try:
             finalise_ila_occurrence(fields)
         except Exception as _e:
@@ -3932,6 +4474,11 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     report["hidden_sections"]  = hidden_sections
     report["photo_paths"]      = photo_paths
     report["header_overrides"] = header_overrides
+    if _is_fire_ila(req.department, req.report_type):
+        # The ONE Fire ILA model both renderers print, and its provenance.
+        # Deterministic, zero AI. Renderers recompose it from raw_fields, so a
+        # re-rendered saved report gets the same rules; this copy is the record.
+        report["fire_ila"] = compose_fire_ila(report)
     reports_dir = os.getenv("REPORTS_DIR","./storage/generated_reports")
     if not os.path.isabs(reports_dir): reports_dir = os.path.join(PROJECT_ROOT, reports_dir)
     os.makedirs(reports_dir, exist_ok=True)
@@ -4057,11 +4604,266 @@ def _render_photos_pdf(elems, photo_paths, page_width_pts):
         elems.append(Spacer(1, 3*mm))
 
 
+def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths):
+    """The Fire ILA as flowables, from compose_fire_ila's model.
+
+    Called from inside _render_pdf with THAT renderer's styles, fonts and
+    bullet mechanism, on THAT renderer's page templates — so the Fire ILA uses
+    the same typography, first-page banner, footer, photo grid and sign-off as
+    every other report. Page 1 is the identification page; every later section
+    is a navy-headed bordered box in the Engineering section style."""
+    from reportlab.platypus import (Paragraph, Spacer, Table, TableStyle, Image,
+                                    CondPageBreak, NextPageTemplate, PageBreak)
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_RIGHT
+    from reportlab.lib.units import mm
+    from reportlab.lib import colors
+
+    brd = colors.HexColor("#94a3b8")
+    COL1 = 62 * mm
+
+    def t(s):
+        return _dev_font_wrap(_si_esc(s))
+
+    st_title = ParagraphStyle("fz_title", parent=S["body"], fontName=BF,
+                              fontSize=REPORT_FONT_PT + 2,
+                              leading=(REPORT_FONT_PT + 2) * REPORT_LINE_SPACING,
+                              alignment=TA_CENTER, textColor=SEC)
+    st_c = ParagraphStyle("fz_c", parent=S["body"], alignment=TA_CENTER)
+    st_r = ParagraphStyle("fz_r", parent=S["body"], alignment=TA_RIGHT)
+    st_j = ParagraphStyle("fz_j", parent=S["body"], alignment=TA_JUSTIFY)
+    st_amt = ParagraphStyle("fz_amt", parent=S["val"], alignment=TA_RIGHT)
+    st_sub = ParagraphStyle("fz_sub", parent=S["body"], leftIndent=9 * mm,
+                            firstLineIndent=0, bulletIndent=0, bulletFontName=BF)
+    st_sub_j = ParagraphStyle("fz_sub_j", parent=st_j, leftIndent=9 * mm)
+    pad = [("VALIGN", (0, 0), (-1, -1), "TOP"),
+           ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+           ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4)]
+    E = []
+
+    # ── Page 1: identification only; the rest of the page stays blank ────────
+    p1 = model["page1"]
+    E += [Spacer(1, 6 * mm),
+          Paragraph(f"<b>{t(p1['title'])}</b>", st_title),
+          Paragraph(f"<b>{t(p1['subtitle'])}</b>", st_title),
+          Spacer(1, 8 * mm)]
+    rt = Table([[Paragraph(f"<b>Ref. No. {t(p1['ref_no'])}</b>", S["body"]),
+                 Paragraph(f"<b>{t(p1['date'])}</b>", st_r)]],
+               colWidths=[W * 0.6, W * 0.4])
+    rt.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0),
+                            ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                            ("TOPPADDING", (0, 0), (-1, -1), 0),
+                            ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+    E += [rt, Spacer(1, 6 * mm)]
+    il = [t(x) for x in p1.get("insurer_lines") or []]
+    if il:
+        E.append(Paragraph(f"<b>{il[0]}{',' if len(il) > 1 else ''}</b>", S["body"]))
+        E += [Paragraph(x, S["body"]) for x in il[1:]]
+    E += [Spacer(1, 6 * mm),
+          Paragraph(f"<b>INSURERS’ CLAIM NO. {t(p1['claim_no'])}</b>", st_c),
+          Spacer(1, 3 * mm)]
+    bx = Table([[Paragraph(f"<b>{t(a)}</b>", S["lbl"]),
+                 Paragraph("<br/>".join(t(x) for x in str(b).split("\n") if x.strip()),
+                           S["val"])] for a, b in p1["box"]],
+               colWidths=[70 * mm, W - 70 * mm])
+    bx.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.5, brd)] + pad))
+    E += [bx, NextPageTemplate("Later"), PageBreak()]
+
+    # ── Pages 2+ ─────────────────────────────────────────────────────────────
+    def _value_cell(v, bold_first=False):
+        lines = [ln.strip() for ln in str(v or "").split("\n") if ln.strip()]
+        if sum(1 for ln in lines if _is_marker_line(ln)) >= 1 and len(lines) > 1:
+            # one Paragraph per line, markers hanging (the Engineering mechanism)
+            sub = Table([[bullet_para(t(ln), S["val_just_bullet"], S["val"])]
+                         for ln in lines], colWidths=[W - COL1 - 8],
+                        splitByRow=1, splitInRow=1)
+            sub.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")] + [
+                (k, (0, 0), (-1, -1), 0) for k in
+                ("LEFTPADDING", "RIGHTPADDING", "TOPPADDING")]
+                + [("BOTTOMPADDING", (0, 0), (-1, -1), 1)]))
+            return sub
+        html = [t(ln) for ln in lines]
+        if bold_first and html:
+            html[0] = f"<b>{html[0]}</b>"
+        long_ = len(str(v or "")) > 80 and not bold_first and len(lines) == 1
+        return Paragraph("<br/>".join(html), S["val_just"] if long_ else S["val"])
+
+    def _si_table(tbl):
+        cw = W - COL1 - 8
+        data = [[Paragraph(f"<b>{t(h)}</b>", S["val"]) for h in tbl["header"]]]
+        for desc, amt, nested in tbl["rows"]:
+            data.append([Paragraph(("&nbsp;" * 4 if nested else "") + t(desc), S["val"]),
+                         Paragraph(t(amt), st_amt)])
+        if tbl.get("total"):
+            data.append([Paragraph("<b>Total</b>", S["val"]),
+                         Paragraph(f"<b>{t(tbl['total'])}</b>", st_amt)])
+        tt = Table(data, colWidths=[cw * 0.62, cw * 0.38])
+        tt.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, brd),
+                                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef5"))]
+                               + pad))
+        return tt
+
+    def _band(title, flows, keep_with_next=()):
+        """Navy heading + one row per flowable. A heading row never ends a
+        page alone: NOSPLIT ties it (and every index in keep_with_next) to the
+        row below it."""
+        rows = [[Paragraph(t(title), S["sech"])]] + [[f] for f in flows]
+        tb = Table(rows, colWidths=[W], splitByRow=1, repeatRows=0)
+        tb.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (0, 0), SEC), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ("LEFTPADDING", (0, 1), (0, -1), 8), ("RIGHTPADDING", (0, 1), (0, -1), 8),
+            ("BOX", (0, 0), (-1, -1), 0.5, brd), ("LINEBELOW", (0, 0), (0, 0), 0.5, brd)]
+            + [("NOSPLIT", (0, i), (0, i + 1)) for i in (0,) + tuple(keep_with_next)
+               if i + 1 < len(rows)]))
+        return tb
+
+    for sec in model["sections"]:
+        kind = sec["kind"]
+        if kind == "table":
+            rows = [[Paragraph(t(sec["title"]), S["sech"]), ""]]
+            spans = [0]
+            if sec.get("intro"):
+                spans.append(len(rows))
+                rows.append([Paragraph(t(sec["intro"]), S["body"]), ""])
+            for r in sec["rows"]:
+                vc = (_si_table(r["table"]) if r.get("table")
+                      else _value_cell(r.get("value"), r.get("bold_first")))
+                rows.append([Paragraph(f"<b>{t(r['label'])}</b>", S["lbl"]), vc])
+            tb = Table(rows, colWidths=[COL1, W - COL1], splitByRow=1, repeatRows=0)
+            tb.setStyle(TableStyle(
+                [("GRID", (0, 0), (-1, -1), 0.3, brd), ("BACKGROUND", (0, 0), (-1, 0), SEC)]
+                + pad + [("SPAN", (0, i), (-1, i)) for i in spans]))
+            E += [CondPageBreak(30 * mm), tb, Spacer(1, 3 * mm)]
+            continue
+        if kind == "paras":
+            flows = [Paragraph(t(p), st_j) for p in sec["paras"]]
+        elif kind == "bullets":
+            flows = [bullet_para("• " + t(x), S["obsb_bullet"], S["obsb"])
+                     for x in sec["items"]]
+        elif kind == "statement":
+            flows = ([Paragraph(t(sec["intro"]), st_j),
+                      Paragraph("<b><i><u>Quote</u></i></b>", S["body"])]
+                     + [Paragraph(f"<i>{t(q)}</i>", st_j) for q in sec["quote"]]
+                     + [Paragraph("<b><i><u>Unquote</u></i></b>", S["body"])])
+            # "Quote" (table row 2) never ends a page without the statement.
+            E += [CondPageBreak(24 * mm),
+                  _band(sec["title"], flows, keep_with_next=(2,)), Spacer(1, 3 * mm)]
+            continue
+        else:                                                  # subsections
+            flows, heads = [], []
+            for sub in sec["subsections"]:
+                heads.append(len(flows) + 1)          # table row of this title
+                flows.append(Paragraph(f"<b>{t(sub['title'])}:</b>", st_sub,
+                                       bulletText=sub["num"]))
+                flows += [Paragraph(t(p), st_sub_j) for p in sub["paras"]]
+            E += [CondPageBreak(24 * mm),
+                  _band(sec["title"], flows, keep_with_next=heads), Spacer(1, 3 * mm)]
+            continue
+        E += [CondPageBreak(24 * mm), _band(sec["title"], flows), Spacer(1, 3 * mm)]
+
+    # ── Photographs (the shared 2 x 2 grid) and the sign-off ─────────────────
+    photos = _valid_photos(photo_paths)
+    if photos:
+        E += [CondPageBreak(60 * mm), _band(_PHOTO_TITLE, []), Spacer(1, 3 * mm)]
+        _render_photos_pdf(E, photos, W)
+    E.append(Spacer(1, 5 * mm))
+    stamp = _find_image(_STAMP_PATHS)
+    sign = ParagraphStyle("fz_sign", parent=S["sign"], spaceBefore=0, spaceAfter=0)
+    block = [Paragraph("<b>Issued Without Prejudice</b>", S["sign"]), Spacer(1, 3 * mm)]
+    if stamp:
+        try:
+            _im = Image(stamp, width=30 * mm, height=24 * mm)
+            _im.hAlign = "LEFT"
+            block.append(_im)
+        except Exception:
+            pass
+    block += [Spacer(1, 3 * mm), Paragraph("Authorized Signatory", sign), Spacer(1, 6 * mm),
+              Paragraph("<b>For: AKG INSURANCE SURVEYOR AND LOSS ASSESSORS PVT. LTD.</b>", sign)]
+    # ~45mm, kept whole: a signature that starts on one page and signs on the
+    # next is worse than the short gap it can leave.
+    from reportlab.platypus import KeepTogether
+    E.append(KeepTogether(block))
+    return E
+
+
+_FIRE_MALE_TITLE_RE = re.compile(r"^\s*(?:mr|shri|sri)(?![a-z])\.?", re.I)
+_FIRE_FEMALE_TITLE_RE = re.compile(r"^\s*(?:mrs|ms|miss|smt|kumari)(?![a-z])\.?", re.I)
+
+
+def fire_eyewitness_intro(person: str) -> str:
+    """The Fire eyewitness opening. The pronoun comes ONLY from a title the
+    name itself carries (Mr./Shri -> his, Mrs./Ms./Smt. -> her); a bare name
+    gets the neutral "recorded the statement" - gender is never guessed."""
+    person = (person or "").strip()
+    who = f" {person}" if person else ""
+    if _FIRE_FEMALE_TITLE_RE.match(person):
+        took = "took her statement"
+    elif _FIRE_MALE_TITLE_RE.match(person):
+        took = "took his statement"
+    else:
+        took = "recorded the statement"
+    return (f"During our Survey, we met with the insured{who} and {took}, "
+            f"as per which the sequence of loss is quoted as under:-")
+
+
+def _write_fire_provenance_json(report: dict, model: dict, out_path: str) -> str:
+    """The Fire ILA's field-level provenance, next to the rendered file. A
+    debug record for the surveyor/developer - never printed in the report."""
+    try:
+        p = os.path.splitext(out_path)[0] + "_provenance.json"
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"profile": "fire_ila",
+                       "case": (report.get("raw_fields") or {}).get("ref_no", ""),
+                       "fields": model.get("provenance", []),
+                       "source_map": model.get("source_map", [])},
+                      f, ensure_ascii=False, indent=2)
+        return p
+    except Exception as e:
+        log.warning("Fire provenance JSON not written: %s", e)
+        return ""
+
+
 def _nested_sum_marker_src():
     """Source of the PDF Sum Insured table builder — used by the guards to
     assert the split-continuation header without rendering a report."""
     import inspect
     return inspect.getsource(_render_pdf)
+
+
+def _stamp_page_numbers(pdf_path, first_page_y_mm=28.0, later_y_mm=6.0):
+    """2-pass "Page X of Y" overlay on a built PDF. `first_page_y_mm=None`
+    leaves page 1 unnumbered (the Fire ILA's first page carries none)."""
+    try:
+        import io
+        from reportlab.pdfgen import canvas as pdf_canvas
+        from reportlab.lib.pagesizes import A4
+        from reportlab.lib.units import mm
+        from reportlab.lib import colors
+        from PyPDF2 import PdfReader, PdfWriter
+
+        reader = PdfReader(pdf_path)
+        total = len(reader.pages)
+        writer = PdfWriter()
+        for i, page in enumerate(reader.pages):
+            y = first_page_y_mm if i == 0 else later_y_mm
+            if y is not None:
+                packet = io.BytesIO()
+                c = pdf_canvas.Canvas(packet, pagesize=A4)
+                c.setFont(_register_report_font()[1], 9)
+                c.setFillColor(colors.HexColor("#1B3A5C"))
+                c.drawCentredString(float(A4[0]) / 2, y * mm,
+                                    f"Page {i + 1} of {total}")
+                c.save()
+                packet.seek(0)
+                page.merge_page(PdfReader(packet).pages[0])
+            writer.add_page(page)
+        with open(pdf_path, "wb") as f:
+            writer.write(f)
+    except ImportError:
+        pass  # PyPDF2 not installed — page numbers stay as "Page X"
+    except Exception as e:
+        log.warning("Page numbering 2-pass failed: %s", e)
 
 
 def _render_pdf(report: Dict, session_id: str) -> str:
@@ -4070,6 +4872,10 @@ def _render_pdf(report: Dict, session_id: str) -> str:
     _set_insured_name(report)
     _revalidate_location(report)
     _reconcile_report_measurements(report)
+    # Fire ILA: same document template, fonts, banners, photo grid and sign-off;
+    # its own story (compose_fire_ila) and its own running header.
+    _fire = _is_fire_ila(report.get("department"), report.get("report_type"))
+    _fire_model = compose_fire_ila(report) if _fire else None
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import mm
@@ -4086,7 +4892,8 @@ def _render_pdf(report: Dict, session_id: str) -> str:
     def _ref_to_filename(report_data):
         raw_f = report_data.get("raw_fields", {})
         hdr   = report_data.get("header_overrides") or raw_f.get("_header_overrides") or {}
-        ref   = hdr.get("ref_no") or raw_f.get("akg_ref") or ""
+        ref   = (hdr.get("ref_no") or raw_f.get("akg_ref")
+                 or (raw_f.get("ref_no") if _fire else "") or "")
         rtype = report_data.get("report_type", "ILA").upper()
         # AKG/DL/26-27/00464 or AKG/25-26/00050
         m = re.search(r"(\d{2}-\d{2})[/\\](\d{3,6})", str(ref))
@@ -4217,6 +5024,25 @@ def _render_pdf(report: Dict, session_id: str) -> str:
         canvas.line(_left_m, _rule_y, _page_w - _right_m, _rule_y)
         canvas.restoreState()
 
+    def _on_later_pages_fire(canvas, doc):
+        """Fire ILA pages 2+: the case ref (bold) top-left and the AKG logo
+        top-right, as the Fire layout places them. "Page X of Y" at the foot
+        comes from the 2-pass overlay."""
+        canvas.saveState()
+        logo_path = os.path.join(PROJECT_ROOT, "Logo AKG.jpeg")
+        if os.path.exists(logo_path):
+            try:
+                lw, lh = 18*mm, 15*mm
+                canvas.drawImage(logo_path, _page_w - _right_m - lw,
+                                 _page_h - 4*mm - lh, width=lw, height=lh,
+                                 preserveAspectRatio=True, mask="auto")
+            except Exception:
+                pass
+        canvas.setFont(BF, REPORT_FONT_PT)
+        canvas.setFillColor(colors.black)
+        canvas.drawString(_left_m, _page_h - 12*mm, _fire_model["page1"]["ref_no"])
+        canvas.restoreState()
+
     # Build frames.
     # Page 1 frame begins just below the full-bleed banner (no NextPageTemplate
     # switch has fired yet); pages 2+ begin below the running text header (~24mm).
@@ -4238,7 +5064,8 @@ def _render_pdf(report: Dict, session_id: str) -> str:
         leftMargin=_left_m, rightMargin=_right_m)
     doc.addPageTemplates([
         PageTemplate(id='First', frames=frame_first, onPage=_on_first_page),
-        PageTemplate(id='Later', frames=frame_later, onPage=_on_later_pages),
+        PageTemplate(id='Later', frames=frame_later,
+                     onPage=_on_later_pages_fire if _fire else _on_later_pages),
     ])
 
     from reportlab.platypus import NextPageTemplate
@@ -4358,6 +5185,14 @@ def _render_pdf(report: Dict, session_id: str) -> str:
 
     raw = report.get("raw_fields",{})
     issuer = report.get("issuer",{})
+
+    if _fire:
+        doc.build(_fire_pdf_story(_fire_model, S, BF, NF, W, SEC, _bullet_para,
+                                  report.get("photo_paths", [])))
+        # Page 1 carries no number in the Fire layout; pages 2+ "Page X of Y".
+        _stamp_page_numbers(pdf_path, first_page_y_mm=None, later_y_mm=8.0)
+        _write_fire_provenance_json(report, _fire_model, pdf_path)
+        return pdf_path
 
     # ── Header ────────────────────────────────────────────────────────────────
     # Banner image is now canvas-drawn full-width on the first page (see
@@ -5502,40 +6337,8 @@ def _render_pdf(report: Dict, session_id: str) -> str:
     doc.build(elems)
 
     # ── 2-pass: Add "Page X of Y" format ──
-    # Read the built PDF, count pages, then stamp page numbers
-    try:
-        import io
-        from reportlab.pdfgen import canvas as pdf_canvas
-        from PyPDF2 import PdfReader, PdfWriter
-
-        reader = PdfReader(pdf_path)
-        total = len(reader.pages)
-        writer = PdfWriter()
-
-        for i, page in enumerate(reader.pages):
-            # Create overlay with "Page X of Y"
-            packet = io.BytesIO()
-            c = pdf_canvas.Canvas(packet, pagesize=A4)
-            c.setFont(_register_report_font()[1], 9)
-            c.setFillColor(colors.HexColor("#1B3A5C"))
-            page_num = i + 1
-            if i == 0:
-                # Page 1: keep the number above the bottom border/footnote band
-                c.drawCentredString(float(_page_w)/2, 28*mm, f"Page {page_num} of {total}")
-            else:
-                c.drawCentredString(float(_page_w)/2, 6*mm, f"Page {page_num} of {total}")
-            c.save()
-            packet.seek(0)
-            overlay = PdfReader(packet)
-            page.merge_page(overlay.pages[0])
-            writer.add_page(page)
-
-        with open(pdf_path, "wb") as f:
-            writer.write(f)
-    except ImportError:
-        pass  # PyPDF2 not installed — page numbers stay as "Page X"
-    except Exception as e:
-        log.warning("Page numbering 2-pass failed: %s", e)
+    # Page 1: the number sits above the bottom border/footnote band.
+    _stamp_page_numbers(pdf_path)
     _write_features_json(report, reports_dir, session_id)
     return pdf_path
 
@@ -5588,12 +6391,245 @@ def _render_photos_docx(doc, photo_paths):
                     pass
 
 
+def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
+                     _cell_text, _section_header_row, _bullet_hang,
+                     _page_of_pages, NAVY, WHITE, NSTR):
+    """The Fire ILA into an open python-docx Document whose page-1 banner and
+    first-page footer _render_docx already placed. Mirrors _fire_pdf_story
+    element for element, from the same compose_fire_ila model and with the
+    DOCX renderer's own helpers, so the Word file is the PDF's twin."""
+    from docx.shared import Pt, Cm
+    from docx.enum.text import WD_ALIGN_PARAGRAPH as AL
+    from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL
+    from docx.enum.section import WD_SECTION
+    from docx.oxml.ns import qn
+    from docx.oxml import OxmlElement
+
+    p1 = model["page1"]
+    W_CM, C1_CM = 18.6, 6.2
+
+    def para(container, text="", bold=False, italic=False, underline=False,
+             align=AL.LEFT, after=2, size=None, color=None, first=False):
+        p = container.paragraphs[0] if first else container.add_paragraph()
+        p.alignment = align
+        p.paragraph_format.space_after = Pt(after)
+        p.paragraph_format.space_before = Pt(0)
+        if text:
+            r = p.add_run(text)
+            _set_font(r, bold=bold, italic=italic, color=color, force_size=size)
+            r.underline = underline
+        return p
+
+    def widths(table, cms):
+        table.autofit = False          # Word ignores widths while autofit is on
+        for row in table.rows:
+            cells = row.cells
+            if len({id(c._tc) for c in cells}) == len(cms):
+                for c, w in zip(cells, cms):
+                    c.width = Cm(w)
+
+    def no_borders(table):
+        for row in table.rows:
+            for c in row.cells:
+                tcPr = c._tc.get_or_add_tcPr()
+                b = OxmlElement("w:tcBorders")
+                for side in ("top", "left", "bottom", "right"):
+                    e = OxmlElement(f"w:{side}")
+                    e.set(qn("w:val"), "none")
+                    b.append(e)
+                tcPr.append(b)
+
+    # ── Page 1: identification only; the rest of the page stays blank ────────
+    para(doc, after=6)
+    for line, after in ((p1["title"], 0), (p1["subtitle"], 14)):
+        para(doc, line, bold=True, align=AL.CENTER, after=after,
+             size=REPORT_FONT_PT + 2, color=NAVY)
+    rt = doc.add_table(rows=1, cols=2)
+    _cell_text(rt.cell(0, 0), f"Ref. No. {p1['ref_no']}", bold=True)
+    _cell_text(rt.cell(0, 1), p1["date"], bold=True, align=AL.RIGHT)
+    widths(rt, (11.6, 7.0))
+    no_borders(rt)
+    para(doc, after=6)
+    il = p1.get("insurer_lines") or []
+    for i, ln in enumerate(il):
+        para(doc, ln + ("," if i == 0 and len(il) > 1 else ""), bold=(i == 0), after=0)
+    para(doc, after=6)
+    para(doc, f"INSURERS’ CLAIM NO. {p1['claim_no']}", bold=True, align=AL.CENTER, after=4)
+    bx = doc.add_table(rows=0, cols=2)
+    bx.alignment = WD_TABLE_ALIGNMENT.CENTER
+    for label, value in p1["box"]:
+        row = bx.add_row()
+        _cell_borders(row.cells[0]); _cell_borders(row.cells[1])
+        _cell_text(row.cells[0], label, bold=True)
+        _cell_text(row.cells[1], value)
+    widths(bx, (7.0, W_CM - 7.0))
+
+    # ── Pages 2+: their own section with the Fire running header ─────────────
+    sec = doc.add_section(WD_SECTION.NEW_PAGE)
+    sec.different_first_page_header_footer = False
+    sec.page_width, sec.page_height = Cm(21.0), Cm(29.7)
+    sec.top_margin, sec.bottom_margin = Cm(2.6), Cm(REPORT_MARGIN_CM)
+    sec.left_margin = sec.right_margin = Cm(REPORT_MARGIN_CM)
+    sec.header_distance = sec.footer_distance = Cm(0.4)
+    hdr = sec.header
+    hdr.is_linked_to_previous = False
+    hdr.paragraphs[0].text = ""
+    ht = hdr.add_table(rows=1, cols=2, width=Cm(W_CM))
+    _cell_text(ht.cell(0, 0), p1["ref_no"], bold=True)
+    ht.cell(0, 0).vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+    logo = os.path.join(PROJECT_ROOT, "Logo AKG.jpeg")
+    lp = ht.cell(0, 1).paragraphs[0]
+    lp.alignment = AL.RIGHT
+    if os.path.exists(logo):
+        try:
+            lp.add_run().add_picture(logo, height=Cm(1.4))
+        except Exception:
+            pass
+    widths(ht, (12.6, 6.0))
+    ftr = sec.footer
+    ftr.is_linked_to_previous = False
+    fp = ftr.paragraphs[0]
+    fp.alignment = AL.CENTER
+    _page_of_pages(fp, size=9)
+
+    def value_into(cell, value, bold_first=False):
+        lines = [ln.strip() for ln in str(value or "").split("\n") if ln.strip()] or [""]
+        for i, ln in enumerate(lines):
+            p = para(cell, first=(i == 0), after=0)
+            if len(ln) > 80 and not bold_first:
+                p.alignment = AL.JUSTIFY
+            if _is_marker_line(ln):
+                ln = _bullet_hang(p, ln, 0.5)
+            r = p.add_run(ln)
+            _set_font(r, bold=(bold_first and i == 0))
+
+    def heading(t, title):
+        _section_header_row(t, title)
+        for p in t.rows[0].cells[0].paragraphs:
+            p.paragraph_format.keep_with_next = True   # never alone at a page foot
+
+    for s in model["sections"]:
+        if s["kind"] == "table":
+            t = doc.add_table(rows=1, cols=2)
+            t.alignment = WD_TABLE_ALIGNMENT.CENTER
+            heading(t, s["title"])
+            if s.get("intro"):
+                row = t.add_row()
+                c = row.cells[0].merge(row.cells[1])
+                _cell_borders(c)
+                _cell_text(c, s["intro"])
+            for r in s["rows"]:
+                row = t.add_row()
+                lc, vc = row.cells[0], row.cells[1]
+                _cell_borders(lc); _cell_borders(vc)
+                _cell_text(lc, r["label"], bold=True)
+                lc.vertical_alignment = vc.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+                tbl = r.get("table")
+                if not tbl:
+                    value_into(vc, r.get("value"), r.get("bold_first"))
+                    continue
+                nt = vc.add_table(rows=0, cols=2)
+                # add_table appends after the cell's empty paragraph and adds the
+                # closing one Word needs; the leading empty one is only a gap.
+                vc._tc.remove(vc.paragraphs[0]._p)
+                data = ([(tbl["header"][0], tbl["header"][1], True, False)]
+                        + [(d, a, False, n) for d, a, n in tbl["rows"]]
+                        + ([("Total", tbl["total"], True, False)] if tbl.get("total") else []))
+                for i, (d, a, bold, nested) in enumerate(data):
+                    dr = nt.add_row()
+                    for c in dr.cells:
+                        _cell_borders(c)
+                        if i == 0:
+                            _cell_bg(c, "E8EEF5")
+                    _cell_text(dr.cells[0], d, bold=bold)
+                    _cell_text(dr.cells[1], a, bold=bold, align=AL.RIGHT)
+                    if nested:
+                        dr.cells[0].paragraphs[0].paragraph_format.left_indent = Cm(0.4)
+                widths(nt, (7.3, 4.7))
+            widths(t, (C1_CM, W_CM - C1_CM))
+            para(doc, after=2)
+            continue
+
+        t = doc.add_table(rows=2, cols=1)
+        t.alignment = WD_TABLE_ALIGNMENT.CENTER
+        heading(t, s["title"])
+        c = t.cell(1, 0)
+        _cell_borders(c)
+        state = {"first": True}
+
+        def cp(align=AL.JUSTIFY, after=REPORT_PARA_SPACE_PT):
+            p = para(c, first=state["first"], align=align, after=after)
+            state["first"] = False
+            return p
+
+        if s["kind"] == "paras":
+            for x in s["paras"]:
+                _set_font(cp().add_run(x))
+        elif s["kind"] == "bullets":
+            for x in s["items"]:
+                p = cp(after=3)
+                _set_font(p.add_run(_bullet_hang(p, "• " + x, 0.5)))
+        elif s["kind"] == "statement":
+            def mark(word):
+                p = cp(align=AL.LEFT)
+                p.paragraph_format.keep_with_next = word == "Quote"
+                r = p.add_run(word)
+                _set_font(r, bold=True, italic=True)
+                r.underline = True
+            _set_font(cp().add_run(s["intro"]))
+            mark("Quote")
+            for q in s["quote"]:
+                _set_font(cp().add_run(q), italic=True)
+            mark("Unquote")
+        else:                                                   # subsections
+            for sub in s["subsections"]:
+                p = cp(align=AL.LEFT, after=2)
+                pf = p.paragraph_format
+                pf.left_indent, pf.first_line_indent = Cm(0.9), Cm(-0.9)
+                pf.tab_stops.add_tab_stop(Cm(0.9))
+                pf.keep_with_next = True
+                _set_font(p.add_run(f"{sub['num']}\t{sub['title']}:"), bold=True)
+                for x in sub["paras"]:
+                    q = cp()
+                    q.paragraph_format.left_indent = Cm(0.9)
+                    _set_font(q.add_run(x))
+        widths(t, (W_CM,))
+        para(doc, after=2)
+
+    photos = _valid_photos(report.get("photo_paths", []))
+    if photos:
+        t10 = doc.add_table(rows=1, cols=1)
+        t10.alignment = WD_TABLE_ALIGNMENT.CENTER
+        heading(t10, _PHOTO_TITLE)
+        widths(t10, (W_CM,))
+        para(doc, after=6)
+        _render_photos_docx(doc, photos)
+    para(doc, after=10)
+    stamp = _find_image(_STAMP_PATHS)
+    sign = [para(doc, "Issued Without Prejudice", bold=True, after=2)]
+    if stamp:
+        try:
+            sp = para(doc, after=2)
+            sp.add_run().add_picture(stamp, width=Cm(3))
+            sign.append(sp)
+        except Exception:
+            pass
+    sign += [para(doc, "Authorized Signatory", after=2),
+             para(doc, "For: AKG INSURANCE SURVEYOR AND LOSS ASSESSORS PVT. LTD.", bold=True)]
+    for p in sign[:-1]:
+        p.paragraph_format.keep_with_next = True      # the sign-off stays whole
+
+
 def _render_docx(report: Dict, session_id: str) -> str:
     global _ANNEX_NB
     _ANNEX_NB = _AnnexNumberer(_annex_known_files(report))
     _set_insured_name(report)
     _revalidate_location(report)
     _reconcile_report_measurements(report)
+    # Fire ILA: same document setup, banners and photo grid; the SAME model the
+    # PDF prints (compose_fire_ila), so the two files cannot drift apart.
+    _fire = _is_fire_ila(report.get("department"), report.get("report_type"))
+    _fire_model = compose_fire_ila(report) if _fire else None
     from docx import Document
     from docx.shared import Inches, Pt, RGBColor, Cm
     from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -5610,7 +6646,8 @@ def _render_docx(report: Dict, session_id: str) -> str:
     # AKG_{ILA|FSR}_{FY}_{case5}
     raw_f = report.get("raw_fields", {})
     hdr   = report.get("header_overrides") or raw_f.get("_header_overrides") or {}
-    ref   = hdr.get("ref_no") or raw_f.get("akg_ref") or ""
+    ref   = (hdr.get("ref_no") or raw_f.get("akg_ref")
+             or (raw_f.get("ref_no") if _fire else "") or "")
     _rtype_d = report.get("report_type", "ILA").upper()
     _rm   = re.search(r"(\d{2}-\d{2})[/\\](\d{3,6})", str(ref))
     if _rm:
@@ -5778,7 +6815,8 @@ def _render_docx(report: Dict, session_id: str) -> str:
         _pnp = _foot.paragraphs[0]
         _pnp.alignment = WD_ALIGN_PARAGRAPH.CENTER
         _pnp.paragraph_format.space_before = Pt(0); _pnp.paragraph_format.space_after = Pt(0)
-        _page_of_pages(_pnp, size=8, bold=False)
+        if not _fire:        # the Fire layout's first page carries no number
+            _page_of_pages(_pnp, size=8, bold=False)
         if _fpath0:
             from PIL import Image as _PILImage
             with _PILImage.open(_fpath0) as _fim:
@@ -6300,6 +7338,14 @@ def _render_docx(report: Dict, session_id: str) -> str:
                 p.paragraph_format.left_indent = Cm(-1.2)
                 p.add_run().add_picture(hi, width=Cm(_bw_cm), height=Cm(_bh_cm))
         except Exception: pass
+
+    if _fire:
+        _fire_docx_story(doc, _fire_model, report, _set_font, _cell_bg,
+                         _cell_borders, _cell_text, _section_header_row,
+                         _bullet_hang, _page_of_pages, NAVY, WHITE, NSTR)
+        doc.save(path)
+        _write_fire_provenance_json(report, _fire_model, path)
+        return path
 
     # Ref / WP / Date
     rt = doc.add_table(rows=1, cols=3)

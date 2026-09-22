@@ -2507,9 +2507,10 @@ def _set_hardcoded_defaults(fields: Dict[str, str]) -> None:
     # Basis of Reserve — standard boilerplate
     if _is_blankish(fields.get("basis_of_reserve")):
         fields["basis_of_reserve"] = (
-            "As per estimate given in the intimation email & policy excess.\n"
-            "Note: - The reserve amount is subject to change upward and downward "
-            "after the restoration of the subject site and receipt of relevant and complete documents"
+            "To be filled by user"
+            # "As per estimate given in the intimation email & policy excess.\n"
+            # "Note: - The reserve amount is subject to change upward and downward "
+            # "after the restoration of the subject site and receipt of relevant and complete documents"
         )
     
     # Phase 10: no manufactured business-interruption line. "BI - Yet to be
@@ -4617,6 +4618,12 @@ def _precompute_report_assets(
         if sub_type == "auto" and all_pages:
             sub_type = detect_sub_type(" ".join(t for _,_,t in all_pages[:5]))
         schema = get_schema(department, report_type, sub_type)
+        # FIRE ILA PROFILE. The policy is read ONCE, by doc_repo's Fire question;
+        # every legacy path below that would send policy text to a model again
+        # (excess re-extraction, the consolidated rich-content fallback, the
+        # legacy recovery pass) is switched off for it. The Fire ILA's own
+        # narrative is generated on demand at report time (api/report).
+        _fire = str(department or "").strip().lower() == "fire"
 
         fields: Dict[str,str] = {}
         prov: Dict[str,Any] = {}
@@ -4692,8 +4699,9 @@ def _precompute_report_assets(
         # overwrite anything the legacy AI call produced here. Defer that call
         # rather than pay for it twice; it runs after the repo stage only if
         # the value is still missing.
-        _defer_excess = (os.getenv("USE_REPO_PIPELINE", "false").lower() == "true"
-                         and bool(all_pages))
+        # (Fire: deferred, and the deferred call is then never made.)
+        _defer_excess = ((os.getenv("USE_REPO_PIPELINE", "false").lower() == "true"
+                          or _fire) and bool(all_pages))
         fields = _post_process_fields(fields, all_pages, _api_fields,
                                       defer_policy_excess=_defer_excess)
         log.info("⏱ [%.1fs] post-process done: %d fields", time.time()-start, len(fields))
@@ -4931,7 +4939,9 @@ def _precompute_report_assets(
         # after the first), and narrative is generated per-field instead of one
         # crammed JSON blob. Falls back to the legacy path on any failure.
         # ════════════════════════════════════════════════════════════════════
-        _use_repo = os.getenv("USE_REPO_PIPELINE", "false").lower() == "true"
+        # Fire has no legacy path: the repo pipeline is its only extraction.
+        _use_repo = (os.getenv("USE_REPO_PIPELINE", "false").lower() == "true"
+                     or _fire)
         _repo_ok = False            # fields stage (build_repo + fill) succeeded
         _repo_narr_ok = not include_observation   # narrative stage succeeded
         repo: Dict[str, Any] = {}
@@ -4947,7 +4957,8 @@ def _precompute_report_assets(
                 # it is not an input to any extraction prompt.
                 repo = build_repo(all_pages, router, session_id=session_id,
                                   persist=True,
-                                  loss_context=build_loss_context(fields))
+                                  loss_context=build_loss_context(fields),
+                                  profile="fire" if _fire else "")
                 log.info("⏱ [%.1fs] repo built (%d docs)", time.time()-start,
                          len(repo.get("documents", {})))
 
@@ -4962,10 +4973,14 @@ def _precompute_report_assets(
 
                 # Stage 3 — narrative (only when requested).
                 if include_observation:
+                    # Fire prints ONE common narrative section (About the
+                    # Insured); the Engineering sections would be paid for and
+                    # never printed.
                     narr = generate_narrative(
                         repo, fields, router, sub_type=sub_type,
                         cache_bundle=repo.get("_cache_bundle", ""),
                         only_missing=True,
+                        keys={"about_the_insured"} if _fire else None,
                     )
                     for k, v in (narr.get("fields") or {}).items():
                         if v:
@@ -5059,8 +5074,10 @@ def _precompute_report_assets(
         # P1-I: per-stage recovery. Legacy field extraction runs only when the
         # repo produced no fields; legacy observations run only when the
         # narrative stage failed. Neither re-does the other's work.
-        _need_fields = not _repo_ok
-        _need_obs = include_observation and not _repo_narr_ok
+        # Fire: no legacy re-run around a failed stage (it would read the
+        # policy again); a gap stays visible as a gap.
+        _need_fields = not _repo_ok and not _fire
+        _need_obs = include_observation and not _repo_narr_ok and not _fire
         if _need_fields or _need_obs:
             log.info("legacy recovery: fields=%s observations=%s",
                      _need_fields, _need_obs)
@@ -5120,14 +5137,14 @@ def _precompute_report_assets(
         # Run it now ONLY if that value is genuinely absent — a repo run that
         # produced the excess never pays for this, and a repo failure elsewhere
         # in the case does not trigger it either.
-        if _defer_excess and _is_blankish(fields.get("policy_excess")):
+        if _defer_excess and not _fire and _is_blankish(fields.get("policy_excess")):
             log.info("policy_excess not supplied by the repo pipeline — "
                      "running the legacy excess extraction as a fallback")
             _ai_policy_excess(fields, all_pages)
             _derive_deductible_excess(fields)
 
         # Smart policy excess selection (handles multi-tier excess tables)
-        if _is_blankish(fields.get("policy_excess")):
+        if not _fire and _is_blankish(fields.get("policy_excess")):
             from backend.llm.router import get_router
             smart_excess = _smart_excess_selection(full_text, fields, get_router())
             if smart_excess:
@@ -5414,7 +5431,7 @@ def _precompute_report_assets(
             len(_existing_cause) < 250
         )
 
-        if any([_needs_preamble, _needs_regarding, _needs_about, _needs_ned,
+        if not _fire and any([_needs_preamble, _needs_regarding, _needs_about, _needs_ned,
                 _needs_affected, _needs_item_desc, _needs_observation, _needs_cause_polish]):
             try:
                 # v23: SMART CONTEXT ROUTING — same 18K budget, RIGHT pages
@@ -6032,7 +6049,9 @@ JSON:"""
         # policy/endorsement document. If the repo failed, a policy structure is
         # incomplete, or the legacy pipeline is in use, retain the old extractor
         # as a recovery path. This is a cost optimisation, not an evidence cap.
-        _need_legacy_si = _is_blankish(fields.get("si_ai_rows"))
+        # Never for Fire: its sum insured is fire_si_rows, from the ONE policy
+        # read, and this fallback is a second full read of the policy text.
+        _need_legacy_si = not _fire and _is_blankish(fields.get("si_ai_rows"))
         if _need_legacy_si and policy_text_repo and router:
             _repo_si_complete = False
             if _use_repo and repo:
