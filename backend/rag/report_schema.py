@@ -594,6 +594,58 @@ FSR_ENGINEERING_WTG      = ILA_ENGINEERING_WTG      + SECTION_FSR_ASSESSMENT
 FSR_ENGINEERING_ERECTION = ILA_ENGINEERING_ERECTION + SECTION_FSR_ASSESSMENT
 # moer report format to be impleted later for ILA then FSR and other report types.
 
+# ─── FIRE ILA ────────────────────────────────────────────────────────────────
+# Department Fire, report type ILA. The report itself is composed by
+# api/report.compose_fire_ila; these FieldDefs register the keys it reads so
+# completeness scoring, the field cache and the features export can see them.
+# No regex_hints / llm_question on purpose: the fire_* values come from the ONE
+# Fire policy extraction and the claim-document menu (doc_repo), the website
+# API, or the on-demand Fire narrative (repo_narrative) -- never from a label
+# regex or a per-field LLM question.
+SECTION_FIRE_ILA: List[FieldDef] = [
+    FieldDef(key="date_of_intimation", label="Date of Intimation to Us",
+             section="FIRE ILA", required=True),
+    FieldDef(key="cause_of_loss_brief", label="Cause of Loss (as intimated)",
+             section="FIRE ILA", required=True),
+    FieldDef(key="md_intimated_loss", label="Loss Claimed", section="FIRE ILA",
+             is_amount=True, required=True),
+    FieldDef(key="intimate_person", label="Intimating Person", section="FIRE ILA"),
+    FieldDef(key="lor_date", label="LOR Date", section="FIRE ILA"),
+    FieldDef(key="fire_provision_amount", label="Provision Amount",
+             section="FIRE ILA", is_amount=True),
+    FieldDef(key="fire_policy_occupancy", label="Type of Shop", section="FIRE ILA"),
+    FieldDef(key="fire_risk_location", label="Risk Location (Policy)",
+             section="FIRE ILA"),
+    FieldDef(key="fire_si_rows", label="Sum Insured (applicable)",
+             section="FIRE ILA", required=True),
+    FieldDef(key="fire_excess_rows", label="Excess (applicable)",
+             section="FIRE ILA"),
+    FieldDef(key="fire_property_definitions", label="Policy Property Definitions",
+             section="FIRE ILA"),
+    FieldDef(key="fire_stock_total", label="Stock Before Loss", section="FIRE ILA",
+             is_amount=True),
+    FieldDef(key="fire_stock_damaged", label="Stock Damaged", section="FIRE ILA",
+             is_amount=True),
+    FieldDef(key="fire_stock_safe", label="Stock Safe", section="FIRE ILA",
+             is_amount=True),
+    FieldDef(key="fire_claimed_contents", label="Claimed Contents",
+             section="FIRE ILA"),
+    FieldDef(key="fire_time_of_loss", label="Time of Loss", section="FIRE ILA"),
+    FieldDef(key="fire_circumstances", label="Circumstances of Loss",
+             section="FIRE ILA"),
+    FieldDef(key="fire_eyewitness", label="Statement of Eyewitness",
+             section="FIRE ILA"),
+    FieldDef(key="fire_nature_extent", label="Nature & Extent of Damage",
+             section="FIRE ILA"),
+    FieldDef(key="fire_observations", label="Observations & Findings",
+             section="FIRE ILA"),
+    FieldDef(key="fire_pp_cause", label="Policy Purview - Cause of Loss",
+             section="FIRE ILA"),
+]
+
+ILA_FIRE = (SECTION_INSURED_DETAIL + SECTION_APPOINTMENT + SECTION_LOSS_DETAILS
+            + SECTION_SURVEY + SECTION_FIRE_ILA)
+
 SCHEMA_REGISTRY: Dict[tuple, List[FieldDef]] = {
     ("Engineering","ILA","Solar"):    ILA_ENGINEERING_SOLAR,
     ("Engineering","ILA","WTG"):      ILA_ENGINEERING_WTG,
@@ -627,6 +679,9 @@ def get_schema(department, report_type, sub_type):
     hit = SCHEMA_REGISTRY.get((department, report_type, sub_type))
     if hit:
         return hit
+    # Fire has one format, whatever project sub-type the caller passes along.
+    if department == "Fire" and report_type != "FSR":
+        return ILA_FIRE
     if report_type == "FSR":
         return SCHEMA_REGISTRY.get((department, "ILA", sub_type),
                                    ILA_ENGINEERING_SOLAR) + SECTION_FSR_ASSESSMENT
@@ -647,6 +702,12 @@ CATEGORY_TREE = {
         "FSR": {"label":"FSR (Final Survey Report)","sub_types":["Solar","WTG","Erection"],"implemented":True},
     }},
     "Marine": {"implemented":False,"message":"Marine coming soon."},
-    "Fire":   {"implemented":False,"message":"Fire coming soon."},
+    # Backend capability. The Report Builder's department picker
+    # (frontend/views/report DEPARTMENT_READY) does not offer Fire yet.
+    "Fire":   {"implemented": True, "report_types": {
+        "ILA": {"label":"ILA (Immediate Loss Advice)","sub_types":["Fire"],"implemented":True},
+        "FSR": {"label":"FSR (Final Survey Report)","sub_types":[],"implemented":False,
+                "message":"Fire FSR coming soon."},
+    }},
     "MISC":   {"implemented":False,"message":"MISC coming soon."},
 }

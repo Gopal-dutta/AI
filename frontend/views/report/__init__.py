@@ -29,7 +29,7 @@ from views.report.context import RB
 from views.report.schema import FSR_DEFAULTS, TAB_GROUPS, field_sections
 
 DEPARTMENTS = ["Engineering", "Marine", "Fire", "MISC"]
-DEPARTMENT_READY = {"Engineering"}
+DEPARTMENT_READY = {"Engineering", "Fire"}
 REPORT_TYPES = {
     "ILA": "Immediate Loss Advice — first advice to underwriters: policy, loss "
            "details and reserve, concise narrative.",
@@ -41,6 +41,7 @@ SUB_TYPES = {
     "WTG": "Wind turbine generator projects",
     "Erection": "Contractors' All Risk / Erection All Risk",
 }
+FIRE_SUB_TYPE = "Fire"
 
 POLICY_SECTION = "4. POLICY PARTICULARS"
 SURVEY_TAB = "Survey"
@@ -89,21 +90,34 @@ def _setup() -> None:
                 f"department this build covers.")
 
     st.markdown('<p class="eyebrow">Report type</p>', unsafe_allow_html=True)
+    report_options = ["ILA"] if dept == "Fire" else list(REPORT_TYPES)
+    default_rtype = st.session_state.rb_report_type
+    if default_rtype not in report_options:
+        default_rtype = report_options[0]
     rtype = st.segmented_control(
-        "Report type", list(REPORT_TYPES), key="setup_rtype",
-        default=st.session_state.rb_report_type, label_visibility="collapsed")
+        "Report type", report_options, key="setup_rtype",
+        default=default_rtype, label_visibility="collapsed")
     if rtype:
         st.caption(REPORT_TYPES[rtype])
+    if dept == "Fire":
+        st.caption("Fire FSR is not enabled in this build.")
 
-    st.markdown('<p class="eyebrow">Project type</p>', unsafe_allow_html=True)
-    sub = st.segmented_control(
-        "Project type", list(SUB_TYPES), key="setup_sub",
-        default=st.session_state.rb_sub_type, label_visibility="collapsed")
-    if sub:
-        st.caption(SUB_TYPES[sub])
+    if dept == "Fire":
+        st.session_state.setup_sub = FIRE_SUB_TYPE
+        sub = FIRE_SUB_TYPE
+        st.markdown('<p class="eyebrow">Profile</p>', unsafe_allow_html=True)
+        st.caption("Fire ILA profile")
+    else:
+        st.markdown('<p class="eyebrow">Project type</p>', unsafe_allow_html=True)
+        sub = st.segmented_control(
+            "Project type", list(SUB_TYPES), key="setup_sub",
+            default=st.session_state.rb_sub_type, label_visibility="collapsed")
+        if sub:
+            st.caption(SUB_TYPES[sub])
 
     st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
-    ready = bool(dept in DEPARTMENT_READY and rtype and sub)
+    ready = bool(dept in DEPARTMENT_READY and rtype and sub
+                 and not (dept == "Fire" and rtype == "FSR"))
     c1, _ = st.columns([2, 5])
     if c1.button("Open report workspace", type="primary", disabled=not ready,
                  use_container_width=True, key="setup_go"):
@@ -126,7 +140,7 @@ def _setup() -> None:
             st.session_state.rb_prefetch_status = "running"
         st.rerun()
     if not ready:
-        st.caption("Choose a report type and a project type to continue.")
+        st.caption("Choose the available report options to continue.")
 
 
 # ── Waiting room ─────────────────────────────────────────────────────────────
@@ -225,7 +239,7 @@ def _workspace() -> None:
             if not st.session_state.rb_fields.get(k):
                 st.session_state.rb_fields[k] = v
 
-    sections = field_sections(rtype, sub)
+    sections = field_sections(rtype, sub, dept)
     ctx = RB(dept=dept, rtype=rtype, sub=sub, sections=sections,
              fields=dict(st.session_state.rb_fields))
 
@@ -233,13 +247,45 @@ def _workspace() -> None:
     with main:
         header_view.common_information(ctx)
         _reconciliation(ctx)
-        header_view.report_header(ctx)
+        if dept == "Fire" and rtype == "ILA":
+            header_view.fire_report_header(ctx)
+        else:
+            header_view.report_header(ctx)
         fields_view.hidden_sections_panel()
 
-        tab_names = ([TAB_GROUPS[0][0], "Policy", "Sum insured"]
-                     + [n for n, _ in TAB_GROUPS[2:]]
-                     + ["Photos", "Preview", "Download"])
+        fire_mode = dept == "Fire" and rtype == "ILA"
+        if fire_mode:
+            tab_names = ["Claim", "Policy", "Narrative", "Purview", "Final",
+                         "Photos", "Preview", "Download"]
+        else:
+            tab_names = ([TAB_GROUPS[0][0], "Policy", "Sum insured"]
+                         + [n for n, _ in TAB_GROUPS[2:]]
+                         + ["Photos", "Preview", "Download"])
         tabs = st.tabs(tab_names)
+
+        if fire_mode:
+            fire_tab_sections = [
+                "1. CLAIM DETAILS", "2. POLICY PARTICULARS", "3. REPORT NARRATIVE",
+                "4. POLICY PURVIEW", "5. FINAL DETAILS",
+            ]
+            for tab, sec in zip(tabs[:5], fire_tab_sections):
+                with tab:
+                    fields_view.render_section(ctx, sec, sections.get(sec, []))
+            with tabs[-3]:
+                photos.gallery()
+                st.divider()
+                st.markdown('<div class="section-header">Extra sections</div>',
+                            unsafe_allow_html=True)
+                fields_view.custom_sections(ctx)
+            with tabs[-2]:
+                preview.render(ctx)
+            with tabs[-1]:
+                downloads.render(ctx)
+            drawer.render(side)
+            merged = dict(st.session_state.rb_fields)
+            merged.update(ctx.edited)
+            st.session_state.rb_fields = merged
+            return
 
         with tabs[0]:                                   # Overview
             for sec in TAB_GROUPS[0][1]:
@@ -251,22 +297,25 @@ def _workspace() -> None:
                 fields_view.render_section(ctx, POLICY_SECTION,
                                            sections[POLICY_SECTION],
                                            si_mode="skip")
-            policy.category_panel(policy.POLICY_CATEGORIES,
-                                  "Clauses, warranties, conditions, exclusions, "
-                                  "covers and excess", key="pol")
+            if dept != "Fire":
+                policy.category_panel(policy.POLICY_CATEGORIES,
+                                      "Clauses, warranties, conditions, exclusions, "
+                                      "covers and excess", key="pol")
 
         with tabs[2]:                                   # Sum insured
             st.markdown('<div class="section-header">Sum insured</div>',
                         unsafe_allow_html=True)
-            policy.si_summary()
+            if dept != "Fire":
+                policy.si_summary()
             if POLICY_SECTION in sections:
                 fields_view.render_section(ctx, POLICY_SECTION,
                                            sections[POLICY_SECTION],
                                            title="", si_mode="only",
                                            show_actions=False)
-            policy.si_empty_state(ctx)
-            policy.category_panel(["sum_insured"], "Sum insured rows held back",
-                                  key="si")
+            if dept != "Fire":
+                policy.si_empty_state(ctx)
+                policy.category_panel(["sum_insured"], "Sum insured rows held back",
+                                      key="si")
 
         for tab, (name, group) in zip(tabs[3:3 + len(TAB_GROUPS) - 2],
                                       TAB_GROUPS[2:]):

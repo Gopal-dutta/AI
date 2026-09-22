@@ -318,6 +318,33 @@ _DOC_FIELDS["ENDORSEMENT"].update({
                            "array of short verbatim strings."),
 })
 
+# ── FIRE ILA PROFILE: what the CLAIM documents are additionally asked ────────
+# Added to the field menu ONLY under the "fire" extraction profile, so the
+# Engineering menu (and every Engineering prompt) stays byte-identical. These
+# are exact values in claim documents; a policy document is never asked them —
+# under the Fire profile it gets _FIRE_POLICY_QUESTION instead of any menu.
+_FIRE_DOC_FIELDS: Dict[str, str] = {
+    "stock_total_value": ("FIRE / stock claims: the total VALUE of stock held "
+                          "immediately before the loss, as stated in a stock "
+                          "statement, stock register, inventory or valuation "
+                          "list. Figure exactly as printed. Never from a policy."),
+    "stock_damaged_value": ("FIRE / stock claims: the VALUE of stock the document "
+                            "states was damaged / burnt / destroyed / lost. "
+                            "Figure exactly as printed."),
+    "stock_safe_value": ("FIRE / stock claims: the VALUE of stock the document "
+                         "states was safe / sound / unaffected / salvaged. "
+                         "Figure exactly as printed."),
+    "claimed_contents": ("The insured's CLAIMED loss broken down by item or "
+                         "category, ONLY from a claim form, claim bill, claim "
+                         "letter or loss estimate made for THIS claim -- never "
+                         "from a policy and never from an invoice for the "
+                         "original purchase. JSON array of {description, "
+                         "amount}, each amount exactly as printed."),
+    "time_of_loss": ("Time at which the incident occurred or was first noticed, "
+                     "exactly as written (e.g. 'about 5:00 AM', 'early "
+                     "morning'), if the document states it."),
+}
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Structured POLICY extraction (AI-first, P5).
@@ -421,6 +448,75 @@ RULES — follow every one:
 Return ONLY the JSON object."""
 
 
+# ── FIRE ILA PROFILE: the ONE policy read ────────────────────────────────────
+# Under the "fire" extraction profile a policy document is read by THIS call
+# and nothing else: it replaces both the flat field menu and the Engineering
+# structure pass above, so the raw policy reaches the provider once per window
+# and never again. It asks for the MINIMUM a Fire ILA prints or reasons over;
+# the Engineering lists (clauses, warranties, conditions, exclusions, add-on
+# covers, co-insurance, premium, coverage status) are not extracted at all.
+# Every sum-insured and excess row IS extracted: which of them applies to this
+# loss is the relevance stage's decision, made later from the claim.
+_FIRE_POLICY_QUESTION = """Read the policy schedule '{fn}' and return ONLY the facts a
+FIRE / property Immediate Loss Advice needs, as STRICT JSON. This is a verbatim,
+structure-preserving extraction. Never invent a value.
+
+Return exactly this shape:
+
+{{
+  "facts": {{
+    "insured": "<insured name AND postal address, as 'NAME\\nADDRESS'>",
+    "insurer": "<insurer name AND the policy-issuing office address, as 'NAME\\nADDRESS'>",
+    "policy_no": "<policy number exactly as printed>",
+    "type_of_policy": "<policy type, from the document title>",
+    "policy_period": "<period of insurance, from and to, as printed>",
+    "risk_location": "<risk location / insured premises address as printed in the schedule>",
+    "occupancy": "<the occupancy / type of shop / trade the POLICY prints for the risk, verbatim>"
+  }},
+  "sum_insured_rows": [
+    {{"sl_no": "2", "description": "<insured item or property category VERBATIM>",
+      "amount": "<figure exactly as printed, or empty string>", "level": 1,
+      "section": "<policy section / cover heading>", "value_kind": "main_si"}}
+  ],
+  "excess": [{{"claim_type": "<peril or section the excess applies to>", "text": "<excess clause VERBATIM>", "section": "<section or empty>"}}],
+  "property_definitions": [{{"name": "<insured property term, e.g. Contents>", "definition": "<the policy's own definition VERBATIM>"}}]
+}}
+
+RULES — follow every one:
+1. Return ONLY these keys. Do NOT return clauses, warranties, conditions,
+   exclusions, add-on covers, co-insurance, premium or tax data.
+2. "sum_insured_rows": EVERY sum-insured line the schedule prints, in every
+   section (building, contents, stock, plant and machinery, money, burglary,
+   electronic equipment, ...), in the schedule's own order, with its level and
+   section. Return all of them: which ones apply to this loss is decided later
+   from the claim, never here.
+3. NEVER decide what a number means from its size. Decide from its printed
+   label, its column header, its row description and its section heading.
+4. NEVER return a premium, GST/IGST/CGST/SGST, stamp duty, discount or tax as a
+   sum insured.
+5. PRESERVE EMPTY ROWS: a row the schedule prints with no figure is returned
+   with "amount": "". If the policy prints "Not Covered", "Nil", "N/A" or "0",
+   return that text verbatim.
+6. "level" is the nesting depth: 0 = section heading row, 1 = numbered item,
+   2 = sub-item, 3 = component line. "sl_no" is the printed serial or "".
+7. Amounts keep the document's own formatting, including Indian comma grouping
+   and decimals (e.g. "7,00,000.00").
+8. "sum_insured_rows" carries DECLARED MONETARY VALUES only. A percentage, a
+   formula, an excess or a "covered upto" limit marker is not a sum insured.
+9. "excess": every excess / deductible the policy prints, each with the peril
+   or section it applies to, VERBATIM.
+10. "property_definitions": only definitions the policy ITSELF prints of an
+   insured property term (what "Contents" or "Stock" includes and excludes),
+   VERBATIM.
+11. "occupancy": ONLY what the POLICY prints as the occupancy / type of shop /
+   trade of the insured risk. Never infer it from the insured's name or from
+   any other document. If the policy prints none, return "".
+12. NO RELEVANCE JUDGEMENT HERE: no "applies_to_loss" and no "relevance" key.
+13. WRITE EVERY VALUE IN FULL — never abbreviate, never end with "...".
+
+Return ONLY the JSON object."""
+
+
 # -- Step 13: the reported-loss brief the relevance judgement reads ----------
 # Rule 13 of _POLICY_STRUCTURE_QUESTION asks the model to decide, per policy
 # row, whether that row governs THIS claim. It used to have to infer the loss
@@ -442,6 +538,9 @@ _LOSS_CTX_FIELDS: List[Tuple[str, Tuple[str, ...]]] = [
     ("Observation and findings",    ("observation_and_findings",)),
     ("Affected items / equipment",  ("affected_items_specification",
                                      "item_description", "affected_item_spec")),
+    # Fire ILA only (repo_fill composes it from claim evidence, no AI). The
+    # key is absent on every other case, so no other brief changes.
+    ("Reported loss (claim evidence)", ("_fire_loss_brief",)),
 ]
 _LOSS_CTX_FIELD_MAX = 900
 _LOSS_CTX_MAX = 6000
@@ -484,6 +583,7 @@ _LOSS_CONTEXT_STABLE_KEYS = (
     "type_of_policy", "sum_insured", "policy_excess", "deductible_excess",
     "cause_of_loss", "nature_of_loss", "affected_item_name",
     "item_description", "affected_item_spec", "affected_items_specification",
+    "_fire_loss_brief",
 )
 
 
@@ -521,6 +621,7 @@ def extract_policy_structure(fn: str, cache_bundle: str, router,
                              window: Optional[Tuple[int, int, str]] = None,
                              domain_hints: str = "",
                              return_status: bool = False,
+                             profile: str = "",
                              ) -> Dict[str, Any]:
     """One structured pass over a POLICY document. Returns {} on any failure —
     the caller keeps the flat fields and the legacy regex fallback.
@@ -529,7 +630,12 @@ def extract_policy_structure(fn: str, cache_bundle: str, router,
     caller passes (first_page, last_page, text) and this reads THAT slice
     verbatim instead of the bundle's truncated head copy. Results are merged by
     the caller, so a 200-page schedule is read end to end.
+
+    `profile="fire"` asks _FIRE_POLICY_QUESTION instead: the ONE read of a Fire
+    case's policy, returning its facts, sum-insured rows, excess and property
+    definitions and nothing else. Same windowing, same completion contract.
     """
+    _fire = profile == "fire"
     if window and window[2]:
         _p0, _p1, _wtext = window
         _span = f"page {_p0}" if _p0 == _p1 else f"pages {_p0}-{_p1}"
@@ -546,8 +652,9 @@ def extract_policy_structure(fn: str, cache_bundle: str, router,
             f"'===== DOCUMENT: {fn} ====='. Extract the policy structure from THAT "
             f"document only."
         )
-    prompt = _POLICY_STRUCTURE_QUESTION.format(fn=fn) + src
-    if domain_hints:
+    prompt = (_FIRE_POLICY_QUESTION if _fire
+              else _POLICY_STRUCTURE_QUESTION).format(fn=fn) + src
+    if domain_hints and not _fire:
         # Engineering-insurance VOCABULARY only (backend/rag/engineering_domain).
         # It says what a policy of this class may print and what wordings the
         # same concept hides behind, so a term is RECOGNISED when it is there.
@@ -591,14 +698,15 @@ def extract_policy_structure(fn: str, cache_bundle: str, router,
         return ({}, False) if return_status else {}
     # Keep only the keys we asked for, and only in the shapes we asked for.
     out: Dict[str, Any] = {}
-    for k in ("sum_insured_rows", "co_insurance", "excess", "clauses",
-              "warranties", "conditions", "exclusions", "addon_covers"):
+    for k in (("sum_insured_rows", "excess", "property_definitions") if _fire
+              else ("sum_insured_rows", "co_insurance", "excess", "clauses",
+                    "warranties", "conditions", "exclusions", "addon_covers")):
         v = data.get(k)
         if isinstance(v, list):
             rows = [r for r in v if isinstance(r, dict)]
             if rows:
                 out[k] = rows
-    for k in ("coverage_status", "premium"):
+    for k in (("facts",) if _fire else ("coverage_status", "premium")):
         d = data.get(k)
         if isinstance(d, dict) and d:
             kept = {str(a): str(b) for a, b in d.items()
@@ -625,7 +733,8 @@ def extract_policy_structure_all(fn: str, cache_bundle: str, router,
                                  loss_context: str = "",
                                  windows: Optional[List[Tuple[int, int, str]]] = None,
                                  domain_hints: str = "",
-                                 single_pass: bool = False
+                                 single_pass: bool = False,
+                                 profile: str = "",
                                  ) -> Dict[str, Any]:
     """extract_policy_structure over EVERY window of a long policy, merged.
 
@@ -640,7 +749,7 @@ def extract_policy_structure_all(fn: str, cache_bundle: str, router,
     if not windows:
         data, ok = extract_policy_structure(
             fn, cache_bundle, router, loss_context=loss_context,
-            domain_hints=domain_hints, return_status=True)
+            domain_hints=domain_hints, return_status=True, profile=profile)
         if ok:
             return data
         return {"_incomplete_windows": ["unknown"]}
@@ -669,7 +778,7 @@ def extract_policy_structure_all(fn: str, cache_bundle: str, router,
         data, ok = extract_policy_structure(
             fn, cache_bundle, router, loss_context=loss_context,
             window=None if use_bundle else w,
-            domain_hints=domain_hints, return_status=True)
+            domain_hints=domain_hints, return_status=True, profile=profile)
         if ok:
             return data, []
         halves = (_split_window(w, max(4000, len(w[2]) // 2))
@@ -766,10 +875,10 @@ def _build_all_fields() -> Dict[str, str]:
 _ALL_FIELDS: Dict[str, str] = _build_all_fields()
 
 
-_MENU_BLOCK_CACHE: List[str] = []
+_MENU_BLOCK_CACHE: Dict[str, str] = {}
 
 
-def _field_menu_block() -> str:
+def _field_menu_block(profile: str = "") -> str:
     """The JSON shape every document extraction must return.
 
     ~17k characters of field vocabulary that is kept in the shared cached
@@ -783,15 +892,18 @@ def _field_menu_block() -> str:
     # _ALL_FIELDS is a module constant, so this ~17k-character block is the
     # same string every time. It was rebuilt on every call — once per
     # build_repo, again per build_plan.
-    if _MENU_BLOCK_CACHE:
-        return _MENU_BLOCK_CACHE[0]
-    lines = [f'  "{k}": null,  // {desc}' for k, desc in _ALL_FIELDS.items()]
+    # The "fire" profile appends _FIRE_DOC_FIELDS; the default block is the
+    # same string it always was.
+    if profile in _MENU_BLOCK_CACHE:
+        return _MENU_BLOCK_CACHE[profile]
+    menu = dict(_ALL_FIELDS, **(_FIRE_DOC_FIELDS if profile == "fire" else {}))
+    lines = [f'  "{k}": null,  // {desc}' for k, desc in menu.items()]
     block = ("===== REQUIRED JSON SHAPE =====\n"
              "Every extraction answer must be a JSON object in exactly this "
              "shape. Replace a null with the value only when it appears in the "
              "document text you are given; keep every field you cannot find as "
              "null.\n{\n" + "\n".join(lines) + "\n}")
-    _MENU_BLOCK_CACHE.append(block)
+    _MENU_BLOCK_CACHE[profile] = block
     return block
 
 
@@ -1422,6 +1534,22 @@ Every id must appear exactly once. Do not add, remove, reword or re-value any
 row -- your answer changes a flag and a reason, nothing else.
 """
 
+# Appended ONLY for a policy read under the Fire extraction profile. The Fire
+# ILA prints the sum-insured rows that apply to THIS loss and nothing else, so
+# the "answer true when unsure" default above -- right for an Engineering
+# schedule, where a declared value is preserved on its section anyway -- would
+# print every row a package policy carries.
+_FIRE_REJUDGE_ADDENDUM = """
+FIRE / PROPERTY POLICY. For sum_insured_rows and excess rows the "answer true
+when unsure" default above does NOT apply. A sum_insured_rows row applies ONLY
+when the property it insures is part of what was damaged or claimed in this
+loss AND its section's peril is this loss's peril: a burglary, money or theft
+section does not respond to a fire unless the reported loss says so, and a
+building row applies only when the building itself is damaged or claimed. An
+excess row applies only to a section that responds to this loss. When the
+reported loss does not connect a row to what was damaged, answer false.
+"""
+
 
 def _rejudge_rows_block(ps: Dict[str, Any]) -> List[Tuple[str, str]]:
     """[(id, one-line description)] for every row a verdict is wanted on."""
@@ -1468,7 +1596,8 @@ _BUG_EXC = (NameError, AttributeError, ImportError, TypeError, IndexError,
 
 def rejudge_policy_relevance(ps: Dict[str, Any], loss_context: str, router,
                              cache_context: str = "", fn: str = "",
-                             stale: Optional[List[str]] = None) -> bool:
+                             stale: Optional[List[str]] = None,
+                             profile: str = "") -> bool:
     """Re-decide `applies_to_loss` on an already-extracted policy structure.
 
     Mutates `ps` in place. Returns True when at least one verdict was applied.
@@ -1489,6 +1618,7 @@ def rejudge_policy_relevance(ps: Dict[str, Any], loss_context: str, router,
         batch = rows[start:start + _REJUDGE_BATCH]
         listing = "\n".join("%s :: %s" % (rid, desc) for rid, desc in batch)
         prompt = (_REJUDGE_PROMPT
+                  + (_FIRE_REJUDGE_ADDENDUM if profile == "fire" else "")
                   + "\n\n===== REPORTED LOSS =====\n" + loss_context
                   + "\n\n===== POLICY ROWS (id :: label) =====\n" + listing)
         try:
@@ -1593,7 +1723,8 @@ def _refresh_relevance_over(documents: Dict[str, Any], loss_context: str,
             _stale: List[str] = []
             _rj = rejudge_policy_relevance(ps, loss_context, router,
                                            cache_context=cache_context, fn=fn,
-                                           stale=_stale)
+                                           stale=_stale,
+                                           profile=str(d.get("extraction_profile") or ""))
             # Surveyor-visible only, alongside `incomplete_windows`; never
             # a statement about the policy itself.
             d["relevance_incomplete"] = _stale
@@ -1721,8 +1852,17 @@ def build_repo(
     persist: bool = True,
     incremental: bool = True,
     loss_context: str = "",
+    profile: str = "",
 ) -> Dict[str, Any]:
     """Build the structured data repository from all uploaded document pages.
+
+    profile="fire" (department Fire): each policy document is read by ONE
+    call, _FIRE_POLICY_QUESTION, instead of the flat menu plus the Engineering
+    structure pass; claim documents get the menu plus _FIRE_DOC_FIELDS. The
+    raw policy text is kept out of every other prompt: extraction is always
+    windowed (a single-pass prefix is the whole bundle, policy included), the
+    cross-reference digest and the narrative bundle carry claim documents
+    only. A document extracted under a different profile is re-extracted.
 
     incremental=True (default): if a repo JSON already exists for this session,
     only NEW documents (filenames not already in the repo) are sent to the LLM
@@ -1784,6 +1924,7 @@ def build_repo(
         if fn not in prev_docs
         or not (prev_docs.get(fn, {}) or {}).get("fields")
         or (prev_docs.get(fn, {}) or {}).get("src_hash") != src_hash[fn]
+        or (prev_docs.get(fn, {}) or {}).get("extraction_profile", "") != profile
     ]
     reused = [fn for fn in groups if fn not in to_extract]
     if reused:
@@ -1802,12 +1943,18 @@ def build_repo(
     #                  never allowed to fill a value from another document, so
     #                  the full bundle was ~150k tokens of prefix serving a
     #                  disambiguation role a few lines per document fill.
+    _fire = profile == "fire"
+    # Fire: CLAIM documents only. The policy's own text reaches the provider in
+    # its one extraction call and in no other prompt or cached prefix.
+    _claim_groups = ({fn: fp for fn, fp in groups.items()
+                      if doc_types.get(fn) not in ("POLICY", "ENDORSEMENT")}
+                     if _fire else groups)
     cache_bundle = _build_cache_bundle(groups, doc_types=doc_types)
-    xref = _build_xref_digest(groups, doc_types=doc_types)
+    xref = _build_xref_digest(_claim_groups, doc_types=doc_types)
     # Flat extraction adds the constant field menu to the shared prefix. The
     # policy-structure pass keeps `xref` alone — which is a strict PREFIX of
     # this string, so it still hits the same cached tokens.
-    _menu = _field_menu_block()
+    _menu = _field_menu_block(profile)
     xref_flat = xref + "\n\n" + _menu
 
     # -- Case AI Orchestrator: plan before spending --------------------
@@ -1837,6 +1984,11 @@ def build_repo(
         _domain_hints = _ed.extraction_hints(_plan.profile)
     except Exception as e:
         log.warning("case plan unavailable (%s) - using windowed defaults", e)
+    if _fire:
+        # A single-pass prefix is the whole bundle, policy included, riding in
+        # every claim document's call. The engineering vocabulary is not Fire's.
+        _single_pass = False
+        _domain_hints = ""
 
     # SINGLE-PASS: the whole case is small enough that the full bundle is the
     # cheaper cached prefix, so the request points at it instead of repeating
@@ -1880,6 +2032,31 @@ def build_repo(
         with _case_scope(_ledger_case, "extract", document=fn):
             return _extract_one_inner(fn, prime)
 
+    def _fire_policy_doc(fn: str, dtype: str, windows) -> Dict[str, Any]:
+        """The ONE read of a Fire case's policy. Its facts become the document's
+        flat fields; its rows become the policy structure the relevance stage
+        judges. Nothing else ever sends this document's text again."""
+        ps = extract_policy_structure_all(fn, _ps_prefix, router,
+                                          windows=windows, single_pass=False,
+                                          profile="fire") or {}
+        facts = ps.pop("facts", None) or {}
+        flat = {k: str(facts[k]).strip() for k in (
+                    "insured", "insurer", "policy_no", "type_of_policy",
+                    "policy_period", "risk_location")
+                if str(facts.get(k) or "").strip()}
+        if str(facts.get("occupancy") or "").strip():
+            flat["fire_occupancy"] = str(facts["occupancy"]).strip()
+        if ps:
+            flat["policy_structure"] = ps
+        _pgs = [p for _, p, _ in groups[fn]]
+        _span = (f"{min(_pgs)}" if min(_pgs) == max(_pgs)
+                 else f"{min(_pgs)}-{max(_pgs)}") if _pgs else ""
+        return {"doc_type": dtype, "fields": flat,
+                "field_pages": {k: _span for k in flat},
+                "incomplete_windows": [], "ps_skipped": "",
+                "src_hash": src_hash.get(fn, ""), "ps_ctx": "",
+                "extraction_profile": "fire"}
+
     def _extract_one_inner(fn: str, prime: bool = False) -> Tuple[str, Dict[str, Any]]:
         dtype = doc_types[fn]
         question = _build_doc_question(dtype, fn)
@@ -1891,6 +2068,12 @@ def build_repo(
         if len(windows) > 1:
             log.info("repo extract %s: %d page-windows (%d pages)",
                      fn, len(windows), len(groups[fn]))
+        # FIRE: a policy schedule is read ONCE, by the Fire question alone. A
+        # policy-classified document that carries no schedule (a registration
+        # certificate) is an ordinary claim document and takes the menu below.
+        if _fire and dtype in ("POLICY", "ENDORSEMENT") and looks_like_schedule(
+                " ".join(tx for _, _, tx in groups[fn]), fn in _ps_forced):
+            return fn, _fire_policy_doc(fn, dtype, windows)
 
         def _prompt_for(win) -> str:
             p0, p1, wt = win
@@ -2091,7 +2274,8 @@ def build_repo(
                     # no loss-context stamp — which is exactly what makes the
                     # ONE relevance stage run for it. Stamping ctx_hash here
                     # would let that stage skip a document nothing had judged.
-                    "ps_ctx": ""}
+                    "ps_ctx": "",
+                    **({"extraction_profile": profile} if profile else {})}
 
     # Parallel — extraction calls are independent. Only NEW documents are sent.
     #
@@ -2203,6 +2387,10 @@ def build_repo(
             log.info("narrative bundle: %d -> %d chars (policy reference copy "
                      "capped at %d; extraction still reads every page)",
                      len(cache_bundle), len(narrative_bundle), _pol_cap)
+    if _fire:
+        # The Fire narrative reads the claim documents; what it needs from the
+        # policy arrives as the structured facts of the ONE policy read.
+        narrative_bundle = _build_cache_bundle(_claim_groups, doc_types=doc_types)
 
     repo = {
         "documents": documents,
@@ -2215,6 +2403,7 @@ def build_repo(
         "_measured": _measured_from_full(groups),
         "built_at": datetime.utcnow().isoformat(),
         "elapsed_s": round(time.time() - t0, 2),
+        **({"_profile": profile} if profile else {}),
     }
     log.info("⏱ repo built: %d docs (%d new, %d reused), %d distinct fields, %.1fs",
              len(documents), len(to_extract), len(reused), len(by_field),

@@ -244,6 +244,10 @@ def _facts_block(fields: Dict[str, str], slim: bool = False) -> str:
         ("CCTV", "cctv_detail"),
         ("Loss Amount (JIR)", "md_intimated_loss"),
         ("Police Document Type", "_police_doc_type"),
+        # Fire only: the policy's occupancy reaches About the Insured as a
+        # structured fact, because a Fire case's narrative bundle carries no
+        # policy text. Absent on every other case.
+        ("Occupancy as per Policy", "fire_policy_occupancy"),
     ]
     lines = []
     for label, k in keys:
@@ -970,6 +974,259 @@ def _p_ila_occurrence(facts: str, sub_type: str, depth: str = "ila") -> str:
     )
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# FIRE ILA — the report-type narrative of a Fire Immediate Loss Advice.
+#
+# Generated ON DEMAND for the Fire ILA only (like ila_occurrence) and never
+# shared. The documents bundle these prompts read carries the CLAIM documents
+# only; what the Fire ILA needs from the policy (occupancy, the applicable
+# insured categories, the policy's own definitions) arrives as structured facts
+# from the ONE policy read, so no narrative call re-reads the policy. Every
+# deterministic part of the report (dates, amounts, validity, location match,
+# totals, the stock comparison, static wording) is composed in api/report and
+# is never asked of a model.
+# ─────────────────────────────────────────────────────────────────────────────
+_FIRE_NO_POLICY = (
+    "- Never state policy particulars (policy number, sum insured, period, "
+    "excess) and never state whether the loss is covered: coverage is dealt "
+    "with elsewhere in the report.\n")
+
+
+def _fire_facts_block(fields: Dict[str, str], with_policy: bool = False) -> str:
+    """VERIFIED FACTS for the Fire prompts. Names and descriptions only -- the
+    narrative carries no figures, and the policy facts are passed only to the
+    one call that has to compare the claim against them."""
+    import json as _j
+    rows = [
+        ("Date of loss", "date_of_loss"), ("Time of loss", "fire_time_of_loss"),
+        ("Location of loss", "location_of_loss"), ("Date of survey", "date_of_survey"),
+        ("Cause of loss as intimated", "cause_of_loss_brief"),
+        ("Affected items", "affected_item_name"),
+        ("Affected items and specification", "affected_items_specification"),
+        ("Survey held in presence of", "held_in_presence_of"),
+        ("Police document type", "_police_doc_type"),
+    ]
+    lines = [f"- {lbl}: {str(fields.get(k)).strip()}" for lbl, k in rows
+             if str(fields.get(k) or "").strip()]
+
+    def _rows(key):
+        try:
+            v = _j.loads(fields.get(key) or "[]")
+            return v if isinstance(v, list) else []
+        except (ValueError, TypeError):
+            return []
+
+    claimed = [str(r.get("description") or "").strip() for r in _rows("fire_claimed_contents")]
+    if any(claimed):
+        lines.append("- Items in the insured's claim: " + "; ".join(c for c in claimed if c))
+    if with_policy:
+        occ = str(fields.get("fire_policy_occupancy") or "").strip()
+        lines.append("- Occupancy / type of shop as per the POLICY: "
+                     + (occ or "NOT STATED IN THE POLICY"))
+        cats = [str(r.get("description") or "").strip() for r in _rows("fire_si_rows")]
+        if any(cats):
+            lines.append("- Insured property categories applicable to this loss "
+                         "(policy): " + "; ".join(c for c in cats if c))
+        for d in _rows("fire_property_definitions"):
+            if d.get("name") and d.get("definition"):
+                lines.append(f"- Policy definition of '{d['name']}': {d['definition']}")
+    return "\n".join(lines)
+
+
+def _p_fire_circumstances(facts: str, sub_type: str, depth: str = "ila") -> str:
+    return (
+        "Write the 'CIRCUMSTANCES OF LOSS' section of a FIRE / property "
+        "Immediate Loss Advice as EXACTLY TWO short paragraphs (prose, no "
+        "bullets), together about 6-7 printed lines (roughly 110-130 words), "
+        "separated by a blank line.\n"
+        "- Paragraph 1: WHAT HAPPENED - when (date written DD-MM-YYYY, time as "
+        "recorded), how the incident was discovered and by whom (by role, "
+        "e.g. 'a neighbour', 'the proprietor'), and the immediate and emergency "
+        "response (fire brigade / police) as the documents record it.\n"
+        "- Paragraph 2: HOW IT HAPPENED - the cause as the evidence supports it "
+        "(physical evidence, fire service or police record, statements), the "
+        "technical context of the event, and in ONE clause what property it "
+        "affected.\n"
+        "- Do NOT repeat the claim-details values as a list, do NOT describe the "
+        "extent of the damage item by item (that is 'Nature & Extent of Damage') "
+        "and do NOT describe our survey (that is 'Observations & Findings').\n"
+        "- Where the cause is not established by the documents, say so plainly "
+        "instead of asserting one.\n"
+        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}\n"
+        f"VERIFIED FACTS:\n{facts}\n\nReturn only the two paragraphs."
+    )
+
+
+def _p_fire_eyewitness(facts: str, sub_type: str, depth: str = "ila") -> str:
+    return (
+        "For the 'STATEMENT OF EYEWITNESS' of a FIRE / property Immediate Loss "
+        "Advice: find the written STATEMENT of the insured or an eyewitness "
+        "among the documents and write a faithful summary of it in the "
+        "FIRST PERSON, as its author would say it ('I', 'my shop').\n"
+        "- At most 6-7 printed lines (roughly 110 words). Keep the statement's "
+        "own sequence of events.\n"
+        "- Use ONLY what the statement itself says. Add nothing from any other "
+        "document, draw no conclusion the statement does not draw, and do not "
+        "correct or improve it.\n"
+        "- Leave out the author's name, parentage, address and telephone "
+        "number; start from the substance.\n"
+        "- No quotation marks and no 'Quote' / 'Unquote' - those are printed "
+        "around your text.\n"
+        "- If the documents contain no statement of the insured or of an "
+        "eyewitness, return exactly: NONE\n\n"
+        f"VERIFIED FACTS:\n{facts}\n\nReturn only the summary, or NONE."
+    )
+
+
+def _p_fire_nature(facts: str, sub_type: str, depth: str = "ila") -> str:
+    return (
+        "Write the 'NATURE & EXTENT OF DAMAGE' section of a FIRE / property "
+        "Immediate Loss Advice as ONE paragraph of at most 3-4 printed lines "
+        "(roughly 60-70 words).\n"
+        "- State the NATURE of the damage (burnt, charred, smoke / soot, heat, "
+        "water from fire-fighting), its EXTENT and general severity (total or "
+        "partial, what remained sound), and how the property was affected.\n"
+        "- No item-by-item specification or quantity list, no incident "
+        "narrative, no survey findings.\n"
+        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}\n"
+        f"VERIFIED FACTS:\n{facts}\n\nReturn only the paragraph."
+    )
+
+
+def _p_fire_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
+    return (
+        "Write the 'OBSERVATIONS & FINDINGS' section of a FIRE / property "
+        "Immediate Loss Advice as a BULLET LIST of AT MOST 7 bullets, each 1-3 "
+        "printed lines. Never pad: if the evidence supports 4 points, write 4.\n"
+        "- SURVEY-FOCUSED: what WE physically observed at the premises, the "
+        "damaged items with their specifications and quantities where the "
+        "documents state them, their condition, the physical evidence, how the "
+        "damage manifested, what we did during the survey (lists prepared, "
+        "measurements, segregation advised) and the documents we verified or "
+        "collected.\n"
+        "- Do NOT restate the Circumstances of Loss, the Nature & Extent of "
+        "Damage or the claim details, and write no summary bullet.\n"
+        "- Do NOT write the stock valuation comparison: it is added from the "
+        "stock statement's own figures.\n"
+        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}\n"
+        f"VERIFIED FACTS:\n{facts}\n\nReturn ONLY the bullet lines, one per "
+        "line, each starting with '- '."
+    )
+
+
+def _p_fire_pp_cause(facts: str, sub_type: str, depth: str = "ila") -> str:
+    return (
+        "Write 'CAUSE OF LOSS' for the POLICY PURVIEW of a FIRE / property "
+        "Immediate Loss Advice: the ACTUAL, evidence-grounded cause, in one or "
+        "two paragraphs of about 5-6 printed lines together (roughly 100-120 "
+        "words).\n"
+        "- Say what the cause is observed to be and WHY: the physical evidence "
+        "at the site, the statements, the fire service / police record and the "
+        "other documents, and whether any sign of forced entry, malicious act "
+        "or third-party involvement was found.\n"
+        "- You may conclude whether the loss appears accidental in nature; make "
+        "the cause only as strong as the evidence makes it, and where the "
+        "documents do not establish a cause, say so plainly.\n"
+        "- Do not merely repeat the one-word cause as intimated.\n"
+        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}\n"
+        f"VERIFIED FACTS:\n{facts}\n\nReturn only the paragraph(s)."
+    )
+
+
+def _p_fire_semantic(facts: str, sub_type: str, depth: str = "ila") -> str:
+    return (
+        "FIRE REPORT FACTS - answer STRICT JSON only, from the documents and "
+        "the facts below. Every value is a short phrase supported by the "
+        "evidence, or \"\" when the evidence does not support one. Never "
+        "guess.\n"
+        "{\n"
+        '  "affected_premises": "<noun phrase for the premises we inspected, e.g. '
+        "'affected shop premises', 'affected godown'>\",\n"
+        '  "actual_premises_use": "<phrase completing \'the affected premises is '
+        "...', e.g. 'being used for selling readymade garments' - from the survey "
+        'and claim documents, NOT from the policy>",\n'
+        '  "insured_business_short": "<2-4 word business type, e.g. \'readymade '
+        "garments shop'>\",\n"
+        '  "loss_nature": "<one of: fire damage | theft | burglary | water damage '
+        '| smoke damage | lightning damage | storm damage | damage>",\n'
+        '  "occupancy_conforms": "<yes | no | undetermined - does the actual use '
+        'match the occupancy as per the POLICY?>",\n'
+        '  "property_match": {\n'
+        '    "insured_category": "<the policy\'s insured property category the '
+        "claimed items fall under, exactly as the policy names it, e.g. "
+        "'Contents'>\",\n"
+        '    "damaged_items": "<short list of the damaged / claimed items>",\n'
+        '    "comes_under_definition": "<yes | no | undetermined>",\n'
+        '    "excluded_items": "<claimed items the policy definition excludes, or empty>"\n'
+        "  }\n"
+        "}\n"
+        "RULES: decide occupancy_conforms and comes_under_definition by comparing "
+        "the claim evidence with the POLICY facts below - never assume that "
+        "stock is contents or that every damaged item is covered. With no "
+        "policy definition or no policy occupancy, answer \"undetermined\". "
+        "Monetary values never appear in any answer.\n\n"
+        f"VERIFIED FACTS:\n{facts}\n\nReturn ONLY the JSON object."
+    )
+
+
+_FIRE_OBS_MAX = 7          # model bullets; the stock comparison adds at most one
+
+
+def _fire_two_paras(text: str) -> str:
+    """At most TWO paragraphs. A third is folded into the second, never cut."""
+    paras = [p.strip() for p in re.split(r"\n\s*\n|\n", _para_block(text)) if p.strip()]
+    if len(paras) > 2:
+        paras = paras[:1] + [" ".join(paras[1:])]
+    return "\n\n".join(paras)
+
+
+def _fire_statement(text: str) -> str:
+    t = _flatten_para(text)
+    t = re.sub(r"^\s*(?:quote|unquote)\s*[:\-]?\s*|\s*(?:unquote)\s*$", "", t, flags=re.I)
+    t = t.strip().strip('"“”').strip()
+    return "" if re.fullmatch(r"none\.?", t, re.I) else t
+
+
+def _fire_bullets(text: str) -> str:
+    text = _clean_out(text)
+    out = []
+    for ln in text.split("\n"):
+        ln = re.sub(r"^\s*(?:[-*•➤◦]|\d+[.)])\s*", "", ln).strip()
+        if ln:
+            out.append(f"{BULLET} " + ln)
+    return "\n".join(out[:_FIRE_OBS_MAX])
+
+
+def _fire_semantic_json(text: str) -> str:
+    """Validated JSON string, or "" when the answer is not the asked object."""
+    import json as _j
+    t = _clean_out(text)
+    m = re.search(r"\{.*\}", t, re.S)
+    try:
+        d = _j.loads(m.group(0)) if m else None
+    except ValueError:
+        d = None
+    if not isinstance(d, dict):
+        return ""
+    s = lambda v: re.sub(r"\s+", " ", str(v or "")).strip()
+    yn = lambda v: s(v).lower() if s(v).lower() in ("yes", "no", "undetermined") else ""
+    pm = d.get("property_match") if isinstance(d.get("property_match"), dict) else {}
+    out = {"affected_premises": s(d.get("affected_premises")),
+           "actual_premises_use": s(d.get("actual_premises_use")),
+           "insured_business_short": s(d.get("insured_business_short")),
+           "loss_nature": s(d.get("loss_nature")).lower(),
+           "occupancy_conforms": yn(d.get("occupancy_conforms")),
+           "property_match": {"insured_category": s(pm.get("insured_category")),
+                              "damaged_items": s(pm.get("damaged_items")),
+                              "comes_under_definition": yn(pm.get("comes_under_definition")),
+                              "excluded_items": s(pm.get("excluded_items"))}}
+    return _j.dumps(out, ensure_ascii=False)
+
+
+FIRE_NARRATIVE_KEYS = ("fire_circumstances", "fire_eyewitness", "fire_nature_extent",
+                       "fire_observations", "fire_pp_cause", "fire_semantic")
+
+
 _ILA_MAX_BULLETS = 7
 
 
@@ -1002,12 +1259,19 @@ _NARRATIVE_SPEC = [
     # ON DEMAND ONLY — never produced by the case-level prefetch pass. See
     # _ON_DEMAND_FIELDS: this is generated for the ILA being created.
     ("ila_occurrence",             _p_ila_occurrence, _ila_bullets, "field"),
+    # FIRE ILA — on demand too, for department Fire only.
+    ("fire_circumstances",         _p_fire_circumstances, _fire_two_paras, "field"),
+    ("fire_eyewitness",            _p_fire_eyewitness, _fire_statement, "field"),
+    ("fire_nature_extent",         _p_fire_nature,   _flatten_para,  "field"),
+    ("fire_observations",          _p_fire_observations, _fire_bullets, "field"),
+    ("fire_pp_cause",              _p_fire_pp_cause, _para_block,    "field"),
+    ("fire_semantic",              _p_fire_semantic, _fire_semantic_json, "field"),
 ]
 
 # Narrative that belongs to ONE report type and must never be reused by the
 # other. generate_narrative() skips these unless the caller names them in
 # `keys`, so the case-level prefetch never pays for a report nobody asked for.
-_ON_DEMAND_FIELDS = {"ila_occurrence"}
+_ON_DEMAND_FIELDS = {"ila_occurrence"} | set(FIRE_NARRATIVE_KEYS)
 
 
 def generate_narrative(
@@ -1183,6 +1447,11 @@ def generate_narrative(
         jobs.append((fkey, build_prompt, postproc, dest))
 
     def _facts_for(fkey):
+        if fkey in FIRE_NARRATIVE_KEYS:
+            # Policy facts go only to the one call that compares the claim
+            # against them; the prose sections get the claim facts alone.
+            return (_fire_facts_block(fields, with_policy=(fkey == "fire_semantic"))
+                    + _measured_rule + _ALL_DOCS_RULE + _NO_ANNEX_RULE)
         if fkey == "preamble":
             return facts_preamble
         if fkey == "about_the_insured":
@@ -1293,6 +1562,7 @@ def generate_narrative(
     _pool = {k: v for k, v in fields.items()
              if isinstance(v, str) and k in {f[0] for f in _NARRATIVE_SPEC}}
     _pool.update(out_fields)
+    _pool.pop("fire_semantic", None)       # a JSON answer, not prose
     _before = dict(_pool)
     _pool, _notes = reconcile_measurements(_pool, _measured)
     # Write back EVERY field the pass touched, not only the freshly generated

@@ -108,6 +108,10 @@ COMMON_FIELDS = {
 REPORT_SPECIFIC_FIELDS = {
     "incident_in_brief", "cause_of_loss", "nature_extent_of_damage",
     "our_observations", "observation_and_findings", "ila_occurrence",
+    # The Fire ILA's own narrative (repo_narrative, on demand). It belongs to
+    # the Fire ILA only and is never served to another report as common data.
+    "fire_circumstances", "fire_eyewitness", "fire_nature_extent",
+    "fire_observations", "fire_pp_cause", "fire_semantic",
 }
 
 

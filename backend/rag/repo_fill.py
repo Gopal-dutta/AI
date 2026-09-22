@@ -553,6 +553,12 @@ def fill_exact_fields(
         except Exception as _e:
             log.debug("item-list reconciliation note skipped: %s", _e)
 
+    # ── Fire ILA profile: the one policy read + the claim documents' exact
+    #    Fire values (stock, claimed contents, time of loss). No AI.
+    _fire = repo.get("_profile") == "fire"
+    if _fire:
+        fill_fire_fields(repo, fields, prov)
+
     # ── Structured policy pass (AI-first) ─────────────────────────────────
     # Fills sum-insured rows (hierarchical), co-insurance, excess and the five
     # policy lists from doc_repo's structured extraction, then runs the
@@ -561,6 +567,9 @@ def fill_exact_fields(
     _apply_policy_structure(repo, fields, prov)
 
     # ── Surveyor-convention fallback ──────────────────────────────────────
+    # (Engineering only: a Fire policy is never asked for these lists.)
+    if _fire:
+        return fields, prov
     # Package/CPP-style policies often do NOT print itemised clause/warranty/
     # condition/exclusion/cover lists (unlike IAR/EAR). The extractor rightly
     # returns null rather than invent — but the report fields must not stay
@@ -1450,6 +1459,11 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
     """Write the structured policy data into report fields. Mutates in place."""
     import json as _json
     ps = _merge_policy_structures(repo)
+    if repo.get("_profile") == "fire":
+        # The Fire ILA's own selection: explicit verdicts only, no Engineering
+        # lists. It also clears stale Fire values when the structure is gone.
+        apply_fire_policy(repo, ps, fields, prov)
+        return
     if not ps:
         return
     src = "repo:policy_structure"
@@ -1853,3 +1867,320 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
         # policy can produce hundreds of them on every prefetch.
         log.info("policy discrepancies (%d chars): %s",
                  len(merged), merged[:500])
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# FIRE ILA PROFILE — exact Fire evidence and the report-facing policy selection
+#
+# A Fire case's policy is read ONCE (doc_repo._FIRE_POLICY_QUESTION); this is
+# where that read and the claim documents' exact values become report fields.
+# NO AI here. Two rules differ from Engineering, deliberately:
+#
+#   * A Sum Insured row prints only on an EXPLICIT true verdict of the one
+#     relevance stage (or a surveyor selection). Engineering's §5.7 rule -- a
+#     monetary row in an applicable section prints whatever its verdict -- would
+#     print every row of a package policy; the Fire ILA states only the cover
+#     that responds to THIS loss. Everything else stays a candidate.
+#   * Policy facts come from POLICY / ENDORSEMENT documents only. repo_get
+#     falls back to any document when the preferred type is absent, which would
+#     let a claim letter's address stand in for the risk location "printed in
+#     the policy schedule".
+# ═════════════════════════════════════════════════════════════════════════════
+_POLICY_DOCS = ("POLICY", "ENDORSEMENT")
+# Where a time of loss is read from, most direct account first.
+_FIRE_TIME_ORDER = ["JIR", "STATEMENT", "POLICE", "GENERAL", "INTIMATION", "INVOICE"]
+_FIRE_STOCK_KEYS = (("stock_total_value", "fire_stock_total"),
+                    ("stock_damaged_value", "fire_stock_damaged"),
+                    ("stock_safe_value", "fire_stock_safe"))
+
+
+def _fire_cands(repo: Dict[str, Any], key: str, policy_docs: bool) -> List[Dict[str, Any]]:
+    """Source-tagged values of `key` from policy documents only, or from claim
+    documents only. An endorsement amends its schedule, so it leads (P9-2)."""
+    out = [c for c in repo_get_all(repo, key)
+           if c.get("value") not in (None, "", [], {})
+           and ((str(c.get("doc_type") or "") in _POLICY_DOCS) == policy_docs)]
+    if policy_docs:
+        out.sort(key=lambda c: 0 if c.get("doc_type") == "ENDORSEMENT" else 1)
+    return out
+
+
+def _fire_prov(c: Dict[str, Any]) -> Dict[str, Any]:
+    p = {"source": f"repo:{c.get('source') or ''}"}
+    if c.get("pages"):
+        p["pages"] = str(c["pages"])
+    return p
+
+
+def _amount_value(v: Any) -> Optional[int]:
+    """Whole rupees of the first figure in `v`, or None. Presentation-free."""
+    m = re.search(r"\d[\d,]*(?:\.\d+)?", str(v or ""))
+    if not m:
+        return None
+    try:
+        return int(round(float(m.group(0).replace(",", ""))))
+    except ValueError:
+        return None
+
+
+def fire_si_counted(rows: List[Dict[str, Any]]) -> List[bool]:
+    """Which printed Fire Sum Insured rows ADD to the total. A row nested under
+    an earlier printed row of the SAME section (a deeper level) is part of that
+    row -- a sub-limit or a component -- and is not counted twice."""
+    flags, stack, prev_sec = [], [], None
+    for r in rows or []:
+        sec = _norm_name(r.get("section"))
+        if sec != prev_sec:
+            stack, prev_sec = [], sec
+        lv = _si_level(r)
+        while stack and stack[-1] >= lv:
+            stack.pop()
+        if stack or _amount_value(r.get("amount")) is None:
+            flags.append(False)
+            continue
+        flags.append(True)
+        stack.append(lv)
+    return flags
+
+
+def fire_si_total(rows: List[Dict[str, Any]]) -> Optional[int]:
+    """Deterministic TOTAL of the printed Fire Sum Insured rows (see
+    fire_si_counted). None when no row carries a figure. Never includes a claim,
+    provision or premium figure: the rows are schedule values only."""
+    flags = fire_si_counted(rows)
+    if not any(flags):
+        return None
+    return sum(_amount_value(r.get("amount")) or 0
+               for r, f in zip(rows or [], flags) if f)
+
+
+def fill_fire_fields(repo: Dict[str, Any], fields: Dict[str, str],
+                     prov: Dict[str, Any]) -> None:
+    """Fire exact fields from the repo. Mutates in place. Never overwrites an
+    API value or a manual edit; a value the documents no longer support is
+    removed rather than left behind from an earlier run."""
+    import json as _json
+
+    def _put(key: str, value: Any, cand: Optional[Dict[str, Any]]) -> None:
+        if _is_protected(prov, key):
+            return
+        if value in (None, "", [], {}) or cand is None:
+            fields.pop(key, None)
+            prov.pop(key, None)
+            return
+        fields[key] = value
+        prov[key] = _fire_prov(cand)
+
+    # POLICY facts: the one Fire policy read, policy documents only.
+    for rkey, fkey in (("fire_occupancy", "fire_policy_occupancy"),
+                       ("risk_location", "fire_risk_location")):
+        c = (_fire_cands(repo, rkey, True) or [None])[0]
+        _put(fkey, re.sub(r"[ \t]+", " ", str(c["value"])).strip() if c else "", c)
+
+    # STOCK: all three figures from ONE document (the one stating most of
+    # them). Another document's different figures are flagged, never merged.
+    _notes: List[str] = []
+    by_doc: Dict[str, Dict[str, Any]] = {}
+    for rk, _fk in _FIRE_STOCK_KEYS:
+        for c in _fire_cands(repo, rk, False):
+            by_doc.setdefault(str(c.get("source") or ""), {})[rk] = c
+    best = max(by_doc, key=lambda d: len(by_doc[d])) if by_doc else ""
+    for rk, fk in _FIRE_STOCK_KEYS:
+        c = by_doc.get(best, {}).get(rk)
+        _put(fk, _format_amount(c["value"]) if c else "", c)
+    for doc, vals in by_doc.items():
+        if doc != best and any(_digits(v["value"]) != _digits(
+                (by_doc[best].get(rk) or {}).get("value")) for rk, v in vals.items()):
+            _notes.append("FIRE_STOCK_FIGURES_DIFFER: %s states stock figures that "
+                          "differ from %s - taken from %s only" % (doc, best, best))
+    _t, _d, _s = (_amount_value(fields.get(fk)) for _rk, fk in _FIRE_STOCK_KEYS)
+    if _t is not None and _d is not None and _s is not None and _d + _s != _t:
+        _notes.append("FIRE_STOCK_ARITHMETIC: damaged %s + safe %s does not equal "
+                      "the total %s stated in %s - printed as stated"
+                      % (fields.get("fire_stock_damaged"), fields.get("fire_stock_safe"),
+                         fields.get("fire_stock_total"), best))
+
+    # CLAIMED CONTENTS: ONE claim document's list (the one carrying the most
+    # figures), never the policy, never two lists added together.
+    lists = [c for c in _fire_cands(repo, "claimed_contents", False)
+             if isinstance(c.get("value"), list)]
+    best_list = max(lists, key=lambda c: sum(
+        1 for r in c["value"] if isinstance(r, dict) and _digits(r.get("amount"))),
+        default=None)
+    rows = []
+    for r in (best_list or {}).get("value") or []:
+        if isinstance(r, dict) and str(r.get("description") or "").strip():
+            rows.append({"description": re.sub(r"\s+", " ", str(r["description"])).strip(),
+                         "amount": _format_amount(r.get("amount"))})
+    _put("fire_claimed_contents", _json.dumps(rows, ensure_ascii=False) if rows else "",
+         best_list)
+
+    # TIME OF LOSS: the most direct account that states one.
+    tl = sorted(_fire_cands(repo, "time_of_loss", False),
+                key=lambda c: (_FIRE_TIME_ORDER.index(c.get("doc_type"))
+                               if c.get("doc_type") in _FIRE_TIME_ORDER else 99))
+    _put("fire_time_of_loss", str(tl[0]["value"]).strip() if tl else "",
+         tl[0] if tl else None)
+
+    if _notes:
+        _prev = [p.strip() for p in str(fields.get("_amount_discrepancies") or "").split(";")
+                 if p.strip() and not p.strip().startswith("FIRE_")]
+        fields["_amount_discrepancies"] = "; ".join(_prev + _notes)
+        prov["_amount_discrepancies"] = {"source": "repo:multi"}
+
+    # The reported-loss brief the ONE relevance stage judges policy rows
+    # against (doc_repo._LOSS_CTX_FIELDS). Built from claim evidence only,
+    # item NAMES and no figures -- applicability is never judged from amounts.
+    parts: List[str] = []
+    cause = str(fields.get("cause_of_loss_brief") or "").strip()
+    if not cause:
+        _c = repo_get(repo, "cause_of_loss_short", prefer_doc_types=["JIR"])
+        cause = str(_c[0]).strip() if _c and _c[0] else ""
+    if cause:
+        parts.append("Reported cause: " + cause)
+    names: List[str] = []
+    if str(fields.get("affected_item_name") or "").strip():
+        names.append(str(fields["affected_item_name"]).strip())
+    _items = pick_loss_item_list(repo)
+    for r in (_items[0] if _items else None) or []:
+        if isinstance(r, dict) and str(r.get("item") or "").strip():
+            names.append(_item_line({"name": str(r.get("item") or "").strip(),
+                                     "spec": str(r.get("specification") or "").strip(),
+                                     "qty": "", "unit": "", "category": ""}))
+    names += [r["description"] for r in rows]
+    if names:
+        parts.append("Damaged / claimed property: " + "; ".join(dict.fromkeys(names)))
+    if best:
+        parts.append("A stock statement reports stock damaged in this loss and "
+                     "stock that remained safe.")
+    _stmt: List[str] = []
+    for c in repo_get_all(repo, "statement_summary"):
+        v = c.get("value")
+        _stmt += [str(x).strip() for x in (v if isinstance(v, list) else [v]) if str(x or "").strip()]
+    if _stmt:
+        parts.append("Statement: " + " / ".join(_stmt[:4]))
+    if parts:
+        fields["_fire_loss_brief"] = "\n".join(parts)
+        prov["_fire_loss_brief"] = {"source": "repo:multi"}
+    else:
+        fields.pop("_fire_loss_brief", None)
+
+
+def apply_fire_policy(repo: Dict[str, Any], ps: Dict[str, Any],
+                      fields: Dict[str, str], prov: Dict[str, Any]) -> None:
+    """The Fire ILA's report-facing policy data, decided ONCE. Mutates in place.
+
+        sum insured : monetary (is_si_amount) AND (explicit true verdict OR
+                      surveyor-selected)  -> fire_si_rows
+        excess      : explicit true verdict OR surveyor-selected -> fire_excess_rows
+        definitions : every property definition the policy prints
+                      -> fire_property_definitions (evidence for Policy Purview)
+
+    Everything not printed is kept as a candidate with its reason
+    (_fire_candidates, surveyor-only) and counted in _policy_discrepancies.
+    """
+    import json as _json
+    ps = ps or {}
+    src = {"source": "repo:policy_structure"}
+    notes: List[str] = []
+    cands: List[Dict[str, Any]] = []
+
+    def _why(r: Dict[str, Any]) -> str:
+        return (str(r.get("relevance") or "").strip()
+                or ("no relevance verdict was returned for this row" if not _judged(r)
+                    else "not applicable to this loss"))
+
+    si, seen, si_held, si_unjudged = [], set(), 0, 0
+    for r in ps.get("sum_insured_rows") or []:
+        if not isinstance(r, dict):
+            continue
+        desc = re.sub(r"\s+", " ", str(r.get("description") or "")).strip()
+        if (not desc or _si_level(r) <= 0
+                or str(r.get("value_kind") or "") == "section"):
+            continue                       # headings are structure, not cover
+        amt = str(r.get("amount") or "").strip()
+        base = {"description": desc, "amount": amt,
+                "section": str(r.get("section") or "").strip(),
+                "source_file": str(r.get("source_file") or "")}
+        if not is_si_amount(amt):
+            cands.append(dict(base, list="sum_insured",
+                              reason="no monetary sum insured in the schedule"
+                                     + (" (%s)" % amt if amt else "")))
+            continue
+        k = (_norm_name(desc), _digits(amt))
+        if k in seen:
+            notes.append("FIRE_DUPLICATE_SI_ROW: '%s' repeated - kept once" % desc)
+            continue
+        seen.add(k)
+        if r.get("selected") is True or _relevant(r, "sum_insured_rows"):
+            si.append(dict(base, sl_no=str(r.get("sl_no") or "").strip(),
+                           level=_si_level(r),
+                           value_kind=str(r.get("value_kind") or "main_si"),
+                           relevance=str(r.get("relevance") or "").strip()))
+        else:
+            si_held += 1
+            si_unjudged += 0 if _judged(r) else 1
+            cands.append(dict(base, list="sum_insured", reason=_why(r)))
+    if si_held:
+        notes.append("FIRE_SI_NOT_APPLICABLE: %d sum insured row(s) are not printed "
+                     "because they were not judged applicable to this loss%s - each "
+                     "is a candidate" % (si_held, (" (%d carried no verdict)" % si_unjudged)
+                                         if si_unjudged else ""))
+
+    ex, ex_seen, ex_held = [], set(), 0
+    for r in ps.get("excess") or []:
+        if not isinstance(r, dict):
+            continue
+        text = re.sub(r"\s+", " ", str(r.get("text") or "")).strip()
+        ctype = re.sub(r"\s+", " ", str(r.get("claim_type") or "")).strip()
+        if not text:
+            continue
+        k = _norm_name(ctype) + "|" + _norm_name(text)
+        if k in ex_seen:
+            continue
+        ex_seen.add(k)
+        base = {"claim_type": ctype, "text": text,
+                "section": str(r.get("section") or "").strip(),
+                "source_file": str(r.get("source_file") or "")}
+        if r.get("selected") is True or _relevant(r, "excess"):
+            ex.append(dict(base, relevance=str(r.get("relevance") or "").strip()))
+        else:
+            ex_held += 1
+            cands.append(dict(base, list="excess", name=text, reason=_why(r)))
+    if ex_held:
+        notes.append("FIRE_EXCESS_NOT_APPLICABLE: %d excess provision(s) are not "
+                     "printed because they were not judged applicable to this loss "
+                     "- each is a candidate" % ex_held)
+
+    defs = [{"name": re.sub(r"\s+", " ", str(r.get("name") or "")).strip(),
+             "definition": re.sub(r"\s+", " ", str(r.get("definition") or "")).strip(),
+             "source_file": str(r.get("source_file") or "")}
+            for r in ps.get("property_definitions") or [] if isinstance(r, dict)]
+    defs = [d for d in defs if d["name"] and d["definition"]]
+
+    for key, val in (("fire_si_rows", si), ("fire_excess_rows", ex),
+                     ("fire_property_definitions", defs), ("_fire_candidates", cands)):
+        if _is_protected(prov, key):
+            continue
+        if val:
+            fields[key] = _json.dumps(val, ensure_ascii=False)
+            prov[key] = dict(src)
+        else:
+            fields.pop(key, None)
+            prov.pop(key, None)
+
+    for _c in repo_get_all(repo, "policy_structure"):
+        _iw = (_c.get("value") or {}).get("_incomplete_windows")
+        if _iw:
+            notes.append("FIRE_POLICY_PAGES_NOT_READ: %s pages %s returned no "
+                         "structure - sum insured or excess printed there are NOT "
+                         "in this report" % (_c.get("source") or "policy",
+                                             ", ".join(map(str, _iw))))
+    # This writer owns the FIRE_ notes: replace its own, keep everyone else's.
+    _prev = [p.strip() for p in str(fields.get("_policy_discrepancies") or "").split(";")
+             if p.strip() and not p.strip().startswith("FIRE_")]
+    if _prev or notes:
+        fields["_policy_discrepancies"] = "; ".join(_prev + notes)
+        prov["_policy_discrepancies"] = dict(src)
+    else:
+        fields.pop("_policy_discrepancies", None)

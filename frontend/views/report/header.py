@@ -223,3 +223,61 @@ def report_header(ctx) -> None:
         v = st.session_state.rb_header.get(key, "")
         if v:
             fields[key] = v
+
+
+def fire_report_header(ctx) -> None:
+    """Fire ILA page-1 controls.
+
+    The Fire renderer does not print the Engineering Regarding workflow or the
+    Engineering page-1 survey brief, so the Builder must not ask for them.
+    """
+    fields = ctx.fields
+    api_f = st.session_state.api_fields or {}
+    with st.expander("Fire ILA first page - reference, date and claim details",
+                     expanded=not bool(api_f)):
+        ai_ref = fields.get("akg_ref", "") or fields.get("ref_no", "")
+        preview = []
+        for lbl, val in (("Ref No", ai_ref),
+                         ("Policy No", fields.get("policy_no", "")),
+                         ("Insurers' Claim No", fields.get("insurer_claim_no", "")),
+                         ("Insurer", (fields.get("insurer", "") or "").split("\n")[0][:60]),
+                         ("Insured", (fields.get("insured", "") or "").split("\n")[0][:60])):
+            if val:
+                preview.append(f"<b>{lbl}:</b> {val}")
+        if preview:
+            st.markdown(f'<div class="header-preview">{"<br>".join(preview)}</div>',
+                        unsafe_allow_html=True)
+
+        c1, c2 = st.columns(2)
+        st.session_state.rb_header["ref_no"] = c1.text_input(
+            "Ref No.",
+            value=st.session_state.rb_header.get("ref_no", "") or ai_ref,
+            placeholder="e.g. AKG/DL/26-27/09901", key="fire_hdr_ref_no")
+        st.session_state.rb_header["date"] = c2.text_input(
+            "Date (leave blank for today)",
+            value=st.session_state.rb_header.get("date", ""),
+            placeholder="e.g. 22-09-2026", key="fire_hdr_date")
+
+        c3, c4 = st.columns(2)
+        st.session_state.rb_header["policy_no"] = c3.text_input(
+            "Policy No.",
+            value=st.session_state.rb_header.get("policy_no", "")
+            or fields.get("policy_no", ""),
+            key="fire_hdr_policy_no")
+        st.session_state.rb_header["insurer_claim_no"] = c4.text_input(
+            "Insurers' Claim No.",
+            value=st.session_state.rb_header.get("insurer_claim_no", "")
+            or fields.get("insurer_claim_no", ""),
+            placeholder="Awaited", key="fire_hdr_insurer_claim_no")
+        st.session_state.rb_header["insurer"] = st.text_area(
+            "Insurer (Name + Address)",
+            value=st.session_state.rb_header.get("insurer", "")
+            or fields.get("insurer", ""),
+            height=80, key="fire_hdr_insurer")
+
+    for key in ("ref_no", "policy_no", "insurer_claim_no", "insurer"):
+        v = st.session_state.rb_header.get(key, "")
+        if v:
+            fields[key] = v
+    if st.session_state.rb_header.get("ref_no"):
+        fields["akg_ref"] = st.session_state.rb_header["ref_no"]

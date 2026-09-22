@@ -162,8 +162,69 @@ _POLICY_FSR = [
 _POLICY_ILA = list(_POLICY_FSR)
 
 
-def field_sections(report_type: str, sub_type: str) -> dict:
+_FIRE_CLAIM = [
+    ("date_of_loss", "Date of Loss"),
+    ("date_of_intimation", "Date of Intimation to Us"),
+    ("date_of_survey", "Date of Survey"),
+    ("location_of_loss", "Place of Loss"),
+    ("cause_of_loss_brief", "Cause of Loss"),
+    ("affected_item_name", "Affected Items"),
+    ("affected_items_specification", "Affected Items Specification"),
+    ("md_intimated_loss", "Loss Claimed"),
+    ("fire_provision_amount", "Provision Amount"),
+]
+
+_FIRE_POLICY = [
+    ("policy_no", "Policy No."),
+    ("type_of_policy", "Policy Type"),
+    ("policy_period", "Period of Insurance"),
+    ("fire_policy_occupancy", "Type of Shop"),
+    ("fire_total_sum_insured", "Total Sum Insured"),
+    ("fire_si_rows", "Applicable Sum Insured Rows"),
+    ("fire_excess_rows", "Applicable Excess"),
+]
+
+_FIRE_NARRATIVE = [
+    ("preamble", "Preamble"),
+    ("about_the_insured", "About the Insured"),
+    ("fire_circumstances", "Circumstances of Loss"),
+    ("fire_eyewitness", "Statement of Eyewitness"),
+    ("fire_nature_extent", "Nature & Extent of Damage"),
+    ("fire_observations", "Observations & Findings"),
+]
+
+_FIRE_PURVIEW = [
+    ("fire_pp_cause", "Policy Purview - Cause of Loss"),
+    ("pp_policy_validity", "Policy Purview - Policy Validity"),
+    ("pp_place_risk_location", "Policy Purview - Place (Risk Location)"),
+    ("pp_property_covered", "Policy Purview - Property (Item Covered)"),
+    ("pp_risk_occupancy", "Policy Purview - Risk Occupancy"),
+    ("pp_insurable_interest", "Policy Purview - Insurable Interest"),
+]
+
+_FIRE_FINAL = [
+    ("insured_claim", "Insured's Claim"),
+    ("provision_amount", "Provision"),
+    ("status", "Status"),
+    ("documents_collected", "Documents Collected"),
+]
+
+
+def fire_field_sections() -> dict:
+    return {
+        "1. CLAIM DETAILS": list(_FIRE_CLAIM),
+        "2. POLICY PARTICULARS": list(_FIRE_POLICY),
+        "3. REPORT NARRATIVE": list(_FIRE_NARRATIVE),
+        "4. POLICY PURVIEW": list(_FIRE_PURVIEW),
+        "5. FINAL DETAILS": list(_FIRE_FINAL),
+    }
+
+
+def field_sections(report_type: str, sub_type: str, department: str = "Engineering") -> dict:
     """The editor's section map for this report type. Order mirrors the report."""
+    if (department or "").strip().lower() == "fire":
+        return fire_field_sections()
+
     s = dict(_SHARED)
     s["4. POLICY PARTICULARS"] = list(_POLICY_FSR if report_type == "FSR" else _POLICY_ILA)
     s["10. OCCURRENCE OF LOSS & OBSERVATIONS"] = list(

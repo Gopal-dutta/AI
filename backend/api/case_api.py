@@ -341,6 +341,13 @@ def _map_api_to_report_fields(summary: dict, dashboard_case: Optional[dict] = No
     # ── Cause of Loss (brief) ──
     _set("cause_of_loss_brief", summary.get("causeLoss"))
 
+    # ── Fire ILA inputs the fields above do not carry ──
+    # The intimating person's name as the API gives it. `appointed_by` above
+    # prefixes "Mr." to the same value, which invents a gender; the Fire ILA's
+    # eyewitness line quotes the name alone. lorDate is the Status line's date.
+    _set("intimate_person", summary.get("intematePerson") or summary.get("intimatorName"))
+    _set("lor_date", summary.get("lorDate"))
+
     # ── Internal metadata (not rendered but used for logic) ──
     _set("_api_claim_type", summary.get("claimType"))
     _set("_api_owner", summary.get("ownerName"))
