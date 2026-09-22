@@ -3846,7 +3846,7 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     from backend.rag.report_schema import get_schema
     schema = get_schema(req.department, req.report_type, req.sub_type)
     pipeline = IngestionPipeline(req.session_id)
-    prefetch = pipeline.get_report_prefetch() or {}
+    prefetch = pipeline.get_report_prefetch(req.department) or {}
     # NEVER re-run AI here — use cached prefetch or empty fields.
     # manual_fields from the UI always contain the user-edited values which take precedence.
     fields = dict(prefetch.get("fields") or {})
@@ -6742,7 +6742,7 @@ async def get_report_fields(req: ReportFieldsRequest):
     from backend.rag.ingestion import IngestionPipeline
     from backend.rag.report_prefetch import precompute_report_assets
     pipeline = IngestionPipeline(req.session_id)
-    prefetch = pipeline.get_report_prefetch() or {}
+    prefetch = pipeline.get_report_prefetch(req.department) or {}
     if req.force_refresh:
         prefetch = precompute_report_assets(req.session_id, req.selected_documents,
             department=req.department, report_type=req.report_type, sub_type=req.sub_type)
@@ -6768,7 +6768,7 @@ def get_prefetch_status(session_id: str, report_type: str = "",
     (see _ensure_report_type_narrative); the renderers then reuse it.
     """
     from backend.rag.ingestion import IngestionPipeline
-    pf = IngestionPipeline(session_id).get_report_prefetch() or {"status":"not_started"}
+    pf = IngestionPipeline(session_id).get_report_prefetch(department) or {"status":"not_started"}
     if pf.get("fields"):
         _f = pf["fields"]
         if report_type and pf.get("status") == "ready":
@@ -6793,7 +6793,7 @@ def refresh_prefetch(session_id: str, background_tasks: BackgroundTasks,
     from backend.rag.report_prefetch import precompute_report_assets
     from backend.rag.ingestion import IngestionPipeline
     if not force:
-        cur = IngestionPipeline(session_id).get_report_prefetch() or {}
+        cur = IngestionPipeline(session_id).get_report_prefetch(department) or {}
         if cur.get("status") == "ready":
             return {"status": "ready", "started": False}
     background_tasks.add_task(precompute_report_assets, session_id, None, True, department, report_type, sub_type)

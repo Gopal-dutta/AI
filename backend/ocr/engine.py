@@ -1334,13 +1334,16 @@ def extract_pdf_text(
     if os.getenv("LLM_MODE", "local").lower() == "cloud":
         try:
             from backend.ocr.sarvam_ocr import sarvam_prepass
-            _pre = sarvam_prepass(pdf_path)
+            _pre = sarvam_prepass(pdf_path, include_empty=True)
             for _pi, _pt in _pre.items():
-                if _pi < page_count and _pt.strip():
+                if _pi < page_count:
                     all_results[_pi] = _pt.strip()
-                    all_methods[_pi] = "sarvam_vision"
+                    all_methods[_pi] = ("sarvam_vision" if _pt.strip()
+                                        else "sarvam_empty")
             if _pre:
-                log.info(f"Sarvam pre-pass filled {len(_pre)} scanned page(s)")
+                _empty_pre = sum(1 for _v in _pre.values() if not _v.strip())
+                log.info("Sarvam pre-pass recorded %d scanned page(s), %d empty",
+                         len(_pre), _empty_pre)
         except Exception as _e:
             log.warning(f"Sarvam pre-pass skipped: {_e}")
 
@@ -1497,6 +1500,5 @@ def _ocr_page_image(png_bytes: bytes, filename: str = "", page_num: int = 0) -> 
         return "", f"cloud_{_prov}_empty"
     # Local mode: original doctr + Tesseract logic (unchanged)
     return None, "use_local_ocr"  # Signal to use existing local OCR path
-
 
 

@@ -17,8 +17,8 @@ from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 # only its rendering.
 from backend.rag.report_text import canonical_report_text, fmt_money
 
-# One in-flight precompute per session (see precompute_report_assets).
-_PREFETCH_LOCKS: Dict[str, threading.Lock] = {}
+# One in-flight precompute per case/profile (see precompute_report_assets).
+_PREFETCH_LOCKS: Dict[Tuple[str, str], threading.Lock] = {}
 # Guards the lock TABLE (not the work): sweeping an entry while another
 # thread is between its own setdefault and acquire would hand the two
 # threads two different locks for the same case.
@@ -4538,6 +4538,7 @@ def precompute_report_assets(
         _extract_report_fields_internal = None
 
     pipeline = IngestionPipeline(session_id)
+    profile = str(department or "Engineering").strip() or "Engineering"
 
     # ── One run per session at a time ────────────────────────────────────────
     # This is the only expensive stage in the product (per-document structured
@@ -4560,15 +4561,15 @@ def precompute_report_assets(
     with _LOCK_REGISTRY:
         if len(_PREFETCH_LOCKS) > 64:
             for _k, _l in list(_PREFETCH_LOCKS.items()):
-                if _k != session_id and _l.acquire(blocking=False):
+                if _k != (session_id, profile) and _l.acquire(blocking=False):
                     _l.release()
                     _PREFETCH_LOCKS.pop(_k, None)
                     _COVERAGE_NOTES.pop(_k, None)
-        _lock = _PREFETCH_LOCKS.setdefault(session_id, threading.Lock())
+        _lock = _PREFETCH_LOCKS.setdefault((session_id, profile), threading.Lock())
         _got = _lock.acquire(blocking=False)
     if not _got:
         log.info("prefetch already running for %s — reusing the in-flight run", session_id)
-        return pipeline.get_report_prefetch() or {"status": "running"}
+        return pipeline.get_report_prefetch(profile) or {"status": "running"}
     try:
         # P1-K: attribute every provider call made under this run to the case.
         # The ledger is per-case; the process telemetry stays as it was.
@@ -4599,7 +4600,9 @@ def _precompute_report_assets(
 
     start = time.time()
     router = get_router()
-    pipeline.set_report_prefetch({"status":"running","started_at":datetime.utcnow().isoformat(),"updated_at":datetime.utcnow().isoformat()})
+    pipeline.set_report_prefetch({"status":"running","department":department,
+                                  "started_at":datetime.utcnow().isoformat(),"updated_at":datetime.utcnow().isoformat()},
+                                 profile=department)
     try:
         _record_extraction_event(session_id, report_type, sub_type, department, selected_docs, include_observation)
     except Exception as e:
@@ -6298,11 +6301,11 @@ JSON:"""
             "fields":fields,"field_provenance":prov,
             "detailed_observations":obs,"schema_keys":[f.key for f in schema],
         }
-        pipeline.set_report_prefetch(payload)
+        pipeline.set_report_prefetch(payload, profile=department)
         log.info("Prefetch done %s %.1fs %d fields sub_type=%s", session_id, payload["elapsed_s"], len(fields), sub_type)
         return payload
     except Exception as e:
         log.error("Prefetch failed %s: %s", session_id, e)
         payload = {"status":"error","updated_at":datetime.utcnow().isoformat(),"error":str(e),"elapsed_s":round(time.time()-start,2)}
-        pipeline.set_report_prefetch(payload)
+        pipeline.set_report_prefetch(payload, profile=department)
         return payload

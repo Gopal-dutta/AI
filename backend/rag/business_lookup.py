@@ -15,7 +15,7 @@ are blank):
 
 What comes back here is UNCONFIRMED reference material. It may only support the
 line of business; it is never evidence for a policy, coverage or claim fact.
-Disable entirely with INSURED_BUSINESS_WEB_LOOKUP=false.
+Disabled by default. Enable explicitly with INSURED_BUSINESS_WEB_LOOKUP=true.
 """
 from __future__ import annotations
 
@@ -104,8 +104,8 @@ def _web_lookup(name: str) -> str:
 @lru_cache(maxsize=256)
 def lookup_insured_business(insured_name: str) -> str:
     """<= ~2 lines describing the insured's business, or "" when unsupported."""
-    if os.getenv("INSURED_BUSINESS_WEB_LOOKUP", "true").strip().lower() in (
-            "0", "false", "no"):
+    if os.getenv("INSURED_BUSINESS_WEB_LOOKUP", "false").strip().lower() not in (
+            "1", "true", "yes"):
         return ""
     name = re.sub(r"^\s*m/?s\.?\s+", "", str(insured_name or ""),
                   flags=re.I).strip().split("\n")[0].strip(" ,.")
@@ -120,10 +120,21 @@ def lookup_insured_business(insured_name: str) -> str:
 
 
 if __name__ == "__main__":  # self-check — no network, mocked provider
+    # Production defaults to OFF. Enable explicitly for this stubbed opt-in
+    # check; the stub is never allowed to reach the network.
+    _old_flag = os.environ.get("INSURED_BUSINESS_WEB_LOOKUP")
+
     def _stub(fn):
         globals()["_web_lookup"] = fn
         lookup_insured_business.cache_clear()
 
+    # Omitted configuration must stay OFF.
+    os.environ.pop("INSURED_BUSINESS_WEB_LOOKUP", None)
+    _stub(lambda n: (_ for _ in ()).throw(AssertionError("default lookup must be off")))
+    assert lookup_insured_business("Acme Widget Manufacturing Pvt Ltd") == ""
+
+    # Explicit opt-in is allowed, still through the stub only.
+    os.environ["INSURED_BUSINESS_WEB_LOOKUP"] = "true"
     _stub(lambda n: (
         "Acme Widget Manufacturing Private Limited manufactures industrial "
         "widgets and gearboxes for the automotive sector. Contact us at "
@@ -136,5 +147,9 @@ if __name__ == "__main__":  # self-check — no network, mocked provider
     os.environ["INSURED_BUSINESS_WEB_LOOKUP"] = "false"
     lookup_insured_business.cache_clear()
     assert lookup_insured_business("Acme Widget Manufacturing Pvt Ltd") == ""
-    del os.environ["INSURED_BUSINESS_WEB_LOOKUP"]
+    if _old_flag is None:
+        os.environ.pop("INSURED_BUSINESS_WEB_LOOKUP", None)
+    else:
+        os.environ["INSURED_BUSINESS_WEB_LOOKUP"] = _old_flag
+    lookup_insured_business.cache_clear()
     print("business_lookup self-check OK")

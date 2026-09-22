@@ -18,17 +18,37 @@ from backend.db.user_overrides_db import (
 router = APIRouter()
 
 
-def _extracted_fields(session_id: str) -> Dict[str, Any]:
+def _case_department(session_id: str, department: Optional[str] = None) -> str:
+    """Resolve override profile from explicit request or labeled case state."""
+    if str(department or "").strip():
+        return str(department).strip()
+    try:
+        from backend.rag.ingestion import IngestionPipeline
+        meta = IngestionPipeline(session_id)._load_meta()
+        saved = meta.get("report_prefetch") or {}
+        if isinstance(saved, dict) and str(saved.get("department") or "").strip():
+            return str(saved["department"]).strip()
+    except Exception:
+        pass
+    return "Engineering"
+
+
+def _extracted_fields(session_id: str, department: Optional[str] = None) -> Dict[str, Any]:
     """Fields the pipeline itself produced for this session (prefetch result)."""
     try:
         from backend.rag.ingestion import IngestionPipeline
-        pf = IngestionPipeline(session_id).get_report_prefetch() or {}
+        pf = IngestionPipeline(session_id).get_report_prefetch(
+            _case_department(session_id, department)) or {}
         return pf.get("fields") or {}
     except Exception:
         return {}
 
 
 class OverrideSaveRequest(BaseModel):
+    # Additive context field: old clients remain Engineering-compatible, while
+    # Fire report clients can never accidentally compare against Engineering
+    # prefetch fields.
+    department: Optional[str] = None
     field_overrides: Optional[Dict[str, Any]] = None
     custom_fields: Optional[Dict[str, list]] = None
     custom_sections: Optional[list] = None
@@ -59,7 +79,8 @@ async def save_overrides_endpoint(session_id: str, req: OverrideSaveRequest) -> 
     auto-fill these fields. This is the real "learning over time" feature.
     """
     try:
-        patch = {k: v for k, v in req.dict().items() if v is not None}
+        patch = {k: v for k, v in req.dict().items()
+                 if v is not None and k != "department"}
 
         # The UI posts the WHOLE field set on every save, so without this the
         # entire extraction gets stored as "user overrides" — which sit at the
@@ -67,7 +88,7 @@ async def save_overrides_endpoint(session_id: str, req: OverrideSaveRequest) -> 
         # including any bad OCR. An override equal to what extraction already
         # produced is a no-op by definition, so drop it and let the pipeline
         # keep supplying that field. Genuine edits (different value) are kept.
-        extracted = _extracted_fields(session_id)
+        extracted = _extracted_fields(session_id, req.department)
         if patch.get("field_overrides") and extracted:
             patch["field_overrides"] = {
                 k: v for k, v in patch["field_overrides"].items()
@@ -90,7 +111,8 @@ async def save_overrides_endpoint(session_id: str, req: OverrideSaveRequest) -> 
                     # Fall back to extracted insured from the prefetch
                     try:
                         from backend.rag.ingestion import IngestionPipeline
-                        pf = IngestionPipeline(session_id).get_report_prefetch() or {}
+                        pf = IngestionPipeline(session_id).get_report_prefetch(
+                            _case_department(session_id, req.department)) or {}
                         insured_name = (pf.get("fields") or {}).get("insured", "")
                     except Exception:
                         insured_name = ""
@@ -120,7 +142,7 @@ async def replace_overrides_endpoint(session_id: str, req: OverrideSaveRequest) 
     """Full replace — useful for explicit state sync from frontend."""
     try:
         data = {k: v if v is not None else [] if k.endswith("sections") or k == "photos" else {}
-                for k, v in req.dict().items()}
+                for k, v in req.dict().items() if k != "department"}
         save_overrides(session_id, data)
         return {"ok": True, "overrides": get_overrides(session_id)}
     except Exception as e:
@@ -140,7 +162,7 @@ class ClauseSelectRequest(BaseModel):
 
 
 @router.get("/overrides/{session_id}/clauses")
-async def get_clause_review(session_id: str) -> Dict[str, Any]:
+async def get_clause_review(session_id: str, department: Optional[str] = None) -> Dict[str, Any]:
     """Clause-review state for this case: candidates the catalogue could not
     confirm, plus the surveyor's selections in insertion order.
 
@@ -157,7 +179,7 @@ async def get_clause_review(session_id: str) -> Dict[str, Any]:
         # nothing already stored is removed (a candidate stays available after
         # being selected — selecting appends, it does not consume).
         import json as _json
-        raw = (_extracted_fields(session_id) or {}).get("_clause_candidates")
+        raw = (_extracted_fields(session_id, department) or {}).get("_clause_candidates")
         if raw:
             try:
                 parsed = _json.loads(raw) if isinstance(raw, str) else raw

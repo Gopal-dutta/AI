@@ -387,14 +387,16 @@ def sarvam_ocr_pdf(pdf_path: str, language: Optional[str] = None) -> List[str]:
     return all_pages
 
 
-def sarvam_prepass(pdf_path: str) -> Dict[int, str]:
+def sarvam_prepass(pdf_path: str, include_empty: bool = False) -> Dict[int, str]:
     """SMART PRE-PASS for engine.extract_pdf_text (cloud+sarvam mode).
 
     1. pdfplumber finds which pages already have usable digital text (free).
     2. ONLY the scanned/empty pages are packed into a mini-PDF (order kept).
     3. ONE chunked Sarvam call OCRs just those pages (pay only what needs OCR).
     4. Returns {original_page_index: text} for the OCR'd pages; digital pages
-       are left for the normal pdfplumber path.
+       are left for the normal pdfplumber path.  With ``include_empty=True``,
+       a completed-but-empty OCR result is retained as ``""`` so the caller
+       can record the attempt and avoid buying the identical page OCR again.
 
     Any failure returns {} — the engine then falls back to its existing
     per-page Google/local pipeline, so indexing never dies.
@@ -460,8 +462,10 @@ def sarvam_prepass(pdf_path: str) -> Dict[int, str]:
         return {}
     out: Dict[int, str] = {}
     for pos, orig_idx in enumerate(scanned_idx):
-        if pos < len(texts) and texts[pos].strip():
-            out[orig_idx] = texts[pos].strip()
+        if pos < len(texts):
+            value = texts[pos].strip()
+            if value or include_empty:
+                out[orig_idx] = value
     return out
 
 

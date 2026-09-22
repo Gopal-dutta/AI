@@ -691,7 +691,12 @@ class IngestionPipeline:
         if not os.path.isdir(self.session_dir): return []
         return [f for f in os.listdir(self.session_dir) if f != _META_FILENAME and os.path.isfile(os.path.join(self.session_dir, f))]
 
-    def get_report_prefetch(self) -> Dict[str, Any]:
+    @staticmethod
+    def _prefetch_profile(profile: str = "Engineering") -> str:
+        """Stable, storage-safe identity for department-specific prefetches."""
+        return re.sub(r"[^a-z0-9_-]", "_", str(profile or "Engineering").strip().lower()) or "engineering"
+
+    def get_report_prefetch(self, profile: str = "Engineering") -> Dict[str, Any]:
         """The persisted prefetch blob, minus any DERIVED value an older
         version of the selection rules produced.
 
@@ -701,7 +706,20 @@ class IngestionPipeline:
         The blob on disk is left alone — a re-extraction rebuilds it from the
         same documents, with no re-OCR and no re-embedding.
         """
-        pf = self._load_meta().get("report_prefetch", {})
+        meta = self._load_meta()
+        key = self._prefetch_profile(profile)
+        pf = (meta.get("report_prefetches", {}) or {}).get(key)
+        if not isinstance(pf, dict):
+            # Read a pre-profile cache only when it positively identifies as
+            # this profile.  An old unlabelled cache is deliberately not
+            # reusable: treating it as Fire or Engineering would reintroduce
+            # cross-department extraction reuse.
+            legacy = meta.get("report_prefetch", {})
+            if (isinstance(legacy, dict)
+                    and self._prefetch_profile(legacy.get("department", "")) == key):
+                pf = legacy
+            else:
+                pf = {}
         try:
             from backend.rag.derived_version import drop_stale
             if isinstance(pf, dict) and isinstance(pf.get("fields"), dict):
@@ -716,8 +734,15 @@ class IngestionPipeline:
             log.debug("derived-version check skipped: %s", e)
         return pf
 
-    def set_report_prefetch(self, payload: Dict[str, Any]) -> None:
+    def set_report_prefetch(self, payload: Dict[str, Any], profile: str = "Engineering") -> None:
         # Read-modify-write under one lock: a concurrent ingestion writing
         # meta["files"] from a snapshot taken before this call would otherwise
         # drop the prefetch blob (and vice versa).
-        self._merge_meta({"report_prefetch": payload})
+        key = self._prefetch_profile(profile)
+        # Keep the legacy slot for older diagnostics, but all production
+        # readers below pass a profile and therefore never use it blindly.
+        # Pass just this profile into the locked merge; reading the whole map
+        # before acquiring that lock could otherwise overwrite another profile
+        # that completed concurrently.
+        self._merge_meta({"report_prefetches": {key: payload},
+                          "report_prefetch": payload})

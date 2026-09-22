@@ -250,7 +250,10 @@ def _sync_extract_pymupdf(content: bytes) -> str:
         doc   = fitz.open(stream=content, filetype="pdf")
         texts = [_pymupdf_page_text(p) for p in doc]
         doc.close()
-        return f"\n\n{_PAGE_BREAK}\n\n".join(t for t in texts if t)
+        # Keep an empty slot for every source page.  Consumers use the
+        # separator position as PDF provenance; filtering blanks would label
+        # source page 3 as page 2 after a blank page.
+        return f"\n\n{_PAGE_BREAK}\n\n".join(texts)
     except Exception as e:
         log.error("PyMuPDF sync failed: %s", e)
         return ""
@@ -304,7 +307,8 @@ def _sync_extract_hybrid(content: bytes) -> str:
             except Exception:
                 texts.append("")
         doc.close()
-        return f"\n\n{_PAGE_BREAK}\n\n".join(t for t in texts if t)
+        # See _sync_extract_pymupdf: page positions are provenance.
+        return f"\n\n{_PAGE_BREAK}\n\n".join(texts)
     except Exception as e:
         log.error("Hybrid sync failed: %s", e)
         return _sync_extract_pymupdf(content)
@@ -419,7 +423,9 @@ def route_and_extract_sync(content: bytes, filename: str) -> Tuple[str, str]:
                         try: _os.unlink(_tmp_pdf)
                         except Exception: pass
                     if _spages and any(p.strip() for p in _spages):
-                        text = "\n\n".join(p.strip() for p in _spages if p.strip())
+                        # Sarvam returns one entry per source page (including
+                        # empty entries).  Preserve those slots for citations.
+                        text = f"\n\n{_PAGE_BREAK}\n\n".join(p.strip() for p in _spages)
                         method = "sarvam_vision"
                 except Exception as _se:
                     log.warning("[%s] Sarvam OCR failed (%s) — Google fallback", filename, _se)
@@ -468,7 +474,7 @@ async def extract_with_pymupdf(content: bytes) -> str:
         doc   = fitz.open(stream=content, filetype="pdf")
         texts = [_pymupdf_page_text(p) for p in doc]
         doc.close()
-        return f"\n\n{_PAGE_BREAK}\n\n".join(t for t in texts if t)
+        return f"\n\n{_PAGE_BREAK}\n\n".join(texts)
     if not _PYMUPDF_OK:
         return ""
     try:
@@ -555,7 +561,7 @@ async def extract_hybrid(content: bytes, filename: str, page_analyses: List[Page
         except Exception:
             texts.append("")
     doc.close()
-    return f"\n\n{_PAGE_BREAK}\n\n".join(t for t in texts if t)
+    return f"\n\n{_PAGE_BREAK}\n\n".join(texts)
 
 
 async def route_and_extract(content: bytes, filename: str) -> Tuple[str, DocMethod, Dict[str, Any]]:
