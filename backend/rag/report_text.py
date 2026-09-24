@@ -326,6 +326,116 @@ def to_english_text(s: str, threshold: float = 0.34) -> str:
     return re.sub(r"[ \t]{2,}", " ", out).strip()
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# PARTIES — a legal entity's name ends at its legal-form suffix
+# ─────────────────────────────────────────────────────────────────────────────
+# Insured and insurer are stored as "NAME\nADDRESS". Documents and combined API
+# values run the unit, plot, sector or city on after the legal form ("X LTD-
+# Unit-II", "X Ltd. Plot 7 Sector 9 ..."). Text after the LAST legal-form
+# suffix of the name line is address, never name: it moves to the head of the
+# address block and nothing is dropped. A name with no legal-form suffix (a
+# proprietorship) is left as it is — there is no safe place to cut it.
+# ponytail: suffix heuristic; a trade name printed after "Ltd." moves to the
+# address too. Acceptable: nothing is lost and the legal name stays exact.
+_LEGAL_FORM_RE = re.compile(
+    r"(?:\b(?:co|company)\.?\s+)?(?:\b(?:private|pvt|public)\.?\s*)?"
+    r"(?:\(\s*opc\s*\)\s*)?"
+    r"\b(?:limited\s+liability\s+partnership|limited|ltd|llp|llc|plc|"
+    r"incorporated|inc|corporation|corp)\b\.?"
+    r"|&\s*co\b\.?", re.I)
+
+
+def _alnum(s: str) -> str:
+    return re.sub(r"[\W_]+", "", str(s or "")).lower()
+
+
+def split_party(value) -> tuple:
+    """(legal name, address) of an insured / insurer value.
+
+    Deterministic, idempotent. The name keeps any "M/s." prefix it carries;
+    the address is the remaining lines joined by newlines ("" when none)."""
+    lines = [ln.strip() for ln in str(value or "").split("\n") if ln.strip()]
+    if not lines:
+        return "", ""
+    head, rest = lines[0], lines[1:]
+    runs = list(_LEGAL_FORM_RE.finditer(head))
+    if runs and runs[-1].start() > 0:
+        tail = head[runs[-1].end():].strip(" \t,;:-–—.")
+        tail = re.sub(r"^\((.*)\)$", r"\1", tail).strip()
+        if tail:
+            head = head[:runs[-1].end()].rstrip(" ,;:-–—")
+            if _alnum(tail) not in _alnum(" ".join(rest)):
+                rest = ([tail + ", " + rest[0]] + rest[1:]) if rest else [tail]
+    return head, "\n".join(rest)
+
+
+def canonical_party(value) -> str:
+    """"NAME\nADDRESS" with the name cut at its legal form (see split_party)."""
+    name, addr = split_party(value)
+    return name + ("\n" + addr if addr else "")
+
+
+def merge_party(authoritative, other="") -> str:
+    """The authoritative value's legal NAME (the website API's), with its own
+    address when it carries one, else `other`'s address (a document's). The
+    name is never taken from `other` while the authoritative one exists."""
+    name, addr = split_party(authoritative)
+    if not name:
+        return canonical_party(other)
+    if not addr:
+        addr = split_party(other)[1]
+    return name + ("\n" + addr if addr else "")
+
+
+_HONORIFIC_RE = re.compile(r"^\s*(?:m\s*/\s*s|mr|mrs|ms|miss|shri|sri|smt|dr|kumari)\b\.?\s*", re.I)
+_TRADE_WORD_RE = re.compile(
+    r"\b(?:enterprises?|traders?|trading|stores?|agenc(?:y|ies)|industr(?:y|ies)|sons|"
+    r"brothers|bros|associates|foundation|services|solutions|works|mills|udyog|mart|"
+    r"centre|center|company|co)\b", re.I)
+
+
+def extend_person_name(name: str, doc_names, min_docs: int = 2) -> tuple:
+    """(name, [supporting document values]) -- a PERSON's name completed from
+    the documents when the authoritative value is a shortened form of it.
+
+    "Ravi Kumar" + documents saying "RAVI KUMAR SINGH" -> "Ravi Kumar
+    Singh". Only when: the name carries no legal form (an entity's legal
+    name is never altered); at least `min_docs` document values agree on the
+    SAME completion and none offers a different one; the completion is whole
+    words after the name in a spaced document value; and no trade word
+    ("Enterprises", "Stores") is involved -- a trade name is a different
+    party. Otherwise the name is returned unchanged. Nothing is invented."""
+    name = str(name or "").strip()
+    if not name or _LEGAL_FORM_RE.search(name) or _TRADE_WORD_RE.search(name):
+        return name, []
+    base = _alnum(_HONORIFIC_RE.sub("", name))
+    if len(base) < 4:
+        return name, []
+    rems: dict = {}
+    for d in doc_names or []:
+        d = _HONORIFIC_RE.sub("", str(d or "").split("\n")[0]).strip()
+        if not d or _LEGAL_FORM_RE.search(d) or _TRADE_WORD_RE.search(d):
+            continue
+        c = _alnum(d)
+        if c.startswith(base) and len(c) > len(base) and c[len(base):].isalpha():
+            rems.setdefault(c[len(base):], []).append(d)
+    if len(rems) != 1:
+        return name, []
+    rem, support = next(iter(rems.items()))
+    if len(support) < min_docs or len(rem) < 2:
+        return name, []
+    # The completion must be WHOLE WORDS in a spaced document value.
+    for d in support:
+        toks = d.split()
+        for n in range(1, len(toks)):
+            if _alnum(" ".join(toks[:n])) == base and _alnum(" ".join(toks[n:])) == rem:
+                extra = " ".join(toks[n:])
+                extra = extra.upper() if name.isupper() else " ".join(
+                    t[:1].upper() + t[1:].lower() for t in extra.split())
+                return name + " " + extra, support
+    return name, []
+
+
 def canonical_report_text(s: str) -> str:
     """English + canonical money + canonical lists, in that order.
 

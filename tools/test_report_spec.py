@@ -579,12 +579,11 @@ check("an excess clause never becomes a Sum Insured row",
       all("each and every claim" not in r.get("description", "")
           and "5% of claim" not in r.get("description", "")
           for r in _json.loads(_f.get("si_ai_rows", "[]"))))
-# A DECLARED MONETARY SCHEDULE VALUE is preserved on its type and its section
-# (see repo_fill._build_si_rows): the excess's verdicts govern the excess list
-# and nothing else, and a false per-row SI verdict cannot delete a real sum
-# insured. Both schedule values survive; the irrelevant EXCESS still does not.
+# The Sum Insured rows are decided by THEIR OWN verdicts (repo_fill.si_decision),
+# never by the excess's: Building (true) prints; Stock in trade (explicit false
+# beside a tied section-mate) is held back, and BOTH stay in the data.
 check("the Sum Insured rows are not governed by the excess's verdicts",
-      [r["applies_to_loss"] for r in _json.loads(_f["si_ai_rows"])] == [True, True]
+      [r["applies_to_loss"] for r in _json.loads(_f["si_ai_rows"])] == [True, False]
       and [r["description"] for r in _json.loads(_f["si_ai_rows"])]
       == ["Building", "Stock in trade"])
 
@@ -691,8 +690,13 @@ for _case, _f in sorted(_newest.items()):
           "<b>" not in _pt and "<b>" not in _dt)
     check("%s renders no NUL boxes" % _case,
           chr(0) not in _pt and chr(0) not in _dt)
+    # A Fire ILA has its own section set (§6.7); every other report the
+    # Engineering one.
+    _must = (("CLAIM DETAILS", "POLICY PARTICULARS")
+             if _R._is_fire_ila(_rep.get("department"), _rep.get("report_type"))
+             else ("INSURED DETAIL",))
     check("%s keeps its sections" % _case,
-          "INSURED DETAIL" in _pt.upper() and "INSURED DETAIL" in _dt.upper())
+          all(s in _pt.upper() and s in _dt.upper() for s in _must))
     check("%s suppresses the PHOTOGRAPHS band when it carries no photos" % _case,
           bool(_R._valid_photos(_rep.get("photo_paths", [])))
           or not re.search(r"(?m)^\s*\d*\.?\s*PHOTOGRAPHS", _pt))

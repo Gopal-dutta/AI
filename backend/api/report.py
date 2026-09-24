@@ -23,7 +23,7 @@ from backend.rag.query_engine import extract_report_fields, extract_report_field
 # backstop, shared by both renderers (see backend/rag/report_text.py).
 from backend.rag.report_text import (
     fmt_money, money_in_text, normalize_list_text, is_list_text,
-    to_english_text, parse_list, BULLET, SUB_BULLET,
+    to_english_text, parse_list, BULLET, SUB_BULLET, canonical_party,
 )
 
 load_project_env()
@@ -586,6 +586,25 @@ def _norm_dates(s):
     return _DATE_TOKEN_RE.sub(_sub, s)
 
 
+# The Date of Survey FIELD prints with this attribution, in every department
+# (Engineering Survey Particulars, Fire Claim Details), through this one helper.
+# Only a real date gets it: a blank, a placeholder or an unparseable value is
+# printed as it is. Idempotent -- a value already carrying it (or the old
+# "recieved" misspelling) is normalised, never doubled. The stored field stays
+# a plain date, so every date calculation reads a date.
+SURVEY_DATE_SUFFIX = "(As per Instruction received by the Insured Representative)"
+_SURVEY_SUFFIX_RE = re.compile(
+    r"\s*\(\s*as\s+per\s+instruction\s+rece?i?e?ved\s+by\s+the\s+insured\s+"
+    r"representative\s*\)", re.I)
+
+
+def survey_date_display(v) -> str:
+    s = _SURVEY_SUFFIX_RE.sub("", str(v or "")).strip()
+    if not s or _parse_dmy(s) is None:
+        return s
+    return f"{_norm_dates(s)} {SURVEY_DATE_SUFFIX}"
+
+
 # Handwritten forms are ticked, and cloud OCR returns the real glyphs (✓ ✗ ☑).
 # Neither Calibri nor Times has them in the WinAnsi/TTF subset the PDF writer
 # uses, so they print as black/NUL boxes. Carry the MEANING, not the glyph.
@@ -1052,6 +1071,16 @@ def _has_unbreakable_token(s: str, n: int = 16) -> bool:
     return any(len(t) >= n for t in plain.split())
 
 
+def _canonical_party_fields(report: dict) -> None:
+    """Render backstop for a saved report: insured / insurer names end at
+    their legal form (report_text.canonical_party). Idempotent."""
+    raw = (report or {}).get("raw_fields")
+    if isinstance(raw, dict):
+        for k in ("insured", "insurer"):
+            if raw.get(k):
+                raw[k] = canonical_party(raw[k])
+
+
 def _set_insured_name(report: dict) -> None:
     """Pin the insured's company name for _formal_openers (per render)."""
     global _INSURED_NAME
@@ -1385,8 +1414,10 @@ def _compose_preamble_paras(raw, report_type="ILA"):
         elif ai[0].islower():
             ai = std2 + ", " + ai
     else:
-        ai = (std2 + " and examined the affected property, records and "
-              "supporting documents.")
+        from backend.rag.repo_fill import loss_kind, NON_PHYSICAL_LOSS
+        ai = (std2 + (" and examined the affected property, records and supporting documents."
+                      if loss_kind(raw) != NON_PHYSICAL_LOSS else
+                      " and examined the records and supporting documents made available."))
     # drop any submission line the AI wrote — the standard one is re-added
     ai = re.sub(r"[^.!?\n]*we\s+here-?below\s+present[^.!?\n]*[.!?]?\s*$",
                 "", ai, flags=re.I).strip()
@@ -1645,8 +1676,12 @@ def _v2_regroup(all_secs, raw, report_type):
                         for _ln in _v.split(chr(10)))
             if _k in _EXCESS_KEYS:
                 _v = _excess_sentence_case(_v)
+            if _k == "insured":
+                _v = canonical_party(_v)         # the name ends at its legal form
             if _k == "insurer":
-                _v = _addr_only(_strip_ms(_v))   # 35.7 address only
+                _v = _addr_only(_strip_ms(canonical_party(_v)))   # 35.7 address only
+            if _k == "date_of_survey":
+                _v = survey_date_display(_v)
             if _k in _SECURITY_KEYS:
                 _v = _sec_wording(_v)
             if _k in _LOC_KEYS:
@@ -2711,12 +2746,16 @@ def _si_keep_relevant(rows):
     def _head(r):
         return _si_level(r) <= 0 or str(r.get("value_kind", "")) == "section"
 
+    from backend.rag.repo_fill import (si_heading_has_children as _RF_si_heading_has_children,
+                                       si_section_value as _RF_si_section_value)
     out = []
     for i, r in enumerate(kept):
         # A heading goes only when NOTHING is left under it. Looking at the
         # next row alone dropped a Section whose next line was a subsection
-        # heading, flattening Section -> subsection -> item.
-        if _head(r) and not any(not _head(n) for n in kept[i + 1:]):
+        # heading, flattening Section -> subsection -> item. A section line
+        # that carries its own applicable figure IS a Sum Insured row.
+        if (_head(r) and not _RF_si_heading_has_children(kept, i, _head)
+                and not _RF_si_section_value(r)):
             continue                      # heading whose children all went
         out.append(r)
     # Nothing is lost: a filtered row is still stored in si_ai_rows with its
@@ -2784,6 +2823,9 @@ def _normalize_si_rows(raw_f):
                     "amount": str(item.get("amount", "") or "").strip(),
                     "level": max(0, min(level, 4)),
                     "value_kind": str(item.get("value_kind", "") or "main_si"),
+                    # A heading's scope (si_heading_has_children) is bounded by
+                    # the next heading of a DIFFERENT section.
+                    "section": str(item.get("section", "") or ""),
                     "key": key,
                     # Step 13: the relevance verdict must survive into the row
                     # the renderer sees. Without these two the filter below
@@ -3345,7 +3387,14 @@ def _parse_dmy(s):
     if not s:
         return None
     s = str(s)
-    m = re.search(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})", s)
+    # ISO first: without it "2026-01-31" was read as 26-01-2031 (dd-mm-yy).
+    m = re.search(r"(?<!\d)(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)", s)
+    if m:
+        try:
+            return _dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except ValueError:
+            return None
+    m = re.search(r"(?<!\d)(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})(?!\d)", s)
     if m:
         d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
         if y < 100:
@@ -3354,11 +3403,14 @@ def _parse_dmy(s):
             return _dt.date(y, mo, d)
         except ValueError:
             return None
-    m = re.search(r"(\d{1,2})\s*(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})[,\s]+(\d{4})", s)
+    # '12 May 2025' and a schedule's own '01-JUL-25'
+    m = re.search(r"(\d{1,2})\s*(?:st|nd|rd|th)?[\s-]+([A-Za-z]{3,9})[,\s-]+(\d{4}|\d{2})(?!\d)", s)
     if m:
+        y = int(m.group(3))
+        y += 2000 if y < 100 else 0
         try:
             return _dt.datetime.strptime(
-                f"{m.group(1)} {m.group(2)[:3].title()} {m.group(3)}", "%d %b %Y").date()
+                f"{m.group(1)} {m.group(2)[:3].title()} {y}", "%d %b %Y").date()
         except ValueError:
             return None
     return None
@@ -3366,7 +3418,8 @@ def _parse_dmy(s):
 
 def _dates_in(s):
     out = []
-    for m in re.finditer(r"\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{1,2}\s*(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}[,\s]+\d{4}",
+    for m in re.finditer(r"(?<!\d)\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?!\d)|(?<!\d)\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}(?!\d)"
+                         r"|\d{1,2}\s*(?:st|nd|rd|th)?[\s-]+[A-Za-z]{3,9}[,\s-]+(?:\d{4}|\d{2})(?!\d)",
                          str(s or "")):
         d = _parse_dmy(m.group(0))
         if d:
@@ -3432,7 +3485,9 @@ _JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
                       "clause_selections",
                       # Fire ILA structured data (repo_fill / repo_narrative)
                       "fire_si_rows", "fire_excess_rows", "fire_property_definitions",
-                      "fire_claimed_contents", "fire_semantic", "_fire_candidates"}
+                      "fire_claimed_contents", "fire_semantic", "_fire_candidates",
+                      "fire_covered_items", "fire_spec_conflicts", "_fire_seed",
+                      "_policy_selection", "_policy_identity"}
 
 
 def _apply_fmt(fields):
@@ -3530,15 +3585,48 @@ def _compute_completeness(fields, schema):
 #
 # Missing data, one convention for the whole report:
 #   FIRE_USER_FILL  a value the surveyor supplies or confirms (survey date,
-#                   provision, reserve, insurable interest, status without an
-#                   LOR date, a section with no evidence, a sum insured nothing
-#                   judged applicable). Inside a sentence it prints as a
-#                   bracketed slot.
-#   FIRE_NOT_FOUND  the policy was read and does not state the value
-#                   (occupancy / type of shop).
-FIRE_USER_FILL = "To be Filled by User"
+#                   provision, reserve, insurable interest, the LOR date, a
+#                   section with no evidence, a sum insured nothing judged
+#                   applicable). Inside a sentence it prints as a bracketed
+#                   slot. Both renderers print it in RED (FIRE_USER_FILL_RE).
+#   FIRE_NOT_FOUND  neither the policy nor any other document establishes the
+#                   value (occupancy / type of shop).
+#   omitted         an evidence-dependent section with nothing to say (no
+#                   eyewitness statement) is left out, not filled in.
+FIRE_USER_FILL = "To Be Filled By User"
 FIRE_NOT_FOUND = "Not found in the document."
+FIRE_EXCESS_NOT_EVIDENCED = "Not evidenced in the supplied policy documents."
 _FIRE_SLOT = f"[{FIRE_USER_FILL}]"
+FIRE_USER_FILL_RE = re.compile(r"\[?To Be Filled By User\]?", re.I)
+FIRE_USER_FILL_HEX = "#C00000"
+FIRE_LOR_STATUS = ("We have shared our List of preliminary required documents (LOR) "
+                   "with the insured vide email dated {date} and the same are yet "
+                   "to be submitted by the insured.")
+# SCREEN == REPORT for the Fire ILA. These editor keys hold values the
+# composer DERIVES from other fields. The Report Builder is handed the composed
+# value (fire_builder_fields) with a fingerprint of it in `_fire_seed`. At
+# generation an UNCHANGED value is recomposed from the current facts -- so a
+# corrected date or a deleted Sum Insured row still flows through -- and an
+# EDITED one prints verbatim. Fire-only keys: the Engineering pp_* / preamble /
+# status fields are never written by the Fire profile.
+FIRE_DERIVED_KEYS = ("fire_affected_items", "fire_type_of_shop", "fire_total_sum_insured",
+                     "fire_preamble", "fire_observations_final", "fire_pp_validity",
+                     "fire_pp_place", "fire_pp_property", "fire_pp_occupancy",
+                     "fire_pp_interest", "fire_insured_claim", "fire_provision_text",
+                     "fire_status")
+# Data keys the editor shows as the report prints them (display form).
+_FIRE_SHOWN_DATA_KEYS = ("fire_loss_location", "fire_survey_location", "fire_risk_location")
+
+
+def _fire_fp(v) -> str:
+    """Fingerprint that formatting (_apply_fmt / _gc: spacing, list markers,
+    markup, money grouping) cannot change -- only an edit of the words can."""
+    return re.sub(r"[\W_]+", "", _gc(v)).lower()
+
+
+# A policy "occupancy" that names nothing.
+_FIRE_OCC_BLANK_RE = re.compile(r"^(?:others?|n\.?\s?a\.?|nil|none|-+|not\s+"
+                                r"(?:stated|applicable|mentioned|found.*))$", re.I)
 FIRE_ILA_TITLE = "IMMEDIATE LOSS ADVICE REPORT"
 FIRE_ILA_SUBTITLE = "(ISSUED WITHOUT PREJUDICE)"
 _FIRE_PP_INTRO = ("The relevant details of the Policy of Insurance procured by "
@@ -3549,6 +3637,18 @@ _FIRE_PREAMBLE_P2 = ("During the survey, we recorded the statement of the "
 _FIRE_PREAMBLE_P3 = ("Based on our inspection, preliminary verification, and "
                      "discussions held during the survey, we hereby submit this "
                      "Immediate Loss Advice Report (ILA).")
+# No physical damage evidenced (theft / cash / missing property), or the kind
+# of loss not established: nothing claims damage was inspected or photographed.
+_FIRE_PREAMBLE_P2_NONPHYS = ("During the survey, we recorded the statement of the "
+                             "insured/representative, reviewed the documents made "
+                             "available in support of the reported loss, and explained "
+                             "the list of required documents.")
+_FIRE_PREAMBLE_P2_NEUTRAL = ("During the survey, we recorded the statement of the "
+                             "insured/representative and explained the list of required "
+                             "documents.")
+_FIRE_PREAMBLE_P3_NONPHYS = ("Based on our survey, preliminary verification, and "
+                             "discussions held during the survey, we hereby submit this "
+                             "Immediate Loss Advice Report (ILA).")
 _FIRE_OBS_MAX = 7                  # model bullets; the stock line adds one more
 
 # The data-source matrix: every Fire ILA value, where it comes from, and how.
@@ -3557,42 +3657,47 @@ FIRE_SOURCE_MAP = [
     ("Ref. No.",                 "API",           "jobNo"),
     ("Insurers' Claim No.",      "API",           "insuranceClaimNo (Awaited when blank)"),
     ("Insurer name + address",   "API",           "insurerName + insAdd; policy issuing office when the API has no address"),
-    ("Insured name + address",   "API",           "insuredName + insuredAddress; policy address when blank"),
+    ("Insured name + address",   "API",           "insuredName + insuredAddress; the name ends at its legal form; a document supplies the address only when the API has none"),
     ("Policy type / number",     "API",           "policyType / policyNo"),
-    ("Period of insurance",      "API",           "policyFrom / policyTo"),
+    ("Period of insurance",      "POLICY",        "the policy schedule's own period when the schedule is the printed policy number; else policyFrom / policyTo (API). A difference is a FACT_CONFLICT"),
     ("Date of loss",             "API",           "dateLoss"),
     ("Date of intimation",       "API",           "intimationDate"),
-    ("Date of survey",           "API",           "surveyDate (else survey notes)"),
-    ("Place of loss",            "API",           "lossAddress (else claim documents)"),
+    ("Date of survey",           "API",           "surveyDate (else survey notes), printed with '(As per Instruction received by the Insured Representative)'"),
+    ("Place of loss",            "API",           "lossAddress (else claim documents); a loss address that is where the survey was held is replaced by the claim documents' place of loss"),
+    ("Survey location",          "CLAIM DOCUMENT","where the survey was held, only when it is not the place of loss"),
     ("Cause of loss (claim)",    "API",           "causeLoss, one line"),
     ("Loss claimed",             "API",           "estimatedLoss ONLY"),
-    ("Eyewitness name",          "API",           "intematePerson"),
+    ("Statement given by",       "API",           "held_in_presence_of (the insured or the insured's representative present at the survey); never intematePerson, the person who intimated the claim"),
     ("LOR date (status)",        "API",           "lorDate"),
-    ("Type of shop",             "POLICY",        "occupancy printed in the policy (one Fire policy read)"),
+    ("Type of shop",             "POLICY",        "occupancy printed in the policy; else the insured's business as the documents state it (1-3 words)"),
     ("Risk location",            "POLICY",        "risk location printed in the policy schedule"),
     ("Sum insured rows",         "POLICY",        "schedule rows, printed only on an explicit applicable verdict"),
     ("Excess",                   "POLICY",        "excess rows, printed only on an explicit applicable verdict"),
     ("Property definition",      "POLICY",        "the policy's own definition of the insured category"),
+    ("Property (item covered)",  "POLICY",        "insured item the policy lists, matched to the claim documents by identifier"),
     ("Affected items",           "CLAIM DOCUMENT","item name + specification (same logic as Engineering)"),
     ("Stock figures",            "CLAIM DOCUMENT","stock statement: total / damaged / safe"),
     ("Claimed contents",         "CLAIM DOCUMENT","claim letter / bill, never the policy"),
     ("Time of loss",             "CLAIM DOCUMENT","statement / survey notes / fire report"),
     ("About the insured",        "LLM",           "common narrative, generated once per case"),
     ("Circumstances of loss",    "LLM",           "fire_circumstances (claim documents only)"),
-    ("Eyewitness statement",     "LLM",           "fire_eyewitness (first-person summary)"),
+    ("Eyewitness statement",     "LLM",           "fire_eyewitness (first-person summary); section omitted when there is none"),
     ("Nature & extent",          "LLM",           "fire_nature_extent"),
     ("Observations (bullets)",   "LLM",           "fire_observations"),
     ("Purview: cause of loss",   "LLM",           "fire_pp_cause"),
     ("Premises / use / business / property match / occupancy conformity",
                                  "LLM",           "fire_semantic (judged against structured policy facts)"),
     ("Total sum insured",        "DETERMINISTIC", "sum of printed rows, nested rows not added twice"),
-    ("Policy validity",          "DETERMINISTIC", "date of loss vs policy period"),
+    ("Policy validity",          "DETERMINISTIC", "date of loss vs the policy schedule's period (repo_fill.apply_policy_identity); UNRESOLVED, with the evidence required, when a different policy reference or period conflicts"),
     ("Risk location match",      "DETERMINISTIC", "loc_match.location_match"),
     ("Time of day",              "DETERMINISTIC", "hour of the time of loss"),
     ("Stock comparison bullet",  "DETERMINISTIC", "stock statement figures, only when stated"),
+    ("Differing ratings bullet", "DETERMINISTIC", "item ratings the documents state differently, each with its source; a reading the same document's digital text disproves, or a rating the surveyor typed into Affected Items, settles that document's value"),
+    ("Report Builder edits",     "USER",          "a derived value the surveyor changed prints verbatim; an untouched one is recomposed from the current facts (_fire_seed)"),
     ("Insured's claim / Provision / Status sentences", "DETERMINISTIC", "fixed templates, interpolated"),
     ("Preamble P2/P3, headings, labels", "STATIC",    "fixed report wording"),
-    ("Provision amount / Insurable interest", "STATIC", "To be Filled by User"),
+    ("Status",                   "STATIC",        "fixed LOR wording + lorDate (API); a red slot when lorDate is blank"),
+    ("Provision amount / Insurable interest", "STATIC", "To Be Filled By User (printed red)"),
 ]
 
 
@@ -3666,6 +3771,70 @@ def _fire_paras(v) -> List[str]:
     return [p.strip() for p in re.split(r"\n\s*\n|\n", _gc(v)) if p.strip()]
 
 
+def _fire_shop(business: str) -> str:
+    """TYPE OF SHOP from the insured's business as the evidence states it:
+    'textile dyeing business' -> 'Textile Dyeing'. At most three words; "" when none."""
+    w = re.sub(r"\b(?:business(?:es)?|activit(?:y|ies)|industr(?:y|ies)|trade|unit|"
+               r"company|firm|works?)\b", " ", str(business or ""), flags=re.I)
+    w = re.sub(r"^\s*(?:the|a|an)\s+", "", re.sub(r"[^\w&\s-]", " ", w), flags=re.I)
+    return " ".join(x[:1].upper() + x[1:] for x in w.split()[:3])
+
+
+# "... is a limited company engaged in steel casting activities in <city>" ->
+# "steel casting activities". The About the Insured paragraph is evidence-driven
+# (§5.9), so the business it states is evidence; it is read only when the
+# structured business phrase came back empty.
+_ENGAGED_IN_RE = re.compile(
+    r"\bengaged\s+in\s+(?:the\s+)?(?:business\s+of\s+|manufactur(?:e|ing)\s+of\s+)?"
+    r"([A-Za-z][A-Za-z&\s-]{2,60}?)(?=\s+(?:at|in|from|since|with|having|for)\b|[.,;(]|$)",
+    re.I)
+
+
+def _fire_business(sem, raw) -> str:
+    """The insured's business as the evidence states it: the structured
+    fire_semantic phrase, else what About the Insured says the insured is
+    engaged in. "" when neither states one -- never guessed."""
+    biz = re.sub(r"^the\s+", "", str((sem or {}).get("insured_business_short") or "").strip(),
+                 flags=re.I)
+    if biz:
+        return biz
+    m = _ENGAGED_IN_RE.search(re.sub(r"<[^>]+>", " ", _gc(raw.get("about_the_insured"))))
+    return m.group(1).strip() if m else ""
+
+
+def _fire_addr(v) -> str:
+    """One-line address as printed, without stray OCR punctuation (', .')."""
+    s = _smart_caps(_gc(v)).replace("\n", ", ")
+    s = re.sub(r"\s*,[\s,.]*", ", ", s)          # ' ,' / ',,' / ', .' -> ', '
+    return re.sub(r"\s{2,}", " ", s).strip().rstrip(".,")
+
+
+def _fire_doc_label(fn: str) -> str:
+    """'2-Survey Note.pdf' -> 'Survey Note'."""
+    stem = os.path.splitext(os.path.basename(str(fn or "")))[0]
+    return re.sub(r"^[\d.\s_-]+(?=[A-Za-z])", "", stem).strip() or stem
+
+
+def _fire_conflict_line(conflicts) -> str:
+    """The deterministic Observations point for ratings the documents state
+    differently: every value with the document it came from, none chosen."""
+    parts = []
+    for c in conflicts or []:
+        by_doc: Dict[str, List[str]] = {}
+        for r in c.get("readings") or []:
+            for d in r.get("docs") or []:
+                by_doc.setdefault(d, []).append(f"{r.get('value')} {c.get('unit')}")
+        vals = [" / ".join(v) + f" ({_fire_doc_label(d)}"
+                + (", differing readings within the same document)" if len(v) > 1 else ")")
+                for d, v in by_doc.items()]
+        if vals:
+            parts.append(f"{c.get('unit')}: " + ", ".join(vals))
+    if not parts:
+        return ""
+    return ("The documents record differing ratings for the affected item - "
+            + "; ".join(parts) + ". The correct value is subject to verification.")
+
+
 def compose_fire_ila(report: dict) -> dict:
     """The complete Fire ILA model + provenance. Pure; zero AI."""
     from backend.rag.repo_fill import fire_si_counted, fire_si_total
@@ -3689,6 +3858,32 @@ def compose_fire_ila(report: dict) -> dict:
     sem = sem if isinstance(sem, dict) else {}
     pm = sem.get("property_match") if isinstance(sem.get("property_match"), dict) else {}
     sem_src = _fire_source(prov, "fire_semantic")
+    seed = _fire_json(raw, "_fire_seed")
+    seed = seed if isinstance(seed, dict) else {}
+    V: Dict[str, str] = {}          # editor key -> the value this report prints
+
+    def edited(key):
+        """The surveyor's own text for a derived key ("" when the value is the
+        one the Builder was handed, i.e. untouched)."""
+        v = _gc(raw.get(key)).strip()
+        return v if v and _fire_fp(v) != seed.get(key) else ""
+
+    def paras_of(text):
+        return [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+
+    def final(key, computed, label):
+        """The printed paragraphs of a derived key: the surveyor's edit (its
+        provenance record replacing the composed one), else the composed text."""
+        e = edited(key)
+        V[key] = e or computed
+        if not e:
+            return [computed]
+        for i in range(len(P) - 1, -1, -1):
+            if P[i]["field"] == label:
+                del P[i]
+                break
+        rec(label, e, source="USER", doc="Report Builder edit", kind="user_edit")
+        return paras_of(e)
 
     def _first(*keys):
         for k in keys:
@@ -3700,11 +3895,12 @@ def compose_fire_ila(report: dict) -> dict:
     ref = _gc(hdr.get("ref_no") or raw.get("ref_no") or raw.get("akg_ref")).strip()
     date = _gc(hdr.get("date") or (report or {}).get("generated_at")
                or datetime.now().strftime("%d-%m-%Y")).strip()
-    ins_v = _addr_only(_strip_ms(_smart_caps(_gc(hdr.get("insurer") or raw.get("insurer")))))
+    ins_v = _addr_only(_strip_ms(_smart_caps(_gc(canonical_party(
+        hdr.get("insurer") or raw.get("insurer"))))))
     ins_lines = [ln.strip() for ln in ins_v.split("\n") if ln.strip()]
     ins_lines = ins_lines[:1] + [w for ln in ins_lines[1:] for w in _wrap_address_lines(ln)]
     claim_no = _gc(hdr.get("insurer_claim_no") or raw.get("insurer_claim_no")).strip() or "Awaited"
-    insd = _smart_caps(_gc(raw.get("insured")))
+    insd = _smart_caps(_gc(canonical_party(raw.get("insured"))))
     insd_lines = [ln.strip() for ln in insd.split("\n") if ln.strip()]
     insd_lines = insd_lines[:1] + [w for ln in insd_lines[1:] for w in _wrap_address_lines(ln)]
     insured_name = insd_lines[0] if insd_lines else FIRE_USER_FILL
@@ -3732,26 +3928,59 @@ def compose_fire_ila(report: dict) -> dict:
     k_doi = _first("date_of_intimation", "intimation_date", "date_of_appointment")
     k_dos = _first("date_of_survey")
     dol, doi, dos = (_fire_date(raw.get(k)) if k else "" for k in (k_dol, k_doi, k_dos))
-    place = _smart_caps(_gc(raw.get("location_of_loss"))).replace("\n", ", ").strip().rstrip(".,")
+    # PLACE OF LOSS is where the loss occurred. repo_fill resolves it when the
+    # recorded loss address is really where the survey was held; the survey /
+    # repair location is kept apart and never printed as the place of loss.
+    k_place = _first("fire_loss_location", "location_of_loss")
+    place = _fire_addr(raw.get(k_place)) if k_place else ""
+    survey_loc = _fire_addr(raw.get("fire_survey_location"))
     k_cause = _first("cause_of_loss_brief", "cause_of_loss_short")
     cause_brief = _fire_deshout(_gc(raw.get(k_cause)).split("\n")[0]) if k_cause else ""
-    affected = _debold(_compose_affected_items(raw)).strip()
+    from backend.rag.repo_fill import fire_strip_contested, verified_conflicts
+    conflicts = [c for c in (_fire_json(raw, "fire_spec_conflicts") or []) if isinstance(c, dict)]
+    # A rating the documents dispute is reported (Observations), never printed
+    # here as the item's settled specification -- unless the surveyor typed the
+    # item: that is a human reading of the document, printed as written, and a
+    # rating it states settles that rating for the documents that carry it.
+    aff_edit = edited("fire_affected_items")
+    if aff_edit:
+        conflicts = verified_conflicts(conflicts, aff_edit)
+    affected = aff_edit or fire_strip_contested(
+        _debold(_compose_affected_items(raw)), conflicts).strip()
+    V["fire_affected_items"] = affected or FIRE_USER_FILL
+    # The affected property's NAMES (no figures, no context), for sentences.
+    _alines = [ln for ln in (affected or "").split("\n") if ln.strip()]
+    _blines = [ln for ln in _alines if re.match(r"^\s*[•◦➤*]", ln)] or _alines  # items, not headings
+    affected_names = ", ".join(dict.fromkeys(
+        n for n in (re.split(r"\s+[—-]\s+|\s*\(", re.sub(r"^\s*[•◦➤\-*]\s*", "", ln))[0].strip()
+                    for ln in _blines) if n))
+    covered = [r for r in (_fire_json(raw, "fire_covered_items") or [])
+               if isinstance(r, dict) and str(r.get("description") or r.get("identifier") or "").strip()]
+    covered_lbl = [" – ".join(x for x in (
+        str(r.get("identifier") or "").strip(),
+        " ".join(x for x in (str(r.get("make") or "").strip(),
+                             str(r.get("description") or "").strip()) if x)) if x)
+        for r in covered]
     # LOSS CLAIMED is the API's estimatedLoss and nothing else: a document
     # estimate that filled md_intimated_loss when the API was blank is not it.
     _lsrc = str((prov.get("md_intimated_loss") or {}).get("source") or "")
     loss_claimed = (fmt_money(_gc(raw.get("md_intimated_loss")))
                     if _lsrc in ("website_api", "api", "manual", "user_saved")
                     and _gc(raw.get("md_intimated_loss")).strip() else "")
+    # A figure or nothing: the Builder's own placeholder text is not an amount.
     provision_amt = (fmt_money(_gc(raw.get("fire_provision_amount")))
-                     if _gc(raw.get("fire_provision_amount")).strip() else "")
+                     if re.search(r"\d", _gc(raw.get("fire_provision_amount"))) else "")
     claim_rows = [
         ["DATE OF LOSS", rec("Date of Loss", dol or FIRE_USER_FILL, k_dol)],
         ["DATE OF INTIMATION TO US", rec("Date of Intimation", doi or FIRE_USER_FILL, k_doi)],
-        ["DATE OF SURVEY", rec("Date of Survey", dos or FIRE_USER_FILL, k_dos)],
-        ["PLACE OF LOSS", rec("Place of Loss", place or FIRE_USER_FILL, "location_of_loss")],
+        ["DATE OF SURVEY", rec("Date of Survey", survey_date_display(dos) or FIRE_USER_FILL, k_dos)],
+        ["PLACE OF LOSS", rec("Place of Loss", place or FIRE_USER_FILL, k_place)],
         ["CAUSE OF LOSS", rec("Cause of Loss (claim details)", cause_brief or FIRE_USER_FILL, k_cause)],
-        ["AFFECTED ITEMS", rec("Affected Items", affected or FIRE_USER_FILL,
-                               _first("affected_items_specification", "affected_item_name"))],
+        ["AFFECTED ITEMS", (rec("Affected Items", affected, source="USER",
+                                doc="Report Builder edit (a human reading of the documents)",
+                                kind="user_edit") if aff_edit else
+                            rec("Affected Items", affected or FIRE_USER_FILL,
+                                _first("affected_items_specification", "affected_item_name")))],
         ["LOSS CLAIMED", rec("Loss Claimed", loss_claimed or FIRE_USER_FILL,
                              "md_intimated_loss" if loss_claimed else "")],
         ["PROVISION AMOUNT", rec("Provision Amount", provision_amt or FIRE_USER_FILL,
@@ -3763,10 +3992,21 @@ def compose_fire_ila(report: dict) -> dict:
     period = (f"From {_per[0].strftime('%d-%m-%Y')} To {_per[-1].strftime('%d-%m-%Y')}"
               if len(_per) >= 2 else _gc(raw.get("policy_period")).strip())
     occupancy = _gc(raw.get("fire_policy_occupancy")).strip()
+    if _FIRE_OCC_BLANK_RE.match(occupancy.rstrip(".")):
+        occupancy = ""
+    # TYPE OF SHOP: the policy's occupancy; else the insured's business as the
+    # documents establish it (fire_semantic), shortened to 1-3 words.
+    biz_evidence = _fire_business(sem, raw)
+    shop_edit = edited("fire_type_of_shop")
+    shop = shop_edit or occupancy or _fire_shop(biz_evidence)
+    V["fire_type_of_shop"] = shop or FIRE_NOT_FOUND
     si_rows = [r for r in (_fire_json(raw, "fire_si_rows") or []) if isinstance(r, dict)]
     counted = fire_si_counted(si_rows)
     total = fire_si_total(si_rows)
-    total_txt = fmt_money(str(total)) if total is not None else ""
+    tsi_edit = edited("fire_total_sum_insured")
+    total_txt = (fmt_money(tsi_edit) if tsi_edit else
+                 fmt_money(str(total)) if total is not None else "")
+    V["fire_total_sum_insured"] = total_txt or FIRE_USER_FILL
     si_src = _fire_source(prov, "fire_si_rows")
     for r, c in zip(si_rows, counted):
         rec("Sum Insured: " + str(r.get("description") or ""),
@@ -3774,8 +4014,13 @@ def compose_fire_ila(report: dict) -> dict:
             doc=str(r.get("source_file") or si_src[1]), kind=si_src[2],
             evidence=(str(r.get("relevance") or "") + ("" if c else
                       " (nested under a printed row - not added to the total)")).strip())
-    rec("Total Sum Insured", total_txt or FIRE_USER_FILL, source="DETERMINISTIC" if total_txt else "",
-        doc="sum of the printed sum insured rows", kind="deterministic" if total_txt else "")
+    if tsi_edit:
+        rec("Total Sum Insured", total_txt, source="USER", doc="Report Builder edit",
+            kind="user_edit")
+    else:
+        rec("Total Sum Insured", total_txt or FIRE_USER_FILL,
+            source="DETERMINISTIC" if total_txt else "",
+            doc="sum of the printed sum insured rows", kind="deterministic" if total_txt else "")
     ex_rows = [r for r in (_fire_json(raw, "fire_excess_rows") or []) if isinstance(r, dict)]
     ex_lines = [money_in_text(f"{r.get('claim_type')}: {r.get('text')}" if len(ex_rows) > 1
                               and r.get("claim_type") else str(r.get("text") or ""))
@@ -3785,8 +4030,19 @@ def compose_fire_ila(report: dict) -> dict:
         rec("Excess: " + str(r.get("claim_type") or ""), money_in_text(str(r.get("text") or "")),
             source=ex_src[0], doc=str(r.get("source_file") or ex_src[1]), kind=ex_src[2],
             evidence=str(r.get("relevance") or ""))
+    # No applicable excess: a policy that was read and prints NO excess at all
+    # is a finding ("not evidenced"); excess rows held back as candidates
+    # leave the choice to the surveyor (red slot). Never a guessed figure.
+    _sel_lists = {str(e.get("list")) for e in (_fire_json(raw, "_policy_selection") or [])
+                  if isinstance(e, dict)}
+    _cand_lists = {str(e.get("list")) for e in (_fire_json(raw, "_fire_candidates") or [])
+                   if isinstance(e, dict)}
+    ex_empty = (FIRE_EXCESS_NOT_EVIDENCED if (_sel_lists or _cand_lists)
+                and "excess" not in (_sel_lists | _cand_lists) else FIRE_USER_FILL)
     if not ex_rows:
-        rec("Excess", FIRE_USER_FILL)
+        rec("Excess", ex_empty, source="DETERMINISTIC" if ex_empty != FIRE_USER_FILL else "",
+            doc="policy read: no excess / deductible printed" if ex_empty != FIRE_USER_FILL else "",
+            kind="deterministic" if ex_empty != FIRE_USER_FILL else "")
     si_table = None
     if si_rows:
         si_table = {"header": ["Insured Item", "Sum Insured"],
@@ -3800,9 +4056,14 @@ def compose_fire_ila(report: dict) -> dict:
         {"label": "INSURER", "value": "\n".join(ins_lines) or FIRE_USER_FILL, "bold_first": bool(ins_lines)},
         {"label": "INSURED", "value": "\n".join(insd_lines) or FIRE_USER_FILL, "bold_first": bool(insd_lines)},
         {"label": "PERIOD OF INSURANCE", "value": rec("Period of Insurance", period or FIRE_USER_FILL, "policy_period")},
-        {"label": "TYPE OF SHOP", "value": rec("Type of Shop", occupancy or FIRE_NOT_FOUND,
-                                                "fire_policy_occupancy" if occupancy else "")},
-        {"label": "EXCESS", "value": "\n".join(ex_lines) or FIRE_USER_FILL},
+        {"label": "TYPE OF SHOP", "value": (
+            rec("Type of Shop", shop, source="USER", doc="Report Builder edit",
+                kind="user_edit") if shop_edit else
+            rec("Type of Shop", shop, "fire_policy_occupancy") if occupancy else
+            rec("Type of Shop", shop, source="LLM", doc=("fire_semantic.insured_business_short" if str(sem.get("insured_business_short") or "").strip()
+                     else "about_the_insured") + " (insured business as the documents state it)", kind="llm_phrase+deterministic_short")
+            if shop else rec("Type of Shop", FIRE_NOT_FOUND))},
+        {"label": "EXCESS", "value": "\n".join(ex_lines) or ex_empty},
         {"label": "TOTAL SUM INSURED", "value": total_txt or FIRE_USER_FILL},
         {"label": "SUM INSURED", "value": "" if si_table else FIRE_USER_FILL, "table": si_table},
     ]
@@ -3810,14 +4071,40 @@ def compose_fire_ila(report: dict) -> dict:
 
     # ── Preamble ─────────────────────────────────────────────────────────────
     premises = re.sub(r"^the\s+", "", str(sem.get("affected_premises") or "").strip(), flags=re.I)
+    # Where WE inspected: the place of loss, unless the property was surveyed
+    # somewhere else (fire_survey_location) -- then that place, by name.
+    where = (f"the affected property at “{survey_loc}”" if survey_loc else
+             f"the {premises or 'affected premises'} situated at "
+             f"{('“' + place + '”') if place else _FIRE_SLOT}")
+    # The wording follows the KIND of loss the evidence records (repo_fill.
+    # loss_kind): cash reported stolen is not "physical inspection of the
+    # affected property" and there are no "photographs evidencing the damage".
+    from backend.rag.repo_fill import loss_kind, PHYSICAL_DAMAGE, MIXED_LOSS, NON_PHYSICAL_LOSS
+    lkind = loss_kind(raw)
+    physical = lkind in (PHYSICAL_DAMAGE, MIXED_LOSS)
+    if not physical:
+        _at = survey_loc or place
+        where = f"“{_at}”" if _at else _FIRE_SLOT
     p1 = (f"Pursuant to the instructions received from your office vide email dated "
           f"{doi or _FIRE_SLOT}, we contacted the insured and upon mutual confirmation, "
-          f"we carried out physical inspection of the {premises or 'affected premises'} "
-          f"situated at {('“' + place + '”') if place else _FIRE_SLOT} on "
-          f"{dos or _FIRE_SLOT}, in the presence of the insured.")
-    rec("Preamble paragraph 1", p1, source="DETERMINISTIC", doc="template + intimation "
-        "date, survey date, place of loss" + (" + affected premises (LLM)" if premises else ""),
-        kind="deterministic" + ("+llm_phrase" if premises else ""))
+          + (f"we carried out physical inspection of {where} on " if physical else
+             f"we carried out the survey at {where} on ")
+          + f"{dos or _FIRE_SLOT}, in the presence of the insured.")
+    p2, p3 = ((_FIRE_PREAMBLE_P2, _FIRE_PREAMBLE_P3) if physical else
+              (_FIRE_PREAMBLE_P2_NONPHYS if lkind == NON_PHYSICAL_LOSS
+               else _FIRE_PREAMBLE_P2_NEUTRAL, _FIRE_PREAMBLE_P3_NONPHYS))
+    pre_edit = edited("fire_preamble")
+    preamble = paras_of(pre_edit) if pre_edit else [p1, p2, p3]
+    V["fire_preamble"] = "\n\n".join(preamble)
+    if pre_edit:
+        rec("Preamble", V["fire_preamble"], source="USER", doc="Report Builder edit",
+            kind="user_edit")
+    else:
+        rec("Preamble paragraph 1", p1, source="DETERMINISTIC", doc="template + intimation "
+            "date, survey date, " + ("survey location" if survey_loc else "place of loss")
+            + (" + affected premises (LLM)" if premises and not survey_loc and physical else "")
+            + "; wording for loss kind " + lkind + " (cause / loss nature / affected items)",
+            kind="deterministic" + ("+llm_phrase" if premises and not survey_loc and physical else ""))
 
     # ── Narrative sections ──────────────────────────────────────────────────
     about = [p.strip() for p in _vary_we(_about_scrub(_gc(raw.get("about_the_insured")))).split("\n\n")
@@ -3826,9 +4113,16 @@ def compose_fire_ila(report: dict) -> dict:
     circ = _fire_paras(raw.get("fire_circumstances"))
     rec("Circumstances of Loss", "\n\n".join(circ) or FIRE_USER_FILL, "fire_circumstances" if circ else "")
     stmt = _fire_paras(raw.get("fire_eyewitness"))
-    person = _gc(raw.get("intimate_person")).strip()
-    rec("Eyewitness name", person, "intimate_person" if person else "")
-    rec("Statement of Eyewitness", " ".join(stmt) or FIRE_USER_FILL, "fire_eyewitness" if stmt else "")
+    # WHO gave the statement: the person in whose presence the survey was
+    # held -- the insured or the insured's representative, as the evidence
+    # records. Never `intimate_person`: that is whoever intimated the claim
+    # to us, usually the insurer's own claims official.
+    person = re.sub(r"\s*\([^)]*\)\s*$", "", _gc(raw.get("held_in_presence_of"))
+                    .split("\n")[0]).strip().rstrip(",;")
+    is_insured = bool(person) and _norm_item_text(person) in _norm_item_text(insured_name)
+    rec("Statement given by", person, "held_in_presence_of" if person else "")
+    rec("Statement of Eyewitness", " ".join(stmt), "fire_eyewitness" if stmt else "",
+        source="" if stmt else "omitted", kind="" if stmt else "no statement in the documents")
     nature = _fire_paras(raw.get("fire_nature_extent"))
     rec("Nature & Extent of Damage", " ".join(nature) or FIRE_USER_FILL, "fire_nature_extent" if nature else "")
     obs = [re.sub(r"^\s*[•➤◦\-*]\s*", "", ln).strip()
@@ -3857,6 +4151,22 @@ def compose_fire_ila(report: dict) -> dict:
             doc=str((prov.get("fire_stock_damaged") or prov.get("fire_stock_total")
                      or {}).get("source") or "").replace("repo:", ""),
             kind="deterministic")
+    conflict_line = _fire_conflict_line(conflicts)
+    if conflict_line:
+        obs.append(conflict_line)
+        rec("Observations: differing ratings", conflict_line, source="DETERMINISTIC",
+            doc="the claim documents' own item values (fire_spec_conflicts)"
+                + ("; ratings verified by the surveyor applied" if aff_edit else ""),
+            kind="deterministic")
+    # The FINAL list is the section: a bullet the surveyor deleted (or a
+    # deterministic line they corrected) must not come back.
+    obs_edit = edited("fire_observations_final")
+    if obs_edit:
+        obs = [o for o in (re.sub(r"^\s*[•➤◦\-*]\s*", "", ln).strip()
+                           for ln in obs_edit.split("\n")) if o]
+        rec("Observations & Findings", "\n".join(obs), source="USER",
+            doc="Report Builder edit", kind="user_edit")
+    V["fire_observations_final"] = "\n".join(f"• {o}" for o in obs) or FIRE_USER_FILL
 
     # ── Policy purview ───────────────────────────────────────────────────────
     ppc = _fire_paras(raw.get("fire_pp_cause"))
@@ -3872,10 +4182,40 @@ def compose_fire_ila(report: dict) -> dict:
                     + ("falls within the policy period and the policy was valid and in force "
                        "as on the date of loss." if _per[0] <= d_loss <= _per[-1] else
                        "does not fall within the policy period and the policy was not valid."))
+        # The COMMON identity decision (repo_fill.apply_policy_identity): a
+        # different policy reference or period in the evidence is stated, and
+        # a loss outside the supplied policy's period is then UNRESOLVED --
+        # never "valid", never "not valid".
+        _id = _fire_json(raw, "_policy_identity")
+        _id = _id if isinstance(_id, dict) else {}
+        _refs = [r for r in _id.get("references") or [] if isinstance(r, dict) and r.get("policy_no")]
+        _ref_txt = " ".join(f"The {_fire_doc_label(r.get('doc'))} refers to Policy No. "
+                            f"{r['policy_no']}." for r in _refs)
+        _pno = pno or str(_id.get("policy_no") or "")
+        if _id.get("validity") == "unresolved":
+            validity = (f"The subject incident of loss occurred on {_ds}, while the policy "
+                        f"supplied{(' (Policy No. ' + _pno + ')') if _pno else ''} shows the "
+                        f"period of insurance from {_per[0].strftime('%d-%m-%Y')} to "
+                        f"{_per[-1].strftime('%d-%m-%Y')}. Hence, the date of loss does not fall "
+                        f"within the period of the policy supplied. "
+                        + (_ref_txt + " " if _ref_txt else "")
+                        + (f"The claim registration records a different period "
+                           f"({_gc(_id.get('replaced_period')).strip()}). "
+                           if str(_id.get("replaced_period") or "").strip() else "")
+                        + "The validity of the policy as on the date of loss therefore cannot be "
+                          "established from the documents supplied; a copy of the policy in force "
+                          "on the date of loss"
+                        + (" (" + ", ".join("Policy No. " + r["policy_no"] for r in _refs) + ")"
+                           if _refs else "")
+                        + " is required.")
+        elif _refs and _per[0] <= d_loss <= _per[-1]:
+            validity += " However, " + _ref_txt[0].lower() + _ref_txt[1:] + \
+                " The policy reference is subject to confirmation."
     rec("Purview: Policy Validity", validity, source="DETERMINISTIC" if validity != FIRE_USER_FILL else "",
-        doc="date of loss vs policy period" + (" + time of loss" if raw.get("fire_time_of_loss") else ""),
+        doc="date of loss vs policy period (_policy_identity: schedule period, policy references)"
+            + (" + time of loss" if raw.get("fire_time_of_loss") else ""),
         kind="deterministic" if validity != FIRE_USER_FILL else "")
-    risk = _smart_caps(_gc(raw.get("fire_risk_location"))).replace("\n", ", ").strip().rstrip(".,")
+    risk = _fire_addr(raw.get("fire_risk_location"))
     if risk and place:
         same = location_match(risk, place)[0]
         place_txt = (f"The risk location was printed in the policy schedules as “{risk}” which "
@@ -3885,6 +4225,9 @@ def compose_fire_ila(report: dict) -> dict:
                      f"location is “{place}”.")
     else:
         place_txt = FIRE_USER_FILL
+    if survey_loc and place:
+        place_txt += (f" The survey of the affected property was carried out at "
+                      f"“{survey_loc}”, which is not the place of loss.")
     rec("Purview: Place (Risk Location)", place_txt, source="DETERMINISTIC" if place else "",
         doc="loc_match(policy risk location, loss location)", kind="deterministic" if place else "")
     cat = str(pm.get("insured_category") or "").strip()
@@ -3895,7 +4238,25 @@ def compose_fire_ila(report: dict) -> dict:
     _def = next((d for d in defs if _norm_item_text(d.get("name")) == _norm_item_text(cat)), None) \
         or next((d for d in defs if _norm_item_text(d.get("name")) and
                  _norm_item_text(d.get("name")) in _norm_item_text(cat)), None)
-    if cat and items and verdict in ("yes", "no"):
+    prop_src = ("LLM+DETERMINISTIC", "fire_semantic.property_match + policy definition",
+                "llm_match+deterministic_template")
+    if covered:
+        # The item the policy lists individually AND the claim names: the
+        # common covered + affected property, in the policy's own words.
+        many = len(covered) > 1
+        _amts = [fmt_money(r.get("amount")) for r in covered if re.search(r"\d", str(r.get("amount") or ""))]
+        _joined = (", ".join(covered_lbl[:-1]) + " and " + covered_lbl[-1]) if many else covered_lbl[0]
+        prop_txt = (f"The affected item{'s' if many else ''}, {_joined}, "
+                    f"{'are' if many else 'is'} individually listed as "
+                    f"{'insured items' if many else 'an insured item'} in the policy"
+                    + (f" (Sum Insured {' and '.join(_amts)})" if len(_amts) == len(covered) else "")
+                    + f". Hence, the affected item{'s are' if many else ' is'} covered "
+                      f"property under the policy.")
+        prop_src = ("POLICY+DETERMINISTIC",
+                    "policy insured-item list matched to the claim documents by identifier ("
+                    + ", ".join(sorted({d for r in covered for d in r.get("matched_in") or []})) + ")",
+                    "llm_extraction+deterministic_match")
+    elif cat and items and verdict in ("yes", "no"):
         plural = ("," in items) or (" and " in items)
         verb = (("come" if plural else "comes") if verdict == "yes"
                 else ("do not come" if plural else "does not come"))
@@ -3908,15 +4269,37 @@ def compose_fire_ila(report: dict) -> dict:
             prop_txt += (f" However, {excluded} "
                          + ("do" if ("," in excluded or " and " in excluded) else "does")
                          + f" not come under the definition of ‘{cat}’.")
+    elif si_rows and (items or affected_names):
+        # No item-level match and no definition verdict, but the applicability
+        # engine DID establish which section of the schedule responds to this
+        # loss: state that, with its figure, and leave the definition question
+        # open rather than answering it.
+        _what = items or affected_names
+        _secs = [f"‘{_gc(r.get('description')).strip()}’ (Sum Insured {fmt_money(r.get('amount'))})"
+                 for r, c in zip(si_rows, counted) if c and _gc(r.get("description")).strip()]
+        prop_txt = (f"The claim has been lodged for {_what}. As per the policy schedule, the "
+                    f"cover applicable to this loss is " + " and ".join(_secs) + ". Whether the "
+                    f"claimed property comes within the definition and terms of this cover is "
+                    f"subject to verification of the policy wording.")
+        prop_src = ("POLICY+DETERMINISTIC", "applicable sum insured rows (si_decision) + "
+                    "affected items", "deterministic_template")
     else:
         prop_txt = FIRE_USER_FILL
-    rec("Purview: Property (Item Covered)", prop_txt,
-        source="LLM+DETERMINISTIC" if prop_txt != FIRE_USER_FILL else "",
-        doc="fire_semantic.property_match + policy definition" if prop_txt != FIRE_USER_FILL else "",
-        kind="llm_match+deterministic_template" if prop_txt != FIRE_USER_FILL else "")
+    _has = prop_txt != FIRE_USER_FILL
+    rec("Purview: Property (Item Covered)", prop_txt, source=prop_src[0] if _has else "",
+        doc=prop_src[1] if _has else "", kind=prop_src[2] if _has else "")
     use = str(sem.get("actual_premises_use") or "").strip()
     conf = str(sem.get("occupancy_conforms") or "").strip().lower()
-    if not occupancy:
+    if not occupancy and shop:
+        # No occupancy in the policy: the occupancy is the business the
+        # insured is engaged in, as the documents establish it (or as the
+        # surveyor typed the type of shop).
+        occ_txt = (f"As per the available documents, the insured is engaged in "
+                   f"{(not shop_edit and biz_evidence) or shop.lower() + ' activity'}. "
+                   f"Accordingly, the risk "
+                   f"occupancy is ‘{shop}’. The policy schedule does not print a separate "
+                   f"occupancy for the risk.")
+    elif not occupancy:
         occ_txt = FIRE_NOT_FOUND
     elif use and conf in ("yes", "no"):
         occ_txt = (f"As per the policy, the type of premises/shop is described as ‘{occupancy}’. "
@@ -3924,22 +4307,41 @@ def compose_fire_ila(report: dict) -> dict:
                    f"premises is {use}. Thus, the occupancy at the risk location is in "
                    + ("conformity" if conf == "yes" else "non-conformity")
                    + " with the occupancy mentioned in the policy.")
+    elif use or biz_evidence:
+        # The ACTUAL use is evidenced (the premises' use, else the insured's
+        # business as the documents establish it) but conformity with the
+        # policy occupancy is not: say so -- never conclude either way.
+        occ_txt = (f"As per the policy, the type of premises/shop is described as ‘{occupancy}’. "
+                   + (f"As per the available documents, the affected premises is {use}. " if use else
+                      f"As per the available documents, the insured's business is ‘{biz_evidence}’. ")
+                   + "Conformity of this use with the occupancy mentioned in the policy is not "
+                     "established from the documents available and is subject to verification.")
     else:
         occ_txt = (f"As per the policy, the type of premises/shop is described as ‘{occupancy}’. "
                    f"Actual use of the affected premises and its conformity with the policy "
                    f"occupancy: {FIRE_USER_FILL}.")
     rec("Purview: Risk Occupancy", occ_txt,
-        source=("POLICY+LLM" if occupancy else ""),
-        doc="policy occupancy + fire_semantic.actual_premises_use / occupancy_conforms"
-            if occupancy else "", kind="deterministic_template+llm_judgement" if occupancy else "")
+        source=("POLICY+LLM" if occupancy else "LLM" if shop else ""),
+        doc="policy occupancy + fire_semantic.actual_premises_use / occupancy_conforms "
+            "(else insured business evidence; conformity 'not established' when undetermined)"
+            if occupancy else ("fire_semantic.insured_business_short"
+                               if str(sem.get("insured_business_short") or "").strip()
+                               else "about_the_insured") if shop else "",
+        kind="deterministic_template+llm_judgement" if occupancy
+        else "deterministic_template+llm_phrase" if shop else "")
     rec("Purview: Insurable Interest", FIRE_USER_FILL, source="STATIC", kind="static")
     purview = [
         {"num": "i.", "title": "CAUSE OF LOSS", "paras": ppc or [FIRE_USER_FILL]},
-        {"num": "ii.", "title": "POLICY VALIDITY", "paras": [validity]},
-        {"num": "iii.", "title": "PLACE (RISK LOCATION)", "paras": [place_txt]},
-        {"num": "iv.", "title": "PROPERTY (ITEM COVERED)", "paras": [prop_txt]},
-        {"num": "v.", "title": "RISK OCCUPANCY", "paras": [occ_txt]},
-        {"num": "vi.", "title": "INSURABLE INTEREST", "paras": [FIRE_USER_FILL]},
+        {"num": "ii.", "title": "POLICY VALIDITY",
+         "paras": final("fire_pp_validity", validity, "Purview: Policy Validity")},
+        {"num": "iii.", "title": "PLACE (RISK LOCATION)",
+         "paras": final("fire_pp_place", place_txt, "Purview: Place (Risk Location)")},
+        {"num": "iv.", "title": "PROPERTY (ITEM COVERED)",
+         "paras": final("fire_pp_property", prop_txt, "Purview: Property (Item Covered)")},
+        {"num": "v.", "title": "RISK OCCUPANCY",
+         "paras": final("fire_pp_occupancy", occ_txt, "Purview: Risk Occupancy")},
+        {"num": "vi.", "title": "INSURABLE INTEREST",
+         "paras": final("fire_pp_interest", FIRE_USER_FILL, "Purview: Insurable Interest")},
     ]
 
     # ── Insured's claim / Provision / Status ────────────────────────────────
@@ -3952,9 +4354,14 @@ def compose_fire_ila(report: dict) -> dict:
     comp = [r for r in (_fire_json(raw, "fire_claimed_contents") or []) if isinstance(r, dict)]
     comp = [r for r in comp if str(r.get("description") or "").strip()]
     comp_total = sum(v for v in (_amount_value_of(r.get("amount")) for r in comp) if v) if comp else 0
-    claim_txt = (f"The insured has intimated a provisional loss of {loss_claimed or 'Rs. ' + _FIRE_SLOT} "
-                 f"towards {nature_word} to the contents of the "
-                 f"{biz or 'insured premises'}")
+    # The ACTUAL affected property (the policy's matched item, else what the
+    # claim evidence names) -- a generic "contents of the premises" only
+    # when the evidence names nothing.
+    _what = (" and ".join(covered_lbl) if covered else
+             str(pm.get("damaged_items") or "").strip() or affected_names)
+    claim_txt = (f"The insured has intimated an estimated loss of {loss_claimed or 'Rs. ' + _FIRE_SLOT} "
+                 + (f"towards {nature_word} {'to' if physical else 'of'} {_what}" if _what else
+                    f"towards {nature_word} to the contents of the {biz or 'insured premises'}"))
     if comp_total:
         claim_txt += f", comprising contents amounting to {fmt_money(str(comp_total))}"
         if len(comp) > 1:
@@ -3981,40 +4388,49 @@ def compose_fire_ila(report: dict) -> dict:
     else:
         total_si_sentence = (f"The applicable total Sum Insured under the relevant sections is "
                              f"{total_txt or 'Rs. ' + _FIRE_SLOT}.")
+    # Claim, applicable SI and reserve are three figures, never substituted.
+    _claim_v = _amount_value_of(loss_claimed) if loss_claimed else None
+    _si_v = _amount_value_of(total_txt) if total_txt and not tsi_edit else (
+        _amount_value_of(tsi_edit) if tsi_edit else None)
+    if _claim_v and _si_v and _claim_v > _si_v:
+        total_si_sentence += " The amount claimed exceeds the applicable Sum Insured."
     prov_txt = (f"The Insured estimated their loss of {loss_claimed or 'Rs. ' + _FIRE_SLOT}. "
                 f"{total_si_sentence} "
-                f"Hence, based on our physical inspection and preliminary verification of the "
+                f"Hence, based on our {'physical inspection' if physical else 'survey'} "
+                f"and preliminary verification of the "
                 f"available information, the Underwriters are advised to maintain the "
                 f"precautionary reserve amount of {provision_amt or 'Rs. ' + _FIRE_SLOT} (approx.) "
                 f"at this stage (subject to the terms and conditions of the policy and revision "
                 f"upon receipt of the required documents from the Insured).")
     rec("Provision Amount paragraph", prov_txt, source="DETERMINISTIC",
         doc="template: estimatedLoss + total sum insured + user input", kind="deterministic_template")
+    # STATUS: the fixed LOR sentence; its date is the API's lorDate and nothing
+    # else. No lorDate -> the date is a slot for the surveyor, never guessed.
     k_lor = _first("lor_date")
-    status = (f"We have shared our List of preliminary required documents (LOR) with the "
-              f"insured vide email dated {_fire_date(raw.get(k_lor))} and the same are yet "
-              f"to be submitted by the insured." if k_lor else FIRE_USER_FILL)
-    rec("Status", status, k_lor)
+    status = FIRE_LOR_STATUS.format(date=_fire_date(raw.get(k_lor)) if k_lor else _FIRE_SLOT)
+    if k_lor:
+        rec("Status", status, k_lor)
+    else:
+        rec("Status", status, source="STATIC", doc="LOR wording; lorDate not supplied by the API",
+            kind="static+user_fill")
 
+    # No eyewitness statement in the documents -> no section (not a placeholder).
     stmt_section = ({"key": "eyewitness", "title": "STATEMENT OF EYEWITNESS", "kind": "statement",
-                     "intro": fire_eyewitness_intro(person),
-                     "quote": stmt}
-                    if stmt else
-                    {"key": "eyewitness", "title": "STATEMENT OF EYEWITNESS", "kind": "paras",
-                     "paras": [FIRE_USER_FILL]})
+                     "intro": fire_eyewitness_intro(person, is_insured),
+                     "quote": stmt} if stmt else None)
     sections = [
         {"key": "claim_details", "title": "CLAIM DETAILS", "kind": "table",
          "rows": [{"label": a, "value": b} for a, b in claim_rows]},
         {"key": "policy_particulars", "title": "POLICY PARTICULARS", "kind": "table",
          "intro": _FIRE_PP_INTRO, "rows": pol_rows},
-        {"key": "preamble", "title": "PREAMBLE", "kind": "paras",
-         "paras": [p1, _FIRE_PREAMBLE_P2, _FIRE_PREAMBLE_P3]},
+        {"key": "preamble", "title": "PREAMBLE", "kind": "paras", "paras": preamble},
         {"key": "about", "title": "ABOUT THE INSURED", "kind": "paras",
          "paras": about or [FIRE_USER_FILL]},
         {"key": "circumstances", "title": "CIRCUMSTANCES OF LOSS", "kind": "paras",
          "paras": circ or [FIRE_USER_FILL]},
         stmt_section,
-        {"key": "nature", "title": "NATURE & EXTENT OF DAMAGE", "kind": "paras",
+        {"key": "nature", "title": ("NATURE & EXTENT OF LOSS" if lkind == NON_PHYSICAL_LOSS
+                                    else "NATURE & EXTENT OF DAMAGE"), "kind": "paras",
          "paras": [" ".join(nature)] if nature else [FIRE_USER_FILL]},
         ({"key": "observations", "title": "OBSERVATIONS & FINDINGS", "kind": "bullets",
           "items": obs} if obs else
@@ -4022,13 +4438,37 @@ def compose_fire_ila(report: dict) -> dict:
           "paras": [FIRE_USER_FILL]}),
         {"key": "purview", "title": "POLICY PURVIEW", "kind": "subsections",
          "subsections": purview},
-        {"key": "insured_claim", "title": "INSURED’S CLAIM", "kind": "paras", "paras": [claim_txt]},
-        {"key": "provision", "title": "PROVISION AMOUNT", "kind": "paras", "paras": [prov_txt]},
-        {"key": "status", "title": "STATUS", "kind": "paras", "paras": [status]},
+        {"key": "insured_claim", "title": "INSURED’S CLAIM", "kind": "paras",
+         "paras": final("fire_insured_claim", claim_txt, "Insured's Claim")},
+        {"key": "provision", "title": "PROVISION AMOUNT", "kind": "paras",
+         "paras": final("fire_provision_text", prov_txt, "Provision Amount paragraph")},
+        {"key": "status", "title": "STATUS", "kind": "paras",
+         "paras": final("fire_status", status, "Status")},
     ]
+    sections = [s for s in sections if s]
+    V.update(fire_loss_location=place, fire_survey_location=survey_loc, fire_risk_location=risk)
     return {"profile": "fire_ila", "page1": page1, "sections": sections,
-            "provenance": P, "source_map": [
+            "values": V, "provenance": P, "source_map": [
                 {"value": a, "source_class": b, "rule": c} for a, b, c in FIRE_SOURCE_MAP]}
+
+
+def fire_builder_fields(fields: Dict[str, Any],
+                        prov: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """The Fire ILA fields the Report Builder is handed: for every key the
+    Fire editor shows, the value THIS report prints (compose_fire_ila), plus
+    `_fire_seed` so an untouched derived value keeps following the facts and
+    an edited one prints verbatim. SCREEN == REPORT; zero AI."""
+    out = {k: v for k, v in (fields or {}).items() if k not in FIRE_DERIVED_KEYS}
+    try:
+        vals = compose_fire_ila({"raw_fields": _apply_fmt(dict(out)),
+                                 "field_provenance": prov or {}})["values"]
+    except Exception as e:
+        log.warning("Fire builder values skipped: %s", e)
+        return dict(fields or {})
+    out.update({k: vals.get(k, "") for k in FIRE_DERIVED_KEYS})
+    out.update({k: vals[k] for k in _FIRE_SHOWN_DATA_KEYS if vals.get(k)})
+    out["_fire_seed"] = json.dumps({k: _fire_fp(out[k]) for k in FIRE_DERIVED_KEYS})
+    return out
 
 
 def _amount_value_of(v):
@@ -4623,7 +5063,9 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths):
     COL1 = 62 * mm
 
     def t(s):
-        return _dev_font_wrap(_si_esc(s))
+        # A value left for the surveyor prints RED wherever it appears.
+        return FIRE_USER_FILL_RE.sub(lambda m: f'<font color="{FIRE_USER_FILL_HEX}">{m.group(0)}</font>',
+                                     _dev_font_wrap(_si_esc(s)))
 
     st_title = ParagraphStyle("fz_title", parent=S["body"], fontName=BF,
                               fontSize=REPORT_FONT_PT + 2,
@@ -4791,12 +5233,14 @@ _FIRE_MALE_TITLE_RE = re.compile(r"^\s*(?:mr|shri|sri)(?![a-z])\.?", re.I)
 _FIRE_FEMALE_TITLE_RE = re.compile(r"^\s*(?:mrs|ms|miss|smt|kumari)(?![a-z])\.?", re.I)
 
 
-def fire_eyewitness_intro(person: str) -> str:
+def fire_eyewitness_intro(person: str, is_insured: bool = True) -> str:
     """The Fire eyewitness opening. The pronoun comes ONLY from a title the
     name itself carries (Mr./Shri -> his, Mrs./Ms./Smt. -> her); a bare name
-    gets the neutral "recorded the statement" - gender is never guessed."""
+    gets the neutral "recorded the statement" - gender is never guessed.
+    The role is the evidence's: the insured, or (a different name) the
+    insured's representative -- never assumed to be the insured."""
     person = (person or "").strip()
-    who = f" {person}" if person else ""
+    who = (f" {person}" if is_insured else f"'s representative, {person},") if person else ""
     if _FIRE_FEMALE_TITLE_RE.match(person):
         took = "took her statement"
     elif _FIRE_MALE_TITLE_RE.match(person):
@@ -4869,6 +5313,7 @@ def _stamp_page_numbers(pdf_path, first_page_y_mm=28.0, later_y_mm=6.0):
 def _render_pdf(report: Dict, session_id: str) -> str:
     global _ANNEX_NB
     _ANNEX_NB = _AnnexNumberer(_annex_known_files(report))
+    _canonical_party_fields(report)
     _set_insured_name(report)
     _revalidate_location(report)
     _reconcile_report_measurements(report)
@@ -6407,6 +6852,19 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
 
     p1 = model["page1"]
     W_CM, C1_CM = 18.6, 6.2
+    from docx.shared import RGBColor
+    RED = RGBColor.from_string(FIRE_USER_FILL_HEX.lstrip("#"))
+
+    def runs(p, text, **fmt):
+        """`text` as runs; a value left for the surveyor prints RED."""
+        pos = 0
+        for m in FIRE_USER_FILL_RE.finditer(text):
+            if m.start() > pos:
+                _set_font(p.add_run(text[pos:m.start()]), **fmt)
+            _set_font(p.add_run(m.group(0)), **dict(fmt, color=RED))
+            pos = m.end()
+        if pos < len(text) or not text:
+            _set_font(p.add_run(text[pos:]), **fmt)
 
     def para(container, text="", bold=False, italic=False, underline=False,
              align=AL.LEFT, after=2, size=None, color=None, first=False):
@@ -6500,8 +6958,7 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
                 p.alignment = AL.JUSTIFY
             if _is_marker_line(ln):
                 ln = _bullet_hang(p, ln, 0.5)
-            r = p.add_run(ln)
-            _set_font(r, bold=(bold_first and i == 0))
+            runs(p, ln, bold=(bold_first and i == 0))
 
     def heading(t, title):
         _section_header_row(t, title)
@@ -6564,11 +7021,11 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
 
         if s["kind"] == "paras":
             for x in s["paras"]:
-                _set_font(cp().add_run(x))
+                runs(cp(), x)
         elif s["kind"] == "bullets":
             for x in s["items"]:
                 p = cp(after=3)
-                _set_font(p.add_run(_bullet_hang(p, "• " + x, 0.5)))
+                runs(p, _bullet_hang(p, "• " + x, 0.5))
         elif s["kind"] == "statement":
             def mark(word):
                 p = cp(align=AL.LEFT)
@@ -6592,7 +7049,7 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
                 for x in sub["paras"]:
                     q = cp()
                     q.paragraph_format.left_indent = Cm(0.9)
-                    _set_font(q.add_run(x))
+                    runs(q, x)
         widths(t, (W_CM,))
         para(doc, after=2)
 
@@ -6623,6 +7080,7 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
 def _render_docx(report: Dict, session_id: str) -> str:
     global _ANNEX_NB
     _ANNEX_NB = _AnnexNumberer(_annex_known_files(report))
+    _canonical_party_fields(report)
     _set_insured_name(report)
     _revalidate_location(report)
     _reconcile_report_measurements(report)
@@ -7796,7 +8254,11 @@ async def get_report_fields(req: ReportFieldsRequest):
         _f = _ensure_report_type_narrative(
             req.session_id, prefetch.get("fields", {}), req.report_type,
             req.sub_type, req.department)
-        return {"fields":_with_regarding_full(_f),"field_provenance":prefetch.get("field_provenance",{}),"from_cache":True}
+        _prov = prefetch.get("field_provenance", {})
+        _f = _with_regarding_full(_f)
+        if _is_fire_ila(req.department, req.report_type):
+            _f = fire_builder_fields(_f, _prov)
+        return {"fields":_f,"field_provenance":_prov,"from_cache":True}
     merged = extract_report_fields_with_provenance(req.session_id, req.selected_documents)
     return {"fields":_with_regarding_full(merged.get("fields",{}) if isinstance(merged,dict) else {}),"from_cache":False}
 
@@ -7820,7 +8282,11 @@ def get_prefetch_status(session_id: str, report_type: str = "",
         if report_type and pf.get("status") == "ready":
             _f = _ensure_report_type_narrative(session_id, _f, report_type,
                                                sub_type, department)
-        pf = dict(pf, fields=_with_regarding_full(_f))
+        _f = _with_regarding_full(_f)
+        if pf.get("status") == "ready" and _is_fire_ila(department, report_type):
+            # SCREEN == REPORT: the Fire editor shows what the report prints.
+            _f = fire_builder_fields(_f, pf.get("field_provenance") or {})
+        pf = dict(pf, fields=_f)
     return {"prefetch": pf}
 
 @router.post("/report/prefetch/{session_id}/refresh")

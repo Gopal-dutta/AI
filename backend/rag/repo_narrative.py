@@ -990,6 +990,36 @@ _FIRE_NO_POLICY = (
     "- Never state policy particulars (policy number, sum insured, period, "
     "excess) and never state whether the loss is covered: coverage is dealt "
     "with elsewhere in the report.\n")
+# Every Fire section that writes from the documents. Document names and types
+# are never named here on purpose: any supplied document is evidence.
+_FIRE_EVIDENCE_RULE = (
+    "- EVIDENCE: treat EVERY supplied document as evidence, whatever it is "
+    "called. A material fact any document records - the affected property's "
+    "identification (make, model, serial / tag number, capacity, year), the "
+    "incident sequence, the repairer and the repairer's findings, the "
+    "inspection / cleaning / repair steps and their expected duration, a "
+    "quotation's date and scope of work, the dispatch or transfer of the "
+    "property, a warranty - belongs in the section that owns it, even when "
+    "only one document records it. Leave out contact details, tax "
+    "registrations and other administrative noise.\n"
+    "- CONFLICTS: where documents state DIFFERENT values for the same fact (a "
+    "rating, a date, a quantity, an identifier), never choose, average or "
+    "correct one and never state a value no document gives: either leave the "
+    "value out or state each value with the document that records it.\n"
+    "- PLACES: where the loss OCCURRED, where WE inspected the property and "
+    "where it was SENT FOR REPAIR are different facts; never describe one as "
+    "another.\n"
+    "- KIND OF LOSS: when the documents record a theft, a robbery, missing "
+    "property or a loss of cash / money rather than physical damage, describe "
+    "what is missing, how, where and from whom, and never describe damage, "
+    "burning or an inspection of damaged property that no document records.\n"
+    "- PEOPLE: name each person by the role the documents give them (the "
+    "insured, the insured's representative or operator, a police officer, the "
+    "insurer's official); never make one person another, and never attribute "
+    "an act to someone the documents do not name for it.\n"
+    "- CORROBORATION: a fact several documents record (a bank / account "
+    "statement, a cheque, a police report, a statement, an authority letter, "
+    "the survey notes) is stated with each document that corroborates it.\n")
 
 
 def _fire_facts_block(fields: Dict[str, str], with_policy: bool = False) -> str:
@@ -999,22 +1029,35 @@ def _fire_facts_block(fields: Dict[str, str], with_policy: bool = False) -> str:
     import json as _j
     rows = [
         ("Date of loss", "date_of_loss"), ("Time of loss", "fire_time_of_loss"),
-        ("Location of loss", "location_of_loss"), ("Date of survey", "date_of_survey"),
+        ("Location of loss", "fire_loss_location"), ("Location of loss", "location_of_loss"),
+        ("Place of our survey / inspection (NOT the place of loss)", "fire_survey_location"),
+        ("Place the property was sent for repair (NOT the place of loss)", "fire_repair_location"),
+        ("Date of survey", "date_of_survey"),
         ("Cause of loss as intimated", "cause_of_loss_brief"),
         ("Affected items", "affected_item_name"),
         ("Affected items and specification", "affected_items_specification"),
         ("Survey held in presence of", "held_in_presence_of"),
         ("Police document type", "_police_doc_type"),
     ]
-    lines = [f"- {lbl}: {str(fields.get(k)).strip()}" for lbl, k in rows
-             if str(fields.get(k) or "").strip()]
-
     def _rows(key):
         try:
             v = _j.loads(fields.get(key) or "[]")
             return v if isinstance(v, list) else []
         except (ValueError, TypeError):
             return []
+
+    from backend.rag.repo_fill import fire_strip_contested
+    conflicts = _rows("fire_spec_conflicts")
+    lines, seen = [], set()
+    for lbl, k in rows:
+        v = fire_strip_contested(str(fields.get(k) or ""), conflicts)
+        if v and lbl not in seen:          # the resolved place of loss wins
+            seen.add(lbl)
+            lines.append(f"- {lbl}: {v}")
+    for c in conflicts:
+        lines.append(f"- DOCUMENTS DISAGREE on the {c.get('unit')} rating: " + "; ".join(
+            f"{r.get('value')} {c.get('unit')} in {', '.join(r.get('docs') or [])}"
+            for r in c.get("readings") or []))
 
     claimed = [str(r.get("description") or "").strip() for r in _rows("fire_claimed_contents")]
     if any(claimed):
@@ -1052,7 +1095,7 @@ def _p_fire_circumstances(facts: str, sub_type: str, depth: str = "ila") -> str:
         "and do NOT describe our survey (that is 'Observations & Findings').\n"
         "- Where the cause is not established by the documents, say so plainly "
         "instead of asserting one.\n"
-        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}\n"
+        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_EVIDENCE_RULE}\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn only the two paragraphs."
     )
 
@@ -1088,7 +1131,7 @@ def _p_fire_nature(facts: str, sub_type: str, depth: str = "ila") -> str:
         "partial, what remained sound), and how the property was affected.\n"
         "- No item-by-item specification or quantity list, no incident "
         "narrative, no survey findings.\n"
-        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}\n"
+        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_EVIDENCE_RULE}\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn only the paragraph."
     )
 
@@ -1108,7 +1151,12 @@ def _p_fire_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
         "Damage or the claim details, and write no summary bullet.\n"
         "- Do NOT write the stock valuation comparison: it is added from the "
         "stock statement's own figures.\n"
-        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}\n"
+        "- Do NOT write a bullet on the ratings listed under DOCUMENTS DISAGREE: "
+        "that discrepancy is added from the documents' own values.\n"
+        "- The one exception to the amount rule below: a repair quotation's or "
+        "estimate's own figures may be stated in ONE bullet, exactly as printed "
+        "and tied to that quotation's date and scope of work.\n"
+        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_EVIDENCE_RULE}\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn ONLY the bullet lines, one per "
         "line, each starting with '- '."
     )
@@ -1128,7 +1176,7 @@ def _p_fire_pp_cause(facts: str, sub_type: str, depth: str = "ila") -> str:
         "the cause only as strong as the evidence makes it, and where the "
         "documents do not establish a cause, say so plainly.\n"
         "- Do not merely repeat the one-word cause as intimated.\n"
-        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}\n"
+        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_EVIDENCE_RULE}\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn only the paragraph(s)."
     )
 
@@ -1140,13 +1188,17 @@ def _p_fire_semantic(facts: str, sub_type: str, depth: str = "ila") -> str:
         "evidence, or \"\" when the evidence does not support one. Never "
         "guess.\n"
         "{\n"
-        '  "affected_premises": "<noun phrase for the premises we inspected, e.g. '
-        "'affected shop premises', 'affected godown'>\",\n"
+        '  "affected_premises": "<noun phrase for the INSURED\'s premises where the '
+        "loss occurred, e.g. 'affected shop premises', 'affected godown' - never a "
+        "repairer's workshop or another place the property was later taken to>\",\n"
         '  "actual_premises_use": "<phrase completing \'the affected premises is '
-        "...', e.g. 'being used for selling readymade garments' - from the survey "
-        'and claim documents, NOT from the policy>",\n'
-        '  "insured_business_short": "<2-4 word business type, e.g. \'readymade '
-        "garments shop'>\",\n"
+        "...', e.g. 'being used for selling readymade garments' - the INSURED's "
+        "premises where the loss occurred, from the survey and claim documents, NOT "
+        'from the policy and never a repair or inspection site>",\n'
+        '  "insured_business_short": "<2-4 word business / activity of the INSURED, '
+        "e.g. 'readymade garments shop', 'textile dyeing business' - from any document "
+        "that establishes it (nature of business, occupation, industry, "
+        "manufacturing activity, about the insured)>\",\n"
         '  "loss_nature": "<one of: fire damage | theft | burglary | water damage '
         '| smoke damage | lightning damage | storm damage | damage>",\n'
         '  "occupancy_conforms": "<yes | no | undetermined - does the actual use '

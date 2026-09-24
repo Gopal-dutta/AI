@@ -267,6 +267,52 @@ def _restore_api_authoritative(fields: Dict[str, str], prov: Dict[str, Any],
         prov[k] = {"source": "website_api"}
 
 
+def _canonical_parties(fields: Dict[str, str], prov: Dict[str, Any],
+                       api_fields: Dict[str, str],
+                       repo: Optional[Dict[str, Any]] = None) -> None:
+    """insured / insurer, the last word. Mutates in place.
+
+    The website API's legal NAME always wins; its own address when it gives
+    one, else the address the documents supplied. The name ends at its legal
+    form ("X LTD-Unit-II" -> name "X LTD", "Unit-II" joins the address).
+    Several writers above (regex rebuilds, the AI key-field pass, the repo
+    filler) replace these values, so the rule is asserted once, here. The
+    split halves are written too, so no consumer re-derives them."""
+    from backend.rag.report_text import (canonical_party, merge_party, split_party,
+                                         extend_person_name)
+    for k in ("insured", "insurer"):
+        api, cur = (api_fields or {}).get(k), fields.get(k, "")
+        if _is_blankish(api):
+            v = canonical_party(cur)
+        else:
+            v = merge_party(api, cur)
+            prov[k] = dict(prov.get(k) or {}, source="website_api")
+            # A PERSON's name the API shortened ("A B" where every document
+            # says "A B C") is completed from the documents -- only when
+            # several documents agree; never an entity's legal name.
+            if k == "insured" and repo:
+                from backend.rag.doc_repo import repo_get_all
+                _nm, _ad = split_party(v)
+                _docs = [str(c.get("value") or "").split("\n")[0]
+                         for c in repo_get_all(repo, "insured")]
+                _docs += [str(vv) for c in repo_get_all(repo, "key_values")
+                          if isinstance(c.get("value"), dict)
+                          for kk, vv in c["value"].items()
+                          if re.search(r"insured|account\s*holder", str(kk), re.I)]
+                _full, _srcs = extend_person_name(_nm, _docs)
+                if _full != _nm:
+                    v = _full + ("\n" + _ad if _ad else "")
+                    prov[k] = dict(prov[k], name_completed_from_documents=_srcs,
+                                   api_name=_nm)
+        if not v:
+            continue
+        fields[k] = _fmt_name(v)
+        name, addr = split_party(fields[k])
+        fields[k + "_name"] = re.sub(r"^\s*M\s*/\s*s\.?\s+", "", name, flags=re.I)
+        fields[k + "_address"] = addr
+        prov[k + "_name"] = prov[k + "_address"] = {"source": "derived:" + k}
+
+
 class JSONParseResult(NamedTuple):
     data: Dict[str, Any]
     complete: bool
@@ -731,6 +777,12 @@ _COVERAGE_NOTES: Dict[str, List[str]] = {}
 # and mtime, so a re-uploaded or re-OCR'd document invalidates it immediately.
 _PAGES_MEMO: Dict[Any, List[Tuple[str, int, str]]] = {}
 _PAGES_COV_MEMO: Dict[Any, List[str]] = {}
+# How each page was READ -- 'digital' (the document's own text layer on a page
+# that is not a raster scan) or 'ocr' -- per case: {file: {page: kind}}. The
+# reconciliation uses it to tell a document's exact text from an OCR reading
+# (repo_fill.spec_conflicts). Same key and lifetime as the page memo.
+_PAGE_KINDS: Dict[str, Dict[str, Dict[str, str]]] = {}
+_PAGES_KIND_MEMO: Dict[Any, Dict[str, Dict[str, str]]] = {}
 _pages_memo_lock = threading.Lock()
 
 
@@ -738,6 +790,7 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
     import glob as _glob
     pages: List[Tuple[str,int,str]] = []
     _cov: List[str] = []
+    kinds: Dict[str, Dict[str, str]] = {}
     # P0-5: session_id arrives from a path parameter
     # (/api/report/prefetch/{session_id}). Joined raw it is a directory
     # traversal. session_upload_dir() is the one resolver (sanitize + project
@@ -778,6 +831,7 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
         _hit = _PAGES_MEMO.get(_sig)
         if _hit is not None:
             _cached_cov = _PAGES_COV_MEMO.get(_sig) or []
+            _PAGE_KINDS[session_id] = _PAGES_KIND_MEMO.get(_sig) or {}
             if _cached_cov:
                 _COVERAGE_NOTES[session_id] = list(_cached_cov)
             return list(_hit)
@@ -799,9 +853,21 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
                         "remaining %s page(s) is NOT in this report."
                         % (fn, res.get("page_count") or "?",
                            res.get("page_count_total") or "?", _tp))
+                try:
+                    from backend.ocr.engine import _scanned_page_set
+                    _scans = _scanned_page_set(p)
+                except Exception:
+                    _scans = None          # unknown -> nothing counts as digital
                 for pg in res.get("pages", []):
                     t = str(pg.get("text") or "").strip()
-                    if t: pages.append((fn, int(pg.get("page") or 0), t))
+                    _pn = int(pg.get("page") or 0)
+                    if t: pages.append((fn, _pn, t))
+                    # digital = the engine took the page's own text layer on a
+                    # page that is not a raster scan (engine._process_page).
+                    kinds.setdefault(fn, {})[str(_pn)] = (
+                        "digital" if _scans is not None and (_pn - 1) not in _scans
+                        and str(pg.get("method") or "").startswith("plumber(")
+                        else "ocr")
             except Exception as e:
                 log.warning("OCR read failed for %s (%s) — raw text fallback", fn, e)
                 try:
@@ -819,10 +885,13 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
             # engine.extract_image_text). No second implementation.
             try:
                 from backend.rag.ingestion import _extract_text_from_file
+                _kind = "digital" if _ext in (".docx", ".xlsx", ".txt") else "ocr"
                 for _i, _d in enumerate(_extract_text_from_file(p) or [], 1):
                     t = str(getattr(_d, "text", "") or "").strip()
                     if t:
-                        pages.append((fn, int((_d.metadata or {}).get("page", _i)), t))
+                        _pn = int((_d.metadata or {}).get("page", _i))
+                        pages.append((fn, _pn, t))
+                        kinds.setdefault(fn, {})[str(_pn)] = _kind
             except Exception as e:
                 log.warning("text read failed for %s: %s", fn, e)
     if not pages:
@@ -843,8 +912,11 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
         if len(_PAGES_MEMO) > 8:
             _PAGES_MEMO.clear()
             _PAGES_COV_MEMO.clear()
+            _PAGES_KIND_MEMO.clear()
         _PAGES_MEMO[_sig] = list(pages)
         _PAGES_COV_MEMO[_sig] = list(_cov)
+        _PAGES_KIND_MEMO[_sig] = kinds
+        _PAGE_KINDS[session_id] = kinds
     return pages
 
 
@@ -4959,6 +5031,11 @@ def _precompute_report_assets(
                                   persist=True,
                                   loss_context=build_loss_context(fields),
                                   profile="fire" if _fire else "")
+                # How each page was read (digital text vs OCR), for the
+                # reconciliation's verification rule. Not persisted: it is a
+                # property of this run's page reads.
+                from backend.rag.ingestion import sanitize_id as _sid_pk
+                repo["_page_kinds"] = _PAGE_KINDS.get(_sid_pk(session_id)) or {}
                 log.info("⏱ [%.1fs] repo built (%d docs)", time.time()-start,
                          len(repo.get("documents", {})))
 
@@ -6234,6 +6311,29 @@ JSON:"""
         # API precedence (last word): no document-derived cleanup above may
         # overwrite a value the website API supplied.
         _restore_api_authoritative(fields, prov, _api_fields)
+        _canonical_parties(fields, prov, _api_fields, repo)
+        # Which policy the report speaks for, its period (the schedule's own,
+        # a differing API value reported) and its validity on the date of
+        # loss. After the API re-assertion, so the conflict is decided once,
+        # here, and never silently undone.
+        if repo:
+            try:
+                from backend.rag.repo_fill import apply_policy_identity
+                apply_policy_identity(repo, fields, prov)
+            except Exception as _e:
+                log.warning("policy identity skipped: %s", _e)
+
+        # Material-fact completeness: every document fact is mapped, reported
+        # as unresolved, or not applicable to this department -- or it is named
+        # to the surveyor below. Internal telemetry, never printed.
+        _audit: Dict[str, Any] = {}
+        if repo:
+            try:
+                from backend.rag.fact_audit import audit_facts
+                _audit = audit_facts(repo, fields, prov, department,
+                                     [f.key for f in schema])
+            except Exception as _e:
+                log.warning("material-fact audit skipped: %s", _e)
 
         # -- Surveyor-visible notes (never printed in the client's report) ----
         # 1. Coverage: pages this run did NOT read. Silent loss is the one
@@ -6267,6 +6367,9 @@ JSON:"""
                             % (_fn, len(_ri)))
             except Exception:
                 pass
+            if _audit:
+                from backend.rag.fact_audit import unaccounted_notes
+                _cov += unaccounted_notes(_audit)
             _obs_missing = (obs or {}).get('_incomplete_units') or []
             if _obs_missing:
                 _cov.append(
@@ -6319,6 +6422,8 @@ JSON:"""
             "department":department,"report_type":report_type,"sub_type":sub_type,
             "fields":fields,"field_provenance":prov,
             "detailed_observations":obs,"schema_keys":[f.key for f in schema],
+            # internal: the material-fact audit (fact_audit.audit_facts)
+            "audit":_audit,
         }
         pipeline.set_report_prefetch(payload, profile=department)
         log.info("Prefetch done %s %.1fs %d fields sub_type=%s", session_id, payload["elapsed_s"], len(fields), sub_type)

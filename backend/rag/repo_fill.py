@@ -32,7 +32,8 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 # Canonical list markers and money format (see backend/rag/report_text.py).
-from backend.rag.report_text import BULLET, SUB_BULLET, fmt_money
+from backend.rag.report_text import (BULLET, SUB_BULLET, canonical_party,
+                                     fmt_money, merge_party, split_party)
 
 from backend.rag.doc_repo import repo_get, repo_get_all, has_doc_type
 
@@ -267,19 +268,31 @@ def _item_rows(value: Any) -> List[Dict[str, str]]:
                 "qty":      _normalize_lengths_to_km(_s(it, "quantity", "qty")),
                 "unit":     _s(it, "unit", "uom"),
                 "category": _s(it, "category", "group"),
+                "context":  _s(it, "context"),
             })
         elif str(it).strip():
             rows.append({"name": _normalize_lengths_to_km(str(it).strip()),
-                         "spec": "", "qty": "", "unit": "", "category": ""})
+                         "spec": "", "qty": "", "unit": "", "category": "", "context": ""})
     return [r for r in rows if r["name"] or r["qty"]]
+
+
+# A quantity whose UNIT is a currency is an amount of money, printed as one.
+_CURRENCY_UNIT_RE = re.compile(r"^(?:rs\.?|rupees?|inr|₹|/-)$", re.I)
 
 
 def _item_line(r: Dict[str, str]) -> str:
     head = r["name"]
     if r["spec"] and r["spec"].lower() not in head.lower():
         head = f"{head} ({r['spec']})" if head else r["spec"]
-    qty = " ".join(x for x in (r["qty"], r["unit"]) if x).strip()
-    return f"{head} — {qty}" if head and qty else (head or qty)
+    if r["qty"] and _CURRENCY_UNIT_RE.match(r["unit"] or "") and re.search(r"\d", r["qty"]):
+        qty = fmt_money(r["qty"])
+    else:
+        qty = " ".join(x for x in (r["qty"], r["unit"]) if x).strip()
+    line = f"{head} — {qty}" if head and qty else (head or qty)
+    ctx = str(r.get("context") or "").strip().rstrip(".")
+    if ctx and line and ctx.lower() not in line.lower():
+        line = f"{line} ({ctx})"
+    return line
 
 
 def _item_lines(value: Any) -> List[str]:
@@ -400,11 +413,24 @@ def fill_exact_fields(
                 v = _format_amount(value)
             else:
                 v = re.sub(r"\s+\n", "\n", str(value)).strip()
+            if fkey in ("insured", "insurer"):
+                v = canonical_party(v)      # the name ends at its legal form
             if not v:
                 continue
-            # For override fields, only replace when repo value is clearly richer
-            # (e.g. policy has name+address but API had bare name).
             if (fkey in override_keys) and not _blank(existing):
+                if src in _PROTECTED:
+                    # The website API's (or the user's) legal NAME stands; a
+                    # document may supply only the ADDRESS that value lacks.
+                    # Replacing the whole value with a "richer" document block
+                    # printed a claim form's "X LTD-Unit-II" as the insured.
+                    if split_party(existing)[1] or not split_party(v)[1]:
+                        continue
+                    fields[fkey] = merge_party(existing, v)
+                    prov[fkey] = dict(prov.get(fkey) or {},
+                                      address_source=f"repo:{source}")
+                    continue
+                # Otherwise only replace when the repo value is clearly richer
+                # (e.g. the policy has name+address but a regex had a bare name).
                 if len(v) <= len(str(existing)):
                     continue
             fields[fkey] = v
@@ -555,6 +581,23 @@ def fill_exact_fields(
 
     # ── Fire ILA profile: the one policy read + the claim documents' exact
     #    Fire values (stock, claimed contents, time of loss). No AI.
+    # ── Cross-document reconciliation, every profile (surveyor notes only) ──
+    # An OCR misread that the same document's digital text disproves is
+    # replaced in the item values taken from that document.
+    _sc = reconcile_facts(repo, fields, prov)
+    apply_verified_readings(fields, prov, _sc["superseded"])
+    # A rating the documents still dispute is never printed as the item's
+    # settled specification, in ANY department: it is reported
+    # (_fact_conflicts) and stripped from the affected-item values. A value the
+    # surveyor typed (manual) or the API gave is theirs and is left alone.
+    for _k in ("affected_items_specification", "affected_item_name"):
+        _v = str(fields.get(_k) or "")
+        if _v and _sc["conflicts"] and not _is_protected(prov, _k):
+            _new = strip_contested(_v, _sc["conflicts"])
+            if _new != _v:
+                fields[_k] = _new
+                prov[_k] = dict(prov.get(_k) or {}, contested_rating_removed=True)
+
     _fire = repo.get("_profile") == "fire"
     if _fire:
         fill_fire_fields(repo, fields, prov)
@@ -741,8 +784,19 @@ def pick_loss_item_list(repo: Dict[str, Any]) -> Optional[Tuple[Any, str]]:
     reported as unreconciled — it is never merged in (§12: conflicting evidence
     is flagged, not silently reconciled).
     """
+    # The policy answers "was it insured?", never "what was damaged?": a
+    # schedule's list of insured machines is not a loss list, whatever its
+    # rows say (_fire_covered_items matches the two instead). Only a document
+    # read AS the schedule is excluded: a claim form the classifier called
+    # POLICY fails the schedule gate and is claim evidence (_schedule_docs).
+    # A POLICY-typed document with no policy structure (a stock statement or
+    # a spreadsheet the classifier called POLICY) was never read as one.
+    _docs = repo.get("documents") or {}
+    _sched = {fn for fn in _schedule_docs(repo)
+              if ((_docs.get(fn) or {}).get("fields") or {}).get("policy_structure")}
     cands = [c for c in repo_get_all(repo, "item_quantities")
-             if isinstance(c.get("value"), list) and c.get("value")]
+             if isinstance(c.get("value"), list) and c.get("value")
+             and str(c.get("source") or "") not in _sched]
     if not cands:
         return None
     best = max(cands, key=_loss_list_score)
@@ -767,6 +821,197 @@ def _judged(row: Dict[str, Any]) -> bool:
     """True when the relevance pass actually returned a verdict for this row."""
     v = row.get("applies_to_loss")
     return not (v is None or (isinstance(v, str) and not v.strip()))
+
+
+# ── THE applicability engine (COMMON: Fire and Engineering) ──────────────────
+# One decision per policy row, three states. The relevance stage answers
+# true / false / "uncertain" (doc_repo._REJUDGE_PROMPT); a row it never
+# reached is unjudged. Only APPLICABLE reaches the report automatically;
+# UNCERTAIN and NOT_APPLICABLE stay candidates with their reason.
+APPLICABLE, UNCERTAIN, NOT_APPLICABLE = "applicable", "uncertain", "not_applicable"
+
+
+def _verdict(row: Dict[str, Any]) -> str:
+    """'true' / 'false' / 'uncertain' / '' (never judged)."""
+    v = row.get("applies_to_loss")
+    if v is True:
+        return "true"
+    if v is False:
+        return "false"
+    s = str(v or "").strip().lower()
+    if s in ("true", "yes", "1"):
+        return "true"
+    if s in ("false", "no", "0"):
+        return "false"
+    return "uncertain" if s else ""
+
+
+def _why_not(row: Dict[str, Any], v: str) -> str:
+    return (str(row.get("relevance") or "").strip()
+            or {"false": "not relevant to this loss",
+                "uncertain": "the evidence does not establish whether this "
+                             "applies to this loss"}.get(
+                v, "no relevance verdict was returned for this row"))
+
+
+def policy_decision(row: Dict[str, Any], applicable: set,
+                    active: bool) -> Tuple[str, str]:
+    """(decision, reason) for one PROVISION row -- excess, add-on cover,
+    clause, warranty, condition, exclusion. Fail-closed (§5.5): only an
+    explicit true verdict in a section this claim engages is APPLICABLE."""
+    v = _verdict(row)
+    if v == "true":
+        if _section_ok(row, applicable, active):
+            return APPLICABLE, str(row.get("relevance") or "").strip()
+        return NOT_APPLICABLE, "this policy section does not apply to this loss"
+    return (NOT_APPLICABLE if v == "false" else UNCERTAIN), _why_not(row, v)
+
+
+def si_context(ps: Dict[str, Any]) -> Dict[str, Any]:
+    """What the relevance verdicts establish about the SCHEDULE, once per
+    policy: which sections this loss engages (a coverage row tied to it) and
+    in which of them an individual Sum Insured row was tied to it. On a
+    single-section / sectionless policy the whole policy is one key ('')."""
+    secs = {_norm_name(r.get("section")) for lk in _SECTIONED_LISTS
+            for r in ps.get(lk) or [] if isinstance(r, dict)} - {""}
+    multi = len(secs) >= 2
+    engaged, si_true = set(), set()
+    for lk in _COVERAGE_LISTS:
+        for r in ps.get(lk) or []:
+            if isinstance(r, dict) and _verdict(r) == "true":
+                k = _norm_name(r.get("section")) if multi else ""
+                engaged.add(k)
+                if lk == "sum_insured_rows" and _si_level(r) > 0:
+                    si_true.add(k)
+    app, act = applicable_sections(ps)
+    return {"multi": multi, "engaged": engaged, "si_true": si_true,
+            "app": app, "act": act}
+
+
+def si_decision(row: Dict[str, Any], ctx: Dict[str, Any]) -> Tuple[str, str]:
+    """(decision, reason) for one MONETARY Sum Insured row. The loss is
+    understood first (the verdicts), then the section that responds, then
+    the value:
+
+      surveyor-selected                                -> APPLICABLE
+      its section is not engaged by this loss          -> NOT_APPLICABLE
+      explicit true                                    -> APPLICABLE
+      explicit false                                   -> NOT_APPLICABLE
+      undecided (uncertain / never judged) and another
+        row of its section was tied to this loss       -> UNCERTAIN
+      undecided, its section engaged, no row tied      -> APPLICABLE (the
+        section responds; its declared value is what the claim is measured
+        against -- the section-level evidence decides)
+      undecided, no section established                -> UNCERTAIN
+    """
+    if row.get("selected") is True:
+        return APPLICABLE, "selected by the surveyor"
+    v = _verdict(row)
+    why = str(row.get("relevance") or "").strip()
+    if not _section_ok(row, ctx["app"], ctx["act"]):
+        return NOT_APPLICABLE, why or "policy section not applicable to this loss"
+    if v == "true":
+        return APPLICABLE, why
+    if v == "false":
+        return NOT_APPLICABLE, _why_not(row, v)
+    k = _norm_name(row.get("section")) if ctx["multi"] else ""
+    if k in ctx["si_true"]:
+        return UNCERTAIN, _why_not(row, v) + (
+            " - another sum insured of this section was tied to the loss")
+    if k in ctx["engaged"]:
+        return APPLICABLE, why or "applicable policy section - schedule value preserved"
+    return UNCERTAIN, (_why_not(row, v) if v else
+                       "no policy section could be tied to this loss from the evidence")
+
+
+# What a policy row IS, decided from its list, its value kind and its own
+# LABEL -- never from the size of its figure. Metadata for provenance: the
+# decision itself stays with si_decision / policy_decision (a liability limit
+# is the applicable one when the claim is a liability claim).
+_CT_LABEL = (
+    (re.compile(r"annual\s+(?:estimated|estimate|aggregate|carry(?:ing)?)", re.I), "ANNUAL_ESTIMATED_LIMIT"),
+    (re.compile(r"liabilit", re.I), "LIABILITY_LIMIT"),
+    (re.compile(r"\bany\s+one\s+(?:claim|loss|event|accident|occurrence|transit)|\bper\s+(?:claim|loss|event|transit)", re.I), "CLAIM_LIMIT"),
+)
+_CT_LIST = {"excess": "EXCESS", "addon_covers": "ADDON", "clauses": "CLAUSE",
+            "warranties": "WARRANTY", "conditions": "CONDITION", "exclusions": "EXCLUSION",
+            "covers": "COVER"}
+
+
+def candidate_type(row: Dict[str, Any], list_key: str) -> str:
+    """SI / SECTION_SI / SUBLIMIT / ADDON_LIMIT / LIABILITY_LIMIT / CLAIM_LIMIT /
+    ANNUAL_ESTIMATED_LIMIT / EXCESS / DEDUCTIBLE / CLAUSE / WARRANTY /
+    CONDITION / EXCLUSION / COVER / ADDON / OTHER."""
+    label = " ".join(str(row.get(k) or "") for k in ("description", "name", "claim_type", "text"))
+    if list_key == "excess":
+        return "DEDUCTIBLE" if re.search(r"deductible", label, re.I) else "EXCESS"
+    if list_key in _CT_LIST:
+        return _CT_LIST[list_key]
+    if list_key not in ("sum_insured", "sum_insured_rows"):
+        return "OTHER"
+    for rx, t in _CT_LABEL:
+        if rx.search(label):
+            return t
+    if is_si_total(row):
+        return "TOTAL"
+    vk = str(row.get("value_kind") or "").lower()
+    if str(row.get("section") or "").strip() == _ADDON_SI_SECTION:
+        return "ADDON_LIMIT"
+    if vk in ("sub_limit", "loi", "first_loss", "percentage_limit"):
+        return "SUBLIMIT"
+    return "SECTION_SI" if _si_level(row) <= 0 else "SI"
+
+
+# An "excess" row the extraction filed there although its own wording names
+# ANOTHER role (an extension trigger, co-insurance, depreciation, premium,
+# escalation, a liability restriction) and never says excess / deductible.
+# "in excess of 3% of claim amount" is a THRESHOLD phrase (an extension's
+# trigger), not the word excess naming a deductible.
+_EXCESS_WORD_RE = re.compile(r"(?<!\bin\s)\bexcess\b|\bdeductible\b|\bfranchise\b|"
+                             r"first\s+(?:rs\.?|inr|₹)?\s*[\d,]+.*\beach\b", re.I)
+_OTHER_ROLE_RE = re.compile(
+    r"(co-?\s*insurance|depreciation|premium|escalation|brokerage|discount|loading|"
+    r"architects?|surveyors?|consulting\s+engineers?|debris\s+removal|"
+    r"liabilit\w*\s+(?:of\s+the\s+company\s+)?(?:will\s+be\s+)?(?:restricted|limited))", re.I)
+
+
+def excess_misclassified(row: Dict[str, Any]) -> str:
+    """'' for a genuine excess / deductible row; else the role its own
+    wording names (the row is then a candidate, never the excess)."""
+    txt = " ".join(str(row.get(k) or "") for k in ("claim_type", "text"))
+    if _EXCESS_WORD_RE.search(txt):
+        return ""
+    m = _OTHER_ROLE_RE.search(txt)
+    return m.group(1).strip().lower() if m else ""
+
+
+def excess_conflicts(rows: List[Dict[str, Any]]) -> List[str]:
+    """EXCESS_CONFLICT notes: two APPLICABLE excess rows for the same section
+    and claim type stating different wording. Both stay printed; which one
+    governs is the surveyor's call, never picked here."""
+    groups: Dict[Tuple[str, str], set] = {}
+    for r in rows:
+        k = (_norm_name(r.get("section")), _norm_name(r.get("claim_type")))
+        groups.setdefault(k, set()).add(re.sub(r"\s+", " ", str(r.get("text") or "")).strip())
+    return ["EXCESS_CONFLICT: %s states %d different applicable excess provisions: %s"
+            % (k[1] or k[0] or "the policy", len(v), " / ".join(sorted(v)))
+            for k, v in groups.items() if len(v) > 1]
+
+
+def policy_selection_entry(row: Dict[str, Any], list_key: str, decision: str,
+                           reason: str) -> Dict[str, Any]:
+    """Provenance of one report-facing policy decision: what, from where
+    (document, pages, section), classified how, decided how and why.
+    Surveyor-only (fields['_policy_selection']); never printed."""
+    return {"list": list_key, "candidate_type": candidate_type(row, list_key),
+            "name": _named_item(row) or str(row.get("description") or row.get("text")
+                                            or row.get("claim_type") or "").strip(),
+            "amount": str(row.get("amount") or row.get("limit") or "").strip(),
+            "section": str(row.get("section") or "").strip(),
+            "value_kind": str(row.get("value_kind") or "").strip(),
+            "source_file": str(row.get("source_file") or "").strip(),
+            "source_pages": str(row.get("source_pages") or "").strip(),
+            "decision": decision, "reason": str(reason or "").strip()[:200]}
 
 
 def _si_row(desc: str, amount: str = "", sl_no: str = "", level: int = 1,
@@ -955,6 +1200,53 @@ def _si_level(r) -> int:
         return int(v)
     except (TypeError, ValueError):
         return 1
+
+
+def si_heading_has_children(rows: List[Dict[str, Any]], i: int, is_head) -> bool:
+    """Does the heading at rows[i] still have a real row UNDER it -- anywhere
+    before the next heading at the same or a shallower depth? Checking every
+    later row printed an unengaged section's heading whenever any LATER
+    section kept a row; checking only the next row collapsed
+    Section -> subsection -> item. ONE rule, build time and render time."""
+    # Schedules print sections AND subsections at level 0, so depth alone
+    # cannot bound a heading's scope: a same-depth heading ends it only when it
+    # belongs to a DIFFERENT section label (an unlabelled or same-labelled one
+    # is taken as a subsection of this heading).
+    lv = _si_level(rows[i])
+    sec = _norm_name(rows[i].get("section"))
+    for n in rows[i + 1:]:
+        if is_head(n):
+            nsec = _norm_name(n.get("section"))
+            if _si_level(n) <= lv and nsec and nsec != sec:
+                return False
+            continue
+        return True
+    return False
+
+
+_SI_TOTAL_RE = re.compile(r"^\s*(?:grand\s+|sub[\s-]*)?total\b", re.I)
+
+
+def is_si_total(r: Dict[str, Any]) -> bool:
+    """A schedule TOTAL line ('Total', 'Total Sum Insured', 'Grand Total'):
+    arithmetic over other rows, never a section's own Sum Insured."""
+    return bool(_SI_TOTAL_RE.match(str(r.get("description") or "")))
+
+
+def si_section_value(r: Dict[str, Any]) -> bool:
+    """A SECTION row that is itself this loss's Sum Insured: it carries a
+    genuine monetary figure (is_si_amount) and was decided applicable
+    (si_decision -> applies_to_loss) or selected by the surveyor. A schedule
+    often prints a section's figure on the section line with no sub-row under
+    it ("3. Money Insurance ... 3,00,000"); dropping that line as a childless
+    heading lost the one Sum Insured the claim is measured against. Build
+    time AND render time."""
+    if not is_si_amount(r.get("amount")) or is_si_total(r):
+        return False
+    if r.get("selected") is True:
+        return True
+    v = r.get("applies_to_loss")
+    return v is True or (isinstance(v, str) and v.strip().lower() in ("true", "yes", "1"))
 
 
 # -----------------------------------------------------------------------------
@@ -1166,6 +1458,7 @@ def _build_si_rows(ps: Dict[str, Any]) -> Tuple[List[Dict[str, Any]],
     # verdicts (see applicable_sections) - a package policy's unrelated
     # sections stop contributing, without any keyword matching.
     _app, _act = applicable_sections(ps)
+    _si_ctx = si_context(ps)
     # A provision is never a Sum Insured. A figure-less row whose description
     # IS a clause / warranty / condition / exclusion name, or that reads as a
     # sentence rather than a schedule label, is that provision's text leaking
@@ -1194,9 +1487,9 @@ def _build_si_rows(ps: Dict[str, Any]) -> Tuple[List[Dict[str, Any]],
             level = 1
         _amt = str(r.get("amount") or "").strip()
         _monetary = is_si_amount(_amt)
-        _sec_ok = _section_ok(r, _app, _act)
         _rel = _relevant(r, "sum_insured_rows")
         _why = str(r.get("relevance") or "")
+        _dec = ""
         if level > 0 and not _monetary and _SI_WORDING_RE.match(_amt):
             # A basis of valuation, not a figure and not a declared blank/zero.
             _judged_flags.pop()
@@ -1217,25 +1510,26 @@ def _build_si_rows(ps: Dict[str, Any]) -> Tuple[List[Dict[str, Any]],
                         False, _why),
                 "policy provision wording, not a sum insured value"))
             continue
-        if _monetary and _sec_ok and not _rel:
-            # A DECLARED SCHEDULE VALUE in a section this claim engages is
-            # mandatory structured policy data (it is what the claim is
-            # measured against), not an optional provision. It is preserved on
-            # its type and its section, not on a per-row LLM verdict, so a
-            # false or missing verdict can never cost the report a real sum
-            # insured. Provision lists stay fail-closed - this applies to
-            # Sum Insured only.
-            _rel = True
-            _why = _why or "applicable policy section - schedule value preserved"
-        if _monetary and not _sec_ok:
-            _rel = False
-            _why = _why or "policy section not applicable to this loss"
+        if _monetary:
+            # THE common Sum Insured decision (si_decision): the section that
+            # responds to this loss first, then the row. An undecided value in
+            # an engaged section is preserved on the section's evidence; an
+            # explicit false, or a sibling the pass tied to the loss instead,
+            # holds it back as a candidate. A SECTION row (level 0) that
+            # carries its own declared figure is that section's Sum Insured
+            # and is decided the same way (see si_section_value).
+            _dec, _why = si_decision(r, _si_ctx)
+            _rel = _dec == APPLICABLE
         rows.append(_si_row(
             desc, r.get("amount", ""), r.get("sl_no", ""), level,
             r.get("section", ""), r.get("value_kind") or "main_si",
             r.get("source_file", ""), r.get("source_label", ""),
             _rel, _why,
         ))
+        if r.get("source_pages"):
+            rows[-1]["source_pages"] = str(r["source_pages"])
+        if _dec:
+            rows[-1]["applicability"] = _dec
 
     # P0-D: an add-on cover's LIMIT is a real monetary exposure for this claim,
     # so a RELEVANT add-on whose limit reads as a figure joins the table as a
@@ -1297,25 +1591,39 @@ def _build_si_rows(ps: Dict[str, Any]) -> Tuple[List[Dict[str, Any]],
         return str(r.get("value_kind") or "") == "section" or _si_level(r) <= 0
 
     _out: List[Dict[str, Any]] = []
+    _sec_held = 0
     for i, r in enumerate(_kept):
         # A heading is structure: keep it when a real row still belongs under
         # it. Testing only the NEXT row collapsed Section -> subsection -> item,
         # because a section followed by a subsection looked childless.
-        if _is_head(r) and not any(not _is_head(n) for n in _kept[i + 1:]):
+        if _is_head(r) and not si_heading_has_children(_kept, i, _is_head):
+            if si_section_value(r):
+                _out.append(r)             # the section's own applicable SI
+            elif is_si_amount(r.get("amount")) and not is_si_total(r):
+                _sec_held += 1
+                si_cands.append(_si_candidate(r, str(r.get("relevance") or "").strip()
+                                              or "section sum insured not applicable to this loss"))
             continue
         _out.append(r)
-    if len(_out) != len(rows):
+    if _sec_held:
+        notes.append("SI_ROWS_NOT_RELEVANT: %d section sum insured row(s) are not "
+                     "printed because they were not judged applicable to this loss "
+                     "- each is a candidate" % _sec_held)
+    if len(_out) + _sec_held != len(rows):
         notes.append("SI_NON_MONETARY_ROWS: %d extracted row(s) were not "
                      "monetary sum-insured values and were kept out of the "
-                     "Sum Insured table" % (len(rows) - len(_out)))
+                     "Sum Insured table" % (len(rows) - len(_out) - _sec_held))
     rows = _out
 
-    # Validator 4 — identical description+amount twice is a duplicate, not two
-    # different exposures. Keep the first, drop the repeat.
+    # Validator 4 — identical description+amount twice IN ONE SECTION is a
+    # duplicate, not two different exposures. Keep the first, drop the repeat.
+    # The same label and figure under two sections ("Contents" under Fire and
+    # under Burglary) are two covers and both stay.
     seen: set = set()
     deduped: List[Dict[str, Any]] = []
     for r in rows:
-        key = (_norm_name(r["description"]), _digits(r["amount"]), r["level"])
+        key = (_norm_name(r.get("section")), _norm_name(r["description"]),
+               _digits(r["amount"]), r["level"])
         if r["amount"] and key in seen:
             notes.append(f"DUPLICATE_SI_ROW: '{r['description']}' repeated with "
                          f"the same amount — kept once")
@@ -1524,6 +1832,12 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
 
     # ── Sum Insured rows (v2, hierarchical, empty amounts preserved) ────────
     si_rows, notes, _si_cands = _build_si_rows(ps)
+    # Provenance of every report-facing policy decision (surveyor-only).
+    _selection: List[Dict[str, Any]] = [
+        dict(policy_selection_entry(r, "sum_insured", r.get("applicability", ""),
+                                    r.get("relevance", "")),
+             printed=bool(r.get("applies_to_loss")))
+        for r in si_rows if r.get("applicability")]
     _cand_rows.extend(_si_cands)
     if si_rows and not _is_protected(prov, "si_ai_rows"):
         fields["si_ai_rows"] = _json.dumps(si_rows, ensure_ascii=False)
@@ -1613,19 +1927,19 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
         _exc_eligible: List[Tuple[int, Dict[str, Any]]] = []
         _exc_held: List[Tuple[Dict[str, Any], str]] = []
         _exc_unjudged = 0
+        _exc_sel: Dict[int, Dict[str, Any]] = {}
         for _i, _r in enumerate(_exc_items):
-            _rel = _relevant(_r, "excess")
-            _sec = _section_ok(_r, _exc_app, _exc_act)
-            if _rel and _sec:
+            _role = excess_misclassified(_r)
+            _dec, _reason = ((NOT_APPLICABLE, "classified as %s wording, not an "
+                              "excess / deductible" % _role) if _role
+                             else policy_decision(_r, _exc_app, _exc_act))
+            _exc_sel[_i] = policy_selection_entry(_r, "excess", _dec, _reason)
+            if _dec == APPLICABLE:
                 _exc_eligible.append((_i, _r))
                 continue
-            if not _rel and not _judged(_r):
+            if not _judged(_r):
                 _exc_unjudged += 1
-            _exc_held.append((_r, (
-                "this policy section does not apply to this loss" if _rel
-                else (str(_r.get("relevance") or "").strip()
-                      or ("no relevance verdict was returned for this row"
-                          if not _judged(_r) else "not relevant to this loss")))))
+            _exc_held.append((_r, _reason))
         _exc_print, _exc_capped = _rank_and_cap(
             [(i, dict(r, name=str(r.get("text") or "")))
              for i, r in _exc_eligible], _exc_terms, _exc_cap)
@@ -1658,6 +1972,10 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
                 "the %d-item report limit are candidates, not report content"
                 % (len(_exc_capped), _exc_cap))
         exc = [r for i, r in enumerate(_exc_items) if i in _exc_print]
+        notes.extend(excess_conflicts(exc))
+        for _i, _e in sorted(_exc_sel.items()):
+            _e["printed"] = _i in _exc_print
+            _selection.append(_e)
         lines = []
         for r in exc:
             text = re.sub(r"\s+", " ", str(r.get("text") or "")).strip()
@@ -1741,6 +2059,7 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
         _held_rows: List[Tuple[Dict[str, Any], str]] = []
         _held = 0
         _unjudged = 0
+        _sel_local: Dict[int, Dict[str, Any]] = {}
         for _i, r in enumerate(items):
             if not _named_item(r):
                 continue
@@ -1748,29 +2067,26 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
                 continue
             _confirmed = (pkey != "clauses"
                           or str(r.get("match_status") or "") in ("exact", "strong"))
-            _rel = _relevant(r, pkey)
-            _sec = _section_ok(r, _app, _act)
-            if _rel and _confirmed and _sec:
+            _dec, _reason = policy_decision(r, _app, _act)
+            if _dec == APPLICABLE and not _confirmed:
+                _dec, _reason = UNCERTAIN, "not confirmed by the master catalogue"
+            _sel_local[_i] = policy_selection_entry(r, pkey, _dec, _reason)
+            if _dec == APPLICABLE:
                 _eligible.append((_i, r))
                 continue
-            if not _rel:
+            if _reason != "not confirmed by the master catalogue":
                 _held += 1
                 if not _judged(r):
                     _unjudged += 1
-                _reason = (str(r.get("relevance") or "").strip()
-                           or ("no relevance verdict was returned for this row"
-                               if not _judged(r) else "not relevant to this loss"))
-            elif not _sec:
-                _held += 1
-                _reason = "this policy section does not apply to this loss"
-            else:
-                _reason = "not confirmed by the master catalogue"
             _held_rows.append((r, _reason))
 
         # More genuinely relevant provisions than a client's report can carry:
         # rank by claim materiality and take the top `_cap`. A CEILING, never a
         # target — two eligible provisions print two, none print none.
         _print_idx, _capped = _rank_and_cap(_eligible, _terms, _cap)
+        for _i, _e in sorted(_sel_local.items()):
+            _e["printed"] = _i in _print_idx
+            _selection.append(_e)
         for r, _reason in _held_rows:
             _cand_rows.append(_cand(r, _reason))
         for _ci, r in _capped:
@@ -1821,6 +2137,13 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
     # must not overwrite a deliberately empty one.
     if _extracted_lists:
         fields["_policy_lists_extracted"] = ",".join(sorted(_extracted_lists))
+
+    if _selection:
+        fields["_policy_selection"] = _json.dumps(_selection, ensure_ascii=False)
+        prov["_policy_selection"] = {"source": src}
+    else:
+        fields.pop("_policy_selection", None)
+        prov.pop("_policy_selection", None)
 
     # Everything discovered but not auto-inserted reaches the surveyor through
     # the existing Policy Particulars dropdown.
@@ -1874,13 +2197,11 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
 #
 # A Fire case's policy is read ONCE (doc_repo._FIRE_POLICY_QUESTION); this is
 # where that read and the claim documents' exact values become report fields.
-# NO AI here. Two rules differ from Engineering, deliberately:
+# NO AI here. Sum Insured and excess are decided by the COMMON applicability
+# engine (si_decision / policy_decision) -- the same rules as Engineering; only
+# the Fire relevance prompt is stricter (an unconnected row is false). One rule
+# differs from Engineering, deliberately:
 #
-#   * A Sum Insured row prints only on an EXPLICIT true verdict of the one
-#     relevance stage (or a surveyor selection). Engineering's §5.7 rule -- a
-#     monetary row in an applicable section prints whatever its verdict -- would
-#     print every row of a package policy; the Fire ILA states only the cover
-#     that responds to THIS loss. Everything else stays a candidate.
 #   * Policy facts come from POLICY / ENDORSEMENT documents only. repo_get
 #     falls back to any document when the preferred type is absent, which would
 #     let a claim letter's address stand in for the risk location "printed in
@@ -1930,16 +2251,24 @@ def fire_si_counted(rows: List[Dict[str, Any]]) -> List[bool]:
     flags, stack, prev_sec = [], [], None
     for r in rows or []:
         sec = _norm_name(r.get("section"))
-        if sec != prev_sec:
-            stack, prev_sec = [], sec
+        # A new section label starts a new scope -- unless the row still sits
+        # under a printed parent: a SECTION row (level 0) scopes every deeper
+        # row after it, and a row whose section label NAMES a printed row
+        # ("3. Money Insurance" under the breakup line "Money Insurance") is
+        # that row's child. Either way its figure is not counted twice.
+        _head = re.sub(r"^\d+[a-z]?\s+", "", sec)   # '10a public liability' -> 'public liability'
+        if sec != prev_sec and not (stack and (stack[0][0] <= 0 or any(
+                d and _head.startswith(d) for _, d in stack))):
+            stack = []
+        prev_sec = sec
         lv = _si_level(r)
-        while stack and stack[-1] >= lv:
+        while stack and stack[-1][0] >= lv:
             stack.pop()
         if stack or _amount_value(r.get("amount")) is None:
             flags.append(False)
             continue
         flags.append(True)
-        stack.append(lv)
+        stack.append((lv, _norm_name(r.get("description"))))
     return flags
 
 
@@ -1952,6 +2281,539 @@ def fire_si_total(rows: List[Dict[str, Any]]) -> Optional[int]:
         return None
     return sum(_amount_value(r.get("amount")) or 0
                for r, f in zip(rows or [], flags) if f)
+
+
+def _schedule_docs(repo: Dict[str, Any]) -> set:
+    """POLICY / ENDORSEMENT documents that were read AS the policy schedule.
+    A claim form or annexure the classifier called POLICY fails the schedule
+    gate (ps_skipped says why) and is a claim document for every policy FACT:
+    its machine-location box is not the risk location "printed in the policy"."""
+    return {fn for fn, d in (repo.get("documents") or {}).items()
+            if str(d.get("doc_type") or "") in _POLICY_DOCS and not d.get("ps_skipped")}
+
+
+def _fire_loc_rank(v: str) -> int:
+    """An address (a plot / PIN / street number) before a bare room name."""
+    return 0 if re.search(r"\d", v or "") else 1
+
+
+# Most direct account of WHERE the loss happened first.
+_FIRE_LOSS_LOC_ORDER = ["JIR", "STATEMENT", "POLICE", "GENERAL", "INTIMATION", "MOM"]
+
+
+def _fire_locations(repo: Dict[str, Any], fields: Dict[str, str],
+                    schedule: set) -> Tuple[str, str, str, str, Optional[str]]:
+    """(loss_location, survey_location, repair_location, note, loss_source).
+
+    Three places, never substituted for one another: where the loss OCCURRED,
+    where the property was SURVEYED, and where it was SENT FOR REPAIR. A
+    recorded loss address that is really the survey site or the repairer --
+    while a claim document records a different place of loss -- is never
+    printed as the place of loss. loss_location is "" when the recorded value
+    stands; survey / repair are "" when they are the place of loss."""
+    from backend.rag.loc_match import location_match, _tokens
+
+    def _cands(key):
+        return [c for c in repo_get_all(repo, key)
+                if str(c.get("value") or "").strip() and c.get("source") not in schedule]
+
+    sp = lambda v: re.sub(r"\s+", " ", str(v or "")).strip()
+    same = lambda a, b: bool(a and b and location_match(a, b)[0])
+    by_addr = lambda c: (_fire_loc_rank(str(c["value"])), -len(str(c["value"])))
+    rep_c = sorted(_cands("repair_location"), key=by_addr)
+    repair = sp(rep_c[0]["value"]) if rep_c else ""
+    # A document that gives the repairer's address as the "location of loss"
+    # ranks below one that does not -- never dropped: a repair made on site IS
+    # at the place of loss.
+    loss_c = sorted(_cands("location_of_loss"), key=lambda c: (
+        same(sp(c["value"]), repair), _fire_loc_rank(str(c["value"])),
+        _FIRE_LOSS_LOC_ORDER.index(c.get("doc_type"))
+        if c.get("doc_type") in _FIRE_LOSS_LOC_ORDER else 99))
+    surv_c = sorted(_cands("place_held_at"), key=by_addr)
+    recorded = sp(fields.get("location_of_loss"))
+    doc_loss = sp(loss_c[0]["value"]) if loss_c else ""
+    survey = sp(surv_c[0]["value"]) if surv_c else ""
+    # (doc_loss vs survey is deliberately not compared: two addresses in one
+    # town share a PIN, and location_match treats a shared PIN as identity.)
+    note, src, place = "", None, recorded or doc_loss
+    if recorded and doc_loss and not same(recorded, doc_loss):
+        why = ("where the survey was held" if same(recorded, survey) else
+               "where the property was sent for repair" if same(recorded, repair) else "")
+        if why:
+            src = str(loss_c[0].get("source") or "")
+            place = doc_loss
+            note = ("FIRE_LOSS_LOCATION: the recorded loss address '%s' is %s; the "
+                    "place of loss is taken from %s ('%s')" % (recorded, why, src, doc_loss))
+    # location_match calls a short address "the same" as any longer one that
+    # contains it; an address naming three places the place of loss does not
+    # (a repairer's name, street, town) is somewhere else.
+    elsewhere = lambda x: x if x and place and (not same(x, place) or len(
+        set(_tokens(x)) - set(_tokens(place))) >= 3) else ""
+    return (place if src else ""), elsewhere(survey), elsewhere(repair), note, src
+
+
+def _fire_ident_re(ident: str):
+    """Boundary-safe pattern for an item identifier ('PX-4' matches 'PX 4',
+    '(PX4)'; never 'PX-40'). None unless it carries letters AND digits."""
+    parts = re.findall(r"[a-z]+|\d+", str(ident or "").lower())
+    if len("".join(parts)) < 3 or not any(p.isdigit() for p in parts) \
+            or not any(p.isalpha() for p in parts):
+        return None
+    return re.compile(r"(?<![a-z0-9])" + r"[\s\-_/.]*".join(parts) + r"(?![a-z0-9])")
+
+
+def _fire_covered_items(repo: Dict[str, Any], schedule: set) -> List[Dict[str, Any]]:
+    """Insured items the POLICY lists individually (schedule / annexure) that
+    the claim evidence names by the same identifier -- the common covered AND
+    affected property. Nothing is matched on a description alone."""
+    import json as _json
+    items, lists_from = [], set()
+    for c in repo_get_all(repo, "policy_structure"):
+        rows = (c.get("value") or {}).get("insured_items") if isinstance(c.get("value"), dict) else None
+        for r in rows or []:
+            if isinstance(r, dict) and str(c.get("doc_type") or "") in _POLICY_DOCS:
+                items.append(dict(r, source_file=str(c.get("source") or "")))
+                lists_from.add(c.get("source"))
+    for c in repo_get_all(repo, "insured_items"):
+        if str(c.get("doc_type") or "") in _POLICY_DOCS and isinstance(c.get("value"), list):
+            items += [dict(r, source_file=str(c.get("source") or ""))
+                      for r in c["value"] if isinstance(r, dict)]
+            lists_from.add(c.get("source"))
+    if not items:
+        return []
+    evidence = {fn: _json.dumps({k: v for k, v in (d.get("fields") or {}).items()
+                                 if k not in ("policy_structure", "insured_items")},
+                                ensure_ascii=False).lower()
+                for fn, d in (repo.get("documents") or {}).items()
+                if fn not in schedule and fn not in lists_from}
+    out, seen = [], set()
+    for r in items:
+        rx = _fire_ident_re(r.get("identifier"))
+        if not rx:
+            continue
+        hits = [fn for fn, txt in evidence.items() if rx.search(txt)]
+        key = _norm_name(r.get("identifier"))
+        if hits and key not in seen:
+            seen.add(key)
+            out.append({k: re.sub(r"\s+", " ", str(r.get(k) or "")).strip() for k in
+                        ("identifier", "description", "make", "year", "amount", "source_file")}
+                       | {"matched_in": hits})
+    return out
+
+
+# Measured ratings a document may state for the affected item. A value that
+# the documents state differently is a DISCREPANCY: reported with each source,
+# never resolved by picking one.
+_SPEC_RE = re.compile(r"(?<![\d.,])(\d+(?:\.\d+)?)\s*(rpm|k\.?\s?w\.?\s?p|k\.?\s?v\.?\s?a|"
+                      r"m\.?\s?v\.?\s?a|k\.?\s?w|m\.?\s?w|h\.?\s?p)(?![a-z])", re.I)
+_SPEC_UNIT = {"rpm": "RPM", "kwp": "kWp", "kva": "kVA", "mva": "MVA", "kw": "kW",
+              "mw": "MW", "hp": "HP"}
+
+
+def _spec_hits(text: str) -> List[Tuple[str, str, int]]:
+    out = []
+    for m in _SPEC_RE.finditer(str(text or "")):
+        u = _SPEC_UNIT.get(re.sub(r"[\s.]", "", m.group(2).lower()))
+        if u:
+            v = m.group(1).rstrip("0").rstrip(".") if "." in m.group(1) else m.group(1)
+            out.append((u, v, m.start()))
+    return out
+
+
+_PAGE_MARK_RE = re.compile(r"\[p(\d+)\]")
+
+
+def _page_at(text: str, pos: int) -> str:
+    """Page of a position in one document's bundle text (its [pN] markers)."""
+    last = ""
+    for m in _PAGE_MARK_RE.finditer(text, 0, pos):
+        last = m.group(1)
+    return last
+
+
+# ── Cross-document reconciliation (COMMON: every profile) ────────────────────
+# The same fact stated differently -- a rating, a date, a policy number -- is
+# REPORTED with every source, never resolved by picking one. The one exception
+# is a reading the documents themselves disprove: when ONE document states the
+# same item's rating twice and only one reading sits on a page read from the
+# document's own DIGITAL text (repo["_page_kinds"], the OCR engine's scan
+# decision), that is the document's value and the other is an OCR misread,
+# kept for the surveyor. OCR never outranks OCR: two OCR readings stay disputed.
+def spec_conflicts(repo: Dict[str, Any], skip: set = frozenset()) -> Dict[str, Any]:
+    """{"conflicts": [...], "superseded": [...]} for the affected item's ratings.
+
+    Read from each document's item evidence (affected item, item list, line
+    items). A document whose own text reads the same rating differently next
+    to the same item (an OCR reading on another page) contributes that reading
+    too. A document that states two values in its own item list describes two
+    items, and that unit is not compared."""
+    docs = repo.get("documents") or {}
+    kinds = repo.get("_page_kinds") or {}
+    bundle = str(repo.get("_cache_bundle") or "")
+    texts = {m.group(1): m.group(2) for m in re.finditer(
+        r"===== DOCUMENT: (.+?) \(TYPE: [^)]*\) =====\n(.*?)(?=\n===== DOCUMENT: |\Z)", bundle, re.S)}
+    readings: Dict[str, Dict[str, List[str]]] = {}
+    multi: set = set()
+    superseded: List[Dict[str, str]] = []
+    for fn, d in docs.items():
+        if fn in skip:
+            continue
+        f = d.get("fields") or {}
+        ev = [str(f.get("affected_item_name") or "")]
+        for key, sub in (("item_quantities", ("item", "specification")),
+                         ("line_items", ("description",))):
+            for r in f.get(key) or []:
+                if isinstance(r, dict):
+                    ev.append(" ".join(str(r.get(s) or "") for s in sub))
+        own: Dict[str, set] = {}
+        for e in ev:
+            for u, v, _ in _spec_hits(e):
+                own.setdefault(u, set()).add(v)
+        multi |= {u for u, vs in own.items() if len(vs) > 1}
+        if not own:
+            continue
+        txt = re.sub(r"<[^>]+>", " ", texts.get(fn, ""))
+        hits = _spec_hits(txt)
+        for u, v, pos in hits:
+            if u in own and v not in own[u] and any(
+                    u2 != u and v2 in own.get(u2, ()) and abs(p2 - pos) < 60
+                    for u2, v2, p2 in hits):
+                own[u].add(v)            # same item, read differently in this document
+        for u, vs in own.items():
+            digital = {v for v in vs if any(
+                u2 == u and v2 == v and (kinds.get(fn) or {}).get(_page_at(txt, pos)) == "digital"
+                for u2, v2, pos in hits)}
+            if len(vs) > 1 and len(digital) == 1:
+                good = next(iter(digital))
+                superseded += [{"doc": fn, "unit": u, "value": v, "verified": good}
+                               for v in sorted(vs - digital)]
+                own[u] = {good}
+        for u, vs in own.items():
+            for v in vs:
+                readings.setdefault(u, {}).setdefault(v, []).append(fn)
+    return {"conflicts": [{"unit": u, "readings": [{"value": v, "docs": fs} for v, fs in vals.items()]}
+                          for u, vals in readings.items() if len(vals) > 1 and u not in multi],
+            "superseded": superseded}
+
+
+_MONTHS3 = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul",
+                                         "aug", "sep", "oct", "nov", "dec"), 1)}
+
+
+def _date_key(v: Any) -> Optional[Tuple[int, int, int]]:
+    """(y, m, d) of the first date in `v`: ISO, dd-mm-yyyy or '21 Sep 2026'."""
+    s = str(v or "")
+    m = re.search(r"(?<!\d)(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)", s)
+    if m:
+        y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    else:
+        m = re.search(r"(?<!\d)(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})(?!\d)", s)
+        if m:
+            d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        else:
+            # '21 Sep 2026' and a schedule's own '01-JUL-25'
+            m = re.search(r"(?<!\d)(\d{1,2})\s*(?:st|nd|rd|th)?[\s-]+([A-Za-z]{3})[A-Za-z]*\.?,?[\s-]+(\d{4}|\d{2})(?!\d)", s)
+            if not m:
+                return None
+            d, mo, y = int(m.group(1)), _MONTHS3.get(m.group(2).lower(), 0), int(m.group(3))
+    y += 2000 if y < 100 else 0
+    return (y, mo, d) if 1 <= mo <= 12 and 1 <= d <= 31 else None
+
+
+# Identity facts every department prints, compared across every document.
+_SCALAR_FACTS = (("date_of_loss", "date of loss"), ("policy_no", "policy number"))
+
+
+def scalar_conflicts(repo: Dict[str, Any], fields: Dict[str, str],
+                     prov: Dict[str, Any]) -> List[str]:
+    """FACT_CONFLICT notes: a date of loss / policy number that two sources
+    (documents, or a document and the website API) state differently. The
+    printed value is not changed; the disagreement is reported."""
+    notes = []
+    for key, label in _SCALAR_FACTS:
+        cands = [(c.get("value"), str(c.get("source") or "")) for c in repo_get_all(repo, key)]
+        if str((prov.get(key) or {}).get("source") or "") in ("website_api", "api"):
+            cands.append((fields.get(key), "website API"))
+        groups: Dict[Any, List[str]] = {}
+        shown: Dict[Any, str] = {}
+        for v, src in cands:
+            if key == "date_of_loss":
+                k = _date_key(v)
+                disp = "%02d-%02d-%04d" % (k[2], k[1], k[0]) if k else ""
+            else:
+                k = re.sub(r"[\W_]+", "", str(v or "")).upper() or None
+                disp = str(v or "").strip()
+            if not k:
+                continue
+            # a policy number printed with a renewal suffix is the same policy
+            k = next((g for g in groups if key == "policy_no" and (g in k or k in g)), k)
+            groups.setdefault(k, []).append(src)
+            shown.setdefault(k, disp)
+        if len(groups) > 1:
+            notes.append("FACT_CONFLICT: %s stated as %s" % (label, " / ".join(
+                "%s (%s)" % (shown[k], ", ".join(dict.fromkeys(s))) for k, s in groups.items())))
+    return notes
+
+
+def _unit_re(unit: str) -> str:
+    """'RPM' -> matches RPM / R.P.M / r p m; 'kW' -> KW / K.W / k w."""
+    return r"\.?\s?".join(re.escape(ch) for ch in unit.lower())
+
+
+def apply_verified_readings(fields: Dict[str, str], prov: Dict[str, Any],
+                            superseded: List[Dict[str, str]]) -> None:
+    """A reading the document's own digital text disproved never prints: in an
+    item value taken from THAT document, the OCR misread is replaced by the
+    value the same document verifies. Values from any other source (another
+    document, the API, the surveyor) are left exactly as they are."""
+    for key in ("affected_items_specification", "affected_item_name"):
+        src = str((prov.get(key) or {}).get("source") or "")
+        v = str(fields.get(key) or "")
+        if not (v and src.startswith("repo:")):
+            continue
+        new = v
+        for x in superseded or []:
+            if x.get("doc") == src[5:]:
+                new = re.sub(r"(?<![\d.,])%s(?=\s*%s(?![a-z]))" % (
+                    re.escape(x["value"]), _unit_re(x["unit"])), x["verified"], new, flags=re.I)
+        if new != v:
+            fields[key] = new
+            prov[key] = dict(prov.get(key) or {}, verified_against="digital text of " + src[5:])
+
+
+def reconcile_facts(repo: Dict[str, Any], fields: Dict[str, str],
+                    prov: Dict[str, Any]) -> Dict[str, Any]:
+    """The COMMON reconciliation, every profile: rating conflicts, OCR
+    misreads the document's own digital text disproves, and identity facts
+    stated differently. Written to `_fact_conflicts` (surveyor-only, never
+    printed); returns spec_conflicts' result for a profile that prints it."""
+    sc = spec_conflicts(repo, _schedule_docs(repo))
+    notes = ["SPEC_CONFLICT: %s stated as %s" % (c["unit"], " / ".join(
+        "%s (%s)" % (r["value"], ", ".join(r["docs"])) for r in c["readings"]))
+        for c in sc["conflicts"]]
+    notes += ["OCR_VARIANT_SUPERSEDED: %s reads %s %s on an OCR page and %s %s in its "
+              "own digital text - %s %s is used" % (x["doc"], x["value"], x["unit"],
+                                                     x["verified"], x["unit"],
+                                                     x["verified"], x["unit"])
+              for x in sc["superseded"]]
+    notes += scalar_conflicts(repo, fields, prov)
+    if notes:
+        fields["_fact_conflicts"] = "; ".join(notes)
+        prov["_fact_conflicts"] = {"source": "repo:multi"}
+    else:
+        fields.pop("_fact_conflicts", None)
+        prov.pop("_fact_conflicts", None)
+    return sc
+
+
+# ── Kind of loss (COMMON): does the evidence describe physical damage? ──────
+# Decided from the REPORTED facts (the cause as recorded, the structured loss
+# nature, the affected items' names) -- never from narrative prose, which may
+# say "not physical damage" and trip a word match. Drives wording only: a
+# preamble never claims a "physical inspection of the affected property" or
+# "photographs evidencing the damage" for cash reported stolen.
+PHYSICAL_DAMAGE, NON_PHYSICAL_LOSS, MIXED_LOSS, LOSS_UNRESOLVED = (
+    "PHYSICAL_DAMAGE", "NON_PHYSICAL_LOSS", "MIXED_LOSS", "UNRESOLVED")
+_NONPHYS_RE = re.compile(r"theft|stolen|steal|robber|burglar|dacoit|pilfer|snatch|missing|"
+                         r"\bcash\b|\bmoney\b|currency|fraud|embezzl|misappropriat|"
+                         r"infidelity|fidelity|house-?\s*breaking", re.I)
+_PHYS_RE = re.compile(r"fire|burn|smoke|flood|water|inundat|short[\s-]*circuit|breakdown|"
+                      r"damag|crack|collapse|explosi|lightning|storm|cyclone|impact|burst|"
+                      r"leak|rain|earthquake|landslide|overheat|failure|broken|"
+                      r"break-?in|lock\s+(?:was\s+)?broken", re.I)
+_LOSS_KIND_KEYS = ("cause_of_loss_brief", "cause_of_loss_short", "cause_of_loss",
+                   "nature_of_loss", "type_of_loss", "affected_item_name")
+
+
+def loss_kind(fields: Dict[str, Any]) -> str:
+    """PHYSICAL_DAMAGE / NON_PHYSICAL_LOSS / MIXED_LOSS / UNRESOLVED."""
+    import json as _json
+    parts = [str(fields.get(k) or "") for k in _LOSS_KIND_KEYS]
+    try:
+        sem = _json.loads(fields.get("fire_semantic") or "null") or {}
+        if isinstance(sem, dict):
+            parts.append(str(sem.get("loss_nature") or ""))
+            pm = sem.get("property_match") if isinstance(sem.get("property_match"), dict) else {}
+            parts.append(str(pm.get("damaged_items") or ""))
+    except (ValueError, TypeError):
+        pass
+    for r in _item_rows(_json_or(fields.get("item_quantities"))):
+        parts.append(r["name"])
+    txt = " ".join(parts)
+    nonphys, phys = bool(_NONPHYS_RE.search(txt)), bool(_PHYS_RE.search(txt))
+    return (MIXED_LOSS if nonphys and phys else NON_PHYSICAL_LOSS if nonphys
+            else PHYSICAL_DAMAGE if phys else LOSS_UNRESOLVED)
+
+
+def _json_or(v: Any) -> Any:
+    if isinstance(v, str):
+        try:
+            import json as _json
+            return _json.loads(v)
+        except (ValueError, TypeError):
+            return None
+    return v
+
+
+# ── Policy identity, period and validity (COMMON: every department) ─────────
+_ANY_DATE_RE = re.compile(
+    r"(?<!\d)\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?!\d)|(?<!\d)\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}(?!\d)"
+    r"|(?<!\d)\d{1,2}\s*(?:st|nd|rd|th)?[\s-]+[A-Za-z]{3,9}\.?,?[\s-]+(?:\d{4}|\d{2})(?!\d)")
+POLICY_VALID, POLICY_NOT_VALID, POLICY_UNRESOLVED = "valid", "not_valid", "unresolved"
+
+
+def period_dates(v: Any) -> List[Tuple[int, int, int]]:
+    """Every date in a policy-period value, in order ((y, m, d) tuples)."""
+    return [k for k in (_date_key(m.group(0)) for m in _ANY_DATE_RE.finditer(str(v or ""))) if k]
+
+
+def _pno_key(v: Any) -> str:
+    return re.sub(r"[\W_]+", "", str(v or "")).upper()
+
+
+def _same_policy(a: Any, b: Any) -> bool:
+    """Same policy number; one printed with a renewal / endorsement suffix is
+    the same policy (as scalar_conflicts)."""
+    ka, kb = _pno_key(a), _pno_key(b)
+    return bool(ka and kb and (ka in kb or kb in ka))
+
+
+def _dmy(k: Tuple[int, int, int]) -> str:
+    return "%02d-%02d-%04d" % (k[2], k[1], k[0])
+
+
+def apply_policy_identity(repo: Dict[str, Any], fields: Dict[str, str],
+                          prov: Dict[str, Any]) -> Dict[str, Any]:
+    """Which policy the report speaks for, its period, and whether it was in
+    force on the date of loss -- decided from EVIDENCE, never silently.
+
+    * PERIOD: the policy schedule's own period of insurance is the policy
+      evidence for its period. When the schedule read AS the policy is the
+      printed policy number and states a different period than the value
+      held (the website API's case-registration dates), the schedule's
+      period prints; the other value is kept in provenance and reported as a
+      FACT_CONFLICT. A surveyor's own edit is never replaced.
+    * REFERENCES: a claim document naming a DIFFERENT policy number is kept
+      as a reference, never adopted.
+    * VALIDITY: date of loss vs that period. Outside it while the evidence
+      points elsewhere (a different policy reference, a different period)
+      -> UNRESOLVED, never "valid" and never "not valid".
+
+    Writes fields['_policy_identity'] (surveyor-facing JSON, read by the
+    Fire composer's validity paragraph). Mutates in place; returns it."""
+    import json as _json
+    docs = repo.get("documents") or {} if repo else {}
+    sched = _schedule_docs(repo or {})
+    printed_no = str(fields.get("policy_no") or "").strip()
+    held = str(fields.get("policy_period") or "").strip()
+    held_src = str((prov.get("policy_period") or {}).get("source") or "")
+    s_fn, s_no, s_per = "", "", []
+    for fn in sorted(sched):
+        f = (docs.get(fn) or {}).get("fields") or {}
+        per = period_dates(f.get("policy_period"))
+        if len(per) < 2:
+            continue
+        if printed_no and f.get("policy_no") and not _same_policy(printed_no, f.get("policy_no")):
+            continue
+        s_fn, s_no, s_per = fn, str(f.get("policy_no") or "").strip(), per
+        break
+    notes: List[str] = []
+    period = period_dates(held)
+    if s_per and held_src not in ("manual", "user_saved") and (
+            len(period) < 2 or (period[0], period[-1]) != (s_per[0], s_per[-1])):
+        new = "From %s To %s" % (_dmy(s_per[0]), _dmy(s_per[-1]))
+        if len(period) >= 2:
+            notes.append("FACT_CONFLICT: policy period stated as %s to %s (%s) / %s to %s (%s) "
+                         "- the policy schedule's period is printed"
+                         % (_dmy(s_per[0]), _dmy(s_per[-1]), s_fn, _dmy(period[0]),
+                            _dmy(period[-1]), "website API" if held_src in ("website_api", "api")
+                            else held_src or "earlier value"))
+        fields["policy_period"] = new
+        prov["policy_period"] = {"source": "repo:" + s_fn, "rule": "policy schedule period",
+                                 "replaced_value": held, "replaced_source": held_src}
+        period = s_per
+    refs = []
+    for c in repo_get_all(repo or {}, "policy_no"):
+        v, src = str(c.get("value") or "").strip(), str(c.get("source") or "")
+        if v and src not in sched and printed_no and not _same_policy(v, printed_no) \
+                and all(r["policy_no"] != v for r in refs):
+            refs.append({"policy_no": v, "doc": src})
+    loss = _date_key(fields.get("date_of_loss"))
+    status = ""
+    if loss and len(period) >= 2:
+        inside = period[0] <= loss <= period[-1]
+        other_period = held_src in ("website_api", "api") and s_per and len(period_dates(held)) >= 2 \
+            and (period_dates(held)[0], period_dates(held)[-1]) != (s_per[0], s_per[-1])
+        status = (POLICY_VALID if inside else
+                  POLICY_UNRESOLVED if (refs or other_period) else POLICY_NOT_VALID)
+        if status == POLICY_UNRESOLVED:
+            notes.append("POLICY_VALIDITY_UNRESOLVED: the date of loss %s falls outside the "
+                         "period %s to %s of the policy supplied%s; %s"
+                         % (_dmy(loss), _dmy(period[0]), _dmy(period[-1]),
+                            " (%s)" % s_fn if s_fn else "",
+                            "; ".join("%s refers to policy %s" % (r["doc"], r["policy_no"])
+                                      for r in refs) or "another source states another period"))
+    ident = {"policy_no": printed_no, "period": [_dmy(period[0]), _dmy(period[-1])]
+             if len(period) >= 2 else [], "period_source": str((prov.get("policy_period") or {})
+                                                              .get("source") or ""),
+             "schedule_doc": s_fn, "schedule_policy_no": s_no,
+             "replaced_period": held if fields.get("policy_period") != held else "",
+             "references": refs, "loss_date": _dmy(loss) if loss else "", "validity": status}
+    fields["_policy_identity"] = _json.dumps(ident, ensure_ascii=False)
+    prov["_policy_identity"] = {"source": "repo:multi"}
+    if notes:
+        prev = [p.strip() for p in str(fields.get("_fact_conflicts") or "").split(";")
+                if p.strip() and not p.strip().startswith(("POLICY_VALIDITY_UNRESOLVED",
+                                                           "FACT_CONFLICT: policy period"))]
+        fields["_fact_conflicts"] = "; ".join(prev + notes)
+        prov["_fact_conflicts"] = {"source": "repo:multi"}
+    return ident
+
+
+def verified_conflicts(conflicts: List[Dict[str, Any]], verified_text: str) -> List[Dict[str, Any]]:
+    """The rating conflicts that remain after a HUMAN reading: the surveyor's
+    own affected-item text (typed after checking the document image) states
+    the value verified. A document whose readings include that value keeps
+    only it -- its other readings were misreads; a document stating another
+    value still disagrees and is still reported. A value no document states
+    settles nothing."""
+    stated: Dict[str, set] = {}
+    for u, v, _ in _spec_hits(verified_text):
+        stated.setdefault(u, set()).add(v)
+    out = []
+    for c in conflicts or []:
+        vs = stated.get(c.get("unit"))
+        if not vs or len(vs) != 1:
+            out.append(c)
+            continue
+        good = next(iter(vs))
+        has_good = {d for r in c.get("readings") or [] if r.get("value") == good
+                    for d in r.get("docs") or []}
+        readings = [{"value": r["value"], "docs": docs} for r in c.get("readings") or []
+                    for docs in [[d for d in r.get("docs") or []
+                                  if r.get("value") == good or d not in has_good]] if docs]
+        if len({r["value"] for r in readings}) > 1:
+            out.append({"unit": c["unit"], "readings": readings})
+    return out
+
+
+def strip_contested(text: str, conflicts: List[Dict[str, Any]]) -> str:
+    """`text` without any rating the documents dispute (see
+    spec_conflicts). The disputed values are reported, never printed as
+    a settled specification."""
+    t = str(text or "")
+    for c in conflicts or []:
+        for r in c.get("readings") or []:
+            t = re.sub(r"(?<![\d.,])%s\s*%s(?![a-z])" % (
+                re.escape(r["value"]), _unit_re(c["unit"])),
+                "", t, flags=re.I)
+    t = re.sub(r"[ \t]*,[ \t]*(?=[,)])", "", t)          # 'kW, )' / ', ,'
+    t = re.sub(r"\([ \t]*,[ \t]*", "(", t)                # '(, 1440'
+    t = re.sub(r"[ \t]*\([ \t]*\)", "", t)                # '()' left empty
+    return re.sub(r"\(\s+", "(", re.sub(r"\s+\)", ")", re.sub(r"[ \t]{2,}", " ", t))).strip()
+
+
+fire_strip_contested = strip_contested      # the Fire composer's name for it
 
 
 def fill_fire_fields(repo: Dict[str, Any], fields: Dict[str, str],
@@ -1971,15 +2833,39 @@ def fill_fire_fields(repo: Dict[str, Any], fields: Dict[str, str],
         fields[key] = value
         prov[key] = _fire_prov(cand)
 
-    # POLICY facts: the one Fire policy read, policy documents only.
+    # POLICY facts: the one Fire policy read. When a document was read AS the
+    # schedule, only schedule documents speak for the policy -- a claim form
+    # the classifier called POLICY never supplies the risk location.
+    schedule = _schedule_docs(repo)
     for rkey, fkey in (("fire_occupancy", "fire_policy_occupancy"),
                        ("risk_location", "fire_risk_location")):
-        c = (_fire_cands(repo, rkey, True) or [None])[0]
+        cands = _fire_cands(repo, rkey, True)
+        if schedule:
+            cands = [c for c in cands if c.get("source") in schedule]
+        c = (cands or [None])[0]
         _put(fkey, re.sub(r"[ \t]+", " ", str(c["value"])).strip() if c else "", c)
+
+    _notes: List[str] = []
+    # PLACE OF LOSS vs where the property was surveyed vs where it was repaired.
+    _loss, _survey, _repair, _lnote, _lsrc = _fire_locations(repo, fields, schedule)
+    _put("fire_loss_location", _loss, {"source": _lsrc} if _loss else None)
+    _put("fire_survey_location", _survey, {"source": "multi"} if _survey else None)
+    _put("fire_repair_location", _repair, {"source": "multi"} if _repair else None)
+    if _lnote:
+        _notes.append(_lnote)
+    # PROPERTY: insured items the policy lists that the claim names.
+    _cov = _fire_covered_items(repo, schedule)
+    _put("fire_covered_items", _json.dumps(_cov, ensure_ascii=False) if _cov else "",
+         {"source": "multi"} if _cov else None)
+    # Ratings the documents state differently: reported (the common
+    # reconciliation notes them for the surveyor), never resolved. The Fire
+    # ILA prints them as one Observations point and strips them from the item.
+    _conf = spec_conflicts(repo, schedule)["conflicts"]
+    _put("fire_spec_conflicts", _json.dumps(_conf, ensure_ascii=False) if _conf else "",
+         {"source": "multi"} if _conf else None)
 
     # STOCK: all three figures from ONE document (the one stating most of
     # them). Another document's different figures are flagged, never merged.
-    _notes: List[str] = []
     by_doc: Dict[str, Dict[str, Any]] = {}
     for rk, _fk in _FIRE_STOCK_KEYS:
         for c in _fire_cands(repo, rk, False):
@@ -2022,11 +2908,14 @@ def fill_fire_fields(repo: Dict[str, Any], fields: Dict[str, str],
     _put("fire_time_of_loss", str(tl[0]["value"]).strip() if tl else "",
          tl[0] if tl else None)
 
-    if _notes:
-        _prev = [p.strip() for p in str(fields.get("_amount_discrepancies") or "").split(";")
-                 if p.strip() and not p.strip().startswith("FIRE_")]
+    # This writer owns the FIRE_ notes here: replace its own, keep the rest.
+    _prev = [p.strip() for p in str(fields.get("_amount_discrepancies") or "").split(";")
+             if p.strip() and not p.strip().startswith("FIRE_")]
+    if _notes or _prev:
         fields["_amount_discrepancies"] = "; ".join(_prev + _notes)
-        prov["_amount_discrepancies"] = {"source": "repo:multi"}
+        prov.setdefault("_amount_discrepancies", {"source": "repo:multi"})
+    else:
+        fields.pop("_amount_discrepancies", None)
 
     # The reported-loss brief the ONE relevance stage judges policy rows
     # against (doc_repo._LOSS_CTX_FIELDS). Built from claim evidence only,
@@ -2070,9 +2959,10 @@ def apply_fire_policy(repo: Dict[str, Any], ps: Dict[str, Any],
                       fields: Dict[str, str], prov: Dict[str, Any]) -> None:
     """The Fire ILA's report-facing policy data, decided ONCE. Mutates in place.
 
-        sum insured : monetary (is_si_amount) AND (explicit true verdict OR
-                      surveyor-selected)  -> fire_si_rows
-        excess      : explicit true verdict OR surveyor-selected -> fire_excess_rows
+        sum insured : monetary (is_si_amount) AND si_decision APPLICABLE
+                      -> fire_si_rows
+        excess      : policy_decision APPLICABLE OR surveyor-selected
+                      -> fire_excess_rows
         definitions : every property definition the policy prints
                       -> fire_property_definitions (evidence for Policy Purview)
 
@@ -2085,42 +2975,52 @@ def apply_fire_policy(repo: Dict[str, Any], ps: Dict[str, Any],
     notes: List[str] = []
     cands: List[Dict[str, Any]] = []
 
-    def _why(r: Dict[str, Any]) -> str:
-        return (str(r.get("relevance") or "").strip()
-                or ("no relevance verdict was returned for this row" if not _judged(r)
-                    else "not applicable to this loss"))
-
+    # THE common applicability engine (si_decision / policy_decision), the
+    # same one Engineering uses: the loss's verdicts first, then the section
+    # that responds, then the row. Fire's stricter relevance prompt (a row not
+    # connected to the damaged property is false) is what keeps a Fire
+    # schedule narrow; the decision rules themselves are not Fire-specific.
+    _ctx = si_context(ps)
+    selection: List[Dict[str, Any]] = []
     si, seen, si_held, si_unjudged = [], set(), 0, 0
     for r in ps.get("sum_insured_rows") or []:
         if not isinstance(r, dict):
             continue
         desc = re.sub(r"\s+", " ", str(r.get("description") or "")).strip()
-        if (not desc or _si_level(r) <= 0
-                or str(r.get("value_kind") or "") == "section"):
-            continue                       # headings are structure, not cover
         amt = str(r.get("amount") or "").strip()
+        if (not desc or ((_si_level(r) <= 0 or str(r.get("value_kind") or "") == "section")
+                         and (not is_si_amount(amt) or is_si_total(r)))):
+            # A figure-less heading is structure, not cover. A SECTION line
+            # carrying its own declared figure is that section's Sum Insured
+            # and is decided like any other row (si_section_value).
+            continue
         base = {"description": desc, "amount": amt,
                 "section": str(r.get("section") or "").strip(),
-                "source_file": str(r.get("source_file") or "")}
+                "source_file": str(r.get("source_file") or ""),
+                "source_pages": str(r.get("source_pages") or "")}
         if not is_si_amount(amt):
             cands.append(dict(base, list="sum_insured",
                               reason="no monetary sum insured in the schedule"
                                      + (" (%s)" % amt if amt else "")))
             continue
-        k = (_norm_name(desc), _digits(amt))
+        # Same label and figure under two SECTIONS are two covers, not a repeat.
+        k = (_norm_name(r.get("section")), _norm_name(desc), _digits(amt))
         if k in seen:
             notes.append("FIRE_DUPLICATE_SI_ROW: '%s' repeated - kept once" % desc)
             continue
         seen.add(k)
-        if r.get("selected") is True or _relevant(r, "sum_insured_rows"):
+        _dec, _reason = si_decision(r, _ctx)
+        selection.append(dict(policy_selection_entry(r, "sum_insured", _dec, _reason),
+                              printed=_dec == APPLICABLE))
+        if _dec == APPLICABLE:
             si.append(dict(base, sl_no=str(r.get("sl_no") or "").strip(),
                            level=_si_level(r),
                            value_kind=str(r.get("value_kind") or "main_si"),
-                           relevance=str(r.get("relevance") or "").strip()))
+                           relevance=_reason))
         else:
             si_held += 1
             si_unjudged += 0 if _judged(r) else 1
-            cands.append(dict(base, list="sum_insured", reason=_why(r)))
+            cands.append(dict(base, list="sum_insured", reason=_reason))
     if si_held:
         notes.append("FIRE_SI_NOT_APPLICABLE: %d sum insured row(s) are not printed "
                      "because they were not judged applicable to this loss%s - each "
@@ -2141,12 +3041,21 @@ def apply_fire_policy(repo: Dict[str, Any], ps: Dict[str, Any],
         ex_seen.add(k)
         base = {"claim_type": ctype, "text": text,
                 "section": str(r.get("section") or "").strip(),
-                "source_file": str(r.get("source_file") or "")}
-        if r.get("selected") is True or _relevant(r, "excess"):
-            ex.append(dict(base, relevance=str(r.get("relevance") or "").strip()))
+                "source_file": str(r.get("source_file") or ""),
+                "source_pages": str(r.get("source_pages") or "")}
+        _role = excess_misclassified(r)
+        _dec, _reason = ((APPLICABLE, "selected by the surveyor") if r.get("selected") is True
+                         else (NOT_APPLICABLE, "classified as %s wording, not an excess / "
+                               "deductible" % _role) if _role
+                         else policy_decision(r, _ctx["app"], _ctx["act"]))
+        selection.append(dict(policy_selection_entry(r, "excess", _dec, _reason),
+                              printed=_dec == APPLICABLE))
+        if _dec == APPLICABLE:
+            ex.append(dict(base, relevance=_reason))
         else:
             ex_held += 1
-            cands.append(dict(base, list="excess", name=text, reason=_why(r)))
+            cands.append(dict(base, list="excess", name=text, reason=_reason))
+    notes.extend("FIRE_" + n for n in excess_conflicts(ex))
     if ex_held:
         notes.append("FIRE_EXCESS_NOT_APPLICABLE: %d excess provision(s) are not "
                      "printed because they were not judged applicable to this loss "
@@ -2159,7 +3068,8 @@ def apply_fire_policy(repo: Dict[str, Any], ps: Dict[str, Any],
     defs = [d for d in defs if d["name"] and d["definition"]]
 
     for key, val in (("fire_si_rows", si), ("fire_excess_rows", ex),
-                     ("fire_property_definitions", defs), ("_fire_candidates", cands)):
+                     ("fire_property_definitions", defs), ("_fire_candidates", cands),
+                     ("_policy_selection", selection)):
         if _is_protected(prov, key):
             continue
         if val:

@@ -204,7 +204,8 @@ check("L  a bare cover name is unchanged",
 # The relevance verdict is asked PER LIST now: a policy row prints only when it
 # governs this loss, and an EXCLUSION with no verdict at all is held back
 # instead of printed (repo_fill._FAIL_CLOSED_LISTS).
-check("L  no cover is invented", '_relevant(r, pkey)' in _FSRC)
+check("L  no cover is invented", 'policy_decision(r, _app, _act)' in _FSRC
+      and "if _dec == APPLICABLE:" in _FSRC)
 check("L  automatic inclusion fails closed on every policy list",
       all(RF._relevant({}, _l) is False for _l in
           ("clauses", "warranties", "conditions", "exclusions", "excess",

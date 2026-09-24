@@ -34,7 +34,15 @@ from typing import Any, Dict, Iterable, Tuple
 #   * held-back items are reported in _policy_discrepancies and offered as
 #     _clause_candidates
 # ---------------------------------------------------------------------------
-DERIVED_VERSION = "2026-09-14.q1"
+# 2026-09-24.p1  Policy-particulars pass:
+#   * a SECTION row carrying its own monetary Sum Insured is decided like any
+#     other row (was dropped as a childless heading); SI de-duplication is
+#     per section; Fire total counts a section row once
+#   * policy_period: the schedule's own period when it is the printed policy
+#     (a differing API period is a FACT_CONFLICT); _policy_identity / validity
+#   * excess rows naming another role are candidates, never the excess
+# ---------------------------------------------------------------------------
+DERIVED_VERSION = "2026-09-24.p1"
 
 STAMP_KEY = "_derived_version"
 
@@ -45,6 +53,8 @@ VERSIONED_FIELDS: Tuple[str, ...] = (
     "policy_clauses", "policy_warranties", "policy_conditions",
     "policy_exclusions", "policy_addon_covers",
     "_clause_candidates", "_policy_discrepancies",
+    "si_ai_rows", "fire_si_rows", "fire_excess_rows", "_fire_candidates",
+    "_policy_selection", "policy_excess",
 )
 
 STALE_NOTE = ("DERIVED_DATA_STALE: policy particulars were produced by an "

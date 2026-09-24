@@ -224,7 +224,11 @@ _DOC_FIELDS: Dict[str, Dict[str, str]] = {
         "affected_item_name": "The FULL 'Occurrence of loss' / affected-items line VERBATIM with ALL quantities and item types (e.g. 'Cable & Connector - 263 Nos / Conduit Pipe 1500 mtr / 5.07 KM Cable'). Do not summarise.",
         "item_quantities": ("EVERY distinct stolen/damaged/affected item listed anywhere in "
                             "this document, one entry each, exactly as printed. JSON array of "
-                            "{item, specification, quantity, unit, category}. 'item' is the item "
+                            "{item, specification, quantity, unit, category, context}. 'context' "
+                            "is where / how the item was held, carried or used and where it came "
+                            "from, in a few words, ONLY as this document states it (e.g. "
+                            "'withdrawn by cheque no. 123 from the bank; kept in the vehicle's "
+                            "storage box'), else null -- never inferred. 'item' is the item "
                             "name; 'specification' is its model/make/rating/size as printed and is "
                             "null when the document prints none; 'quantity' is the bare number and "
                             "is null when the document does not state one -- NEVER guess, infer or "
@@ -340,9 +344,20 @@ _FIRE_DOC_FIELDS: Dict[str, str] = {
                          "from a policy and never from an invoice for the "
                          "original purchase. JSON array of {description, "
                          "amount}, each amount exactly as printed."),
+    "insured_items": ("ONLY from a policy schedule, a policy annexure or a list "
+                      "of insured items attached to a policy: every INDIVIDUALLY "
+                      "listed insured item as a JSON array of {identifier (its "
+                      "serial / tag / machine number as printed), description, "
+                      "make, year, amount (its sum insured as printed)}, "
+                      "VERBATIM. Never from a claim form, estimate or challan."),
     "time_of_loss": ("Time at which the incident occurred or was first noticed, "
                      "exactly as written (e.g. 'about 5:00 AM', 'early "
                      "morning'), if the document states it."),
+    "repair_location": ("Where the damaged property was SENT FOR REPAIR / "
+                        "rewinding / servicing -- the repairer's name and "
+                        "address exactly as written -- if the document states "
+                        "it. Never the place where the loss occurred and never "
+                        "the insured's own premises."),
 }
 
 
@@ -471,7 +486,7 @@ Return exactly this shape:
     "type_of_policy": "<policy type, from the document title>",
     "policy_period": "<period of insurance, from and to, as printed>",
     "risk_location": "<risk location / insured premises address as printed in the schedule>",
-    "occupancy": "<the occupancy / type of shop / trade the POLICY prints for the risk, verbatim>"
+    "occupancy": "<the occupancy / type of shop / trade / nature of business / occupation / industry the POLICY prints for the risk, verbatim>"
   }},
   "sum_insured_rows": [
     {{"sl_no": "2", "description": "<insured item or property category VERBATIM>",
@@ -479,7 +494,8 @@ Return exactly this shape:
       "section": "<policy section / cover heading>", "value_kind": "main_si"}}
   ],
   "excess": [{{"claim_type": "<peril or section the excess applies to>", "text": "<excess clause VERBATIM>", "section": "<section or empty>"}}],
-  "property_definitions": [{{"name": "<insured property term, e.g. Contents>", "definition": "<the policy's own definition VERBATIM>"}}]
+  "property_definitions": [{{"name": "<insured property term, e.g. Contents>", "definition": "<the policy's own definition VERBATIM>"}}],
+  "insured_items": [{{"identifier": "<the item's own serial / tag / machine number as printed>", "description": "<item description VERBATIM>", "make": "<maker as printed, or empty>", "year": "<year as printed, or empty>", "amount": "<its sum insured exactly as printed, or empty>"}}]
 }}
 
 RULES — follow every one:
@@ -510,9 +526,15 @@ RULES — follow every one:
    VERBATIM.
 11. "occupancy": ONLY what the POLICY prints as the occupancy / type of shop /
    trade of the insured risk. Never infer it from the insured's name or from
-   any other document. If the policy prints none, return "".
+   any other document. Any of its labels counts (occupancy, type of shop,
+   trade, nature of business, occupation, industry). A placeholder such as
+   "Others" or "N.A." is not an occupancy. If the policy prints none, return "".
 12. NO RELEVANCE JUDGEMENT HERE: no "applies_to_loss" and no "relevance" key.
 13. WRITE EVERY VALUE IN FULL — never abbreviate, never end with "...".
+14. "insured_items": ONLY when the schedule or an annexure lists insured
+   items INDIVIDUALLY (machines, equipment, vehicles, assets), one entry per
+   listed item, VERBATIM, in the printed order. A category total ("Plant and
+   Machinery") is a sum insured row, not an insured item. None listed -> [].
 
 Return ONLY the JSON object."""
 
@@ -530,9 +552,13 @@ _LOSS_CTX_FIELDS: List[Tuple[str, Tuple[str, ...]]] = [
     ("Date of loss",                ("date_of_loss",)),
     ("Location of loss",            ("location_of_loss", "place_of_loss")),
     ("Type of policy",              ("type_of_policy",)),
-    ("Policy sum insured (as extracted)", ("sum_insured",)),
-    ("Policy excess (as extracted)", ("policy_excess", "deductible_excess")),
-    ("Cause of loss",               ("cause_of_loss",)),
+    # The brief is the LOSS as the case documents establish it. Policy values
+    # (the extracted sum insured / excess) are not loss evidence: handing the
+    # classifier the extracted excess to judge the excess rows is circular,
+    # and the figures are what it must never judge from.
+    ("Affected item",               ("affected_item_name",)),
+    ("Cause of loss (as reported; not established unless the survey confirms it)",
+                                    ("cause_of_loss",)),
     ("Incident in brief",           ("incident_in_brief",)),
     ("Nature and extent of damage", ("nature_extent_of_damage",)),
     ("Observation and findings",    ("observation_and_findings",)),
@@ -698,7 +724,7 @@ def extract_policy_structure(fn: str, cache_bundle: str, router,
         return ({}, False) if return_status else {}
     # Keep only the keys we asked for, and only in the shapes we asked for.
     out: Dict[str, Any] = {}
-    for k in (("sum_insured_rows", "excess", "property_definitions") if _fire
+    for k in (("sum_insured_rows", "excess", "property_definitions", "insured_items") if _fire
               else ("sum_insured_rows", "co_insurance", "excess", "clauses",
                     "warranties", "conditions", "exclusions", "addon_covers")):
         v = data.get(k)
@@ -780,8 +806,15 @@ def extract_policy_structure_all(fn: str, cache_bundle: str, router,
             window=None if use_bundle else w,
             domain_hints=domain_hints, return_status=True, profile=profile)
         if ok:
+            # Provenance: every row carries the pages it was read from (the
+            # window that produced it), so a printed Sum Insured / excess /
+            # provision can be traced to its page. No call, no row changed.
+            for _rows in (data or {}).values():
+                for _r in (_rows if isinstance(_rows, list) else []):
+                    if isinstance(_r, dict):
+                        _r.setdefault("source_pages", label)
             return data, []
-        halves = (_split_window(w, max(4000, len(w[2]) // 2))
+        halves =(_split_window(w, max(4000, len(w[2]) // 2))
                   if depth < _RECOVERY_MAX_DEPTH else [w])
         if len(halves) <= 1:
             log.warning("policy_structure for %s window %s remains INCOMPLETE; "
@@ -1256,6 +1289,8 @@ def _ps_row_key(r: Dict[str, Any]) -> str:
     """Identity of a policy-structure row, for cross-window de-duplication."""
     name = str(r.get("description") or r.get("name") or r.get("claim_type")
                or r.get("insurer") or "")
+    if r.get("identifier"):            # two identical machines differ by tag
+        name = str(r["identifier"]) + " " + name
     val = str(r.get("amount") or r.get("value") or r.get("limit")
               or r.get("share") or "")
     return (re.sub(r"\s+", " ", name).strip().lower() + "|"
@@ -1500,10 +1535,22 @@ For EVERY row id listed, decide whether that row applies to the reported loss.
 
 Judge from the row's own label, its section and its kind, against the reported
 cause and the affected property. NEVER judge from the size of a figure and
-never from whether words like "sum", "loss" or "premium" appear near it. A
-section heading applies when any of its children do. When the case does not say
-enough to decide, answer true -- keeping a row costs the surveyor a glance,
-dropping a real one costs the claim.
+never from whether words like "sum", "loss" or "premium" appear near it, and
+never from a single shared word ("motor" in a clause does not make it apply to
+a motor loss). A section heading applies when any of its children do.
+
+THREE answers, not two:
+  true         -- the reported loss (what was affected, how, the cause, the
+                  section that responds) materially connects this row to it;
+  false        -- it does not: another property, another peril, another
+                  section, or administrative boilerplate;
+  "uncertain"  -- the reported loss does not say enough to decide either way.
+Never answer true merely to be safe: an uncertain row is kept for the
+surveyor, one click away, and is not printed as applicable.
+
+A REPORTED, ALLEGED or SUSPECTED cause is not an established cause. Judge
+against what the reported loss actually establishes; a row that applies only
+if an unconfirmed cause is true is "uncertain", not true.
 
 EXCLUSIONS are the exception to that default. A policy prints dozens of
 standard exclusions and almost none of them bears on any one loss. An
@@ -1521,10 +1568,11 @@ this loss, the affected property, the coverage that responds or the assessment
 of this claim; administrative boilerplate with no bearing on it does not.
 
 Return STRICT JSON only, no commentary:
-{"rows": [{"id": "<id exactly as given>", "applies_to_loss": true,
+{"rows": [{"id": "<id exactly as given>",
+           "applies_to_loss": true | false | "uncertain",
            "relevance": "<max 12 words>"}]}
 
-"relevance" is REQUIRED on a row you answer true, and on every sum_insured_rows
+"relevance" is REQUIRED on a row you answer true or "uncertain", and on every sum_insured_rows
 row whatever you answer -- those two are the only reasons anything reads. OMIT
 "relevance" entirely on any other row you answer false: the verdict is the
 answer there, and a sentence explaining a rejected exclusion is never shown to
@@ -1534,14 +1582,12 @@ Every id must appear exactly once. Do not add, remove, reword or re-value any
 row -- your answer changes a flag and a reason, nothing else.
 """
 
-# Appended ONLY for a policy read under the Fire extraction profile. The Fire
-# ILA prints the sum-insured rows that apply to THIS loss and nothing else, so
-# the "answer true when unsure" default above -- right for an Engineering
-# schedule, where a declared value is preserved on its section anyway -- would
-# print every row a package policy carries.
+# Appended ONLY for a policy read under the Fire extraction profile: the Fire
+# ILA states only the cover that responds to THIS loss, so a Fire schedule row
+# the reported loss does not connect to the damaged property is false, not
+# "uncertain".
 _FIRE_REJUDGE_ADDENDUM = """
-FIRE / PROPERTY POLICY. For sum_insured_rows and excess rows the "answer true
-when unsure" default above does NOT apply. A sum_insured_rows row applies ONLY
+FIRE / PROPERTY POLICY. A sum_insured_rows row applies ONLY
 when the property it insures is part of what was damaged or claimed in this
 loss AND its section's peril is this loss's peril: a burglary, money or theft
 section does not respond to a fire unless the reported loss says so, and a
@@ -1681,7 +1727,18 @@ def rejudge_policy_relevance(ps: Dict[str, Any], loss_context: str, router,
                 # through the back door: the row must stay unjudged so the
                 # report withholds it and the surveyor is offered it.
                 continue
-            row["applies_to_loss"] = bool(v.get("applies_to_loss"))
+            # Three states. `bool()` is wrong here: bool("false") is True, and
+            # an "uncertain" answer is neither verdict.
+            _av = v.get("applies_to_loss")
+            _as = str(_av).strip().lower()
+            if _av is True or _as in ("true", "yes", "1"):
+                row["applies_to_loss"] = True
+            elif _av is False or _as in ("false", "no", "0"):
+                row["applies_to_loss"] = False
+            elif _as in ("uncertain", "unsure", "unknown", "undetermined"):
+                row["applies_to_loss"] = "uncertain"
+            else:
+                continue                      # not a verdict: the row stays unjudged
             rel = str(v.get("relevance") or "").strip()
             if rel:
                 row["relevance"] = rel[:120]
@@ -2390,7 +2447,8 @@ def build_repo(
     if _fire:
         # The Fire narrative reads the claim documents; what it needs from the
         # policy arrives as the structured facts of the ONE policy read.
-        narrative_bundle = _build_cache_bundle(_claim_groups, doc_types=doc_types)
+        narrative_bundle = _build_cache_bundle(
+            fire_narrative_groups(groups, _claim_groups, documents), doc_types=doc_types)
 
     repo = {
         "documents": documents,
@@ -2452,6 +2510,24 @@ def repo_get(
                     return c["value"], c["source"]
     first = candidates[0]
     return first["value"], first["source"]
+
+
+_FIRE_LOSS_EVIDENCE_KEYS = ("date_of_loss", "location_of_loss", "affected_item_name",
+                            "cause_of_loss_short", "time_of_loss")
+
+
+def fire_narrative_groups(groups: Dict[str, Any], claim_groups: Dict[str, Any],
+                          documents: Dict[str, Any]) -> Dict[str, Any]:
+    """The documents the Fire narrative reads: every claim document, plus a
+    POLICY-classified document that was NOT read as the schedule (ps_skipped)
+    and carries loss evidence -- a claim form the classifier called POLICY.
+    Leaving it out lost its facts from every section. The schedule itself
+    stays out: its facts arrive structured from the one policy read."""
+    def _loss_doc(fn):
+        d = documents.get(fn) or {}
+        return bool(d.get("ps_skipped")) and any(
+            (d.get("fields") or {}).get(k) for k in _FIRE_LOSS_EVIDENCE_KEYS)
+    return {fn: fp for fn, fp in groups.items() if fn in claim_groups or _loss_doc(fn)}
 
 
 def repo_get_all(repo: Dict[str, Any], field_key: str) -> List[Dict[str, Any]]:

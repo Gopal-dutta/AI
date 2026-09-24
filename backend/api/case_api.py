@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from backend.env_loader import load_project_env
+from backend.rag.report_text import canonical_party, split_party
 
 load_project_env()
 router = APIRouter()
@@ -216,18 +217,16 @@ def _map_api_to_report_fields(summary: dict, dashboard_case: Optional[dict] = No
             mapped[key] = v
 
     # ── Insured Name + Address (combined, one above another) ──
-    # v23: Priority chain: API name+addr > API name+lossAddr > API name only
+    # The legal name ends at its legal form: a combined insuredName ("X Ltd.
+    # Plot 4, ...") is split there and the rest joins the address. The address
+    # is insuredAddress and nothing else -- never the loss address, which is
+    # wherever the loss happened or was surveyed (a repairer's workshop, a
+    # warehouse). With no insuredAddress, the documents supply the address.
     insured_name = (summary.get("insuredName") or "").strip()
     insured_addr = (summary.get("insuredAddress") or "").strip()
-    loss_addr = (summary.get("lossAddress") or "").strip()
-    
-    if insured_name and insured_addr:
-        _set("insured", insured_name + "\n" + insured_addr)
-    elif insured_name and loss_addr:
-        # Loss address ≈ insured premises in most cases
-        _set("insured", insured_name + "\n" + loss_addr)
-    elif insured_name:
-        _set("insured", insured_name)
+    if insured_name:
+        _set("insured", canonical_party(
+            insured_name + ("\n" + insured_addr if insured_addr else "")))
 
     # ── Insurer Name (NAME ONLY) ──
     # Per requirement: source the insurer NAME from /api/dashboard/cases entry
@@ -252,11 +251,10 @@ def _map_api_to_report_fields(summary: dict, dashboard_case: Optional[dict] = No
             insurer_name = max(parts_slash, key=len).strip()
         # Remove branch/office suffix
         insurer_name = re.sub(r"\s*[–-]\s*\w[\w\s]*(?:Branch|Office|Division).*$", "", insurer_name, flags=re.I).strip()
-        # v23: Cut at "Limited" or "Ltd" — drop anything after (city, state, branch info)
-        ltd_m = re.match(r"(.+?(?:Limited|Ltd\.?))\b", insurer_name, re.I)
-        if ltd_m:
-            insurer_name = ltd_m.group(1).strip()
-        
+        # Cut at the legal form -- what follows it here is city / state /
+        # branch information, not the address (insAdd or the documents give that).
+        insurer_name = split_party(insurer_name)[0]
+
         # v23: Try insAdd from summary API for insurer address
         ins_add = (summary.get("insAdd") or "").strip()
         if ins_add and len(ins_add) > 10:

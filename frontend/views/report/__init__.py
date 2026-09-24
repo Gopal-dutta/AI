@@ -182,6 +182,7 @@ def _reconciliation(ctx) -> None:
     # Neither is a finding and neither changes a field.
     for key, label in (("_policy_discrepancies", "Policy"),
                        ("_amount_discrepancies", "Amounts"),
+                       ("_fact_conflicts", "Documents disagree"),
                        ("_coverage_notes", "Coverage / domain")):
         val = str(ctx.fields.get(key, "") or "").strip()
         for part in [p.strip() for p in val.split(";") if p.strip()]:

@@ -256,7 +256,7 @@ def fire_report_header(ctx) -> None:
         st.session_state.rb_header["date"] = c2.text_input(
             "Date (leave blank for today)",
             value=st.session_state.rb_header.get("date", ""),
-            placeholder="e.g. 22-09-2026", key="fire_hdr_date")
+            placeholder="dd-mm-yyyy", key="fire_hdr_date")
 
         c3, c4 = st.columns(2)
         st.session_state.rb_header["policy_no"] = c3.text_input(
