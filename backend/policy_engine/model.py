@@ -265,6 +265,10 @@ class DerivationInfo(_Rec):
 
 @dataclass
 class Scopes(_Rec):
+    """Scope dimensions a policy STATES (never inferred). stage_scope lists the stages the wording
+    names literally; stage_boundary the stages at the EDGE of that stated scope whose inclusion the
+    wording leaves to itself (A23 for a stated scope): a loss there is 'maybe', never 'yes' or 'no'.
+    A stage in neither lies outside the stated scope."""
     section_scope: List[str] = L()
     interest_scope: List[str] = C("section_interest", None)
     property_scope: List[Term] = D("subject_matter", factory=list)
@@ -276,10 +280,20 @@ class Scopes(_Rec):
     territorial_scope: List[str] = L()
     transit_scope: List[str] = L()
     expense_scope: List[Term] = D("expense_head", factory=list)
+    stage_boundary: List[Term] = D("risk_stage", factory=list)
 
     def __post_init__(self):
         if self.interest_scope is None:
             self.interest_scope = []
+
+    def validate(self, where=""):
+        super().validate(where)
+        if self.stage_boundary and not self.stage_scope:
+            raise ModelError("%s: a stage boundary is the edge of a STATED stage scope — it needs stage_scope" % where)
+        key = lambda t: t if isinstance(t, str) else t.value      # noqa: E731
+        both = {key(t) for t in self.stage_boundary} & {key(t) for t in self.stage_scope}
+        if both:
+            raise ModelError("%s: a stage is either named literally or left at the boundary, never both: %s" % (where, sorted(both)))
 
 
 @dataclass

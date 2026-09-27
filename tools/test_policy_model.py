@@ -287,6 +287,15 @@ raises(lambda: M.OperativeValue.from_dict({"status": "conflict_unresolved", "vid
        "I  conflict_unresolved names at least two values")
 raises(lambda: M.AddonDecision.from_dict({"pid": "v8", "state": "triggered_not_claimed", "reason_code": "NOT_CLAIMED",
                                           "dims": {"claimed": "maybe"}}), "I  add-on dimensions are tri-state")
+sc = M.Scopes(stage_scope=["pre_despatch", "port_warehouse"], stage_boundary=["site_storage", UnknownTerm("yard_buffer")])
+ok(rt(M.Scopes, sc) == sc and isinstance(rt(M.Scopes, sc).stage_boundary[1], UnknownTerm),
+   "I  a stated stage scope with its BOUNDARY round-trips (an unseen boundary stage stays verbatim)")
+raises(lambda: M.Scopes.from_dict({"stage_boundary": ["testing"]}),
+       "I  a stage boundary without the stated stage scope it is the edge of is rejected", needle="stage_scope")
+raises(lambda: M.Scopes.from_dict({"stage_scope": ["testing"], "stage_boundary": ["testing"]}),
+       "I  a stage named literally AND at the boundary is rejected", needle="never both")
+ok(M.Derivation.from_dict(dict(mdbi_d.to_dict(), coverage_status="mixed", claim_admissibility="mixed")).coverage_status == "mixed",
+   "I  'mixed' (C10, internal) is a coverage / admissibility result the model carries")
 bad_role = M.Derivation(coverage_status="covered", claim_admissibility="prima_facie_admissible",
                         operative_value=OV(status="resolved", vids=["v2"]),
                         derivation_roles=[M.RoleAssignment(vid="v2", role="operative_primary", reason_code="MEASURES_DAMAGED_INTEREST")])

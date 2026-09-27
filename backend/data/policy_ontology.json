@@ -513,23 +513,25 @@
   },
   "coverage_status": {
     "kind": "control",
-    "doc": "plan 8.15; per peril / section",
+    "doc": "plan 8.15; per peril / section. mixed (C10, INTERNAL) = a KNOWN mixture: every part of the claim (section, interest, event) has a definite result and they differ (e.g. covered + excluded, covered + not_granted) — never requires_confirmation merely because the parts differ; an open part keeps the whole open (not_determined, then requires_confirmation, win over mixed). Report wording is P7's",
     "values": [
       "covered",
       "excluded",
       "not_granted",
       "requires_confirmation",
-      "not_determined"
+      "not_determined",
+      "mixed"
     ]
   },
   "claim_admissibility": {
     "kind": "control",
-    "doc": "plan 8.15; prima facie, on the documents supplied; a covered peril alone never makes a claim admissible",
+    "doc": "plan 8.15; prima facie, on the documents supplied; a covered peril alone never makes a claim admissible. mixed (C10, INTERNAL) = a KNOWN mixture: some parts prima facie admissible, others prima facie not admissible, no input open; an input that fails the WHOLE claim still makes it prima_facie_not_admissible and an open input still makes it requires_confirmation / not_determined",
     "values": [
       "prima_facie_admissible",
       "prima_facie_not_admissible",
       "requires_confirmation",
-      "not_determined"
+      "not_determined",
+      "mixed"
     ]
   },
   "reason_code": {
@@ -1584,13 +1586,14 @@
   },
   "admissibility_outcome": {
     "kind": "control",
-    "doc": "P6: the outcome of one admissibility input; not_supplied = the input (e.g. the S6 policy state) was not part of the model handed to the derivation — listed, never counted as ok, and it caps confidence",
+    "doc": "P6: the outcome of one admissibility input; not_supplied = the input (e.g. the S6 policy state) was not part of the model handed to the derivation — listed, never counted as ok (admissibility is never concluded past it), and it caps confidence; mixed = the input is definitively met for some parts of the claim and definitively fails for others (C10)",
     "values": [
       "ok",
       "fails",
       "requires_confirmation",
       "not_determined",
-      "not_supplied"
+      "not_supplied",
+      "mixed"
     ]
   }
 }

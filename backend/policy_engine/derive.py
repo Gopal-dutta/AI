@@ -25,7 +25,8 @@ Permanent rules (tests: tools/test_policy_derive.py):
     force on the loss date; otherwise both values stay (SI_CONFLICT) — never latest-wins
   * add-ons carry the lifecycle granted / triggered / incurred / claimed / supported /
     assessed as separate facts; exclusion presence is not engagement; warranty presence is
-    not breach, and a breach is never inferred
+    not breach, and a breach is never inferred; an exclusion no concept reads whose own words
+    name the loss peril is POTENTIAL (its effect the wording's), never silently not engaged (A43)
   * an excess is computed only when every base / reference is uniquely grounded in one
     explicit currency (stated rates only); a claim-amount base is a claim-side figure, and
     WHICH claim amount it means (claimed / assessed / adjusted) is the wording's open question
@@ -34,7 +35,17 @@ Permanent rules (tests: tools/test_policy_derive.py):
   * EVIDENCE RULE (A26): REFERENCE TAXONOMY MAY PROPOSE A CANDIDATE. IT MUST NOT CREATE A
     CONTRACTUAL GRANT, EXCLUSION, CONDITION OR BREACH. A definite coverage result reads the
     policy: a cover indicator, a grounded peril / stage scope, present insuring wording or a
-    granted peril extension; family / catalogue support alone is requires_confirmation / open
+    granted peril extension; family / catalogue support alone is requires_confirmation / open.
+    Policy words are read no wider than they speak (A39, A40): a stated peril scope reaches a
+    loss peril only of its own kind (never a sibling under a shared umbrella such as acts of
+    god / STFI), and a specific word names its specific group ('flood' is not 'storm')
+  * a stated stage scope may name a BOUNDARY (Scopes.stage_boundary): a stage there is 'maybe'
+    — the wording decides — never 'yes' and never 'no' (A23 for stated scopes); a limit 'as per'
+    a named clause takes that clause's stated scope before any catalogue regime (A41)
+  * placing facts narrow each other (installed, not taken over ...): their stage sets intersect,
+    in any order (A42)
+  * a P4 scope node is read through the same literal / boundary and peril tables as the label it
+    came from; a node no table reads is a question, never 'no' (A37)
   * absence is never a negative (A25, A32, A33): an unknown / conflicting stage or fact leaves
     the trigger open unless an independent grounded fact rules it out; a stated list of damaged
     items is not a statement that nothing else was damaged; a model holding no material-damage
@@ -44,9 +55,13 @@ Permanent rules (tests: tools/test_policy_derive.py):
     across EVERY damaged item) must match; '/'-separated alternatives are disjunctive; a stage
     the wording names literally is 'yes', a boundary stage it leaves to its wording 'maybe' (A23)
   * one derivation per claim EVENT (A27): facts cross an event boundary only through an explicit
-    relation a rule reads; the claim level aggregates conservatively. Within one event the
-    claim-level coverage / admissibility is a CONJUNCTION over the claim's parts (A34): a mixed
-    result is requires_confirmation, one part never stands for, or fails, another
+    relation a rule reads; the claim level aggregates conservatively. The claim-level coverage /
+    admissibility is a CONJUNCTION over the claim's parts (A34) — sections, interests, events —
+    combined by `combine` (C10): an open part keeps the whole open (not_determined, then
+    requires_confirmation); definite parts that differ are a KNOWN MIXTURE, 'mixed' (internal;
+    report wording is P7's), never requires_confirmation merely because they differ; every
+    part keeps its own result; one part never stands for, or fails, another
+  * admissibility is never concluded past an open input, 'not_supplied' included (A38)
   * DerivationInfo.missing holds only declared missing facts; explanations are notes (A28);
     an open insurance question is named, never answered by default (A24, A36)
   * no case, insurer or family literal: families, perils, stages and phrases live in the
@@ -157,6 +172,35 @@ def _uniq(xs: Iterable[Any]) -> List[Any]:
 def _worst(*cs: Optional[str]) -> str:
     known = [c for c in cs if c]
     return max(known, key=_CONF_ORDER.index) if known else "unknown"
+
+
+_OPEN_RESULTS = ("not_determined", "requires_confirmation")
+
+
+def combine(results: Iterable[Optional[str]]) -> str:
+    """The result of a claim made of PARTS (sections, interests, events) — C10. The most open part wins
+    (not_determined, then requires_confirmation): a known missing fact never lets the whole be decided.
+    When every part is DEFINITE, equal parts give that result and different parts are a KNOWN MIXTURE,
+    'mixed' — never requires_confirmation merely because the parts differ. Works for coverage
+    (covered / excluded / not_granted / mixed) and admissibility (prima facie admissible / not / mixed)."""
+    rs = [r for r in results if r]
+    if not rs:
+        return "not_determined"
+    for o in _OPEN_RESULTS:
+        if o in rs:
+            return o
+    return rs[0] if len(set(rs)) == 1 else "mixed"
+
+
+def _combine_inputs(outcomes: List[str]) -> str:
+    """One admissibility input across the claim's parts (events): equal -> that outcome; an open outcome
+    keeps it open; definite outcomes that differ (ok / fails / mixed) -> mixed (C10)."""
+    if len(set(outcomes)) == 1:
+        return outcomes[0]
+    for o in ("not_determined", "requires_confirmation", "not_supplied"):
+        if o in outcomes:
+            return o
+    return "mixed"
 
 
 def _dmy(iso: str) -> str:
@@ -367,21 +411,32 @@ def claim_context(claim: M.ClaimModel) -> ClaimContext:
         ints = _uniq(s_int.get(f, "material_damage") for f in sub.families)
         sub.interest = ints[0] if len(ints) == 1 else (None if not ints else "material_damage")
 
-    # position (A25): an INDEPENDENT grounded fact placing the damaged property — an item
-    # described as installed / erected is at the site, not in a conveyance. A guarded phrase
-    # ('to be installed', 'awaiting installation') or a negated one proves nothing.
+    # position (A25): INDEPENDENT grounded facts placing the damaged property — an item described
+    # as installed / erected is at the site; works not yet taken over are before handover. Several
+    # placing facts NARROW each other: their stage sets intersect (in any order); an empty
+    # intersection is conflicting placing evidence and decides nothing. A guarded phrase ('to be
+    # installed', 'awaiting installation') or a negated one proves nothing.
     guards = [tuple(_norm(g).split()) for g in _tx("position_guards")]
+    placed: Dict[str, List[str]] = {}
     for kind, spec in _entries("position_signals").items():
         for tt in x.texts:
             for _p, i, words in find(tt.text, spec["phrases"]):
                 if any(tuple(words[max(0, i - len(g)):i]) == g for g in guards):
                     continue
-                x.position, x.position_stages = kind, set(spec["stages"])
-                x.position_ids = _uniq(x.position_ids + [tt.fid])
+                placed[kind] = _uniq(placed.get(kind, []) + [tt.fid])
+    if placed:
+        spec = _entries("position_signals")
+        kinds = [k for k in spec if k in placed]                 # taxonomy order: deterministic
+        stages = set.intersection(*[set(spec[k]["stages"]) for k in kinds])
+        x.position_ids = _uniq(i for k in kinds for i in placed[k])
+        if stages:                               # (an empty intersection: contradictory placing facts decide nothing)
+            x.position, x.position_stages = ", ".join(k.replace("_", " ") for k in kinds), stages
     if x.position and not x.stage:
-        if x.in_conveyance == "true":            # conflicting placing evidence: neither decides
+        if x.position_stages & set(_tx("conveyance_stages")):
+            pass                                 # the placing facts allow carriage: they never place it out of one
+        elif x.in_conveyance == "true":          # conflicting placing evidence: neither decides
             x.position, x.position_stages, x.in_conveyance = None, set(), "unknown"
-        else:                                    # placed at the site: not in a conveyance
+        else:                                    # placed out of any conveyance (at the site)
             x.in_conveyance = "false"
 
     # interests: occurred vs claimed, never merged
@@ -514,6 +569,22 @@ class _Engine:
                 out += [(sid, d.open_q) for sid, d in carriers if d.engaged == "unknown"]
         return out
 
+    def outside_parts(self) -> List[Tuple[str, List[str]]]:
+        """(C10) Established parts of the claim that NO section responds to although the model holds sections
+        carrying their interest: every carrier is DEFINITIVELY not engaged (not insured, outside a stated
+        scope, trigger not met ...) -> [(interest, carrier sids)] — a known 'not granted' part. A part whose
+        carriers are open is an OPEN part (open_parts); an interest no section of the model carries is not
+        decided here (A33: a missing section is never 'not granted')."""
+        live = [sid for sid, d in self.sec.items() if d.engaged == "true" and d.role != "extension"]
+        out: List[Tuple[str, List[str]]] = []
+        for k in _uniq(list(self.x.occurred) + list(self.x.claimed)):
+            if not self.established(k) or any(self.carries(self.secs[sid].interest, k) for sid in live):
+                continue
+            carriers = [sid for sid, d in self.sec.items() if d.role != "extension" and self.carries(self.secs[sid].interest, k)]
+            if carriers and all(self.sec[sid].engaged == "false" for sid in carriers):
+                out.append((k, carriers))
+        return out
+
     def md_in_model(self) -> bool:
         """Whether the policy model holds a primary (material-damage) section at all (A33). With
         none, what an extension extends — or a proviso requires — lies outside the model."""
@@ -633,6 +704,25 @@ class _Engine:
             all_risks = all_risks or has(head, _tx("all_risks_signals"), negation=False)
         return groups, all_risks
 
+    def peril_fit(self, stated: Iterable[Any], p: str) -> str:
+        """yes | maybe | no — does the loss peril `p` fall within a STATED peril scope (claim-peril terms)?
+        Inside when p belongs to every group a stated peril belongs to (p IS a kind of it); maybe when p's
+        POSSIBLE groups could complete that (the wording decides); otherwise outside. A shared umbrella
+        (acts of god, STFI, accidental damage) never makes a narrower stated peril reach its siblings (A39)."""
+        pg = _entries("peril_groups")
+        own = set(pg.get(p, {}).get("direct", []))
+        poss = set(pg.get(p, {}).get("possible", []))
+        fit = "no"
+        for s in stated:
+            if not _s(s):
+                continue
+            sg = set(pg.get(s, {}).get("direct", []))
+            if s == p or (sg and sg <= own):
+                return "yes"
+            if sg and sg <= own | poss:
+                fit = "maybe"
+        return fit
+
     def _granted(self, v: M.Value) -> str:
         """true | false | unknown — whether a printed limit / indicator grants its cover."""
         if v.value_state in _FIGURE and (v.amount is None or v.amount > 0) or v.value_state in _entries("indicator_states")["grants"]:
@@ -643,17 +733,18 @@ class _Engine:
 
     def evidence(self, sec: M.Section) -> dict:
         """What the POLICY itself says a section grants: cover indicators, grounded peril scopes
-        (a stated scope is exhaustive), present insuring wording and granted peril extensions."""
+        (a stated scope is exhaustive, read by peril kind — `peril_fit`), present insuring wording and
+        granted peril extensions. `grants` / `denies` are the peril GROUPS the policy names; `scope`
+        is the set of perils a stated scope names (never expanded into their umbrella groups)."""
         grants: Set[str] = set()
         denies: Set[str] = set()
         ids: List[str] = []
         all_risks, liability = False, False
         scope: Optional[Set[str]] = None
-        pg = _entries("peril_groups")
 
         def scoped(sc) -> Optional[Set[str]]:
-            ps = [p for p in (sc.peril_scope if sc else []) if _s(p)]
-            return {g for p in ps for g in pg.get(p, {}).get("direct", [])} if ps else None
+            ps = {p for p in (sc.peril_scope if sc else []) if _s(p)}
+            return ps or None
 
         for v, g, state in self.indicators():
             if v.sid in (None, sec.sid) and state != "neutral":
@@ -661,7 +752,6 @@ class _Engine:
                 ids.append(v.vid)
         if scoped(sec.scopes) is not None:
             scope = scoped(sec.scopes)
-            grants |= scope
             ids.append(sec.sid)
         for pr in self.p.provisions:
             if pr.sid not in (None, sec.sid) or pr.wording_status != "present":
@@ -669,7 +759,7 @@ class _Engine:
             if pr.provision_type in _tx("insuring_provision_types"):
                 g = scoped(pr.scopes)
                 if g is not None:
-                    scope, grants = (scope or set()) | g, grants | g
+                    scope = (scope or set()) | g
                     ids.append(pr.pid)
                 gg, ar = self._read_grants(pr.wording)
                 lia = has(pr.wording, _tx("liability_signals"), negation=False)
@@ -812,12 +902,14 @@ class _Engine:
         Returns False when the section is decided here (not engaged, or open)."""
         x = self.x
         stated = {s for s in (sec.scopes.stage_scope if sec.scopes else []) if _s(s)}
+        bnd = {s for s in sec.scopes.stage_boundary if _s(s)} if stated else set()
         regime = info.get("regime")
         scope = stated or (set(_entries("regimes").get(regime, [])) if regime else set())
         if not scope:
             return True
         ext, ext_ids = self._scope_extensions(sec)
         scope |= ext
+        bnd -= scope
         basis = "stated" if stated else "candidate"
         carried = set().union(*[set(_entries("regimes").get(r, [])) for r in _tx("conveyance_regimes")])
         conveyance = (regime in _tx("conveyance_regimes")) if basis == "candidate" else scope <= carried
@@ -834,6 +926,15 @@ class _Engine:
             where = "loss stage %s" % x.stage if x.stage else \
                 "the loss was %s" % ("in a conveyance" if x.in_conveyance == "true" else "not in a conveyance (%s)" % x.position)
             d.cl += x.stage_ids + x.position_ids
+            if fit == "no" and basis == "stated" and bnd and self.stage_fit(scope | bnd) != "no":
+                # A23 for a STATED scope: the loss stage lies at the boundary its wording leaves to itself
+                d.engaged, d.reason, d.conf = "unknown", "WORDING_AMBIGUOUS", "medium"
+                d.why = "%s: at the boundary of the section's stated stage scope (%s); its wording decides" % (
+                    where, ", ".join(sorted(bnd)))
+                d.open_q = ("whether the stated stage scope of %s extends to %s (its wording)" % (
+                    sec.title, x.stage or "the stated position of the property"), "the policy wording / insurer confirmation",
+                    "regime")
+                return False
             if fit == "no" and basis == "stated":
                 d.engaged, d.reason = "false", "STAGE_NOT_TRIGGERED"
                 d.why = "%s: outside the section's %s" % (where, label)
@@ -874,13 +975,18 @@ class _Engine:
         resp = info.get("response")
         groups = set(info.get("groups", []))
         pg = {p: set(_entries("peril_groups").get(p, {}).get("direct", [])) for p in x.perils}
-        if ev["scope"] is not None and x.perils and x.peril_state != "conflict" \
-                and all(not (g & ev["scope"]) for g in pg.values()):
+        fit = {p: self.peril_fit(ev["scope"], p) for p in x.perils} if ev["scope"] is not None else {}
+        if ev["scope"] is not None and x.perils and x.peril_state != "conflict" and all(f == "no" for f in fit.values()):
             d.engaged, d.reason = "false", "PERIL_NOT_TRIGGERED"
-            d.why = "the section's stated peril scope does not include %s" % ", ".join(x.perils)
+            d.why = "the section's stated peril scope (%s) does not include %s" % (", ".join(sorted(ev["scope"])),
+                                                                                 ", ".join(x.perils))
             return
-        denied_p = [p for p, g in pg.items() if g & denies and not g & grants]
-        clash_p = [p for p, g in pg.items() if g & denies and g & grants]
+
+        def inside(p: str) -> bool:
+            return bool(pg[p] & grants) or fit.get(p) == "yes"
+
+        denied_p = [p for p, g in pg.items() if g & denies and not inside(p)]
+        clash_p = [p for p, g in pg.items() if g & denies and inside(p)]
         if x.perils and len(denied_p) == len(x.perils):
             d.engaged, d.reason, d.coverage = "false", "NOT_GRANTED", "not_granted"
             d.why = "the policy states no cover for %s" % ", ".join(sorted(x.direct & denies))
@@ -901,11 +1007,22 @@ class _Engine:
             if resp == "named" and not (grants & (x.direct | x.possible)) and not ev["all_risks"]:
                 d.engaged, d.reason = "unknown", "FACT_MISSING"
             return
-        granted = [p for p, g in pg.items() if g & grants]
+        granted = [p for p in x.perils if inside(p)]
+        edge = [p for p in x.perils if not inside(p) and fit.get(p) == "maybe"]
         if ev["all_risks"] or (x.perils and len(granted) == len(x.perils)):
             d.coverage = "covered"
+            named = sorted(x.direct & grants) + sorted(p for p in granted if fit.get(p) == "yes" and not pg[p] & grants)
             d.why = "the policy's insuring wording states an all-risks basis" if ev["all_risks"] and len(granted) < len(x.perils) \
-                else "the policy grants cover for %s" % ", ".join(sorted(x.direct & grants))
+                else "the policy grants cover for %s" % ", ".join(named)
+        elif edge:
+            # a peril only POSSIBLY within the stated scope: the wording decides (never 'in', never 'out')
+            d.coverage, d.reason, d.conf = "requires_confirmation", "PERIL_MAPPING_AMBIGUOUS", _worst(d.conf, "medium")
+            d.why = "whether %s falls within the section's stated peril scope (%s) is for its wording" % (
+                ", ".join(edge), ", ".join(sorted(ev["scope"])))
+            self.miss("whether the loss peril (%s) falls within the stated peril scope of %s (its wording)" % (
+                ", ".join(edge), sec.title), "the policy wording / survey findings", "PERIL_MAPPING_AMBIGUOUS",
+                [sec.sid] + x.peril_ids)
+            return
         elif granted:
             d.coverage, d.reason, d.conf = "requires_confirmation", "PERIL_MAPPING_AMBIGUOUS", _worst(d.conf, "medium")
             d.why = "the policy grants %s, not %s; which peril governs the loss decides" % (
@@ -980,7 +1097,9 @@ class _Engine:
             ev = self.evidence(sec)
             d.pol += ev["ids"]
             pg = {p: set(_entries("peril_groups").get(p, {}).get("direct", [])) for p in x.perils}
-            if ev["liability"] or ev["all_risks"] or (x.perils and all(g & ev["grants"] for g in pg.values())):
+            if ev["liability"] or ev["all_risks"] or (x.perils and all(
+                    g & ev["grants"] or (ev["scope"] is not None and self.peril_fit(ev["scope"], p) == "yes")
+                    for p, g in pg.items())):
                 d.coverage, d.why = "covered", "third-party loss in the claim evidence; the policy's insuring wording grants it"
             else:
                 d.coverage, d.reason, d.conf = "requires_confirmation", "WORDING_NOT_CHARACTERISED", "medium"
@@ -1177,8 +1296,9 @@ class _Engine:
             eng, eff, reason, why, conf, cl, concept, gap = best
             of_interest = bool(concept and concept.get("engaging_interests"))
             if gap:
-                self.miss(gap, "the policy wording" if of_interest else "failure analysis / technical report",
-                          reason if of_interest else "FACT_MISSING", [pr.pid] + cl)
+                worded = of_interest or concept is None          # the wording's question, not the facts'
+                self.miss(gap, "the policy wording" if worded else "failure analysis / technical report",
+                          reason if worded else "FACT_MISSING", [pr.pid] + cl)
             if eff == "excludes" and not (concept and pr.wording and has(pr.wording, concept["signals"], negation=False)):
                 # the facts engage it, but its CONTRACTUAL EFFECT is the wording's to decide: a title read
                 # against the taxonomy never stands in for wording that is not in the model
@@ -1205,6 +1325,17 @@ class _Engine:
         """(engagement, effect, reason, why, confidence, claim ids, concept, missing fact) for ONE concept."""
         x = self.x
         if not concept:
+            # no exclusion concept reads it — but its own words may still NAME the loss peril (the same peril
+            # tables that read insuring wording, A40): then the facts connect it to this loss and it is
+            # POTENTIAL, its effect the wording's to say — never silently 'not engaged' (A43)
+            named = {g for ent in _tx("stated_peril_signals") if has("%s. %s" % (pr.title, pr.wording or ""), ent["signals"],
+                                                                       negation=False) for g in ent["groups"]}
+            hit = sorted(named & x.direct) if x.peril_state not in ("unknown", "conflict") else []
+            if hit:
+                return ("potential", "unknown_pending_facts", "WORDING_NOT_CHARACTERISED",
+                        "it names %s, which the loss peril (%s) belongs to; what it excludes is for its wording"
+                        % (", ".join(hit), ", ".join(x.perils)), "medium", list(x.peril_ids), None,
+                        "whether %s excludes this loss (it names %s; its wording decides)" % (pr.title, ", ".join(hit)))
             return ("insufficient_facts", "unknown_pending_facts", "WORDING_NOT_CHARACTERISED",
                     "exclusion not characterised; its engagement is decided on its wording", "low", list(x.peril_ids), None, None)
         ep = set(concept.get("engaging_perils", []))
@@ -1883,20 +2014,30 @@ class _Engine:
                 if r.target in op or r.target in op_secs:
                     tied.append(rid)
             rel += tied
-            regime_src, regime = None, None
+            regime_src, regime, bnd = None, None, set()
             stated = [s for s in (v.scopes.stage_scope if v.scopes else []) if _s(s)]
             if stated:
                 regime_src, regime = "stated", set(stated)
+                bnd = {s for s in v.scopes.stage_boundary if _s(s)} - regime
             elif d is not None and self.sec_info(self.secs[v.sid]).get("regime"):
                 regime_src = "section"
                 regime = set(_entries("regimes")[self.sec_info(self.secs[v.sid])["regime"]])
             elif v.sid is None:
                 refs = [pr for pr in self.p.provisions if has(v.label, [pr.title], negation=False)]
-                text = " ".join([v.label] + [pr.title for pr in refs])
-                cr = next((c for c in _tx("clause_regimes") if has(text, c["signals"], negation=False)), None)
-                if cr:
-                    regime_src, regime = "clause", set(_entries("regimes")[cr["regime"]])
-                    pol += [pr.pid for pr in refs]
+                stating = [pr for pr in refs if pr.wording_status == "present" and pr.scopes
+                           and any(_s(s) for s in pr.scopes.stage_scope)]
+                if stating:
+                    # the named clause STATES its stage scope (policy evidence): it outranks the catalogue regime
+                    regime_src = "stated"
+                    regime = {s for pr in stating for s in pr.scopes.stage_scope if _s(s)}
+                    bnd = {s for pr in stating for s in pr.scopes.stage_boundary if _s(s)} - regime
+                    pol += [pr.pid for pr in stating]
+                else:
+                    text = " ".join([v.label] + [pr.title for pr in refs])
+                    cr = next((c for c in _tx("clause_regimes") if has(text, c["signals"], negation=False)), None)
+                    if cr:
+                        regime_src, regime = "clause", set(_entries("regimes")[cr["regime"]])
+                        pol += [pr.pid for pr in refs]
             if v.value_concept == "liability_limit" and d is not None and d.engaged == "true" and d.role == "liability":
                 relationship = "governing_limit"
             elif v.value_concept == "addon_limit":
@@ -1909,7 +2050,7 @@ class _Engine:
                 relationship = "not_determined"
             state, reason, why, conf = "not_determined", "WORDING_NOT_CHARACTERISED", "limit not characterised", "low"
             peril_scope = [p for p in (v.scopes.peril_scope if v.scopes else []) if _s(p)]
-            own = self._limit_ruled_out(kind, peril_scope, regime_src, regime)
+            own = self._limit_ruled_out(kind, peril_scope, regime_src, regime, bnd)
             if v.value_concept == "addon_limit":
                 a = addons.get(v.vid)
                 trig = a.dims.get("triggered") if a else "unknown"
@@ -1924,6 +2065,16 @@ class _Engine:
                 # the limit's OWN literal scope, against a stated claim fact, rules it out (A25)
                 (reason, why, conf), state = own, "not_triggered"
                 cl += x.stage_ids + x.position_ids
+            elif regime_src == "stated" and bnd and self.stage_fit(regime) == "no":
+                # A23 for a STATED scope: the loss stage lies at the boundary its wording leaves to itself —
+                # never 'triggered', never 'not triggered'; the question is named
+                at = x.stage or "the stated position of the property (%s)" % x.position
+                state, reason, conf = "potentially_applicable", "WORDING_AMBIGUOUS", "medium"
+                why = "the loss stage (%s) lies at the boundary of the limit's stated scope (%s); its wording decides" % (
+                    at, ", ".join(sorted(bnd)))
+                cl += x.stage_ids + x.position_ids
+                self.miss("whether the stated scope of %s extends to %s (its wording)" % (v.label, at),
+                          "the policy wording / insurer confirmation", "WORDING_AMBIGUOUS", pol)
             elif d is not None and d.engaged == "unknown":
                 state, reason, why, conf = "not_determined", "FACT_MISSING", "whether its section responds is not established", "low"
             elif d is not None and d.engaged != "true":
@@ -1996,17 +2147,20 @@ class _Engine:
             if state == "triggered" and conf == "low":
                 conf = "medium"
             scope = M.Scopes(section_scope=[v.sid] if v.sid else [], stage_scope=sorted(regime) if regime else [],
-                             peril_scope=list(peril_scope))
+                             peril_scope=list(peril_scope), stage_boundary=sorted(bnd) if regime else [])
             out.append(M.SublimitDecision(
                 vid=v.vid, state=state, reason_code=reason, why=why, limit_kind=kind, relationship=relationship,
-                trigger=self._trigger_text(kind, v, regime_src), scope=scope, amount=v.amount, raw=v.raw,
+                trigger=self._trigger_text(kind, v, regime_src, bool(bnd)), scope=scope, amount=v.amount, raw=v.raw,
                 currency=v.currency,
                 derivation=_tr("claim_policy_derivation", pol, cl or ["claim"], rel, [reason], status, conf)))
         return out
 
-    def _trigger_text(self, kind: str, v: M.Value, src: Optional[str]) -> str:
+    def _trigger_text(self, kind: str, v: M.Value, src: Optional[str], boundary: bool = False) -> str:
         base = {"conveyance": "loss while carried in a conveyance%s" % (" (%s)" % ", ".join(sorted(self._modes(v))) if self._modes(v) else ""),
-                "location": "loss / accumulation at one location" + (" (regime from the named clause; wording-dependent)" if src == "clause" else ""),
+                "location": "loss / accumulation at one location" + (
+                    " (regime from the named clause; wording-dependent)" if src == "clause" else
+                    " (its stated stage scope; the wording decides a boundary stage)" if src == "stated" and boundary else
+                    " (its stated stage scope)" if src == "stated" else ""),
                 "event": "each loss event", "item": "each item", "aggregate": "aggregate of losses", "person": "each person injured",
                 "liability": "third-party liability", "expense_extension": "the extension's own circumstance",
                 "time": "a time period", "other": "not characterised"}
@@ -2016,20 +2170,22 @@ class _Engine:
         return {m for m, words in _entries("conveyance_modes").items() if has(v.label, words, negation=False)}
 
     def _limit_ruled_out(self, kind: str, peril_scope: List[Any], regime_src: Optional[str],
-                         regime: Optional[Set[str]]) -> Optional[Tuple[str, str, str]]:
+                         regime: Optional[Set[str]], boundary: Optional[Set[str]] = None) -> Optional[Tuple[str, str, str]]:
         """(reason, why, confidence) when the limit's OWN literal scope excludes this loss on a
-        STATED claim fact; None when nothing rules it out (unknown is never 'outside')."""
+        STATED claim fact; None when nothing rules it out (unknown is never 'outside'). A stated
+        scope rules a stage out only when it lies beyond its boundary too (A23)."""
         x = self.x
-        if peril_scope and x.perils and x.peril_state != "conflict" and not set(peril_scope) & set(x.perils):
+        if peril_scope and x.perils and x.peril_state != "conflict" \
+                and all(self.peril_fit(peril_scope, p) == "no" for p in x.perils):
             return "PERIL_NOT_TRIGGERED", "limit stated for %s only" % ", ".join(peril_scope), "high"
-        if regime_src == "stated" and regime and self.stage_fit(regime) == "no":
-            return "STAGE_NOT_TRIGGERED", "the loss stage lies outside the limit's stated stage scope", "high"
         if kind == "conveyance" and x.in_conveyance == "false":
             if x.stage:
                 return "STAGE_NOT_TRIGGERED", "loss stage %s is not carriage" % x.stage, "high"
             return "STAGE_NOT_TRIGGERED", "the property was %s at the site, not in a conveyance" % x.position, "medium"
         if kind == "location" and x.in_conveyance == "true":
             return "LOCATION_NOT_TRIGGERED", "the loss occurred in a conveyance, not at a location", "high"
+        if regime_src == "stated" and regime and self.stage_fit(regime | (boundary or set())) == "no":
+            return "STAGE_NOT_TRIGGERED", "the loss stage lies outside the limit's stated stage scope", "high"
         return None
 
     def _conveyance(self, v: M.Value, d: Optional[_Sec]):
@@ -2138,18 +2294,39 @@ class _Engine:
         relation is the policy's own statement (one alternative); otherwise the label is read,
         its '/'-separated parts being alternatives ('AOG claims / maintenance claims')."""
         groups = _entries("peril_groups")
-        base = dict(perils=set(), stages=set(), boundary=set(), cats=set())
+        base = dict(perils=set(), stated_perils=set(), stages=set(), boundary=set(), cats=set(), unread=[])
         if v.scopes:
-            for p in v.scopes.peril_scope:
-                if _s(p):
-                    base["perils"] |= set(groups.get(p, {}).get("direct", []))
+            # a STATED peril scope names perils: read by kind (peril_fit), never as its umbrella groups (A39)
+            base["stated_perils"] |= {p for p in v.scopes.peril_scope if _s(p)}
             base["stages"] |= {s for s in v.scopes.stage_scope if _s(s)}
+            base["boundary"] |= {s for s in v.scopes.stage_boundary if _s(s)}
         for rid, r in self.relations(("deductible_for",), source=v.vid):
-            if r.target.startswith("stage:") and r.target[6:] in O.values("risk_stage"):
-                base["stages"].add(r.target[6:])
-            elif r.target.startswith("peril:"):
-                base["perils"] |= set(groups.get(r.target[6:], {}).get("direct", [])) or {r.target[6:]}
-        if base["perils"] or base["stages"]:
+            # a P4 scope node names the scope in P4's own words ('stage:erection', 'peril:machinery_breakdown'):
+            # it is read through the SAME literal / boundary and peril tables as the label it came from, so a
+            # relation never loses a stage its label names nor answers a boundary (A23); a scope node no table
+            # reads stays a question ('maybe'), never 'no'
+            kind, _sep, name = r.target.partition(":")
+            words = name.replace("_", " ")
+            if kind == "stage":
+                hits = [ent for ent in _tx("excess_stage_signals") if has(words, ent["signals"], negation=False)]
+                for ent in hits:
+                    base["stages"] |= set(ent["stages"])
+                    base["boundary"] |= set(ent.get("boundary", []))
+                if not hits:
+                    if name in O.values("risk_stage"):
+                        base["stages"].add(name)
+                    else:
+                        base["unread"].append(r.target)
+            elif kind == "peril":
+                hit = {g for ent in _tx("excess_peril_signals") if has(words, ent["signals"], negation=False) for g in ent["groups"]}
+                if name in groups:                       # a claim-peril term: a stated peril, read by kind
+                    base["stated_perils"].add(name)
+                elif hit:
+                    base["perils"] |= hit
+                else:
+                    base["unread"].append(r.target)
+        base["boundary"] -= base["stages"]
+        if base["perils"] or base["stated_perils"] or base["stages"] or base["unread"]:
             return [base]
         text = str(v.label or "")
         for sep in _tx("scope_alternative_separators"):
@@ -2157,7 +2334,7 @@ class _Engine:
         mk = _entries("excess_condition_markers")
         alts = []
         for seg in text.split("\x1f"):
-            a = dict(perils=set(), stages=set(), boundary=set(), cats=set())
+            a = dict(perils=set(), stated_perils=set(), stages=set(), boundary=set(), cats=set(), unread=[])
             for ent in _tx("excess_peril_signals"):
                 for p, i, words in find(seg, ent["signals"], negation=False):
                     n = len(_norm(p).split())
@@ -2183,18 +2360,28 @@ class _Engine:
         dims: Dict[str, str] = {}
         said = []
         j = lambda xs: ", ".join(sorted(xs)) or "not established"      # noqa: E731
-        if a["perils"]:
-            pg = [set(_entries("peril_groups").get(p, {}).get("direct", [])) for p in x.perils]
-            if x.peril_state in ("unknown", "conflict") or not pg:
-                dims["peril"] = "maybe"
-            elif all(g & a["perils"] for g in pg):
-                dims["peril"] = "yes"
-            elif any(g & a["perils"] for g in pg) or a["perils"] & x.possible:
+        if a["perils"] or a["stated_perils"]:
+            pgr = _entries("peril_groups")
+            if x.peril_state in ("unknown", "conflict") or not x.perils:
                 dims["peril"] = "maybe"
             else:
-                dims["peril"] = "no"
-            said.append("scoped to %s; the loss peril is %s%s" % (j(a["perils"]), j(x.direct),
+                # per loss peril: a named GROUP reaches the perils belonging to it; a STATED peril reaches a
+                # peril of its kind (peril_fit, A39); every peril in -> yes, every peril out -> no, else maybe
+                per = []
+                for p in x.perils:
+                    g, poss = set(pgr.get(p, {}).get("direct", [])), set(pgr.get(p, {}).get("possible", []))
+                    f = ("yes" if g & a["perils"] else "maybe" if poss & a["perils"] else "no") if a["perils"] else "no"
+                    if a["stated_perils"] and f != "yes":
+                        sf = self.peril_fit(a["stated_perils"], p)
+                        f = sf if sf == "yes" or sf == "maybe" else f
+                    per.append(f)
+                dims["peril"] = "yes" if all(f == "yes" for f in per) else "no" if all(f == "no" for f in per) else "maybe"
+            said.append("scoped to %s; the loss peril is %s%s" % (j(a["perils"] | a["stated_perils"]), j(x.direct),
                                                                   " (not settled)" if dims["peril"] == "maybe" else ""))
+        if a["unread"]:
+            # a scope the policy states that no phrase table reads: its wording decides — never 'no' (A37)
+            dims["scope"] = "maybe"
+            said.append("a stated scope no table reads (%s): its wording decides" % ", ".join(a["unread"]))
         if a["stages"] or a["boundary"]:
             dims["stage"] = self.stage_dim(a["stages"], a["boundary"])
             said.append("scoped to the %s stage%s; the loss stage is %s" % (
@@ -2213,7 +2400,7 @@ class _Engine:
         vals = list(dims.values())
         overall = "no" if "no" in vals else "maybe" if "maybe" in vals else "yes"
         width = len(a["stages"]) if a["stages"] else (len(a["cats"]) if a["cats"] else 999)
-        rank = (0 if a["perils"] else 1 if (a["stages"] or a["cats"]) else 2, width)
+        rank = (0 if (a["perils"] or a["stated_perils"]) else 1 if (a["stages"] or a["cats"]) else 2, width)
         return dict(overall=overall, dims=dims, rank=rank, alt=a,
                     why="; ".join(said) or "a general excess (no peril, stage or item scope)")
 
@@ -2273,7 +2460,7 @@ class _Engine:
         if ties:
             return self._excess_rc(sid, [s["v"].vid for s in [best] + ties], "which excess provision governs", pol, cl, rejected)
         sel, conf = best, "high"
-        peril_specific = bool(best["alt"]["perils"])
+        peril_specific = bool(best["alt"]["perils"] or best["alt"]["stated_perils"])
         reason = "SPECIFIC_PERIL_OVERRIDES" if peril_specific and len(cand) > 1 else "TRIGGER_MET"
         why = "the %s provision is specific to the loss peril" % best["v"].label if peril_specific \
             else "the most specific excess whose condition the loss meets"
@@ -2312,6 +2499,8 @@ class _Engine:
                     return "whether the %s provision applies to a loss spanning items inside and outside its scope " \
                            "(its wording)" % s["v"].label
                 return "which item was damaged (an item-specific excess may apply)"
+            if s["dims"].get("scope") == "maybe":
+                return "the scope the %s provision states (%s) — its wording" % (s["v"].label, ", ".join(s["alt"]["unread"]))
         return "which excess provision governs"
 
     def _excess_rc(self, sid, ids, missing, pol, cl, rejected) -> M.ExcessDecision:
@@ -2639,33 +2828,33 @@ class _Engine:
         val = self.valuation(ov)
 
         # coverage (per section, then overall) — coverage is never admissibility. The claim-level
-        # status is a CONJUNCTION over the claim's parts (A34): one covered section never stands
-        # for a part another section excludes, nor for a part only an open section may carry
+        # status is a CONJUNCTION over the claim's parts (A34), combined by `combine` (C10): one covered
+        # section never stands for a part another section excludes, nor for a part only an open section
+        # may carry; parts with DIFFERENT definite results are a known mixture ('mixed'), never
+        # 'requires_confirmation' merely because they differ; an open part keeps the whole open
         live = [d for d in self.sec.values() if d.engaged == "true" and d.role != "extension"]
-        covs = [d.coverage for d in live if d.coverage]
         oparts = self.open_parts() if live else []
+        xparts = self.outside_parts() if live else []
         for sid, q in oparts:
             if q:
                 self.miss(q[0], q[1], self.sec[sid].reason, [sid])
-        split = sorted(d.sid for d in live if d.coverage == "covered"), sorted(d.sid for d in live if d.coverage == "excluded")
-        if split[0] and split[1]:
-            self.note("SEVERAL_SECTIONS", split[0] + split[1], "the loss engages several sections with different results — "
-                      "covered under %s, excluded under %s: the claim is neither wholly covered nor wholly excluded" % (
-                          ", ".join(split[0]), ", ".join(split[1])))
+        known = [(d.sid, d.coverage) for d in live if d.coverage and d.coverage not in _OPEN_RESULTS] + \
+            [("%s (%s)" % (k.replace("_", " "), "; ".join("%s: %s" % (s, self.sec[s].why or self.sec[s].reason) for s in sids)),
+              "not_granted") for k, sids in xparts]
+        if len({r for _, r in known}) > 1:
+            self.note("SEVERAL_SECTIONS", [d.sid for d in live if d.coverage and d.coverage not in _OPEN_RESULTS]
+                      + [s for _, sids in xparts for s in sids],
+                      "the claim's parts have different known results — %s: a known mixture, neither wholly one nor the "
+                      "other (each part keeps its own result)" % "; ".join(
+                          "%s: %s" % (r.replace("_", " "), ", ".join(p for p, rr in known if rr == r))
+                          for r in _uniq(r for _, r in known)))
         if position in ("after_expiry", "before_inception"):
             coverage = "requires_confirmation"
         elif position == "in_break":
             coverage = "not_granted"
         elif live:
-            cs = set(covs)
-            if "requires_confirmation" in cs or oparts or (split[0] and split[1]):
-                coverage = "requires_confirmation"
-            elif cs == {"covered"}:
-                coverage = "covered"
-            elif cs == {"excluded"}:
-                coverage = "excluded"
-            else:
-                coverage = "not_determined"
+            coverage = combine([d.coverage for d in live if d.coverage] + ["requires_confirmation"] * len(oparts)
+                               + ["not_granted"] * len(xparts))
         elif any(d.engaged == "unknown" for d in self.sec.values()):
             coverage = "requires_confirmation"
         elif self.p.sections:
@@ -2687,7 +2876,10 @@ class _Engine:
         elif position in ("after_expiry", "before_inception"):
             put("policy_period", "requires_confirmation", "OPERATIVE_POLICY_UNCONFIRMED", vwhy)
         elif position == "not_supplied":
+            # an input missing from the model is open, never 'ok': admissibility is not concluded past it (A38)
             put("policy_period", "not_supplied")
+            self.miss("the policy period (whether the policy was in force on the date of loss)", "the policy schedule",
+                      "FACT_MISSING", ["state"])
         else:
             put("policy_period", "requires_confirmation", vreason, vwhy)
         if x.loss_status == "known":
@@ -2699,17 +2891,29 @@ class _Engine:
             self.miss("date of loss", "claim form / intimation / survey report", "LOSS_DATE_MISSING", x.loss_ids)
         cov_out = {"covered": "ok", "not_granted": "fails", "excluded": "fails",
                    "requires_confirmation": "requires_confirmation"}.get(coverage, "not_determined")
+        if coverage == "mixed":
+            # a mixture with a covered part is met for that part only; one of uncovered parts only (excluded +
+            # not granted) fails every part
+            cov_out = "mixed" if any(d.coverage == "covered" for d in live) else "fails"
         put("coverage", cov_out, None if cov_out == "ok" else "NOT_GRANTED" if coverage == "not_granted" else "WORDING_AMBIGUOUS"
-            if coverage == "requires_confirmation" else None, "coverage status %s" % coverage)
+            if coverage == "requires_confirmation" else "SEVERAL_SECTIONS" if coverage == "mixed" else None,
+            "coverage status %s" % coverage)
         claimed = sorted(k for k, v in x.claimed.items() if v == "true")
         uncarried = [k for k in claimed if not any(d.engaged == "true" and d.role != "extension"
                                                    and self.carries(self.secs[sid].interest, k) for sid, d in self.sec.items())]
-        if live and uncarried:
+        decided_out = {k for k, _ in xparts}
+        open_claimed = [k for k in uncarried if k not in decided_out]
+        if live and open_claimed:
             # A34: a claimed interest no engaged section carries is never hidden behind another one
-            why = "the insured claims %s; no engaged section carries it" % ", ".join(uncarried).replace("_", " ")
-            put("claimed_interest", "requires_confirmation", "SEVERAL_SECTIONS", why, [i for k in uncarried
+            why = "the insured claims %s; no engaged section carries it" % ", ".join(open_claimed).replace("_", " ")
+            put("claimed_interest", "requires_confirmation", "SEVERAL_SECTIONS", why, [i for k in open_claimed
                                                                                     for i in x.interest_ids.get(k, [])])
-            self.note("SEVERAL_SECTIONS", [i for k in uncarried for i in x.interest_ids.get(k, [])] or ["claim"], why)
+            self.note("SEVERAL_SECTIONS", [i for k in open_claimed for i in x.interest_ids.get(k, [])] or ["claim"], why)
+        elif live and uncarried:
+            # C10: every claimed interest is DECIDED — some carried, the others definitively not (a known mixture)
+            why = "the insured claims %s; every section carrying it is definitively not engaged, other parts of the claim " \
+                  "are carried" % ", ".join(uncarried).replace("_", " ")
+            put("claimed_interest", "mixed", "SEVERAL_SECTIONS", why, [i for k in uncarried for i in x.interest_ids.get(k, [])])
         elif live:
             put("claimed_interest", "ok")
         elif any(d.engaged == "unknown" for d in self.sec.values()):
@@ -2740,7 +2944,10 @@ class _Engine:
                           "claim form / insured's statement", "FACT_MISSING", [m.subject.ref for m in unsure])
             why = "%s: not insured by any engaged section; other parts of the claim are" % names
             self.note("SEVERAL_SECTIONS", [m.subject.ref for m in bad], why)
-            put("insured_subject", "requires_confirmation", "NOT_INSURED_SUBJECT", why, [m.subject.ref for m in bad])
+            # C10: claimed and definitively uninsured beside insured parts is a KNOWN mixture; only an
+            # unknown claim status (the named question above) keeps it open
+            put("insured_subject", "requires_confirmation" if unsure else "mixed", "NOT_INSURED_SUBJECT", why,
+                [m.subject.ref for m in bad])
         elif nf:
             put("insured_subject", "requires_confirmation", "NOT_INSURED_SUBJECT", nf[0].why, [m.subject.ref for m in nf])
         else:
@@ -2756,7 +2963,8 @@ class _Engine:
         # every live section excluded with no part left open; one section's exclusion is a partial result
         whole = any(not provs[e.pid].sid for e in e_direct) or (
             bool(live) and all(d.coverage == "excluded" for d in live) and not oparts)
-        put("exclusions", "fails" if e_direct and whole else "requires_confirmation" if e_direct or e_pot else "ok",
+        # C10: a definite exclusion of SOME parts, nothing else open about the exclusions, is a known mixture
+        put("exclusions", "fails" if e_direct and whole else "requires_confirmation" if e_pot else "mixed" if e_direct else "ok",
             "TRIGGER_MET" if e_direct or e_pot else None, None, [e.pid for e in e_direct + e_pot])
         material = set(_tx("material_provision_types"))
         w_open = [w for w in warr if w.applicable == "true" and w.compliance == "unknown" and w.provision_type in material]
@@ -2776,9 +2984,13 @@ class _Engine:
                 d.condition["ids"])) for d in met), [d.sid for d in met] + [i for d in met for i in d.condition["ids"]])
         else:
             put("trigger_conditions", "ok")
+        # the inputs are CHECKS on the whole claim (a conjunction): an input failing the whole claim fails it; an
+        # open input (not_supplied included, A38) keeps it open; an input met for some parts and failing others
+        # makes a KNOWN mixture (C10); only when every input is met is the claim prima facie admissible
         outs = [a.outcome for a in adm]
         admissibility = "prima_facie_not_admissible" if "fails" in outs else "not_determined" if "not_determined" in outs \
-            else "requires_confirmation" if "requires_confirmation" in outs else "prima_facie_admissible"
+            else "requires_confirmation" if ("requires_confirmation" in outs or "not_supplied" in outs) \
+            else "mixed" if "mixed" in outs else "prima_facie_admissible"
 
         # currency: no arithmetic across currencies without a stated rate
         op_codes = {self.vals[v].currency.code for v in ov.vids if v in self.vals and self.vals[v].currency.status == "explicit"}
@@ -3058,8 +3270,10 @@ def _aggregate(policy: M.PolicyModel, claim: M.ClaimModel, parts: List[Tuple[M.C
                     missing.append(M.MissingInfo(fact=fact, resolves="survey findings / technical report",
                                                  reason_code="FACT_MISSING", ids=[r.from_event, r.to_event]))
     per_event = lambda f: "; ".join("%s: %s" % (ev.event_id, f(d)) for ev, d in parts)   # noqa: E731
-    coverage = ds[0].coverage_status if same(lambda d: d.coverage_status) else "requires_confirmation"
-    admiss = ds[0].claim_admissibility if same(lambda d: d.claim_admissibility) else "requires_confirmation"
+    # C10: each event is a PART of the claim — an open event keeps the claim open; definite events that
+    # differ are a known mixture ('mixed'); every event keeps its own result in Derivation.events
+    coverage = combine(d.coverage_status for d in ds)
+    admiss = combine(d.claim_admissibility for d in ds)
     if not same(lambda d: [d.coverage_status, d.claim_admissibility]):
         findings.append(M.Finding(reason_code="SEVERAL_EVENTS", ids=evs,
                                   why="per event — coverage %s; admissibility %s" % (
@@ -3093,7 +3307,7 @@ def _aggregate(policy: M.PolicyModel, claim: M.ClaimModel, parts: List[Tuple[M.C
         engaged = [r for _, r in by(lambda d: d.section_decisions) if r.sid == s.sid and r.engaged == "true"]
         covs = _uniq(r.coverage for r in engaged)
         if len(covs) > 1:
-            s.coverage = "requires_confirmation"
+            s.coverage = combine(covs)
         if len({r.reason_code for _, r in by(lambda d: d.section_decisions) if r.sid == s.sid}) > 1:
             s.reason_code = "SEVERAL_EVENTS"
     live_s = {s.sid for s in sections if s.engaged == "true"}
@@ -3143,8 +3357,8 @@ def _aggregate(policy: M.PolicyModel, claim: M.ClaimModel, parts: List[Tuple[M.C
         if len({a.outcome for _, a in items}) == 1:
             adm.append(copy.deepcopy(items[0][1]))
         else:
-            adm.append(M.AdmissibilityInput(check=chk, outcome="requires_confirmation", reason_code="SEVERAL_EVENTS",
-                                            why="; ".join("%s %s" % (e, a.outcome) for e, a in items),
+            adm.append(M.AdmissibilityInput(check=chk, outcome=_combine_inputs([a.outcome for _, a in items]),
+                                            reason_code="SEVERAL_EVENTS", why="; ".join("%s %s" % (e, a.outcome) for e, a in items),
                                             ids=_uniq(i for _, a in items for i in a.ids)))
     vals = [d.valuation for d in ds if d.valuation]
     if not vals or same(lambda d: d.valuation.to_dict() if d.valuation else None):

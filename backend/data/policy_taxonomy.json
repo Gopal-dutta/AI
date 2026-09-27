@@ -14,7 +14,7 @@
   "version": "p6-2026-09-27",
 
   "peril_groups": {
-    "_doc": "claim normalized_peril -> policy-side peril groups. direct = the peril IS that group; possible = the group may or may not include it (the wording decides)",
+    "_doc": "claim normalized_peril -> policy-side peril groups. direct = every group the peril IS a member of, from its most specific group to the umbrellas containing it (stfi, acts_of_god, transit_accident, accidental_damage); possible = the group may or may not include it (the wording decides). A policy statement naming a GROUP reaches the perils belonging to it; a STATED peril scope (claim-peril terms) reaches a loss peril only when that peril belongs to every group the stated peril belongs to - a shared umbrella never makes a narrower stated peril cover its siblings (A39)",
     "flood_inundation": {"direct": ["flood", "stfi", "acts_of_god"]},
     "storm": {"direct": ["storm", "stfi", "acts_of_god"]},
     "cyclone": {"direct": ["storm", "stfi", "acts_of_god"]},
@@ -31,9 +31,9 @@
     "mechanical_electrical_breakdown": {"direct": ["breakdown"]},
     "short_circuit": {"direct": ["breakdown"]},
     "impact": {"direct": ["impact", "accidental_damage"]},
-    "collision": {"direct": ["transit_accident", "impact", "accidental_damage"]},
-    "overturning": {"direct": ["transit_accident", "accidental_damage"]},
-    "derailment": {"direct": ["transit_accident"]},
+    "collision": {"direct": ["collision", "transit_accident", "impact", "accidental_damage"]},
+    "overturning": {"direct": ["overturning", "transit_accident", "accidental_damage"]},
+    "derailment": {"direct": ["derailment", "transit_accident"]},
     "transit_accident": {"direct": ["transit_accident"]},
     "accidental_damage": {"direct": ["accidental_damage"]},
     "bursting_overflowing": {"direct": ["bursting_overflowing"]},
@@ -169,7 +169,9 @@
     "denies": ["no", "not_covered", "not_selected", "nil", "declared_zero", "na"]
   },
   "cover_indicator_signals": [
-    {"signals": ["stfi", "storm tempest flood", "flood", "inundation", "storm"], "groups": ["stfi", "flood", "storm"]},
+    {"signals": ["stfi", "storm tempest flood"], "groups": ["stfi", "flood", "storm"]},
+    {"signals": ["flood", "inundation"], "groups": ["flood"]},
+    {"signals": ["storm"], "groups": ["storm"]},
     {"signals": ["earthquake"], "groups": ["earthquake"]},
     {"signals": ["terrorism"], "groups": ["terrorism"]},
     {"signals": ["burglary", "theft", "housebreaking"], "groups": ["theft_burglary"]},
@@ -185,10 +187,12 @@
   },
   "excess_peril_signals": [
     {"signals": ["acts of god", "act of god", "aog", "natural calamity", "natural calamities"], "groups": ["acts_of_god"]},
-    {"signals": ["stfi", "storm tempest flood", "flood", "inundation"], "groups": ["stfi", "flood"]},
+    {"signals": ["stfi", "storm tempest flood"], "groups": ["stfi"]},
+    {"signals": ["flood", "inundation"], "groups": ["flood"]},
     {"signals": ["earthquake"], "groups": ["earthquake"]},
     {"signals": ["terrorism"], "groups": ["terrorism"]},
-    {"signals": ["fire", "explosion"], "groups": ["fire", "explosion"]},
+    {"signals": ["fire"], "groups": ["fire"]},
+    {"signals": ["explosion"], "groups": ["explosion"]},
     {"signals": ["burglary", "theft"], "groups": ["theft_burglary"]},
     {"signals": ["breakdown"], "groups": ["breakdown"]}
   ],
@@ -259,7 +263,9 @@
      "engaging_perils": ["mechanical_electrical_breakdown", "short_circuit"]},
     {"concept": "theft", "phrase": "theft", "signals": ["theft", "burglary", "housebreaking", "pilferage"], "engaging_perils": ["theft_burglary"]},
     {"concept": "terrorism", "phrase": "terrorism", "signals": ["terrorism", "terrorist"], "engaging_perils": ["terrorism"]},
-    {"concept": "flood", "phrase": "flood / inundation", "signals": ["flood", "inundation", "storm tempest flood", "stfi"], "engaging_perils": ["flood_inundation", "storm", "cyclone"]},
+    {"concept": "stfi", "phrase": "storm, tempest, flood or inundation", "signals": ["stfi", "storm tempest flood"], "engaging_perils": ["flood_inundation", "storm", "cyclone"]},
+    {"concept": "flood", "phrase": "flood / inundation", "signals": ["flood", "inundation"], "engaging_perils": ["flood_inundation"]},
+    {"concept": "storm", "phrase": "storm / tempest / cyclone", "signals": ["storm", "tempest", "cyclone", "hurricane", "typhoon", "tornado"], "engaging_perils": ["storm", "cyclone"]},
     {"concept": "earthquake", "phrase": "earthquake", "signals": ["earthquake", "seismic"], "engaging_perils": ["earthquake"]},
     {"concept": "riot", "phrase": "riot, strike or malicious damage", "signals": ["riot", "strike", "malicious damage", "srcc", "rsmd"], "engaging_perils": ["riot_strike_malicious_damage"]},
     {"concept": "war", "phrase": "war", "signals": ["war", "hostilities", "invasion", "civil war"], "engaging_perils": []},
@@ -302,13 +308,15 @@
   "insuring_provision_types": {"_doc": "provision types whose PRESENT wording states what a section grants (A26 policy evidence)", "values": ["insuring_clause", "cover_wording"]},
   "peril_extension_provision_types": {"_doc": "provision types that, when present, extend a section to the peril their title / wording names (A26 policy evidence)", "values": ["extension", "addon_cover"]},
   "stated_peril_signals": {
-    "_doc": "policy wording / labels -> the peril groups they NAME (read literally; a clause carrying an exclusion marker is never read as a grant)",
+    "_doc": "policy wording / labels -> the peril groups they NAME (read literally; a clause carrying an exclusion marker is never read as a grant). Each phrase names the MOST SPECIFIC group it literally means; only an umbrella word (STFI, acts of god, accidental damage, accident to the conveyance) names an umbrella - a specific word is never read as its siblings ('flood' is not 'storm', 'collision' is not 'derailment'; A40)",
     "values": [
       {"signals": ["fire"], "groups": ["fire"]},
       {"signals": ["lightning"], "groups": ["lightning"]},
       {"signals": ["explosion", "implosion"], "groups": ["explosion"]},
       {"signals": ["riot", "strike", "malicious damage", "rsmd", "srcc"], "groups": ["rsmd"]},
-      {"signals": ["storm", "tempest", "flood", "inundation", "stfi", "cyclone", "hurricane", "typhoon", "tornado"], "groups": ["stfi", "flood", "storm"]},
+      {"signals": ["stfi", "storm tempest flood"], "groups": ["stfi", "flood", "storm"]},
+      {"signals": ["flood", "inundation"], "groups": ["flood"]},
+      {"signals": ["storm", "tempest", "cyclone", "hurricane", "typhoon", "tornado"], "groups": ["storm"]},
       {"signals": ["impact"], "groups": ["impact"]},
       {"signals": ["subsidence", "landslide", "rockslide"], "groups": ["subsidence_landslide"]},
       {"signals": ["bursting", "overflowing"], "groups": ["bursting_overflowing"]},
@@ -317,7 +325,10 @@
       {"signals": ["breakdown", "mechanical breakdown", "electrical breakdown"], "groups": ["breakdown"]},
       {"signals": ["terrorism", "terrorist"], "groups": ["terrorism"]},
       {"signals": ["acts of god", "act of god", "natural calamity", "natural calamities"], "groups": ["acts_of_god"]},
-      {"signals": ["collision", "overturning", "derailment", "accident to the conveyance"], "groups": ["transit_accident"]},
+      {"signals": ["collision"], "groups": ["collision"]},
+      {"signals": ["overturning", "overturned"], "groups": ["overturning"]},
+      {"signals": ["derailment"], "groups": ["derailment"]},
+      {"signals": ["accident to the conveyance", "accidents to the conveyance", "transit accident"], "groups": ["transit_accident"]},
       {"signals": ["accidental damage", "accidental physical loss", "accidental physical damage"], "groups": ["accidental_damage"]}
     ]
   },
@@ -325,9 +336,17 @@
   "liability_signals": {"_doc": "insuring wording stating a legal-liability grant (read literally, A26)", "values": ["legal liability", "legally liable", "third party liability", "third parties", "third party"]},
   "wording_exclusion_markers": {"_doc": "a wording clause carrying one of these is never read as a grant (A26)", "values": ["exclud", "excluding", "except", "other than", "not covered", "shall not", "not liable", "no liability"]},
   "position_signals": {
-    "_doc": "claim wording that PLACES the damaged property (A25 independent grounded fact): installed / erected in position = at the site, not in a conveyance. A phrase preceded by a guard ('to be installed', 'awaiting installation') proves nothing",
+    "_doc": "claim wording that PLACES the damaged property (A25 independent grounded fact): installed / erected in position = at the site, not in a conveyance; not taken over = the works had not been taken over / handed over on the loss date (every project stage before taking over - never maintenance or operation). Each kind lists the stages its fact allows; SEVERAL placing facts narrow each other (their stage sets INTERSECT, in any order), and an empty intersection is conflicting placing evidence that decides nothing. A phrase preceded by a guard ('to be installed', 'awaiting installation') proves nothing",
     "installed": {"phrases": ["installed", "erected", "commissioned", "in position", "fixed in position", "grouted", "mounted"],
-                  "stages": ["construction_erection", "installed_not_tested", "testing", "commissioning", "awaiting_integrated_testing", "maintenance", "operational"]}
+                  "stages": ["construction_erection", "installed_not_tested", "testing", "commissioning", "awaiting_integrated_testing", "maintenance", "operational"]},
+    "not_taken_over": {"phrases": ["not yet taken over", "not taken over", "not been taken over", "not yet been taken over", "yet to be taken over",
+                                   "prior to taking over", "before taking over", "pending taking over", "awaiting taking over",
+                                   "not yet handed over", "not handed over", "not been handed over", "not yet been handed over", "yet to be handed over",
+                                   "prior to handover", "before handover", "pending handover", "awaiting handover", "prior to handing over", "before handing over",
+                                   "taking over certificate not issued", "taking over certificate not yet issued", "no taking over certificate"],
+                       "stages": ["manufacturing", "pre_despatch", "marine_transit", "port_warehouse", "inland_transit", "offsite_storage_fabrication",
+                                  "site_storage", "storage", "transit", "loading", "unloading", "construction_erection", "installed_not_tested", "testing",
+                                  "commissioning", "awaiting_integrated_testing"]}
   },
   "position_guards": {"_doc": "words right before a position phrase that make it prove nothing", "values": ["to be", "yet to be", "awaiting", "before", "prior to", "pending", "not yet", "being"]},
   "stage_questions": {

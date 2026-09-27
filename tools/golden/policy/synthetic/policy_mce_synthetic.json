@@ -411,6 +411,20 @@
         "source_type": "policy_document",
         "document_id": "synthetic_schedule.pdf",
         "page": 1
+      },
+      "wording": "The liability of the insurers in respect of any one accumulation of the insured property at any one location before shipment or after discharge shall not exceed the limit stated in the schedule. This clause does not apply to property erected or installed at the project site.",
+      "scopes": {
+        "stage_scope": [
+          "pre_despatch",
+          "port_warehouse"
+        ],
+        "stage_boundary": [
+          "storage",
+          "site_storage",
+          "offsite_storage_fabrication",
+          "loading",
+          "unloading"
+        ]
       }
     },
     {
@@ -436,6 +450,45 @@
         "document_id": "synthetic_schedule.pdf",
         "page": 4
       }
+    },
+    {
+      "pid": "x4",
+      "title": "Section I insuring clause",
+      "provision_type": "insuring_clause",
+      "wording_status": "present",
+      "sid": "S1",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      },
+      "wording": "The insurers will indemnify the insured against all risks of physical loss or damage to the contract works from any cause, other than as excluded."
+    },
+    {
+      "pid": "x5",
+      "title": "Section II insuring clause",
+      "provision_type": "insuring_clause",
+      "wording_status": "present",
+      "sid": "S2",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 3
+      },
+      "wording": "The insurers will indemnify the insured against legal liability for accidental loss of or damage to property of third parties, or bodily injury to third parties, arising in connection with the erection of the contract works."
+    },
+    {
+      "pid": "x6",
+      "title": "Marine transit insuring clause",
+      "provision_type": "insuring_clause",
+      "wording_status": "present",
+      "sid": "S3",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 1
+      },
+      "wording": "The insurers will indemnify the insured against all risks of physical loss or damage to the insured property whilst in transit by rail, road, sea or air."
     }
   ],
   "relations": [

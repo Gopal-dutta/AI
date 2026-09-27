@@ -23,7 +23,22 @@
     ],
     "risk_stage": "commissioning",
     "third_party_damage": "false",
-    "bi_loss": "true"
+    "bi_loss": "true",
+    "interests": [
+      {
+        "interest": "material_damage",
+        "interest_id": "i1",
+        "occurred": "false",
+        "sources": [
+          {
+            "category": "claim_form",
+            "document_id": "synthetic_claim_form.pdf",
+            "page": 1,
+            "quote": "no physical loss or damage to the works; commissioning was delayed by the supplier's late delivery"
+          }
+        ]
+      }
+    ]
   },
   "expected_derivation": {
     "applicable_sections": [],

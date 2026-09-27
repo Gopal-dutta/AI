@@ -235,6 +235,19 @@
           "document_id": "synthetic_schedule.pdf",
           "page": 1
         }
+      },
+      {
+        "pid": "x3",
+        "title": "Section I insuring clause",
+        "provision_type": "insuring_clause",
+        "wording_status": "present",
+        "sid": "S1",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        },
+        "wording": "The insurers will indemnify the insured against all risks of physical loss or damage to the contract works from any cause, other than as excluded."
       }
     ],
     "relations": [
@@ -315,7 +328,7 @@
     "normalized_peril": "flood_inundation",
     "affected": [
       {
-        "item": "laid pipeline and valves",
+        "item": "laid pipeline and valves, erected at site and not yet taken over",
         "subject_matter": "contract_works"
       }
     ],

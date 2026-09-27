@@ -18,7 +18,7 @@
     "normalized_peril": "impact",
     "affected": [
       {
-        "item": "installed transformer",
+        "item": "installed transformer, not yet taken over",
         "subject_matter": "contract_works",
         "property_category": "transformer"
       }

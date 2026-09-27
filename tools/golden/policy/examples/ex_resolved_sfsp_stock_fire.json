@@ -171,6 +171,19 @@
           "document_id": "synthetic_schedule.pdf",
           "page": 1
         }
+      },
+      {
+        "pid": "x2",
+        "title": "Section I insuring clause",
+        "provision_type": "insuring_clause",
+        "wording_status": "present",
+        "sid": "S1",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 1
+        },
+        "wording": "The insurers will indemnify the insured against physical loss of or damage to the property insured caused by fire."
       }
     ],
     "relations": [

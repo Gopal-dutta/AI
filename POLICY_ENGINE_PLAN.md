@@ -3,8 +3,10 @@
 > **Status:** v0.3 — 2026-09-26 — normalised implementation contract
 > (§2.13 lists the review corrections; §20 the self-audit).
 > **Latest fully closed phase: P6** (P0A – P6 closed after their closure audits; P6
-> reopened by the user's review and closed again after the reopened closure audit
-> A22 – A36, `POLICY_ENGINE_CHANGELOG.md`). **Next eligible phase: P7.**
+> reopened by the user's review, closed again after the reopened closure audit
+> A22 – A36, then closed for the final time after the golden-contract normalisation pass —
+> C10 `mixed`, A37 – A43, normative replay 17 PASS / 0 REVIEW / 0 FAIL —
+> `POLICY_ENGINE_CHANGELOG.md`). **Next eligible phase: P7.**
 > **P7 status: NOT STARTED.**
 >
 > **Phase-closure rule (permanent):** a phase is complete only when its known defects
@@ -1027,13 +1029,21 @@ and moves to the P6 derivation (`policy_taxonomy.json`).
 ### 8.15 Coverage status vs claim admissibility
 
 - **coverage_status** (per peril / section): `covered` · `excluded` · `not_granted` ·
-  `requires_confirmation` · `not_determined`.
+  `requires_confirmation` · `not_determined` · `mixed`.
 - **claim_admissibility** (whole claim, prima facie on the documents supplied):
   `prima_facie_admissible` · `prima_facie_not_admissible` · `requires_confirmation`
-  · `not_determined` — computed from coverage status AND policy period, stage,
+  · `not_determined` · `mixed` — computed from coverage status AND policy period, stage,
   insured subject matter, operative value / declaration adequacy, warranties and
-  exclusions. A covered peril alone never makes a claim admissible. Report
-  terminology is decided by the report layer; internally the two stay separate.
+  exclusions. A covered peril alone never makes a claim admissible; an input that is not
+  supplied is never counted as met. Report terminology is decided by the report layer;
+  internally the two stay separate.
+- **`mixed` (C10, internal)** — a claim made of parts (sections, interests, events) whose
+  parts all have DEFINITE results that differ (covered + excluded, covered + not_granted,
+  excluded + not_granted; admissible + not admissible) is a known mixture, never
+  `requires_confirmation` merely because the parts differ. An open part keeps the whole
+  open (`not_determined`, then `requires_confirmation`, win over `mixed`); equal parts keep
+  their result; every part keeps its own result. One lattice (`derive.combine`) serves
+  coverage and admissibility; P7 decides how a mixture is worded.
 
 ### 8.16 Resolution vocabulary and open / closed lists
 
@@ -1474,6 +1484,19 @@ run.
 A JSON schema for this format ships in P0A (`tools/golden/policy/golden.schema.json`)
 and the scorecard validates every golden against it.
 
+**Golden sufficiency (P6 normalisation, permanent).** A NORMATIVE golden (synthetic, or
+real + confirmed) states a definite contractual result only with evidence of the kind that
+result needs in its OWN truth — present provision `wording` (never with
+`referenced_unavailable`), stated `scopes` on sections / values / provisions (a
+`stage_boundary` only beside a `stage_scope`), cover indicators, a policy `state`, and
+claim facts in `claim_truth.interests` with their claim sources. A program / section family
+name is never such evidence. `tools/policy_golden.py::sufficiency_errors` enforces it at
+validation (grant for THIS peril, stage inside a regime, period, liability /
+consequential response, exclusion effect and engagement, warranty facts, stage-specific
+limits and a named clause's own scope, excess choice, add-on triggers, and a stated
+negating fact behind every negative result); the replay then proves the engine reaches the
+result from that evidence.
+
 ### 14.3 Adversarial fixtures (P0B)
 
 - **Identical amounts:** Total SI ₹10 Cr · Per Location ₹10 Cr · TPL ₹10 Cr ·
@@ -1527,13 +1550,13 @@ burglary, package, IAR + BI, MB + annexure, CAR + TPL, EEI.
 
 | Suite | Phase | Covers |
 |---|---|---|
-| `test_policy_golden_spec.py` | P0A/P0B | every golden validates against the schema; scorecard runs |
+| `test_policy_golden_spec.py` | P0A/P0B, P6 | every golden validates against the schema; scorecard runs; the golden-sufficiency guard refuses each definite result without its evidence (family names never count; drafts advisory) |
 | `test_policy_model.py` | P1 | records round-trip; enums; open-value handling; data files free of case literals |
 | `test_policy_layout.py` | P2 | table encodings, binding, captions, cross-page, lossless, heading tree, units, roles + subroles, mojibake |
 | `test_policy_numbers.py` | P3 | amounts + currency, %, formulas, durations, value states; grounding incl. hallucination fixtures |
 | `test_policy_reconcile.py` | P4 | 2-signal rule, coincidental sums rejected, percentage corroboration, references, typed effects, state |
 | `test_policy_claim.py` | P5 | events, cause vs peril, dates per role, subjects / identifiers, MD vs BI, values, expense lifecycle, quantities, overloading arithmetic, conflicts, policy independence, real corpus (optional call deferred) |
-| `test_policy_derive.py` | P6 | scenario matrices; operative node; states; trigger graph; confidence gate; `must_not_infer`; the reopened-audit regressions A22 – A36 (conjunctive scopes, literal vs boundary stages, open questions never answered, unknown never negative, the taxonomy evidence rule, per-event derivation, notes vs missing, conjunctive claim-level aggregation); determinism of every fixture under three hash seeds |
+| `test_policy_derive.py` | P6 | scenario matrices; operative node; states; trigger graph; confidence gate; `must_not_infer`; the reopened-audit regressions A22 – A36 (conjunctive scopes, literal vs boundary stages, open questions never answered, unknown never negative, the taxonomy evidence rule, per-event derivation, notes vs missing, conjunctive claim-level aggregation); the normalisation regressions (C10 `mixed` lattice over sections / interests / events, A37 – A43); 17 / 17 normative goldens PASS with an empty review registry; determinism of every fixture under three hash seeds |
 | `test_policy_adapter.py` | P7 | field contract, metadata, Fire keys, protected sources, surveyor-only notes |
 | `test_policy_extract.py` | P8 | recorded replies good / hallucinated / truncated / malformed; prompt audit; wording index |
 | `test_policy_mapping.py` | P9 | every row reaches the call, no figures, no bundle, classify tier, states parsed explicitly |
@@ -1548,7 +1571,9 @@ embedding call, Sarvam and the socket layer at import.
   scores it and prints the derivation and trigger graph. Zero calls. A normative mismatch
   listed in `tools/golden/policy/derivation_review.json` (an expectation the golden's own
   policy / claim truth does not support) is REVIEW, not PASS or FAIL; gates are never
-  flaggable and a stale flag fails; the goldens are never written. The stored-extraction
+  flaggable and a stale flag fails; the goldens are never written. Since the P6
+  normalisation the registry is EMPTY (every normative golden carries its evidence; the
+  golden-sufficiency guard keeps it so). The stored-extraction
   replay (S0 and S3–S10 over stored OCR text and the converted v1 extraction) arrives with
   the P7 converter.
 - `tools/policy_scorecard.py [CASE ...]` — scores extraction, claim-model and
@@ -1692,9 +1717,10 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 - [x] `tools/policy_replay.py` — replays one golden / all / `--synthetic`; synthetic + confirmed goldens NORMATIVE, drafts ADVISORY; scores `expected_derivation`, machine-checks every `must_not_infer`, uncertainty paths and the scorecard gates; compares with `baseline_v1.json`; never mutates a golden.
 - [x] `tools/test_policy_derive.py` — the 40-scenario matrix, the 14 `must_not_infer` guarantees, closure-audit regressions, golden replay (normative PASS / REVIEW, 0 FAIL), 03986 regression, determinism, literal / isolation guards.
 - [x] Reopened closure audit (user review of `a95c5f9`; `POLICY_ENGINE_CHANGELOG.md`): A22 conjunctive excess scope dimensions; A23 literal vs boundary stages (C5 never answered); A24 consequential-loss exclusion effect open (C6); A25 unknown / absent facts never `not_triggered`; A26 the evidence rule — REFERENCE TAXONOMY MAY PROPOSE A CANDIDATE, IT MUST NOT CREATE A CONTRACTUAL GRANT, EXCLUSION, CONDITION OR BREACH; A27 one derivation per claim event (`Derivation.events`), facts cross only through an explicit relation; A28 `DerivationInfo.notes`, `missing` = declared missing facts only; A29 – A36 found by the complete re-audit (item scope across every damaged item, BI proviso with no MD cover in the model, sectionless liability and per-person limits, a stated damaged list never exhaustive, no MD section never "not engaged", conjunctive claim-level aggregation, site regime with the stage unknown never "covered", C7 never presumed). Normative golden expectations the corrected rules no longer support are classified in `tools/golden/policy/derivation_review.json` (goldens unmodified).
+- [x] Golden-contract normalisation (user instruction; `POLICY_ENGINE_CHANGELOG.md`): the 15 REVIEW-flagged normative goldens given the explicit synthetic evidence their expected results need (insuring wording, stated scopes, a policy state, a sourced claim interest fact, the claim's own placing facts — no expectation changed); C10 closed by the internal `mixed` result (`derive.combine`: open part wins, equal parts keep their result, different definite parts are a known mixture); the golden-sufficiency guard (`tools/policy_golden.py`); the closure audit's A37 – A43 (relation scope nodes read through the label tables, admissibility never past `not_supplied`, stated peril scopes read by kind, specific phrase groups, `Scopes.stage_boundary` + a named clause's stated scope, placing facts intersect, an uncharacterised exclusion naming the loss peril is potential). Review registry empty.
 - [ ] v1 → model converter and the stored v1 extraction replay — DEFERRED to P7 (decision log 2026-09-27): it reads the v1 production shapes the P7 adapter owns and cannot be validated without the local-only `storage/`; the replay tool reports it as skipped, never as run.
-- **Exit:** scenario matrices 100% — met (40 / 40 + 14 / 14; the 17 normative goldens: 2 PASS, 15 REVIEW with every flagged expectation classified in `derivation_review.json`, 0 FAIL, every `must_not_infer` / uncertainty / link gate holding on all 17); scorecard vs the P0B baseline — met on the committed golden policy truth (no banned value primary in any of the 7 cases; v1 printed a banned value in 5 of the 6 cases with a stored v1 output); the stored-extraction comparison is the deferred converter above.
-- **Status (2026-09-27): CLOSED** after the P6 closure audit; REOPENED by the user's review; **CLOSED again** after the reopened closure audit A22 – A36 (`POLICY_ENGINE_CHANGELOG.md`). P7 NOT STARTED.
+- **Exit:** scenario matrices 100% — met (40 / 40 + 14 / 14; the 17 normative goldens: 17 PASS, 0 REVIEW, 0 FAIL after the normalisation — every definite expectation resting on the golden's own evidence, the review registry empty, every `must_not_infer` / uncertainty / link gate holding on all 17); scorecard vs the P0B baseline — met on the committed golden policy truth (no banned value primary in any of the 7 cases; v1 printed a banned value in 5 of the 6 cases with a stored v1 output); the stored-extraction comparison is the deferred converter above.
+- **Status (2026-09-27): CLOSED** after the P6 closure audit; REOPENED by the user's review; CLOSED again after the reopened closure audit A22 – A36; **CLOSED** after the golden-contract normalisation pass (C10, A37 – A43; zero known P6 blockers) (`POLICY_ENGINE_CHANGELOG.md`). P7 NOT STARTED.
 
 ### P7 — Report adapter and integration behind the flag (S10)
 - [ ] `adapter.py`; delegation under `POLICY_ENGINE=v2`; decide the "Applicable limits" block rendering (§17 Q4); `DERIVED_VERSION`; `tools/test_policy_adapter.py`; all suites green under v1, affected guards updated under v2; real saved reports re-rendered to a temp `REPORTS_DIR`.
@@ -1789,6 +1815,10 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 | 2026-09-27 | Normative golden expectations unsupported by their own policy / claim truth are classified for review (`derivation_review.json`, REVIEW verdict), never preserved by weakening a rule and never edited to pass | reopened P6 audit |
 | 2026-09-27 | The claim-level result is a conjunction over the claim's parts (A34); a site regime with the stage unknown is routed but requires confirmation (A35); which claim amount a "% of claim amount" base means is never presumed (A36) | reopened P6 audit |
 | 2026-09-27 | P6 closed again after the reopened closure audit (A22 – A36, zero known blockers); next eligible phase P7 (not started) | reopened P6 audit |
+| 2026-09-27 | Normative goldens carry the evidence their definite results need (explicit synthetic policy / claim truth; never a catalogue or family assumption restored, never a rule weakened); the golden-sufficiency guard enforces it; the review registry is empty | user (P6 normalisation) |
+| 2026-09-27 | C10 closed: a claim whose parts have different DEFINITE results is the internal `mixed`; an open part keeps the whole open; report wording is P7's | user (P6 normalisation) |
+| 2026-09-27 | A37 – A43 fixed generically (relation scope nodes, `not_supplied`, stated peril scope by kind, specific phrase groups, stage boundaries + a clause's stated scope, placing-fact intersection, exclusions naming the loss peril); C1 – C7, C9 stay open, C8 resolved | P6 normalisation audit |
+| 2026-09-27 | P6 closed after the golden-contract normalisation pass (normative replay 17 PASS / 0 REVIEW / 0 FAIL, zero known blockers); next eligible phase P7 (not started) | P6 normalisation audit |
 
 ---
 

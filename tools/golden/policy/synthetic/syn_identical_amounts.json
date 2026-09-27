@@ -228,7 +228,29 @@
           "exact_arithmetic"
         ]
       }
-    ]
+    ],
+    "provisions": [
+      {
+        "pid": "x1",
+        "title": "Section I insuring clause",
+        "provision_type": "insuring_clause",
+        "wording_status": "present",
+        "sid": "S1",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 1
+        },
+        "wording": "The insurers will indemnify the insured against physical loss of or damage to the property insured caused by fire."
+      }
+    ],
+    "state": {
+      "period": [
+        "2026-01-01",
+        "2026-12-31"
+      ],
+      "status_at_loss": "in_period"
+    }
   },
   "claim_truth": {
     "loss_date": "2026-02-14",

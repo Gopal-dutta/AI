@@ -7,8 +7,10 @@ is final once the phase is closed.
 
 ## CURRENT PROJECT STATE
 
-- **Latest fully closed phase: P6** — reopened by the user's review of `a95c5f9`
-  and closed again after the reopened closure audit (A22 – A36, below)
+- **Latest fully closed phase: P6** — reopened by the user's review of `a95c5f9`,
+  closed again after the reopened closure audit (A22 – A36), then closed for the final
+  time after the golden-contract normalisation pass (C10 `mixed`, A37 – A43, below):
+  normative replay **17 PASS / 0 REVIEW / 0 FAIL**, review registry empty
 - **Next eligible phase: P7**
 - **P7 status: NOT STARTED** — starts only on the user's instruction.
 
@@ -54,6 +56,7 @@ committed only on the user's instruction (branch `policy-engine-cloud` from P6).
 | P5 | 2026-09-27 | **closed** (closure audit: 14 blockers found and fixed, 1 of them in P3) | claim 164 · reconcile 182 · numbers 273 · layout 131 · golden spec 306 · model 79 |
 | P6 | 2026-09-27 | **closed** (closure audit: 21 blockers found and fixed, none in P0 – P5) | derive 174 · golden spec 318 · model 79 · claim 159 · reconcile 166 · numbers 255 · layout 108 (cloud checkout: local-only corpus sweeps absent) |
 | P6 reopened | 2026-09-27 | **closed again** (reopened closure audit: 15 blockers A22 – A36 found and fixed, none in P0 – P5) | derive 276 · golden spec 318 · model 79 · claim 159 · reconcile 166 · numbers 255 · layout 108 (cloud checkout: local-only corpus sweeps SKIPPED) |
+| P6 normalisation | 2026-09-27 | **closed** (golden-contract normalisation: 15 normative goldens given explicit synthetic evidence, C10 `mixed`, golden-sufficiency guard; closure audit: 7 blockers A37 – A43 found and fixed, none in P0 – P5) | derive 326 · golden spec 364 · model 83 · claim 159 · reconcile 166 · numbers 255 · layout 108 (cloud checkout: local-only corpus sweeps SKIPPED) |
 
 ---
 
@@ -1057,4 +1060,153 @@ where they bite)
 
 **Final test counts** (cloud checkout; the storage/ and Cases/ sweeps SKIPPED, not
 fabricated): derive 276 · golden spec 318 · model 79 · claim 159 · reconcile 166 · numbers
+255 · layout 108 — all 0 failed. `compileall backend frontend tools` is clean.
+
+### P6 golden-contract normalisation (C10 `mixed`, A37 – A43)
+
+**Trigger.** The user's instruction "FINAL P6 GOLDEN-CONTRACT NORMALISATION PASS — DO NOT START
+P7", from `dec9cd9` (P6 closed, P7 not started, normative replay 2 PASS / 15 REVIEW / 0 FAIL).
+Three tasks: give every REVIEW-flagged normative golden the evidence its expected result
+needs (never by restoring a catalogue / family assumption, never by weakening a rule); add
+the internal `mixed` result (open question C10); add a guard so that no normative golden can
+again assert a definite contractual result without the evidence for it. Serena was not
+available in the session (not installed, no MCP server loaded); the normal tools were used
+and no application code was changed for it.
+
+**Permanent evidence rule (unchanged, restated by the user):** REFERENCE TAXONOMY MAY PROPOSE A
+CANDIDATE. IT MUST NOT CREATE: contractual coverage, exclusion, condition, warranty, breach,
+definite stage scope, or definite section response. A definite conclusion requires sufficient
+grounded policy evidence.
+
+**A. The 15 flagged goldens — repaired with explicit synthetic evidence.** Every repair is
+ADDITIVE policy or claim truth in the normal model structures (an insuring-clause provision
+with its wording, a stated scope, a policy state, a claim interest fact with its source, the
+claim's own wording placing the damaged property). No expected result, amount, uncertainty
+path, `must_extract`, `must_not_infer` or `must_never_be_primary_si` changed; no test-only
+field exists; the draft real goldens are untouched. Each original (`dec9cd9`) is refused by
+the new guard; each repaired golden passes it and PASSES the replay.
+
+| Golden | Flag (rule) | Evidence that was missing | Explicit evidence added | Why the expected result is now supported |
+|---|---|---|---|---|
+| ex_resolved_sfsp_stock_fire | coverage, admissibility, add-on v4 (A26) | fire cover came only from the SFSP family | Section I insuring clause: "…physical loss of or damage to the property insured caused by fire" | the wording names fire; the debris add-on's trigger (insured damage) follows evidenced cover |
+| ex_uncertain_base_vs_extension_si | coverage (A26; A35 stage) | flood cover from the erection family's all-risks basis; the stage unknown | Section I all-risks insuring wording; the damaged item described as "erected at site and not yet taken over" (the scenario already says "already-erected pipeline") | the all-risks wording grants the flood loss; the two placing facts intersect inside the site regime (A42) while testing commencement stays the open question |
+| syn_claim_value_trap, syn_identical_amounts | coverage, admissibility (A26; A38) | fire from the catalogue only; no policy period | fire insuring clause; policy state 01-01-2026 – 31-12-2026, in period | wording names fire; the period input is supplied (never concluded past, A38) |
+| syn_endorsement_evidenced, syn_endorsement_unevidenced | coverage (+ admissibility) (A26) | the all-risks programme basis was a candidate | all-risks insuring wording ("accidental physical loss or damage … from any cause, other than as excluded") | an all-risks grant read literally |
+| syn_floater_shared_si | coverage, admissibility (A26; A38) | flood from the catalogue's special perils; no period | named-perils insuring clause incl. "flood or inundation"; policy state | the wording names flood |
+| syn_mb_item_unresolved | coverage (A26) | breakdown from the MB catalogue | MB insuring clause "…by mechanical or electrical breakdown" | the wording names breakdown |
+| syn_mce_A_inland_transit | coverage, admissibility (A26) | transit all-risks basis a candidate | shared MCE policy: marine-transit all-risks wording ("…whilst in transit by rail, road, sea or air"); Location Clause wording + stated scope (below) | the transit wording grants the overturning in transit; the location limit's result reads the clause's own scope |
+| syn_mce_C_flood_erected | sublimit v6 (A26) | the Location Clause regime was a catalogue candidate | Location Clause wording "…at any one location before shipment or after discharge … does not apply to property erected or installed at the project site", stated `stage_scope` [pre_despatch, port_warehouse] + `stage_boundary` [storage, site_storage, offsite_storage_fabrication, loading, unloading] | erected pipeline lies beyond the stated scope AND its boundary → not triggered (C4 is answered only where this fixture's wording is unambiguous; site storage stays at the boundary, syn_mce_B) |
+| syn_mce_D_testing_failure | coverage, admissibility (A26) | only an "STFI cover: YES" indicator, which never grants a breakdown | Section I all-risks wording (shared) | all-risks grant; testing is a stated stage inside the site regime |
+| syn_mce_E_third_party | coverage, admissibility (A26) | no TPL insuring wording | Section II legal-liability wording (third-party property / bodily injury) | liability grant + stated third-party damage |
+| syn_mce_F_alop_only | coverage, admissibility, operative value, S4 (A25) | "no material damage" was absence of evidence | `claim_truth.interests`: material_damage occurred **false**, sourced from the claim form's own quote; BI / ALOP claimed facts kept | a STATED no-MD fact: S1 not engaged, the ALOP MD proviso not met → not granted |
+| syn_mce_G_excess_requires_confirmation | coverage, admissibility (A26; A35) | all-risks basis a candidate; the stage unknown | all-risks wording (shared); item "installed transformer, not yet taken over" | the placing facts intersect inside the site regime (covered) while erection vs testing — the excess question — stays open |
+| syn_package_fire | coverage, admissibility, operative value, role v2 (A26) | "Burglary: YES" grants theft but denies nothing, so S2 stayed open | shared package policy: Section II insuring clause "…by burglary or housebreaking" with a stated peril scope [theft_burglary] | a stated peril scope is exhaustive: fire lies outside it → S2 not engaged → not granted |
+
+syn_mce_B and syn_package_theft (PASS before) still PASS on the shared additions.
+`derivation_review.json` keeps its mechanism (proved by a temporary registry in the derive
+suite: flagged → REVIEW, stale → FAIL, none → FAIL, a failed gate never flaggable) and is
+now EMPTY.
+
+**B. C10 — the internal `mixed` result (closed).** `coverage_status`, `claim_admissibility`
+and `admissibility_outcome` gain the control value `mixed`, documented INTERNAL (P7 owns the
+wording). ONE lattice, `derive.combine`, for a claim made of parts (sections, interests,
+events): an open part keeps the whole open (`not_determined`, then `requires_confirmation`);
+equal definite parts keep their result; different definite parts are a KNOWN MIXTURE, `mixed`.
+covered + covered → covered · excluded + excluded → excluded · not_granted + not_granted →
+not_granted · covered + excluded / covered + not_granted / excluded + not_granted → mixed ·
+covered + requires_confirmation → requires_confirmation · mixed + requires_confirmation →
+requires_confirmation. A part is a live section's coverage, an OPEN part (an established
+interest only an open section may carry) or an OUTSIDE part (`outside_parts`: an established
+interest whose every carrier is definitively not engaged → not_granted; an interest no
+section of the model carries stays open, A33). Admissibility: a coverage input with a covered
+part is `mixed`, with none `fails`; `claimed_interest` is `mixed` when the uncarried claimed
+interests are all decided out; `insured_subject` `mixed` when the uninsured claimed subject's
+claim status is stated; `exclusions` `mixed` when a definite exclusion excludes some parts
+and nothing about the exclusions is open; the claim is prima facie not admissible when an
+input fails the whole claim, open when an input is open (incl. `not_supplied`, A38), `mixed`
+when an input is mixed, admissible only when every input is met. Across events: coverage and
+admissibility combine; a section engaged in several events combines its coverages; an input
+differing across events is `mixed` unless one is open. Every part keeps its own result
+(`section_decisions`, `Derivation.events`); the split is a SEVERAL_SECTIONS / SEVERAL_EVENTS
+finding, never a missing fact. This supersedes the A27 / A34 "a mixed result is
+requires_confirmation" aggregation; A27 (no cross-triggering without an explicit relation)
+and A34 (one part never stands for, or fails, another) hold unchanged.
+
+**C. The golden-sufficiency guard** (`tools/policy_golden.py::sufficiency_errors`, run by
+`validate` on every NORMATIVE golden — synthetic, or real + confirmed; a draft is advisory).
+It re-reads the golden's OWN evidence with the same reference tables (it imports nothing from
+backend/) and refuses: `covered` / prima facie admissibility without grant evidence for THIS
+loss's peril (an indicator, insuring wording or extension naming it, an all-risks /
+legal-liability grant, a stated peril scope of its kind — never a family name) or with an
+unknown peril; a primary section in a stage regime (stated, or its family's candidate) without
+a stated loss stage or placing facts wholly inside it (A35); admissibility past an unsupplied
+period or loss date; a liability / consequential role without a stated third-party loss /
+interruption; a definite exclusion effect without the exclusion's wording, a definite
+engagement with the cause unknown, `excluded` without an excluding exclusion; an expected
+breach, a `verified` compliance, a definite applicability without the provision, a known
+consequence without its wording; a stage-specific limit result without the stated stage, or
+resting on a named clause without its wording + stated scope (C4); a section "outside its
+stage scope" without a stated scope; one excess chosen among several with the peril and stage
+unknown; a triggered add-on without its grant and its section's cover (or an expense); a
+negative result (not engaged / not_granted) without a stated negating fact per section. The
+golden schema gained the evidence fields (`scopes` on sections / values / provisions with
+`stage_boundary` requiring `stage_scope`, provision `wording` — refused with
+`referenced_unavailable` — and `claim_truth.interests` with sourced claim facts). Five of the
+seven draft real goldens would be refused if confirmed today: confirming one requires its
+evidence first.
+
+**D. Closure audit — blockers, all fixed** (each reproduced by a regression that FAILS on
+`dec9cd9`: 33 of the 44 new checks in section P of `test_policy_derive.py` fail there; the 11
+that pass are the retained-behaviour controls)
+
+| # | Blocker | Generic fix |
+|---|---|---|
+| A37 | A P4 excess scope node was read only if it was a literal risk-stage name: `stage:erection` was dropped (so a "storage & erection" excess looked like storage only, answering C5 or rejecting an erection loss); `peril:machinery_breakdown` / `peril:theft` matched no peril | a relation node is read through the SAME literal / boundary stage table and peril tables as the label it came from; a node no table reads is a question (`requires_confirmation` naming it), never "no" |
+| A38 | Admissibility was concluded past a `not_supplied` policy period (3 goldens relied on it) | an open input, `not_supplied` included, keeps admissibility open; the policy period is named missing |
+| A39 | A stated peril scope was widened into its umbrella groups: a stated "earthquake" (or "storm") scope covered a flood through acts of god / STFI | `peril_fit`: a stated peril reaches a loss peril only of its own kind (belonging to every group it belongs to); a POSSIBLE fit is the wording's question (PERIL_MAPPING_AMBIGUOUS, named); the same read for sections, limits (a storm limit is never ruled out for a cyclone) and excess (a storm excess is not a flood excess) |
+| A40 | Phrase tables lumped siblings: flood wording granted storm, a "Flood cover: NO" indicator denied storm, a flood exclusion engaged storm, a fire excess matched explosion, "collision" named derailment | each phrase names its most specific group (STFI / acts of god / accidental damage / accident to the conveyance remain umbrellas); flood / storm / STFI exclusion concepts split; collision / overturning / derailment specific peril groups |
+| A41 | A stated stage scope could not carry a boundary, and a limit "as per" a named clause ignored the clause's own stated scope | `Scopes.stage_boundary` (model-validated: needs `stage_scope`, never repeats a stage): a boundary stage is "maybe" for sections (WORDING_AMBIGUOUS, open question), limits (potentially_applicable) and excess; a sectionless limit "as per" a clause takes that clause's stated scope before any catalogue regime |
+| A42 | Placing facts: the last matched kind won | the placing facts' stage sets INTERSECT, in any order; one placing fact alone keeps A35; an empty intersection decides nothing; new generic kind `not_taken_over` (works not yet taken over / handed over = every project stage before taking over, never maintenance or operation) |
+| A43 | An exclusion no concept reads, whose own words name the loss peril (e.g. "explosion of any boiler" on an explosion loss), stayed `insufficient_facts` — the section covered, the exclusions input `ok`: unknown became "not excluded" | such an exclusion is POTENTIAL, effect `unknown_pending_facts`: the section and the claim require confirmation and "whether … excludes this loss" is named (the policy wording resolves it); one naming another peril, or an unknown loss peril, is unchanged |
+
+Also audited, no blocker: taxonomy as contractual evidence (the guard only ever DEMANDS more
+evidence from a family's candidate regime); goldens changed only to pass (leaf-level diff
+against `dec9cd9`: additions only, plus two claim item descriptions carrying the scenario's
+own placing facts); `mixed` vs uncertainty (an open part always wins); event outcomes
+(kept per event); section-family names (never grant evidence, in the engine or the guard);
+fixture wording leaking into production (no golden phrase in `derive.py` / the taxonomy beyond
+standard insurance terms); `must_not_infer` (unchanged in every golden); stale flags (none;
+the registry is empty).
+
+**E. Model / ontology / taxonomy (additive).** Model: `Scopes.stage_boundary` + validation.
+Ontology: `mixed` in `coverage_status`, `claim_admissibility`, `admissibility_outcome`.
+Taxonomy (candidates only): specific stated-peril / indicator / excess-peril phrases; the
+split flood / storm / STFI exclusion concepts; collision / overturning / derailment groups;
+the `not_taken_over` placing kind; the intersection rule documented. Golden schema: the
+evidence fields in C.
+
+**F. Replay.** Normative: **17 / 17 PASS, 0 REVIEW, 0 FAIL**. Advisory (draft real cases):
+0 / 7 agree fully — the same differences as at `dec9cd9` (the drafts are unchanged and their
+review questions stand). Deterministic: the 24 golden derivations hash identically under
+PYTHONHASHSEED 0 / 1 / 12345 / random; the replay, derive-suite and golden-spec outputs are
+byte-identical across seeds.
+
+**G. Open questions.** C1 – C7 and C9 stay OPEN, encoded nowhere (the derivation stays open
+where they bite; C4 and C5 are answered only inside a fixture whose wording is unambiguous).
+C8 stays resolved (A25). **C10 is CLOSED** by `mixed` (B).
+
+**H. Deferrals** (unchanged; none violates a P6 exit criterion): the v1 → model converter
+and the stored v1 extraction replay (P7); wording characterisation beyond the phrase tables
+(S8 / P9); surveyor selections as derivation inputs (P7 / P10); the local-only 03986 stored
+replay. The reopened audit's deferral 5 (the 15 REVIEW expectations) is resolved (A).
+
+**Confirmed:** offline (providers poisoned, sockets blocked); no case / insurer / family
+literal in `derive.py`, the taxonomy or the guard; no `if golden ==` / `if case ==` /
+`if policy_family ==` anywhere; `POLICY_ENGINE` defaults to v1; nothing outside
+`backend/policy_engine` imports the engine or reads its reference data (v2 unwired); no
+production pipeline file changed (only `backend/policy_engine/`, `backend/data/policy_*.json`,
+`tools/`).
+
+**Final test counts** (cloud checkout; the storage/ and Cases/ sweeps SKIPPED, not
+fabricated): derive 326 · golden spec 364 · model 83 · claim 159 · reconcile 166 · numbers
 255 · layout 108 — all 0 failed. `compileall backend frontend tools` is clean.

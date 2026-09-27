@@ -110,6 +110,52 @@
       "dependentRequired": {"why": ["reason_code"]}
     },
 
+    "scopes": {
+      "description": "Scope dimensions a policy STATES (model Scopes; recorded only when the policy states them, never inferred). stage_scope = the stages the wording names literally; stage_boundary = the stages at the edge of that stated scope whose inclusion the wording leaves to itself ('maybe'). A boundary needs a stated stage_scope and never repeats one of its stages (model-checked).",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "section_scope": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "interest_scope": {"type": "array", "items": {"x-ontology": "section_interest"}},
+        "property_scope": {"type": "array", "items": {"x-ontology": "subject_matter"}},
+        "item_scope": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "location_scope": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "peril_scope": {"type": "array", "items": {"x-ontology": "normalized_peril"}},
+        "stage_scope": {"type": "array", "items": {"x-ontology": "risk_stage"}},
+        "stage_boundary": {"type": "array", "items": {"x-ontology": "risk_stage"}},
+        "time_scope": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "territorial_scope": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "transit_scope": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "expense_scope": {"type": "array", "items": {"x-ontology": "expense_head"}}
+      },
+      "dependentRequired": {"stage_boundary": ["stage_scope"]}
+    },
+
+    "claim_source": {
+      "description": "WHERE one claim fact came from (model ClaimSource): the kind of claim evidence, its document, page, quote, speaker. Never a policy source.",
+      "type": "object", "additionalProperties": false, "required": ["category"],
+      "properties": {
+        "category": {"x-ontology": "claim_source_category"},
+        "source_type": {"allOf": [{"x-ontology": "source_type"}, {"not": {"x-ontology": "policy_sources"}}]},
+        "document_id": {"type": "string", "minLength": 1},
+        "page": {"type": "integer", "minimum": 0},
+        "quote": {"type": "string", "minLength": 1},
+        "speaker": {"type": "string", "minLength": 1}
+      },
+      "anyOf": [{"required": ["document_id"]}, {"required": ["quote"]}]
+    },
+
+    "claim_interest": {
+      "description": "What interest was LOST (occurred) vs what the insured CLAIMS, kept apart (model ClaimInterest) - a claim fact with its provenance, never a policy fact.",
+      "type": "object", "additionalProperties": false, "required": ["interest", "occurred", "sources"],
+      "properties": {
+        "interest": {"x-ontology": "section_interest"},
+        "interest_id": {"type": "string", "minLength": 1},
+        "occurred": {"x-ontology": "tri_state"},
+        "claimed": {"x-ontology": "tri_state"},
+        "sources": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/claim_source"}}
+      }
+    },
+
     "policy_truth": {
       "type": "object", "additionalProperties": false,
       "required": ["program_family", "recognition_level", "documents", "sections", "values"],
@@ -136,7 +182,8 @@
             "heading_present": {"type": "boolean"},
             "status_origin": {"$ref": "#/$defs/origin"},
             "subject_matters": {"type": "array", "items": {"x-ontology": "subject_matter"}},
-            "coverage_basis": {"type": "array", "items": {"x-ontology": "coverage_basis"}}
+            "coverage_basis": {"type": "array", "items": {"x-ontology": "coverage_basis"}},
+            "scopes": {"$ref": "#/$defs/scopes"}
           }}},
         "values": {"type": "array", "items": {"$ref": "#/$defs/policy_value"}},
         "provisions": {"type": "array", "items": {
@@ -149,8 +196,12 @@
             "provision_type": {"x-ontology": "provision_type"},
             "wording_status": {"x-ontology": "wording_status"},
             "sid": {"type": ["string", "null"]},
-            "origin": {"$ref": "#/$defs/origin"}
-          }}},
+            "origin": {"$ref": "#/$defs/origin"},
+            "wording": {"type": "string", "minLength": 1},
+            "scopes": {"$ref": "#/$defs/scopes"}
+          },
+          "if": {"properties": {"wording_status": {"const": "referenced_unavailable"}}, "required": ["wording_status"]},
+          "then": {"not": {"required": ["wording"]}}}},
         "relations": {"type": "array", "items": {"$ref": "#/$defs/relation"}},
         "references": {"type": "array", "items": {
           "type": "object", "additionalProperties": false,
@@ -196,7 +247,8 @@
         "property_category": {"x-ontology": "property_category"},
         "item_id": {"type": "string"},
         "origin": {"$ref": "#/$defs/origin"},
-        "derivation": {"$ref": "#/$defs/derivation"}
+        "derivation": {"$ref": "#/$defs/derivation"},
+        "scopes": {"$ref": "#/$defs/scopes"}
       },
       "if": {"properties": {"value_concept": {"x-ontology": "policy_side_concepts"}}},
       "then": {"properties": {"origin": {"properties": {"source_type": {"x-ontology": "policy_sources"}}}}}
@@ -265,7 +317,8 @@
                                  {"properties": {"source_type": {"not": {"x-ontology": "policy_sources"}}}}]}
           }}},
         "third_party_damage": {"x-ontology": "tri_state"},
-        "bi_loss": {"x-ontology": "tri_state"}
+        "bi_loss": {"x-ontology": "tri_state"},
+        "interests": {"type": "array", "items": {"$ref": "#/$defs/claim_interest"}}
       }
     },
 

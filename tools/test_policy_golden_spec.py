@@ -9,6 +9,9 @@ Offline. Imports nothing from backend/ and opens no socket.
   C  every golden on disk validates (examples/, synthetic/, cases/)
   D  every rule the spec promises REJECTS its violation
   E  unseen domain vocabulary stays parseable (recognition 'unknown'), control does not
+  F  the P0B corpus: coverage, scenario variance, scorecard
+  G  the golden-sufficiency guard (P6 normalisation): a NORMATIVE golden asserts a definite contractual
+     result only with evidence of the kind it needs in its OWN policy / claim truth — never a family name
   Z  zero network, zero backend imports
 
     venv\\Scripts\\python.exe tools\\test_policy_golden_spec.py
@@ -115,8 +118,11 @@ ok(not set(ONTO["source_type"]["values"]) & set(ONTO["derivation_method"]["value
 ok("claim_policy_derivation" in ONTO["derivation_method"]["values"],
    "A  claim_policy_derivation is a derivation METHOD")
 ok(ONTO["claim_admissibility"]["values"] == ["prima_facie_admissible", "prima_facie_not_admissible",
-                                             "requires_confirmation", "not_determined"],
-   "A  admissibility is prima facie; not_admissible no longer exists")
+                                             "requires_confirmation", "not_determined", "mixed"],
+   "A  admissibility is prima facie; not_admissible no longer exists; 'mixed' is the C10 known mixture")
+ok(all("mixed" in ONTO[k]["values"] for k in ("coverage_status", "claim_admissibility", "admissibility_outcome"))
+   and all("INTERNAL" in ONTO[k]["doc"] for k in ("coverage_status", "claim_admissibility")),
+   "A  C10: coverage / admissibility / an admissibility input can be a KNOWN mixture, documented as internal (P7 words it)")
 for key in ("operative_value_status", "excess_status", "sublimit_state", "coverage_status",
             "claim_admissibility", "addon_state"):
     ok("not_determined" in ONTO[key]["values"], "A  %s distinguishes not_determined" % key)
@@ -265,6 +271,34 @@ rejects(g, "D  a binary 'not_applicable' add-on state", "state")
 g = copy.deepcopy(RESOLVED); g["expected_derivation"]["operative_value"]["vids"] = ["v99"]
 rejects(g, "D  an operative value id that does not exist", "v99")
 
+# evidence fields a golden states its grants / scopes / claim facts with (P6 normalisation)
+_ins = lambda g: next(x for x in g["policy_truth"]["provisions"] if x["provision_type"] == "insuring_clause")  # noqa: E731
+g = copy.deepcopy(RESOLVED); _ins(g)["wording_status"] = "referenced_unavailable"
+rejects(g, "D  a provision whose wording is referenced but unavailable cannot carry wording")
+g = copy.deepcopy(RESOLVED); _ins(g)["wording"] = ""
+rejects(g, "D  an empty wording string", "wording")
+g = copy.deepcopy(RESOLVED); _ins(g)["scopes"] = {"stage_boundary": ["site_storage"]}
+rejects(g, "D  a stage boundary without the stated stage scope it is the edge of", "stage_scope")
+g = copy.deepcopy(RESOLVED); _ins(g)["scopes"] = {"stage_scope": ["pre_despatch"], "stage_boundary": ["site_storage"]}
+accepts(g, "D  (control) a stated stage scope with its boundary")
+g = copy.deepcopy(RESOLVED); _ins(g)["scopes"] = {"peril_scope": ["fire"], "stage_scope": ["not_a_stage"]}
+rejects(g, "D  a stated scope names ontology terms (bare unseen stage)", "stage_scope")
+g = copy.deepcopy(RESOLVED); _ins(g)["scopes"] = {"stated_by_family": ["fire"]}
+rejects(g, "D  scopes carry only the model's scope dimensions", "stated_by_family")
+_fact = {"interest": "business_interruption", "occurred": "false",
+         "sources": [{"category": "claim_form", "document_id": "claim.pdf", "page": 1}]}
+g = copy.deepcopy(RESOLVED); g["claim_truth"]["interests"] = [dict(_fact)]
+accepts(g, "D  (control) a claim interest fact with its claim source")
+g = copy.deepcopy(RESOLVED); g["claim_truth"]["interests"] = [dict(_fact, sources=[])]
+rejects(g, "D  a claim interest fact without a source", "sources")
+g = copy.deepcopy(RESOLVED); g["claim_truth"]["interests"] = [dict(_fact, sources=[{"category": "claim_form"}])]
+rejects(g, "D  a claim source naming neither a document nor a quote", "interests")
+g = copy.deepcopy(RESOLVED)
+g["claim_truth"]["interests"] = [dict(_fact, sources=[dict(_fact["sources"][0], source_type="policy_document")])]
+rejects(g, "D  a claim fact sourced from the policy", "source_type")
+g = copy.deepcopy(RESOLVED); g["claim_truth"]["interests"] = [dict(_fact, occurred="probably")]
+rejects(g, "D  a claim interest fact is tri-state", "occurred")
+
 # ═══ E — domain open, control closed ════════════════════════════════════════
 print("\nE  unseen vocabulary")
 g = copy.deepcopy(RESOLVED)
@@ -276,7 +310,12 @@ g["policy_truth"]["values"][1]["property_category"] = {"value": "electrolyser", 
 g["policy_truth"]["values"][0]["aggregation_basis"] = {"value": "any_one_string", "recognition": "unknown"}
 g["claim_truth"]["normalized_peril"] = {"value": "thermal_runaway", "recognition": "unknown"}
 g["claim_truth"]["risk_stage"] = {"value": "grid_synchronisation", "recognition": "unknown"}
-accepts(g, "E  unseen program / section family / subject matter / asset / basis / peril / stage parse")
+_e = errs(g)
+ok(not [x for x in _e if not x.startswith("sufficiency: ")],
+   "E  unseen program / section family / subject matter / asset / basis / peril / stage parse  -> %s"
+   % [x for x in _e if not x.startswith("sufficiency: ")][:3])
+ok(any("unknown cause is never covered" in x for x in _e),
+   "E  ... and an unseen peril is never evidence: the guard refuses 'covered' for a peril no wording names")
 g = copy.deepcopy(RESOLVED); g["policy_truth"]["values"][1]["subject_matter"] = "battery_energy_storage_system"
 rejects(g, "E  an unseen domain value must say recognition 'unknown' (not a bare string)", "subject_matter")
 g = copy.deepcopy(RESOLVED); g["policy_truth"]["values"][1]["subject_matter"] = {"value": "stock", "recognition": "unknown"}
@@ -340,6 +379,130 @@ _status = {g["id"]: g["review"]["status"] for g in _real}
 ok(_base and all(b.get("review_status") == _status.get(b["id"]) and b.get("normative") is (_status.get(b["id"]) == "confirmed")
                  for b in _base),
    "F  baseline_v1.json labels every case with its golden's review status (drafts not normative)")
+
+# ═══ G — the golden-sufficiency guard (P6 normalisation) ════════════════════
+print("\nG  golden sufficiency")
+_norm_g = [g for g in _all.values() if PG.normative(g)]
+ok(len(_norm_g) >= 17 and not [g["id"] for g in _norm_g if PG.sufficiency_errors(g, ONTO)],
+   "G  every normative golden on disk (%d) carries the evidence its definite results need" % len(_norm_g))
+_G = lambda name: copy.deepcopy(_all[name])  # noqa: E731
+
+
+def refused(g, label, needle):
+    e = [x for x in errs(g) if x.startswith("sufficiency: ")]
+    hit = any(needle in x for x in e)
+    ok(hit, label + ("" if hit else "  -> %s" % (e[:3] or errs(g)[:3] or "accepted")))
+
+
+def _drop_insuring(g, sid=None):
+    g["policy_truth"]["provisions"] = [x for x in g["policy_truth"]["provisions"]
+                                       if not (x["provision_type"] == "insuring_clause" and sid in (None, x.get("sid")))]
+    return g
+
+
+_NOGRANT = "rests on no grant evidence"
+# grant — the policy's own evidence, never its family name
+refused(_drop_insuring(copy.deepcopy(RESOLVED)),
+        "G  'covered' on a fire-policy FAMILY name alone (insuring wording removed)", _NOGRANT)
+g = copy.deepcopy(RESOLVED); _ins(g)["wording"] = "The insurers will indemnify the insured against loss or damage by burglary."
+refused(g, "G  'covered' on insuring wording that names another peril", _NOGRANT)
+g = copy.deepcopy(RESOLVED)
+_ins(g)["wording"] = "The insurers will indemnify the insured against physical loss or damage to the stock, excluding loss caused by fire."
+refused(g, "G  wording read literally: a peril named only after an exclusion marker is not granted", _NOGRANT)
+g = copy.deepcopy(RESOLVED); _ins(g)["wording_status"] = "referenced_unavailable"; del _ins(g)["wording"]
+refused(g, "G  referenced-but-unavailable insuring wording grants nothing", _NOGRANT)
+g = copy.deepcopy(RESOLVED); _ins(g)["origin"] = {"source_type": "claim_document", "document_id": "claim.pdf", "page": 1}
+refused(g, "G  insuring wording quoted in a CLAIM document is not policy evidence", _NOGRANT)
+refused(_drop_insuring(_G("syn_mce_D_testing_failure.json"), "S1"),
+        "G  an indicator naming OTHER perils (an STFI 'YES') never grants a breakdown loss", _NOGRANT)
+refused(_drop_insuring(_G("syn_mce_A_inland_transit.json"), "S3"),
+        "G  a transit section's family name never grants a transit loss", _NOGRANT)
+refused(_drop_insuring(_G("syn_mce_E_third_party.json"), "S2"),
+        "G  a liability section's family name never grants a liability loss", _NOGRANT)
+g = copy.deepcopy(RESOLVED); g["claim_truth"]["normalized_peril"] = "unknown"
+refused(g, "G  'covered' for an unknown cause", "unknown cause is never covered")
+g = copy.deepcopy(RESOLVED); del g["policy_truth"]["state"]
+refused(g, "G  prima facie admissibility past a policy period the golden does not supply", "policy period")
+# stage — never answered silently (A35), a named clause's own stated scope (C4 / C5 stay open)
+g = _G("syn_mce_G_excess_requires_confirmation.json"); g["claim_truth"]["affected"][0]["item"] = "installed transformer"
+refused(g, "G  site-regime cover 'covered' with the loss stage unstated and nothing placing the property", "A35")
+g = _G("syn_mce_G_excess_requires_confirmation.json"); g["claim_truth"]["affected"][0]["item"] = "transformer, not yet taken over"
+g["claim_truth"]["reported_cause"] = "crane swing hit the transformer"
+refused(g, "G  one placing fact whose stages exceed the regime (not yet taken over) does not answer the stage", "A35")
+g = _G("syn_mce_C_flood_erected.json")
+_lc = next(x for x in g["policy_truth"]["provisions"] if x["provision_type"] == "limit_clause")
+del _lc["wording"], _lc["scopes"]
+refused(g, "G  a limit 'as per' a clause whose wording / stated scope is absent (catalogue regime only)", "catalogue regime is a candidate only")
+g = _G("syn_mce_C_flood_erected.json"); g["claim_truth"]["risk_stage"] = "unknown"
+refused(g, "G  a stage-specific limit result with the loss stage unknown", "stated loss stage")
+g = copy.deepcopy(RESOLVED); g["expected_derivation"]["section_decisions"][0].update(engaged="false", reason_code="STAGE_NOT_TRIGGERED")
+refused(g, "G  a section 'outside its stage scope' with no stated stage scope", "outside its stage scope")
+# negative results — a stated fact, never an unknown (A25)
+g = _G("syn_mce_F_alop_only.json"); del g["claim_truth"]["interests"]
+refused(g, "G  'not_granted' with the material-damage fact unstated (an unknown is never a 'no')", "coverage 'not_granted'")
+g = _G("syn_package_fire.json")
+for _x in g["policy_truth"]["provisions"]:
+    _x.pop("scopes", None)
+refused(g, "G  'not_granted' where a granted section's peril scope is not stated", "section S2 has no stated negating fact")
+# liability / consequential — a stated loss of that interest
+g = _G("syn_mce_E_third_party.json"); g["claim_truth"]["third_party_damage"] = "unknown"
+g["claim_truth"]["affected"] = [{"item": "crane boom", "subject_matter": "plant_machinery"}]
+refused(g, "G  a liability section responding to an unstated third-party loss", "STATED third-party loss")
+g = copy.deepcopy(RESOLVED); g["policy_truth"]["sections"][1]["insuring_status"] = "granted"
+g["expected_derivation"]["applicable_sections"].append({"sid": "S2", "interest": "business_interruption", "role": "consequential"})
+refused(g, "G  a consequential section responding to an unstated interruption", "STATED interruption")
+# exclusions / warranties — wording and observed facts, never presence alone
+g = copy.deepcopy(RESOLVED); g["expected_derivation"]["exclusions"][0]["effect"] = "excludes"
+refused(g, "G  a definite exclusion effect without the exclusion's wording", "exclusion's own wording")
+g = copy.deepcopy(RESOLVED); g["expected_derivation"]["coverage_status"] = "excluded"
+refused(g, "G  coverage 'excluded' with no exclusion expected to exclude", "whose effect is 'excludes'")
+g = copy.deepcopy(RESOLVED); g["claim_truth"]["normalized_peril"] = "unknown"
+g["expected_derivation"].update(coverage_status="requires_confirmation", claim_admissibility="requires_confirmation")
+refused(g, "G  a definite exclusion engagement with the cause unknown", "definite engagement")
+_W = {"pid": "x9", "title": "Storage warranty", "provision_type": "warranty", "wording_status": "present", "sid": "S1",
+      "origin": {"source_type": "policy_document", "document_id": "synthetic_schedule.pdf", "page": 3},
+      "wording": "Warranted that stock is stored at least 15 cm above floor level."}
+for _comp, _needle in (("breached", "never inferred"), ("verified", "OBSERVED claim fact")):
+    g = copy.deepcopy(RESOLVED); g["policy_truth"]["provisions"].append(dict(_W))
+    g["expected_derivation"]["warranties"] = [{"pid": "x9", "present": True, "applicable": "unknown", "compliance": _comp,
+                                               "consequence_known": True}]
+    refused(g, "G  a warranty expected '%s'" % _comp, _needle)
+g = copy.deepcopy(RESOLVED); g["policy_truth"]["provisions"].append({k: v for k, v in _W.items() if k != "wording"})
+g["expected_derivation"]["warranties"] = [{"pid": "x9", "present": True, "applicable": "unknown", "compliance": "unknown",
+                                           "consequence_known": True}]
+refused(g, "G  a warranty's consequence 'known' without its wording", "known consequence")
+g = copy.deepcopy(RESOLVED); g["policy_truth"]["provisions"].append(dict(_W, wording_status="referenced_unavailable"))
+del g["policy_truth"]["provisions"][-1]["wording"]
+g["expected_derivation"]["warranties"] = [{"pid": "x9", "present": False, "applicable": "true", "compliance": "unknown",
+                                           "consequence_known": False}]
+refused(g, "G  a definite warranty applicability without the provision present", "definite applicability")
+# add-ons and excess choices
+g = copy.deepcopy(RESOLVED); g["policy_truth"]["values"][3].update(value_state="nil", raw="NIL", amount=None)
+refused(g, "G  an add-on 'triggered' that the policy does not grant", "extension granted")
+g = copy.deepcopy(RESOLVED); g["expected_derivation"]["addons"][0]["state"] = "claimed_pending_support"
+refused(g, "G  an add-on 'claimed' with no expense stated as claimed", "expense stated as claimed")
+g = _G("syn_mce_C_flood_erected.json"); g["claim_truth"].update(normalized_peril="unknown", risk_stage="unknown")
+refused(g, "G  one excess chosen among several with the peril and the stage unknown", "choosing one provision")
+# draft real goldens are advisory; confirming one makes the guard apply
+_conf_bad = [g for g in _real if PG.sufficiency_errors(dict(g, review=dict(g["review"], status="confirmed")), ONTO)]
+ok(_conf_bad and all(not errs(g) for g in _conf_bad)
+   and all(any(x.startswith("sufficiency: ") for x in errs(dict(g, review=dict(g["review"], status="confirmed"))))
+           for g in _conf_bad),
+   "G  %d DRAFT real golden(s) validate as advisory; the same golden CONFIRMED is refused until its evidence is in"
+   % len(_conf_bad))
+# generic: reads record kinds and reference tables — names no golden, case, insurer or family
+import inspect  # noqa: E402
+_gsrc = "".join(inspect.getsource(f) for f in (PG.sufficiency_errors, PG._grant_reading, PG._found, PG._has, PG._norm,
+                                              PG._txv, PG.normative))
+_ids = {g["id"] for g in _all.values()}
+ok("program_family" not in _gsrc and not re.search(r"""family["')\]]*\s*(==|!=|\bin\b)\s*["'(\[{]""", _gsrc)
+   and not re.search(r"\d{5,}|AKG|/26-27/", _gsrc) and not [i for i in _ids if i in _gsrc],
+   "G  the guard never branches on a program / section family and names no golden or case")
+_fams = set(ONTO["program_family"]["values"]) | set(ONTO["section_family"]["values"])
+_lits = {n.value for n in __import__("ast").walk(__import__("ast").parse(__import__("textwrap").dedent(_gsrc)))
+         if isinstance(n, __import__("ast").Constant) and isinstance(n.value, str)}
+ok(not (_lits & _fams) - set(ONTO["section_interest"]["values"]),
+   "G  no family value is a literal in the guard (an interest named like a family is an interest)")
 
 # ═══ Z — offline ═══════════════════════════════════════════════════════════
 print("\nZ  offline")

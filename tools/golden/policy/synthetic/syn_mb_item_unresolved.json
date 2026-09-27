@@ -112,6 +112,21 @@
           "page": 2
         }
       }
+    ],
+    "provisions": [
+      {
+        "pid": "x1",
+        "title": "Machinery breakdown insuring clause",
+        "provision_type": "insuring_clause",
+        "wording_status": "present",
+        "sid": "S1",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 1
+        },
+        "wording": "The insurers will indemnify the insured against unforeseen and sudden physical damage to the insured machinery by mechanical or electrical breakdown."
+      }
     ]
   },
   "claim_truth": {
