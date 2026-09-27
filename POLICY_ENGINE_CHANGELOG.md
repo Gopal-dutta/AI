@@ -1,4 +1,4 @@
-# Policy Intelligence Engine — Change Record (P0A → P5)
+# Policy Intelligence Engine — Change Record (P0A → P6)
 
 Companion to `POLICY_ENGINE_PLAN.md` (the roadmap) and `CLAUDE.md` (the rulebook).
 This file records **what each completed phase actually delivered**: files, decisions,
@@ -7,9 +7,9 @@ is final once the phase is closed.
 
 ## CURRENT PROJECT STATE
 
-- **Latest fully closed phase: P5**
-- **Next eligible phase: P6**
-- **P6 status: NOT STARTED** — starts only on the user's instruction.
+- **Latest fully closed phase: P6**
+- **Next eligible phase: P7**
+- **P7 status: NOT STARTED** — starts only on the user's instruction.
 
 ## Phase-closure rule (permanent)
 
@@ -36,7 +36,7 @@ same provider-call behaviour.
 **Invariant for every phase so far:** offline only (no provider, OCR, embedding,
 website-API or web call in any test), no case / insurer literal in production code,
 no change to the v1 pipeline, nothing wired (`POLICY_ENGINE` defaults to `v1`),
-nothing committed.
+committed only on the user's instruction (branch `policy-engine-cloud` from P6).
 
 | Phase | Date | Status | Tests at completion |
 |---|---|---|---|
@@ -51,6 +51,7 @@ nothing committed.
 | P3 | 2026-09-26 | **closed** (closure audit: 11 blockers found and fixed) | numbers 270 · layout 131 · golden spec 249 · model 79 |
 | P4 | 2026-09-27 | **closed** (closure audit: 24 blockers found and fixed, 2 of them in P3) | reconcile 182 · numbers 272 · layout 131 · golden spec 265 · model 79 |
 | P5 | 2026-09-27 | **closed** (closure audit: 14 blockers found and fixed, 1 of them in P3) | claim 164 · reconcile 182 · numbers 273 · layout 131 · golden spec 306 · model 79 |
+| P6 | 2026-09-27 | **closed** (closure audit: 21 blockers found and fixed, none in P0 – P5) | derive 174 · golden spec 318 · model 79 · claim 159 · reconcile 166 · numbers 255 · layout 108 (cloud checkout: local-only corpus sweeps absent) |
 
 ---
 
@@ -668,3 +669,183 @@ shape still loads).
 **Final test counts:** claim 164 · reconcile 182 · numbers 273 · layout 131 · golden
 spec 306 · model 79 — all 0 failed; compileall clean; scorecard identical to
 `baseline_v1.json`.
+
+---
+
+## P6 — the Derivation engine, replay mode (S9)
+
+Pre-P6 integrity (cloud checkout, branch `policy-engine-cloud`, commit a4d66a3): P0A –
+P5 statuses verified in the plan, this record and the code; golden spec 306 · model 79
+· layout 108 · numbers 255 · reconcile 166 · claim 159 re-run green before any change.
+The cloud checkout has no `storage/` or `Cases/` (local-only by design), so the corpus
+sweeps of layout / numbers / reconcile / claim skip their local parts; nothing was
+fabricated to replace them. No P0 – P5 regression was found by P6.
+
+**Files.** New: `backend/policy_engine/derive.py`, `backend/data/policy_taxonomy.json`,
+`tools/policy_replay.py`, `tools/test_policy_derive.py`. Changed (additive):
+`backend/data/policy_ontology.json`, `backend/policy_engine/model.py`,
+`backend/policy_engine/__init__.py` (docstring), `tools/golden/policy/scoring.md`
+(one clarification), `POLICY_ENGINE_PLAN.md`, `CLAUDE.md`. No v1 file, no golden and no
+earlier-phase test touched; the golden spec's +12 checks are its automatic walk of the
+six new control vocabularies.
+
+**derive.py.** `derive(policy, claim) -> Derivation` — deterministic, offline; the
+result is re-loaded through `from_dict` and `check_links` (every record validated,
+serialisation proven). `claim_context(claim)` reads a P1 brief or a full P5 claim model
+(events, cause statements per level, subjects, phases, interests, expenses, values);
+negation applies to claim text only, never to policy wording.
+- *Peril mapping:* claim peril candidates -> policy peril groups (direct vs possible)
+  from the taxonomy; several candidates stay several (PERIL_MAPPING_AMBIGUOUS).
+- *Sections (plural):* engaged per peril (named perils, all-risks programmes, cover
+  indicators printed YES / NO per peril group), stage (site / transit / marine
+  accumulation regimes), interest (MD / BI / liability) and claimed interest (occurred
+  vs claimed — physical damage never implies an MD claim). A heading is not cover.
+- *Subject mapping:* by labelled identifier (boundary-safe; a prefix matching several
+  -> item_unresolved, all kept, common parent kept), by subject-matter category with
+  taxonomy parents, section-only value, location via `applies_to_location`; never by
+  amount; a claim that does not say what was damaged is a missing fact, not "not insured".
+- *Operative value:* the most specific operative node that measures the damaged
+  interest; totals / parents / components / narrower caps kept with their roles; several
+  interests -> `resolved_per_subject`; two unrelated grounded values -> conflict_unresolved.
+  Effects only from P4: a strong relation in force on the loss date (every date reading
+  inside the window) changes a value; otherwise both stay (SI_CONFLICT). An amending
+  document's value with no relation competes — neither side wins silently.
+- *Limits:* each characterised — `limit_kind`, scope, trigger, amount / formula,
+  `limit_relationship` to the operative value, engaged for this claim (conveyance /
+  location only when the claim's facts tie to the scope; a section whose response is
+  open -> not_determined). Floater: shared, never allocated, member location named.
+- *Add-ons:* granted / triggered / incurred / claimed / supported / assessed kept apart
+  (the model rejects an inconsistent state).
+- *Exclusions:* presence, engagement (direct / potential / insufficient facts / not
+  triggered), factual status and effect per concept; every concept a wording names is
+  judged; a title without wording -> effect `unknown_pending_facts`; excludes only when
+  directly engaged.
+- *Warranties / conditions:* present, facts sought (stage questions); never a breach.
+- *Excess engine:* peril-specific overrides, the most specific stage scope, maybe
+  candidates -> requires_confirmation with the stage question; fixed / % of SI / % of
+  claim / min / max / multiplier / referenced computed only when every base is uniquely
+  grounded in one explicit currency (FORMULA_BASE_UNRESOLVED otherwise); a claim-amount
+  base waits for assessment; stated exchange rates only (CURRENCY_NOT_CONVERTED).
+- *Valuation* basis candidate as stated; *co-insurance* 100% risk basis (SHARE_NOT_SI);
+  *negative reasoning* (`Rejection` per competitor); *missing information* with what it
+  resolves; *confidence gate* (resolved / ambiguous / conflict_unresolved /
+  requires_confirmation / unknown; a low-confidence conclusion is never resolved).
+- *Coverage vs admissibility:* coverage_status from sections; `admissibility_inputs`
+  (period, loss date, coverage, claimed interest, insured subject, operative value,
+  exclusions, warranties / conditions, trigger conditions) — ok / fails /
+  requires_confirmation / not_determined / not_supplied; admissibility is never
+  concluded past an open input.
+- *Trigger graph:* claim fact -> peril -> insuring / indicator -> exclusion -> section ->
+  extension -> condition -> interest -> operative value -> valuation -> limits ->
+  deductible, every step with its policy ids, claim ids, relation ids, method, status,
+  confidence, reason codes and missing facts.
+
+**policy_taxonomy.json.** Advisory reference data only (`_doc` on every key): peril
+groups, section-family response, all-risks programmes, interests, subject parents,
+regimes and stages, conveyance modes, limit-kind signals, total labels, cover-indicator
+signals, excess signals, property categories, formula bases, add-on / exclusion /
+warranty / condition concepts, valuation signals, stage questions. Every term it names
+is an ontology value; no case, insurer or decision in it; derive.py carries no family,
+peril, stage or category literal.
+
+**Ontology (additive).** Control `conclusion_status`, `limit_kind`,
+`limit_relationship`, `mapping_status`, `admissibility_check`, `admissibility_outcome`;
+`operative_value_status` + `resolved_per_subject`; reason codes VALUE_CONCEPT_UNKNOWN,
+NONCOMPLIANCE_CANDIDATE, SHARE_NOT_SI, PERIL_MAPPING_AMBIGUOUS,
+WORDING_NOT_CHARACTERISED, BASIS_STATED, DUPLICATE_OF, MORE_SPECIFIC_GOVERNS,
+SEVERAL_SECTIONS. Domain vocabularies unchanged.
+
+**Model (additive; every earlier shape still loads).** DerivationInfo carries the trail
+(policy / claim / relation ids, reason codes, status, missing); new SubjectMapping,
+AdmissibilityInput, Finding, ValuationDecision, Participation, Rejection,
+ExcessComputation; SublimitDecision (kind, relationship, trigger, scope, amount),
+ExcessDecision (sid, computation, rejected), AddonDecision (state checked against its
+dimensions), ExclusionDecision (excludes only when direct), WarrantyDecision,
+SectionDecision extended; Derivation + subject_values, admissibility_inputs, findings,
+valuation, participation, claim_value_ids, excesses.
+
+**policy_replay.py.** One golden, all, or `--synthetic`; `--trail`, `--json`.
+Synthetic and confirmed goldens are NORMATIVE, drafts ADVISORY (differences printed as
+review questions, never failures). Scores `expected_derivation`, machine-checks every
+`must_not_infer` statement (none unchecked), the uncertainty paths and the scorecard
+gates, and compares with `baseline_v1.json`. Goldens are read, never written.
+
+### P6 closure audit
+
+**A. Blockers — all fixed** (each has a regression in `test_policy_derive.py`)
+
+| # | Blocker | Fix |
+|---|---|---|
+| A1 | Claim-side negation filtering applied to policy wording ("shall not be liable for … theft" lost its concept) | negation only on claim text |
+| A2 | A schedule item number ("1") was "found" in free claim text ("1 motor burnt") | only real identifiers are searched, boundary-safe |
+| A3 | An ambiguous loss date blocked an endorsement effect even when every reading fell inside the window | decided when all readings agree; split readings -> requires_confirmation (DATE_PARSE_AMBIGUOUS) |
+| A4 | A consequential-loss exclusion demoted MD cover when BI was claimed | it restricts the MD section; MD cover stays |
+| A5 | One unresolved subject stripped the resolved subject's value of its operative role | roles derived from each subject mapping |
+| A6 | A limit of a section whose response is open read "not triggered" | not_determined |
+| A7 | An inferred parent (same section + total label) carried high confidence | confidence follows the evidence (inferred medium, strong relation high) |
+| A8 | A claim silent on the damaged subject concluded "different interest / not admissible" | the fact is missing; nothing concluded |
+| A9 | A policy model with no sections was evaluated as "not insured" | not evaluated; missing structure reported |
+| A10 | Claimed-interest logic let physical damage imply an MD claim | occurred vs claimed kept apart |
+| A11 | An exclusion known by title only was given an effect | `unknown_pending_facts` + "full wording of …" missing |
+| A12 | An amending document's SI with no stated scope and no relation was silently outranked by the base | both compete, SI_CONFLICT |
+| A13 | The floater mapping did not name the shared relation / member location | trail names both |
+| A14 | One of several candidate perils denied by a NO indicator denied the whole section | per-peril denial: all denied -> not granted; partial / clash -> requires_confirmation (PERIL_MAPPING_AMBIGUOUS) |
+| A15 | Only the first concept an exclusion names was judged | every concept judged; the winner's gap alone recorded |
+| A16 | Goldens without a policy state produced period "ok" | `not_supplied`, confidence capped |
+| A17 | item_unresolved lost the common parent | `_common_parents` for every mapping |
+| A18 | Set iteration made derivations hash-seed dependent | policy order throughout; identical across seeds |
+| A19 | Family / stage / floater literals in derive.py | moved to the taxonomy (`all_risks_programs`, `floater_bases`, `conveyance_regimes`) |
+| A20 | A reason-less `why` failed AdmissibilityInput validation | `why` dropped when no code |
+| A21 | The excess of a section the loss does not engage was silently absent from the excess decision (03887 / 03888: the Fire-section excess on a theft) | named in `rejected` with its section's reason (an open section's excess is not rejected); every excess rejection's `why` is a readable sentence (scope vs the loss peril / stage / item), not a terse code trail |
+
+**B. Intentional deferrals** (none violates a P6 exit criterion)
+
+1. The v1 → model converter and the stored v1 extraction replay — P7 (the adapter owns
+   the v1 shapes; `storage/` is local-only, so it cannot be validated here). The replay
+   tool and the suite print SKIP, never a pretended run.
+2. Wording characterisation (a clause regime or exclusion effect read from the policy's
+   own wording) — S8 / P9; until then taxonomy-only characterisation stays
+   requires_confirmation (WORDING_NOT_CHARACTERISED).
+3. Per-event derivation for multi-event claims — one derivation per claim today; events
+   stay separate facts in the P5 model.
+4. Surveyor selections / human confirmations as derivation inputs — P7 / P10.
+5. A claim-amount excess base — computed at assessment, never from a claim figure.
+6. Replay against the stored 03986 extraction — local-only; the committed 03986 golden
+   is the regression (advisory, agrees fully).
+
+**C. Open insurance questions** (not guessed; the derivation stays open where they bite)
+
+1. Does "unauthorised entry by bending the fencing" satisfy a forcible-entry condition
+   (03887 / 03888)? Kept requires_confirmation; the draft goldens say admissible.
+2. The draft goldens list v4 + v5 as excess candidates (03887 / 03888 / 04118). P6
+   selects v4 and names v5 as rejected with its reason (03887 / 03888: its section is not
+   engaged by the theft; 04118: it measures another subject). Is "candidates" every
+   excess considered, or only those that could govern?
+3. Money in transit vs in premises (03989): which cover and limit respond is not stated
+   by the claim facts; the draft golden's missing item is worded differently.
+4. Does a site-storage phase fall inside an erection section's location clause regime?
+5. Does a storage & erection excess scope include testing?
+6. Is a consequential-loss exclusion's effect on MD cover "restricts" or "none"?
+7. The base of "% of claim amount" — claimed, assessed or adjusted?
+8. May absence of a transit / add-on trigger be concluded when the stage is unknown?
+   P6 says not_determined.
+9. `scoring.md` "normalised substring" for missing information is applied as token
+   containment (clarified in the file; no golden changed).
+
+**Replay.** Normative goldens 17 / 17 PASS (every `must_not_infer` machine-checked);
+advisory 3 / 7 agree fully (03790, 03843, 03986); 03887 / 03888 / 03989 / 04118 differ
+only on the open questions above. v1 baseline vs P6 on the golden policy truth: v1
+printed a banned value as Sum Insured in 5 of the 6 cases with a stored v1 output; P6
+selects no banned value as primary in any of the 7. 03986: CEV and components related,
+extension SI not replacing CEV, transit limits and TPL not primary, debris /
+professional fees / off-site separate, location clause potentially applicable, Memo 6
+missing — with no case literal in the engine.
+
+**Confirmed:** deterministic, offline (providers poisoned, sockets blocked), no provider
+path; no case / insurer / family literal in derive.py or its data; P5 still takes no
+policy input; `POLICY_ENGINE` defaults to v1 and nothing outside the engine imports it
+(v2 unwired); no production integration; goldens unmodified.
+
+**Final test counts (cloud checkout, local-only corpus absent):** derive 174 · claim
+159 · reconcile 166 · numbers 255 · layout 108 · golden spec 318 · model 79 — all 0
+failed; `compileall backend tools frontend` clean.

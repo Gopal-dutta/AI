@@ -65,6 +65,11 @@ def L():
     return field(default_factory=list)
 
 
+def CL(key: str):
+    """A list field whose items are restricted to a CLOSED ontology vocabulary."""
+    return field(default_factory=list, metadata={"control": key})
+
+
 _ISO = re.compile(r"^[A-Z]{3}$")
 
 
@@ -232,16 +237,26 @@ class Origin(_Rec):
 
 @dataclass
 class DerivationInfo(_Rec):
-    """HOW a conclusion was produced. Anything but 'direct' names its inputs."""
+    """HOW a conclusion was produced. Anything but 'direct' names its inputs. P6 adds the
+    trail of a derived conclusion: which policy nodes, claim facts and relations it rests
+    on, the reason codes behind it, where it stands (conclusion_status) and what is missing."""
     method: str = C("derivation_method")
     inputs: List[str] = L()
     output: Optional[str] = None
     confidence: Optional[str] = C("confidence", None)
+    status: Optional[str] = C("conclusion_status", None)
+    policy_ids: List[str] = L()
+    claim_ids: List[str] = L()
+    relation_ids: List[str] = L()
+    reason_codes: List[str] = CL("reason_code")
+    missing: List[str] = L()
 
     def validate(self, where=""):
         super().validate(where)
         if self.method != "direct" and not self.inputs:
             raise ModelError("%s: a %s derivation must name its input evidence" % (where, self.method))
+        if self.status == "resolved" and self.confidence in ("low", "unknown"):
+            raise ModelError("%s: a %s-confidence conclusion is never 'resolved'" % (where, self.confidence))
 
 
 @dataclass
@@ -447,11 +462,6 @@ class EffectiveWindow(_Rec):
         super().validate(where)
         if not self.from_:
             raise ModelError("%s: an effective window needs a start" % where)
-
-
-def CL(key: str):
-    """A list field whose items are restricted to a CLOSED ontology vocabulary."""
-    return field(default_factory=list, metadata={"control": key})
 
 
 @dataclass
@@ -1149,6 +1159,7 @@ class OperativeValue(_Why):
     reason_code: Optional[str] = C("reason_code", None)
     why: Optional[str] = None
     missing_fact: Optional[str] = None
+    derivation: Optional[DerivationInfo] = None
 
     def validate(self, where=""):
         super().validate(where)
@@ -1156,7 +1167,7 @@ class OperativeValue(_Why):
             raise ModelError("%s: operative value needs a reason_code" % where)
         if self.status == "resolved" and len(self.vids) != 1:
             raise ModelError("%s: 'resolved' names exactly one value" % where)
-        if self.status in ("conflict_unresolved", "item_unresolved") and len(self.vids) < 2:
+        if self.status in ("conflict_unresolved", "item_unresolved", "resolved_per_subject") and len(self.vids) < 2:
             raise ModelError("%s: %s names at least two values" % (where, self.status))
         if self.status == "requires_confirmation" and not self.missing_fact:
             raise ModelError("%s: requires_confirmation names the missing fact" % where)
@@ -1168,24 +1179,80 @@ class RoleAssignment(_Why):
     role: str = C("derivation_role")
     reason_code: Optional[str] = C("reason_code", None)
     why: Optional[str] = None
+    derivation: Optional[DerivationInfo] = None
 
 
 @dataclass
 class SublimitDecision(_Why):
+    """P6: a limit characterised as its own node — type, scope, trigger, amount /
+    formula, relationship to the selected operative value, and whether THIS claim
+    engages it. Never an insured value."""
     vid: str
     state: str = C("sublimit_state")
     reason_code: str = C("reason_code")
     why: Optional[str] = None
+    limit_kind: Optional[str] = C("limit_kind", None)
+    relationship: Optional[str] = C("limit_relationship", None)
+    trigger: Optional[str] = None
+    scope: Optional[Scopes] = None
+    amount: Optional[float] = None
+    raw: Optional[str] = None
+    currency: Optional[Currency] = None
+    derivation: Optional[DerivationInfo] = None
+
+
+@dataclass
+class Rejection(_Why):
+    """A competitor that was considered and not selected, with its reason (negative reasoning)."""
+    ref: str
+    reason_code: str = C("reason_code")
+    why: Optional[str] = None
+
+
+@dataclass
+class ExcessComputation(_Rec):
+    """The selected excess as STRUCTURE (P3 formula) and, only when every base / reference
+    is uniquely grounded in one explicit currency, its computed figure."""
+    status: str = C("reference_resolution")
+    limit_type: Optional[str] = C("limit_type", None)
+    operator: Optional[str] = C("formula_operator", None)
+    percentage: Optional[float] = None
+    multiplier: Optional[float] = None
+    base_ref: Optional[str] = None
+    base_vid: Optional[str] = None
+    minimum: Optional[str] = None
+    minimum_vid: Optional[str] = None
+    maximum: Optional[str] = None
+    maximum_vid: Optional[str] = None
+    result: Optional[str] = None
+    result_currency: Optional[str] = None
+    reason_code: Optional[str] = C("reason_code", None)
+    derivation: Optional[DerivationInfo] = None
+
+    def validate(self, where=""):
+        super().validate(where)
+        if self.result is not None:
+            zero = self.result in ("0", "0.00")               # a declared nil excess is nil in any currency
+            if self.status != "resolved" or not self.result_currency and self.limit_type != "time" and not zero:
+                raise ModelError("%s: a computed excess is resolved and names its currency" % where)
+            if self.derivation is None or not self.derivation.inputs:
+                raise ModelError("%s: a computed excess names its inputs" % where)
+        elif self.status == "resolved" and self.limit_type != "time":
+            raise ModelError("%s: a resolved computation carries its result" % where)
 
 
 @dataclass
 class ExcessDecision(_Why):
     status: str = C("excess_status")
     vid: Optional[str] = None
+    sid: Optional[str] = None
     candidates: List[str] = L()
     missing_fact: Optional[str] = None
     reason_code: Optional[str] = C("reason_code", None)
     why: Optional[str] = None
+    computation: Optional[ExcessComputation] = None
+    rejected: List[Rejection] = L()
+    derivation: Optional[DerivationInfo] = None
 
     def validate(self, where=""):
         super().validate(where)
@@ -1193,6 +1260,8 @@ class ExcessDecision(_Why):
             raise ModelError("%s: requires_confirmation lists >= 2 candidates and the missing fact" % where)
         if self.status == "selected" and not self.vid:
             raise ModelError("%s: a selected excess names its value" % where)
+        if self.computation is not None and self.status != "selected":
+            raise ModelError("%s: only a selected excess carries a computation" % where)
 
 
 @dataclass
@@ -1202,29 +1271,53 @@ class AddonDecision(_Why):
     reason_code: str = C("reason_code")
     why: Optional[str] = None
     dims: Dict[str, str] = field(default_factory=dict)
+    derivation: Optional[DerivationInfo] = None
 
     def validate(self, where=""):
         super().validate(where)
         for k, v in self.dims.items():
             O.check_control("addon_dimension", k, where)
             O.check_control("tri_state", v, where)
+        d = self.dims
+        if not d:
+            return
+        # plan 8.9: the lifecycle dimensions are separate facts; a state may not claim more than they show
+        if self.state == "applicable" and not all(d.get(k) == "true" for k in ("granted", "triggered", "claimed", "supported")):
+            raise ModelError("%s: 'applicable' needs granted, triggered, claimed AND supported" % where)
+        if self.state == "claimed_pending_support" and (d.get("claimed") != "true" or d.get("supported") == "true"):
+            raise ModelError("%s: claimed_pending_support needs claimed true and support not established" % where)
+        if self.state == "triggered_not_claimed" and (d.get("triggered") != "true" or d.get("claimed") == "true"):
+            raise ModelError("%s: triggered_not_claimed needs triggered true and claimed not true" % where)
 
 
 @dataclass
-class ExclusionDecision(_Rec):
+class ExclusionDecision(_Why):
     pid: str
     present: bool
     engagement: str = C("exclusion_engagement")
     effect: str = C("exclusion_effect")
+    reason_code: Optional[str] = C("reason_code", None)
+    why: Optional[str] = None
+    derivation: Optional[DerivationInfo] = None
+
+    def validate(self, where=""):
+        super().validate(where)
+        if self.effect == "excludes" and self.engagement != "direct":
+            raise ModelError("%s: an exclusion excludes only when factually engaged 'direct'" % where)
 
 
 @dataclass
-class WarrantyDecision(_Rec):
+class WarrantyDecision(_Why):
     pid: str
     present: bool
     applicable: str = C("tri_state")
     compliance: str = C("warranty_compliance")
     consequence_known: bool = False
+    provision_type: Optional[str] = C("provision_type", None)
+    reason_code: Optional[str] = C("reason_code", None)
+    why: Optional[str] = None
+    evidence_ids: List[str] = L()
+    derivation: Optional[DerivationInfo] = None
 
 
 @dataclass
@@ -1233,12 +1326,17 @@ class SectionDecision(_Why):
     engaged: str = C("tri_state")
     reason_code: str = C("reason_code")
     why: Optional[str] = None
+    coverage: Optional[str] = C("coverage_status", None)
+    role: Optional[str] = C("section_role", None)
+    derivation: Optional[DerivationInfo] = None
 
 
 @dataclass
 class MissingInfo(_Rec):
     fact: str
     resolves: str = ""
+    reason_code: Optional[str] = C("reason_code", None)
+    ids: List[str] = L()
 
 
 @dataclass
@@ -1247,6 +1345,66 @@ class TriggerStep(_Rec):
     value: Any = None
     origin: Optional[Origin] = None
     derivation: Optional[DerivationInfo] = None
+
+
+@dataclass
+class SubjectMapping(_Why):
+    """P6: one damaged claim subject (or claimed interest) mapped onto the policy's insured-
+    value nodes. Several candidates are kept; a value is never matched by its amount."""
+    subject: str
+    status: str = C("mapping_status")
+    interest: Optional[str] = C("section_interest", None)
+    description: Optional[str] = None
+    vids: List[str] = L()
+    sids: List[str] = L()
+    reason_code: Optional[str] = C("reason_code", None)
+    why: Optional[str] = None
+    derivation: Optional[DerivationInfo] = None
+
+    def validate(self, where=""):
+        super().validate(where)
+        if self.status in ("item_matched", "subject_matched", "section_matched") and len(self.vids) != 1:
+            raise ModelError("%s: a matched subject names exactly one value" % where)
+        if self.status in ("item_unresolved", "conflict_unresolved") and len(self.vids) < 2:
+            raise ModelError("%s: %s keeps every candidate (>= 2)" % (where, self.status))
+
+
+@dataclass
+class AdmissibilityInput(_Why):
+    check: str = C("admissibility_check")
+    outcome: str = C("admissibility_outcome")
+    reason_code: Optional[str] = C("reason_code", None)
+    why: Optional[str] = None
+    ids: List[str] = L()
+
+
+@dataclass
+class Finding(_Why):
+    """A conflict or a note the surveyor must see (both values kept; never repaired)."""
+    reason_code: str = C("reason_code")
+    ids: List[str] = L()
+    why: Optional[str] = None
+
+
+@dataclass
+class ValuationDecision(_Why):
+    """The valuation / settlement basis CANDIDATE for the mapped interest, as the policy
+    states it. Never an assessed loss."""
+    status: str = C("conclusion_status")
+    valuation_basis: List[Term] = D("valuation_basis", factory=list)
+    coverage_basis: List[Term] = D("coverage_basis", factory=list)
+    sources: List[str] = L()
+    reason_code: Optional[str] = C("reason_code", None)
+    why: Optional[str] = None
+
+
+@dataclass
+class Participation(_Why):
+    """Co-insurance: the insured value is stated for 100% risk; a share never reduces it."""
+    risk_basis: str = "100%"
+    shares: List[CoInsuranceShare] = L()
+    reason_code: Optional[str] = C("reason_code", None)
+    why: Optional[str] = None
 
 
 @dataclass
@@ -1265,11 +1423,21 @@ class Derivation(_Rec):
     missing_information: List[MissingInfo] = L()
     trigger_graph: List[TriggerStep] = L()
     confidence: Optional[str] = C("confidence", None)
+    subject_values: List[SubjectMapping] = L()
+    admissibility_inputs: List[AdmissibilityInput] = L()
+    findings: List[Finding] = L()
+    valuation: Optional[ValuationDecision] = None
+    participation: Optional[Participation] = None
+    claim_value_ids: List[str] = L()
+    excesses: List[ExcessDecision] = L()
 
     def validate(self, where=""):
         super().validate(where)
         if self.operative_value is None:
             raise ModelError("%s: a derivation states its operative value (status 'none' when there is none)" % where)
+        roles = [r.vid for r in self.derivation_roles]
+        if len(roles) != len(set(roles)):
+            raise ModelError("%s: a value takes one derivation role" % where)
 
 
 def check_links(policy: PolicyModel, derivation: Derivation) -> List[str]:
@@ -1295,7 +1463,12 @@ def check_links(policy: PolicyModel, derivation: Derivation) -> List[str]:
     refs = [(d.vid, "sublimit") for d in derivation.sublimits] + [(d.pid, "add-on") for d in derivation.addons] \
         + [(d.pid, "exclusion") for d in derivation.exclusions] + [(d.pid, "warranty") for d in derivation.warranties] \
         + [(d.sid, "section decision") for d in derivation.section_decisions]
-    if derivation.excess:
-        refs += [(x, "excess") for x in ([derivation.excess.vid] if derivation.excess.vid else []) + derivation.excess.candidates]
+    for e in ([derivation.excess] if derivation.excess else []) + derivation.excesses:
+        refs += [(x, "excess") for x in ([e.vid] if e.vid else []) + e.candidates + ([e.sid] if e.sid else [])]
+        refs += [(x.ref, "excess rejection") for x in e.rejected]
+    for m in derivation.subject_values:
+        refs += [(x, "subject mapping") for x in m.vids + m.sids]
+    if derivation.valuation:
+        refs += [(x, "valuation source") for x in derivation.valuation.sources]
     errs += ["%s refers to %r, not in the policy" % (what, i) for i, what in refs if i not in ids]
     return errs

@@ -2,8 +2,8 @@
 
 > **Status:** v0.3 — 2026-09-26 — normalised implementation contract
 > (§2.13 lists the review corrections; §20 the self-audit).
-> **Latest fully closed phase: P5** (P0A – P5 closed after their closure audits,
-> `POLICY_ENGINE_CHANGELOG.md`). **Next eligible phase: P6.** **P6 status: NOT STARTED.**
+> **Latest fully closed phase: P6** (P0A – P6 closed after their closure audits,
+> `POLICY_ENGINE_CHANGELOG.md`). **Next eligible phase: P7.** **P7 status: NOT STARTED.**
 >
 > **Phase-closure rule (permanent):** a phase is complete only when its known defects
 > are resolved or explicitly classified as intentional later-phase work AND its exit
@@ -1541,8 +1541,11 @@ embedding call, Sarvam and the socket layer at import.
 
 ### 14.6 Tools
 
-- `tools/policy_replay.py <CASE>` — runs S0 and S3–S10 over stored OCR text and the
-  stored (converted) extraction; prints the derivation and trigger graph. Zero calls.
+- `tools/policy_replay.py [GOLDEN ...] [--synthetic] [--trail] [--json]` — P6: runs the
+  derivation over committed goldens (synthetic / confirmed normative, drafts advisory),
+  scores it and prints the derivation and trigger graph. Zero calls. The stored-extraction
+  replay (S0 and S3–S10 over stored OCR text and the converted v1 extraction) arrives with
+  the P7 converter.
 - `tools/policy_scorecard.py [CASE ...]` — scores extraction, claim-model and
   derivation precision separately, plus `must_extract` / `must_not_infer` /
   `must_never_be_primary_si`, grounding rate and quarantine count.
@@ -1678,8 +1681,14 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 - **Status (2026-09-27): CLOSED** after the P5 closure audit (`POLICY_ENGINE_CHANGELOG.md`).
 
 ### P6 — Derivation engine, replay mode (S9)
-- [ ] `derive.py` (claim peril candidates -> policy peril families via `policy_taxonomy.json` (moved here from P5), trigger graph, operative node, sublimit characterisation evaluation, excess engine, states, negative reasoning, missing info, confidence gate); v1 → model converter; `tools/policy_replay.py`; `tools/test_policy_derive.py`.
-- **Exit:** scenario matrices 100%; scorecard beats the P0B baseline wherever the stored extraction allows.
+- [x] `backend/policy_engine/derive.py` — `derive(policy, claim) -> Derivation` (validated, JSON round-trip, `check_links` clean), `claim_context(claim)` over a P1 brief or a full P5 claim model: claim peril candidates -> peril groups via `policy_taxonomy.json` (moved here from P5); sections plural (peril / stage / interest / cover indicators, a heading is not cover); subject mapping (identifier, prefix -> item_unresolved, category + parents, location via `applies_to_location`, never by amount); the most specific operative node with parents / components / caps kept apart; P4 effects only (strong + in force on the loss date, else SI_CONFLICT, never latest-wins); limits characterised (kind, scope, trigger, amount / formula, relationship, engaged); add-on lifecycle; exclusions (presence / engagement / factual status / effect); warranties (never a breach); excess engine (peril / stage scope, formula bases computed only when uniquely grounded, stated rates only); valuation candidate; co-insurance 100% basis; floater never allocated; negative reasoning (`Rejection`s); missing info; confidence gate; the 12-step trigger graph.
+- [x] `backend/data/policy_taxonomy.json` — advisory reference data: peril groups (direct vs possible), section-family response, regimes, conveyance / stage vocab, limit-kind signals, add-on / exclusion / warranty concepts, formula bases, valuation signals, stage questions. Candidates only; the policy's own wording and structure outrank it.
+- [x] Ontology (additive): control `conclusion_status`, `limit_kind`, `limit_relationship`, `mapping_status`, `admissibility_check`, `admissibility_outcome`; `operative_value_status` + `resolved_per_subject`; 9 reason codes. Model (additive): DerivationInfo trail (policy / claim / relation ids, reason codes, status, missing), SubjectMapping, AdmissibilityInput, Finding, ValuationDecision, Participation, Rejection, ExcessComputation; SublimitDecision / ExcessDecision / AddonDecision / ExclusionDecision / WarrantyDecision / SectionDecision extended; `Derivation.excesses`.
+- [x] `tools/policy_replay.py` — replays one golden / all / `--synthetic`; synthetic + confirmed goldens NORMATIVE, drafts ADVISORY; scores `expected_derivation`, machine-checks every `must_not_infer`, uncertainty paths and the scorecard gates; compares with `baseline_v1.json`; never mutates a golden.
+- [x] `tools/test_policy_derive.py` — the 40-scenario matrix, the 14 `must_not_infer` guarantees, closure-audit regressions, golden replay (17 / 17 normative), 03986 regression, determinism, literal / isolation guards.
+- [ ] v1 → model converter and the stored v1 extraction replay — DEFERRED to P7 (decision log 2026-09-27): it reads the v1 production shapes the P7 adapter owns and cannot be validated without the local-only `storage/`; the replay tool reports it as skipped, never as run.
+- **Exit:** scenario matrices 100% — met (40 / 40 + 14 / 14 + 17 / 17 normative goldens); scorecard vs the P0B baseline — met on the committed golden policy truth (no banned value primary in any of the 7 cases; v1 printed a banned value in 5 of the 6 cases with a stored v1 output); the stored-extraction comparison is the deferred converter above.
+- **Status (2026-09-27): CLOSED** after the P6 closure audit (`POLICY_ENGINE_CHANGELOG.md`).
 
 ### P7 — Report adapter and integration behind the flag (S10)
 - [ ] `adapter.py`; delegation under `POLICY_ENGINE=v2`; decide the "Applicable limits" block rendering (§17 Q4); `DERIVED_VERSION`; `tools/test_policy_adapter.py`; all suites green under v1, affected guards updated under v2; real saved reports re-rendered to a temp `REPORTS_DIR`.
@@ -1767,6 +1776,9 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 | 2026-09-27 | P4 closed after its closure audit; next eligible phase P5 (not started) | user |
 | 2026-09-27 | P5: the claim model carries no policy peril family; perils.json is candidates only; the peril → policy-family mapping moves to P6 | user brief (P5) |
 | 2026-09-27 | P5 closed after its closure audit; next eligible phase P6 (not started) | P5 audit |
+| 2026-09-27 | P6: the v1 → model converter (stored v1 extraction replay) moves to P7 with the adapter that owns the v1 shapes; P6 replays the committed goldens only (storage/ is local-only) | P6 closure audit |
+| 2026-09-27 | P6: the taxonomy is candidates only; a reference-only mapping never grants cover, and a clause regime / exclusion effect not characterised from the policy's own wording stays requires_confirmation (wording characterisation is S8 / P9) | P6 |
+| 2026-09-27 | P6 closed after its closure audit; next eligible phase P7 (not started) | P6 audit |
 
 ---
 

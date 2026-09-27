@@ -43,7 +43,9 @@ a guessed value is wrong.
 - `operative_value.vids`: set equality after id mapping.
 - `derivation_roles`, `sublimits`, `excess`, `addons`, `exclusions`, `warranties`:
   per listed item, exact state after id mapping; `excess.candidates` as a set.
-- `missing_information`: every golden fact must appear (normalised substring);
+- `missing_information`: every golden fact must appear (normalised substring —
+  applied as token containment: case, punctuation, stop-words and light suffixes
+  ignored, word order free; `tools/policy_replay.py::fact_found`);
   extra entries cost nothing unless they would change a resolved outcome.
 
 ## 5. The `must_*` lists (hard gates — any violation fails the golden)

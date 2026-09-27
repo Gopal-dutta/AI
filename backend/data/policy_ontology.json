@@ -11,7 +11,7 @@
     "  conflict_unresolved = two or more grounded answers with overlapping scope and no established relationship.",
     "Plan: POLICY_ENGINE_PLAN.md section 8."
   ],
-  "version": "p5-2026-09-27",
+  "version": "p6-2026-09-27",
   "recognition": {
     "kind": "control",
     "doc": "per-term recognition of a domain value (plan 8.1)",
@@ -500,14 +500,15 @@
   },
   "operative_value_status": {
     "kind": "control",
-    "doc": "plan 9 S9 step 4",
+    "doc": "plan 9 S9 step 4; resolved_per_subject (P6) = several damaged subjects / interests, each measured by its own resolved value (never a conflict)",
     "values": [
       "resolved",
       "requires_confirmation",
       "not_determined",
       "conflict_unresolved",
       "item_unresolved",
-      "none"
+      "none",
+      "resolved_per_subject"
     ]
   },
   "coverage_status": {
@@ -603,7 +604,16 @@
       "CONFIRMATION_PENDING",
       "ITEM_IDENTITY_PARTIAL",
       "PHASE_CONFLICT",
-      "CLAIM_SOURCE_NOT_CLAIM"
+      "CLAIM_SOURCE_NOT_CLAIM",
+      "VALUE_CONCEPT_UNKNOWN",
+      "NONCOMPLIANCE_CANDIDATE",
+      "SHARE_NOT_SI",
+      "PERIL_MAPPING_AMBIGUOUS",
+      "WORDING_NOT_CHARACTERISED",
+      "BASIS_STATED",
+      "DUPLICATE_OF",
+      "MORE_SPECIFIC_GOVERNS",
+      "SEVERAL_SECTIONS"
     ]
   },
   "document_role": {
@@ -1501,6 +1511,85 @@
       "inputs_missing",
       "inputs_conflicting",
       "units_incompatible"
+    ]
+  },
+  "conclusion_status": {
+    "kind": "control",
+    "doc": "P6 confidence gate: where one derived conclusion stands. Only 'resolved' may be auto-selected, and only when every dependency is grounded",
+    "values": [
+      "resolved",
+      "ambiguous",
+      "conflict_unresolved",
+      "requires_confirmation",
+      "unknown"
+    ]
+  },
+  "limit_kind": {
+    "kind": "control",
+    "doc": "P6: what circumstance a limit / sublimit is measured on (from aggregation basis, label or concept)",
+    "values": [
+      "conveyance",
+      "location",
+      "event",
+      "item",
+      "aggregate",
+      "person",
+      "time",
+      "expense_extension",
+      "liability",
+      "other"
+    ]
+  },
+  "limit_relationship": {
+    "kind": "control",
+    "doc": "P6: how a limit stands to the selected operative value (structure only, never arithmetic)",
+    "values": [
+      "narrower_cap",
+      "governing_limit",
+      "separate_extension",
+      "other_section",
+      "not_determined"
+    ]
+  },
+  "mapping_status": {
+    "kind": "control",
+    "doc": "P6: how a damaged claim subject / claimed interest maps onto the policy's insured-value nodes",
+    "values": [
+      "item_matched",
+      "subject_matched",
+      "section_matched",
+      "item_unresolved",
+      "conflict_unresolved",
+      "requires_confirmation",
+      "not_insured",
+      "not_found",
+      "not_determined"
+    ]
+  },
+  "admissibility_check": {
+    "kind": "control",
+    "doc": "P6: the inputs prima facie admissibility is computed from (plan 8.15); coverage is only one of them",
+    "values": [
+      "policy_period",
+      "loss_date",
+      "coverage",
+      "claimed_interest",
+      "insured_subject",
+      "operative_value",
+      "exclusions",
+      "warranties_conditions",
+      "trigger_conditions"
+    ]
+  },
+  "admissibility_outcome": {
+    "kind": "control",
+    "doc": "P6: the outcome of one admissibility input; not_supplied = the input (e.g. the S6 policy state) was not part of the model handed to the derivation — listed, never counted as ok, and it caps confidence",
+    "values": [
+      "ok",
+      "fails",
+      "requires_confirmation",
+      "not_determined",
+      "not_supplied"
     ]
   }
 }
