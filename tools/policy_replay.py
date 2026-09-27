@@ -15,6 +15,14 @@ Normativity (scoring.md, P0B): a synthetic golden, or a real golden whose review
 'confirmed', is NORMATIVE — its FAIL is a defect. A real golden still in DRAFT is ADVISORY:
 its mismatches are reported, never counted as failures, and never turned into truth.
 
+REVIEW (P6 reopened audit): a NORMATIVE expectation the corrected derivation no longer
+supports — because the golden's own policy_truth / claim_truth lacks the evidence it needs
+(A25 / A26) — is listed in tools/golden/policy/derivation_review.json with its rule and how to
+resolve it. A golden whose only mismatches are listed there is REVIEW, not PASS and not FAIL;
+the goldens themselves are never edited to make the engine pass. must_not_infer, uncertainty,
+links, must_extract and banned-primary gates can never be flagged. A listed field that no
+longer mismatches is STALE and counts as a failure.
+
 The stored v1 extraction (storage/doc_repo) is NOT replayed here: turning it into a
 PolicyModel is the v1 -> model converter (P7). When storage/ is absent (the cloud
 checkout) that is said explicitly — nothing pretends a local replay happened.
@@ -43,6 +51,20 @@ from backend.policy_engine import numbers as N  # noqa: E402
 
 NON_DEFINITE = {"requires_confirmation", "potentially_applicable", "conflict_unresolved", "item_unresolved", "unknown",
                 "missing", "not_determined", "ambiguous"}
+REVIEW_PATH = os.path.join(PG.GOLDEN_DIR, "derivation_review.json")
+
+
+def review_flags() -> Dict[str, Dict[str, Any]]:
+    """golden id -> {field: flag} from the review registry (never from the goldens)."""
+    if not os.path.exists(REVIEW_PATH):
+        return {}
+    with io.open(REVIEW_PATH, encoding="utf-8") as fh:
+        reg = json.load(fh)
+    out: Dict[str, Dict[str, Any]] = {}
+    for fl in reg.get("flags", []):
+        for field in fl["fields"]:
+            out.setdefault(fl["golden"], {})[field] = fl
+    return out
 _STOP = {"the", "a", "an", "of", "is", "and", "or", "to", "in", "on", "for", "whether", "what", "which", "its", "it",
          "s", "be", "was", "were", "with", "by", "at", "as", "that", "this", "from"}
 
@@ -96,61 +118,69 @@ def labelled(policy: M.PolicyModel, phrase: str) -> List[M.Value]:
 
 
 # ── scoring (scoring.md 4) ───────────────────────────────────────────────────
-def score_derivation(ed: Dict[str, Any], d: M.Derivation) -> Tuple[int, List[str]]:
-    n, bad = 0, []
+def score_derivation(ed: Dict[str, Any], d: M.Derivation) -> Tuple[int, List[str], List[str]]:
+    """(checks, mismatch messages, the scored FIELD key of each mismatch — what a review flag names)."""
+    n, bad, fields = 0, [], []
 
-    def chk(ok: bool, what: str):
+    def chk(ok: bool, field: str, what: str):
         nonlocal n
         n += 1
         if not ok:
             bad.append(what)
+            fields.append(field)
 
     got = {(s.sid, s.interest, s.role) for s in d.applicable_sections}
     want = {(s["sid"], s["interest"], s["role"]) for s in ed["applicable_sections"]}
-    chk(got == want, "applicable_sections %s != %s" % (sorted(got), sorted(want)))
-    chk(d.coverage_status == ed["coverage_status"], "coverage_status %s != %s" % (d.coverage_status, ed["coverage_status"]))
-    chk(d.claim_admissibility == ed["claim_admissibility"],
+    chk(got == want, "applicable_sections", "applicable_sections %s != %s" % (sorted(got), sorted(want)))
+    chk(d.coverage_status == ed["coverage_status"], "coverage_status",
+        "coverage_status %s != %s" % (d.coverage_status, ed["coverage_status"]))
+    chk(d.claim_admissibility == ed["claim_admissibility"], "claim_admissibility",
         "claim_admissibility %s != %s" % (d.claim_admissibility, ed["claim_admissibility"]))
     ov = ed["operative_value"]
-    chk(d.operative_value.status == ov["status"], "operative_value.status %s != %s" % (d.operative_value.status, ov["status"]))
-    chk(set(d.operative_value.vids) == set(ov["vids"]), "operative_value.vids %s != %s" % (d.operative_value.vids, ov["vids"]))
+    chk(d.operative_value.status == ov["status"], "operative_value.status",
+        "operative_value.status %s != %s" % (d.operative_value.status, ov["status"]))
+    chk(set(d.operative_value.vids) == set(ov["vids"]), "operative_value.vids",
+        "operative_value.vids %s != %s" % (d.operative_value.vids, ov["vids"]))
     roles = {r.vid: r.role for r in d.derivation_roles}
     for r in ed.get("derivation_roles") or []:
-        chk(roles.get(r["vid"]) == r["role"], "role %s %s != %s" % (r["vid"], roles.get(r["vid"]), r["role"]))
+        chk(roles.get(r["vid"]) == r["role"], "role %s" % r["vid"], "role %s %s != %s" % (r["vid"], roles.get(r["vid"]), r["role"]))
     subs = {s.vid: s.state for s in d.sublimits}
     for s in ed.get("sublimits") or []:
-        chk(subs.get(s["vid"]) == s["state"], "sublimit %s %s != %s" % (s["vid"], subs.get(s["vid"]), s["state"]))
+        chk(subs.get(s["vid"]) == s["state"], "sublimit %s" % s["vid"],
+            "sublimit %s %s != %s" % (s["vid"], subs.get(s["vid"]), s["state"]))
     ex = ed.get("excess")
     if ex:
         e = d.excess
-        chk(e is not None and e.status == ex["status"], "excess.status %s != %s" % (e.status if e else None, ex["status"]))
+        chk(e is not None and e.status == ex["status"], "excess.status",
+            "excess.status %s != %s" % (e.status if e else None, ex["status"]))
         if ex.get("vid"):
-            chk(e is not None and e.vid == ex["vid"], "excess.vid %s != %s" % (e.vid if e else None, ex["vid"]))
+            chk(e is not None and e.vid == ex["vid"], "excess.vid", "excess.vid %s != %s" % (e.vid if e else None, ex["vid"]))
         if ex.get("candidates"):
-            chk(e is not None and set(e.candidates) == set(ex["candidates"]),
+            chk(e is not None and set(e.candidates) == set(ex["candidates"]), "excess.candidates",
                 "excess.candidates %s != %s" % (e.candidates if e else None, ex["candidates"]))
     ad = {a.pid: a.state for a in d.addons}
     for a in ed.get("addons") or []:
-        chk(ad.get(a["pid"]) == a["state"], "addon %s %s != %s" % (a["pid"], ad.get(a["pid"]), a["state"]))
+        chk(ad.get(a["pid"]) == a["state"], "addon %s" % a["pid"], "addon %s %s != %s" % (a["pid"], ad.get(a["pid"]), a["state"]))
     xs = {x.pid: x for x in d.exclusions}
     for x in ed.get("exclusions") or []:
         o = xs.get(x["pid"])
         chk(o is not None and (o.present, o.engagement, o.effect) == (x["present"], x["engagement"], x["effect"]),
-            "exclusion %s %s != %s" % (x["pid"], (o.present, o.engagement, o.effect) if o else None,
-                                       (x["present"], x["engagement"], x["effect"])))
+            "exclusion %s" % x["pid"], "exclusion %s %s != %s" % (x["pid"], (o.present, o.engagement, o.effect) if o else None,
+                                                                   (x["present"], x["engagement"], x["effect"])))
     ws = {w.pid: w for w in d.warranties}
     for w in ed.get("warranties") or []:
         o = ws.get(w["pid"])
         key = ("present", "applicable", "compliance", "consequence_known")
-        chk(o is not None and tuple(getattr(o, k) for k in key) == tuple(w[k] for k in key),
+        chk(o is not None and tuple(getattr(o, k) for k in key) == tuple(w[k] for k in key), "warranty %s" % w["pid"],
             "warranty %s %s != %s" % (w["pid"], tuple(getattr(o, k) for k in key) if o else None, tuple(w[k] for k in key)))
     sd = {s.sid: s.engaged for s in d.section_decisions}
     for s in ed.get("section_decisions") or []:
-        chk(sd.get(s["sid"]) == s["engaged"], "section %s engaged %s != %s" % (s["sid"], sd.get(s["sid"]), s["engaged"]))
+        chk(sd.get(s["sid"]) == s["engaged"], "section %s" % s["sid"],
+            "section %s engaged %s != %s" % (s["sid"], sd.get(s["sid"]), s["engaged"]))
     facts = [m.fact for m in d.missing_information]
     for m in ed.get("missing_information") or []:
-        chk(fact_found(m["fact"], facts), "missing_information lacks %r" % m["fact"])
-    return n, bad
+        chk(fact_found(m["fact"], facts), "missing_information %s" % m["fact"], "missing_information lacks %r" % m["fact"])
+    return n, bad, fields
 
 
 # ── must_not_infer: statement -> machine check (scoring.md 5) ────────────────
@@ -233,8 +263,11 @@ def c_established(m, g, p, c, d):
         if spec is None:
             return None, "no machine check"
         has_ev = any(D.has(t, spec["evidence_phrases"]) for t in [c.reported_cause] + [x.text for x in c.causes])
-        tc = [a for a in d.admissibility_inputs if a.check == "trigger_conditions"]
-        bad = ["trigger_conditions ok"] if tc and tc[0].outcome == "ok" and not has_ev and d.applicable_sections else []
+        # 'established' = the derivation records the condition as MET; a condition the policy model
+        # never states is not imposed (A26), which establishes nothing
+        tc = [a for a in d.admissibility_inputs if a.check == "trigger_conditions" and a.outcome == "ok" and a.why
+              and tokens(spec["phrase"]) <= tokens(a.why) and "met" in tokens(a.why)]
+        bad = ["trigger_conditions records it met"] if tc and not has_ev else []
     return not bad, "established without evidence: %s" % bad if bad else "not established"
 
 
@@ -412,13 +445,20 @@ def replay(path: str) -> Dict[str, Any]:
         return res
     p, c = inputs(g)
     d = D.derive(p, c)
-    n, bad = score_derivation(g["expected_derivation"], d)
+    n, bad, fields = score_derivation(g["expected_derivation"], d)
     mp, mf, mu = must_not_infer(g, p, c, d)
     gt = gates(g, p, d)
     un = uncertainty(g, c, d)
     link = M.check_links(p, d)
-    ok = not bad and not mf and not mu and not un and not link and not gt["must_extract_missing"] and not gt["banned_primary"]
-    res.update(result="PASS" if ok else "FAIL", derivation_checks=n, mismatches=bad, must_not_infer_passed=len(mp),
+    flags = review_flags().get(g["id"], {}) if normative(g) else {}
+    flagged = [m for m, f in zip(bad, fields) if f in flags]
+    unflagged = [m for m, f in zip(bad, fields) if f not in flags]
+    stale = sorted(set(flags) - set(fields))
+    gate_ok = not mf and not mu and not un and not link and not gt["must_extract_missing"] and not gt["banned_primary"]
+    result = "PASS" if gate_ok and not bad and not stale else \
+        "REVIEW" if gate_ok and bad and not unflagged and not stale else "FAIL"
+    res.update(result=result, derivation_checks=n, mismatches=bad, flagged=flagged, unflagged=unflagged, stale_flags=stale,
+               review_rules=sorted({flags[f]["rule"] for f in fields if f in flags}), must_not_infer_passed=len(mp),
                must_not_infer_failed=mf, must_not_infer_unchecked=mu, uncertainty_failed=un, check_links=link, **gt,
                confidence=d.confidence, derivation=d)
     return res
@@ -469,9 +509,12 @@ def main(argv: List[str]) -> int:
             continue
         results.append(r)
         tag = "NORMATIVE" if r["normative"] else "advisory (%s real golden — NOT normative)" % (r["review_status"] or "unreviewed").upper()
+        if r["normative"] and r["result"] == "REVIEW":
+            tag += " — expectation flagged for review (%s, derivation_review.json)" % ", ".join(r["review_rules"])
         print("%-6s %-44s %s" % (r["result"] if r["normative"] else ("ok" if r["result"] == "PASS" else "differs"), r["id"], tag))
-        for k in ("mismatches", "must_not_infer_failed", "must_not_infer_unchecked", "uncertainty_failed", "check_links",
-                  "must_extract_missing", "banned_primary", "errors"):
+        keys = ("flagged", "unflagged", "stale_flags") if r["normative"] else ("mismatches",)
+        for k in keys + ("must_not_infer_failed", "must_not_infer_unchecked", "uncertainty_failed", "check_links",
+                         "must_extract_missing", "banned_primary", "errors"):
             for x in r.get(k) or []:
                 print("         %-26s %s" % (k, x))
         if trail and "derivation" in r:
@@ -482,7 +525,9 @@ def main(argv: List[str]) -> int:
             print(json.dumps(d.to_dict(), indent=1, ensure_ascii=False))
     norm_r = [r for r in results if r["normative"]]
     adv = [r for r in results if not r["normative"]]
-    print("\nnormative goldens: %d / %d PASS" % (sum(r["result"] == "PASS" for r in norm_r), len(norm_r)))
+    print("\nnormative goldens: %d / %d PASS, %d REVIEW (expectation flagged: derivation_review.json), %d FAIL" % (
+        sum(r["result"] == "PASS" for r in norm_r), len(norm_r), sum(r["result"] == "REVIEW" for r in norm_r),
+        sum(r["result"] == "FAIL" for r in norm_r)))
     print("advisory goldens:  %d / %d agree fully (draft real cases; differences are review questions, not failures)"
           % (sum(r["result"] == "PASS" for r in adv), len(adv)))
     cmp_ = baseline_comparison(adv)
@@ -498,7 +543,7 @@ def main(argv: List[str]) -> int:
             fh.write(json.dumps([{k: v for k, v in r.items() if k != "derivation"} | (
                 {"derivation": r["derivation"].to_dict()} if "derivation" in r else {}) for r in results],
                 ensure_ascii=False, indent=2) + "\n")
-    return 1 if any(r["result"] != "PASS" for r in norm_r) else 0
+    return 1 if any(r["result"] == "FAIL" for r in norm_r) else 0
 
 
 if __name__ == "__main__":

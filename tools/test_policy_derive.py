@@ -39,6 +39,7 @@ import re
 import socket
 import subprocess
 import sys
+import tempfile
 
 sys.stdout.reconfigure(encoding="utf-8")
 logging.disable(logging.CRITICAL)
@@ -293,8 +294,14 @@ PKG = PG.load_golden(os.path.join(PG.GOLDEN_DIR, "synthetic", "syn_package_fire.
 dS1 = run(*RP.inputs(PKG))
 ok(secs(dS1) == [] and sd(dS1, "S1").engaged == "false" and sd(dS1, "S1").reason_code == "SECTION_NOT_INSURED",
    "S  a printed heading with a NIL sum insured is not cover")
-ok(role(dS1, "v2") == "competitor" and rcode(dS1, "v2") == "PERIL_NOT_TRIGGERED",
-   "S  the burglary section does not respond to fire (peril response from the family)")
+ok(sd(dS1, "S2").engaged == "unknown" and role(dS1, "v2") == "operative_primary_candidate"
+   and dS1.coverage_status == "requires_confirmation" and missing(dS1, "insuring wording", "burglary"),
+   "S  the burglary FAMILY's non-response to fire is a candidate only: the section stays open, its wording named (A26)")
+_pk = copy.deepcopy(PKG["policy_truth"])
+_pk["sections"][1]["scopes"] = {"peril_scope": ["theft_burglary"]}
+dS1b = run(M.PolicyModel.from_dict(_pk), RP.inputs(PKG)[1])
+ok(sd(dS1b, "S2").engaged == "false" and rcode(dS1b, "v2") == "PERIL_NOT_TRIGGERED" and dS1b.coverage_status == "not_granted",
+   "S  ... with the burglary section's peril scope STATED by the policy, fire is definitively outside it")
 # 12 — claim with multiple applicable sections (MD + TPL)
 PL = pol("standard_fire_special_perils", [sec("S1", "Section I - Fire", "property_damage", sms=("stock",)),
                                           sec("S2", "Section II - Public Liability", "public_liability", "liability")],
@@ -341,8 +348,14 @@ ok(len(d14.excesses) == 2 and d14.excess.vid == "v3" and {e.vid for e in d14.exc
    "S  #14 each engaged section keeps its own excess (MD monetary, BI time excess)")
 # F golden: BI without insured MD
 dF = run(*RP.inputs(PG.load_golden(os.path.join(PG.GOLDEN_DIR, "synthetic", "syn_mce_F_alop_only.json"))))
-ok(sd(dF, "S4").engaged == "false" and sd(dF, "S4").reason_code == "TRIGGER_NOT_MET" and dF.coverage_status == "not_granted",
-   "S  ALOP / BI responds only to interruption caused by insured material damage")
+ok(sd(dF, "S4").engaged == "unknown" and dF.coverage_status == "requires_confirmation" and missing(dF, "material damage"),
+   "S  ALOP / BI responds only to interruption caused by insured material damage — which this claim neither states nor denies: open (A25)")
+dF2 = run(RP.inputs(PG.load_golden(os.path.join(PG.GOLDEN_DIR, "synthetic", "syn_mce_F_alop_only.json")))[0],
+          full({"kind": "interest", "interest": "material_damage", "occurred": False, "claimed": False, "source": src("claim_form")},
+               {"kind": "interest", "interest": "business_interruption", "occurred": True, "claimed": True, "source": src("claim_form")},
+               {"kind": "cause", "text": "the supplier delayed delivery of the turbine", "source": src("claim_form")}))
+ok(sd(dF2, "S4").engaged == "false" and sd(dF2, "S4").reason_code == "TRIGGER_NOT_MET",
+   "S  ... a claim that STATES no material damage: the ALOP section is definitively not engaged")
 
 # ═══ I — insured interest / item mapping ════════════════════════════════════
 print("\nI  insured interest / item mapping")
@@ -412,8 +425,8 @@ d11 = run(sfsp(SAME, relations=[rel("component_of", "v1", "v3"), rel("component_
 ok(d11.operative_value.vids == ["v2"] and role(d11, "v3") == "parent_limit" and role(d11, "v4") == "limit"
    and rcode(d11, "v5") == "ADDON_NOT_PRIMARY_SI" and rcode(d11, "v6") == "PREMIUM_NOT_SI" and rcode(d11, "v7") == "DEDUCTIBLE_NOT_SI",
    "O  #11 six nodes print 10 Cr: the 4 Cr stock value is operative; total parent, limit, add-on, premium, deductible each apart")
-ok(role(d11, "v5") == "competitor" and addon(d11, "v5").state == "triggered_not_claimed",
-   "O  #5 an add-on limit is never the primary SI (its own lifecycle instead)")
+ok(role(d11, "v5") == "competitor" and addon(d11, "v5").state == "not_determined" and addon(d11, "v5").dims["triggered"] == "unknown",
+   "O  #5 an add-on limit is never the primary SI (its own lifecycle: triggered only once the damage is shown insured)")
 ok(role(d11, "v7") == "competitor" and d11.excess.vid == "v7", "O  #6 a deductible is never the SI (it is the excess)")
 ok(rcode(d11, "v6") == "PREMIUM_NOT_SI", "O  #7 a premium is never the SI")
 ok(d11.claim_value_ids and not any(r.vid.startswith("brief") for r in d11.derivation_roles),
@@ -453,8 +466,8 @@ dA = run(*RP.inputs(PG.load_golden(os.path.join(PG.GOLDEN_DIR, "synthetic", "syn
 ok(sub(dA, "v5").state == "triggered" and sub(dA, "v5").limit_kind == "conveyance" and sub(dA, "v6").state == "not_triggered"
    and sub(dA, "v6").reason_code == "LOCATION_NOT_TRIGGERED",
    "L  transit: the rail / road per-conveyance limit triggers; the location limit does not (the loss is in a conveyance)")
-ok(sub(dC, "v6").state == "not_triggered" and sub(dC, "v6").reason_code == "STAGE_NOT_TRIGGERED"
-   and sub(dC, "v5").state == "not_triggered", "L  erected works: neither transit nor location-clause limits apply")
+ok(sub(dC, "v5").state == "not_triggered" and sub(dC, "v6").state == "potentially_applicable",
+   "L  erected works: the conveyance limit does not apply (stage stated); the Location Clause stays wording-dependent (candidate regime)")
 dB = run(*RP.inputs(PG.load_golden(os.path.join(PG.GOLDEN_DIR, "synthetic", "syn_mce_B_flood_site_storage.json"))))
 ok(sub(dB, "v6").state == "potentially_applicable" and sub(dB, "v6").reason_code == "WORDING_AMBIGUOUS"
    and "wording" in sub(dB, "v6").trigger,
@@ -467,8 +480,10 @@ ok(dTPL.operative_value.status == "none" and role(dTPL, "v7") == "limit" and rol
 
 # ═══ D — add-on lifecycle ════════════════════════════════════════════════════
 print("\nD  add-on lifecycle")
-ADD = sfsp([val("v1", "Stock", 50000000, subject_matter="stock"), val("v2", "Removal of debris", 5000000, "addon_limit"),
-            val("v3", "Professional fees", 1000000, "addon_limit"), val("v4", "Air freight", 0, "addon_limit", state="declared_zero")])
+FIRE_INS = prov("i1", "Insuring clause", "insuring_clause", "S1", wording="loss or damage to the property insured by fire")
+ADD_VALS = [val("v1", "Stock", 50000000, subject_matter="stock"), val("v2", "Removal of debris", 5000000, "addon_limit"),
+            val("v3", "Professional fees", 1000000, "addon_limit"), val("v4", "Air freight", 0, "addon_limit", state="declared_zero")]
+ADD = sfsp(ADD_VALS, provisions=[FIRE_INS])        # the fire grant is policy evidence (A26), so the lifecycle is exercised
 
 
 def exp(head, incurred="unknown", claimed="unknown", supported=None):
@@ -493,8 +508,11 @@ d34b = run(ADD, brief("fire", [("stock", "stock")], expenses=[exp("debris_remova
 ok(addon(d34b, "v2").state == "applicable" and all(addon(d34b, "v2").dims[k] == "true" for k in ("granted", "triggered", "claimed", "supported")),
    "D  'applicable' only when granted, triggered, claimed AND supported")
 ok(addon(d35, "v4").state == "not_granted", "D  an extension printed 0 is not granted")
-d_nt = run(ADD, brief("theft_burglary", [("stock", "stock")]))
-ok(addon(d_nt, "v2").state == "not_triggered", "D  no insured material damage (peril outside the section) -> the add-on is not triggered")
+_add_sc = sec("S1", "Section I - Fire", "property_damage", sms=("building", "stock"))
+_add_sc["scopes"] = {"peril_scope": ["fire", "flood_inundation"]}
+d_nt = run(pol("standard_fire_special_perils", [_add_sc], ADD_VALS), brief("theft_burglary", [("stock", "stock")]))
+ok(addon(d_nt, "v2").state == "not_triggered",
+   "D  the section's STATED peril scope excludes the loss (no insured material damage) -> the add-on is not triggered")
 ok(addon(dC, "v8").state == "triggered_not_claimed" and addon(dC, "v8").dims["claimed"] == "unknown",
    "D  debris after a flood: granted and triggered, not claimed — and 'claimed' is never set without claim evidence")
 with_md = D._Engine(ADD, brief("fire", [("stock", "stock")]))
@@ -589,7 +607,7 @@ ok(d24.excess.computation.result == "50000" and d24.excess.computation.base_vid 
 d24b = run(sfsp([SI, xs("5% of claim amount")]), brief("fire", [("stock", "stock")]))
 ok(d24b.excess.computation.status == "unresolved" and d24b.excess.computation.reason_code == "FORMULA_BASE_UNRESOLVED"
    and d24b.excess.computation.result is None,
-   "E  #24 percentage of claim: the base is fixed at assessment -> FORMULA_BASE_UNRESOLVED, never a figure")
+   "E  #24 percentage of claim: the base is a claim-side amount -> FORMULA_BASE_UNRESOLVED, never a figure")
 d25 = run(sfsp([val("v1", "Stock", 10000000, subject_matter="stock"),
                 xs("5% of the sum insured subject to a minimum of Rs 50,000 and a maximum of Rs 2,00,000")]),
           brief("fire", [("stock", "stock")]))
@@ -639,7 +657,7 @@ USD_RATED = dict(USD_SI, exchange_rate={"rate": 83.25, "from_code": "USD", "to_c
                                         "evidence": {"document_id": DOC, "page": 1, "quote": "1 USD = 83.25 INR"}})
 d29 = run(sfsp([USD_RATED, xs("1% of the sum insured subject to minimum Rs 25,000")]), brief("fire", [("stock", "stock")]))
 ok(d29.excess.computation.result == "832500" and d29.excess.computation.result_currency == "INR"
-   and any("stated rate" in m for m in d29.excess.computation.derivation.missing),
+   and any("stated rate" in n for n in d29.excess.computation.derivation.notes),
    "C  #29 a rate the policy STATES converts (1% of USD 10 L at 83.25 = Rs 8,32,500), and the conversion is recorded")
 d_unk = run(sfsp([val("v1", "Stock", 1000000, subject_matter="stock", code=None), xs("5% of the sum insured")]),
             brief("fire", [("stock", "stock")]))
@@ -745,8 +763,8 @@ d_uloc = run(pol("standard_fire_special_perils", [sec("S1", "Section I - Fire", 
              brief("fire", [("stock", "stock")]))
 ok(sub(d_uloc, "v2").state != "triggered", "M  an unknown / untied location cannot trigger a location limit")
 ok(dG.excess.status != "selected" and dC.addons and addon(RP.replay(os.path.join(PG.GOLDEN_DIR, "cases", "AKG_MB_26-27_03986.json"))
-                                                         ["derivation"], "v12").state == "not_triggered",
-   "M  an unknown phase cannot trigger a testing provision or an off-site storage extension")
+                                                         ["derivation"], "v12").dims["triggered"] == "unknown",
+   "M  an unknown phase cannot trigger a testing provision or an off-site storage extension (nor rule it out)")
 ok(excl(d19, "x2").engagement != "direct" and WT.provisions[1].wording is None,
    "M  missing wording cannot be replaced from a catalogue")
 ok(sd(d13, "S1").engaged == "false" and d13.operative_value.vids == ["v2"],
@@ -792,8 +810,8 @@ ok(dk5.operative_value.status == "requires_confirmation" and dk5.operative_value
 IARC = pol("industrial_all_risks", IAR.to_dict()["sections"], IAR.to_dict()["values"],
            [prov("x1", "Consequential loss exclusion", "exclusion", "S1")])
 dk6 = run(IARC, MDBI)
-ok(excl(dk6, "x1").effect == "restricts" and sd(dk6, "S1").coverage == "covered" and dk6.coverage_status == "covered",
-   "K  a consequential-loss exclusion restricts the MD section when BI is claimed; MD cover is not demoted")
+ok(excl(dk6, "x1").effect == "unknown_pending_facts" and sd(dk6, "S1").coverage != "excluded",
+   "K  a consequential-loss exclusion with BI claimed: its effect is the wording's (open question C6); MD cover never excluded by it")
 TWO = sfsp([val("v1", "Stock", 40000000, subject_matter="stock"), val("v2", "Unit A-11", 300000, item_id="A-11", subject_matter="plant_machinery"),
             val("v3", "Unit A-12", 300000, item_id="A-12", subject_matter="plant_machinery")], sms=())
 dk7 = run(TWO, brief("fire", [("stock", "stock"), ("unit", "plant_machinery", None, "A-1")]))
@@ -832,8 +850,9 @@ dk12 = run(MULTI, full({"kind": "cause", "text": "motor breakdown", "source": sr
                        {"kind": "date", "role": "occurrence", "raw": "05/05/2026", "source": src("claim_form")}))
 ok(excl(dk12, "x1").engagement == "direct" and excl(dk12, "x1").effect == "excludes" and not missing(dk12, "wear and tear"),
    "K  every concept an exclusion names is judged: faulty design (confirmed) governs; the losing concept adds no noise")
-PKX = pol("office_shop_business_package", [sec("S1", "Section I - Fire", "property_damage", sms=("stock",)),
-                             sec("S2", "Section II - Burglary", "burglary_housebreaking", sms=("stock",))],
+_pkx1 = sec("S1", "Section I - Fire", "property_damage", sms=("stock",))
+_pkx1["scopes"] = {"peril_scope": ["fire"]}                 # the fire section's scope is STATED (policy evidence)
+PKX = pol("office_shop_business_package", [_pkx1, sec("S2", "Section II - Burglary", "burglary_housebreaking", sms=("stock",))],
           [val("v1", "Stock (fire)", 40000000, sid="S1", subject_matter="stock"),
            val("v2", "Stock (burglary)", 40000000, sid="S2", subject_matter="stock"),
            val("v3", "Fire section excess", 5000, "deductible", sid="S1"),
@@ -856,6 +875,517 @@ for _p, _c, _d in ALL:
             _trailless.append((type(r).__name__, getattr(r, "vid", None) or getattr(r, "pid", None) or getattr(r, "sid", None)))
 ok(not _trailless, "K  every derived conclusion carries method, inputs, status, confidence and reason codes %s" % _trailless[:5])
 
+# ═══ Q — reopened closure audit (A22 – A28 and the generic anti-patterns) ══════
+print("\nQ  reopened closure audit (A22 - A28)")
+
+
+def q(label, fn):
+    """A regression that may reach a structure the pre-fix engine did not have: an
+    exception is a FAIL with its reason, never a crash of the suite."""
+    try:
+        res = bool(fn())
+    except Exception as e:  # noqa: BLE001
+        res, label = False, "%s  [%s: %s]" % (label, type(e).__name__, str(e)[:90])
+    ok(res, label)
+
+
+def ear(values=(), provisions=(), sms=("contract_works",), **kw):
+    return pol("erection_all_risks", [sec("S1", "Section I - Material Damage", "erection_material_damage", sms=sms)],
+               [val("v1", "Contract works", 50000000, subject_matter="contract_works")] + list(values), provisions, **kw)
+
+
+def ded(vid, label, raw="Rs 1,00,000", **kw):
+    return val(vid, label, None, "deductible", raw=raw, state="wording", lt="monetary", **kw)
+
+
+def ev(d, eid):
+    return next((e.derivation for e in d.events if e.event_id == eid), None)
+
+
+WORKS = [("works", "contract_works")]
+UNK_PERIL = {"value": "unexplained damage", "recognition": "unknown"}
+
+# A22 — excess scope dimensions are conjunctive (peril AND stage AND item)
+AOGT, GEN = ded("vA", "Acts of God claims during testing", "Rs 5,00,000"), ded("vG", "Excess", "Rs 50,000")
+q22a = run(ear([AOGT, GEN]), brief("flood_inundation", WORKS, stage="testing"))
+q("Q  A22 AOG + testing excess, AOG during testing -> a candidate, and it governs",
+  lambda: q22a.excess.vid == "vA" and "vA" in q22a.excess.candidates)
+q22b = run(ear([AOGT, GEN]), brief("flood_inundation", WORKS, stage="site_storage"))
+q("Q  A22 AOG + testing excess, AOG during STORAGE -> NOT a candidate (the stage dimension fails)",
+  lambda: "vA" not in q22b.excess.candidates and q22b.excess.vid == "vG"
+  and any(r.ref == "vA" and r.reason_code == "STAGE_NOT_TRIGGERED" for r in q22b.excess.rejected))
+q22c = run(ear([AOGT, GEN]), brief("fire", WORKS, stage="testing"))
+q("Q  A22 AOG + testing excess, FIRE during testing -> NOT a candidate (the peril dimension fails)",
+  lambda: "vA" not in q22c.excess.candidates and q22c.excess.vid == "vG"
+  and any(r.ref == "vA" and r.reason_code == "PERIL_NOT_TRIGGERED" for r in q22c.excess.rejected))
+q22d = run(ear([AOGT, GEN]), brief("flood_inundation", WORKS, stage="unknown"))
+q("Q  A22 AOG known + stage UNKNOWN -> maybe: requires_confirmation (vA, vG) naming the stage",
+  lambda: q22d.excess.status == "requires_confirmation" and set(q22d.excess.candidates) == {"vA", "vG"}
+  and "test" in (q22d.excess.missing_fact or ""))
+q22e = run(ear([AOGT, GEN]), brief(UNK_PERIL, WORKS, stage="testing"))
+q("Q  A22 testing known + peril UNKNOWN -> maybe: requires_confirmation (vA, vG)",
+  lambda: q22e.excess.status == "requires_confirmation" and set(q22e.excess.candidates) == {"vA", "vG"})
+q22f = run(ear([ded("vM", "For Acts of God claims / maintenance period claims", "Rs 5,00,000"), GEN]),
+           brief("flood_inundation", WORKS, stage="unknown"))
+q("Q  A22 a '/'-separated label lists ALTERNATIVES ('AOG claims / maintenance claims'): an AOG loss meets it whatever the stage",
+  lambda: q22f.excess.vid == "vM")
+q22g = run(ear([ded("vX", "Excess for transformers during testing", "Rs 3,00,000"), GEN]),
+           brief("fire", [("transformer", "contract_works", "transformer")], stage="construction_erection"))
+q("Q  A22 item AND stage: a transformer damaged during erection is outside a 'transformers during testing' excess",
+  lambda: "vX" not in q22g.excess.candidates and q22g.excess.vid == "vG")
+
+# A23 — 'storage and erection' never silently includes testing (open question C5)
+SE, TST = ded("vSE", "Storage & erection claims"), ded("vT", "Testing period claims", "Rs 2,00,000")
+SET = ded("vSET", "Storage, erection and testing claims", "Rs 1,50,000")
+q23a = run(ear([SE]), brief("mechanical_electrical_breakdown", WORKS, stage="testing"))
+q("Q  A23 a 'storage and erection' excess alone does NOT automatically apply to a testing loss",
+  lambda: q23a.excess.status != "selected" and "vSE" in q23a.excess.candidates
+  and any("test" in m.fact.lower() and "storage" in m.fact.lower() for m in q23a.missing_information))
+q23b = run(ear([SET]), brief("mechanical_electrical_breakdown", WORKS, stage="testing"))
+q("Q  A23 explicit wording 'storage, erection and testing' establishes the testing scope",
+  lambda: q23b.excess.status == "selected" and q23b.excess.vid == "vSET")
+q23c = run(ear([SE, TST]), brief("mechanical_electrical_breakdown", WORKS, stage="awaiting_integrated_testing"))
+q("Q  A23 storage/erection + testing provisions, boundary unclear (awaiting integrated testing) -> requires_confirmation",
+  lambda: q23c.excess.status == "requires_confirmation" and set(q23c.excess.candidates) == {"vSE", "vT"})
+q23d = run(ear([SE, TST]), brief("mechanical_electrical_breakdown", WORKS, stage="testing"))
+q("Q  A23 a loss IN testing: the provision naming that stage governs whichever way C5 is answered",
+  lambda: q23d.excess.vid == "vT" and "vSE" in q23d.excess.candidates)
+q("Q  A23 the taxonomy never maps storage / erection wording onto testing / commissioning as a literal scope",
+  lambda: not any({"testing", "commissioning", "awaiting_integrated_testing"} & set(e.get("stages", []))
+                  for e in D._tx("excess_stage_signals") if any("erection" in x or "storage" in x for x in e["signals"])))
+
+# A24 — a consequential-loss exclusion's effect is never decided by its title (open question C6)
+FIREWORD = prov("i1", "Insuring clause", "insuring_clause", "S1", wording="loss or damage by fire, lightning or explosion")
+_iar = IAR.to_dict()
+q24a = run(pol("industrial_all_risks", _iar["sections"], _iar["values"],
+               [FIREWORD, prov("x1", "Consequential loss exclusion", "exclusion", "S1")]), MDBI)
+q("Q  A24 consequential-loss exclusion (title only), BI claimed: effect NOT 'restricts' — unknown_pending_facts",
+  lambda: excl(q24a, "x1").effect == "unknown_pending_facts")
+q("Q  A24 ... its effect on the claimed interest is named missing; the MD section's cover is not demoted by it",
+  lambda: missing(q24a, "consequential") and sd(q24a, "S1").coverage == "covered")
+q24b = run(pol("industrial_all_risks", _iar["sections"], _iar["values"],
+               [FIREWORD, prov("x1", "Consequential loss exclusion", "exclusion", "S1",
+                               wording="the insurers shall not be liable for consequential loss or loss of profit of any kind")]), MDBI)
+q("Q  A24 ... even with wording naming consequential loss the effect on this claim stays open (no hidden answer)",
+  lambda: excl(q24b, "x1").effect == "unknown_pending_facts")
+q24c = run(pol("industrial_all_risks", _iar["sections"], _iar["values"],
+               [FIREWORD, prov("x1", "Consequential loss exclusion", "exclusion", "S1")]),
+           brief("fire", [("generator", "plant_machinery")], bi="false"))
+q("Q  A24 no business interruption (stated): the consequential-loss exclusion is not triggered",
+  lambda: excl(q24c, "x1").engagement == "not_triggered")
+
+# A25 — an unknown stage (or any absent fact) never becomes 'not triggered'
+OFFS = val("v7", "Offsite storage / fabrication", 5000000, "addon_limit")
+q25a = run(ear([OFFS]), brief("fire", WORKS, stage="unknown"))
+q("Q  A25 unknown stage: the off-site storage extension is NOT 'not_triggered' (trigger unknown)",
+  lambda: addon(q25a, "v7").state != "not_triggered" and addon(q25a, "v7").dims["triggered"] == "unknown")
+q25b = run(ear([OFFS]), brief("fire", [("installed transformer", "contract_works", "transformer")], stage="unknown",
+                             cause="fire at the installed transformer"))
+q("Q  A25 ... an independent grounded fact (the item is INSTALLED) rules the off-site trigger out",
+  lambda: addon(q25b, "v7").state == "not_triggered")
+q25c = run(ear([OFFS]), brief("fire", WORKS, stage="offsite_storage_fabrication"))
+q("Q  A25 ... a KNOWN off-site stage triggers it, and the granted extension extends its section to that stage",
+  lambda: addon(q25c, "v7").dims["triggered"] == "true" and sd(q25c, "S1").engaged == "true")
+q25d = run(ear([OFFS]), brief("fire", WORKS, stage="construction_erection"))
+q("Q  A25 ... a KNOWN incompatible stage -> not_triggered", lambda: addon(q25d, "v7").state == "not_triggered")
+MCEP = mce()
+q25e = run(MCEP, brief("impact", [("transformer", "contract_works", "transformer")], stage="unknown"))
+q("Q  A25 unknown stage, no conveyance evidence: the transit section is OPEN (engaged unknown) and the fact named",
+  lambda: sd(q25e, "S3").engaged == "unknown" and missing(q25e, "transit"))
+q("Q  A25 ... and its conveyance limit is never 'not_triggered'", lambda: sub(q25e, "v5").state != "not_triggered")
+q25f = run(MCEP, brief("impact", [("installed transformer", "contract_works", "transformer")], stage="unknown",
+                       cause="crane swing hit the installed transformer"))
+q("Q  A25 ... the item INSTALLED at site: the conveyance limit is not triggered and the transit section not engaged",
+  lambda: sub(q25f, "v5").state == "not_triggered" and sd(q25f, "S3").engaged != "true")
+OPEN = pol("standard_fire_special_perils", [sec("S1", "Section I - Fire", "property_damage", sms=("stock",))],
+           [val("v1", "Stock", 40000000, subject_matter="stock"), val("v2", "Excess", 10000, "deductible")],
+           [prov("x1", "Exclusion of theft", "exclusion", "S1"), prov("w1", "Watch and ward warranty", "warranty", "S1")])
+q25g = run(OPEN, brief("theft_burglary", [("stock", "stock")]))
+q("Q  A25 an OPEN section keeps its exclusion open for the facts (never 'not triggered' because the section is open)",
+  lambda: sd(q25g, "S1").engaged == "unknown" and excl(q25g, "x1").engagement != "not_triggered")
+q("Q  A25 ... its warranty applicability stays 'unknown' (never 'false' for an open section)",
+  lambda: warr(q25g, "w1").applicable == "unknown")
+q("Q  A25 ... with no section engaged and one open, neither the operative value nor the excess is 'none'",
+  lambda: q25g.operative_value.status != "none" and q25g.excess.status != "none")
+EXT = pol("standard_fire_special_perils", [sec("S1", "Section I - Fire", "property_damage", sms=("stock",)),
+                                           sec("S9", "Add-on covers", "add_on_covers")],
+          [val("v1", "Stock", 40000000, subject_matter="stock"), val("v9", "Removal of debris", 1000000, "addon_limit", sid="S9")])
+q25h = run(EXT, brief(UNK_PERIL, [("stock", "stock")]))
+q("Q  A25 an extension section attached to an OPEN primary section is open too (never 'not engaged')",
+  lambda: sd(q25h, "S9").engaged == "unknown")
+q25i = run(IAR, brief({"value": "supplier delay", "recognition": "unknown"}, [("gross profit", "gross_profit")], bi="true"))
+q("Q  A25 BI with material-damage occurrence NOT stated: the BI section is open (never 'no damage, not triggered')",
+  lambda: sd(q25i, "S2").engaged == "unknown" and q25i.coverage_status != "not_granted")
+q("Q  A25 ... and the MD section is open, not 'different interest' (the claim never says no damage occurred)",
+  lambda: sd(q25i, "S1").engaged == "unknown")
+q25j = run(PL, M.ClaimModel.from_dict({"loss_date": "2026-06-15", "reported_cause": "fire", "normalized_peril": "fire",
+                                       "affected": [{"item": "stock", "subject_matter": "stock"}]}))
+q("Q  A25 third-party loss NOT stated either way: the liability section is open, not 'no third-party loss'",
+  lambda: sd(q25j, "S2").engaged == "unknown")
+AIRF = sfsp([val("v1", "Stock", 50000000, subject_matter="stock"), val("v2", "Air freight", 500000, "addon_limit")])
+q25k = run(AIRF, brief("fire", [("stock", "stock")]))
+q("Q  A25 an expense-triggered extension with no expense fact is NOT 'not_triggered' (trigger unknown)",
+  lambda: addon(q25k, "v2").dims["triggered"] == "unknown" and addon(q25k, "v2").state != "not_triggered")
+q25l = run(AIRF, brief("fire", [("stock", "stock")], expenses=[exp("air_freight", "false", "false")]))
+q("Q  A25 ... a stated 'no air freight incurred' rules it out", lambda: addon(q25l, "v2").state == "not_triggered")
+CUS = sfsp([val("v1", "Stock", 50000000, subject_matter="stock"), val("v2", "Additional customs duty", 500000, "addon_limit")])
+q25m = run(CUS, brief("fire", [("stock", "stock")]))
+q("Q  A25 customs-duty extension: nothing states the property's origin -> trigger unknown, never 'not triggered'",
+  lambda: addon(q25m, "v2").dims["triggered"] == "unknown")
+q25n = run(CUS, brief("fire", [("indigenous stock", "stock")], cause="fire in the store of indigenous material"))
+q("Q  A25 ... 'indigenous' material rules it out; 'imported' triggers it",
+  lambda: addon(q25n, "v2").state == "not_triggered"
+  and addon(run(CUS, brief("fire", [("imported stock", "stock")])), "v2").dims["triggered"] == "true")
+q25o = run(sfsp([val("v1", "Stock", 50000000, subject_matter="stock")], provisions=[prov("x1", "War exclusion", "exclusion")]),
+           brief(UNK_PERIL, [("stock", "stock")]))
+q("Q  A25 an unknown cause never rules out a war exclusion (insufficient facts, not 'not triggered')",
+  lambda: excl(q25o, "x1").engagement == "insufficient_facts")
+q("Q  A25 the Location Clause's catalogue regime never decides it: erected works -> potentially applicable",
+  lambda: sub(dC, "v6").state == "potentially_applicable")
+
+
+# A26 — reference taxonomy proposes candidates; it never creates a grant, exclusion, condition or breach
+def sfsp2(extra=(), provisions=(), sscopes=None):
+    s1 = sec("S1", "Section I - Fire", "property_damage", sms=("stock",))
+    if sscopes:
+        s1["scopes"] = sscopes
+    return pol("standard_fire_special_perils", [s1], [val("v1", "Stock", 40000000, subject_matter="stock")] + list(extra), provisions)
+
+
+q26a = run(sfsp2(), brief("fire", [("stock", "stock")]))
+q("Q  A26 property_damage family + granted section + NO peril wording / indicator: the taxonomy does NOT prove fire cover",
+  lambda: q26a.coverage_status == "requires_confirmation" and sd(q26a, "S1").coverage == "requires_confirmation"
+  and q26a.claim_admissibility != "prima_facie_admissible")
+q("Q  A26 ... the section stays the route (engaged) and its insuring wording is the missing fact",
+  lambda: sd(q26a, "S1").engaged == "true" and missing(q26a, "insuring wording"))
+q26b = run(sfsp2(), brief("flood_inundation", [("stock", "stock")]))
+q("Q  A26 ... nor flood cover", lambda: q26b.coverage_status == "requires_confirmation")
+q26c = run(sfsp2(provisions=[prov("i1", "Insuring clause", "insuring_clause", "S1",
+                                  wording="loss or damage by fire, lightning, explosion, storm, flood and inundation")]),
+           brief("flood_inundation", [("stock", "stock")]))
+q("Q  A26 ... grounded insuring WORDING naming the peril resolves it (covered)", lambda: q26c.coverage_status == "covered")
+q26d = run(sfsp2([val("v9", "STFI cover", None, "cover_indicator", state="yes", lt="wording", code=None, raw="Yes")]),
+           brief("flood_inundation", [("stock", "stock")]))
+q("Q  A26 ... an explicit cover INDICATOR resolves it", lambda: q26d.coverage_status == "covered")
+q26e = run(sfsp2(sscopes={"peril_scope": ["fire"]}), brief("fire", [("stock", "stock")]))
+q26e2 = run(sfsp2(sscopes={"peril_scope": ["fire"]}), brief("theft_burglary", [("stock", "stock")]))
+q("Q  A26 ... a grounded PERIL SCOPE resolves it (fire covered; theft outside the stated scope -> not engaged)",
+  lambda: q26e.coverage_status == "covered" and sd(q26e2, "S1").engaged == "false"
+  and sd(q26e2, "S1").reason_code == "PERIL_NOT_TRIGGERED")
+q26f = run(sfsp2(), brief("theft_burglary", [("stock", "stock")]))
+q("Q  A26 the family's catalogue NON-response is a candidate too: theft under a fire section with no wording is OPEN",
+  lambda: sd(q26f, "S1").engaged == "unknown" and q26f.coverage_status != "not_granted"
+  and q26f.claim_admissibility != "prima_facie_not_admissible")
+IARW = lambda provisions=(): pol("industrial_all_risks", [sec("S1", "Section I - Material Damage", "property_damage", sms=("stock",))],  # noqa: E731
+                                  [val("v1", "Stock", 40000000, subject_matter="stock")], provisions)
+q26g = run(IARW(), brief("fire", [("stock", "stock")]))
+q26g2 = run(IARW([prov("i1", "Insuring clause", "insuring_clause", "S1",
+                       wording="all risks of physical loss or damage to the property insured")]), brief("fire", [("stock", "stock")]))
+q("Q  A26 an all-risks PROGRAM family is a candidate basis only; all-risks insuring wording resolves it",
+  lambda: q26g.coverage_status == "requires_confirmation" and q26g2.coverage_status == "covered")
+q26h = run(sfsp2(provisions=[prov("i1", "Insuring clause", "insuring_clause", "S1",
+                                  wording="loss by fire or lightning but excluding explosion")]), brief("explosion", [("stock", "stock")]))
+q("Q  A26 a peril the insuring wording EXCLUDES is never read as granted", lambda: q26h.coverage_status != "covered")
+BURG = lambda provisions=(): pol("burglary_housebreaking", [sec("S1", "Burglary", "burglary_housebreaking", sms=("stock",))],  # noqa: E731
+                                  [val("v1", "Stock", 3000000, subject_matter="stock"),
+                                   val("v2", "Burglary cover", None, "cover_indicator", state="yes", lt="wording", code=None,
+                                       raw="Yes")], provisions)
+q26i = run(BURG(), brief("theft_burglary", [("stock", "stock")], cause="stock found missing from the shop"))
+q("Q  A26 burglary family with NO forcible-entry wording: the taxonomy never manufactures the condition",
+  lambda: adm(q26i, "trigger_conditions") == "ok" and not missing(q26i, "forcible"))
+q("Q  A26 ... the catalogue's candidate condition is only a surveyor note (a finding), never an admissibility input",
+  lambda: any("forcible" in (f.why or "").lower() for f in q26i.findings))
+FEC = prov("c1", "Forcible entry condition", "condition_precedent", "S1",
+           wording="theft shall be covered only following forcible and violent entry into the premises")
+q26j = run(BURG([FEC]), brief("theft_burglary", [("stock", "stock")], cause="stock found missing from the shop"))
+q26j2 = run(BURG([FEC]), brief("theft_burglary", [("stock", "stock")], cause="thieves broke open the shutter lock and stole stock"))
+q("Q  A26 ... policy WORDING establishing the condition imposes it: no forcible evidence -> requires_confirmation; 'broke open' -> met",
+  lambda: adm(q26j, "trigger_conditions") == "requires_confirmation" and adm(q26j2, "trigger_conditions") == "ok")
+q26k = run(MCEP, brief("transit_accident", [("transformer in transit", "contract_works", "transformer")], stage="inland_transit"))
+q("Q  A26 a known transit loss under the erection section, whose stage scope the policy does not state: OPEN, not 'not engaged'",
+  lambda: sd(q26k, "S1").engaged == "unknown")
+_mces = copy.deepcopy(MCE)
+_mces["sections"][0]["scopes"] = {"stage_scope": ["site_storage", "construction_erection", "testing", "commissioning"]}
+q26k2 = run(M.PolicyModel.from_dict(_mces), brief("transit_accident", [("transformer in transit", "contract_works", "transformer")],
+                                                   stage="inland_transit"))
+q("Q  A26 ... with a STATED stage scope the same loss is definitively outside it (not engaged, STAGE_NOT_TRIGGERED)",
+  lambda: sd(q26k2, "S1").engaged == "false" and sd(q26k2, "S1").reason_code == "STAGE_NOT_TRIGGERED")
+q26l = run(sfsp2(), full({"kind": "subject", "ref": "t", "description": "transformer", "source": src("claim_form")},
+                         {"kind": "cause", "text": "fire in the yard", "source": src("claim_form")},
+                         {"kind": "date", "role": "occurrence", "raw": "01/06/2026", "source": src("claim_form")}))
+q("Q  A26 a CANDIDATE subject family (P5) outside the section's stated subjects is open, never 'not insured'",
+  lambda: sd(q26l, "S1").engaged != "false" and q26l.claim_admissibility != "prima_facie_not_admissible")
+
+# A27 — facts from different claim events never cross-trigger each other
+TRN = pol("inland_transit", [sec("S1", "Inland transit", "marine_transit", "marine_transit", sms=("cargo",))],
+          [val("v1", "Cargo sum insured", 5000000, subject_matter="cargo"),
+           ded("vth", "For theft / pilferage claims", "Rs 25,000"), ded("vg", "Excess", "Rs 10,000")])
+_ev2 = [{"kind": "event", "event": "E1", "event_type": "accident", "source": src("police_record", "fir.pdf")},
+        {"kind": "event", "event": "E2", "event_type": "theft", "source": src("police_record", "fir.pdf")},
+        {"kind": "relation", "relation": "theft_after_event", "from": "E1", "to": "E2"},
+        {"kind": "date", "event": "E1", "role": "occurrence", "raw": "2026-05-10", "source": src("police_record", "fir.pdf")},
+        {"kind": "cause", "event": "E1", "text": "the truck overturned on the road", "source": src("police_record", "fir.pdf")},
+        {"kind": "phase", "event": "E1", "phase": "inland_transit", "raw": "in transit", "source": src("claim_form")},
+        {"kind": "cause", "event": "E2", "text": "cartons were stolen from the truck during the night", "source": src("police_record", "fir.pdf")},
+        {"kind": "phase", "event": "E2", "phase": "inland_transit", "raw": "in transit", "source": src("claim_form")},
+        {"kind": "subject", "event": "E1", "ref": "G", "description": "cartons of packed goods", "source": src("carrier_document")},
+        {"kind": "subject", "event": "E2", "ref": "G", "description": "cartons of packed goods", "source": src("police_record", "fir.pdf")}]
+q27a = run(TRN, full(*_ev2))
+q("Q  A27 accident + post-accident theft: two event-scoped derivations", lambda: [e.event_id for e in q27a.events] == ["E1", "E2"])
+q("Q  A27 ... the theft peril does not reach the accident event (E1: general excess; theft excess rejected on the peril)",
+  lambda: ev(q27a, "E1").excess.vid == "vg"
+  and any(r.ref == "vth" and r.reason_code == "PERIL_NOT_TRIGGERED" for r in ev(q27a, "E1").excess.rejected))
+q("Q  A27 ... the theft event bears the theft excess", lambda: ev(q27a, "E2").excess.vid == "vth")
+q("Q  A27 ... claim level: each event keeps its own excess (never one chosen from mixed facts)",
+  lambda: q27a.excess.status == "not_determined" and q27a.excess.reason_code == "SEVERAL_EVENTS")
+SFW = sfsp2(provisions=[prov("i1", "Insuring clause", "insuring_clause", "S1", wording="loss or damage to the property insured by fire")])
+_evfw = [{"kind": "event", "event": "E1", "event_type": "fire", "source": src("claim_form")},
+         {"kind": "event", "event": "E2", "event_type": "water_ingress", "source": src("claim_form")},
+         {"kind": "relation", "relation": "results_in", "from": "E1", "to": "E2"},
+         {"kind": "date", "event": "E1", "role": "occurrence", "raw": "01/06/2026", "source": src("claim_form")},
+         {"kind": "cause", "event": "E1", "text": "fire broke out in the godown", "source": src("claim_form")},
+         {"kind": "cause", "event": "E2", "text": "stock soaked by water from the burst sprinkler line", "source": src("claim_form")},
+         {"kind": "subject", "event": "E1", "ref": "a", "description": "stock in bay 1", "source": src("claim_form")},
+         {"kind": "subject", "event": "E2", "ref": "b", "description": "stock in bay 2", "source": src("claim_form")}]
+q27b = run(SFW, full(*_evfw))
+q("Q  A27 fire followed by water damage: the fire event is covered on its own facts",
+  lambda: ev(q27b, "E1").coverage_status == "covered")
+q("Q  A27 ... the water event does not inherit the fire peril (its own peril; not covered by fire wording alone)",
+  lambda: ev(q27b, "E2").coverage_status != "covered" and "fire" not in ev(q27b, "E2").trigger_graph[1].value["claim_perils"])
+q("Q  A27 ... claim level stays open; whether E2 is a consequence of E1 (one occurrence or two) is named missing",
+  lambda: q27b.coverage_status == "requires_confirmation" and missing(q27b, "E2", "E1"))
+IARF = pol("industrial_all_risks", _iar["sections"], _iar["values"], [FIREWORD])
+_evmb = [{"kind": "event", "event": "E1", "event_type": "fire", "source": src("claim_form")},
+         {"kind": "event", "event": "E2", "event_type": "shutdown", "source": src("scada", "scada.csv")},
+         {"kind": "relation", "relation": "bi_results_from_md", "from": "E1", "to": "E2"},
+         {"kind": "date", "event": "E1", "role": "occurrence", "raw": "15/06/2026", "source": src("claim_form")},
+         {"kind": "cause", "event": "E1", "text": "generator caught fire", "source": src("claim_form")},
+         {"kind": "subject", "event": "E1", "ref": "g", "description": "generator", "source": src("oem_report")},
+         {"kind": "interest", "event": "E1", "interest": "material_damage", "occurred": True, "claimed": True, "source": src("claim_form")},
+         {"kind": "interest", "event": "E2", "interest": "business_interruption", "occurred": True, "claimed": True,
+          "source": src("claim_form")}]
+q27c = run(IARF, full(*_evmb))
+q("Q  A27 MD event -> BI consequence: the BI event engages the BI section THROUGH the explicit relation",
+  lambda: sd(ev(q27c, "E2"), "S2").engaged == "true" and sd(ev(q27c, "E2"), "S2").coverage == "covered")
+q("Q  A27 ... claim level: MD and BI sections, each interest measured by its own value",
+  lambda: secs(q27c) == [("S1", "material_damage", "primary"), ("S2", "business_interruption", "consequential")]
+  and q27c.operative_value.status == "resolved_per_subject" and set(q27c.operative_value.vids) == {"v1", "v2"})
+q27c2 = run(IARF, full(*[x for x in _evmb if x["kind"] != "relation"]))
+q("Q  A27 ... without the relation the BI event cannot borrow E1's damage (its BI section is not engaged)",
+  lambda: sd(ev(q27c2, "E2"), "S2").engaged != "true")
+_evst = [{"kind": "event", "event": "E1", "event_type": "natural_event", "source": src("claim_form")},
+         {"kind": "event", "event": "E2", "event_type": "overturning", "source": src("carrier_document")},
+         {"kind": "relation", "relation": "follows", "from": "E1", "to": "E2"},
+         {"kind": "cause", "event": "E1", "text": "pipes at site were flooded", "source": src("claim_form")},
+         {"kind": "phase", "event": "E1", "phase": "site_storage", "raw": "at site storage", "source": src("claim_form")},
+         {"kind": "subject", "event": "E1", "ref": "p", "description": "pipes", "source": src("claim_form")},
+         {"kind": "cause", "event": "E2", "text": "the truck carrying the transformer overturned", "source": src("carrier_document")},
+         {"kind": "phase", "event": "E2", "phase": "inland_transit", "raw": "in transit", "source": src("carrier_document")},
+         {"kind": "subject", "event": "E2", "ref": "t", "description": "transformer", "source": src("carrier_document")},
+         {"kind": "date", "event": "E1", "role": "occurrence", "raw": "18/08/2026", "source": src("claim_form")},
+         {"kind": "date", "event": "E2", "role": "occurrence", "raw": "20/08/2026", "source": src("carrier_document")}]
+q27d = run(MCEP, full(*_evst))
+q("Q  A27 two events at different stages: the site event routes to the erection section, the transit event to the transit section",
+  lambda: sd(ev(q27d, "E1"), "S1").engaged == "true" and sd(ev(q27d, "E1"), "S3").engaged != "true"
+  and sd(ev(q27d, "E2"), "S3").engaged == "true" and sd(ev(q27d, "E2"), "S1").engaged != "true")
+q("Q  A27 ... each event its own excess (site flood: AOG; transit: cargo); the claim level never picks one",
+  lambda: ev(q27d, "E1").excess.vid == "v11" and ev(q27d, "E2").excess.vid == "v12" and q27d.excess.status == "not_determined")
+_evcu = [{"kind": "event", "event": "E1", "event_type": "fire", "source": src("claim_form")},
+         {"kind": "event", "event": "E2", "event_type": "unknown", "source": src("claim_form")},
+         {"kind": "relation", "relation": "follows", "from": "E1", "to": "E2"},
+         {"kind": "cause", "event": "E1", "text": "fire broke out in the godown", "source": src("claim_form")},
+         {"kind": "subject", "event": "E1", "ref": "a", "description": "stock in bay 1", "source": src("claim_form")},
+         {"kind": "cause", "event": "E2", "text": "damage to stock noticed on inspection", "source": src("survey_observation")},
+         {"kind": "subject", "event": "E2", "ref": "b", "description": "stock in bay 2", "source": src("survey_observation")},
+         {"kind": "date", "event": "E1", "role": "occurrence", "raw": "01/06/2026", "source": src("claim_form")}]
+q27e = run(SFW, full(*_evcu))
+q("Q  A27 one event covered, another unresolved: E1 covered, E2 open, the claim level requires confirmation",
+  lambda: ev(q27e, "E1").coverage_status == "covered" and ev(q27e, "E2").coverage_status != "covered"
+  and q27e.coverage_status == "requires_confirmation")
+WEARP = pol("industrial_all_risks", [sec("S1", "Section I - Material Damage", "property_damage", sms=("plant_machinery", "building"))],
+            [val("v1", "Plant & machinery", 90000000, subject_matter="plant_machinery"),
+             val("v2", "Building", 50000000, subject_matter="building")],
+            [prov("i1", "Insuring clause", "insuring_clause", "S1", wording="all risks of physical loss or damage"),
+             prov("x1", "Wear and tear exclusion", "exclusion", "S1",
+                  wording="loss or damage caused by wear and tear or gradual deterioration")])
+_evex = [{"kind": "event", "event": "E1", "event_type": "breakdown", "source": src("claim_form")},
+         {"kind": "event", "event": "E2", "event_type": "fire", "source": src("claim_form")},
+         {"kind": "relation", "relation": "follows", "from": "E1", "to": "E2"},
+         {"kind": "cause", "event": "E1", "text": "motor breakdown", "source": src("claim_form")},
+         {"kind": "cause", "event": "E1", "level": "rca_conclusion", "text": "wear and tear of the bearing", "source": src("oem_report")},
+         {"kind": "subject", "event": "E1", "ref": "m", "description": "motor", "source": src("claim_form")},
+         {"kind": "cause", "event": "E2", "text": "fire in the store building", "source": src("claim_form")},
+         {"kind": "subject", "event": "E2", "ref": "b", "description": "store building", "source": src("claim_form")},
+         {"kind": "date", "event": "E1", "role": "occurrence", "raw": "05/05/2026", "source": src("claim_form")},
+         {"kind": "date", "event": "E2", "role": "occurrence", "raw": "09/05/2026", "source": src("claim_form")}]
+q27f = run(WEARP, full(*_evex))
+q("Q  A27 exclusion evidence in E1 (confirmed wear and tear) excludes E1 only; the unrelated fire (E2) stays covered",
+  lambda: ev(q27f, "E1").coverage_status == "excluded" and ev(q27f, "E2").coverage_status == "covered"
+  and excl(ev(q27f, "E2"), "x1").engagement == "not_triggered")
+q("Q  A27 ... at claim level the exclusion never excludes the whole claim",
+  lambda: q27f.coverage_status != "excluded" and excl(q27f, "x1").effect != "excludes")
+
+
+# A28 — DerivationInfo.missing holds genuinely missing dependencies only
+def _infos(d):
+    recs = [d.operative_value] + list(d.derivation_roles) + list(d.sublimits) + list(d.addons) + list(d.exclusions) \
+        + list(d.warranties) + list(d.section_decisions) + list(d.subject_values) + list(d.trigger_graph) \
+        + [e for e in [d.excess] + list(d.excesses) if e]
+    out = [r.derivation for r in recs if getattr(r, "derivation", None)]
+    return out + [e.computation.derivation for e in [d.excess] + list(d.excesses) if e and e.computation and e.computation.derivation]
+
+
+def _refuses_undeclared():
+    dd = json.loads(json.dumps(dC.to_dict()))
+    dd["operative_value"]["derivation"]["missing"] = ["converted at the stated rate 83.25 INR/USD"]
+    try:
+        M.Derivation.from_dict(dd)
+    except M.ModelError:
+        return True
+    return False
+
+
+q("Q  A28 a stated-rate conversion is an evidence NOTE, never a 'missing' dependency",
+  lambda: not any("stated rate" in m for m in d29.excess.computation.derivation.missing)
+  and any("stated rate" in n for n in d29.excess.computation.derivation.notes))
+q("Q  A28 every DerivationInfo.missing entry in every fixture derivation is a declared missing-information fact",
+  lambda: not [(m, d.missing_information) for _, _, d in ALL for i in _infos(d) for m in i.missing
+               if m not in {x.fact for x in d.missing_information}])
+q("Q  A28 the model refuses a derivation whose trail lists an undeclared 'missing' entry", _refuses_undeclared)
+q("Q  A28 a claim-amount excess base names the claim amount as its missing dependency; the explanation is a note",
+  lambda: missing(d24b, "claim amount", "base") and any("claim-side" in n for n in d24b.excess.computation.derivation.notes)
+  and not any("claim-side" in m for m in d24b.excess.computation.derivation.missing))
+
+# A29 – A31 — found by the complete re-audit (same anti-pattern families)
+q29 = run(ear([ded("vX", "Excess for transformers", "Rs 3,00,000"), GEN]),
+          brief("fire", [("transformer", "contract_works", "transformer"), ("cable", "contract_works", "ac_cable")],
+                stage="construction_erection"))
+q("Q  A29 an item-scoped excess matches only when EVERY damaged item is within it (transformer + cable -> maybe, not 'yes')",
+  lambda: q29.excess.status == "requires_confirmation" and set(q29.excess.candidates) == {"vX", "vG"})
+q29b = run(ear([ded("vX", "Excess for transformers", "Rs 3,00,000"), GEN]),
+           brief("fire", [("transformer", "contract_works", "transformer")], stage="construction_erection"))
+q("Q  A29 ... a loss to the transformer alone meets it", lambda: q29b.excess.vid == "vX")
+MLOP = pol("machinery_loss_of_profit", [sec("S1", "Machinery loss of profit", "machinery_loss_of_profit", "business_interruption")],
+           [val("v1", "Gross profit", 30000000, subject_matter="gross_profit")])
+q30 = run(MLOP, full({"kind": "interest", "interest": "material_damage", "occurred": True, "claimed": False, "source": src("claim_form")},
+                     {"kind": "interest", "interest": "business_interruption", "occurred": True, "claimed": True, "source": src("claim_form")},
+                     {"kind": "cause", "text": "gearbox failure of the kiln drive", "source": src("oem_report")}))
+q("Q  A30 a BI policy with NO material-damage section in the model: the damage proviso is open, never 'not insured damage'",
+  lambda: sd(q30, "S1").engaged == "unknown" and q30.coverage_status != "not_granted")
+q31 = run(sfsp([val("v1", "Stock", 40000000, subject_matter="stock"),
+                val("v9", "Third party liability limit", 1000000, "liability_limit", sid=None)]),
+          M.ClaimModel.from_dict({"loss_date": "2026-06-15", "reported_cause": "fire", "normalized_peril": "fire",
+                                  "affected": [{"item": "stock", "subject_matter": "stock"}]}))
+q("Q  A31 a sectionless liability limit with third-party loss NOT stated either way is not 'not triggered'",
+  lambda: sub(q31, "v9").state != "not_triggered")
+q31b = run(sfsp([val("v1", "Stock", 40000000, subject_matter="stock"),
+                 val("v9", "Third party liability limit", 1000000, "liability_limit", sid=None)]), brief("fire", [("stock", "stock")]))
+q("Q  A31 ... a claim stating no third-party loss rules it out", lambda: sub(q31b, "v9").state == "not_triggered")
+
+# A32 – A34 — found by the second complete re-audit (same anti-pattern families)
+# A32: a stated list of damaged items is what WAS damaged, never a statement that nothing else was
+SURR = val("v8", "Surrounding property", 2000000, "addon_limit")
+q32a = run(ear([SURR]), brief("fire", [("transformer", "contract_works", "transformer")], stage="construction_erection"))
+q("Q  A32 damaged items stated WITHOUT surrounding property: the surrounding-property extension is not 'not_triggered'",
+  lambda: addon(q32a, "v8").state != "not_triggered" and addon(q32a, "v8").dims["triggered"] == "unknown")
+q32b = run(ear([SURR]), brief("fire", [("transformer", "contract_works", "transformer"),
+                                      ("boundary wall of the existing plant", "surrounding_property")], stage="construction_erection"))
+q("Q  A32 ... surrounding property among the damaged items triggers it", lambda: addon(q32b, "v8").dims["triggered"] == "true")
+PP = val("v9", "Limit any one person", 500000, "liability_limit", sid=None)
+q32c = run(sfsp([val("v1", "Stock", 40000000, subject_matter="stock"), PP]),
+           M.ClaimModel.from_dict({"loss_date": "2026-06-15", "reported_cause": "fire", "normalized_peril": "fire",
+                                   "affected": [{"item": "stock", "subject_matter": "stock"}]}))
+q("Q  A32 a per-person limit: stated property damage with injury NOT stated either way is not 'not_triggered'",
+  lambda: sub(q32c, "v9").state != "not_triggered")
+q32d = run(sfsp([val("v1", "Stock", 40000000, subject_matter="stock"), PP]), brief("fire", [("stock", "stock")]))
+q("Q  A32 ... a claim stating no third-party loss rules it out", lambda: sub(q32d, "v9").state == "not_triggered")
+q32e = run(sfsp([val("v1", "Stock", 40000000, subject_matter="stock"), PP]),
+           brief("fire", [("stock", "stock"), ("injured passer-by", "third_party_bodily_injury")], tp="true"))
+q("Q  A32 ... a stated bodily injury triggers it", lambda: sub(q32e, "v9").state == "triggered")
+# A33: a policy model holding NO material-damage section never concludes 'no material-damage section is engaged'
+ADDONLY = pol("standard_fire_special_perils", [sec("S1", "Add-on covers", "add_on_covers")],
+              [val("v2", "Debris removal", 1000000, "addon_limit")])
+q33a = run(ADDONLY, brief("fire", [("stock", "stock")]))
+q("Q  A33 an add-on-covers section with no material-damage section in the model is OPEN, never 'not engaged'",
+  lambda: sd(q33a, "S1").engaged == "unknown" and addon(q33a, "v2").state != "not_triggered")
+q33b = run(pol("machinery_loss_of_profit", [sec("S1", "Machinery loss of profit", "machinery_loss_of_profit", "business_interruption")],
+               [val("v1", "Gross profit", 30000000, subject_matter="gross_profit"),
+                val("v2", "Debris removal", 1000000, "addon_limit", sid=None)]),
+           brief("mechanical_electrical_breakdown", [("kiln drive gearbox", "plant_machinery")], bi="true"))
+q("Q  A33 an extension triggered by insured material damage, with no material-damage cover in the model: trigger open",
+  lambda: addon(q33b, "v2").dims["triggered"] == "unknown" and addon(q33b, "v2").state != "not_triggered")
+# A34: the claim-level result across several carrying sections is conjunctive
+FLOODW = prov("i1", "Insuring clause", "insuring_clause", "S1", wording="loss or damage by fire, storm, flood and inundation")
+XF = prov("x2", "Flood exclusion", "exclusion", "S2", wording="loss of profit arising from flood or inundation")
+q34a = run(pol("industrial_all_risks", _iar["sections"], _iar["values"], [FLOODW, XF]),
+           brief("flood_inundation", [("generator", "plant_machinery")], bi="true"))
+q("Q  A34 MD covered + BI excluded (a section-specific exclusion): claim-level coverage is NOT 'covered'",
+  lambda: sd(q34a, "S1").coverage == "covered" and sd(q34a, "S2").coverage == "excluded"
+  and q34a.coverage_status == "requires_confirmation")
+q("Q  A34 ... and one section's exclusion does not make the WHOLE claim prima facie not admissible",
+  lambda: adm(q34a, "exclusions") == "requires_confirmation" and q34a.claim_admissibility != "prima_facie_not_admissible")
+q("Q  A34 ... the split is a SEVERAL_SECTIONS finding naming both sections (an explanation, never a 'missing' fact)",
+  lambda: any(f.reason_code == "SEVERAL_SECTIONS" and {"S1", "S2"} <= set(f.ids) for f in q34a.findings)
+  and not missing(q34a, "S1", "S2"))
+q34b = run(pol("industrial_all_risks", _iar["sections"], _iar["values"],
+               [FLOODW, prov("x2", "Flood exclusion", "exclusion", wording="loss or damage arising from flood or inundation")]),
+           brief("flood_inundation", [("generator", "plant_machinery")], bi="true"))
+q("Q  A34 ... a general exclusion excluding EVERY carrying section: 'excluded' and the exclusions input fails",
+  lambda: q34b.coverage_status == "excluded" and adm(q34b, "exclusions") == "fails")
+q("Q  A34 a BI-only claim (material damage stated UNCLAIMED): the unclaimed damaged subject never fails the claim",
+  lambda: adm(d13, "insured_subject") != "fails" and d13.claim_admissibility != "prima_facie_not_admissible")
+q34e = run(sfsp([val("v1", "Building", 30000000, subject_matter="building"), val("v2", "Stock", 40000000, subject_matter="stock")],
+                [FIRE_INS]), brief("fire", [("stock", "stock"), ("delivery van", "other")]))
+q("Q  A34 stock insured + a damaged van no value measures: insured_subject is NOT 'ok' and the van's question is named",
+  lambda: adm(q34e, "insured_subject") == "requires_confirmation" and missing(q34e, "whether the damaged", "insured")
+  and q34e.operative_value.vids == ["v2"])
+q34f = run(sfsp([val("v1", "Stock", 40000000, subject_matter="stock")], [FIRE_INS]),
+           full({"kind": "subject", "ref": "s", "description": "stock of finished goods", "source": src("claim_form")},
+                {"kind": "cause", "text": "fire in the godown", "source": src("claim_form")},
+                {"kind": "date", "role": "occurrence", "raw": "15/06/2026", "source": src("claim_form")},
+                {"kind": "interest", "interest": "material_damage", "occurred": True, "claimed": True, "source": src("claim_form")},
+                {"kind": "interest", "interest": "business_interruption", "occurred": True, "claimed": True, "source": src("claim_form")}))
+q("Q  A34 MD + BI both CLAIMED under a policy with no BI section: claimed_interest is NOT 'ok' (the BI part is carried by nothing)",
+  lambda: adm(q34f, "claimed_interest") == "requires_confirmation" and finding(q34f, "SEVERAL_SECTIONS"))
+q34g = run(pol("machinery_loss_of_profit",
+               [sec("S1", "Machinery loss of profit", "machinery_loss_of_profit", "business_interruption"),
+                sec("S2", "Third party liability", "third_party_liability", "liability")],
+               [val("v1", "Gross profit", 30000000, subject_matter="gross_profit"),
+                val("v2", "TPL limit", 1000000, "liability_limit", sid="S2")],
+               [prov("i2", "Insuring clause", "insuring_clause", "S2",
+                     wording="legal liability of the insured for accidental damage to third party property")]),
+           brief("mechanical_electrical_breakdown", [("kiln drive gearbox", "plant_machinery"),
+                                                     ("neighbour's wall", "third_party_property")], tp="true", bi="true"))
+q("Q  A34 a live liability section never stands for an established BI part only an OPEN section may carry",
+  lambda: sd(q34g, "S2").engaged == "true" and sd(q34g, "S1").engaged == "unknown" and q34g.coverage_status == "requires_confirmation"
+  and missing(q34g, "material-damage proviso"))
+q("Q  A34 ... the uninsured damaged gearbox (claim status unknown) is a question, never a failed claim",
+  lambda: adm(q34g, "insured_subject") == "requires_confirmation" and missing(q34g, "whether the insured claims the damage")
+  and q34g.claim_admissibility != "prima_facie_not_admissible")
+q34c = run(pol("industrial_all_risks", _iar["sections"], _iar["values"], [FLOODW, XF]),
+           brief("flood_inundation", [("generator", "plant_machinery")], bi="unknown"))
+q("Q  A34 ... an exclusion of an OPEN section never fails a claim a live section covers",
+  lambda: sd(q34c, "S1").coverage == "covered" and adm(q34c, "exclusions") != "fails"
+  and q34c.claim_admissibility != "prima_facie_not_admissible")
+
+# A35: a site-regime section whose loss stage is NOT established never answers the stage silently
+EARW = prov("i1", "Insuring clause", "insuring_clause", "S1", wording="all risks of physical loss or damage to the contract works")
+q35a = run(ear(provisions=[EARW]), brief("fire", WORKS, stage="unknown"))
+q("Q  A35 site regime + grounded all-risks wording + stage UNKNOWN: routed, but coverage requires_confirmation naming the stage",
+  lambda: sd(q35a, "S1").engaged == "true" and sd(q35a, "S1").coverage == "requires_confirmation"
+  and q35a.coverage_status == "requires_confirmation" and missing(q35a, "stage"))
+q35b = run(ear(provisions=[EARW]), brief("fire", WORKS, stage="construction_erection"))
+q("Q  A35 ... a KNOWN stage within the regime: covered", lambda: sd(q35b, "S1").coverage == "covered" and not missing(q35b, "stage"))
+q35c = run(ear(provisions=[EARW]), brief("fire", WORKS, stage="unknown", cause="fire at the site store during erection works"))
+q("Q  A35 ... conflicting / unstated stage evidence never becomes 'covered'",
+  lambda: q35c.coverage_status != "covered")
+
+# A36: open question C7 — which claim amount a '% of claim amount' base means is never presumed
+q("Q  A36 C7: a '% of claim amount' base never presumes WHICH claim amount (claimed / assessed / adjusted) — it stays the question",
+  lambda: missing(d24b, "claim amount", "claimed", "assessed", "adjusted")
+  and not any(m.fact.lower().startswith("the assessed claim amount") for m in d24b.missing_information)
+  and not any("fixed at assessment" in n for n in d24b.excess.computation.derivation.notes))
+
 # ═══ G — golden replay ═══════════════════════════════════════════════════════
 print("\nG  golden replay (tools/policy_replay.py)")
 _files = RP.golden_files()
@@ -863,11 +1393,20 @@ _hash = {f: hashlib.sha256(io.open(f, "rb").read()).hexdigest() for f in glob.gl
 RES = [RP.replay(f) for f in _files]
 normative = [r for r in RES if r["normative"]]
 for r in normative:
-    ok(r["result"] == "PASS", "G  normative %-44s %s" % (r["id"], "PASS" if r["result"] == "PASS" else
-                                                        (r["mismatches"] + r["must_not_infer_failed"] + r["must_not_infer_unchecked"]
-                                                         + r["uncertainty_failed"])[:3]))
+    ok(r["result"] in ("PASS", "REVIEW") and not r["unflagged"] and not r["stale_flags"],
+       "G  normative %-44s %s" % (r["id"], r["result"] if r["result"] != "FAIL" else
+                                  (r["unflagged"] + r["stale_flags"] + r["must_not_infer_failed"] + r["must_not_infer_unchecked"]
+                                   + r["uncertainty_failed"])[:3]))
 ok(len(normative) == 17 and all(not r["must_not_infer_unchecked"] for r in normative),
    "G  17 normative goldens, every must_not_infer statement machine-checked (none UNCHECKED)")
+_reg = RP.review_flags()
+ok(set(_reg) == {r["id"] for r in normative if r["result"] == "REVIEW"} and all(not r["stale_flags"] for r in normative)
+   and all(len(r["flagged"]) >= len(_reg[r["id"]]) for r in normative if r["id"] in _reg),
+   "G  a normative golden is REVIEW only through derivation_review.json, and every listed flag still mismatches (none stale)")
+ok(all(fl["rule"] in ("A25", "A26") and fl["reason"] and fl["resolve"] for g in _reg.values() for fl in g.values()),
+   "G  every review flag names its rule (A25 / A26), why the golden's own truth does not support it, and how to resolve it")
+ok(all(not r["must_not_infer_failed"] and not r["uncertainty_failed"] and not r["check_links"] for r in normative),
+   "G  no must_not_infer / uncertainty / link gate is ever flagged: all hold on every normative golden")
 adv = [r for r in RES if not r["normative"]]
 ok(len(adv) == 7 and all(r["review_status"] == "draft" for r in adv), "G  7 real goldens replayed as DRAFT / advisory, never normative")
 for r in adv:
@@ -886,14 +1425,17 @@ lab = lambda vid: P86.value(vid).label  # noqa: E731
 ok(all(role(d86, v) == "component" for v in ("v1", "v2", "v3")), "R  CEV components stay structurally related (component roles)")
 ok(d86.operative_value.status == "conflict_unresolved" and set(d86.operative_value.vids) == {"v4", "v5"},
    "R  the extension SI does NOT replace the CEV: conflict_unresolved, both kept")
-ok(sub(d86, "v6").state == "not_triggered" and sub(d86, "v7").state == "not_triggered" and role(d86, "v6") == "limit",
-   "R  rail / road and air / sea transit limits never primary and not triggered for a site flood")
+ok(sub(d86, "v6").state != "triggered" and sub(d86, "v7").state != "triggered" and role(d86, "v6") == "limit"
+   and role(d86, "v7") == "limit",
+   "R  rail / road and air / sea transit limits never primary, and never triggered without evidence of carriage")
 ok(role(d86, "v9") == "competitor" and rcode(d86, "v9") == "LIABILITY_NOT_MD", "R  TPL never primary")
 ok(all(role(d86, v) == "competitor" and rcode(d86, v) == "ADDON_NOT_PRIMARY_SI" for v in ("v10", "v11", "v12")),
    "R  debris / professional fees / off-site storage remain separate add-on nodes")
 ok(sub(d86, "v8").state == "potentially_applicable", "R  the Location Clause is only potentially applicable (wording-dependent)")
 ok(missing(d86, "Memo 6", "wording") and d86.excess.vid == "v17", "R  Memo 6 stays missing; the AOG excess governs the flood")
-ok(addon(d86, "v14").state == "claimed_pending_support", "R  the price-rise element is claimed, pending support")
+ok(addon(d86, "v14").state == "requires_confirmation" and addon(d86, "v14").dims["claimed"] == "true"
+   and addon(d86, "v14").dims["triggered"] == "unknown" and missing(d86, "risk stage on the loss date"),
+   "R  the price-rise element is claimed; its trigger (insured damage) waits on the open loss stage (A25 / A35)")
 _eng_src = io.open(os.path.join(_ROOT, "backend", "policy_engine", "derive.py"), encoding="utf-8").read()
 ok(not re.search(r"03986|Rukura|sluice|AKG", _eng_src + _raw_tx), "R  none of it is encoded by case (no case literal)")
 _local = os.path.isdir(os.path.join(_ROOT, "storage", "doc_repo"))
@@ -921,6 +1463,23 @@ for seed in ("1", "7"):
             "print(h.hexdigest())" % _TOOLS)
     _outs.add(subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env).stdout.strip())
 ok(len(_outs) == 1 and "" not in _outs, "J  deterministic: identical derivations under different hash seeds")
+# every fixture — incl. the multi-event (A27) and A22-A35 regressions — re-derived from its SERIALISED
+# inputs in fresh interpreters under three hash seeds must equal the in-process derivation
+_fxh = hashlib.sha256()
+for _, _, d in ALL:
+    _fxh.update(json.dumps(d.to_dict(), sort_keys=True).encode())
+with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as _fh:
+    json.dump([(p.to_dict(), c.to_dict()) for p, c, _ in ALL], _fh)
+_code2 = ("import sys,json,hashlib;sys.path.insert(0,%r);from backend.policy_engine import derive as D, model as M;"
+          "h=hashlib.sha256()\n"
+          "for p,c in json.load(open(%r,encoding='utf-8')):\n"
+          " h.update(json.dumps(D.derive(M.PolicyModel.from_dict(p),M.ClaimModel.from_dict(c)).to_dict(),sort_keys=True).encode())\n"
+          "print(h.hexdigest())" % (_ROOT, _fh.name))
+_fouts = {subprocess.run([sys.executable, "-c", _code2], capture_output=True, text=True,
+                         env=dict(os.environ, PYTHONHASHSEED=seed, PYTHONPATH=_ROOT)).stdout.strip() for seed in ("1", "7", "123")}
+os.unlink(_fh.name)
+ok(_fouts == {_fxh.hexdigest()} and any(d.events for _, _, d in ALL),
+   "J  deterministic: all %d fixture derivations (multi-event included) identical under three hash seeds and in-process" % len(ALL))
 try:
     D.derive({"values": []}, brief("fire", [("stock", "stock")]))
     ok(False, "J  a non-model input is refused")
@@ -944,7 +1503,7 @@ ok(not re.search(r"AKG|/26-27/|\b0\d{4}\b|\d{7,}|New India|Bajaj|IFFCO|SBI Gener
 ok(not re.search(r"(program_family|insurer|policy_no|case)\s*==\s*['\"]", _eng_src), "Z  no family- / insurer- / case-specific branch")
 _imp = {(n.module or "") for n in ast.walk(_tree) if isinstance(n, ast.ImportFrom)} | \
        {a.name for n in ast.walk(_tree) if isinstance(n, ast.Import) for a in n.names}
-ok(all(m.startswith("backend.policy_engine") or m in ("__future__", "io", "json", "os", "re", "dataclasses", "functools", "typing")
+ok(all(m.startswith("backend.policy_engine") or m in ("__future__", "copy", "io", "json", "os", "re", "dataclasses", "functools", "typing")
        for m in _imp), "Z  derive.py imports no provider / pipeline / network module %s" % sorted(_imp))
 ok(list(__import__("inspect").signature(CL.build_claim_model).parameters) == ["statements"],
    "Z  P5 still takes no policy input (the claim model stays policy-independent)")

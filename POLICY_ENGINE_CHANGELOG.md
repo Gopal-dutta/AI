@@ -7,7 +7,8 @@ is final once the phase is closed.
 
 ## CURRENT PROJECT STATE
 
-- **Latest fully closed phase: P6**
+- **Latest fully closed phase: P6** — reopened by the user's review of `a95c5f9`
+  and closed again after the reopened closure audit (A22 – A36, below)
 - **Next eligible phase: P7**
 - **P7 status: NOT STARTED** — starts only on the user's instruction.
 
@@ -52,6 +53,7 @@ committed only on the user's instruction (branch `policy-engine-cloud` from P6).
 | P4 | 2026-09-27 | **closed** (closure audit: 24 blockers found and fixed, 2 of them in P3) | reconcile 182 · numbers 272 · layout 131 · golden spec 265 · model 79 |
 | P5 | 2026-09-27 | **closed** (closure audit: 14 blockers found and fixed, 1 of them in P3) | claim 164 · reconcile 182 · numbers 273 · layout 131 · golden spec 306 · model 79 |
 | P6 | 2026-09-27 | **closed** (closure audit: 21 blockers found and fixed, none in P0 – P5) | derive 174 · golden spec 318 · model 79 · claim 159 · reconcile 166 · numbers 255 · layout 108 (cloud checkout: local-only corpus sweeps absent) |
+| P6 reopened | 2026-09-27 | **closed again** (reopened closure audit: 15 blockers A22 – A36 found and fixed, none in P0 – P5) | derive 276 · golden spec 318 · model 79 · claim 159 · reconcile 166 · numbers 255 · layout 108 (cloud checkout: local-only corpus sweeps SKIPPED) |
 
 ---
 
@@ -779,7 +781,7 @@ gates, and compares with `baseline_v1.json`. Goldens are read, never written.
 | A1 | Claim-side negation filtering applied to policy wording ("shall not be liable for … theft" lost its concept) | negation only on claim text |
 | A2 | A schedule item number ("1") was "found" in free claim text ("1 motor burnt") | only real identifiers are searched, boundary-safe |
 | A3 | An ambiguous loss date blocked an endorsement effect even when every reading fell inside the window | decided when all readings agree; split readings -> requires_confirmation (DATE_PARSE_AMBIGUOUS) |
-| A4 | A consequential-loss exclusion demoted MD cover when BI was claimed | it restricts the MD section; MD cover stays |
+| A4 | A consequential-loss exclusion demoted MD cover when BI was claimed | it restricts the MD section; MD cover stays — *superseded by A24: its effect is `unknown_pending_facts`, never "restricts"* |
 | A5 | One unresolved subject stripped the resolved subject's value of its operative role | roles derived from each subject mapping |
 | A6 | A limit of a section whose response is open read "not triggered" | not_determined |
 | A7 | An inferred parent (same section + total label) carried high confidence | confidence follows the evidence (inferred medium, strong relation high) |
@@ -807,9 +809,12 @@ gates, and compares with `baseline_v1.json`. Goldens are read, never written.
    own wording) — S8 / P9; until then taxonomy-only characterisation stays
    requires_confirmation (WORDING_NOT_CHARACTERISED).
 3. Per-event derivation for multi-event claims — one derivation per claim today; events
-   stay separate facts in the P5 model.
+   stay separate facts in the P5 model. *Superseded: delivered by A27 (one derivation per
+   claim event).*
 4. Surveyor selections / human confirmations as derivation inputs — P7 / P10.
 5. A claim-amount excess base — computed at assessment, never from a claim figure.
+   *Superseded by A36: which claim amount the base means is open question C7, never
+   presumed "assessed".*
 6. Replay against the stored 03986 extraction — local-only; the committed 03986 golden
    is the regression (advisory, agrees fully).
 
@@ -828,13 +833,16 @@ gates, and compares with `baseline_v1.json`. Goldens are read, never written.
 6. Is a consequential-loss exclusion's effect on MD cover "restricts" or "none"?
 7. The base of "% of claim amount" — claimed, assessed or adjusted?
 8. May absence of a transit / add-on trigger be concluded when the stage is unknown?
-   P6 says not_determined.
+   P6 says not_determined. *Answered by the user (A25): unknown -> unknown /
+   requires_confirmation unless an independent grounded fact rules the trigger out.*
 9. `scoring.md` "normalised substring" for missing information is applied as token
    containment (clarified in the file; no golden changed).
 
 **Replay.** Normative goldens 17 / 17 PASS (every `must_not_infer` machine-checked);
 advisory 3 / 7 agree fully (03790, 03843, 03986); 03887 / 03888 / 03989 / 04118 differ
-only on the open questions above. v1 baseline vs P6 on the golden policy truth: v1
+only on the open questions above. *Superseded by the reopened audit: 2 PASS / 15 REVIEW /
+0 FAIL — those 15 expected definite results their own policy / claim truth does not
+support.* v1 baseline vs P6 on the golden policy truth: v1
 printed a banned value as Sum Insured in 5 of the 6 cases with a stored v1 output; P6
 selects no banned value as primary in any of the 7. 03986: CEV and components related,
 extension SI not replacing CEV, transit limits and TPL not primary, debris /
@@ -849,3 +857,204 @@ policy input; `POLICY_ENGINE` defaults to v1 and nothing outside the engine impo
 **Final test counts (cloud checkout, local-only corpus absent):** derive 174 · claim
 159 · reconcile 166 · numbers 255 · layout 108 · golden spec 318 · model 79 — all 0
 failed; `compileall backend tools frontend` clean.
+
+### P6 reopened closure audit (A22 – A36)
+
+**Trigger.** The user's review of `a95c5f9` reopened P6: P6 was REOPENED / NOT CLOSED and P7
+NOT STARTED until this audit completed. The review confirmed the isolation (v1 default, v2
+unwired). It named six problems:
+
+- the excess scope was OR-ed;
+- "storage and erection" was mapped onto testing;
+- a test asserted "restricts" for the consequential-loss exclusion (open question C6);
+- an unknown stage became "not triggered";
+- the taxonomy granted cover;
+- multi-event claims were flattened.
+
+It then set A22 – A28. The complete re-audit then covered every listed anti-pattern family:
+
+- OR-vs-AND;
+- unknown → false;
+- absent evidence → negative fact;
+- taxonomy → contractual conclusion;
+- open question → hidden answer;
+- event flattening;
+- an audit note stored as missing;
+- tests contrary to documented open questions.
+
+It found A29 – A36 in the same families. Every blocker was first reproduced by a regression
+that FAILED on the code of the time, then fixed generically. Nothing was hardcoded and no
+case or insurer literal was added.
+
+**Permanent invariant (A26):** REFERENCE TAXONOMY MAY PROPOSE A CANDIDATE. IT MUST NOT CREATE
+A CONTRACTUAL GRANT, EXCLUSION, CONDITION OR BREACH.
+
+A definite coverage result needs policy evidence, meaning at least one of:
+
+- a cover indicator;
+- a grounded Section / Provision peril or stage scope (a stated scope is exhaustive);
+- present insuring wording, read literally up to its first exclusion marker;
+- a granted peril extension.
+
+Family or catalogue support alone gives `requires_confirmation`. A catalogue NON-response
+leaves the section open, never "not engaged". A family's usual trigger condition (burglary →
+forcible entry) is imposed only when policy wording in the model states it; otherwise it is
+a surveyor finding.
+
+**A. Blockers — all fixed** (regressions in section Q of `test_policy_derive.py`)
+
+| # | Blocker | Failing regression | Generic fix |
+|---|---|---|---|
+| A22 | Excess scope dimensions OR-ed: an "AOG during testing" excess matched AOG in storage and fire in testing | Q A22 — 3 of 7 checks failed | each scope alternative is a CONJUNCTION of its dimensions (peril, stage, item): all yes → yes, any no → no, else any maybe → maybe, none stated → general; '/' and ' or ' separate ALTERNATIVES (disjunctive); a lone "maybe" is `not_determined` with its candidates and the deciding fact; a structured scope / relation outranks label reading |
+| A23 | "Storage and erection" silently covered testing / commissioning (answering C5) | Q A23 — 3 of 5 failed | `excess_stage_signals` split into LITERAL stages and BOUNDARY stages left to the wording: a boundary stage is "maybe" (the question is named); explicit "storage, erection and testing" establishes testing |
+| A24 | A test asserted "restricts" for a consequential-loss exclusion (answering C6) | Q A24 — 3 of 4 failed | an interest exclusion's effect is `unknown_pending_facts` with "the effect of … on the claimed …" missing — even with wording; it never demotes the MD cover; the old test updated to the open contract |
+| A25 | Unknown stage / absent fact became `not_triggered` (off-site storage, transit, conveyance limits, open-section exclusions and warranties, extensions, BI / MD / TPL interests, customs duty, war exclusion, location clause) | Q A25 — 15 failed | known matching → triggered; known incompatible → not_triggered; unknown / conflicting → unknown / requires_confirmation unless an independent grounded fact rules it out (installed / erected position evidence, stated carriage); open sections propagate "open", never "no" |
+| A26 | Taxonomy created cover (`sec_info` / `eval_physical` / `all_risks_programs`), and burglary manufactured forcible entry | Q A26 — 10 failed | the evidence rule above (`_Engine.evidence(sec)`); stated vs candidate stage scopes; a P5 subject family is a candidate (never "not insured"); condition only from wording |
+| A27 | Multi-event claims were flattened: one event's peril / exclusion / damage triggered another | Q A27 — 14 failed (the engine had no per-event structure) | `_event_claims` gives each event its OWN validated ClaimModel (brief rebuilt from its own facts; an unattributed fact belongs to E1, the P5 rule); `_derive_events` in relation order; facts cross only through an explicit relation a rule reads (`bi_results_from_md`); `_aggregate` keeps each event's result, unions missing facts, names every causal relation's "one occurrence or two" question, and mixed results are requires_confirmation with a SEVERAL_EVENTS finding; `Derivation.events` |
+| A28 | Audit notes (stated-rate conversion, claim-base explanation) were stored as `missing` | Q A28 — 4 failed | `DerivationInfo.notes`; the model refuses a trail `missing` entry that is not a declared MissingInfo fact |
+| A29 | An item-scoped excess matched when ANY damaged item was inside it (transformer + cable → "yes") | Q A29 (254 checks, 3 failed with A30 / A31) | the item dimension is conjunctive across EVERY damaged item; a loss spanning items inside and outside the scope is "maybe", its wording the named question |
+| A30 | A BI section in a model with no material-damage section concluded "the material damage is not insured damage" | Q A30 | no material-damage cover in the model → the proviso is OPEN (FACT_MISSING, "whether the material damage is insured"); with MD sections in the model, a definite "not insured under this policy's MD sections (S…)" |
+| A31 | A sectionless liability limit with third-party loss unstated concluded "no liability claim" | Q A31 | reads the stated third-party fact: false → not_triggered; true → potentially_applicable; unknown → not_determined + missing |
+| A32 | A stated damaged-item list ruled out a subject-triggered extension (surrounding property) and a per-person limit | Q A32 (266 checks, 8 failed with A33 / A34) | a stated list says what WAS damaged, never that nothing else was: unknown unless material damage / third-party loss is stated as not occurred; the per-person limit declares its question |
+| A33 | A model with no material-damage section concluded "no material-damage section is engaged" (extension section, add-on MD gate, a subject's "not insured" reason taken from an open BI section) | Q A33 | `md_in_model()`: with none, the extension section is open, the MD gate is open (never shut); a subject's not-insured reason is read only from sections that could insure it |
+| A34 | Claim-level aggregation was disjunctive: a covered section stood for a part another excluded; one section's exclusion failed the whole claim; an unclaimed interest's subject failed a BI-only claim (d13); a claimed interest no section carries was hidden; a subject no value measures was dropped | Q A34 — 9 failed with only the A34 aggregation reverted (271 checks) | the claim-level result is a CONJUNCTION over the claim's parts: covered + excluded → requires_confirmation with a SEVERAL_SECTIONS finding (an explanation, never a missing fact); an established part only an OPEN section may carry keeps coverage open and names its question; exclusions fail the claim only when they exclude every part; `insured_subject` reads only the subjects of claimed interests (an uninsured subject whose claim status is unknown is a question); `claimed_interest` requires every claimed interest to be carried |
+| A35 | A site-regime section (EAR / CAR / contract works) with the loss stage unknown was routed AND reported "covered" — the stage answered silently | Q A35 (274 checks, 2 failed) | routed (the candidate carrier) but coverage `requires_confirmation`, "the risk stage on the loss date (whether the loss falls within …)" declared missing; the 03986 R guard updated to the new contract |
+| A36 | The claim-amount excess base was named "the assessed claim amount … fixed at assessment" (answering C7) | Q A36 (276 checks, 1 failed) | the missing fact names the base and the open question — "claimed, assessed or adjusted — its wording decides"; E #24 and the A28 check updated to the neutral contract |
+
+**Model (additive; every earlier shape still loads).**
+
+- `DerivationInfo.notes`.
+- `Derivation.events` (`EventDerivation`: `event_id`, `derivation`, `event_type`,
+  `relations`) and `SubjectMapping.event_id`.
+- Validation: every trail `missing` entry is a declared missing fact; event ids are unique;
+  a derivation never carries exactly one event.
+- Ontology: reason code SEVERAL_EVENTS. Version unchanged.
+
+**Taxonomy (candidates only, `_doc` on every key).**
+
+- `excess_stage_signals` (literal + boundary) and `scope_alternative_separators`.
+- `stated_peril_signals`, `all_risks_signals`, `liability_signals` and
+  `wording_exclusion_markers`.
+- The insuring / condition / peril-extension provision types.
+- `position_signals` and `position_guards`.
+- `forcible_entry.policy_phrases`.
+- The off-site storage `extends_scope` and customs-duty `negative_phrases`.
+- Warranty `scope_basis`.
+
+**Replay and the review registry.** `tools/golden/policy/derivation_review.json` is new. It
+classifies NORMATIVE golden expectations the corrected derivation no longer supports, with
+the rule, the reason and how to resolve each. The goldens are NOT modified.
+
+- A flagged mismatch makes the golden REVIEW (not PASS, not FAIL).
+- A `must_not_infer`, uncertainty path, `check_links`, `must_extract` or banned-primary gate
+  can never be flagged.
+- A stale flag fails the suite.
+- `policy_replay.py` prints PASS / REVIEW / FAIL and exits 1 only on FAIL.
+
+**Normative golden expectations flagged for review** (15 of 17; syn_mce_B and
+syn_package_theft PASS):
+
+| Golden | Fields | Rule |
+|---|---|---|
+| ex_resolved_sfsp_stock_fire | coverage, admissibility, addon v4 | A26 — fire cover from the family catalogue only |
+| ex_uncertain_base_vs_extension_si | coverage | A26 — flood from the erection family's all-risks basis |
+| syn_claim_value_trap, syn_identical_amounts | coverage, admissibility | A26 — fire from the catalogue only |
+| syn_endorsement_evidenced | coverage, admissibility | A26 — the all-risks programme basis is a candidate |
+| syn_endorsement_unevidenced | coverage | A26 — as above |
+| syn_floater_shared_si | coverage, admissibility | A26 — flood from catalogue special perils |
+| syn_mb_item_unresolved | coverage | A26 — breakdown from the MB catalogue |
+| syn_mce_A_inland_transit | coverage, admissibility | A26 — transit all-risks basis is a candidate |
+| syn_mce_C_flood_erected | sublimit v6 | A26 — the Location Clause regime is a candidate (potentially applicable) |
+| syn_mce_D_testing_failure, syn_mce_G_excess_requires_confirmation | coverage, admissibility | A26 — erection all-risks basis is a candidate |
+| syn_mce_E_third_party | coverage, admissibility | A26 — no TPL insuring wording |
+| syn_mce_F_alop_only | coverage, admissibility, operative value status, section S4 | A25 — "no material damage" is absence of evidence |
+| syn_package_fire | coverage, admissibility, operative value status + vids, role v2 | A26 — "Burglary: yes" grants theft; it does not deny fire, so S2 stays open |
+
+Resolution is the user's decision: add the missing policy / claim evidence to the golden's
+truth, or accept the conservative result.
+
+**Advisory (draft real cases).** 0 of 7 agree fully; every difference is a review question,
+never a failure. The draft goldens are unchanged.
+
+- **03790:** P6 gives `prima_facie_admissible`. A grounded peril scope grants theft; the
+  forcible-entry condition is not in the policy model, so it is a finding (A26). The draft
+  says `requires_confirmation`.
+- **03843 / 03887 / 03888 / 04118:** coverage is `requires_confirmation` (A26, the cover is
+  from the taxonomy only), and the excess candidates differ (C2).
+- **03989:** the missing item is worded differently (C3).
+- **03986:**
+  - S1 coverage is `requires_confirmation` (A35: the stage is unknown), and S3, the transit
+    section, is open (A25).
+  - Transit limits v6 / v7 are `not_determined` (A25); add-ons v10 – v14 wait on the open MD
+    cover or their trigger facts (A25 / A35).
+  - Still in place: CEV and components related, v4 / v5 `conflict_unresolved`, Memo 6
+    missing and the AOG excess v17 selected.
+
+**B. Intentional deferrals** (none violates a P6 exit criterion)
+
+1. The v1 → model converter and the stored v1 extraction replay: P7, accepted by the user.
+   The replay tool and the suites print SKIP, never a pretended run.
+2. Wording characterisation (a clause regime or exclusion effect read from the policy's
+   own wording): S8 / P9. Until then, taxonomy-only characterisation stays open.
+3. Surveyor selections and human confirmations as derivation inputs: P7 / P10.
+4. The replay against the stored 03986 extraction: local-only.
+5. The 15 REVIEW-flagged normative expectations: the user's decision (above).
+
+The first closure's deferrals 3 (per-event derivation) and 5 (claim-amount base) are
+superseded by A27 and A36.
+
+**C. Open insurance questions** (none is encoded as an answer; the derivation stays open
+where they bite)
+
+1. **C1 — forcible entry.** Does "entry by bending the fencing" satisfy a forcible-entry
+   condition? With the condition in the policy wording, "bending / damaging" matches no
+   forcible-entry evidence phrase, so it is `requires_confirmation`. Without wording, none
+   is imposed.
+2. **C2 — excess candidates.** Are "candidates" every excess considered, or only those that
+   could govern?
+3. **C3 — money.** Money in transit vs in premises (03989).
+4. **C4 — location clause.** Does site storage fall inside an erection section's location
+   clause regime? Kept `potentially_applicable`: the catalogue regime is a candidate.
+5. **C5 — storage and erection.** Does a storage & erection excess include testing? It is a
+   boundary: "maybe", with the question named (A23).
+6. **C6 — consequential-loss exclusion.** Its effect is `unknown_pending_facts`, never
+   "restricts" or "none" (A24).
+7. **C7 — "% of claim amount".** Claimed, assessed or adjusted? The question is named and
+   never presumed (A36).
+8. **C8 — unknown stage.** Answered by the user (A25): unknown → unknown /
+   requires_confirmation.
+9. **C9 — scoring.** Token containment for missing information (unchanged).
+10. **C10 — mixed parts.** A claim whose parts have different results is
+    `requires_confirmation`, with a SEVERAL_SECTIONS / SEVERAL_EVENTS finding naming each
+    part's result. Should the ontology carry a "partial" status instead? That is the user's
+    decision; nothing is concluded meanwhile.
+
+**D. Design decisions recorded** (conservative, not blockers)
+
+- **Site regimes.** A site-regime section with the stage unknown is ROUTED, and its coverage
+  is `requires_confirmation` (A35). A conveyance regime responds only on evidence of
+  carriage.
+- **Medium-confidence readings.** `subject_parents` containment and a conveyance mode read
+  from a known transit stage (`stage_modes`) are medium confidence.
+- **Exclusion engagement.** An exclusion is engaged by stated facts. A known loss peril
+  outside the concept's engaging perils leaves it `not_triggered`; an unknown peril gives
+  insufficient facts (A25); an effect of "excludes" needs the concept in the provision's
+  own wording.
+- **Claimed status.** Damaged subjects listed by a claim are part of the claim unless the
+  claim states the interest unclaimed. When an uninsured subject's claim status is unknown,
+  that status is the named question (A34).
+
+**Confirmed:**
+
+- deterministic: all 150 fixture derivations, multi-event included, are identical in
+  process and under three hash seeds; the goldens are identical under two;
+- offline: providers poisoned, sockets blocked, no provider path;
+- no case / insurer / family literal in `derive.py` or its data;
+- P5 still takes no policy input;
+- `POLICY_ENGINE` defaults to v1, and nothing outside the engine imports it (v2 unwired);
+- no production integration;
+- no golden modified.
+
+**Final test counts** (cloud checkout; the storage/ and Cases/ sweeps SKIPPED, not
+fabricated): derive 276 · golden spec 318 · model 79 · claim 159 · reconcile 166 · numbers
+255 · layout 108 — all 0 failed. `compileall backend frontend tools` is clean.

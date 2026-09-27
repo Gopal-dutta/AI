@@ -239,7 +239,10 @@ class Origin(_Rec):
 class DerivationInfo(_Rec):
     """HOW a conclusion was produced. Anything but 'direct' names its inputs. P6 adds the
     trail of a derived conclusion: which policy nodes, claim facts and relations it rests
-    on, the reason codes behind it, where it stands (conclusion_status) and what is missing."""
+    on, the reason codes behind it, where it stands (conclusion_status) and what is missing.
+    `missing` holds ONLY genuinely missing dependencies (each is also a declared
+    MissingInfo fact of its Derivation); an evidence or explanation note — a stated-rate
+    conversion, why a base waits for assessment — goes to `notes`, never to `missing`."""
     method: str = C("derivation_method")
     inputs: List[str] = L()
     output: Optional[str] = None
@@ -250,6 +253,7 @@ class DerivationInfo(_Rec):
     relation_ids: List[str] = L()
     reason_codes: List[str] = CL("reason_code")
     missing: List[str] = L()
+    notes: List[str] = L()
 
     def validate(self, where=""):
         super().validate(where)
@@ -1360,6 +1364,7 @@ class SubjectMapping(_Why):
     reason_code: Optional[str] = C("reason_code", None)
     why: Optional[str] = None
     derivation: Optional[DerivationInfo] = None
+    event_id: Optional[str] = None
 
     def validate(self, where=""):
         super().validate(where)
@@ -1430,6 +1435,16 @@ class Derivation(_Rec):
     participation: Optional[Participation] = None
     claim_value_ids: List[str] = L()
     excesses: List[ExcessDecision] = L()
+    events: List["EventDerivation"] = L()
+
+    def trails(self) -> List[DerivationInfo]:
+        """Every DerivationInfo of this derivation's own records (not of its events)."""
+        recs: List[Any] = [self.operative_value] + list(self.derivation_roles) + list(self.sublimits) \
+            + list(self.addons) + list(self.exclusions) + list(self.warranties) + list(self.section_decisions) \
+            + list(self.subject_values) + list(self.trigger_graph) + [e for e in [self.excess] + list(self.excesses) if e]
+        out = [r.derivation for r in recs if r is not None and getattr(r, "derivation", None) is not None]
+        return out + [e.computation.derivation for e in [self.excess] + list(self.excesses)
+                      if e is not None and e.computation is not None and e.computation.derivation is not None]
 
     def validate(self, where=""):
         super().validate(where)
@@ -1438,6 +1453,28 @@ class Derivation(_Rec):
         roles = [r.vid for r in self.derivation_roles]
         if len(roles) != len(set(roles)):
             raise ModelError("%s: a value takes one derivation role" % where)
+        # A28: a trail's 'missing' names only genuinely missing dependencies — each one a
+        # declared MissingInfo fact of this derivation (an evidence note belongs in 'notes')
+        facts = {m.fact for m in self.missing_information}
+        stray = [m for t in self.trails() for m in t.missing if m not in facts]
+        if stray:
+            raise ModelError("%s: DerivationInfo.missing holds only declared missing facts; not declared: %s"
+                             % (where, stray[:3]))
+        ids = [e.event_id for e in self.events]
+        if len(ids) != len(set(ids)):
+            raise ModelError("%s: one derivation per claim event" % where)
+        if len(self.events) == 1:
+            raise ModelError("%s: event-scoped derivations exist only for claims with several loss events" % where)
+
+
+@dataclass
+class EventDerivation(_Rec):
+    """A27: the derivation of ONE claim event, from that event's facts only. Facts cross
+    an event boundary only through an explicit claim-event relation, which is named here."""
+    event_id: str
+    derivation: Derivation = field(default=None, metadata={"required": True})
+    event_type: Optional[Term] = D("claim_event_type", None)
+    relations: List[str] = L()
 
 
 def check_links(policy: PolicyModel, derivation: Derivation) -> List[str]:
@@ -1471,4 +1508,6 @@ def check_links(policy: PolicyModel, derivation: Derivation) -> List[str]:
     if derivation.valuation:
         refs += [(x, "valuation source") for x in derivation.valuation.sources]
     errs += ["%s refers to %r, not in the policy" % (what, i) for i, what in refs if i not in ids]
+    for e in derivation.events:
+        errs += ["event %s: %s" % (e.event_id, x) for x in check_links(policy, e.derivation)]
     return errs

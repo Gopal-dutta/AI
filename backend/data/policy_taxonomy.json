@@ -7,6 +7,8 @@
     "An unseen family / peril / label degrades to the generic rules and 'unknown' - never to the nearest known entry.",
     "Generic, insurer-agnostic, policy-family-agnostic where possible: no insurer, insured, case, place or asset literal; no claim outcome.",
     "Phrases are plain lower-case words matched on word boundaries after '&' is read as 'and' and punctuation as spaces; no regexes.",
+    "EVIDENCE RULE (P6 reopened audit, A26): a definite contractual conclusion (covered, not granted, excluded, a condition imposed, a breach) rests on POLICY EVIDENCE present in the model - a cover indicator, a grounded scope, insuring / condition wording - read literally with the phrase tables below. A family's typical response, regime or condition is a CANDIDATE: it may route and explain, it never grants, denies, excludes or conditions on its own.",
+    "LITERAL vs BOUNDARY (A23): a scope phrase establishes only the stages it literally names ('stages'); stages whose inclusion depends on the wording are 'boundary' - they make a match 'maybe' (requires confirmation), never 'yes'.",
     "Plan: POLICY_ENGINE_PLAN.md sections 8.2, 8.13, 9 S9, 10."
   ],
   "version": "p6-2026-09-27",
@@ -40,7 +42,7 @@
   },
 
   "section_families": {
-    "_doc": "how a section FAMILY responds (advisory): named = only the listed peril groups; all_risks = accidental physical loss unless the policy excludes it; liability / consequential / extension / other as named. regime = the risk stages the section's cover runs in (null = no stage restriction). condition = a trigger condition whose evidence is checked",
+    "_doc": "how a section FAMILY typically responds - CANDIDATES only (A26): named = the peril groups such a section usually lists; all_risks = usually accidental physical loss unless excluded; liability / consequential / extension / other as named. regime = the risk stages such a section's cover usually runs in. A candidate may route a loss and explain a decision; coverage, a denial or a condition needs policy evidence (indicator, grounded scope, wording)",
     "property_damage": {"response": "named", "groups": ["fire", "lightning", "explosion", "rsmd", "stfi", "flood", "storm", "impact", "subsidence_landslide", "bursting_overflowing"]},
     "project_material_damage": {"response": "all_risks", "regime": "site"},
     "contract_works": {"response": "all_risks", "regime": "site"},
@@ -72,7 +74,7 @@
     "add_on_covers": {"response": "extension"}
   },
   "all_risks_programs": {
-    "_doc": "program families (values) whose listed section families are written on an all-risks basis (advisory)",
+    "_doc": "program families (values) whose listed section families are usually written on an all-risks basis - a CANDIDATE basis only (A26); all-risks insuring wording in the model is what establishes it",
     "section_families": ["property_damage"],
     "values": ["industrial_all_risks", "property_all_risks", "mega_risk_operational_all_risks", "operational_all_risks_engineering",
                "contractors_all_risks", "erection_all_risks", "marine_cum_erection", "project_insurance", "engineering_package"]
@@ -110,7 +112,7 @@
   },
 
   "regimes": {
-    "_doc": "risk stages each regime's cover runs in (advisory). site = the project site after arrival; transit = carriage incl. loading / unloading and ordinary-course port storage; marine_accumulation = stationary accumulations before shipment / after discharge (location-type marine limits)",
+    "_doc": "risk stages each regime's cover usually runs in - CANDIDATES (A25 / A26): a family's regime routes a loss, but a stage outside a CANDIDATE regime leaves the section OPEN (only a policy-stated stage scope decides it). site = the project site after arrival; transit = carriage incl. loading / unloading and ordinary-course port storage; marine_accumulation = stationary accumulations before shipment / after discharge (location-type marine limits)",
     "site": ["site_storage", "storage", "construction_erection", "installed_not_tested", "testing", "commissioning", "awaiting_integrated_testing", "maintenance", "loading", "unloading"],
     "transit": ["marine_transit", "inland_transit", "transit", "loading", "unloading", "port_warehouse"],
     "marine_accumulation": ["pre_despatch", "port_warehouse", "storage", "site_storage", "offsite_storage_fabrication", "loading", "unloading"]
@@ -190,13 +192,22 @@
     {"signals": ["burglary", "theft"], "groups": ["theft_burglary"]},
     {"signals": ["breakdown"], "groups": ["breakdown"]}
   ],
-  "excess_stage_signals": [
-    {"signals": ["storage and erection", "erection claims", "storage claims", "erection period", "during erection"],
-     "stages": ["site_storage", "storage", "construction_erection", "installed_not_tested", "testing", "commissioning", "awaiting_integrated_testing", "loading", "unloading"]},
-    {"signals": ["testing", "test run", "trial run", "commissioning"], "stages": ["testing", "commissioning", "awaiting_integrated_testing"]},
-    {"signals": ["maintenance"], "stages": ["maintenance"]},
-    {"signals": ["cargo", "transit", "consignment", "per sending"], "stages": ["marine_transit", "inland_transit", "transit", "loading", "unloading", "port_warehouse"]}
-  ],
+  "excess_stage_signals": {
+    "_doc": "excess label wording -> the stages it LITERALLY names ('stages') and the stages whose inclusion its wording decides ('boundary'); a boundary stage makes the scope 'maybe', never 'yes'. Whether a storage-and-erection excess extends to testing / commissioning is an OPEN insurance question (C5) - it is boundary, never literal",
+    "values": [
+      {"signals": ["storage", "stored"], "stages": ["storage", "site_storage"],
+       "boundary": ["offsite_storage_fabrication", "port_warehouse", "loading", "unloading"]},
+      {"signals": ["erection", "erecting"], "stages": ["construction_erection"],
+       "boundary": ["installed_not_tested", "awaiting_integrated_testing", "testing", "commissioning", "loading", "unloading"]},
+      {"signals": ["testing", "test run", "trial run", "test period"], "stages": ["testing"],
+       "boundary": ["commissioning", "awaiting_integrated_testing"]},
+      {"signals": ["commissioning"], "stages": ["commissioning"], "boundary": ["testing", "awaiting_integrated_testing"]},
+      {"signals": ["maintenance"], "stages": ["maintenance"], "boundary": []},
+      {"signals": ["cargo", "transit", "consignment", "per sending"], "stages": ["marine_transit", "inland_transit", "transit"],
+       "boundary": ["loading", "unloading", "port_warehouse"]}
+    ]
+  },
+  "scope_alternative_separators": {"_doc": "a label split on these reads as ALTERNATIVE scopes ('AOG claims / maintenance claims'): its dimensions are conjunctive within one alternative, the alternatives disjunctive", "values": ["/", " or "]},
   "property_category_signals": {
     "transformer": ["transformer", "transformers"],
     "induction_motor": ["motor", "motors"],
@@ -232,8 +243,8 @@
     {"addon": "dewatering", "signals": ["dewatering", "de watering"], "expense_head": "dewatering", "trigger": "expense_evidenced"},
     {"addon": "loss_minimisation", "signals": ["loss minimisation", "loss minimization", "sue and labour", "sue and labor"], "expense_head": "loss_minimisation", "trigger": "expense_evidenced"},
     {"addon": "temporary_repair", "signals": ["temporary repair", "temporary repairs"], "expense_head": "temporary_repair", "trigger": "expense_evidenced"},
-    {"addon": "offsite_storage", "signals": ["offsite storage", "off site storage", "offsite fabrication", "off site fabrication"], "trigger": "stage", "stages": ["offsite_storage_fabrication"], "reason": "LOCATION_NOT_TRIGGERED", "question": "whether the property was stored or fabricated off site"},
-    {"addon": "customs_duty", "signals": ["custom duty", "customs duty"], "expense_head": "customs_duty", "trigger": "claim_phrases", "phrases": ["import", "imported", "importation", "customs", "bill of entry", "foreign supplier", "overseas supplier", "country of origin"], "question": "whether the damaged property was imported"},
+    {"addon": "offsite_storage", "signals": ["offsite storage", "off site storage", "offsite fabrication", "off site fabrication"], "trigger": "stage", "stages": ["offsite_storage_fabrication"], "extends_scope": true, "reason": "LOCATION_NOT_TRIGGERED", "question": "whether the property was stored or fabricated off site"},
+    {"addon": "customs_duty", "signals": ["custom duty", "customs duty"], "expense_head": "customs_duty", "trigger": "claim_phrases", "phrases": ["import", "imported", "importation", "customs", "bill of entry", "foreign supplier", "overseas supplier", "country of origin"], "negative_phrases": ["indigenous", "domestic", "locally manufactured", "local manufacture", "made in india", "local supplier"], "question": "whether the damaged property was imported"},
     {"addon": "surrounding_property", "signals": ["surrounding property", "existing property"], "trigger": "subject", "subjects": ["surrounding_property", "existing_property"]}
   ],
 
@@ -261,14 +272,14 @@
   "material_provision_types": {"_doc": "warranty / condition types whose unknown compliance keeps admissibility open", "values": ["warranty", "condition_precedent"]},
   "warranties": [
     {"concept": "storage", "phrase": "storage warranty", "signals": ["storage", "stored", "raised platform", "raised platforms", "plinth", "stacked", "stacking"],
-     "stages": ["site_storage", "storage", "offsite_storage_fabrication", "port_warehouse"],
+     "stages": ["site_storage", "storage", "offsite_storage_fabrication", "port_warehouse"], "scope_basis": "literal",
      "compliance_phrases": ["stored on raised platform", "stored on raised platforms", "kept on raised platform", "kept on raised platforms", "stored on plinth", "on raised platform", "on raised platforms"],
      "noncompliance_phrases": ["stored on the ground", "kept on the ground", "directly on the ground", "on bare ground", "on open ground"]},
     {"concept": "tarpaulin", "phrase": "tarpaulin warranty", "signals": ["tarpaulin", "tarpaulins"],
-     "stages": ["inland_transit", "transit", "site_storage", "storage", "loading", "unloading"], "evidence_kinds": ["tarpaulin_condition"],
+     "stages": ["inland_transit", "transit", "site_storage", "storage", "loading", "unloading"], "scope_basis": "candidate", "evidence_kinds": ["tarpaulin_condition"],
      "compliance_phrases": ["covered with tarpaulin", "tarpaulin intact", "properly covered", "duly covered", "tarpaulin in good condition"],
      "noncompliance_phrases": ["torn", "tear", "not covered", "uncovered", "without tarpaulin", "tarpaulin damaged", "damaged tarpaulin", "no tarpaulin"]},
-    {"concept": "hot_work", "phrase": "hot work warranty", "signals": ["hot work", "welding", "gas cutting"], "stages": ["construction_erection"],
+    {"concept": "hot_work", "phrase": "hot work warranty", "signals": ["hot work", "welding", "gas cutting"], "stages": ["construction_erection"], "scope_basis": "candidate",
      "compliance_phrases": ["hot work permit", "fire watch"], "noncompliance_phrases": ["without permit", "no fire watch"]},
     {"concept": "watch_and_ward", "phrase": "watch and ward warranty", "signals": ["watch and ward", "watchman", "security guard", "night watchman"], "stages": [],
      "compliance_phrases": ["watchman on duty", "security guard on duty", "guard was on duty", "guard on duty"],
@@ -278,14 +289,47 @@
   "consequence_phrases": {"_doc": "wording that states the consequence of a breach (consequence_known)", "values": ["void", "shall not be liable", "not be liable", "no liability", "shall not be payable", "not be payable", "shall not be admissible", "forfeit", "forfeited", "shall cease"]},
 
   "section_conditions": {
-    "_doc": "section family -> a trigger condition the claim evidence must show (never inferred from its absence: missing evidence keeps the claim open)",
+    "_doc": "section family -> the trigger condition such a section USUALLY carries - a CANDIDATE only (A26): it is imposed only when policy wording in the model states it ('policy_phrases'); otherwise it is a surveyor note, never an admissibility input",
     "burglary_housebreaking": "forcible_entry"
   },
   "conditions": {
     "forcible_entry": {"phrase": "evidence of forcible and violent entry", "resolves": "police report / survey findings",
+                       "policy_phrases": ["forcible and violent", "forcible entry", "forcible", "forcibly", "violent entry", "forced entry", "use of force"],
                        "evidence_phrases": ["forcible", "forcibly", "forced", "broken", "broke", "breaking", "break open", "broke open", "cut open", "prised", "pried", "violent entry", "break in", "broke into", "breaking into", "housebreaking", "robbery", "dacoity"]}
   },
+  "condition_provision_types": {"_doc": "provision types whose wording can STATE a trigger condition of a section (A26)", "values": ["insuring_clause", "cover_wording", "condition_precedent", "special_condition", "definition", "warranty"]},
 
+  "insuring_provision_types": {"_doc": "provision types whose PRESENT wording states what a section grants (A26 policy evidence)", "values": ["insuring_clause", "cover_wording"]},
+  "peril_extension_provision_types": {"_doc": "provision types that, when present, extend a section to the peril their title / wording names (A26 policy evidence)", "values": ["extension", "addon_cover"]},
+  "stated_peril_signals": {
+    "_doc": "policy wording / labels -> the peril groups they NAME (read literally; a clause carrying an exclusion marker is never read as a grant)",
+    "values": [
+      {"signals": ["fire"], "groups": ["fire"]},
+      {"signals": ["lightning"], "groups": ["lightning"]},
+      {"signals": ["explosion", "implosion"], "groups": ["explosion"]},
+      {"signals": ["riot", "strike", "malicious damage", "rsmd", "srcc"], "groups": ["rsmd"]},
+      {"signals": ["storm", "tempest", "flood", "inundation", "stfi", "cyclone", "hurricane", "typhoon", "tornado"], "groups": ["stfi", "flood", "storm"]},
+      {"signals": ["impact"], "groups": ["impact"]},
+      {"signals": ["subsidence", "landslide", "rockslide"], "groups": ["subsidence_landslide"]},
+      {"signals": ["bursting", "overflowing"], "groups": ["bursting_overflowing"]},
+      {"signals": ["earthquake"], "groups": ["earthquake"]},
+      {"signals": ["burglary", "theft", "housebreaking"], "groups": ["theft_burglary"]},
+      {"signals": ["breakdown", "mechanical breakdown", "electrical breakdown"], "groups": ["breakdown"]},
+      {"signals": ["terrorism", "terrorist"], "groups": ["terrorism"]},
+      {"signals": ["acts of god", "act of god", "natural calamity", "natural calamities"], "groups": ["acts_of_god"]},
+      {"signals": ["collision", "overturning", "derailment", "accident to the conveyance"], "groups": ["transit_accident"]},
+      {"signals": ["accidental damage", "accidental physical loss", "accidental physical damage"], "groups": ["accidental_damage"]}
+    ]
+  },
+  "all_risks_signals": {"_doc": "insuring wording stating an all-risks basis (read literally, A26)", "values": ["all risks", "all risk", "physical loss or damage from any cause", "any accidental physical loss", "accidental physical loss or damage", "sudden and unforeseen physical loss or damage"]},
+  "liability_signals": {"_doc": "insuring wording stating a legal-liability grant (read literally, A26)", "values": ["legal liability", "legally liable", "third party liability", "third parties", "third party"]},
+  "wording_exclusion_markers": {"_doc": "a wording clause carrying one of these is never read as a grant (A26)", "values": ["exclud", "excluding", "except", "other than", "not covered", "shall not", "not liable", "no liability"]},
+  "position_signals": {
+    "_doc": "claim wording that PLACES the damaged property (A25 independent grounded fact): installed / erected in position = at the site, not in a conveyance. A phrase preceded by a guard ('to be installed', 'awaiting installation') proves nothing",
+    "installed": {"phrases": ["installed", "erected", "commissioned", "in position", "fixed in position", "grouted", "mounted"],
+                  "stages": ["construction_erection", "installed_not_tested", "testing", "commissioning", "awaiting_integrated_testing", "maintenance", "operational"]}
+  },
+  "position_guards": {"_doc": "words right before a position phrase that make it prove nothing", "values": ["to be", "yet to be", "awaiting", "before", "prior to", "pending", "not yet", "being"]},
   "stage_questions": {
     "_doc": "the fact that settles a stage-dependent choice (used for missing information)",
     "testing": "testing commencement date (whether testing had commenced on the loss date)",
