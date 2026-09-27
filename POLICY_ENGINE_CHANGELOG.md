@@ -1,0 +1,670 @@
+# Policy Intelligence Engine — Change Record (P0A → P5)
+
+Companion to `POLICY_ENGINE_PLAN.md` (the roadmap) and `CLAUDE.md` (the rulebook).
+This file records **what each completed phase actually delivered**: files, decisions,
+tests and what was deliberately left open. One section per phase; a phase's section
+is final once the phase is closed.
+
+## CURRENT PROJECT STATE
+
+- **Latest fully closed phase: P5**
+- **Next eligible phase: P6**
+- **P6 status: NOT STARTED** — starts only on the user's instruction.
+
+## Phase-closure rule (permanent)
+
+A phase is **not** complete merely because its tests pass. It is complete only when
+its known defects are resolved or explicitly classified as intentional later-phase
+work, and its exit criteria are satisfied. **No next phase may start** while any
+earlier phase has a known defect, contradiction, incomplete patch, accidental
+behaviour, missing required test, stale phase status or unresolved implementation
+issue. Deferred work is allowed only when it is documented as belonging to a later
+phase and does not violate the completed phase's exit criteria.
+
+## Isolation and cost contract (permanent)
+
+Recorded in `POLICY_ENGINE_PLAN.md` §15.1 and `CLAUDE.md`: `POLICY_ENGINE=v1` keeps
+production behaviour and adds zero provider calls; P0 – P6 stay unwired; engine work
+never alters chat / RAG, OCR, embeddings, claim-document extraction, narrative,
+rendering, uploads, photos, frontend or unrelated routes; at integration v2 policy
+processing REPLACES the v1 policy calls (never both in parallel without approval);
+deterministic phases (layout, numbers, grounding, reconciliation, derivation) make no
+provider call; v1 vs v2 is benchmarked per stage (calls, input / cached / output /
+embedding tokens, USD, latency) before v2 becomes default; non-policy stages keep the
+same provider-call behaviour.
+
+**Invariant for every phase so far:** offline only (no provider, OCR, embedding,
+website-API or web call in any test), no case / insurer literal in production code,
+no change to the v1 pipeline, nothing wired (`POLICY_ENGINE` defaults to `v1`),
+nothing committed.
+
+| Phase | Date | Status | Tests at completion |
+|---|---|---|---|
+| Plan v0.1 → v0.3 | 2026-09-26 | approved | — |
+| P0A | 2026-09-26 | **closed** | golden spec 169 |
+| P0A.1 | 2026-09-26 | **closed** | golden spec 183 |
+| P0B | 2026-09-26 | **closed** (scorecard draft labelling added in the closure audit) | golden spec 213 |
+| P1 | 2026-09-26 | **closed** | model 79 · golden spec 219 |
+| P2 | 2026-09-26 | **closed** (role defects fixed in the closure audit) | layout 95 · golden spec 231 · model 79 |
+| P2.1 | 2026-09-26 | **closed** (role defects fixed in the closure audit) | layout 109 · golden spec 233 · model 79 |
+| P0–P2.1 closure audit | 2026-09-26 | **complete — zero blockers** | layout 122 · golden spec 235 · model 79 |
+| P3 | 2026-09-26 | **closed** (closure audit: 11 blockers found and fixed) | numbers 270 · layout 131 · golden spec 249 · model 79 |
+| P4 | 2026-09-27 | **closed** (closure audit: 24 blockers found and fixed, 2 of them in P3) | reconcile 182 · numbers 272 · layout 131 · golden spec 265 · model 79 |
+| P5 | 2026-09-27 | **closed** (closure audit: 14 blockers found and fixed, 1 of them in P3) | claim 164 · reconcile 182 · numbers 273 · layout 131 · golden spec 306 · model 79 |
+
+---
+
+## Plan (v0.1 → v0.3)
+
+- `POLICY_ENGINE_PLAN.md` written from a zero-cost inspection of stored real cases.
+  Baseline finding on 03986 (the brief's worked example): the report printed the
+  extension figure and a civil-works component as Sums Insured, dropped the CEV,
+  never extracted the ₹10 Cr transit / location limits, filed TPL as add-ons and
+  printed an unclaimed debris limit.
+- v0.2 (review): program family ≠ document role ≠ section family ≠ interest ≠ subject
+  matter; unknown families stay parseable; typed endorsement effects; multi-state
+  add-ons / exclusions / warranties; arithmetic only corroborates; 03986 golden =
+  unresolved SI conflict; Location Clause wording-dependent; phases P0A / P0B.
+- v0.3 (normalisation): one canonical `value_concept` (`operative_primary` is a
+  derivation role only); currency grounded or unknown; universal origin +
+  derivation; coverage status ≠ claim admissibility; plural `applicable_sections`;
+  uncertainty goldens; a textual self-audit (§20).
+
+## P0A — ontology and golden specification
+
+- Ontology (then `tools/golden/policy/ontology_reference.json`), golden schema
+  `tools/golden/policy/golden.schema.json` (enums referenced by name), scoring rules
+  `scoring.md`, validator `tools/policy_golden.py`, two hand-written examples,
+  suite `tools/test_policy_golden_spec.py` (169).
+
+## P0A.1 — hardening
+
+- Control vocabulary closed, domain vocabulary open (`{value, recognition: unknown}`).
+- `origin.source_type` (WHERE) separated from `derivation.method` (HOW).
+- `prima_facie_not_admissible` replaces `not_admissible`; `not_determined` distinct
+  from `requires_confirmation`.
+- Stable `reason_code` beside every `why`.
+- Hard invariant: claim-side amounts never become policy values.
+- A strong endorsement effect needs target + effective period + confirmed scope +
+  modifying wording.
+- `heading_present` independent of `insuring_status`; an engaged section must be granted.
+- `requirements-dev.txt` declares jsonschema (dev / test only).
+
+## P0B — goldens, adversarial fixtures, v1 baseline
+
+- Seven real-case goldens (`tools/golden/policy/cases/`, all **draft**, disputed
+  points written inside each file): 03986, 03790, 03843, 03887, 03888, 03989, 04118.
+- Fifteen synthetic goldens (`tools/golden/policy/synthetic/`): one MCE policy with
+  seven claim scenarios, package heading presence (theft / fire), claim-value trap,
+  identical amounts, evidenced vs unevidenced endorsement, MB item unresolved,
+  floater; plus the two P0A examples (24 goldens in all).
+- `tools/policy_scorecard.py` → `tools/golden/policy/baseline_v1.json`.
+- Disputed insurance points (still draft, none normative): 03986 currency marker on
+  Section I figures and the "20% price hike" as escalation; 03790 forcible entry;
+  03887 / 03888 installed DC cable as Plant & Machinery; 03989 money in transit vs
+  in premises.
+
+## P1 — data model and reference data
+
+- `backend/policy_engine/__init__.py` (`engine_version()`, `enabled()`),
+  `ontology.py`, `model.py` (PolicyModel / ClaimModel / Derivation and their records,
+  `check_links`).
+- Ontology moved to `backend/data/policy_ontology.json` (single source for engine and
+  golden tools); control vocabularies `grounding`, `total_scope`, `trigger_step` added.
+- `.gitignore` un-ignores `POLICY_ENGINE_PLAN.md` and `requirements-dev.txt`
+  (`!tools/**` predates this work and is deliberate).
+- `tools/test_policy_model.py` (79): every golden loads into the model and
+  round-trips; eight required round trips; invariants; structural separation.
+- `policy_taxonomy.json` / `perils.json` deferred to P6 / P5.
+
+## P2 — S0 layout and document structure
+
+- `backend/policy_engine/layout.py`: Page / Block / Table / Cell / Heading /
+  StructuralUnit / LayoutDocument. Tables from pdfplumber `[TABLE]` (row recovery by
+  minimum-cost separator segmentation), markdown and HTML (rowspan / colspan);
+  deterministic caption / header / row-label / key:value binding; cross-page tables
+  (repeated header, header on previous page, headerless continuation); recurring
+  letterhead / footer / page-number noise; duplicate representations related, never
+  deleted; lossless tiling of every page; `table_raw_fallback` + `STRUCTURE_LOSS`
+  where no credible grid exists; normalisation only in separate `norm` fields.
+- `backend/policy_engine/roles.py` + `backend/data/policy_layout_signals.json`:
+  conservative, signal-based document role; `best_schedule_candidate`.
+- Ontology: `page_source_kind`, `page_mode`, `table_format`, `layout_block_kind`,
+  `layout_unit_kind`, `layout_warning`.
+- Synthetic SOURCE fixtures (`tools/golden/policy/sources/`, 10 documents) — the P0B
+  deferral.
+- `tools/test_policy_layout.py` (95): synthetic sources, all 47 stored OCR-cache
+  documents, the 17 Cases/ policy PDFs via the pipeline's own pdfplumber reader.
+- Unrecoverable layouts kept verbatim as fallbacks: a single wrapped header row with
+  no line carrying the full width (03888 p45); a ragged pdfplumber table with 6- and
+  7-cell rows (03843 schedule p8).
+- Environment lesson (also in memory): regex JSON must be written by a Write-tool
+  script — a heredoc once turned `\b` into backspace characters; test A now rejects
+  control characters in the reference data.
+- Not touched: the v1 ENDORSEMENT regex at `doc_repo.py:106` (v1 code; fix in P7 or
+  on request).
+
+## P2.1 — structural hardening
+
+- **Heading hierarchy from evidence, never from numbers.** The P2 rule "a lower
+  number after a higher one is a child" is removed. Every heading now carries
+  `parent_id`, `parent_relation` (`confirmed` / `candidate` / `ambiguous`) and
+  `candidate_parent_id`:
+  - `confirmed` — explicit source level (markdown `#` depth) or a numbering-style
+    transition (SECTION → 1. → a) → i));
+  - `candidate` — no structural evidence either way (caps captions, orphans);
+  - `ambiguous` — a numbered sequence restarts or jumps (e.g. `3.` then `2.`): the
+    path keeps the conservative sibling reading and the possible parent is recorded;
+    a continuing sequence inherits the ambiguity. Numbers are compared only to tell a
+    continuing sequence from a restart, never to decide nesting.
+  - New ontology control vocabulary `heading_relation`; warning
+    `HEADING_HIERARCHY_AMBIGUOUS`.
+- **Conservative roles.** `document_role` gains `policy_candidate` (policy-looking,
+  exact role not established — retained and read, never discarded) and `unknown` (no
+  evidence either way). `not_policy` now requires AFFIRMATIVE evidence (survey /
+  police / invoice / statement signals, `non_policy` in the signals file) — never the
+  absence of policy signals. `DocumentRole` gains `candidate_roles` and
+  `non_policy_signals`. `best_schedule_candidate` excludes `not_policy`.
+- **Endorsement title is strong evidence, not a gate.** A title at the head of page 1
+  → `endorsement`. Strong amendment language without a title (lost first page, poor
+  OCR, unusual naming) → `policy_candidate` with candidate role `endorsement` and
+  confidence ≤ 0.4.
+- **Generic amendment vocabulary** added to the signals: endorsement, extension,
+  addendum, amendment, policy amendment, alteration, alteration advice, supplementary
+  schedule, "stands revised / amended", "with effect from". No insurer terminology.
+- **STRUCTURE_LOSS unchanged** (same four fallbacks).
+- Tests added (layout 95 → 109): numbering restart inside an add-on section; two
+  unrelated sections with a lower second number; continuing sequence not ambiguous;
+  markdown levels confirmed; no level change from numbers; unusual policy document →
+  `policy_candidate`; endorsement with lost title → low-confidence candidate;
+  "Addendum" title → endorsement; tax invoice → `not_policy`; no evidence →
+  `unknown`; a `policy_candidate` offered ahead of a `not_policy` document.
+- Corpus effect: all policies and endorsements unchanged; seven evidence-free cached
+  documents (vernacular statements, loose notes, a bank letter) move from
+  `not_policy` to `unknown`; survey / police / invoice / statement documents stay
+  `not_policy` on affirmative signals.
+
+## P0–P2.1 closure audit
+
+Every completed phase re-inspected in code and tests, not from this record. Offline
+only; no provider, OCR, embedding, API or web call.
+
+**A. Blockers found — all fixed**
+
+| # | Phase | Defect | Fix |
+|---|---|---|---|
+| A1 | P2.1 | `best_schedule_candidate` fell back to ALL documents (`... or docs`) and returned the top one unconditionally: a folder holding only an invoice / police report / JIR / certificate / claim form returned it as the schedule. | Pool = `schedule` role, else `POLICY_CAPABLE_ROLES` (endorsement, annexure, wording, declaration, policy_candidate), else **None**. not_policy / certificate / claim_form / unknown are never returned. |
+| A2 | P2 / P2.1 | A document that TITLES itself a survey / loss-assessment report, JIR or ILA / FSR scored ≥ 5 schedule signals (it quotes every policy particular) and was typed `schedule` — 16 surveyor reports (ILA / FSR) in `Cases/` — so it could be offered as the schedule, even ahead of the real one. Section D only checked files named "polic / schedule / endors". | New signals `non_policy_title` / `policy_title`: a non-policy title in the page-1 head (first 800 chars) BEFORE any policy / endorsement title is affirmative `not_policy` evidence (the mirror of the endorsement-title rule). "Tax invoice" deliberately excluded: schedules print one. Corpus diff over all 158 documents: 20 → `not_policy` (the 16 surveyor reports from `schedule`; an incidence report, a surveyor's incident document, a purchase order and a repair estimate from `unknown`); no policy, endorsement or annexure changed role. |
+| A3 | P0B | Scorecard results and `baseline_v1.json` carried no review status: a DRAFT golden's PASS / FAIL read as normative truth (and P6's "beat the baseline" would compare against drafts). | Every result carries `review_status` + `normative` (synthetic or confirmed only); drafts print "advisory, NOT normative"; baseline regenerated — identical apart from the two new fields. |
+| A4 | P0A–P2.1 | Stale status / text: plan header ("nothing implemented, next step P0A"), P1 "awaiting approval", P2 "approved in principle", §8.12 role list without `policy_candidate` / `unknown`, S0 and Appendix C "fix the endorsement regex in P2" (it was deferred to P7), P2 bullet "an endorsement must announce itself" (superseded by P2.1), `__init__.py` docstring "no layout parsing yet". | Text corrected; statuses set after the audit. |
+
+Tests added: layout H2 (12 checks — only invoice / only FIR / only JIR quoting every
+particular / only survey report / several non-policy / unknown / certificate + claim
+form → None; invoice / JIR / survey + policy_candidate → the candidate; schedule +
+candidate or + a higher-scoring survey report → the schedule; endorsement only →
+retained; a schedule printing "Tax Invoice" stays a schedule; no "all documents"
+fallback) and D (51 surveyor report / JIR / minutes / police / intimation PDFs: none
+policy-capable, `best_schedule_candidate` over them → None); golden spec F (2 —
+draft vs confirmed normativity, baseline labelled).
+
+**Audited and clean:** ontology — control / domain kinds exactly as §8.16, no
+duplicate values, no `class` / `concept` / `primary_si` / `not_admissible`, no
+binary applicability field; model — policy / claim / derivation separate, unknown
+domain terms round-trip verbatim, currency grounded-or-unknown, claim-side origins
+rejected for policy-side concepts, strong endorsement effects need period + confirmed
+scope + wording, `derivation_role` only in the Derivation, plural
+`applicable_sections`, `heading_present` independent of `insuring_status`; layout —
+raw text untouched, STRUCTURE_LOSS fallbacks intact (4), no number-based nesting,
+ambiguity explicit, no interpretation vocabulary, no case / insurer literal in engine
+code or reference data; `POLICY_ENGINE` defaults to v1 and nothing in `backend/` or
+`frontend/` imports the engine.
+
+**B. Intentional deferrals** (documented, not violating any closed phase's exit
+criteria)
+
+1. v1 ENDORSEMENT regex at `doc_repo.py:106` (backspace characters) — P7 or on request.
+2. `policy_taxonomy.json` — P6; `perils.json` — P5.
+3. No dedicated "survey report" document role — such documents are `not_policy` on
+   affirmative evidence, which is all S0 needs.
+4. Two unrecoverable layouts kept as raw fallbacks by design (a single wrapped
+   header row; a ragged pdfplumber table) — STRUCTURE_LOSS is the contract.
+5. Ontology reason / warning codes P3 introduces (`UNGROUNDED_VALUE`,
+   `CURRENCY_NOT_CONVERTED`, `VALUE_CONCEPT_DISAGREEMENT`, a page-corrected grounding
+   state) — added additively in P3.
+6. The non-policy title is read from the first 800 characters of page 1; a title
+   printed lower is not seen (the document then falls back to the general rules).
+
+**C. Open insurance questions** (draft goldens; never production rules)
+
+1. 03986: currency marker on the Section I figures; whether the "20% price hike" is
+   escalation; the CEV ↔ extension "Applicable Sum Insured" relationship (unresolved
+   by design); Memo 6 wording missing.
+2. 03790: forcible entry.
+3. 03887 / 03888: installed DC cable as Plant & Machinery.
+4. 03989: money in transit vs in premises.
+5. All real-case goldens stay **draft** until the user confirms them; only confirmed
+   goldens are normative (the scorecard now says so on every result).
+
+**Final test counts:** golden spec 235 · model 79 · layout 122 — all offline, 0
+failed; compileall clean. `test_plan_guards` U-9 / X-13 are the pre-existing v1
+failures CLAUDE.md records (identical on HEAD; unrelated to the unwired engine).
+
+## P3 — numbers and grounding (S3, S4)
+
+Resumed from an interrupted session; the partial diff was re-verified before any new
+code (ontology valid, no duplicate key / value, P0 – P2.1 values intact, closed-phase
+suites re-run — which caught the P3 regression A2 below).
+
+**Files.** New: `backend/policy_engine/numbers.py`, `backend/policy_engine/grounding.py`,
+`tools/test_policy_numbers.py`, sources `src_p3_same_number.json`,
+`src_p3_claim_side.json`, `src_p3_multi_currency.json`. Changed (additive):
+`backend/data/policy_ontology.json`, `backend/policy_engine/model.py`,
+`backend/policy_engine/__init__.py` (docstring), `POLICY_ENGINE_PLAN.md`, `CLAUDE.md`.
+No v1 file touched; scorecard output identical to `baseline_v1.json`.
+
+**numbers.py (pure parsing).** `ParsedNumber` (raw, kind amount / number / percentage /
+multiplier, digits, normalized exact decimal, value, grouping indian / western /
+indian_or_western / european / irregular, scale word + factor, currency marker / code /
+candidates, negative, unit, ambiguities, candidates, confidence, span). An ambiguous
+numeral (`1.250`, `12,50`) has NO value — candidates only. Identifiers (policy numbers,
+`SU-20`, phone numbers with a hyphen, labelled No. / Tel / PIN / GSTIN) and bare years
+in prose are not numbers; a whole table cell's bare figure always is. `parse_value`
+gives the value state (§8.11 + `not_selected`, `unknown`). Currency: ₹ / Rs / Rs. /
+INR / Rupees → INR, £ / GBP → GBP, USD / US$ → USD, € / EUR → EUR, capital ISO codes;
+`$`, `¥`, `dollar(s)` → unknown with candidates. `Formula` (raw_formula, operator
+percentage_of / multiple_of / min_of / max_of / amount, percentage, multiplier,
+base_ref, base_stated, minimum / maximum amount or ref, comparison_rule higher /
+lower, operands, references, resolution_status, reason_code, result);
+`evaluate_formula` computes only when every reference is bound to one grounded amount
+and all amounts share one explicit currency (else FORMULA_BASE_UNRESOLVED / ambiguous /
+CURRENCY_NOT_CONVERTED). `DateParse` (raw, normalized, precision day / month / year,
+fmt, ambiguities day_month_order / two_digit_year, candidates, order_source) — order
+only from a printed DD/MM/YYYY-style hint. `TemporalExpr` (range / start / end /
+duration / point, dates, duration + unit, anchor text, printed label, temporal_trigger
+term — unlisted labels kept verbatim as unknown domain terms). `RefMention`
+(unresolved). `ExchangeRateExpr` (both currencies explicit).
+
+**grounding.py.** `extract_facts(doc)` → `FactSet` of `NumericFact`s, each with a
+`Grounding` (document, role, source_type, page, pdf_page, printed_page, source_page,
+page_reconciled, block / table / cell, caption, headers, row / left label, heading
+path, raw_quote = exact slice raw[raw_start:raw_end], norm_quote, context, mode cell /
+text_block / raw_fallback_quote, status verified / fuzzy / ungrounded) and a currency
+(the value's own marker, or its bound header / row / left label / caption, else
+unknown; disagreement → CURRENCY_CONFLICT). Facts carry no value_concept.
+`ground_proposal` implements S3 (plan §9). `totals_by_currency` sums per currency only.
+`convert` uses only a rate stated by policy / endorsement evidence and records source
+amount / currency, rate + evidence, target, converted amount, derivation (arithmetic,
+inputs).
+
+### P3 closure audit
+
+**A. Blockers — all fixed**
+
+| # | Blocker | Fix |
+|---|---|---|
+| A1 | A numeral at the end of its text was dropped (`'' in "@_"` is True): `0`, `0.00`, `1`, `3045120000` parsed as `unknown` | guard the empty look-ahead; tests N / S |
+| A2 | P3 regression of a P1 guard: a numbers.py docstring example held a phone-like digit run and an insurer-style policy prefix (`test_policy_model` Z failed) | example replaced with neutral identifiers |
+| A3 | A digit-only code cell (`0107074`) came back `unknown` | a code / identifier value is `wording`, never a figure |
+| A4 | `10% subject to minimum … and maximum …` was typed operator `amount` | `percentage_of` with `base_stated = false`, unresolved, never computed |
+| A5 | `00:00 hrs` read as a duration; `w.e.f.` / `Effective date:` lost their label; a labelled single date (Retroactive Date) not parsed | time excluded; lead phrase is the label; `temporal_kind` `point` |
+| A6 | A blank value slot had no verbatim quote | quote = the (empty) cell raw, verified |
+| A7 | An OCR confusable beside a comma (`1O,00,00,000`) failed fuzzy grounding | `ocr_digits` in the compare and in the quote's own parse |
+| A8 | Locating a fact back in raw text used a fuzzy regex search over whole pages: quadratic and able to land on a repeated piece elsewhere; the real-corpus sweep did not finish | `norm_map`: the parse text carries an offset map to the raw source; every quote is an exact slice by construction (whole cache ~4 s) |
+| A9 | `printed_page` read prose ("see page 12") as a printed page number — a false page reconciliation | only 'Page N of M' or a line that is only 'Page N' |
+| A10 | A quote-only proposal matching several printed elements (the same figure in six rows) grounded to the FIRST match | disambiguated by the quote's row label or the proposal's label; otherwise GROUNDING_CELL_MISMATCH with every match listed |
+| A11 | Formula fields named differently from the P3 contract; dead code in the min / max loop | `comparison_rule`, `resolution_status`; dead code removed |
+
+The corpus sweep also flagged two "mutated digit still grounds" cases; both were
+genuine (the mutated value is printed elsewhere in the same cell: `10 Nos`, `14 days`)
+— the test now mutates to a value the cell does not print. Not an engine defect.
+
+**B. Intentional deferrals** (none violates a P3 exit criterion)
+
+1. Amounts in words ("Rupees Five Thousand") are not parsed — corroborative only (P4).
+2. A document-level currency statement ("all amounts in INR") is not propagated beyond
+   the header / label / caption it binds to — its scope is structural evidence (P4).
+3. Reference targets are recognised, never resolved (`unresolved`) — P4.
+4. Formula bases / references are bound by P4 / P6; `evaluate_formula` is ready and gated.
+5. Duplicate representations (flowing text vs table) yield a fact each; dedupe /
+   continuation merge is S5 (P4).
+6. `ground_proposal` verifies amounts and value states; date / period / formula
+   proposals are defined with the read's output contract (P8). The facts themselves are
+   grounded now.
+7. Bare unmarked integers in PROSE with < 3 digits, a leading zero, a year shape or an
+   identifier label are not numeric facts (they are clause numbers, codes, years); every
+   table-cell figure is.
+8. `_INDEX` (per-document proposal index) is a crude bounded cache.
+
+The P0–P2.1 deferral "a page-corrected grounding state" is resolved differently, as the
+user specified: page reconciliation is metadata beside verified / fuzzy.
+
+**C. Open insurance questions** (not guessed)
+
+1. "Rs" / "Rs." / "Rupees" are read as INR and "£" as GBP (other rupees / pounds exist);
+   consistent with the existing goldens. Confirm.
+2. May a range's unambiguous partner date (`01/04/2026 to 31/03/2027`) or a
+   document-wide consistent convention establish DD/MM? Today it does not: 218 corpus
+   dates stay DATE_PARSE_AMBIGUOUS.
+3. A `policy_candidate` document's figures are POLICY_SOURCE_UNCONFIRMED as policy
+   values until its role is confirmed (caller passes `source_type`). Confirm.
+4. When printed and structural page numbers overlap, a cited page N resolves to the
+   page printed "N" only if the evidence is not on structural page N. Confirm.
+
+**Real corpus exercised:** 45 stored OCR-cache documents + 17 Cases/ policy PDFs (62):
+677 dates, 652 periods, 6,684 numbers, 1,341 amounts, 799 percentages, 414 formulas,
+13 multipliers, 131 references, 4,287 value states; quarantine 218
+DATE_PARSE_AMBIGUOUS, 9 NUMBER_PARSE_AMBIGUOUS; 4,027 self-grounding proposals (each
+cell figure grounds at its own cell; a changed digit / wrong page never does; no
+claim-side figure grounds as policy_si).
+
+**Confirmed:** no SI / sublimit / excess / coverage / section / add-on / exclusion /
+warranty / admissibility decision (identifier guard Z; facts carry no concept);
+offline (providers poisoned, sockets blocked); no case / insurer literal;
+`POLICY_ENGINE` defaults to v1, nothing outside the engine imports it; P0 – P2.1
+changes additive only (ontology values appended, model fields optional).
+
+**Final test counts:** numbers 270 · layout 131 (the three P3 source fixtures add their
+lossless / partition / round-trip checks) · golden spec 249 (the seven new ontology
+keys add their integrity checks) · model 79 — all 0 failed; compileall clean;
+scorecard identical to `baseline_v1.json`.
+
+## P4 — structural evidence, relations, references, policy state (S5, S6)
+
+Pre-P4 integrity: P0A – P3 statuses verified in the plan, this record and the code;
+golden spec 249 · model 79 · layout 131 · numbers 270 re-run green before any change.
+
+**Files.** New: `backend/policy_engine/reconcile.py`, `backend/policy_engine/state.py`,
+`backend/data/policy_relation_signals.json`, `tools/test_policy_reconcile.py`. Changed
+(additive): `backend/data/policy_ontology.json`, `backend/policy_engine/model.py`,
+`backend/policy_engine/__init__.py` (docstring), `backend/policy_engine/numbers.py`
+(two P3 fixes, below), `tools/test_policy_numbers.py` (+2), `POLICY_ENGINE_PLAN.md`,
+`CLAUDE.md`. No v1 file touched; scorecard identical to `baseline_v1.json`.
+
+**reconcile.py** (`reconcile(docs, facts=None) -> PolicyGraph`; facts are read, never
+modified). Nodes are P3 fact ids (`doc#n`), structural nodes (`doc@cell / heading /
+table / block`), `doc:<id>` and scope nodes (`scope:` / `stage:` / `peril:`).
+- *Component / total:* a total-like label (reference data) on a cell figure; its
+  candidate components are its WHOLE structural scope — its row, its column (same
+  header), its section — read three ways (lines after the last subtotal, a running total,
+  every line). Addends are never searched for. A relation needs >= 2 structural signals
+  (same_table, column_relationship, same_section, compatible_parent_heading,
+  total_like_label, explicit_total_wording); exact arithmetic makes it strong. No exact
+  reading -> TOTAL_MISMATCH / PREMIUM_MISMATCH check (printed, computed, difference,
+  component ids) and candidate relations — only on the row / column, never all-zero,
+  never a total set against another total alone. Value and premium / tax families are
+  never mixed; serials, identifiers, rates, excess and claim lines are never addends.
+- *Percentages:* an exact ratio (<= 2 decimals, 0 – 100 %) to a value total or an
+  SI-labelled figure -> `percentage_of` corroborative_only (ARITHMETIC_ONLY), plus
+  `cross_reference_wording` when the source's caption cites the resolved schedule item.
+  Strong only when a formula's printed base resolves to one value (`percentage_wording`).
+- *References:* titled targets (memo / annexure / schedule / list / clause / "as
+  attached") looked up across the documents handed in: resolved (one), ambiguous (every
+  candidate kept), missing (REFERENCE_UNRESOLVED); schedule items ("as per 1(b)",
+  "1(d) a)") through the heading / header structure; named clauses ("as per Location
+  Clause"); formula bases / minimums / maximums resolved to a value node of the SAME
+  document; claim-side inputs ("claim amount", "consignment value") stay unresolved
+  (FORMULA_BASE_UNRESOLVED). A resolved reference is also a `references` relation.
+- *Scopes:* `limits` scope:location / conveyance / accident / occurrence / person / item /
+  aggregate and `deductible_for` stage / peril / conveyance / each-and-every-loss, from the
+  value's own label, cell text or an excess table's title; an add-on table's excess ->
+  that cover's table. No trigger is decided.
+- *Co-insurance* shares summed (a printed total row is not a share); the 100 % value is
+  never touched. *Floater:* a value whose own label says floater, outside the location
+  list -> `shares_floater_si` from the location group; values printed in a location row ->
+  `applies_to_location`; neither -> LOCATION_ALLOCATION_NOT_STATED. Party address tables
+  and wording tables are not location lists.
+- *Duplicates:* flowing text re-printing a table (P2 duplicate blocks) is linked to the
+  one cell carrying that value; restatements across one contract are linked on same
+  label + value + currency. Groups keep every member.
+- *Lineage:* identifiers from labelled cells / text (policy no., base policy no.,
+  extended from, renewal / prev. policy, endorsement no.); `same_policy` only for the
+  same printed number; extended_from / renewal_of / base_policy links; suffix_variant,
+  different_policy, unknown -> LINEAGE_UNPROVEN. Within-document disagreement ->
+  FACT_CONFLICT. Contract groups by same_policy only.
+- *Effects:* only an endorsement (or a policy_candidate with that open role) amends a
+  schedule. Modifying wording (revised / amended / in lieu of / extended to cover /
+  deleted / clarified) + one named target + an effective date + same contract -> a strong
+  typed effect; otherwise unresolved (EFFECT_UNPROVEN / EFFECTIVE_DATE_UNKNOWN /
+  LINEAGE_UNPROVEN). An amending document's sum insured with no wording -> `modifies`
+  unresolved + SI_CONFLICT; two schedules of one contract -> SI_CONFLICT only; a
+  different policy number -> nothing, noted.
+- `check_graph` proves every id / input exists and no relation rests on arithmetic alone.
+
+**state.py** (`policy_state(graph, docs, facts, loss_date=None)`): windows (policy
+period, break, extension incl. labelled "Cover Valid From / Upto" cells, effective
+starts) with every date reading; status in_break / in_period / before_inception /
+in_extension / after_expiry only when every reading agrees, else unresolved
+(DATE_PARSE_AMBIGUOUS / FACT_CONFLICT); no loss date -> unresolved, LOSS_DATE_MISSING;
+document states; effect states (operative / not_yet_effective / unresolved — a weak
+effect is unresolved whatever the date); phases carry allowed durations only.
+
+**03986 replay (no case literal in the engine):** CEV 3,04,51,20,000 <- indigenous
+machinery + erection + permanent civil works (+ printed zeros), strong, evidence
+same_section + compatible_parent_heading + total_like_label (+ same_table) +
+exact_arithmetic; the extension's "Applicable Sum Insured during Extension Period"
+43,79,69,332 -> `modifies` unresolved, scope unproven, SI_CONFLICT keeping both; "as per
+Memo 6" missing; "minimum of testing period excess" resolved to the one testing-period
+excess; "5 times AOG excess" resolved; "as per 1(b)" / "1(d) a)" resolved with
+corroborative 10 % relations; professional fees / offsite storage exact percentages of
+the CEV corroborative only; premium check ok; co-insurance 100 ok; state at 18-08-2026
+in_period; "(including 1 months Testing)" an allowed duration only.
+
+### P4 closure audit
+
+**A. Blockers — all fixed** (each generic class has a synthetic fixture)
+
+| # | Blocker | Fix |
+|---|---|---|
+| A1 | P3: a range whose inception carries a time with seconds (`12:00:01 AM to`) was not joined — the policy period read as a point | range join accepts seconds; numbers T |
+| A2 | P3: `&` did not end a min / max operand (`minimum of testing period excess & a maximum of …` lost the maximum) | `&` ends an operand; numbers F |
+| A3 | A premium total with a neutral label was never reconciled | premium family decided on the scope |
+| A4 | Party / principal address tables read as risk locations | location column = short header; party / co-insurance tables excluded (K6) |
+| A5 | A phone number in a row labelled "Base Policy No." read as the base policy number | the nearest label wins |
+| A6 | Serial "1" cells and add-on excess columns got stage / peril scopes from the cover title | serials skipped; an add-on excess -> its cover's table |
+| A7 | "as per Location Clause" matched the "per location" scope | "as per" excluded |
+| A8 | An in-cell label before a currency marker was not read | the figure's non-digit lead joins the label |
+| A9 | References printed only in table headers (Memo 6) were missed | read from the flowing-text copy too, once per wording |
+| A10 | Premium totals offered as sum-insured overlap / percentage targets | value totals only |
+| A11 / A12 | "as per Annexure" missed annexures typed policy_candidate and looked only inside the contract group | candidate roles; titled targets across all documents handed in |
+| A13 | Decimal / currency premium lines under 1,000 dropped, hiding a real printed rounding mismatch | only bare unlabelled integers are serials (X5) |
+| A14 | Running subtotals reported as mismatches | running-total readings (X4) |
+| A15 | A sum-insured total summed tax / cess lines | taxes / cess / stamp duty are premium lines; an SI total is never a premium total (X7) |
+| A16 | A "total" set against nothing but another total produced a check | a mismatch needs a plain line (X6) |
+| A17 | Identifier / client-id / address cells summed as components | not_component_label on the own label |
+| A18 | A co-insurance "Total 100" row counted as a share (200 %) | printed total row separated |
+| A19 | Mismatches claimed on a whole section or against all-zero components | row / column only, never zero-sum |
+| A20 | An annexure item list treated as an amending document (an SI_CONFLICT per item vs the schedule total) | only endorsements amend (X2) |
+| A21 | Every figure under a "Floater …" heading became a floater value; floater wording tables read as location lists | floater only in a value's own label outside the list (X3) |
+| A22 | "Prev. Policy no." read as a second policy number -> false FACT_CONFLICT | renewal label (X1) |
+| A23 | The same document handed in twice silently doubled every relation | duplicate ids refused (X8) |
+| A24 | Suite: directly constructed model records were never validated | tests call `validate` |
+
+**B. Intentional deferrals** (none violates a P4 exit criterion)
+
+1. Cross-document totals (an annexure item list vs the schedule total) are not related;
+   the values stay separate and unconflicted — P6 / later S5 work.
+2. Totals printed only in flowing text (no table cells) are not reconciled.
+3. Hierarchical categories (Contents ⊃ Plant & Machinery) surface as TOTAL_MISMATCH
+   candidates; they are not decomposed.
+4. A P2 grid that binds a value to the wrong header can yield a spurious mismatch
+   candidate (never strong, never repaired, flag only).
+5. Named-value references resolve inside one document only; "10% of SI" stays missing
+   where no value is labelled SI.
+6. Effects are recognised from value-revising wording; a wording-only change with no
+   amount targets the document node, unresolved.
+7. The graph speaks in P3 fact ids; mapping them onto `PolicyModel.Value`s is the P6
+   v1 -> model converter.
+8. Two-digit years (P3 C2) keep windows ambiguous: state is unresolved where readings
+   disagree (03986 extension window).
+9. P3 label proximity can attach a neighbouring label to a date ("Testing Period" on an
+   extension start) — it only adds a temporal trigger term.
+
+**C. Open insurance questions** (not guessed)
+
+1. Is a renewal-suffixed policy number the same contract? (v1 yes; P4 `suffix_variant`, unproven.)
+2. Does a limit "as per Location Clause" take the clause's scope? P4 records a candidate
+   scope from the clause text (03986: "any one accident"; the misspelt "locatlity" is not read).
+3. 03986's extension prints two "Policy Extended From" numbers — which is the prior contract?
+4. Printed rounding differences (₹0.48, ₹0.25): a tolerance, or a mismatch? P4 reports them.
+5. Does an extension's "Applicable Sum Insured during Extension Period" cap / replace the
+   CEV? Unresolved by design (plan §17 Q1).
+6. May document context fix the century of a two-digit year?
+
+**Real corpus exercised:** 7 stored upload cases (grouped by case), 45 OCR-cache
+documents, 15 Cases/ folders of policy PDFs — 31 groups, 35 policy documents: 302
+component_of, 250 percentage_of, 131 deductible_for, 86 limits, 70 references, 11
+applies_to_location, 1,686 duplicate_of, 1 modifies; checks total 31 ok / 9 mismatch,
+premium 14 ok / 20 mismatch (genuine printed differences, hierarchies, deferral 4),
+co-insurance 5 ok; references 70 resolved / 21 ambiguous / 184 missing / 109
+unresolved; 7 conflicts; integrity, JSON round trip, facts unchanged and the state
+invariants hold on every group.
+
+**Confirmed:** no operative SI, applicable excess, add-on response, exclusion engagement,
+warranty breach, admissibility or claim-specific section decision (identifier guard Z);
+offline (providers poisoned, sockets blocked); no case / insurer / family literal in
+`reconcile.py`, `state.py` or the signals file; `POLICY_ENGINE` defaults to v1 and nothing
+outside the engine imports it; P0 – P3 changes additive, the two P3 fixes covered by new
+checks.
+
+**Final test counts:** reconcile 182 · numbers 272 · layout 131 · golden spec 265 ·
+model 79 — all 0 failed; compileall clean; scorecard identical to `baseline_v1.json`.
+
+## P5 — the Claim Model (S7)
+
+Pre-P5 integrity: P0A – P4 statuses verified in the plan, this record and the code;
+golden spec 265 · model 79 · layout 131 · numbers 272 · reconcile 182 re-run green
+before any change.
+
+**Files.** New: `backend/policy_engine/claim.py`, `backend/data/perils.json`,
+`backend/data/claim_signals.json`, `tools/test_policy_claim.py`. Changed (additive):
+`backend/data/policy_ontology.json`, `backend/policy_engine/model.py`,
+`backend/policy_engine/numbers.py` (one P3 fix, A1), `backend/policy_engine/__init__.py`
+(docstring), `tools/test_policy_numbers.py` (+1), `tools/test_policy_golden_spec.py`
+(domain-set guard updated to the new contract, +1 P5 vocabulary check),
+`POLICY_ENGINE_PLAN.md`, `CLAUDE.md`. No v1 file touched; scorecard identical to
+`baseline_v1.json`.
+
+**claim.py.** `build_claim_model(statements) -> ClaimModel` — the only argument is the
+claim statements (there is no policy parameter). A statement is one fact one reader
+found in one claim-side source: `event`, `relation`, `date`, `time`, `location`,
+`subject`, `cause`, `pending`, `phase`, `value`, `quantity`, `expense`, `salvage`,
+`recovery`, `attribute`, `photo`, `interest`, each with its `source` (category,
+document, page, quote, speaker). `statements_from_fields(doc, doc_type, fields, pages)`
+maps a reader's field set (today's v1 claim-side extraction keys, `claim_signals.json`
+`reader_fields`) and refuses a POLICY / ENDORSEMENT / SCHEDULE / WORDING document
+(CLAIM_SOURCE_NOT_CLAIM); `statements_from_api` maps the website-API record.
+- *Events:* several per claim, typed (`claim_event_type`, open), linked by generic
+  relations (causes, follows, results_in, concurrent_with, discovered_after,
+  theft_after_event, bi_results_from_md); every fact belongs to one (E1 unless stated).
+- *Cause vs peril:* each statement is kept verbatim at its level (reported_cause,
+  observed_mechanism, technical_cause, rca_conclusion, loss_category) with peril
+  CANDIDATES from `perils.json` (derivation ontology_mapping, input = the statement);
+  no alias -> the verbatim wording as an unknown term. Per level: cause status single /
+  consistent / not_comparable / conflict_unresolved (CAUSE_CONFLICT) — never a winner.
+- *Confirmation:* status from the source category (provenance, not truth); pending /
+  tentative wording -> pending_confirmation / reported; `confirmed` only for a
+  technical / RCA-level statement from an OEM / RCA source (enforced in the model);
+  event confirmation_status reported / pending_confirmation / confirmed / disputed.
+- *Dates:* per role (occurrence, discovery, intimation, survey, repair, shutdown,
+  restart, BI, dispatch …), P3 parse (precision, ambiguity + candidates), time kept
+  apart; DATE_CONFLICT only for singular roles with incompatible readings; chronology
+  of every dated fact (+ photo timestamps), unordered when ambiguous.
+- *Locations:* per role, verbatim, site identifier, precision exact / approximate /
+  reported / unknown / conflicting; never the policy's risk location.
+- *Subjects:* verbatim description, other descriptions, identifiers (labelled serial /
+  machine / WTG / asset / model / package / LR-GR / consignment / vehicle / site),
+  partial identifiers -> item_unresolved, two complete values -> IDENTIFIER_CONFLICT;
+  family / category CANDIDATES only (none for cable — an open question stays open).
+- *Interests:* `occurred` vs `claimed` per interest (MD / BI / liability …), never
+  inferred; contradictory statements -> FACT_CONFLICT, field locked at unknown.
+- *Values:* `claim_amount_kind` (23 kinds) beside a claim-side value_concept
+  (`claim_concept`); raw kept, currency only from the figure's own marker;
+  VALUE_CONFLICT only for singular claim figures.
+- *Expenses:* incurred / claimed / supported per head, amounts as claim-side costs.
+- *Salvage / recovery:* offer, buyer offer, approved offer, realised, deduction,
+  expense, retained / refused, disposal; FIR / complaint / carrier claim / damage
+  certificate / monetary claim / recovery received — facts only.
+- *Quantities:* per role with unit, exactness, status; QUANTITY_CONFLICT for one role;
+  dispatched vs received tally consistent only when a printed shortage equals the
+  difference and nothing overlaps, else unresolved (QUANTITY_TALLY_UNRESOLVED).
+- *Calculations (physical facts only):* payload = GVW − unladen, excess load, excess %,
+  elapsed days (occurrence → discovery / intimation / reporting, shutdown → restart …),
+  quantity tally — inputs, formula, result, status; units never assumed; no breach /
+  tolerance / admissibility field exists.
+- *Photographs:* metadata + observation verbatim; never a cause or a peril.
+- *Brief (the P1 fields):* filled only where every statement leaves one answer
+  (loss date = the agreed occurrence reading; reported_cause / peril / stage / loss
+  location likewise), otherwise open with the reason codes in `uncertainty`.
+- *Key:* sha256 of the facts; the result is re-loaded through `from_dict` (every
+  record validated, serialisation proven).
+
+### P5 closure audit
+
+**A. Blockers — all fixed** (each generic class has a synthetic regression)
+
+| # | Blocker | Fix |
+|---|---|---|
+| A1 | P3: "18th of August 2026" parsed as a month (the day lost) — real MOM wording | `of` accepted between day and month; numbers D |
+| A2 | A month reading and a day reading of the same date were a DATE_CONFLICT and the loss date was dropped (03986 replay) | readings conflict only when incompatible; the brief takes the finest agreed reading |
+| A3 | A from / to date field ("04/09/2026 … To 05/09/2026") lost every candidate | all readings kept |
+| A4 | "fire due to short circuit" vs "short circuit" read as conflicting causes | perils named together in one statement are one causal account |
+| A5 | An API claim category ("FIRE", "BREAKDOWN") compared with narrative causes | new cause level `loss_category`, compared only within its level |
+| A6 | Two invoices, two survey visits, two invoice dates flagged as conflicts | conflicts only for singular claim dates / figures |
+| A7 | Free-text place comparison flooded LOCATION_CONFLICT (spelling, OCR, shorter addresses) | conflict only for the same wording naming a different number |
+| A8 | A counted sum ("340000 INR") lost its figure | amount-shaped quantities kept with the currency as unit |
+| A9 | "took away" theft wording unrecognised | generic aliases added; mere entry stays unknown |
+| A10 | The brief preferred the one recognised peril over an unrecognised statement | a peril only when every statement names that one peril |
+| A11 | "Transformer No 2 caught fire" — "No" read as a negation | number abbreviations are not negations |
+| A12 | Negation looked back across clauses ("no fire was seen; the motor winding burnt") | same clause, four words |
+| A13 | A buyer's salvage offer shared the insurer offer's kind -> false VALUE_CONFLICT | `salvage_buyer_offer` kind |
+| A14 | Facts with no date / cause (a weighbridge-only claim) had no event, so no calculation ran | every fact belongs to an event |
+
+**B. Intentional deferrals** (none violates a P5 exit criterion)
+
+1. The optional classify call (plan §11.3) — not built; the deterministic normalisers
+   are the whole stage; no provider path exists in P5.
+2. Claim quotes are the reader's extracted values, not yet grounded to page text
+   (S3-style grounding of claim evidence arrives with the P7 / P8 readers).
+3. Free-text place sameness (a loss address that is really the repairer's, 04118) is
+   not decided: all readings stay recorded, only the numbered-variant conflict is raised.
+4. Quantities in words ("One") and dates without a year ("4th September") are kept
+   verbatim with no figure.
+5. Cross-document item identity (the same item named by two documents) is not merged;
+   subjects merge only on a reader-supplied reference.
+6. No narrative / free-text statement reader: statements come from field sets, the API
+   or a caller; P7 wires the v1 extraction through `statements_from_fields`.
+7. The peril → policy-family mapping (STFI, AOG, MB …) — P6 (`policy_taxonomy.json`).
+8. Scorecard claim-model column stays "N/A" (v1 has none); scoring P5 against the
+   goldens' `claim_truth` is P6 replay work.
+
+**C. Open insurance questions** (not guessed)
+
+1. Date order: 21 real claim dates stay ambiguous (`05.08.2026`). May a claim document's
+   own unambiguous dates, or the Indian DD/MM convention, fix the order? (P3 C2.)
+2. When the website API's intimation date differs from the intimation mail (03790,
+   04118), which is the intimation for the delay rule? Both are kept (DATE_CONFLICT).
+3. Is a website-API `lossAddress` evidence of the place of loss, or only of where the
+   insurer recorded it? Recorded today as an incident location from the API.
+4. Is `grossLoss` in the API record a claimed or an assessed figure? Not mapped.
+5. Does "unauthorised entry by bending the fencing" evidence theft / burglary (03887 /
+   03888)? Stays an unrecognised cause.
+
+**Real corpus exercised:** the 7 stored cases' claim-side field sets (49 documents, 12
+policy documents refused) + 7 website-API records: 495 statements, 77 dates (21
+ambiguous), 25 cause statements (23 with a recognised peril), 208 subjects, 96
+quantities, 32 values; remaining conflicts are genuine — 2 intimation dates (mail vs
+API), 1 estimated-loss figure (stock list vs API). Every loss date agrees with the draft
+goldens (advisory, not normative).
+
+**Confirmed:** no coverage, admissibility, applicable SI / excess, breach, exclusion or
+add-on-response field or value (identifier guard Z, vocabulary walk J); claim values
+never policy-side; policy documents refused; the same statements give the same model
+whatever policy is reconciled beside them (N); offline (providers poisoned, sockets
+blocked); no case / insurer / insured / place literal in `claim.py` or its data files;
+`POLICY_ENGINE` defaults to v1 and nothing outside the engine imports it; P0 – P4
+changes additive (ontology values appended, model fields optional, the P1 claim_truth
+shape still loads).
+
+**Final test counts:** claim 164 · reconcile 182 · numbers 273 · layout 131 · golden
+spec 306 · model 79 — all 0 failed; compileall clean; scorecard identical to
+`baseline_v1.json`.

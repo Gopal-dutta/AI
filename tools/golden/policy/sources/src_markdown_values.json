@@ -1,0 +1,13 @@
+{
+  "doc_id": "src_markdown_values",
+  "description": "Sarvam-style markdown schedule: zero vs NIL vs blank vs NOT COVERED cells, a USD column, and six different rows carrying the identical figure.",
+  "synthetic": true,
+  "pages": [
+    {
+      "page_no": 1,
+      "method": "sarvam_vision",
+      "text": "## POLICY SCHEDULE\n\nPolicy No: SYN-MD-01 Period of Insurance: 01-04-2026 to 31-03-2027 Premium: Rs. 50,000\n\n### SECTION I - FIRE\n\n| Item | Sum Insured (INR) | Sum Insured (USD) |\n|---|---|---|\n| Building | 0 | |\n| Stock | NIL | |\n| Furniture, Fixtures & Fittings | | |\n| Money | NOT COVERED | |\n| Imported machinery | | USD 2,500,000 |\n| Plant & Machinery | 10,00,00,000 | |\n\n### SECTION II - LIMITS AND EXCESS\n\n| Description | Amount |\n|---|---|\n| Total Sum Insured | 10,00,00,000 |\n| Limit any one location | 10,00,00,000 |\n| Public liability any one accident | 10,00,00,000 |\n| Removal of debris | 10,00,00,000 |\n| Excess each and every loss | 10,00,00,000 |\n| Premium | 10,00,00,000 |\n"
+    }
+  ],
+  "golden": "synthetic/syn_identical_amounts.json"
+}

@@ -1,0 +1,71 @@
+{
+  "id": "syn_mce_F_alop_only",
+  "kind": "synthetic",
+  "description": "MCE scenario F: delay with no insured material damage. ALOP needs an insured MD event -> prima facie not admissible.",
+  "scenario": "commissioning delayed by a supplier's late delivery, no physical damage",
+  "review": {
+    "status": "draft"
+  },
+  "uncertainty": false,
+  "policy_truth_ref": "policy_mce_synthetic.json",
+  "claim_truth": {
+    "loss_date": "2026-12-01",
+    "reported_cause": "commissioning delayed because a supplier delivered late",
+    "normalized_peril": {
+      "value": "supplier_delay",
+      "recognition": "unknown"
+    },
+    "affected": [
+      {
+        "item": "anticipated gross profit",
+        "subject_matter": "gross_profit"
+      }
+    ],
+    "risk_stage": "commissioning",
+    "third_party_damage": "false",
+    "bi_loss": "true"
+  },
+  "expected_derivation": {
+    "applicable_sections": [],
+    "coverage_status": "not_granted",
+    "claim_admissibility": "prima_facie_not_admissible",
+    "operative_value": {
+      "status": "none",
+      "vids": [],
+      "reason_code": "TRIGGER_NOT_MET",
+      "why": "no insured material damage event"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v13",
+        "role": "competitor",
+        "reason_code": "TRIGGER_NOT_MET"
+      }
+    ],
+    "section_decisions": [
+      {
+        "sid": "S4",
+        "engaged": "false",
+        "reason_code": "TRIGGER_NOT_MET",
+        "why": "ALOP responds only to delay caused by insured material damage"
+      }
+    ],
+    "missing_information": []
+  },
+  "must_extract": [
+    "ALOP sum insured (gross profit)",
+    "ALOP time excess"
+  ],
+  "must_not_infer": [
+    "material damage occurred"
+  ],
+  "must_never_be_primary_si": [
+    "Third Party Liability any one accident",
+    "Removal of debris",
+    "Limit by Rail / Road any one conveyance",
+    "Limit as per Location Clause",
+    "Plant to be erected",
+    "ALOP sum insured (gross profit)",
+    "Completely erected value"
+  ]
+}

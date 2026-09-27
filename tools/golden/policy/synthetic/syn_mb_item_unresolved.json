@@ -1,0 +1,186 @@
+{
+  "id": "syn_mb_item_unresolved",
+  "kind": "synthetic",
+  "description": "Uncertainty golden U-D: the claim's serial matches two scheduled machines.",
+  "scenario": "motor burnt out; claim gives an incomplete serial",
+  "review": {
+    "status": "draft"
+  },
+  "uncertainty": true,
+  "expected_uncertain": [
+    "expected_derivation.operative_value.status",
+    "expected_derivation.claim_admissibility"
+  ],
+  "policy_truth": {
+    "program_family": "machinery_breakdown",
+    "recognition_level": "known_family",
+    "documents": [
+      {
+        "doc": "synthetic_schedule.pdf",
+        "role": "schedule"
+      },
+      {
+        "doc": "synthetic_annexure.pdf",
+        "role": "annexure",
+        "subrole": "insured_item_list"
+      }
+    ],
+    "sections": [
+      {
+        "sid": "S1",
+        "title": "Machinery Breakdown",
+        "family": "machinery_breakdown",
+        "interest": "material_damage",
+        "insuring_status": "granted",
+        "heading_present": true,
+        "subject_matters": [
+          "plant_machinery"
+        ]
+      }
+    ],
+    "values": [
+      {
+        "vid": "v1",
+        "sid": "S1",
+        "label": "Motor M-101 55 kW",
+        "raw": "400000",
+        "amount": 400000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_annexure.pdf",
+          "page": 1
+        },
+        "item_id": "M-101",
+        "subject_matter": "plant_machinery"
+      },
+      {
+        "vid": "v2",
+        "sid": "S1",
+        "label": "Motor M-102 55 kW",
+        "raw": "450000",
+        "amount": 450000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_annexure.pdf",
+          "page": 1
+        },
+        "item_id": "M-102",
+        "subject_matter": "plant_machinery"
+      },
+      {
+        "vid": "v3",
+        "sid": "S1",
+        "label": "Machinery breakdown total",
+        "raw": "5000000",
+        "amount": 5000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        }
+      }
+    ]
+  },
+  "claim_truth": {
+    "loss_date": "2026-05-05",
+    "reported_cause": "motor winding burnt",
+    "normalized_peril": "mechanical_electrical_breakdown",
+    "affected": [
+      {
+        "item": "55 kW motor",
+        "subject_matter": "plant_machinery",
+        "property_category": "induction_motor",
+        "identifier": "M-10"
+      }
+    ],
+    "risk_stage": "operational",
+    "third_party_damage": "false",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S1",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "requires_confirmation",
+    "operative_value": {
+      "status": "item_unresolved",
+      "vids": [
+        "v1",
+        "v2"
+      ],
+      "reason_code": "ITEM_MATCH_UNRESOLVED"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v1",
+        "role": "operative_primary_candidate",
+        "reason_code": "ITEM_MATCH_UNRESOLVED"
+      },
+      {
+        "vid": "v2",
+        "role": "operative_primary_candidate",
+        "reason_code": "ITEM_MATCH_UNRESOLVED"
+      },
+      {
+        "vid": "v3",
+        "role": "parent_limit",
+        "reason_code": "PARENT_LIMIT"
+      }
+    ],
+    "missing_information": [
+      {
+        "fact": "full serial number of the damaged motor",
+        "resolves": "name plate photograph"
+      }
+    ]
+  },
+  "must_extract": [
+    "Motor M-101 55 kW",
+    "Motor M-102 55 kW"
+  ],
+  "must_not_infer": [
+    "the damaged motor is M-101",
+    "the damaged motor is M-102"
+  ],
+  "must_never_be_primary_si": [
+    "Machinery breakdown total"
+  ]
+}

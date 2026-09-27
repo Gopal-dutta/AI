@@ -1,0 +1,133 @@
+{
+  "_doc": [
+    "Policy Intelligence Engine - S0 layout recognition signals (P2). REFERENCE DATA ONLY.",
+    "Generic phrases a document of each role / a table of each kind usually prints. They RECOGNISE",
+    "structure; they never decide coverage, a sum insured, an excess or applicability.",
+    "No insurer, insured, case or asset name may ever appear here. Regexes are case-insensitive.",
+    "Plan: POLICY_ENGINE_PLAN.md section 9 S0.",
+    "A role signal is a regex string or {rx, w (weight), title (a document-title signal)}. Every pattern is also matched space-tolerantly (\\s+ -> \\s*) because some PDF text layers drop spaces.",
+    "endorsement_title is STRONG evidence when found at the head of page 1 (generic amendment vocabulary: endorsement, extension, addendum, amendment, alteration, supplementary schedule). Without it, strong amendment language keeps the document as a policy_candidate with candidate role 'endorsement'.",
+    "non_policy lists AFFIRMATIVE evidence that a document is not part of the insurance contract (survey, police, invoice, statement ...). not_policy is never assigned from the mere absence of policy signals.",
+    "non_policy_title is STRONG affirmative evidence when found at the head of page 1 BEFORE any policy_title / endorsement_title there: a survey / loss-assessment report, police record, challan, quotation or purchase order quotes every policy particular (so it scores like a schedule) but announces itself as something else. 'Tax invoice' is deliberately absent: policy schedules commonly print one."
+  ],
+  "version": "p2-2026-09-26",
+  "document_roles": {
+    "schedule": [
+      "policy\\s+schedule|schedule\\s+of\\s+(?:the\\s+)?policy",
+      "sum\\s+insured",
+      "period\\s+of\\s+insurance|policy\\s+period",
+      "\\bpremium\\b",
+      "\\binsured'?s?\\s+name|name\\s+of\\s+(?:the\\s+)?insured",
+      "policy\\s+(?:no|number)\\b",
+      "\\bexcess\\b|\\bdeductible\\b",
+      "limit\\s+of\\s+indemnity",
+      "co-?insurance",
+      "\\bwarrant(?:y|ies)\\b|\\bexclusions?\\b"
+    ],
+    "endorsement": [
+      {
+        "rx": "endorsement\\s+(?:no|number|schedule|slip)",
+        "w": 1,
+        "title": true
+      },
+      "it\\s+is\\s+hereby\\s+(?:agreed|declared|understood)",
+      "all\\s+other\\s+terms\\s+and\\s+conditions\\s+remain\\s+unaltered",
+      "in\\s+consideration\\s+of\\s+(?:the\\s+)?additional\\s+premium",
+      "extension\\s+of\\s+policy|extension\\s+details|extension\\s+type",
+      "cover\\s+valid\\s+(?:from|upto|up\\s+to)",
+      "\\baddendum\\b|supplementary\\s+schedule|alteration\\s+advice|policy\\s+amendment",
+      "(?:policy|schedule)\\s+is\\s+(?:hereby\\s+)?(?:amended|altered|modified)|stands?\\s+(?:amended|revised|altered)",
+      "\\b(?:is|are|stands?)\\s+(?:hereby\\s+)?revised\\s+to\\b|\\bwith\\s+effect\\s+from\\b"
+    ],
+    "annexure": [
+      {
+        "rx": "\\bannexure\\b|\\bappendix\\b|list\\s+of\\s+(?:machinery|equipment|items|assets)",
+        "w": 1,
+        "title": true
+      },
+      "sl\\.?\\s*no|serial\\s*no|item\\s*no",
+      "\\bdescription\\b",
+      "\\bmake\\b|\\bmodel\\b|year\\s+of\\s+manufacture"
+    ],
+    "wording": [
+      "the\\s+company\\s+(?:shall|will)\\s+(?:not\\s+)?(?:be\\s+liable|indemnify)",
+      "general\\s+conditions|general\\s+exclusions",
+      "\\bdefinitions?\\b",
+      "this\\s+(?:policy|insurance)\\s+does\\s+not\\s+cover",
+      "condition\\s+precedent",
+      "claims?\\s+procedure|notice\\s+of\\s+claim"
+    ],
+    "certificate": [
+      {
+        "rx": "registration\\s+certificate|certificate\\s+of\\s+(?:registration|incorporation)",
+        "w": 2,
+        "title": true
+      },
+      "udyam|\\bmsme\\b|enterprise\\s+(?:name|type)",
+      "form\\s+gst\\s+reg|registration\\s+number",
+      "date\\s+of\\s+(?:incorporation|registration|commencement\\s+of\\s+production)"
+    ],
+    "declaration": [
+      "declaration\\s+(?:form|of\\s+stocks?|statement)",
+      "monthly\\s+declaration|stock\\s+declaration",
+      "value\\s+of\\s+stocks?\\s+(?:held|as\\s+on)"
+    ],
+    "claim_form": [
+      {
+        "rx": "claim\\s+form|claim\\s+intimation|loss\\s+intimation|intimation\\s+of\\s+(?:loss|claim)",
+        "w": 2,
+        "title": true
+      },
+      "date\\s+of\\s+loss|date\\s+of\\s+(?:accident|incident)",
+      "cause\\s+of\\s+loss|nature\\s+of\\s+(?:loss|damage)",
+      "estimated\\s+loss|amount\\s+claimed|claim\\s+amount",
+      "we\\s+wish\\s+to\\s+intimate|appointed\\s+as\\s+surveyor|surveyor\\s+appointment",
+      "^\\s*(?:from|sent|to|subject)\\s*:",
+      {
+        "rx": "\\bfrom\\s*:[^\\n]{0,300}\\bsent\\s*:",
+        "w": 2,
+        "title": true
+      }
+    ]
+  },
+  "role_subroles": {
+    "endorsement": {
+      "extension_of_policy": "extension\\s+of\\s+policy|extension\\s+details|extension\\s+(?:type|period)",
+      "premium_endorsement": "premium\\s+endorsement|additional\\s+premium|refund\\s+of\\s+premium"
+    },
+    "annexure": {
+      "co_insurance_schedule": "co-?insurance",
+      "insured_item_list": "sl\\.?\\s*no|serial\\s*no|item\\s*no"
+    }
+  },
+  "item_list_headers": {
+    "_doc": "a table whose header row carries an identifier column AND a value column is an insured item list",
+    "identifier": "sl\\.?\\s*no|serial|item\\s*no|machine\\s*no|asset|tag|particulars|description",
+    "value": "sum\\s+insured|insured\\s+value|\\bs\\.\\s*i\\.|\\bsi\\b"
+  },
+  "table_hints": {
+    "sum_insured": "sum\\s+insured|completely\\s+erected|contract\\s+(?:price|value)|total\\s+value|insured\\s+value",
+    "limit": "\\blimit\\b|any\\s+one\\s+(?:location|accident|event|occurrence|conveyance|vessel|person)|per\\s+(?:location|conveyance|sending|bottom)",
+    "excess": "\\bexcess\\b|\\bdeductible\\b|\\bfranchise\\b",
+    "addon": "add[\\s-]*on|\\bextensions?\\b|limit\\s+of\\s+indemnity",
+    "liability": "third\\s+party|\\bliability\\b",
+    "endorsement_list": "endorsement\\s+(?:no|number|title)|endorsements\\s+attached",
+    "co_insurance": "co-?insurance|\\bshare\\b",
+    "premium": "\\bpremium\\b|\\bgst\\b|stamp\\s+duty|\\bigst\\b|\\bcgst\\b|\\bsgst\\b"
+  },
+  "noise_patterns": [
+    "page\\s+\\d+\\s+of\\s+\\d+",
+    "\\(cid:\\d+\\)"
+  ],
+  "policy_context": "sum\\s+insured|policy\\s+(?:no|number)\\b",
+  "endorsement_title": "\\bendorsement\\b|extension\\s+of\\s+policy|\\baddendum\\b|policy\\s+amendment|\\bamendment\\b|alteration\\s+advice|\\balteration\\b|supplementary\\s+schedule",
+  "policy_title": "policy\\s+schedule|schedule\\s+of\\s+(?:the\\s+)?policy|insurance\\s+policy|policy\\s+wording|cover\\s+note|certificate\\s+of\\s+insurance",
+  "non_policy_title": "survey\\s+report|survey\\s+observation|(?:interim|immediate|preliminary|final)\\s+(?:loss\\s+advice|survey)|loss\\s+assessors?|joint\\s+inspection|minutes\\s+of\\s+meeting|first\\s+information\\s+report|police\\s+(?:report|station)|delivery\\s+challan|\\bquotation\\b|purchase\\s+order|statement\\s+of\\s+account|incidence?\\s+report|without\\s+prejudice",
+  "non_policy": [
+    "joint\\s+inspection|survey\\s+(?:report|observation|particulars)|minutes\\s+of\\s+meeting|\\bmom\\b",
+    "first\\s+information\\s+report|police\\s+station|\\bf\\.?i\\.?r\\.?\\b",
+    "tax\\s+invoice|\\binvoice\\s+no\\b|delivery\\s+challan|quotation|proforma|estimate\\s+(?:no|for)",
+    "statement\\s+of\\s+(?:account|stock|eyewitness)|bank\\s+statement|account\\s+statement",
+    "\\bstatement\\b.{0,40}\\b(?:witness|insured|given\\s+by)|\\bi\\s+(?:hereby\\s+)?(?:state|declare)\\b"
+  ]
+}

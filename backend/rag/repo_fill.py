@@ -300,6 +300,36 @@ def _item_lines(value: Any) -> List[str]:
     return [ln for ln in (_item_line(r) for r in _item_rows(value)) if ln]
 
 
+# Set beside `affected_items_specification` when build_affected_items_spec
+# wrote it (value: the source document). Never printed.
+AFFECTED_ITEMS_STRUCTURED_KEY = "_affected_items_structured"
+
+
+# A note this module's Fire writer owns. Also matches the tag as an older
+# _strip_md mangled it ("FIRELOSSLOCATION"), so a stored note of that form is
+# replaced instead of accumulating beside the new one.
+_FIRE_OWN_NOTE_RE = re.compile(r"^FIRE_?[A-Z]")
+
+
+def dedupe_notes(notes: List[str]) -> List[str]:
+    """Surveyor notes, each stated once, in order. Two entries naming the same
+    source and the same figure ("MOM (a.pdf): Rs. 1,20,000" and "MOM
+    (a.pdf): 1,20,000") are one entry; the first wording is kept."""
+    seen, out = set(), []
+    for n in notes:
+        n = str(n or "").strip()
+        if not n:
+            continue
+        head, _, val = n.partition(":")
+        digits = re.sub(r"\D", "", val)
+        key = (re.sub(r"\s+", " ", head).strip().lower(), digits) if digits else n.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(n)
+    return out
+
+
 def build_affected_items_spec(value: Any) -> str:
     """The 'Affected Items Name and Specification' cell, from item evidence.
 
@@ -536,12 +566,17 @@ def fill_exact_fields(
     # documents carry an item list, the report's affected-items cell is built
     # from it verbatim and the model is never asked for that cell at all
     # (generate_narrative fills only what is still blank).
+    # The marker says "this value IS the structured specification" to every
+    # later reader (report._affected_items_split), so a long, context-rich item
+    # line is never re-read as narrative. Written only together with the value.
+    fields.pop(AFFECTED_ITEMS_STRUCTURED_KEY, None)
     _items = pick_loss_item_list(repo)
     if _items and _items[0] is not None:
         _spec = build_affected_items_spec(_items[0])
         if _spec and _source_of("affected_items_specification") not in _PROTECTED:
             fields["affected_items_specification"] = _spec
             prov["affected_items_specification"] = {"source": f"repo:{_items[1]}"}
+            fields[AFFECTED_ITEMS_STRUCTURED_KEY] = str(_items[1] or "structured")
         # PROPERTY AFFECTED is not PROPERTY INSTALLED. A second document (a
         # claim form listing the whole installed array, an invoice for the
         # original supply) carries a DIFFERENT item list, and merging the two
@@ -1011,7 +1046,12 @@ def policy_selection_entry(row: Dict[str, Any], list_key: str, decision: str,
             "value_kind": str(row.get("value_kind") or "").strip(),
             "source_file": str(row.get("source_file") or "").strip(),
             "source_pages": str(row.get("source_pages") or "").strip(),
-            "decision": decision, "reason": str(reason or "").strip()[:200]}
+            "decision": decision, "reason": str(reason or "").strip()[:200],
+            # The section's own policy terms the relevance stage was shown
+            # for this row, each with its document and pages (doc_repo
+            # rejudge_policy_relevance). Absent when none were extracted.
+            **({"evidence": list(row["section_evidence"])}
+               if row.get("section_evidence") else {})}
 
 
 def _si_row(desc: str, amount: str = "", sl_no: str = "", level: int = 1,
@@ -2737,7 +2777,8 @@ def apply_policy_identity(repo: Dict[str, Any], fields: Dict[str, str],
         v, src = str(c.get("value") or "").strip(), str(c.get("source") or "")
         if v and src not in sched and printed_no and not _same_policy(v, printed_no) \
                 and all(r["policy_no"] != v for r in refs):
-            refs.append({"policy_no": v, "doc": src})
+            refs.append({"policy_no": v, "doc": src,
+                         "doc_type": str(c.get("doc_type") or "")})
     loss = _date_key(fields.get("date_of_loss"))
     status = ""
     if loss and len(period) >= 2:
@@ -2851,8 +2892,15 @@ def fill_fire_fields(repo: Dict[str, Any], fields: Dict[str, str],
     _put("fire_loss_location", _loss, {"source": _lsrc} if _loss else None)
     _put("fire_survey_location", _survey, {"source": "multi"} if _survey else None)
     _put("fire_repair_location", _repair, {"source": "multi"} if _repair else None)
-    if _lnote:
-        _notes.append(_lnote)
+    # Not an amount: the loss-location note is a surveyor coverage note.
+    # (_amount_discrepancies is read by the narrative as a LOSS AMOUNT line.)
+    _cov_prev = [p.strip() for p in str(fields.get("_coverage_notes") or "").split(";")
+                 if p.strip() and not _FIRE_OWN_NOTE_RE.match(p.strip())]
+    if _lnote or _cov_prev:
+        fields["_coverage_notes"] = "; ".join(dedupe_notes(_cov_prev + ([_lnote] if _lnote else [])))
+        prov.setdefault("_coverage_notes", {"source": "repo:multi"})
+    else:
+        fields.pop("_coverage_notes", None)
     # PROPERTY: insured items the policy lists that the claim names.
     _cov = _fire_covered_items(repo, schedule)
     _put("fire_covered_items", _json.dumps(_cov, ensure_ascii=False) if _cov else "",
@@ -2910,9 +2958,9 @@ def fill_fire_fields(repo: Dict[str, Any], fields: Dict[str, str],
 
     # This writer owns the FIRE_ notes here: replace its own, keep the rest.
     _prev = [p.strip() for p in str(fields.get("_amount_discrepancies") or "").split(";")
-             if p.strip() and not p.strip().startswith("FIRE_")]
+             if p.strip() and not _FIRE_OWN_NOTE_RE.match(p.strip())]
     if _notes or _prev:
-        fields["_amount_discrepancies"] = "; ".join(_prev + _notes)
+        fields["_amount_discrepancies"] = "; ".join(dedupe_notes(_prev + _notes))
         prov.setdefault("_amount_discrepancies", {"source": "repo:multi"})
     else:
         fields.pop("_amount_discrepancies", None)

@@ -15,7 +15,9 @@ from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 # Canonical report text: English, one money format, one list model. Applied at
 # the field write choke point (_clean) so the report DATA is canonical, not
 # only its rendering.
-from backend.rag.report_text import canonical_report_text, fmt_money
+from backend.rag.report_text import (canonical_report_text, fmt_money,
+                                     MD_UNDERSCORE_RE as _MD_UNDERSCORE_RE,
+                                     NUM_UNIT_RE as _NUM_UNIT_RE)
 
 # One in-flight precompute per case/profile (see precompute_report_assets).
 _PREFETCH_LOCKS: Dict[Tuple[str, str], threading.Lock] = {}
@@ -164,13 +166,13 @@ def _fmt_name(v: str) -> str:
 def _strip_md(text: str) -> str:
     if not text: return ""
     text = re.sub(r"\*{1,3}(.*?)\*{1,3}", r"\1", text, flags=re.DOTALL)
-    text = re.sub(r"_{1,2}(.*?)_{1,2}", r"\1", text, flags=re.DOTALL)
+    text = _MD_UNDERSCORE_RE.sub(r"\1", text)
     text = re.sub(r"^\s*[-*#>]+\s*", "", text, flags=re.MULTILINE)
     return _gc(text).strip()
 
 def _fix_spacing(text: str) -> str:
     if not text: return ""
-    text = re.sub(r"(\d)([A-Z])", r"\1 \2", text)
+    text = _NUM_UNIT_RE.sub(r"\1 \2", text)
     for old, new in [("GROUNDMOUNTED","GROUND MOUNTED"),("SOLARPOWERPLANT","SOLAR POWER PLANT"),
                      ("WINDPOWERPLANT","WIND POWER PLANT"),("INDUSTRIALALLRISK","INDUSTRIAL ALL RISK")]:
         text = text.replace(old, new)
@@ -858,6 +860,14 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
                     _scans = _scanned_page_set(p)
                 except Exception:
                     _scans = None          # unknown -> nothing counts as digital
+                _unal = [str(pg.get("page")) for pg in res.get("pages", [])
+                         if pg.get("method") == "sarvam_unaligned"]
+                if _unal:
+                    _cov.append(
+                        "OCR_PAGE_ALIGNMENT_UNCERTAIN: %s - the OCR text of page(s) %s "
+                        "could not be placed on its source page with certainty; "
+                        "page citations there may be off. Nothing was dropped."
+                        % (fn, ", ".join(_unal)))
                 for pg in res.get("pages", []):
                     t = str(pg.get("text") or "").strip()
                     _pn = int(pg.get("page") or 0)

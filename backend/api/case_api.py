@@ -86,8 +86,13 @@ def _cases_ttl() -> int:
         return 120
 
 
-def _fetch_all_cases(force: bool = False) -> list:
-    """GET /api/dashboard/cases — returns list of all case summaries."""
+def _fetch_all_cases(force: bool = False, strict: bool = False) -> list:
+    """GET /api/dashboard/cases — returns list of all case summaries.
+
+    strict=True re-raises an upstream failure (network, non-2xx, malformed or
+    non-list JSON) so a caller can tell "website unreachable" from "no such
+    case"; otherwise a failure is logged and returns [].
+    """
     with _cases_lock:
         if (not force and _cases_cache["rows"]
                 and time.time() - _cases_cache["ts"] < _cases_ttl()):
@@ -96,8 +101,12 @@ def _fetch_all_cases(force: bool = False) -> list:
         r = http_requests.get(f"{_api_base()}/api/dashboard/cases", timeout=_api_timeout())
         r.raise_for_status()
         rows = r.json()
+        if not isinstance(rows, list):
+            raise ValueError(f"expected a JSON list, got {type(rows).__name__}")
     except Exception as e:
         log.warning("Failed to fetch cases list: %s", e)
+        if strict:
+            raise
         return []
     if isinstance(rows, list) and rows:
         with _cases_lock:
@@ -143,7 +152,7 @@ def _resolve_case_id(input_str: str) -> Optional[int]:
     if re.match(r"^\d+$", raw):
         return int(raw)
 
-    cases = _fetch_all_cases()
+    cases = _fetch_all_cases(strict=True)
     if not cases:
         return None
 
@@ -178,6 +187,32 @@ def _resolve_case_id(input_str: str) -> Optional[int]:
         if hits:
             log.warning("Ambiguous case input %r — %d job numbers end in %s",
                         input_str, len(hits), serial)
+    return _probe_unlisted_case(want, cases)
+
+
+def _probe_unlisted_case(want: str, cases: list) -> Optional[int]:
+    """The dashboard list omits some cases (e.g. caseId 6530 / AKG/MB/26-27/03986
+    while its neighbours are listed). Serials and caseIds advance together, so
+    estimate the caseId from the nearest listed serial of the same year and probe
+    /case/summary. Accepted ONLY on an exact job-number match — never a guess."""
+    m = re.search(r"(\d{2}-\d{2})/(\d{1,5})$", want)
+    if not m:
+        return None
+    year, serial = m.group(1), int(m.group(2))
+    best = None
+    for c in cases:
+        cm = re.search(r"(\d{2}-\d{2})/(\d{1,5})$", _norm_job(c.get("jobNumber", "")))
+        if cm and cm.group(1) == year and isinstance(c.get("caseId"), int):
+            d = abs(int(cm.group(2)) - serial)
+            if best is None or d < best[0]:
+                best = (d, c["caseId"] + serial - int(cm.group(2)))
+    if best is None or best[0] > 50:
+        return None
+    guess = best[1]
+    for cid in (guess, guess - 1, guess + 1, guess - 2, guess + 2):  # ponytail: +-2 window, widen if ids drift
+        if cid > 0 and _norm_job(_fetch_case_summary(cid).get("jobNo") or "") == want:
+            log.info("Case %s not in dashboard list; resolved by probe to caseId %s", want, cid)
+            return cid
     return None
 
 
@@ -409,7 +444,12 @@ def case_lookup(req: CaseLookupRequest):
     Resolve job number or caseId → fetch case summary → save to workspace.
     Returns the mapped fields + suggested workspace name.
     """
-    case_id = _resolve_case_id(req.input)
+    try:
+        case_id = _resolve_case_id(req.input)
+    except http_requests.Timeout:
+        raise HTTPException(504, "Website API timed out while fetching the case list")
+    except Exception as e:
+        raise HTTPException(502, f"Website API unavailable while fetching the case list: {type(e).__name__}")
     if case_id is None:
         raise HTTPException(404, f"Could not find case for input: {req.input}")
 

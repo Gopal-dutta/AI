@@ -118,6 +118,11 @@ def audit_facts(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[str, An
     in_bundle = set(re.findall(r"===== DOCUMENT: (.+?) \(TYPE:", bundle))
     notes = [n.strip() for k in ("_fact_conflicts", "_amount_discrepancies")
              for n in str(fields.get(k) or "").split(";") if n.strip()]
+    # Tagged reconciliation notes that are not amounts (FIRE_LOSS_LOCATION)
+    # live in _coverage_notes; only TAGGED ones, so an untagged coverage line
+    # can never pass for a loss-amount discrepancy.
+    notes += [n.strip() for n in str(fields.get("_coverage_notes") or "").split(";")
+              if re.match(r"^[A-Z_]+:", n.strip())]
     kinds = page_kinds or repo.get("_page_kinds") or {}
 
     def in_conflict(fn: str, topics) -> bool:

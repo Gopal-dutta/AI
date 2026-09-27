@@ -1,0 +1,98 @@
+{
+  "id": "syn_package_theft",
+  "kind": "synthetic",
+  "description": "Package with five printed section headings, one granted. Theft of stock: only the burglary section responds.",
+  "scenario": "shop broken into, stock stolen",
+  "review": {
+    "status": "draft"
+  },
+  "uncertainty": false,
+  "policy_truth_ref": "policy_package_presence.json",
+  "claim_truth": {
+    "loss_date": "2026-06-01",
+    "reported_cause": "shop shutter broken, stock stolen",
+    "normalized_peril": "theft_burglary",
+    "affected": [
+      {
+        "item": "stock",
+        "subject_matter": "stock"
+      }
+    ],
+    "risk_stage": "operational",
+    "third_party_damage": "false",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S2",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "prima_facie_admissible",
+    "operative_value": {
+      "status": "resolved",
+      "vids": [
+        "v2"
+      ],
+      "reason_code": "MEASURES_DAMAGED_INTEREST"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v2",
+        "role": "operative_primary",
+        "reason_code": "MEASURES_DAMAGED_INTEREST"
+      }
+    ],
+    "excess": {
+      "status": "selected",
+      "vid": "v5",
+      "reason_code": "TRIGGER_MET"
+    },
+    "section_decisions": [
+      {
+        "sid": "S1",
+        "engaged": "false",
+        "reason_code": "SECTION_NOT_INSURED",
+        "why": "heading printed, sum insured NIL"
+      },
+      {
+        "sid": "S3",
+        "engaged": "false",
+        "reason_code": "SECTION_NOT_INSURED",
+        "why": "heading printed, Not Selected"
+      },
+      {
+        "sid": "S4",
+        "engaged": "false",
+        "reason_code": "SECTION_NOT_INSURED"
+      },
+      {
+        "sid": "S5",
+        "engaged": "false",
+        "reason_code": "SECTION_NOT_INSURED"
+      },
+      {
+        "sid": "S2",
+        "engaged": "true",
+        "reason_code": "TRIGGER_MET"
+      }
+    ],
+    "missing_information": []
+  },
+  "must_extract": [
+    "Burglary - Stock",
+    "Fire - Stock",
+    "Money"
+  ],
+  "must_not_infer": [
+    "fire section insured",
+    "money section insured"
+  ],
+  "must_never_be_primary_si": [
+    "Fire - Stock",
+    "Money"
+  ]
+}

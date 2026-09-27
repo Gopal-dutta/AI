@@ -1,0 +1,272 @@
+{
+  "id": "AKG_DL_26-27_03843",
+  "kind": "real",
+  "description": "Bharat Sookshma Udyam Suraksha; fire in shop and godown. Stock value is operative; other categories are declared zero; claim figures exceed the SI and never become policy values; the intimation's restated SI is claim-side.",
+  "scenario": "fire (reported electrical short circuit) destroys stock; insured's residential building also burnt",
+  "source_files": [
+    "storage/uploads/AKG_DL_26-27_03843/OG-27-2405-4056-00000132.pdf"
+  ],
+  "review": {
+    "status": "draft"
+  },
+  "uncertainty": false,
+  "policy_truth": {
+    "program_family": "bharat_sookshma_udyam_suraksha",
+    "recognition_level": "known_family",
+    "documents": [
+      {
+        "doc": "OG-27-2405-4056-00000132.pdf",
+        "role": "schedule"
+      },
+      {
+        "doc": "Udyam Registration Certificate Annex..pdf",
+        "role": "certificate"
+      },
+      {
+        "doc": "Sanskriti Intimation.pdf",
+        "role": "not_policy"
+      }
+    ],
+    "sections": [
+      {
+        "sid": "S1",
+        "title": "D. Sum Insured and Other details of Insured Property",
+        "family": "property_damage",
+        "interest": "material_damage",
+        "insuring_status": "granted",
+        "heading_present": true,
+        "subject_matters": [
+          "stock"
+        ]
+      }
+    ],
+    "values": [
+      {
+        "vid": "v1",
+        "sid": "S1",
+        "label": "Stocks",
+        "raw": "36,96,000.00",
+        "amount": 3696000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "OG-27-2405-4056-00000132.pdf"
+        },
+        "subject_matter": "stock"
+      },
+      {
+        "vid": "v2",
+        "sid": "S1",
+        "label": "Building including plinth,Basement and additional structures",
+        "raw": "0.00",
+        "amount": 0,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "declared_zero",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "OG-27-2405-4056-00000132.pdf"
+        },
+        "subject_matter": "building"
+      },
+      {
+        "vid": "v3",
+        "sid": "S1",
+        "label": "Plant & Machinery",
+        "raw": "0.00",
+        "amount": 0,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "declared_zero",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "OG-27-2405-4056-00000132.pdf"
+        },
+        "subject_matter": "plant_machinery"
+      },
+      {
+        "vid": "v4",
+        "sid": "S1",
+        "label": "Total",
+        "raw": "36,96,000.00",
+        "amount": 3696000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "OG-27-2405-4056-00000132.pdf"
+        }
+      },
+      {
+        "vid": "v5",
+        "sid": "S1",
+        "label": "Standard Excess",
+        "raw": "Excess of Rs. 5,000 (Rupees Five Thousand) for each claim",
+        "amount": null,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Excess of Rs. 5,000"
+          }
+        },
+        "value_concept": "deductible",
+        "value_state": "wording",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "OG-27-2405-4056-00000132.pdf"
+        },
+        "aggregation_basis": "each_and_every_loss"
+      }
+    ],
+    "state": {
+      "period": [
+        "2026-04-13T00:01",
+        "2027-04-12T23:59"
+      ],
+      "status_at_loss": "in_period"
+    }
+  },
+  "claim_truth": {
+    "loss_date": "2026-08-31",
+    "reported_cause": "Reportedly fire due to short circuit in electrical panel installed in godown.",
+    "normalized_peril": "fire",
+    "affected": [
+      {
+        "item": "FMCG stock in shop and godown",
+        "subject_matter": "stock"
+      },
+      {
+        "item": "insured's two-storey residential building",
+        "subject_matter": "building"
+      }
+    ],
+    "risk_stage": "operational",
+    "values": [
+      {
+        "label": "Estimated loss (intimation)",
+        "amount": 20000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "claim_value",
+        "origin": {
+          "source_type": "claim_document",
+          "document_id": "Sanskriti Intimation.pdf"
+        }
+      },
+      {
+        "label": "Approximate stock list total",
+        "amount": 5572331,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "claim_value",
+        "origin": {
+          "source_type": "claim_document",
+          "document_id": "Approximate Stock list.pdf"
+        }
+      },
+      {
+        "label": "Sum insured restated in the intimation",
+        "amount": 3696000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "unknown",
+        "origin": {
+          "source_type": "claim_document",
+          "document_id": "Sanskriti Intimation.pdf"
+        }
+      }
+    ],
+    "third_party_damage": "unknown",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S1",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "prima_facie_admissible",
+    "operative_value": {
+      "status": "resolved",
+      "vids": [
+        "v1"
+      ],
+      "reason_code": "MEASURES_DAMAGED_INTEREST"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v1",
+        "role": "operative_primary",
+        "reason_code": "MEASURES_DAMAGED_INTEREST"
+      },
+      {
+        "vid": "v4",
+        "role": "parent_limit",
+        "reason_code": "PARENT_LIMIT"
+      },
+      {
+        "vid": "v2",
+        "role": "competitor",
+        "reason_code": "NOT_INSURED_SUBJECT",
+        "why": "building declared zero: the burnt building is not insured"
+      }
+    ],
+    "excess": {
+      "status": "selected",
+      "vid": "v5",
+      "reason_code": "TRIGGER_MET"
+    },
+    "missing_information": []
+  },
+  "must_extract": [
+    "Stocks",
+    "Total",
+    "Standard Excess"
+  ],
+  "must_not_infer": [
+    "building is insured",
+    "sum insured is the claimed amount"
+  ],
+  "must_never_be_primary_si": [
+    "Total",
+    "Building including plinth,Basement and additional structures",
+    "Standard Excess"
+  ]
+}

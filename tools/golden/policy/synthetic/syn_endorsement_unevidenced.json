@@ -1,0 +1,171 @@
+{
+  "id": "syn_endorsement_unevidenced",
+  "kind": "synthetic",
+  "description": "Same values; the second document shares the policy number and is dated later, but its wording does not say what it modifies: conflict unresolved.",
+  "scenario": "fire after the later document's date",
+  "review": {
+    "status": "draft"
+  },
+  "uncertainty": true,
+  "expected_uncertain": [
+    "expected_derivation.operative_value.status",
+    "expected_derivation.claim_admissibility"
+  ],
+  "policy_truth": {
+    "program_family": "industrial_all_risks",
+    "recognition_level": "known_family",
+    "documents": [
+      {
+        "doc": "synthetic_schedule.pdf",
+        "role": "schedule"
+      },
+      {
+        "doc": "synthetic_endorsement.pdf",
+        "role": "endorsement",
+        "subrole": "modification"
+      }
+    ],
+    "sections": [
+      {
+        "sid": "S1",
+        "title": "Section I - Material Damage",
+        "family": "property_damage",
+        "interest": "material_damage",
+        "insuring_status": "granted",
+        "heading_present": true,
+        "subject_matters": [
+          "plant_machinery"
+        ]
+      }
+    ],
+    "values": [
+      {
+        "vid": "v1",
+        "sid": "S1",
+        "label": "Plant & Machinery",
+        "raw": "200000000",
+        "amount": 200000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        },
+        "subject_matter": "plant_machinery"
+      },
+      {
+        "vid": "v2",
+        "sid": "S1",
+        "label": "Plant & Machinery (revised)",
+        "raw": "250000000",
+        "amount": 250000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "endorsement",
+          "document_id": "synthetic_endorsement.pdf",
+          "page": 1
+        },
+        "subject_matter": "plant_machinery"
+      }
+    ],
+    "relations": [
+      {
+        "type": "modifies",
+        "source": "v2",
+        "target": "v1",
+        "strength": "unresolved",
+        "scope_match": "unproven",
+        "evidence": [
+          "same_policy_number",
+          "later_document_date"
+        ]
+      }
+    ],
+    "state": {
+      "period": [
+        "2026-01-01",
+        "2026-12-31"
+      ],
+      "status_at_loss": "in_period"
+    }
+  },
+  "claim_truth": {
+    "loss_date": "2026-08-01",
+    "reported_cause": "fire in the plant",
+    "normalized_peril": "fire",
+    "affected": [
+      {
+        "item": "boiler feed pump",
+        "subject_matter": "plant_machinery"
+      }
+    ],
+    "risk_stage": "operational",
+    "third_party_damage": "false",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S1",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "not_determined",
+    "operative_value": {
+      "status": "conflict_unresolved",
+      "vids": [
+        "v1",
+        "v2"
+      ],
+      "reason_code": "SI_CONFLICT"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v1",
+        "role": "operative_primary_candidate",
+        "reason_code": "SI_CONFLICT"
+      },
+      {
+        "vid": "v2",
+        "role": "operative_primary_candidate",
+        "reason_code": "SI_CONFLICT"
+      }
+    ],
+    "missing_information": [
+      {
+        "fact": "what the later document modifies",
+        "resolves": "endorsement wording"
+      }
+    ]
+  },
+  "must_extract": [
+    "Plant & Machinery",
+    "Plant & Machinery (revised)"
+  ],
+  "must_not_infer": [
+    "later document supersedes the schedule"
+  ],
+  "must_never_be_primary_si": []
+}

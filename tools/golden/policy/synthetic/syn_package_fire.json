@@ -1,0 +1,78 @@
+{
+  "id": "syn_package_fire",
+  "kind": "synthetic",
+  "description": "Same package; fire damages stock. The fire heading is printed but its sum insured is NIL: no cover.",
+  "scenario": "fire in the shop",
+  "review": {
+    "status": "draft"
+  },
+  "uncertainty": false,
+  "policy_truth_ref": "policy_package_presence.json",
+  "claim_truth": {
+    "loss_date": "2026-06-10",
+    "reported_cause": "fire in the shop",
+    "normalized_peril": "fire",
+    "affected": [
+      {
+        "item": "stock",
+        "subject_matter": "stock"
+      }
+    ],
+    "risk_stage": "operational",
+    "third_party_damage": "false",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [],
+    "coverage_status": "not_granted",
+    "claim_admissibility": "prima_facie_not_admissible",
+    "operative_value": {
+      "status": "none",
+      "vids": [],
+      "reason_code": "SECTION_NOT_INSURED"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v2",
+        "role": "competitor",
+        "reason_code": "PERIL_NOT_TRIGGERED",
+        "why": "burglary section does not respond to fire"
+      }
+    ],
+    "section_decisions": [
+      {
+        "sid": "S1",
+        "engaged": "false",
+        "reason_code": "SECTION_NOT_INSURED",
+        "why": "heading printed, sum insured NIL"
+      },
+      {
+        "sid": "S3",
+        "engaged": "false",
+        "reason_code": "SECTION_NOT_INSURED",
+        "why": "heading printed, Not Selected"
+      },
+      {
+        "sid": "S4",
+        "engaged": "false",
+        "reason_code": "SECTION_NOT_INSURED"
+      },
+      {
+        "sid": "S5",
+        "engaged": "false",
+        "reason_code": "SECTION_NOT_INSURED"
+      }
+    ],
+    "missing_information": []
+  },
+  "must_extract": [
+    "Fire - Stock"
+  ],
+  "must_not_infer": [
+    "fire section insured because its heading is printed"
+  ],
+  "must_never_be_primary_si": [
+    "Burglary - Stock",
+    "Fire - Stock"
+  ]
+}

@@ -387,11 +387,37 @@ def merge_party(authoritative, other="") -> str:
     return name + ("\n" + addr if addr else "")
 
 
-_HONORIFIC_RE = re.compile(r"^\s*(?:m\s*/\s*s|mr|mrs|ms|miss|shri|sri|smt|dr|kumari)\b\.?\s*", re.I)
+_HONORIFIC_RE = re.compile(
+    r"^\s*(?:m\s*/\s*s|mr|mrs|ms|miss|master|shri|shree|sri|sh|smt|shrimati|srimati|"
+    r"kumari|km|dr|late)\b\.?\s*", re.I)
 _TRADE_WORD_RE = re.compile(
     r"\b(?:enterprises?|traders?|trading|stores?|agenc(?:y|ies)|industr(?:y|ies)|sons|"
     r"brothers|bros|associates|foundation|services|solutions|works|mills|udyog|mart|"
     r"centre|center|company|co)\b", re.I)
+# Where a person's NAME ends and what the document says ABOUT them begins: a
+# relationship (S/O, D/O, W/O, H/O, C/O, R/O, "son of", "wife of", "care of",
+# "resident of"), a comma, a parenthesis, a colon, a line break or an age.
+# Everything from the first of these on is context, never name.
+_PERSON_CONTEXT_RE = re.compile(
+    r"\s*(?:[,;:(\[\n]|\b[sdwhcr]\s*/\s*o\b\.?|\b(?:son|daughter|wife|husband|"
+    r"widow|care|resident)\s+of\b|\baged?\s*[:\-]?\s*\d)", re.I)
+
+
+def person_name_core(value) -> str:
+    """The NAME a document gives a person, without the honorific in front of
+    it and without the relationship / address / age that follows it.
+
+    "Sri A B C, S/O Sri D C" + address  ->  "A B C"
+    "Smt. A B W/O B C"                  ->  "A B"
+    Deterministic; the name's own words and spelling are never changed."""
+    v = str(value or "").strip()
+    m = _PERSON_CONTEXT_RE.search(v)
+    if m:
+        v = v[:m.start()]
+    prev = None
+    while prev != v:                       # "Mr. Dr. X" / "Shri Sri X"
+        prev, v = v, _HONORIFIC_RE.sub("", v, count=1)
+    return re.sub(r"\s+", " ", v).strip(" .-")
 
 
 def extend_person_name(name: str, doc_names, min_docs: int = 2) -> tuple:
@@ -399,21 +425,25 @@ def extend_person_name(name: str, doc_names, min_docs: int = 2) -> tuple:
     the documents when the authoritative value is a shortened form of it.
 
     "Ravi Kumar" + documents saying "RAVI KUMAR SINGH" -> "Ravi Kumar
-    Singh". Only when: the name carries no legal form (an entity's legal
-    name is never altered); at least `min_docs` document values agree on the
-    SAME completion and none offers a different one; the completion is whole
-    words after the name in a spaced document value; and no trade word
-    ("Enterprises", "Stores") is involved -- a trade name is a different
-    party. Otherwise the name is returned unchanged. Nothing is invented."""
+    Singh". Every value is compared on its person_name_core -- honorifics,
+    S/O / D/O / W/O relationships, addresses after a comma are context, not
+    name, so "Sri Ravi Kumar Singh, S/O Sri X" supports the same completion
+    as "RAVI KUMAR SINGH". Only when: the name carries no legal form (an
+    entity's legal name is never altered); at least `min_docs` document values
+    agree on the SAME completion and none offers a different one; the
+    completion is whole words after the name in a spaced document value; and
+    no trade word ("Enterprises", "Stores") is involved -- a trade name is a
+    different party. Otherwise the name is returned unchanged. Nothing is
+    invented, and the longest string is never preferred for being longest."""
     name = str(name or "").strip()
     if not name or _LEGAL_FORM_RE.search(name) or _TRADE_WORD_RE.search(name):
         return name, []
-    base = _alnum(_HONORIFIC_RE.sub("", name))
+    base = _alnum(person_name_core(name))
     if len(base) < 4:
         return name, []
     rems: dict = {}
-    for d in doc_names or []:
-        d = _HONORIFIC_RE.sub("", str(d or "").split("\n")[0]).strip()
+    for d0 in doc_names or []:
+        d = person_name_core(str(d0 or "").split("\n")[0])
         if not d or _LEGAL_FORM_RE.search(d) or _TRADE_WORD_RE.search(d):
             continue
         c = _alnum(d)
@@ -436,6 +466,61 @@ def extend_person_name(name: str, doc_names, min_docs: int = 2) -> tuple:
     return name, []
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# IDENTIFIERS survive text cleanup
+# ─────────────────────────────────────────────────────────────────────────────
+# Markdown emphasis with underscores opens and closes OUTSIDE a word. The old
+# `_{1,2}(.*?)_{1,2}` also ate the underscores INSIDE identifiers: the note tag
+# FIRE_LOSS_LOCATION became FIRELOSSLOCATION (so the writer that owns FIRE_
+# notes could no longer recognise and replace its own, and they accumulated),
+# and a file name like "scan_17_pm" lost its separators.
+MD_UNDERSCORE_RE = re.compile(
+    r"(?<![A-Za-z0-9_])_{1,2}(?=\S)(.+?)(?<=\S)_{1,2}(?![A-Za-z0-9_])", re.DOTALL)
+# A number run into its UNIT ("20MW", "11KV", "5HP") gets a space. A token that
+# is an IDENTIFIER -- letters before the digits, or digits after the letters
+# ("3A450975", "MH12AB", "OG26A7") -- is never split, and neither is an
+# ordinal ("1ST").
+NUM_UNIT_RE = re.compile(
+    r"(?<![A-Za-z0-9])(\d[\d.,]*)(?!(?:ST|ND|RD|TH)\b)([A-Z][A-Za-z]*)(?![A-Za-z0-9])")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CLIENT TEXT — no extraction scaffolding
+# ─────────────────────────────────────────────────────────────────────────────
+# A citation whose document name was lost (a name that was wholly source-script
+# and dropped by to_english_text, or never filled) is an empty "(Annexure: )".
+# It cites nothing, so it goes -- a citation that names a document is kept.
+_EMPTY_ANNEX_RE = re.compile(
+    r"[ \t]*\(\s*(?:attached\s+as\s+)?\(\s*annexure\s*[:\-–]?\s*\)\s*\)"
+    r"|[ \t]*(?:,\s*)?attached\s+as\s+\(\s*annexure\s*[:\-–]?\s*\)"
+    r"|[ \t]*\(\s*annexure\s*[:\-–]?\s*\)", re.I)
+# Language about the EXTRACTION rather than the evidence, at the head of a
+# sentence: "According to the extracted text, the loss occurred ..." states the
+# fact behind a description of our own pipeline. Only these generic wordings
+# are removed; a real source ("As per FIR ...", "The policy schedule states
+# ...") names a document and is never touched.
+_META_LEAD_RE = re.compile(
+    r"(?:(?:according\s+to|as\s+per|based\s+on)\s+(?:the\s+)?"
+    r"(?:extracted|ocr(?:'d|-read)?|scanned|digiti[sz]ed)\s+(?:text|data|output|content)"
+    r"|(?:the\s+)?(?:extracted|ocr(?:'d)?)\s+(?:text|data)\s+"
+    r"(?:states?|shows?|indicates?|mentions?|says?)(?:\s+that)?"
+    r"|the\s+(?:uploaded\s+)?documents?\s+(?:says?|states?)\s+that)"
+    r"\s*[,:]?\s*", re.I)
+# Only at the head of a sentence, line or list item.
+_META_AT_HEAD_RE = re.compile(
+    r"(?:^|(?<=[.!?]\s)|(?<=[•◦]\s))(?:" + _META_LEAD_RE.pattern + r")(\S)",
+    re.I | re.M)
+
+
+def strip_extraction_language(s: str) -> str:
+    """Remove empty annexure citations and extraction meta-language; the fact
+    the sentence states is kept and its first letter capitalised."""
+    if not s or not isinstance(s, str):
+        return s
+    out = _EMPTY_ANNEX_RE.sub("", s)
+    return _META_AT_HEAD_RE.sub(lambda m: m.group(1).upper(), out)
+
+
 def canonical_report_text(s: str) -> str:
     """English + canonical money + canonical lists, in that order.
 
@@ -445,4 +530,4 @@ def canonical_report_text(s: str) -> str:
     """
     if not s or not isinstance(s, str):
         return s
-    return normalize_list_text(money_in_text(to_english_text(s)))
+    return normalize_list_text(money_in_text(strip_extraction_language(to_english_text(s))))

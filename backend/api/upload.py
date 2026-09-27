@@ -99,7 +99,11 @@ def _run_ingestion(session_id: str, file_paths: list[str], filenames: list[str])
             })
         except Exception:
             pass
-        result   = pipeline.ingest_files(file_paths, progress_cb=_progress_cb)
+        # OCR cleanup, table formatting and embeddings are billed calls; they
+        # belong to this case's ledger, not to nobody's.
+        from backend.llm.router import case_scope
+        with case_scope(session_id, "ingest"):
+            result = pipeline.ingest_files(file_paths, progress_cb=_progress_cb)
 
         elapsed = result.get("elapsed_s", 0)
         status  = (
@@ -186,7 +190,12 @@ def _run_ingestion(session_id: str, file_paths: list[str], filenames: list[str])
         except Exception:
             pass
 
-    t = threading.Thread(target=_background_llm_work, daemon=True)
+    def _scoped_background_llm_work():
+        from backend.llm.router import case_scope
+        with case_scope(session_id, "ingest_background"):
+            _background_llm_work()
+
+    t = threading.Thread(target=_scoped_background_llm_work, daemon=True)
     t.start()
 
 

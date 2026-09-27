@@ -24,6 +24,7 @@ from backend.rag.query_engine import extract_report_fields, extract_report_field
 from backend.rag.report_text import (
     fmt_money, money_in_text, normalize_list_text, is_list_text,
     to_english_text, parse_list, BULLET, SUB_BULLET, canonical_party,
+    strip_extraction_language, MD_UNDERSCORE_RE, NUM_UNIT_RE,
 )
 
 load_project_env()
@@ -378,7 +379,11 @@ def _ensure_report_type_narrative(session_id: str, fields: Dict[str, Any],
         req = ReportRequest(session_id=session_id, department=department,
                             report_type=rtype, sub_type=sub_type)
         prov: Dict[str, Any] = {}
-        _resolve_narrative(req, out, prov, {})
+        # The on-demand occurrence narrative is a billed call made OUTSIDE the
+        # prefetch; without its own scope it reached no case ledger at all.
+        from backend.llm.router import case_scope
+        with case_scope(session_id, "report_narrative", report_type=rtype):
+            _resolve_narrative(req, out, prov, {})
         if rtype != "FSR" and not _fire:
             # The Report Builder must be handed the FINAL text — the same text
             # the PDF and the DOCX will print. Composing it here (and marking
@@ -691,7 +696,7 @@ def _gc(v):
     """
     s = _formal_openers(_glyph_safe(_norm_dates(
         _GC.sub("", _dotify(str(v or "")).replace("\xa0", " ")).strip())))
-    return normalize_list_text(money_in_text(to_english_text(s)))
+    return normalize_list_text(money_in_text(strip_extraction_language(to_english_text(s))))
 
 # Field-heading labels (left column) must never carry a leading bullet/dot —
 # bullets belong only in value cells.
@@ -2076,7 +2081,7 @@ def _write_features_json(report: dict, reports_dir: str,
             "hidden_fields": {
                 "Affected Items Description":
                     _clean_desc_text(
-                        _split_desc_narrative(_affected_items_raw(raw))[0])
+                        _affected_items_split(raw)[0])
                     or _FEATURES_EMPTY,
             },
         })
@@ -2116,14 +2121,15 @@ def _annexure_src_line(rows, provenance):
 def _strip_md(text):
     if not text: return ""
     text = re.sub(r"\*{1,3}(.*?)\*{1,3}",r"\1",text,flags=re.DOTALL)
-    text = re.sub(r"_{1,2}(.*?)_{1,2}",r"\1",text,flags=re.DOTALL)
+    # report_text.MD_UNDERSCORE_RE: emphasis underscores sit outside a word.
+    text = MD_UNDERSCORE_RE.sub(r"\1", text)
     text = re.sub(r"^\s*[-*#>]+\s*","",text,flags=re.MULTILINE)
     # Fix garbled rupee symbols
     text = text.replace("₹", "INR ").replace("■", "INR ")
     return _gc(text).strip()
 def _fix_spacing(text):
     if not text: return ""
-    text = re.sub(r"(\d)([A-Z])",r"\1 \2",text)
+    text = NUM_UNIT_RE.sub(r"\1 \2", text)
     for o,n in [("GROUNDMOUNTED","GROUND MOUNTED"),("SOLARPOWERPLANT","SOLAR POWER PLANT")]:
         text = text.replace(o,n)
     return text
@@ -3002,6 +3008,24 @@ def _affected_items_raw(raw):
     return _gc(raw.get("item_description", "") or raw.get("affected_item_spec", ""))
 
 
+def _affected_items_split(raw):
+    """(narrative, specification) of the affected-items text.
+
+    A value the canonical structured builder wrote (repo_fill marks it with
+    AFFECTED_ITEMS_STRUCTURED_KEY) IS a specification, whatever its length:
+    one item per line, and its context -- a cheque number, a serial, a model,
+    a location, an amount -- belongs to the item. The long-bullet heuristic of
+    _split_desc_narrative is for model-written prose only; applied to a long
+    structured line it demoted the item to narrative, the ILA composer
+    discarded it, and the cell printed "To Be Filled By User"."""
+    from backend.rag.repo_fill import AFFECTED_ITEMS_STRUCTURED_KEY
+    v = _affected_items_raw(raw)
+    if (str(raw.get(AFFECTED_ITEMS_STRUCTURED_KEY) or "").strip()
+            and _gc(raw.get("affected_items_specification", ""))):
+        return "", v
+    return _split_desc_narrative(v)
+
+
 def _desc_narrative(raw, is_fsr=False):
     """The loss-narrative half of the affected-items text.
 
@@ -3010,7 +3034,7 @@ def _desc_narrative(raw, is_fsr=False):
     Details cell instead, so it must NOT be repeated in Section 8."""
     if is_fsr:
         return ""
-    return _clean_desc_text(_split_desc_narrative(_affected_items_raw(raw))[0])
+    return _clean_desc_text(_affected_items_split(raw)[0])
 
 
 def _norm_item_text(s) -> str:
@@ -3038,7 +3062,7 @@ def _compose_affected_items(raw, is_fsr=False):
     ILA: <name lines> + <Loss Items Specifications block>
     FSR: <name lines> + 'Description:' + <narrative> + <specification block>
     Both are cleaned of document attribution and 'not stated' filler."""
-    narr, spec = _split_desc_narrative(_affected_items_raw(raw))
+    narr, spec = _affected_items_split(raw)
     # The claim-level AFFECTED ITEM NAME and the per-item SPECIFICATION list are
     # two different facts, and the template's cell is "Affected Items Name and
     # Specification" — it carries both. The name used to be prepended ONLY when
@@ -3815,6 +3839,24 @@ def _fire_doc_label(fn: str) -> str:
     return re.sub(r"^[\d.\s_-]+(?=[A-Za-z])", "", stem).strip() or stem
 
 
+# Client-facing name of a document, from its CLASSIFIED type -- never from its
+# uploaded file name ("DocScanner 17 Sept 2026 4-10_pm", a misspelt mail
+# subject). The file name stays in the internal provenance (_policy_identity,
+# _fact_conflicts); the report states the fact and the kind of document.
+_CLIENT_DOC_LABELS = {
+    "POLICE": "police complaint", "INTIMATION": "claim intimation",
+    "JIR": "joint inspection report", "MOM": "minutes of meeting",
+    "INVOICE": "invoice", "STATEMENT": "statement", "POLICY": "policy document",
+    "ENDORSEMENT": "policy endorsement",
+}
+
+
+def _client_doc_refers(doc_type) -> str:
+    """'The claim intimation refers' / 'The documents on record refer'."""
+    lbl = _CLIENT_DOC_LABELS.get(str(doc_type or "").strip().upper())
+    return f"The {lbl} refers" if lbl else "The documents on record refer"
+
+
 def _fire_conflict_line(conflicts) -> str:
     """The deterministic Observations point for ratings the documents state
     differently: every value with the document it came from, none chosen."""
@@ -4189,7 +4231,7 @@ def compose_fire_ila(report: dict) -> dict:
         _id = _fire_json(raw, "_policy_identity")
         _id = _id if isinstance(_id, dict) else {}
         _refs = [r for r in _id.get("references") or [] if isinstance(r, dict) and r.get("policy_no")]
-        _ref_txt = " ".join(f"The {_fire_doc_label(r.get('doc'))} refers to Policy No. "
+        _ref_txt = " ".join(f"{_client_doc_refers(r.get('doc_type'))} to Policy No. "
                             f"{r['policy_no']}." for r in _refs)
         _pno = pno or str(_id.get("policy_no") or "")
         if _id.get("validity") == "unresolved":
@@ -4822,6 +4864,82 @@ def _extract_cause_phrase(cause_text: str, affected: str = "") -> str:
 # deleted: the Regarding line is now the deterministic 3-line contract in
 # _compose_regarding_v2, and a manual header override is used verbatim.
 
+# ── Report Builder edits: only a CHANGED value is the user's ─────────────────
+# The Builder posts EVERY field it holds (views/report/payload.py), not just
+# the ones the surveyor touched. Stamping all of them "manual" printed USER /
+# "Report Builder edit" provenance on untouched extracted values, and hid the
+# real source of every one. A value is a user edit only when it differs from
+# the value the Builder was HANDED, compared after formatting-only differences
+# (whitespace, line endings, list markers, <b> markup, JSON spacing, empty vs
+# missing) are removed. Words, figures and punctuation inside a line are
+# compared as they are: those are business content.
+_BUILDER_MARK_RE = re.compile(r"^\s*(?:[•◦➤►‐*]|-(?=\s))\s*")
+
+
+def _builder_norm(v) -> str:
+    if v is None:
+        return ""
+    s = str(v)
+    t = s.strip()
+    if t[:1] in "[{":
+        try:
+            o = json.loads(t)
+            return "" if o in ([], {}) else json.dumps(o, sort_keys=True, ensure_ascii=False)
+        except (ValueError, TypeError):
+            pass
+    lines = []
+    for ln in re.sub(r"</?b>", "", s).replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        ln = re.sub(r"\s+", " ", _BUILDER_MARK_RE.sub("", ln)).strip()
+        if ln:
+            lines.append(ln)
+    return "\n".join(lines)
+
+
+def builder_value_changed(handed, sent) -> bool:
+    """True when the Builder's value is a real edit of the value it was handed."""
+    return _builder_norm(handed) != _builder_norm(sent)
+
+
+def _builder_handed(req: "ReportRequest", fields: Dict[str, Any],
+                    prov: Dict[str, Any]) -> Dict[str, Any]:
+    """The values the Report Builder was handed for this case and report type
+    (/report/prefetch/{sid}, /report/fields): the same composition, zero AI."""
+    handed = dict(fields)
+    rtype = (req.report_type or "ILA").upper()
+    try:
+        if rtype != "FSR" and not _is_fire_ila(req.department, rtype):
+            finalise_ila_occurrence(handed)
+        handed = _with_regarding_full(handed)
+        if _is_fire_ila(req.department, rtype):
+            handed = fire_builder_fields(handed, prov)
+    except Exception as e:
+        log.debug("builder baseline composition skipped: %s", e)
+    return handed
+
+
+def _apply_builder_edits(req: "ReportRequest", fields: Dict[str, Any],
+                         prov: Dict[str, Any], sent: Dict[str, Any]) -> List[str]:
+    """Apply the Builder's values; mark USER provenance only on a real edit.
+    Returns the keys recorded as user edits."""
+    handed = _builder_handed(req, fields, prov)
+    edited: List[str] = []
+    for k, v in (sent or {}).items():
+        if v is None:
+            continue
+        v = str(v)
+        if str(k).startswith("_"):
+            # Builder metadata (_fire_seed, _label_*, _header_overrides, the
+            # surveyor-only notes): carried as sent, never a field edit.
+            fields[k] = v
+            continue
+        if not builder_value_changed(handed.get(k), v):
+            continue                  # untouched: canonical value + its provenance
+        fields[k] = v
+        prov[k] = {"source": "manual"}
+        edited.append(k)
+    return edited
+
+
 def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     from backend.rag.ingestion import IngestionPipeline
     from backend.rag.report_schema import get_schema
@@ -4851,13 +4969,15 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     # on-disk repo; ILA copies them from an existing FSR.json. Runs before
     # manual edits so the user's edits still take final precedence.
     try:
-        _resolve_narrative(req, fields, prov, obs)
+        from backend.llm.router import case_scope
+        with case_scope(req.session_id, "report_narrative",
+                        report_type=(req.report_type or "ILA").upper()):
+            _resolve_narrative(req, fields, prov, obs)
     except Exception as _e:
         log.debug("Narrative resolution skipped: %s", _e)
 
     if req.manual_fields:
-        for k,v in req.manual_fields.items():
-            if v is not None: fields[k]=str(v); prov[k]={"source":"manual"}
+        _apply_builder_edits(req, fields, prov, req.manual_fields)
     fields = _apply_fmt(fields)
     clean_obs = {k:_strip_md(str(obs.get(k) or fields.get(k,"")))
                  for k in ("incident_in_brief","our_observations","cause_of_loss")}

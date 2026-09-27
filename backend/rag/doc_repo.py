@@ -495,17 +495,22 @@ Return exactly this shape:
   ],
   "excess": [{{"claim_type": "<peril or section the excess applies to>", "text": "<excess clause VERBATIM>", "section": "<section or empty>"}}],
   "property_definitions": [{{"name": "<insured property term, e.g. Contents>", "definition": "<the policy's own definition VERBATIM>"}}],
-  "insured_items": [{{"identifier": "<the item's own serial / tag / machine number as printed>", "description": "<item description VERBATIM>", "make": "<maker as printed, or empty>", "year": "<year as printed, or empty>", "amount": "<its sum insured exactly as printed, or empty>"}}]
+  "insured_items": [{{"identifier": "<the item's own serial / tag / machine number as printed>", "description": "<item description VERBATIM>", "make": "<maker as printed, or empty>", "year": "<year as printed, or empty>", "amount": "<its sum insured exactly as printed, or empty>"}}],
+  "section_terms": [{{"section": "<the section EXACTLY as written in sum_insured_rows>", "kind": "<cover_wording | limit | condition | warranty | clause | exclusion | qualifier>", "text": "<the term VERBATIM>", "limit": "<its monetary limit as printed, or empty>"}}]
 }}
 
 RULES — follow every one:
-1. Return ONLY these keys. Do NOT return clauses, warranties, conditions,
-   exclusions, add-on covers, co-insurance, premium or tax data.
+1. Return ONLY these keys. Do NOT return the policy's GENERAL clauses,
+   warranties, conditions, exclusions or add-on covers (the ones that apply to
+   the whole policy), co-insurance, premium or tax data. The only policy terms
+   returned are "section_terms" (rule 15).
 2. "sum_insured_rows": EVERY sum-insured line the schedule prints, in every
    section (building, contents, stock, plant and machinery, money, burglary,
    electronic equipment, ...), in the schedule's own order, with its level and
-   section. Return all of them: which ones apply to this loss is decided later
-   from the claim, never here.
+   section. A section's own MONETARY sub-limit (per transit, per event, per
+   item, in safe, in till) is a row of that section with "value_kind":
+   "sub_limit", one level below the row it limits. Return all of them: which
+   ones apply to this loss is decided later from the claim, never here.
 3. NEVER decide what a number means from its size. Decide from its printed
    label, its column header, its row description and its section heading.
 4. NEVER return a premium, GST/IGST/CGST/SGST, stamp duty, discount or tax as a
@@ -535,6 +540,15 @@ RULES — follow every one:
    items INDIVIDUALLY (machines, equipment, vehicles, assets), one entry per
    listed item, VERBATIM, in the printed order. A category total ("Plant and
    Machinery") is a sum insured row, not an insured item. None listed -> [].
+15. "section_terms": for each section that carries a sum-insured row, ONLY the
+   terms the schedule prints FOR THAT SECTION and that say what the section
+   covers or how it responds: its cover wording / scope (what property, where,
+   in what circumstances -- e.g. in transit, in safe, in premises), its limits
+   (per transit, per event, per item, in safe, in till), and the conditions,
+   warranties, clauses, exclusions and qualifiers written specifically for it.
+   "section" is copied exactly from that section's sum_insured_rows entry.
+   Never a term that applies to the whole policy, never boilerplate, never a
+   premium or tax line. A section with no such terms gets none. VERBATIM.
 
 Return ONLY the JSON object."""
 
@@ -724,7 +738,8 @@ def extract_policy_structure(fn: str, cache_bundle: str, router,
         return ({}, False) if return_status else {}
     # Keep only the keys we asked for, and only in the shapes we asked for.
     out: Dict[str, Any] = {}
-    for k in (("sum_insured_rows", "excess", "property_definitions", "insured_items") if _fire
+    for k in (("sum_insured_rows", "excess", "property_definitions", "insured_items",
+               "section_terms") if _fire
               else ("sum_insured_rows", "co_insurance", "excess", "clauses",
                     "warranties", "conditions", "exclusions", "addon_covers")):
         v = data.get(k)
@@ -1291,6 +1306,8 @@ def _ps_row_key(r: Dict[str, Any]) -> str:
                or r.get("insurer") or "")
     if r.get("identifier"):            # two identical machines differ by tag
         name = str(r["identifier"]) + " " + name
+    if not name and r.get("text"):     # a section term: its section + wording
+        name = "%s %s %s" % (r.get("section") or "", r.get("kind") or "", r["text"])
     val = str(r.get("amount") or r.get("value") or r.get("limit")
               or r.get("share") or "")
     return (re.sub(r"\s+", " ", name).strip().lower() + "|"
@@ -1634,6 +1651,86 @@ def _rejudge_rows_block(ps: Dict[str, Any]) -> List[Tuple[str, str]]:
     return out
 
 
+# ── Section evidence for the relevance judgement ─────────────────────────────
+# A row label alone ("<cover name> | section: <section heading>") does not
+# say what the section covers. Whether it responds to a loss often depends on
+# the section's OWN wording -- in transit / in safe / in premises, its per-
+# transit or per-event limit, the conditions and warranties written for it --
+# and a classifier that is never shown them can only answer "uncertain". A
+# policy read that keeps those terms (the Fire read's `section_terms`, rule 15)
+# gets them handed to the judgement, grouped by section, for the sections the
+# batch is judging. Evidence only: the terms are not rows to answer, nothing is
+# printed from them, and a policy that carries none sends the prompt unchanged.
+_SECTION_TERM_MAX = 10          # terms per section
+_SECTION_TERM_CHARS = 300       # characters per term
+
+_SECTION_EVIDENCE_ADDENDUM = """
+POLICY SECTION EVIDENCE. After the rows, some sections carry the terms the
+schedule prints for THAT section: what it covers (which property, where, in
+what circumstances), its limits, and the conditions, warranties, clauses and
+exclusions written for it. They are evidence for judging that section's rows;
+they are NOT rows and get no answer. Judge a sum_insured_rows or excess row
+from the reported loss AND its section's evidence: a section whose own wording
+covers the property and the circumstances of this loss is connected to it; a
+section whose wording covers neither is not. A condition or warranty of the
+section is part of what the section says -- it does not by itself make a row
+true or false. Answer "uncertain" only when the loss and the section's
+evidence together still leave the connection open.
+"""
+
+
+def _norm_section(s: Any) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(s or "").lower()).strip()
+
+
+def _section_terms_by_section(ps: Dict[str, Any]) -> Dict[str, List[Tuple[str, Dict[str, Any]]]]:
+    """{normalised section: [(term id, term row)]} of a policy's section terms."""
+    out: Dict[str, List[Tuple[str, Dict[str, Any]]]] = {}
+    for i, t in enumerate(ps.get("section_terms") or []):
+        if not isinstance(t, dict) or not str(t.get("text") or "").strip():
+            continue
+        sec = _norm_section(t.get("section"))
+        if sec:
+            out.setdefault(sec, []).append(("section_terms:%d" % i, t))
+    return out
+
+
+def _terms_for_section(terms: Dict[str, List[Tuple[str, Dict[str, Any]]]],
+                       section: Any) -> Tuple[str, List[Tuple[str, Dict[str, Any]]]]:
+    """(matched section key, its terms) -- the exact section, else the one
+    section whose name contains / is contained in this one."""
+    sec = _norm_section(section)
+    if not sec or not terms:
+        return "", []
+    if sec in terms:
+        return sec, terms[sec][:_SECTION_TERM_MAX]
+    near = [k for k in terms if len(k) >= 4 and (k in sec or sec in k)]
+    if len(near) == 1:
+        return near[0], terms[near[0]][:_SECTION_TERM_MAX]
+    return "", []
+
+
+def _section_evidence_block(ps: Dict[str, Any], batch_rows: List[Dict[str, Any]],
+                            terms: Dict[str, List[Tuple[str, Dict[str, Any]]]]) -> str:
+    """The evidence listing for the sections this batch's rows belong to."""
+    seen, parts = set(), []
+    for r in batch_rows:
+        key, got = _terms_for_section(terms, r.get("section"))
+        if not got or key in seen:
+            continue
+        seen.add(key)
+        head = str(got[0][1].get("section") or r.get("section") or "").strip()
+        lines = ["[%s]" % head]
+        for tid, t in got:
+            txt = re.sub(r"\s+", " ", str(t.get("text") or "")).strip()
+            if len(txt) > _SECTION_TERM_CHARS:
+                txt = txt[:_SECTION_TERM_CHARS].rstrip() + " ..."
+            kind = str(t.get("kind") or "term").strip() or "term"
+            lines.append("  - %s :: %s: %s" % (tid, kind, txt))
+        parts.append("\n".join(lines))
+    return "\n".join(parts)
+
+
 # Exceptions that mean the CODE is wrong, not that the provider or the
 # document was. Never swallowed silently (R-5).
 _BUG_EXC = (NameError, AttributeError, ImportError, TypeError, IndexError,
@@ -1660,13 +1757,28 @@ def rejudge_policy_relevance(ps: Dict[str, Any], loss_context: str, router,
     # through `stale` (never written into `ps` - the policy structure carries
     # business data only). The flags themselves are never invented.
     _stale_rows: List[str] = [] if stale is None else stale
+    _terms = _section_terms_by_section(ps)
+
+    def _row_of(rid: str):
+        lk, _, idx = rid.rpartition(":")
+        try:
+            r = (ps.get(lk) or [])[int(idx)]
+        except (ValueError, IndexError, TypeError):
+            return None
+        return r if isinstance(r, dict) else None
+
     for start in range(0, len(rows), _REJUDGE_BATCH):
         batch = rows[start:start + _REJUDGE_BATCH]
         listing = "\n".join("%s :: %s" % (rid, desc) for rid, desc in batch)
+        evidence = _section_evidence_block(
+            ps, [r for r in (_row_of(rid) for rid, _ in batch) if r], _terms) if _terms else ""
         prompt = (_REJUDGE_PROMPT
                   + (_FIRE_REJUDGE_ADDENDUM if profile == "fire" else "")
+                  + (_SECTION_EVIDENCE_ADDENDUM if evidence else "")
                   + "\n\n===== REPORTED LOSS =====\n" + loss_context
-                  + "\n\n===== POLICY ROWS (id :: label) =====\n" + listing)
+                  + "\n\n===== POLICY ROWS (id :: label) =====\n" + listing
+                  + ("\n\n===== POLICY SECTION EVIDENCE (not rows; no answer) =====\n"
+                     + evidence if evidence else ""))
         try:
             from backend.llm.router import call_with_completion
             with _CALL_GATE():
@@ -1742,6 +1854,16 @@ def rejudge_policy_relevance(ps: Dict[str, Any], loss_context: str, router,
             rel = str(v.get("relevance") or "").strip()
             if rel:
                 row["relevance"] = rel[:120]
+            # Provenance: the section terms this verdict was judged with.
+            _, _shown = _terms_for_section(_terms, row.get("section")) if evidence else ("", [])
+            if _shown:
+                row["section_evidence"] = [
+                    {"term": tid, "kind": str(t.get("kind") or ""),
+                     "document": fn or str(t.get("source_file") or ""),
+                     "pages": str(t.get("source_pages") or "")}
+                    for tid, t in _shown]
+            else:
+                row.pop("section_evidence", None)
             changed = True
     return changed
 

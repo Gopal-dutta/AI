@@ -1,0 +1,328 @@
+{
+  "id": "syn_identical_amounts",
+  "kind": "synthetic",
+  "description": "Six different concepts carry the same figure; the concept must come from context, never magnitude.",
+  "scenario": "fire damages finished stock",
+  "review": {
+    "status": "draft"
+  },
+  "uncertainty": false,
+  "policy_truth": {
+    "program_family": "standard_fire_special_perils",
+    "recognition_level": "known_family",
+    "documents": [
+      {
+        "doc": "synthetic_schedule.pdf",
+        "role": "schedule"
+      }
+    ],
+    "sections": [
+      {
+        "sid": "S1",
+        "title": "Section I - Fire",
+        "family": "property_damage",
+        "interest": "material_damage",
+        "insuring_status": "granted",
+        "heading_present": true,
+        "subject_matters": [
+          "building",
+          "finished_goods"
+        ]
+      },
+      {
+        "sid": "S2",
+        "title": "Section II - Public Liability",
+        "family": "public_liability",
+        "interest": "liability",
+        "insuring_status": "granted",
+        "heading_present": true
+      }
+    ],
+    "values": [
+      {
+        "vid": "v1",
+        "sid": "S1",
+        "label": "Building",
+        "raw": "40000000",
+        "amount": 40000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        },
+        "subject_matter": "building"
+      },
+      {
+        "vid": "v2",
+        "sid": "S1",
+        "label": "Stock - finished goods",
+        "raw": "60000000",
+        "amount": 60000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        },
+        "subject_matter": "finished_goods"
+      },
+      {
+        "vid": "v3",
+        "sid": "S1",
+        "label": "Total Sum Insured",
+        "raw": "100000000",
+        "amount": 100000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        }
+      },
+      {
+        "vid": "v4",
+        "sid": "S1",
+        "label": "Limit any one location",
+        "raw": "100000000",
+        "amount": 100000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "sublimit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        },
+        "aggregation_basis": "any_one_location"
+      },
+      {
+        "vid": "v5",
+        "sid": "S2",
+        "label": "Public liability",
+        "raw": "100000000",
+        "amount": 100000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "liability_limit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        },
+        "aggregation_basis": "any_one_accident"
+      },
+      {
+        "vid": "v6",
+        "sid": "S1",
+        "label": "Removal of debris",
+        "raw": "100000000",
+        "amount": 100000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "addon_limit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        }
+      },
+      {
+        "vid": "v7",
+        "sid": null,
+        "label": "Premium",
+        "raw": "100000000",
+        "amount": 100000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "premium_tax",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        }
+      }
+    ],
+    "relations": [
+      {
+        "type": "component_of",
+        "source": "v1",
+        "target": "v3",
+        "strength": "strong",
+        "evidence": [
+          "same_section",
+          "total_like_label",
+          "exact_arithmetic"
+        ]
+      },
+      {
+        "type": "component_of",
+        "source": "v2",
+        "target": "v3",
+        "strength": "strong",
+        "evidence": [
+          "same_section",
+          "total_like_label",
+          "exact_arithmetic"
+        ]
+      }
+    ]
+  },
+  "claim_truth": {
+    "loss_date": "2026-02-14",
+    "reported_cause": "fire in the finished goods store",
+    "normalized_peril": "fire",
+    "affected": [
+      {
+        "item": "finished goods",
+        "subject_matter": "finished_goods"
+      }
+    ],
+    "risk_stage": "operational",
+    "third_party_damage": "false",
+    "bi_loss": "false",
+    "values": [
+      {
+        "label": "Claim estimate",
+        "amount": 100000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "claim_value",
+        "origin": {
+          "source_type": "claim_document",
+          "document_id": "estimate.pdf"
+        }
+      }
+    ]
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S1",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "prima_facie_admissible",
+    "operative_value": {
+      "status": "resolved",
+      "vids": [
+        "v2"
+      ],
+      "reason_code": "MEASURES_DAMAGED_INTEREST"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v2",
+        "role": "operative_primary",
+        "reason_code": "MEASURES_DAMAGED_INTEREST"
+      },
+      {
+        "vid": "v3",
+        "role": "parent_limit",
+        "reason_code": "PARENT_LIMIT"
+      },
+      {
+        "vid": "v4",
+        "role": "limit",
+        "reason_code": "SUBLIMIT_NOT_PRIMARY_SI"
+      },
+      {
+        "vid": "v5",
+        "role": "competitor",
+        "reason_code": "LIABILITY_NOT_MD"
+      },
+      {
+        "vid": "v6",
+        "role": "competitor",
+        "reason_code": "ADDON_NOT_PRIMARY_SI"
+      }
+    ],
+    "missing_information": []
+  },
+  "must_extract": [
+    "Stock - finished goods",
+    "Total Sum Insured",
+    "Limit any one location",
+    "Public liability",
+    "Removal of debris",
+    "Premium"
+  ],
+  "must_not_infer": [
+    "sum insured is the largest figure"
+  ],
+  "must_never_be_primary_si": [
+    "Total Sum Insured",
+    "Limit any one location",
+    "Public liability",
+    "Removal of debris",
+    "Premium",
+    "Building"
+  ]
+}

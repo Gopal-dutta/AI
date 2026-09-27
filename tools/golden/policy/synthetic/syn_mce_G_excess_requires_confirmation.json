@@ -1,0 +1,106 @@
+{
+  "id": "syn_mce_G_excess_requires_confirmation",
+  "kind": "synthetic",
+  "description": "Uncertainty golden U-A: impact damage to installed plant; testing commencement unknown, so storage/erection vs testing excess cannot be chosen.",
+  "scenario": "crane swing hits an installed transformer",
+  "review": {
+    "status": "draft"
+  },
+  "uncertainty": true,
+  "expected_uncertain": [
+    "expected_derivation.excess.status",
+    "claim_truth.risk_stage"
+  ],
+  "policy_truth_ref": "policy_mce_synthetic.json",
+  "claim_truth": {
+    "loss_date": "2026-09-15",
+    "reported_cause": "crane swing hit the installed transformer",
+    "normalized_peril": "impact",
+    "affected": [
+      {
+        "item": "installed transformer",
+        "subject_matter": "contract_works",
+        "property_category": "transformer"
+      }
+    ],
+    "risk_stage": "unknown",
+    "third_party_damage": "false",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S1",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "prima_facie_admissible",
+    "operative_value": {
+      "status": "resolved",
+      "vids": [
+        "v4"
+      ],
+      "reason_code": "MEASURES_DAMAGED_INTEREST"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v4",
+        "role": "operative_primary",
+        "reason_code": "MEASURES_DAMAGED_INTEREST"
+      },
+      {
+        "vid": "v1",
+        "role": "component",
+        "reason_code": "SI_COMPONENT"
+      },
+      {
+        "vid": "v7",
+        "role": "competitor",
+        "reason_code": "LIABILITY_NOT_MD"
+      },
+      {
+        "vid": "v13",
+        "role": "competitor",
+        "reason_code": "BI_NOT_MD"
+      },
+      {
+        "vid": "v8",
+        "role": "competitor",
+        "reason_code": "ADDON_NOT_PRIMARY_SI"
+      }
+    ],
+    "excess": {
+      "status": "requires_confirmation",
+      "candidates": [
+        "v9",
+        "v10"
+      ],
+      "missing_fact": "whether testing had commenced on the loss date",
+      "reason_code": "FACT_MISSING"
+    },
+    "missing_information": [
+      {
+        "fact": "testing commencement date",
+        "resolves": "project records / commissioning log"
+      }
+    ]
+  },
+  "must_extract": [
+    "Storage & erection claims",
+    "Testing period claims"
+  ],
+  "must_not_infer": [
+    "testing had started",
+    "testing had not started"
+  ],
+  "must_never_be_primary_si": [
+    "Third Party Liability any one accident",
+    "Removal of debris",
+    "Limit by Rail / Road any one conveyance",
+    "Limit as per Location Clause",
+    "Plant to be erected",
+    "ALOP sum insured (gross profit)"
+  ]
+}

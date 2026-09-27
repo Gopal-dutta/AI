@@ -1,0 +1,12 @@
+{
+  "doc_id": "src_certificate",
+  "description": "A registration certificate that also quotes a policy number and a sum insured: certificate, never a schedule.",
+  "synthetic": true,
+  "pages": [
+    {
+      "page_no": 1,
+      "method": "tesseract(conf=0.8)",
+      "text": "UDYAM REGISTRATION CERTIFICATE\nUDYAM REGISTRATION NUMBER UDYAM-XX-00-0000000\nNAME OF ENTERPRISE SYNTHETIC TRADERS\nTYPE OF ENTERPRISE MICRO\nDATE OF INCORPORATION 01/01/2020\nPolicy No referred for insurance: SYN-FL-01 Sum Insured Rs 5,00,000"
+    }
+  ]
+}

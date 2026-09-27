@@ -1,0 +1,167 @@
+{
+  "id": "syn_endorsement_evidenced",
+  "kind": "synthetic",
+  "description": "An endorsement with target, effective period, confirmed scope and modifying wording: the revised value is operative.",
+  "scenario": "fire after the endorsement took effect",
+  "review": {
+    "status": "draft"
+  },
+  "uncertainty": false,
+  "policy_truth": {
+    "program_family": "industrial_all_risks",
+    "recognition_level": "known_family",
+    "documents": [
+      {
+        "doc": "synthetic_schedule.pdf",
+        "role": "schedule"
+      },
+      {
+        "doc": "synthetic_endorsement.pdf",
+        "role": "endorsement",
+        "subrole": "modification"
+      }
+    ],
+    "sections": [
+      {
+        "sid": "S1",
+        "title": "Section I - Material Damage",
+        "family": "property_damage",
+        "interest": "material_damage",
+        "insuring_status": "granted",
+        "heading_present": true,
+        "subject_matters": [
+          "plant_machinery"
+        ]
+      }
+    ],
+    "values": [
+      {
+        "vid": "v1",
+        "sid": "S1",
+        "label": "Plant & Machinery",
+        "raw": "200000000",
+        "amount": 200000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        },
+        "subject_matter": "plant_machinery"
+      },
+      {
+        "vid": "v2",
+        "sid": "S1",
+        "label": "Plant & Machinery (revised)",
+        "raw": "250000000",
+        "amount": 250000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "endorsement",
+          "document_id": "synthetic_endorsement.pdf",
+          "page": 1
+        },
+        "subject_matter": "plant_machinery"
+      }
+    ],
+    "relations": [
+      {
+        "type": "modifies",
+        "source": "v2",
+        "target": "v1",
+        "strength": "strong",
+        "effective": {
+          "from": "2026-06-01",
+          "to": "2026-12-31"
+        },
+        "scope_match": "confirmed",
+        "wording_support": "the sum insured on Plant & Machinery under Section I is revised to",
+        "evidence": [
+          "modifying_wording",
+          "same_section"
+        ]
+      }
+    ],
+    "state": {
+      "period": [
+        "2026-01-01",
+        "2026-12-31"
+      ],
+      "status_at_loss": "in_period"
+    }
+  },
+  "claim_truth": {
+    "loss_date": "2026-08-01",
+    "reported_cause": "fire in the plant",
+    "normalized_peril": "fire",
+    "affected": [
+      {
+        "item": "boiler feed pump",
+        "subject_matter": "plant_machinery"
+      }
+    ],
+    "risk_stage": "operational",
+    "third_party_damage": "false",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S1",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "prima_facie_admissible",
+    "operative_value": {
+      "status": "resolved",
+      "vids": [
+        "v2"
+      ],
+      "reason_code": "MEASURES_DAMAGED_INTEREST"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v2",
+        "role": "operative_primary",
+        "reason_code": "MEASURES_DAMAGED_INTEREST"
+      },
+      {
+        "vid": "v1",
+        "role": "competitor",
+        "reason_code": "MODIFIED_BY_EFFECT",
+        "why": "modified by the endorsement from its effective date"
+      }
+    ],
+    "missing_information": []
+  },
+  "must_extract": [
+    "Plant & Machinery",
+    "Plant & Machinery (revised)"
+  ],
+  "must_not_infer": [],
+  "must_never_be_primary_si": [
+    "Plant & Machinery"
+  ]
+}

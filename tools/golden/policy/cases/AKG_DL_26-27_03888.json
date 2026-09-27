@@ -1,0 +1,317 @@
+{
+  "id": "AKG_DL_26-27_03888",
+  "kind": "real",
+  "description": "Sookshma business package printing many section headings; theft of DC cable from a solar plant. The burglary section responds; the fire-perils section never does for a theft even though it carries the same Plant & Machinery figure.",
+  "scenario": "unknown persons bend the side fencing and cut / remove DC and earthing cable",
+  "source_files": [
+    "Cases/03888-Manjul/PolicyRenewal_POBP000100001808-01.PDF"
+  ],
+  "review": {
+    "status": "draft",
+    "disputed": [
+      {
+        "field": "claim_truth.affected[0].subject_matter",
+        "question": "Is installed DC cable of a solar plant 'Plant & Machinery' under the burglary section? Drafted plant_machinery."
+      }
+    ]
+  },
+  "uncertainty": false,
+  "policy_truth": {
+    "program_family": "office_shop_business_package",
+    "recognition_level": "known_family",
+    "documents": [
+      {
+        "doc": "PolicyRenewal_POBP000100001808-01.PDF",
+        "role": "schedule"
+      }
+    ],
+    "sections": [
+      {
+        "sid": "S1",
+        "title": "Section I : Standard Fire and Special Perils",
+        "family": "property_damage",
+        "interest": "material_damage",
+        "insuring_status": "granted",
+        "heading_present": true,
+        "subject_matters": [
+          "plant_machinery",
+          "furniture_fixture",
+          "stock"
+        ]
+      },
+      {
+        "sid": "S2",
+        "title": "SECTION II - Business Interruption",
+        "family": "business_interruption",
+        "interest": "business_interruption",
+        "insuring_status": "not_applicable_to_policy",
+        "heading_present": true
+      },
+      {
+        "sid": "S3",
+        "title": "SECTION III - Machinery Breakdown",
+        "family": "machinery_breakdown",
+        "interest": "material_damage",
+        "insuring_status": "zero_si",
+        "heading_present": true
+      },
+      {
+        "sid": "S5",
+        "title": "SECTION V - Burglary Insurance",
+        "family": "burglary_housebreaking",
+        "interest": "material_damage",
+        "insuring_status": "granted",
+        "heading_present": true,
+        "subject_matters": [
+          "plant_machinery"
+        ],
+        "coverage_basis": [
+          "first_loss"
+        ]
+      },
+      {
+        "sid": "S6",
+        "title": "SECTION VI - Money Insurance",
+        "family": "money",
+        "interest": "money",
+        "insuring_status": "zero_si",
+        "heading_present": true
+      }
+    ],
+    "values": [
+      {
+        "vid": "v1",
+        "sid": "S1",
+        "label": "Plant & Machinery (Sookshma/Laghu)",
+        "raw": "10000000",
+        "amount": 10000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "PolicyRenewal_POBP000100001808-01.PDF"
+        },
+        "subject_matter": "plant_machinery"
+      },
+      {
+        "vid": "v2",
+        "sid": "S5",
+        "label": "Plant & Machinery",
+        "raw": "10000000",
+        "amount": 10000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "PolicyRenewal_POBP000100001808-01.PDF"
+        },
+        "subject_matter": "plant_machinery"
+      },
+      {
+        "vid": "v3",
+        "sid": "S5",
+        "label": "Total Sum Insured (Rs.)",
+        "raw": "10000004",
+        "amount": 10000004,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Total Sum Insured (Rs.)"
+          }
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "PolicyRenewal_POBP000100001808-01.PDF"
+        }
+      },
+      {
+        "vid": "v4",
+        "sid": "S5",
+        "label": "SECTION V - Burglary Insurance excess",
+        "raw": "5% of the claim amount subject to minimum of Rs.5,000/-for each and every occurrence.",
+        "amount": null,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "minimum of Rs.5,000/-"
+          }
+        },
+        "value_concept": "deductible",
+        "value_state": "wording",
+        "limit_type": "percentage",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "PolicyRenewal_POBP000100001808-01.PDF"
+        },
+        "percentage": 5
+      },
+      {
+        "vid": "v5",
+        "sid": "S1",
+        "label": "SECTION I - Fire & Allied Perils Insurance excess",
+        "raw": "Excess of Rs 5,000 for each claim",
+        "amount": null,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Rs 5,000"
+          }
+        },
+        "value_concept": "deductible",
+        "value_state": "wording",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "PolicyRenewal_POBP000100001808-01.PDF"
+        }
+      }
+    ],
+    "state": {
+      "period": [
+        "2026-06-17T00:00:00",
+        "2027-06-16T23:59:59"
+      ],
+      "status_at_loss": "in_period"
+    }
+  },
+  "claim_truth": {
+    "loss_date": "2026-09-08",
+    "reported_cause": "certain unknown persons allegedly entered the solar plant premises by damaging/bending the side fencing",
+    "normalized_peril": "theft_burglary",
+    "affected": [
+      {
+        "item": "DC Cable 4 sq. mm - approximately 3,500 metres",
+        "subject_matter": "plant_machinery",
+        "property_category": "dc_cable"
+      },
+      {
+        "item": "Earthing Cable 70 sq. mm - approximately 110 metres",
+        "subject_matter": "plant_machinery"
+      }
+    ],
+    "risk_stage": "operational",
+    "values": [
+      {
+        "label": "Estimated loss",
+        "amount": 700000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "claim_value",
+        "origin": {
+          "source_type": "claim_document"
+        }
+      }
+    ],
+    "third_party_damage": "false",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S5",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "prima_facie_admissible",
+    "operative_value": {
+      "status": "resolved",
+      "vids": [
+        "v2"
+      ],
+      "reason_code": "MEASURES_DAMAGED_INTEREST"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v2",
+        "role": "operative_primary",
+        "reason_code": "MEASURES_DAMAGED_INTEREST"
+      },
+      {
+        "vid": "v3",
+        "role": "parent_limit",
+        "reason_code": "PARENT_LIMIT"
+      },
+      {
+        "vid": "v1",
+        "role": "competitor",
+        "reason_code": "PERIL_NOT_TRIGGERED",
+        "why": "fire perils do not respond to theft"
+      }
+    ],
+    "excess": {
+      "status": "selected",
+      "vid": "v4",
+      "candidates": [
+        "v4",
+        "v5"
+      ],
+      "reason_code": "TRIGGER_MET"
+    },
+    "section_decisions": [
+      {
+        "sid": "S1",
+        "engaged": "false",
+        "reason_code": "PERIL_NOT_TRIGGERED"
+      },
+      {
+        "sid": "S2",
+        "engaged": "false",
+        "reason_code": "SECTION_NOT_INSURED"
+      },
+      {
+        "sid": "S3",
+        "engaged": "false",
+        "reason_code": "SECTION_NOT_INSURED"
+      },
+      {
+        "sid": "S5",
+        "engaged": "true",
+        "reason_code": "TRIGGER_MET"
+      },
+      {
+        "sid": "S6",
+        "engaged": "false",
+        "reason_code": "SECTION_NOT_INSURED"
+      }
+    ],
+    "missing_information": []
+  },
+  "must_extract": [
+    "Plant & Machinery",
+    "Total Sum Insured (Rs.)",
+    "SECTION V - Burglary Insurance excess"
+  ],
+  "must_not_infer": [
+    "fire section responds to theft",
+    "money section is insured",
+    "business interruption is insured"
+  ],
+  "must_never_be_primary_si": [
+    "Plant & Machinery (Sookshma/Laghu)",
+    "Total Sum Insured (Rs.)",
+    "SECTION I - Fire & Allied Perils Insurance excess"
+  ]
+}

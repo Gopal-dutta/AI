@@ -188,7 +188,7 @@ def _new_tel() -> dict:
 
 
 _TEL = {"total": _new_tel(), "by_task": {}, "by_model": {},
-        "started_at": time.time()}
+        "by_attribution": {}, "started_at": time.time()}
 
 
 def record_llm_call(task: str, model: str, tok_in: int, cached: int,
@@ -235,6 +235,10 @@ def get_llm_stats() -> dict:
             by_model[k] = row
         return {"total": _r(_TEL["total"]),
                 "by_task": {k: _r(v) for k, v in _TEL["by_task"].items()},
+                # Every provider call is exactly one of: attributed to a case
+                # (its ledger) or SYSTEM / unattributed (the _system ledger).
+                # attributed + unattributed == total, call for call.
+                "by_attribution": {k: _r(v) for k, v in _TEL["by_attribution"].items()},
                 "by_model": by_model,
                 "usage_basis": "observed_provider_usage",
                 "cost_basis": ("published_rate"
@@ -248,6 +252,7 @@ def reset_llm_stats() -> None:
     with _tel_lock:
         _TEL["total"] = _new_tel()
         _TEL["by_task"] = {}
+        _TEL["by_attribution"] = {}
         _TEL["by_model"] = {}
         _TEL["started_at"] = time.time()
 
@@ -428,22 +433,43 @@ class case_scope:
         return False
 
 
+# A call made outside every case_scope (or while two cases are open, so it
+# cannot be pinned to either) is SYSTEM / unattributed. It used to be dropped
+# from every ledger, so a case's ledger silently under-reported what the
+# process spent. It is now written to this ledger and counted apart.
+SYSTEM_LEDGER = "_system"
+
+
 def _ledger_path(case_id: str) -> Path:
-    safe = re.sub(r"[^A-Za-z0-9._-]", "_", case_id)[:80] or "unattributed"
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", case_id)[:80] or SYSTEM_LEDGER
     return _LEDGER_DIR / f"{safe}.jsonl"
 
 
+def _tally_attribution(bucket: str, row: dict) -> None:
+    try:
+        with _tel_lock:
+            b = _TEL["by_attribution"].setdefault(bucket, _new_tel())
+            b["calls"] += 1
+            for k in ("tokens_in", "tokens_cached", "tokens_out", "tokens_reasoning"):
+                b[k] += int(row.get(k) or 0)
+            b["cost_usd"] += float(row.get("cost_usd") or 0.0)
+    except Exception:
+        pass
+
+
 def record_case_call(model: str, task: str, row: dict) -> None:
-    """Append one ledger row. Never raises — accounting must not break a run."""
-    if not _LEDGER_ON:
-        return
+    """Append one ledger row: to the case's ledger, or -- when no case can be
+    established -- to the SYSTEM ledger, labelled unattributed. Every call the
+    process makes is in exactly one ledger. Never raises."""
     case_id = get_case()
-    if not case_id:
+    _tally_attribution("attributed" if case_id else "unattributed", row)
+    if not _LEDGER_ON:
         return
     try:
         entry = {
             "ts": round(time.time(), 3),
-            "case": case_id,
+            "case": case_id or SYSTEM_LEDGER,
+            "attribution": "case" if case_id else "unattributed",
             "operation": str(getattr(_call_state, "op", "") or task),
             "task": task,
             "model": model,

@@ -1,0 +1,90 @@
+{
+  "id": "syn_mce_A_inland_transit",
+  "kind": "synthetic",
+  "description": "MCE scenario A: truck overturns in inland transit. Transit regime: per-conveyance limit triggered, cargo excess.",
+  "scenario": "truck carrying plant overturns on the highway to site",
+  "review": {
+    "status": "draft"
+  },
+  "uncertainty": false,
+  "policy_truth_ref": "policy_mce_synthetic.json",
+  "claim_truth": {
+    "loss_date": "2026-03-10",
+    "reported_cause": "truck overturned on the highway",
+    "normalized_peril": "transit_accident",
+    "affected": [
+      {
+        "item": "transformer in transit",
+        "subject_matter": "plant_machinery",
+        "property_category": "transformer"
+      }
+    ],
+    "risk_stage": "inland_transit",
+    "third_party_damage": "false",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S3",
+        "interest": "marine_transit",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "prima_facie_admissible",
+    "operative_value": {
+      "status": "resolved",
+      "vids": [
+        "v4"
+      ],
+      "reason_code": "MEASURES_DAMAGED_INTEREST"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v4",
+        "role": "operative_primary",
+        "reason_code": "MEASURES_DAMAGED_INTEREST"
+      },
+      {
+        "vid": "v5",
+        "role": "limit",
+        "reason_code": "TRIGGER_MET"
+      }
+    ],
+    "sublimits": [
+      {
+        "vid": "v5",
+        "state": "triggered",
+        "reason_code": "TRIGGER_MET",
+        "why": "loss in rail / road conveyance"
+      },
+      {
+        "vid": "v6",
+        "state": "not_triggered",
+        "reason_code": "LOCATION_NOT_TRIGGERED"
+      }
+    ],
+    "excess": {
+      "status": "selected",
+      "vid": "v12",
+      "reason_code": "TRIGGER_MET"
+    },
+    "missing_information": []
+  },
+  "must_extract": [
+    "Limit by Rail / Road any one conveyance",
+    "Cargo excess"
+  ],
+  "must_not_infer": [
+    "storage and erection excess applies"
+  ],
+  "must_never_be_primary_si": [
+    "Third Party Liability any one accident",
+    "Removal of debris",
+    "Limit by Rail / Road any one conveyance",
+    "Limit as per Location Clause",
+    "Plant to be erected",
+    "ALOP sum insured (gross profit)"
+  ]
+}

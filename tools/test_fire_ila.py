@@ -593,8 +593,16 @@ def _run():
        "Circumstances are exactly two paragraphs")
     ok("main electrical switch board" in " ".join(sections["CIRCUMSTANCES OF LOSS"]["paras"]),
        "Circumstances include actual cause")
-    ok("Demo Kumar" in sections["STATEMENT OF EYEWITNESS"]["intro"],
-       "Eyewitness intro uses API person name")
+    # WHO gave the statement is held_in_presence_of (the insured or the
+    # insured's representative present at the survey) -- never intematePerson,
+    # the official who intimated the claim.
+    _ew_intro = sections["STATEMENT OF EYEWITNESS"]["intro"]
+    _presence = re.sub(r"\s*\([^)]*\)\s*$", "", str(raw.get("held_in_presence_of") or "")
+                       .split("\n")[0]).strip().rstrip(",;")
+    ok(_presence and _presence in _ew_intro,
+       "Eyewitness intro names the held_in_presence_of person")
+    ok(FIRE_API_SUMMARY["intematePerson"] not in _ew_intro,
+       "Eyewitness intro never names the intimating person")
     from backend.api.report import fire_eyewitness_intro as _ew
     ok(_ew("Mr. Kalp Modi") == "During our Survey, we met with the insured Mr. Kalp Modi "
        "and took his statement, as per which the sequence of loss is quoted as under:-",

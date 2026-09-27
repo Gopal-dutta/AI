@@ -1,0 +1,147 @@
+{
+  "_doc": [
+    "Policy Intelligence Engine - claim-side normalisation signals (P5, S7). REFERENCE DATA ONLY.",
+    "Generic phrases and field names that let claim.py NORMALISE what claim evidence states: which kind of source a fact came from,",
+    "its default evidentiary status, pending / tentative wording, loss-phase wording, subject-family candidates, identifier labels,",
+    "approximate / partial markers, units, and how a reader's field set maps onto claim statements.",
+    "It encodes no cover, exclusion, admissibility, policy section, insurer meaning, case, insured or asset name.",
+    "Phrases are plain lower-case text matched on word boundaries (hyphens read as spaces); no regexes.",
+    "Plan: POLICY_ENGINE_PLAN.md S7."
+  ],
+  "version": "p5-2026-09-27",
+
+  "doc_type_category": {
+    "JIR": "joint_inspection", "POLICE": "police_record", "FIR": "police_record", "INTIMATION": "email_intimation",
+    "INVOICE": "invoice", "ESTIMATE": "estimate", "QUOTATION": "quotation", "MOM": "meeting_record",
+    "CLAIM_FORM": "claim_form", "SURVEY": "survey_observation", "STATEMENT": "insured_statement",
+    "PHOTO": "photograph", "LR": "carrier_document", "GR": "carrier_document", "DELIVERY": "delivery_record",
+    "OEM": "oem_report", "RCA": "rca", "SCADA": "scada", "GENERAL": "unknown"
+  },
+  "refused_doc_types": ["POLICY", "ENDORSEMENT", "SCHEDULE", "WORDING"],
+  "blank_values": ["", "-", "--", "n/a", "na", "nil", "none", "null", "not available", "not applicable", "not found",
+                   "not found in the document", "not found in the document.", "not mentioned", "not stated", "awaited", "unknown"],
+
+  "default_status": {
+    "insured_statement": "reported", "driver_statement": "reported", "witness_statement": "reported",
+    "claim_form": "reported", "email_intimation": "reported", "api": "reported", "manual_input": "reported",
+    "survey_observation": "observed", "joint_inspection": "observed", "photograph": "observed",
+    "meeting_record": "documented", "police_record": "documented", "oem_report": "documented", "rca": "documented",
+    "invoice": "documented", "estimate": "documented", "quotation": "documented", "carrier_document": "documented",
+    "delivery_record": "documented", "scada": "documented", "insurer_record": "documented", "unknown": "unknown"
+  },
+  "pending_phrases": ["awaited", "is pending", "report pending", "confirmation pending", "yet to be received", "not yet received",
+                      "yet to be confirmed", "to be confirmed", "subject to confirmation", "under investigation", "preliminary",
+                      "not yet confirmed", "pending confirmation", "pending receipt"],
+  "tentative_phrases": ["reportedly", "allegedly", "alleged", "suspected", "as per insured", "as informed", "as stated by",
+                        "it is reported", "stated to be", "said to be", "claimed to be"],
+
+  "phase_aliases": {
+    "storage": ["in storage", "stored at", "kept in store", "while stored", "lying in store", "during storage"],
+    "transit": ["in transit", "during transit", "while in transit", "en route", "while transporting", "during transportation"],
+    "loading": ["during loading", "while loading", "at the time of loading"],
+    "unloading": ["during unloading", "while unloading", "at the time of unloading"],
+    "construction_erection": ["during erection", "under erection", "erection work", "during installation", "while erecting", "during construction"],
+    "testing": ["during testing", "testing run", "test run", "trial run", "load test", "while testing"],
+    "commissioning": ["during commissioning", "under commissioning", "commissioning activities", "while commissioning"],
+    "operational": ["in operation", "during operation", "during normal operation", "in normal operation", "while operating", "while in use"],
+    "maintenance": ["during maintenance", "maintenance work", "under maintenance", "during overhaul", "during servicing"],
+    "shutdown": ["during shutdown", "under shutdown", "while shut down", "during planned shutdown"],
+    "repair": ["during repair", "under repair", "while repairing", "during repairs"],
+    "post_accident": ["after the accident", "post accident", "after the incident", "following the accident"]
+  },
+
+  "subject_aliases": [
+    {"aliases": ["stock", "stocks", "goods in stock", "inventory"], "family": "stock"},
+    {"aliases": ["raw material", "raw materials"], "family": "raw_material"},
+    {"aliases": ["finished goods"], "family": "finished_goods"},
+    {"aliases": ["cash", "currency notes", "money"], "family": "money"},
+    {"aliases": ["building", "shed", "structure"], "family": "building"},
+    {"aliases": ["civil works", "civil work", "foundation"], "family": "civil_works"},
+    {"aliases": ["machinery", "machine", "plant and machinery"], "family": "plant_machinery"},
+    {"aliases": ["generator"], "family": "plant_machinery", "category": "generator"},
+    {"aliases": ["transformer"], "family": "plant_machinery", "category": "transformer"},
+    {"aliases": ["inverter"], "family": "plant_machinery", "category": "inverter"},
+    {"aliases": ["motor", "pump", "compressor", "gearbox"], "family": "plant_machinery"},
+    {"aliases": ["furniture", "fixtures", "fittings"], "family": "furniture_fixture"},
+    {"aliases": ["cargo", "consignment"], "family": "cargo"},
+    {"aliases": ["third party", "third party property", "neighbour", "neighbouring", "neighbor", "neighboring"], "family": "third_party_property"}
+  ],
+
+  "identifier_labels": {
+    "serial_number": ["serial no", "serial number", "sr no", "s no", "s/n", "sl no"],
+    "machine_number": ["machine no", "machine number", "m/c no"],
+    "wtg_number": ["wtg no", "wtg number", "wtg", "loc no", "location no"],
+    "asset_id": ["asset id", "asset no", "asset code", "tag no", "equipment no"],
+    "model": ["model no", "model number", "model"],
+    "invoice_item": ["invoice item", "item no"],
+    "package_number": ["package no", "package number", "pkg no", "case no", "crate no"],
+    "lr_gr_number": ["lr no", "gr no", "lr number", "gr number", "lorry receipt no", "bilty no"],
+    "consignment_number": ["consignment no", "consignment number", "cn no", "docket no", "awb no"],
+    "vehicle_number": ["vehicle no", "vehicle number", "truck no", "registration no", "regn no"],
+    "site_identifier": ["site id", "site no", "plot no", "block no"]
+  },
+  "partial_markers": ["xx", "**", "...", "illegible", "not legible", "unreadable", "partial", "partly", "incomplete", "last digits", "not visible"],
+  "location_approximate_markers": ["near", "nearby", "about", "approx", "approximately", "around", "opposite", "km from", "kms from",
+                                   "behind", "adjacent to", "vicinity", "somewhere"],
+  "approximate_markers": ["approx", "approx.", "approximately", "about", "around", "nearly", "roughly", "~", "estimated", "some", "more than", "less than", "over", "under"],
+
+  "repair_disposition": {
+    "replacement": ["beyond repair", "beyond economical repair", "not repairable", "irreparable", "replacement", "replace", "replaced", "total loss"],
+    "repair": ["repairable", "can be repaired", "repair", "repaired", "rectified", "rewinding", "rewound"]
+  },
+
+  "weight_units": {"kg": 1, "kgs": 1, "kilogram": 1, "kilograms": 1, "t": 1000, "ton": 1000, "tons": 1000,
+                   "tonne": 1000, "tonnes": 1000, "mt": 1000, "quintal": 100, "quintals": 100, "qtl": 100},
+
+  "expense_amount_kind": {
+    "debris_removal": "debris_cost", "professional_fees": "professional_cost", "freight": "freight", "air_freight": "freight",
+    "labour": "labour", "preservation": "preservation_cost", "loss_minimisation": "preservation_cost",
+    "extra_expense": "extra_expense", "expediting": "extra_expense"
+  },
+  "salvage_amount_kind": {
+    "offered": "salvage_offer", "buyer_offer": "salvage_buyer_offer", "approved_offer": "salvage_approved_offer",
+    "realized": "salvage_realized", "assessment_deduction": "salvage_deduction", "expense": "salvage_expense"
+  },
+  "recovery_amount_kind": {"monetary_claim": "recovery_claimed", "recovery_received": "recovery_received",
+                           "carrier_claim_lodged": "recovery_claimed", "third_party_recovery": "recovery_claimed"},
+
+  "reader_fields": {
+    "date_of_loss": {"kind": "date", "role": "occurrence"},
+    "time_of_loss": {"kind": "time", "role": "occurrence"},
+    "intimation_date": {"kind": "date", "role": "intimation"},
+    "date_of_intimation": {"kind": "date", "role": "intimation"},
+    "date_of_survey": {"kind": "date", "role": "survey"},
+    "police_date": {"kind": "date", "role": "police_report"},
+    "statement_date": {"kind": "date", "role": "statement"},
+    "invoice_date": {"kind": "date", "role": "invoice"},
+    "meeting_date": {"kind": "date", "role": "other"},
+    "commissioning_date": {"kind": "date", "role": "other"},
+    "location_of_loss": {"kind": "location", "role": "incident"},
+    "loss_site": {"kind": "location", "role": "site"},
+    "place_held_at": {"kind": "location", "role": "survey"},
+    "repair_location": {"kind": "location", "role": "repair_workshop"},
+    "cause_of_loss_short": {"kind": "cause", "level": "reported_cause"},
+    "cause_of_loss_brief": {"kind": "cause", "level": "reported_cause"},
+    "affected_item_name": {"kind": "subject"},
+    "item_quantities": {"kind": "items"},
+    "estimated_loss": {"kind": "value", "amount_kind": "claim_value"},
+    "md_intimated_loss": {"kind": "value", "amount_kind": "claim_value"},
+    "reported_loss_amount": {"kind": "value", "amount_kind": "claimed_amount"},
+    "reported_loss": {"kind": "value", "amount_kind": "claimed_amount"},
+    "claim_bill_amount": {"kind": "value", "amount_kind": "claimed_amount"},
+    "invoice_amount": {"kind": "value", "amount_kind": "invoice_value"},
+    "police_ref_no": {"kind": "recovery", "recovery": "fir"}
+  },
+  "api_fields": {
+    "dateLoss": {"kind": "date", "role": "occurrence"},
+    "intimationDate": {"kind": "date", "role": "intimation"},
+    "surveyDate": {"kind": "date", "role": "survey"},
+    "grDate": {"kind": "date", "role": "other"},
+    "causeLoss": {"kind": "cause", "level": "loss_category"},
+    "lossAddress": {"kind": "location", "role": "incident"},
+    "estimatedLoss": {"kind": "value", "amount_kind": "claim_value"},
+    "finalAssessedLoss": {"kind": "value", "amount_kind": "assessed_value"},
+    "vehicleNo": {"kind": "attribute", "attribute": "vehicle_number"},
+    "grNo": {"kind": "attribute", "attribute": "lr_gr_number"}
+  }
+}

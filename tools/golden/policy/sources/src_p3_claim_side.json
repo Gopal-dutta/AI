@@ -1,0 +1,12 @@
+{
+  "doc_id": "src_p3_claim_side",
+  "description": "P3 adversarial: a surveyor's report printing the SAME figure (10,00,00,000) as the claim estimate and the invoice value, and quoting the policy sum insured. Parsed with claim-side provenance; never a policy value.",
+  "synthetic": true,
+  "pages": [
+    {
+      "page_no": 1,
+      "method": "sarvam_vision",
+      "text": "## PRELIMINARY SURVEY REPORT\n\nSurveyor's assessment of the loss reported by the insured.\n\n| Particulars | Amount (Rs.) |\n|---|---|\n| Claim estimate | 10,00,00,000 |\n| Invoice value | 10,00,00,000 |\n| Sum insured as per policy | 10,00,00,000 |\n\nDate of loss: 01/02/2026. Date of survey: 13/02/2026."
+    }
+  ]
+}

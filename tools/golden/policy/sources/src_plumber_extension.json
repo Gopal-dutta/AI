@@ -1,0 +1,13 @@
+{
+  "doc_id": "src_plumber_extension",
+  "description": "pdfplumber-style extension-of-policy document restating schedule data: role endorsement / extension_of_policy; the applicable-SI field bound to its label.",
+  "synthetic": true,
+  "pages": [
+    {
+      "page_no": 1,
+      "method": "plumber(conf=0.9)",
+      "text": "Policy No. : SYN-EAR-0002 SYNTHETIC GENERAL INSURANCE LTD. ERECTION ALL RISKS POLICY EXTENSION OF POLICY Period of Insurance : 01/01/2026 to 31/12/2026 Premium 20000 GST 3600\n\n[TABLE]\nExtension Details |  | \nExtension Type | : | Extension of Policy Period\nCover Valid From | : | 01-JAN-27\nCover Valid Upto | : | 30-JUN-27\nApplicable Sum Insured during Extension Period | : | 200000000\nPremium | : | 20000\n[/TABLE]"
+    }
+  ],
+  "golden": "synthetic/syn_endorsement_unevidenced.json"
+}

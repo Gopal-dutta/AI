@@ -153,7 +153,9 @@ def test_fill():
     ok(f.get("fire_loss_location") == LOSS_AT,
        "recorded loss address = survey site -> place of loss from the documents: %r" % f.get("fire_loss_location"))
     ok("Vega Rewinding" in f.get("fire_survey_location", ""), "survey location kept apart")
-    ok("FIRE_LOSS_LOCATION" in f.get("_amount_discrepancies", ""), "surveyor told why the place changed")
+    ok("FIRE_LOSS_LOCATION" in f.get("_coverage_notes", ""), "surveyor told why the place changed")
+    ok("FIRE_LOSS_LOCATION" not in f.get("_amount_discrepancies", ""),
+       "a location note is not a loss-amount discrepancy")
     ok(f["location_of_loss"] == WORKSHOP.rsplit(" ", 1)[0], "the API value itself is never overwritten")
     # covered items: identifier match, boundary-safe, never on description alone
     cov = json.loads(f.get("fire_covered_items") or "[]")
@@ -487,7 +489,7 @@ def test_three_locations():
     ok(f.get("fire_loss_location") == LOSS_AT, "place of loss = where the loss occurred: %r" % f.get("fire_loss_location"))
     ok(f.get("fire_survey_location") == survey_at, "survey location kept: %r" % f.get("fire_survey_location"))
     ok(f.get("fire_repair_location") == WORKSHOP, "repair location kept: %r" % f.get("fire_repair_location"))
-    ok("sent for repair" in f.get("_amount_discrepancies", ""), "surveyor told the recorded address is the repairer")
+    ok("sent for repair" in f.get("_coverage_notes", ""), "surveyor told the recorded address is the repairer")
     ok(f["location_of_loss"] == WORKSHOP, "the API value itself is never overwritten")
     S = {s["key"]: s for s in R.compose_fire_ila(_report(f, p))["sections"]}
     claim = {r["label"]: r["value"] for r in S["claim_details"]["rows"]}
