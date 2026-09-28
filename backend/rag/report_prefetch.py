@@ -251,6 +251,48 @@ _API_AUTHORITATIVE = {
 }
 
 
+def _prime_policy_v2(repo: Dict[str, Any], session_id: str,
+                     all_pages: List[Tuple[str, int, str]]) -> None:
+    """POLICY_ENGINE=v2 only: this run's inputs for the deterministic policy engine,
+    placed on the repo — the policy documents' page text (the OCR engine's own cache,
+    never a new OCR) and the website API claim record. Nothing re-saves the repo after
+    this point under v2 (the v1 relevance stage that did is not run)."""
+    from backend.policy_engine.adapter import POLICY_DOC_TYPES, stored_pages
+    from backend.rag.ingestion import session_upload_dir
+    folder = session_upload_dir(session_id)
+    names = [n for n, t in (repo.get("doc_types") or {}).items()
+             if str(t).upper() in POLICY_DOC_TYPES]
+    fallback: Dict[str, List[dict]] = {}
+    for fn, pno, text in all_pages or []:
+        if fn in names:
+            fallback.setdefault(fn, []).append({"page_no": pno, "text": text or "", "method": ""})
+    repo["_v2_pages"] = stored_pages(folder, names, fallback)
+    api: Dict[str, Any] = {}
+    try:
+        with open(os.path.join(folder, "_api_fields.json"), encoding="utf-8") as fh:
+            api = (json.load(fh) or {}).get("raw_summary") or {}
+    except Exception:
+        api = {}
+    repo["_v2_api_record"] = api
+
+
+def _api_locks(key: str, v: Any) -> bool:
+    """Whether an API value locks `key`. Blankish never does; under POLICY_ENGINE=v2 a
+    PLACEHOLDER ('Other', 'NA', 'Unknown' ...) of a policy-core key does not either
+    (plan 17 Q7: it ranks below the policy document). v1 is unchanged."""
+    if _is_blankish(v):
+        return False
+    if key in _POLICY_CORE_KEYS:
+        from backend.policy_engine import engine_version as _pe_version
+        if _pe_version() == "v2":
+            from backend.policy_engine.adapter import is_api_placeholder
+            return not is_api_placeholder(v)
+    return True
+
+
+_POLICY_CORE_KEYS = {"policy_no", "policy_period", "insured", "insurer"}
+
+
 def _restore_api_authoritative(fields: Dict[str, str], prov: Dict[str, Any],
                                api_fields: Dict[str, str]) -> None:
     """Re-assert every non-blank API-authoritative value. Mutates in place.
@@ -260,7 +302,7 @@ def _restore_api_authoritative(fields: Dict[str, str], prov: Dict[str, Any],
     """
     for k in _API_AUTHORITATIVE:
         v = (api_fields or {}).get(k)
-        if _is_blankish(v):
+        if not _api_locks(k, v):
             continue
         v = str(v).strip()
         if str(fields.get(k, "")).strip() != v:
@@ -284,7 +326,7 @@ def _canonical_parties(fields: Dict[str, str], prov: Dict[str, Any],
                                          extend_person_name)
     for k in ("insured", "insurer"):
         api, cur = (api_fields or {}).get(k), fields.get(k, "")
-        if _is_blankish(api):
+        if not _api_locks(k, api):
             v = canonical_party(cur)
         else:
             v = merge_party(api, cur)
@@ -4782,8 +4824,12 @@ def _precompute_report_assets(
         # rather than pay for it twice; it runs after the repo stage only if
         # the value is still missing.
         # (Fire: deferred, and the deferred call is then never made.)
-        _defer_excess = ((os.getenv("USE_REPO_PIPELINE", "false").lower() == "true"
-                          or _fire) and bool(all_pages))
+        # POLICY_ENGINE=v2 (read once per run): the deterministic engine is the
+        # ONE policy writer; every v1 policy AI / regex fallback below is off.
+        from backend.policy_engine import engine_version as _pe_version
+        _pe_v2 = _pe_version() == "v2"
+        _defer_excess = (((os.getenv("USE_REPO_PIPELINE", "false").lower() == "true"
+                           or _fire) and bool(all_pages)) or _pe_v2)
         fields = _post_process_fields(fields, all_pages, _api_fields,
                                       defer_policy_excess=_defer_excess)
         log.info("⏱ [%.1fs] post-process done: %d fields", time.time()-start, len(fields))
@@ -5046,6 +5092,8 @@ def _precompute_report_assets(
                 # property of this run's page reads.
                 from backend.rag.ingestion import sanitize_id as _sid_pk
                 repo["_page_kinds"] = _PAGE_KINDS.get(_sid_pk(session_id)) or {}
+                if _pe_v2:
+                    _prime_policy_v2(repo, session_id, all_pages)
                 log.info("⏱ [%.1fs] repo built (%d docs)", time.time()-start,
                          len(repo.get("documents", {})))
 
@@ -5096,7 +5144,30 @@ def _precompute_report_assets(
         # verdict on every row. It no longer does (there is ONE judgement, not
         # two), so a case that never reaches this stage has no verdicts at all
         # and fail-closed inclusion empties every provision section.
-        if _use_repo and repo:
+        _pe_holder = repo          # where the v2 projection's snapshot lives
+        if _pe_v2 and not (_use_repo and repo):
+            # v2 reads the case's structured policy extraction; without the repo
+            # there is nothing to convert. Fail CLOSED — never a v1 policy call.
+            from backend.policy_engine import adapter as _pe_ad
+            _pe_nr: Dict[str, Any] = {}
+            _pe_ad.fail_closed(_pe_nr, fields, prov, RuntimeError(
+                "no structured policy extraction (repo pipeline off or not built)"),
+                department="Fire" if _fire else "Engineering",
+                protected=("website_api", "api", "manual"))
+            _pe_holder = _pe_nr
+        elif _use_repo and repo and _pe_v2:
+            # ── POLICY_ENGINE=v2: THE ONE AUTHORITATIVE POLICY STAGE ────────
+            # The deterministic engine (convert -> derive -> adapter) REPLACES
+            # the v1 relevance classify call below: zero provider calls, and
+            # the v1 re-judge never runs beside it (no double run).
+            try:
+                from backend.rag.repo_fill import _apply_policy_structure
+                fields.pop("_policy_lists_extracted", None)
+                _apply_policy_structure(repo, fields, prov)
+                log.info("⏱ [%.1fs] policy engine v2 applied", time.time()-start)
+            except Exception as _e:
+                log.warning("policy engine v2 stage failed: %s", _e)
+        elif _use_repo and repo:
             # ── POLICY RELEVANCE — THE ONE AUTHORITATIVE STAGE ──────────────
             # The policy structure is extracted without any verdict at all
             # (doc_repo rule 13). This is where, and the only place where, a
@@ -5224,14 +5295,16 @@ def _precompute_report_assets(
         # Run it now ONLY if that value is genuinely absent — a repo run that
         # produced the excess never pays for this, and a repo failure elsewhere
         # in the case does not trigger it either.
-        if _defer_excess and not _fire and _is_blankish(fields.get("policy_excess")):
+        # POLICY_ENGINE=v2: none of the v1 excess writers below runs — a blank
+        # excess from the engine is "requires confirmation", never a hole.
+        if _defer_excess and not _fire and not _pe_v2 and _is_blankish(fields.get("policy_excess")):
             log.info("policy_excess not supplied by the repo pipeline — "
                      "running the legacy excess extraction as a fallback")
             _ai_policy_excess(fields, all_pages)
             _derive_deductible_excess(fields)
 
         # Smart policy excess selection (handles multi-tier excess tables)
-        if not _fire and _is_blankish(fields.get("policy_excess")):
+        if not _fire and not _pe_v2 and _is_blankish(fields.get("policy_excess")):
             from backend.llm.router import get_router
             smart_excess = _smart_excess_selection(full_text, fields, get_router())
             if smart_excess:
@@ -5249,7 +5322,7 @@ def _precompute_report_assets(
             log.debug("date_of_appointment validation skipped: %s", e)
 
         # Liability mapping: when deductible is blank but policy excess exists, pick the applicable one
-        if _is_blankish(fields.get("deductible_excess")) and not _is_blankish(fields.get("policy_excess")):
+        if not _pe_v2 and _is_blankish(fields.get("deductible_excess")) and not _is_blankish(fields.get("policy_excess")):
             pe = fields.get("policy_excess", "")
             if "•" in pe or "➤" in pe:
                 # Multiple bullets — pick first material damage / general one
@@ -6138,7 +6211,7 @@ JSON:"""
         # as a recovery path. This is a cost optimisation, not an evidence cap.
         # Never for Fire: its sum insured is fire_si_rows, from the ONE policy
         # read, and this fallback is a second full read of the policy text.
-        _need_legacy_si = not _fire and _is_blankish(fields.get("si_ai_rows"))
+        _need_legacy_si = not _fire and not _pe_v2 and _is_blankish(fields.get("si_ai_rows"))
         if _need_legacy_si and policy_text_repo and router:
             _repo_si_complete = False
             if _use_repo and repo:
@@ -6198,7 +6271,8 @@ JSON:"""
         # repo_fill) always wins and this only fills what AI could not.
         # Extracted strictly from the policy text; left empty if nothing
         # matches. Empty is acceptable, NOT fabricated.
-        if policy_text_repo:
+        # POLICY_ENGINE=v2: the engine owns co-insurance and the five lists.
+        if policy_text_repo and not _pe_v2:
             try:
                 # Co-Insurance: stored as JSON list of {sno, insurer, percent}
                 # rendered as a table in the report. Only set if blank.
@@ -6332,6 +6406,15 @@ JSON:"""
                 apply_policy_identity(repo, fields, prov)
             except Exception as _e:
                 log.warning("policy identity skipped: %s", _e)
+        # POLICY_ENGINE=v2 (last word on the policy keys, the twin of the API
+        # re-assertion above): no later writer may change the projection. A
+        # key restored here is a writer the gates above missed.
+        if _pe_v2:
+            from backend.policy_engine.adapter import reassert as _pe_reassert
+            _pe_fixed = _pe_reassert(_pe_holder, fields, prov)
+            if _pe_fixed:
+                log.warning("policy engine v2: later writers touched %s — "
+                            "restored to the projection", _pe_fixed)
 
         # Material-fact completeness: every document fact is mapped, reported
         # as unresolved, or not applicable to this department -- or it is named

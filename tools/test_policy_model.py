@@ -12,7 +12,7 @@ Offline: no provider, OCR, embedding, website-API or network call.
      grounded or unknown, claim-side amounts never policy values, typed endorsement
      effects, heading presence independent of insuring status, plural sections
   S  structural separation of policy facts / claim facts / derivation
-  F  POLICY_ENGINE flag defaults to v1; nothing in the pipeline imports the engine yet
+  F  POLICY_ENGINE flag defaults to v1; only the approved P7 integration points name the engine
   Z  offline; no case literal or insurer branch in production code
 
     venv\\Scripts\\python.exe tools\\test_policy_model.py
@@ -332,10 +332,10 @@ ok(engine_version() == "v1", "F  an unrecognised value falls back to v1")
 os.environ.pop("POLICY_ENGINE", None)
 if _old is not None:
     os.environ["POLICY_ENGINE"] = _old
-_importers = [p for p in glob.glob(os.path.join(_ROOT, "backend", "**", "*.py"), recursive=True)
-              if os.sep + "policy_engine" + os.sep not in p
-              and "policy_engine" in io.open(p, encoding="utf-8", errors="ignore").read()]
-ok(not _importers, "F  nothing in the pipeline imports the engine yet (P7 wires it) %s" % _importers)
+sys.path.insert(0, os.path.join(_ROOT, "tools"))
+import policy_isolation as _PI  # noqa: E402
+_imp = _PI.violations()
+ok(not _imp, "F  only the approved P7 integration points name the engine, through their approved names (plan 15.1) %s" % _imp)
 
 # ═══ Z — offline, no case literals ═════════════════════════════════════════
 print("\nZ  offline / hard-coding audit")

@@ -1,0 +1,53 @@
+{
+  "_doc": [
+    "Policy Intelligence Engine - v1 -> model conversion (P7, S10). REFERENCE DATA ONLY.",
+    "How the LEGACY v1 structured policy extraction (doc_repo policy_structure) is read into the P1 model.",
+    "It maps v1's OWN classification (which list a row was filed in, its value_kind) onto ontology terms; the",
+    "result carries derivation method llm_classification (v1 classified it) and is re-checked against the page",
+    "text (P3 grounding). Nothing here grants cover, selects a value or states a contractual effect; a v1",
+    "relevance verdict is never read. Every term is an ontology value."
+  ],
+  "si_value_kind_concept": {
+    "_doc": "v1 sum_insured_rows.value_kind -> value_concept. A value_kind v1 does not define (or 'loi', whose meaning v1 leaves open between a BI indemnity and a liability limit) is 'unknown'.",
+    "main_si": "policy_si",
+    "first_loss": "policy_si",
+    "sub_limit": "sublimit",
+    "percentage_limit": "sublimit"
+  },
+  "si_value_kind_coverage_basis": {
+    "_doc": "v1 value_kind that states HOW the insured amount operates (coverage_basis)",
+    "first_loss": "first_loss"
+  },
+  "list_provision_type": {
+    "_doc": "v1 list -> provision_type. v1 never distinguished a condition precedent from a subsequent one: 'conditions' are special_condition (a generic condition); v1 'clauses' are 'other' (v1 filed limit, valuation and cover wording there alike).",
+    "clauses": "other",
+    "warranties": "warranty",
+    "conditions": "special_condition",
+    "exclusions": "exclusion",
+    "addon_covers": "addon_cover"
+  },
+  "fire_term_provision_type": {
+    "_doc": "the Fire read's section_terms kind -> provision_type",
+    "cover_wording": "cover_wording",
+    "limit": "limit_clause",
+    "condition": "special_condition",
+    "warranty": "warranty",
+    "clause": "other",
+    "exclusion": "exclusion",
+    "qualifier": "other"
+  },
+  "section_interest_signals": {
+    "_doc": "words in a section's OWN printed title -> the interest the title names (read literally, whole words). No match -> 'other' (the interest is not established; nothing is engaged through it). Several interests named -> 'other' as well.",
+    "business_interruption": ["business interruption", "loss of profit", "loss of profits", "consequential loss", "gross profit", "advance loss of profit", "alop", "mlop", "flop", "delay in start up", "delay in startup"],
+    "liability": ["liability", "third party", "third parties"],
+    "money": ["money", "cash"],
+    "fidelity": ["fidelity"],
+    "marine_transit": ["transit", "marine", "cargo"],
+    "personal_accident": ["personal accident"],
+    "material_damage": ["material damage", "physical damage", "property damage", "fire", "burglary", "housebreaking", "building", "buildings", "plant and machinery", "plant & machinery", "machinery breakdown", "stock", "stocks", "contents", "erection", "contract works", "electronic equipment", "plate glass", "all risks"]
+  },
+  "api_placeholders": {
+    "_doc": "Website-API values that carry no information (plan 17 Q7): lower authority than a grounded policy-document value. Compared case-insensitively after trimming punctuation and a trailing 'policy'.",
+    "values": ["", "-", "--", "other", "others", "na", "n a", "n/a", "not applicable", "unknown", "awaited", "null", "none", "nil"]
+  }
+}

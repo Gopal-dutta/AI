@@ -23,9 +23,14 @@ the goldens themselves are never edited to make the engine pass. must_not_infer,
 links, must_extract and banned-primary gates can never be flagged. A listed field that no
 longer mismatches is STALE and counts as a failure.
 
-The stored v1 extraction (storage/doc_repo) is NOT replayed here: turning it into a
-PolicyModel is the v1 -> model converter (P7). When storage/ is absent (the cloud
-checkout) that is said explicitly — nothing pretends a local replay happened.
+STORED v1 EXTRACTION REPLAY (P7): every stored case in storage/doc_repo is replayed
+offline — stored v1 extraction -> the v1 -> model converter (backend/policy_engine/adapter.py,
+grounded on the stored page text: the OCR engine's own cache, never a new OCR) -> derive ->
+the report adapter — and reported separately: conversion succeeded / failed, grounding and
+quarantine counts, what v1 never extracted (missing evidence), the derivation result and the
+report projection. It is REGRESSION data, never normative: no golden is compared with or
+changed by it. `--stored` runs only this part (`--stored CASE` one case). When storage/ is
+absent (the cloud checkout) that is said explicitly — nothing pretends a local replay happened.
 
 Exit status 1 when any NORMATIVE golden fails.
 """
@@ -542,17 +547,98 @@ def main(argv: List[str]) -> int:
     if cmp_:
         print("\nv1 baseline (stored v1 output) vs P6 (on the golden policy truth):")
         print("\n".join(cmp_))
-    local = os.path.isdir(os.path.join(ROOT, "storage", "doc_repo"))
-    print("\nstored v1 extraction replay: %s" % (
-        "storage/doc_repo present — replaying it needs the v1 -> model converter (P7); not run" if local
-        else "SKIPPED — storage/ is absent in this checkout (local-only data); nothing replayed from it"))
+    stored_ok = print_stored_replay(argv)
     if out_json:
         with io.open(out_json, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(json.dumps([{k: v for k, v in r.items() if k != "derivation"} | (
                 {"derivation": r["derivation"].to_dict()} if "derivation" in r else {}) for r in results],
                 ensure_ascii=False, indent=2) + "\n")
-    return 1 if any(r["result"] == "FAIL" for r in norm_r) else 0
+    return 1 if any(r["result"] == "FAIL" for r in norm_r) or not stored_ok else 0
+
+
+# ── the stored v1 extraction replay (P7) ────────────────────────────────────
+def stored_cases() -> List[str]:
+    d = os.path.join(ROOT, "storage", "doc_repo")
+    return sorted(os.path.basename(p)[:-5] for p in glob.glob(os.path.join(d, "*.json"))) if os.path.isdir(d) else []
+
+
+def stored_replay(case: str) -> Dict[str, Any]:
+    """One stored case: stored v1 extraction -> convert -> derive -> adapter. Offline, read-only."""
+    from backend.policy_engine import adapter as AD
+    out: Dict[str, Any] = {"case": case}
+    with io.open(os.path.join(ROOT, "storage", "doc_repo", case + ".json"), encoding="utf-8") as fh:
+        repo = json.load(fh)
+    up = os.path.join(ROOT, "storage", "uploads", case)
+    names = [n for n, t in (repo.get("doc_types") or {}).items() if str(t).upper() in AD.POLICY_DOC_TYPES]
+    pages = AD.stored_pages(up, names)
+    api: Dict[str, Any] = {}
+    try:
+        with io.open(os.path.join(up, "_api_fields.json"), encoding="utf-8") as fh:
+            api = (json.load(fh) or {}).get("raw_summary") or {}
+    except (OSError, ValueError):
+        api = {}
+    dept = "Fire" if repo.get("_profile") == "fire" else "Engineering"
+    out.update(department=dept, policy_documents=len(names), documents_with_text=len(pages))
+    try:
+        claim = AD.claim_from_repo(repo, api)
+        conv = AD.convert_v1(repo, pages, claim.loss_date)
+    except Exception as e:                                    # observable, never swallowed
+        out.update(conversion="FAILED", error="%s: %s" % (type(e).__name__, e))
+        return out
+    st = conv.stats
+    out.update(conversion="ok", rows=st["rows"], values=st["values"], provisions=st["provisions"],
+               quarantined=st["quarantined"], grounding=dict(st["grounding"]),
+               missing_evidence=sorted({x.split(":", 1)[0] for x in conv.limitations}))
+    d = D.derive(conv.policy, claim)
+    out.update(coverage=d.coverage_status, admissibility=d.claim_admissibility, confidence=d.confidence,
+               operative=d.operative_value.status, excess=(d.excess.status if d.excess else "none"),
+               events=len(d.events or []), links=M.check_links(conv.policy, d))
+    f, notes = AD.to_report_fields(conv, d, claim, dept)
+    si = json.loads(f.get("fire_si_rows") if dept == "Fire" else f.get("si_ai_rows") or "[]") if (
+        f.get("fire_si_rows") or f.get("si_ai_rows")) else []
+    out.update(si_rows=len(si),
+               si_printed=len(si) if dept == "Fire" else sum(1 for r in si if r.get("applies_to_loss") and r.get("level", 1) > 0),
+               excess_printed=bool(f.get("policy_excess") or f.get("fire_excess_rows")),
+               deductible_printed=bool(f.get("deductible_excess")),
+               limits_printed=len(json.loads(f.get("policy_applicable_limits") or "[]")),
+               list_items_printed=sum(len((f.get(k) or "").splitlines()) for k, _l in AD.LIST_FIELDS),
+               note_codes=sorted({n.split(":", 1)[0] for n in notes}))
+    return out
+
+
+def print_stored_replay(argv: List[str]) -> bool:
+    cases = stored_cases()
+    if not cases:
+        print("\nstored v1 extraction replay: SKIPPED — storage/ is absent in this checkout (local-only data); "
+              "nothing replayed from it")
+        return True
+    keys = [a for a in argv if not a.startswith("--")]
+    if keys:
+        cases = [c for c in cases if any(k in c for k in keys)]
+    print("\nstored v1 extraction replay (regression data, never normative): %d case(s)" % len(cases))
+    ok = True
+    for c in cases:
+        r = stored_replay(c)
+        if r.get("conversion") != "ok":
+            ok = False
+            print("  %-20s conversion FAILED — %s" % (c, r.get("error")))
+            continue
+        print("  %-20s %s: conversion ok — rows %d, values %d, provisions %d, quarantined %d, grounding %s"
+              % (c, r["department"], r["rows"], r["values"], r["provisions"], r["quarantined"],
+                 json.dumps(r["grounding"], sort_keys=True)))
+        print("  %-20s missing evidence: %s" % ("", ", ".join(r["missing_evidence"]) or "none"))
+        print("  %-20s derivation: coverage %s, admissibility %s, operative %s, excess %s, confidence %s, events %d%s"
+              % ("", r["coverage"], r["admissibility"], r["operative"], r["excess"], r["confidence"], r["events"],
+                 ", LINK ERRORS %s" % r["links"] if r["links"] else ""))
+        print("  %-20s projection: SI rows %d (printed %d), excess printed %s, deductible printed %s, limits %d, "
+              "list items %d, notes %s" % ("", r["si_rows"], r["si_printed"], r["excess_printed"], r["deductible_printed"],
+                                            r["limits_printed"], r["list_items_printed"], ",".join(r["note_codes"])))
+        ok &= not r["links"]
+    return ok
 
 
 if __name__ == "__main__":
+    if "--stored" in sys.argv:
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.exit(0 if print_stored_replay(sys.argv[1:]) else 1)
     sys.exit(main(sys.argv[1:]))

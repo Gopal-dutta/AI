@@ -839,11 +839,10 @@ _old = os.environ.pop("POLICY_ENGINE", None)
 ok(engine_version() == "v1", "Z  POLICY_ENGINE still defaults to v1")
 if _old is not None:
     os.environ["POLICY_ENGINE"] = _old
-_imp = [p for p in glob.glob(os.path.join(_ROOT, "backend", "**", "*.py"), recursive=True)
-        if os.sep + "policy_engine" + os.sep not in p and "policy_engine" in io.open(p, encoding="utf-8", errors="ignore").read()]
-_imp += [p for p in glob.glob(os.path.join(_ROOT, "frontend", "**", "*.py"), recursive=True)
-         if "policy_engine" in io.open(p, encoding="utf-8", errors="ignore").read()]
-ok(not _imp, "Z  nothing in the pipeline / frontend imports the engine (v2 unwired) %s" % _imp)
+sys.path.insert(0, os.path.join(_ROOT, "tools"))
+import policy_isolation as _PI  # noqa: E402
+_imp = _PI.violations()
+ok(not _imp, "Z  only the approved P7 integration points name the engine, through their approved names (plan 15.1) %s" % _imp)
 ok(not hasattr(CL, "classify") and "router" not in io.open(os.path.join(_ROOT, "backend", "policy_engine", "claim.py"),
                                                             encoding="utf-8").read(),
    "Z  no classifier / provider path in P5 (the optional call is deferred)")

@@ -55,6 +55,17 @@ def _forbid_provider():
     EF._OpenAIEmbedding._call = _boom
 
 
+def _stage() -> str:
+    """The pipeline function that asked for this call: the innermost backend
+    frame outside the router (so a stage is named, not just an operation)."""
+    import inspect
+    for fr in inspect.stack()[3:]:
+        mod = fr.frame.f_globals.get("__name__", "")
+        if mod.startswith("backend.") and mod != "backend.llm.router":
+            return "%s.%s" % (mod.rsplit(".", 1)[-1], fr.function)
+    return "?"
+
+
 class Counter:
     """Every provider call the run would have made."""
 
@@ -64,7 +75,7 @@ class Counter:
     def add(self, method, task, prompt, cache_context, system, max_tokens,
             op, document):
         self.calls.append({
-            "method": method, "task": task, "op": op or "?",
+            "method": method, "task": task, "op": op or "?", "stage": _stage(),
             "document": document or "",
             "prompt": len(prompt or ""),
             "prefix": len(cache_context or "") + len(system or ""),
@@ -115,8 +126,14 @@ class Counter:
         print(f"\nbilled chars (prefix cached after first use): {billed:,}")
         print(f"ESTIMATED input tokens (~{CHARS_PER_TOKEN:g} chars/token): "
               f"{int(billed / CHARS_PER_TOKEN):,}")
+        by_stage = {}
+        for c in self.calls:
+            b = by_stage.setdefault(c["stage"], {"n": 0, "prompt": 0, "prefix": 0})
+            b["n"] += 1
+            b["prompt"] += c["prompt"]
+            b["prefix"] += c["prefix"]
         return {"calls": len(self.calls), "billed_chars": billed,
-                "by_op": by_op}
+                "by_op": by_op, "by_stage": by_stage}
 
 
 _EXTRACT_JSON = json.dumps({
@@ -237,7 +254,8 @@ def run(case: str):
     from backend.rag.report_prefetch import precompute_report_assets
     t0 = time.time()
     out = precompute_report_assets(case, None, include_observation=True,
-                                   department="Engineering", report_type="ILA",
+                                   department=os.environ.get("BENCH_DEPARTMENT", "Engineering"),
+                                   report_type="ILA",
                                    sub_type="auto")
     elapsed = time.time() - t0
     print(f"\ncase {case}: status={out.get('status')} "
@@ -253,6 +271,14 @@ def run(case: str):
         io.open(dump, "w", encoding="utf-8").write("\n".join(keys) + "\n")
         print(f"field keys ({len(keys)}) written to {dump}")
     res["field_keys"] = keys
+    res["wall_s"] = round(elapsed, 2)
+    vals = os.environ.get("BENCH_VALUES")
+    if vals:        # the whole field set, for a before / after VALUE diff
+        io.open(vals, "w", encoding="utf-8").write(
+            json.dumps(out.get("fields") or {}, indent=1, sort_keys=True, default=str))
+    out_json = os.environ.get("BENCH_JSON")
+    if out_json:
+        io.open(out_json, "w", encoding="utf-8").write(json.dumps(res, indent=1, sort_keys=True))
     # Put the real extraction audit trail back exactly as it was.
     shutil.rmtree(rc_dir, ignore_errors=True)
     if rc_backup and os.path.isdir(rc_backup):

@@ -1864,11 +1864,10 @@ _old = os.environ.pop("POLICY_ENGINE", None)
 ok(engine_version() == "v1", "Z  POLICY_ENGINE still defaults to v1")
 if _old is not None:
     os.environ["POLICY_ENGINE"] = _old
-_wired = [p for p in glob.glob(os.path.join(_ROOT, "backend", "**", "*.py"), recursive=True)
-          if os.sep + "policy_engine" + os.sep not in p and "policy_engine" in io.open(p, encoding="utf-8", errors="ignore").read()]
-_wired += [p for p in glob.glob(os.path.join(_ROOT, "frontend", "**", "*.py"), recursive=True)
-           if "policy_engine" in io.open(p, encoding="utf-8", errors="ignore").read()]
-ok(not _wired, "Z  nothing in the pipeline / frontend imports the engine (v2 unwired) %s" % _wired)
+sys.path.insert(0, os.path.join(_ROOT, "tools"))
+import policy_isolation as _PI  # noqa: E402
+_imp = _PI.violations()
+ok(not _imp, "Z  only the approved P7 integration points name the engine, through their approved names (plan 15.1) %s" % _imp)
 ok(not any(m.startswith(("backend.rag", "backend.ocr", "backend.api")) for m in sys.modules),
    "Z  no pipeline / OCR / API module was loaded by the derivation")
 ok("router" not in _eng_src and "requests" not in _imp and "openai" not in _eng_src.lower(),

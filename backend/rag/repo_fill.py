@@ -646,7 +646,10 @@ def fill_exact_fields(
 
     # ── Surveyor-convention fallback ──────────────────────────────────────
     # (Engineering only: a Fire policy is never asked for these lists.)
-    if _fire:
+    # POLICY_ENGINE=v2: the engine's projection is the ONE writer of the policy
+    # lists — a list it left empty is a decision, never refilled here.
+    from backend.policy_engine import engine_version as _pe_version
+    if _fire or _pe_version() == "v2":
         return fields, prov
     # Package/CPP-style policies often do NOT print itemised clause/warranty/
     # condition/exclusion/cover lists (unlike IAR/EAR). The extractor rightly
@@ -1802,9 +1805,33 @@ def _validate_policy(ps: Dict[str, Any], si_rows: List[Dict[str, Any]]) -> List[
     return notes
 
 
+def _apply_policy_v2(repo: Dict[str, Any], fields: Dict[str, str],
+                     prov: Dict[str, Any]) -> None:
+    """POLICY_ENGINE=v2: the engine's deterministic projection (policy_engine.adapter)
+    replaces the v1 selection for BOTH departments. Zero provider calls. A failure is
+    recorded (POLICY_ENGINE_V2_FAILED) and fails CLOSED — every extracted row stays a
+    candidate, nothing is auto-printed, and no v1 relevance call is made instead."""
+    from backend.policy_engine import adapter as _pe
+    dept = "Fire" if repo.get("_profile") == "fire" else "Engineering"
+    try:
+        _pe.apply_v2(repo, fields, prov, department=dept, cap=policy_item_cap(),
+                     protected=tuple(_PROTECTED_SOURCES))
+    except Exception as e:                         # observable, never a confident value
+        log.warning("policy engine v2 failed, policy fields fail closed: %s", e)
+        _pe.fail_closed(repo, fields, prov, e, department=dept,
+                        protected=tuple(_PROTECTED_SOURCES))
+
+
 def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
                             prov: Dict[str, Any]) -> None:
     """Write the structured policy data into report fields. Mutates in place."""
+    # POLICY_ENGINE=v2 (read at call time): the Policy Intelligence Engine is the ONE
+    # writer of every report-facing policy field — Fire and Engineering alike. Under v1
+    # (the default) nothing below this branch changes and the engine is never imported.
+    from backend.policy_engine import engine_version as _pe_version
+    if _pe_version() == "v2":
+        _apply_policy_v2(repo, fields, prov)
+        return
     import json as _json
     ps = _merge_policy_structures(repo)
     if repo.get("_profile") == "fire":

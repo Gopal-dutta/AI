@@ -1580,6 +1580,15 @@ def _v2_regroup(all_secs, raw, report_type):
         elif _si_flat:
             pol = [r for i, r in enumerate(pol) if i not in set(_si_flat)]
 
+        # Applicable Limits / Sub-limits (POLICY_ENGINE=v2 only): a report saved
+        # without the row still gets it from the field; right after the SI table.
+        _al_txt = _applicable_limits_text(raw.get("policy_applicable_limits"))
+        if _al_txt and not any(str((r or {}).get("key", "")) == "policy_applicable_limits" for r in pol):
+            _at = [i for i, r in enumerate(pol) if str((r or {}).get("key", "")) == "sum_insured_table"]
+            pol.insert(_at[0] + 1 if _at else len(pol),
+                       {"label": "Applicable Limits / Sub-limits", "value": _al_txt,
+                        "key": "policy_applicable_limits", "nested_table": None})
+
         # Co-Insurance: same treatment. A report generated before co-insurance
         # was extracted for its report type has no row for it in the saved
         # sections, so build it here from the field whenever one exists.
@@ -2896,6 +2905,27 @@ def _si_amount_text(amount):
     return fmt_money(a) or a
 
 
+def _applicable_limits_text(raw_val):
+    """policy_applicable_limits JSON (POLICY_ENGINE=v2 only) -> the text of the
+    'Applicable Limits / Sub-limits' row (plan 17 Q4): each triggered limit the
+    derivation resolved, as printed, one bullet each. A limit is NEVER a Sum
+    Insured row. '' when the field is absent or unusable (v1 never writes it)."""
+    import json as _json
+    try:
+        parsed = _json.loads(str(raw_val or "").strip() or "[]")
+    except Exception:
+        return ""
+    lines = []
+    for r in parsed if isinstance(parsed, list) else []:
+        if not isinstance(r, dict):
+            continue
+        desc = re.sub(r"\s+", " ", str(r.get("description") or "")).strip()
+        lim = re.sub(r"\s+", " ", str(r.get("limit") or "")).strip()
+        if desc and lim:
+            lines.append(f"• {desc}: {fmt_money(lim) or lim}")
+    return "\n".join(lines)
+
+
 def _coi_table_from_field(raw_val):
     """co_insurance_rows JSON -> the 3-column nested table both renderers draw.
     Returns [] when the field is absent or unusable."""
@@ -3511,7 +3541,10 @@ _JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
                       "fire_si_rows", "fire_excess_rows", "fire_property_definitions",
                       "fire_claimed_contents", "fire_semantic", "_fire_candidates",
                       "fire_covered_items", "fire_spec_conflicts", "_fire_seed",
-                      "_policy_selection", "_policy_identity"}
+                      "_policy_selection", "_policy_identity",
+                      # POLICY_ENGINE=v2: the surveyor-only derivation and the
+                      # applicable-limits block data (never money-formatted)
+                      "_policy_derivation", "policy_applicable_limits"}
 
 
 def _apply_fmt(fields):
@@ -4745,6 +4778,12 @@ def _build_report(fields, obs, schema, department, report_type, sub_type, proven
                 "key": "sum_insured_table",
                 "nested_table": [list(_SI_HEADER)],
             })
+        # Applicable Limits / Sub-limits (POLICY_ENGINE=v2, plan 17 Q4): a
+        # separate row, never a Sum Insured line. v1 never writes the field.
+        _al_val = _applicable_limits_text(fields.get("policy_applicable_limits", ""))
+        if _al_val and "policy_applicable_limits" not in deleted_by_section.get("2. POLICY PARTICULARS", set()):
+            _sec2.append({"label": "Applicable Limits / Sub-limits", "value": _al_val,
+                          "key": "policy_applicable_limits", "nested_table": None})
         # Policy Excess
         _pe_val = fields.get("policy_excess", "")
         if _pe_val and str(_pe_val).strip() and \
@@ -4940,6 +4979,20 @@ def _apply_builder_edits(req: "ReportRequest", fields: Dict[str, Any],
     return edited
 
 
+def _fill_from_field_cache(fields, prov, cached):
+    """Fill BLANK fields from the case's cached COMMON fields (the other report
+    type's run). A POLICY_ENGINE=v2 field set (it carries _policy_derivation) is
+    never filled on a key the engine owns: a policy key it left blank is a
+    decision (e.g. excess requires confirmation), never a hole."""
+    owned = ()
+    if fields.get("_policy_derivation"):
+        from backend.policy_engine.adapter import OWNED_KEYS as owned
+    for k, v in (cached or {}).items():
+        if k not in owned and v and not str(fields.get(k, "")).strip():
+            fields[k] = str(v)
+            prov[k] = {"source": "field_cache"}
+
+
 def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     from backend.rag.ingestion import IngestionPipeline
     from backend.rag.report_schema import get_schema
@@ -4959,9 +5012,7 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
         from backend.rag.field_cache import load_common_fields as _fc_load
         _ref_for_cache = fields.get("ref_no", "") or fields.get("akg_ref", "")
         if _ref_for_cache:
-            for _k, _v in (_fc_load(_ref_for_cache) or {}).items():
-                if _v and not str(fields.get(_k, "")).strip():
-                    fields[_k] = str(_v); prov[_k] = {"source": "field_cache"}
+            _fill_from_field_cache(fields, prov, _fc_load(_ref_for_cache) or {})
     except Exception as _e:
         log.debug("Field cache load skipped: %s", _e)
 

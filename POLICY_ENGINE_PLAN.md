@@ -2,12 +2,11 @@
 
 > **Status:** v0.3 — 2026-09-26 — normalised implementation contract
 > (§2.13 lists the review corrections; §20 the self-audit).
-> **Latest fully closed phase: P6** (P0A – P6 closed after their closure audits; P6
-> reopened by the user's review, closed again after the reopened closure audit
-> A22 – A36, then closed for the final time after the golden-contract normalisation pass —
-> C10 `mixed`, A37 – A43, normative replay 17 PASS / 0 REVIEW / 0 FAIL —
-> `POLICY_ENGINE_CHANGELOG.md`). **Next eligible phase: P7.**
-> **P7 status: NOT STARTED.**
+> **Latest fully closed phase: P7** (P0A – P6 closed after their closure audits — P6 last
+> after the golden-contract normalisation, normative replay 17 PASS / 0 REVIEW / 0 FAIL; P7
+> — the report adapter and the v2 integration behind `POLICY_ENGINE` — closed after its
+> closure audit, `POLICY_ENGINE_CHANGELOG.md`). **Next eligible phase: P8.**
+> **P8 status: NOT STARTED. P9 status: NOT STARTED.** `POLICY_ENGINE` still defaults to `v1`.
 >
 > **Phase-closure rule (permanent):** a phase is complete only when its known defects
 > are resolved or explicitly classified as intentional later-phase work AND its exit
@@ -98,7 +97,7 @@ handed to surveyor review — it is never a parsing failure (§8.1).
 **Out of scope (unless decided otherwise)**
 
 - New client-report layouts beyond what §17 approves (an "Applicable limits"
-  block — §17 Q4 — needs a renderer decision in P7).
+  block — §17 Q4 — decided in P7: a separate "Applicable Limits / Sub-limits" row).
 - A Marine department report template (marine semantics are parsed; no report).
 - Chat / retrieval changes.
 - Any real (billed) run.
@@ -537,8 +536,8 @@ Report Builder = PDF = DOCX   (renderers unchanged, except §17 Q4 decision)
 | Field | Meaning under v2 | Change |
 |---|---|---|
 | `si_ai_rows` | section heading + the operative insured-value node(s) (+ components only when needed to explain the affected interest, §17 Q2); all §5.7 metadata kept; a grounded SI conflict prints neither value automatically — both are candidates with the conflict note | content |
-| applicable limits | triggered sublimits in a separate "Applicable limits / sub-limits" block (§17 Q4) — renderer decision in P7; until then surveyor panel only | new (decided in P7) |
-| `policy_excess` | selected excess; nothing when *requires confirmation* (the note goes to the surveyor) | content |
+| applicable limits | `policy_applicable_limits` (JSON): triggered, HIGH-confidence sub-limits (an add-on's own limit only when the add-on is `applicable`, §8.9) printed as ONE separate "Applicable Limits / Sub-limits" row right after the Sum Insured table in both renderers (§17 Q4), never Sum Insured rows | new (decided in P7) |
+| `policy_excess` + `deductible_excess` | ONE selected-excess decision drives both (the same printed wording); nothing in either when *requires confirmation* (the note goes to the surveyor) | content |
 | `policy_addon_covers / warranties / conditions / exclusions / clauses` | printed only in their printable states (§8.9, §8.10); cap unchanged | content |
 | `co_insurance_rows`, `policy_period`, `type_of_policy`, `insured`, `insurer` | from the policy core; placeholder API values (§17 Q7) rank below grounded document values | source |
 | `_policy_selection` | + value_concept, bases, state, confidence, origin / derivation | additive |
@@ -546,7 +545,9 @@ Report Builder = PDF = DOCX   (renderers unchanged, except §17 Q4 decision)
 | `_policy_derivation` | NEW surveyor-only JSON: the whole derivation incl. the trigger graph | new |
 | Fire keys | from the same derivation | content |
 
-`DERIVED_VERSION` is bumped when v2 becomes the writer.
+`DERIVED_VERSION` (P7): the v1 stamp is unchanged; a v2 field set is stamped
+`DERIVED_VERSION + ENGINE_V2_SUFFIX`, so a field set derived by one engine is never current
+for the other (`derived_version.current_version`).
 
 ---
 
@@ -1043,7 +1044,9 @@ and moves to the P6 derivation (`policy_taxonomy.json`).
   `requires_confirmation` merely because the parts differ. An open part keeps the whole
   open (`not_determined`, then `requires_confirmation`, win over `mixed`); equal parts keep
   their result; every part keeps its own result. One lattice (`derive.combine`) serves
-  coverage and admissibility; P7 decides how a mixture is worded.
+  coverage and admissibility. P7 wording: the client report states NO overall result (§17 Q6
+  — none is printed today); `mixed` and every part's own result stay in `_policy_derivation`
+  and reach the surveyor as one `COVERAGE_MIXED` note naming each part.
 
 ### 8.16 Resolution vocabulary and open / closed lists
 
@@ -1091,7 +1094,8 @@ and moves to the P6 derivation (`policy_taxonomy.json`).
 - **Text hygiene:** mojibake repair; ₹ glyph variants (incl. the backtick some PDFs
   render).
 - The v1 ENDORSEMENT regex (`doc_repo.py:106`, Appendix C) is v1 code and is NOT
-  touched by S0; it is fixed in P7 (or on request). S0 roles replace it for v2.
+  touched by S0; P7 leaves it (it is shared v1 classification — fixing it changes v1 output);
+  on request. S0 roles replace it for v2.
 
 Render for the model:
 
@@ -1577,9 +1581,11 @@ embedding call, Sarvam and the socket layer at import.
   policy / claim truth does not support) is REVIEW, not PASS or FAIL; gates are never
   flaggable and a stale flag fails; the goldens are never written. Since the P6
   normalisation the registry is EMPTY (every normative golden carries its evidence; the
-  golden-sufficiency guard keeps it so). The stored-extraction
-  replay (S0 and S3–S10 over stored OCR text and the converted v1 extraction) arrives with
-  the P7 converter.
+  golden-sufficiency guard keeps it so). P7: it also REPLAYS every stored case offline
+  (`--stored [CASE]` for that part only) — stored v1 extraction -> `adapter.convert_v1` (S0,
+  S3 – S6 over the stored page text) -> derive -> the report adapter — and reports conversion,
+  grounding / quarantine counts, missing evidence, derivation result and projection per case;
+  regression data, never normative.
 - `tools/policy_scorecard.py [CASE ...]` — scores extraction, claim-model and
   derivation precision separately, plus `must_extract` / `must_not_infer` /
   `must_never_be_primary_si`, grounding rate and quarantine count.
@@ -1607,9 +1613,10 @@ v1; under v2 a deliberately replaced contract is updated, never loosened.
 ### 15.1 Isolation and cost contract (permanent)
 
 1. `POLICY_ENGINE=v1` preserves existing production behaviour exactly.
-2. P0 – P6 stay **unwired** from the production pipeline (nothing in `backend/` outside
-   `backend/policy_engine/`, and nothing in `frontend/`, imports the engine — guarded by
-   `test_policy_model.py` F and `test_policy_numbers.py` Z).
+2. The engine is wired ONLY behind `POLICY_ENGINE=v2` (P7), through a NARROW, explicit
+   boundary: `repo_fill`, `report_prefetch`, `derived_version` and `api/report`, each through
+   its approved names (`tools/policy_isolation.py`; every other importer — and `frontend/` —
+   fails the isolation guard of every engine suite).
 3. Engine work must not alter chat / RAG, OCR, embeddings, general claim-document
    extraction, narrative generation, report rendering, uploads, photos, frontend
    behaviour or unrelated API routes.
@@ -1683,7 +1690,7 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 - [x] Ontology: control vocabularies `page_source_kind`, `page_mode`, `table_format`, `layout_block_kind`, `layout_unit_kind`, `layout_warning`.
 - [x] Synthetic SOURCE fixtures (the P0B deferral) → `tools/golden/policy/sources/` (10 documents, every encoding and adversarial layout).
 - [x] `tools/test_policy_layout.py` — 95 checks: synthetic sources, all 47 stored OCR-cache documents, the 17 Cases/ policy PDFs through the pipeline's own pdfplumber reader; structure-only guard.
-- [x] The ENDORSEMENT regex at `doc_repo.py:106` — NOT fixed: it is v1 production code outside P2's structure-only scope; P2's role detection replaces it for v2. Fix it in P7 or on request.
+- [x] The ENDORSEMENT regex at `doc_repo.py:106` — NOT fixed: it is v1 production code outside P2's structure-only scope; P2's role detection replaces it for v2. P7 left it (fixing it changes v1 classification); on request.
 - [x] P2.1 hardening: heading `parent_relation` confirmed / candidate / ambiguous (never nested from numbers); roles `policy_candidate` / `unknown`, `not_policy` only on affirmative evidence; endorsement title strong evidence, not a gate; generic amendment vocabulary. Layout suite 109. Change record: `POLICY_ENGINE_CHANGELOG.md`.
 - [x] P0–P2.1 closure audit: `best_schedule_candidate` never returns a not_policy / certificate / claim_form / unknown document (None when no policy-capable document exists; the "fall back to all documents" branch removed); a non-policy TITLE at the head of page 1 before any policy title (survey / loss-assessment report, JIR, police record, minutes, challan, quotation, purchase order) is affirmative not_policy evidence — surveyor reports quoting every policy particular had been typed `schedule`; scorecard results labelled with the golden's review status (drafts advisory, never normative). Layout suite 122, golden spec 235.
 - **Status (2026-09-26): P2 and P2.1 CLOSED** (approved; closure audit clean). Known unrecoverable layouts (kept as raw fallback): a single wrapped header row with no line carrying the full width; a ragged pdfplumber table whose rows have different cell counts.
@@ -1723,12 +1730,20 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 - [x] Reopened closure audit (user review of `a95c5f9`; `POLICY_ENGINE_CHANGELOG.md`): A22 conjunctive excess scope dimensions; A23 literal vs boundary stages (C5 never answered); A24 consequential-loss exclusion effect open (C6); A25 unknown / absent facts never `not_triggered`; A26 the evidence rule — REFERENCE TAXONOMY MAY PROPOSE A CANDIDATE, IT MUST NOT CREATE A CONTRACTUAL GRANT, EXCLUSION, CONDITION OR BREACH; A27 one derivation per claim event (`Derivation.events`), facts cross only through an explicit relation; A28 `DerivationInfo.notes`, `missing` = declared missing facts only; A29 – A36 found by the complete re-audit (item scope across every damaged item, BI proviso with no MD cover in the model, sectionless liability and per-person limits, a stated damaged list never exhaustive, no MD section never "not engaged", conjunctive claim-level aggregation, site regime with the stage unknown never "covered", C7 never presumed). Normative golden expectations the corrected rules no longer support are classified in `tools/golden/policy/derivation_review.json` (goldens unmodified).
 - [x] Golden-contract normalisation (user instruction; `POLICY_ENGINE_CHANGELOG.md`): the 15 REVIEW-flagged normative goldens given the explicit synthetic evidence their expected results need (insuring wording, stated scopes, a policy state, a sourced claim interest fact, the claim's own placing facts — no expectation changed); C10 closed by the internal `mixed` result (`derive.combine`: open part wins, equal parts keep their result, different definite parts are a known mixture); the golden-sufficiency guard (`tools/policy_golden.py`); the closure audit's A37 – A43 (relation scope nodes read through the label tables, admissibility never past `not_supplied`, stated peril scopes read by kind, specific phrase groups, `Scopes.stage_boundary` + a named clause's stated scope, placing facts intersect, an uncharacterised exclusion naming the loss peril is potential). Review registry empty.
 - [x] Golden-sufficiency polarity audit (2026-09-28; `POLICY_ENGINE_CHANGELOG.md`): A44 – A47 — the guard verifies the direction of its evidence (scope negatives by `peril_fit` / `stage_fit`, related denying indicators only, interest vs cause, period position, positive-vs-negating contradictions, stage limits, excess scope, add-on and warranty states). Guard only; `derive.py` and the 17 goldens unchanged.
-- [ ] v1 → model converter and the stored v1 extraction replay — DEFERRED to P7 (decision log 2026-09-27): it reads the v1 production shapes the P7 adapter owns and cannot be validated without the local-only `storage/`; the replay tool reports it as skipped, never as run.
+- [x] v1 → model converter and the stored v1 extraction replay — DEFERRED to P7 (decision log 2026-09-27) and DELIVERED there (`adapter.convert_v1`, `policy_replay.py --stored`).
 - **Exit:** scenario matrices 100% — met (40 / 40 + 14 / 14; the 17 normative goldens: 17 PASS, 0 REVIEW, 0 FAIL after the normalisation — every definite expectation resting on the golden's own evidence, the review registry empty, every `must_not_infer` / uncertainty / link gate holding on all 17); scorecard vs the P0B baseline — met on the committed golden policy truth (no banned value primary in any of the 7 cases; v1 printed a banned value in 5 of the 6 cases with a stored v1 output); the stored-extraction comparison is the deferred converter above.
-- **Status (2026-09-27): CLOSED** after the P6 closure audit; REOPENED by the user's review; CLOSED again after the reopened closure audit A22 – A36; **CLOSED** after the golden-contract normalisation pass (C10, A37 – A43; zero known P6 blockers) (`POLICY_ENGINE_CHANGELOG.md`). P7 NOT STARTED.
+- **Status (2026-09-27): CLOSED** after the P6 closure audit; REOPENED by the user's review; CLOSED again after the reopened closure audit A22 – A36; **CLOSED** after the golden-contract normalisation pass (C10, A37 – A43; zero known P6 blockers) (`POLICY_ENGINE_CHANGELOG.md`). (P7 has since closed, 2026-09-28.)
 
 ### P7 — Report adapter and integration behind the flag (S10)
-- [ ] `adapter.py`; delegation under `POLICY_ENGINE=v2`; decide the "Applicable limits" block rendering (§17 Q4); `DERIVED_VERSION`; `tools/test_policy_adapter.py`; all suites green under v1, affected guards updated under v2; real saved reports re-rendered to a temp `REPORTS_DIR`.
+- [x] `backend/policy_engine/adapter.py` + `backend/data/policy_v1_conversion.json`: `convert_v1` (the stored v1 structured policy extraction -> PolicyModel; every v1 figure re-located on the stored page text — the OCR engine's own cache, else pdfplumber, never a new OCR — grounded or QUARANTINED; a table cell before its duplicate flowing text; a strong P4 component relation before any si_component; v1's classification is `llm_classification`, a v1 relevance verdict is never read; what v1 never extracted is named), `claim_from_repo`, `to_report_fields` (projection only; the §17 Q9 confidence gate decides printability), `apply_v2` / `fail_closed` / `reassert`, `OWNED_KEYS`.
+- [x] Delegation under `POLICY_ENGINE=v2`: `repo_fill._apply_policy_structure` (both departments); the prefetch's relevance slot runs the engine instead of the v1 re-judge; every v1 policy writer after the projection is off under v2 (legacy AI excess, smart excess, deductible-from-excess, legacy AI SI, co-insurance / list regex, "As per Policy"); `reassert` after the API re-assertion; the report-time field cache never fills an owned key; no repo -> fail closed. API placeholders rank below grounded policy values for the policy-core keys only (§17 Q7).
+- [x] §17 Q4 decided: a separate "Applicable Limits / Sub-limits" row in both renderers (`report._applicable_limits_text`), never Sum Insured rows.
+- [x] `DERIVED_VERSION`: engine-aware stamp (v1 unchanged).
+- [x] `tools/test_policy_adapter.py` (the 40 required areas), `tools/policy_isolation.py` (the integration allowlist replacing the "nothing imports the engine" guards), `policy_replay.py --stored`, `bench_pipeline.py` (`BENCH_DEPARTMENT`, `BENCH_JSON`, `BENCH_VALUES`, per-stage attribution).
+- [x] v1 after P7 == v1 before (5 real cases, counting stub: calls, stages, prompt / prefix bytes, key set, values — thread-order only); v2: zero new calls, the replaced v1 policy calls gone; saved reports re-rendered to a temp `REPORTS_DIR` (as-is renders byte-identical to HEAD).
+- [x] Final validation + closure audit (`POLICY_ENGINE_CHANGELOG.md` P7): A48 display cleanup at the write boundary (the fixed point of the prefetch's global display passes, so `reassert` never undoes it; `■` removed, never INR), A49 no v1 excess AI call under v2 even with no pages, A50 unlinked memo / clause references named (`UNLINKED_REFERENCE`, never filled), A51 the real-prefetch poison set completed. Adapter suite 124; P0 – P6 green; normative replay 17 / 0 / 0.
+- **Exit:** met — see `POLICY_ENGINE_CHANGELOG.md` P7 (closure audit, zero known P7 blockers).
+- **Status (2026-09-28): CLOSED.** P8 NOT STARTED.
 
 ### P8 — The new policy read (S1, S2)
 - [ ] `extract.py` + §11.2 prompt; role-specific reads; wording index; anchors; completion contract by unit list; back-compat projection; policy core carries every POLICY-menu key with a reader (bench key-set diff).
@@ -1825,6 +1840,12 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 | 2026-09-27 | A37 – A43 fixed generically (relation scope nodes, `not_supplied`, stated peril scope by kind, specific phrase groups, stage boundaries + a clause's stated scope, placing-fact intersection, exclusions naming the loss peril); C1 – C7, C9 stay open, C8 resolved | P6 normalisation audit |
 | 2026-09-27 | P6 closed after the golden-contract normalisation pass (normative replay 17 PASS / 0 REVIEW / 0 FAIL, zero known blockers); next eligible phase P7 (not started) | P6 normalisation audit |
 | 2026-09-28 | The golden-sufficiency guard checks the semantic DIRECTION of the evidence, never its mere presence (A44 – A47); P6 stays closed, P7 not started | P6 polarity audit |
+| 2026-09-28 | P7: under `POLICY_ENGINE=v2` the adapter's projection is the ONE writer of every owned policy key (incl. `deductible_excess` and the legacy flat SI keys); a v2 blank is a decision, never refilled by a v1 writer, the field cache or "As per Policy"; `reassert` is the last word after the API re-assertion; failure fails closed | P7 |
+| 2026-09-28 | P7: §17 Q4 — triggered sub-limits print as ONE separate "Applicable Limits / Sub-limits" row; an add-on's own limit prints only when the add-on is `applicable` (§8.9: `triggered_not_claimed` never reaches the client) | P7 |
+| 2026-09-28 | P7: printability = the §17 Q9 gate (HIGH prints; MEDIUM is a confirmable candidate; LOW / UNKNOWN never); an explicit non-INR currency is printed with its figure, never converted or shown as Rs. | P7 |
+| 2026-09-28 | P7: `DERIVED_VERSION` stays; a v2 field set is stamped with an engine suffix | P7 |
+| 2026-09-28 | P7: the v1 policy-structure READ still runs under v2 as the converter's input (its replacement is P8's v2 read); the doc_repo ENDORSEMENT classifier regex stays unfixed (shared v1 classification — fixing it changes v1; S0 roles already read endorsements for v2) | P7 closure audit |
+| 2026-09-28 | P7 closed after its closure audit; next eligible phase P8 (not started); `POLICY_ENGINE` default stays v1 | P7 audit |
 
 ---
 
@@ -1952,7 +1973,7 @@ type of policy     MARINE-CUM-ERECTION INSURANCE POLICY (API "Other" is a placeh
 
 1. `backend/rag/doc_repo.py:106` — second ENDORSEMENT signal regex contains literal
    BACKSPACE characters (`\x08`) where `\b` was meant; never matches. v1 code:
-   deferred to P7 (or on request); S0 roles replace it for v2.
+   P7 left it (shared v1 classification); on request. S0 roles replace it for v2.
 2. Website-API placeholder `policyType = "Other"` outranks the document (03986
    printed "Other Policy"). Decided: §17 Q7.
 3. Mojibake in stored text (04118) — S0.

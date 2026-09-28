@@ -1,4 +1,4 @@
-# Policy Intelligence Engine — Change Record (P0A → P6)
+# Policy Intelligence Engine — Change Record (P0A → P7)
 
 Companion to `POLICY_ENGINE_PLAN.md` (the roadmap) and `CLAUDE.md` (the rulebook).
 This file records **what each completed phase actually delivered**: files, decisions,
@@ -7,14 +7,13 @@ is final once the phase is closed.
 
 ## CURRENT PROJECT STATE
 
-- **Latest fully closed phase: P6** — reopened by the user's review of `a95c5f9`,
-  closed again after the reopened closure audit (A22 – A36), then closed for the final
-  time after the golden-contract normalisation pass (C10 `mixed`, A37 – A43, below):
-  normative replay **17 PASS / 0 REVIEW / 0 FAIL**, review registry empty; the golden-
-  sufficiency guard then hardened to check the DIRECTION of the evidence (A44 – A47, below;
-  P6 stays closed)
-- **Next eligible phase: P7**
-- **P7 status: NOT STARTED** — starts only on the user's instruction.
+- **Latest fully closed phase: P7** — the report adapter and the v2 integration behind
+  `POLICY_ENGINE` (below), closed after its final validation and closure audit (A48 – A51,
+  zero known P7 blockers). P6 stays closed (normative replay **17 PASS / 0 REVIEW / 0 FAIL**,
+  review registry empty).
+- **Next eligible phase: P8** — **NOT STARTED**, starts only on the user's instruction.
+- **P9: NOT STARTED.**
+- **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag).
 
 ## Phase-closure rule (permanent)
 
@@ -29,7 +28,9 @@ phase and does not violate the completed phase's exit criteria.
 ## Isolation and cost contract (permanent)
 
 Recorded in `POLICY_ENGINE_PLAN.md` §15.1 and `CLAUDE.md`: `POLICY_ENGINE=v1` keeps
-production behaviour and adds zero provider calls; P0 – P6 stay unwired; engine work
+production behaviour and adds zero provider calls; the engine is wired ONLY behind
+`POLICY_ENGINE=v2`, through the approved integration points (`tools/policy_isolation.py`,
+P7); engine work
 never alters chat / RAG, OCR, embeddings, claim-document extraction, narrative,
 rendering, uploads, photos, frontend or unrelated routes; at integration v2 policy
 processing REPLACES the v1 policy calls (never both in parallel without approval);
@@ -40,8 +41,9 @@ same provider-call behaviour.
 
 **Invariant for every phase so far:** offline only (no provider, OCR, embedding,
 website-API or web call in any test), no case / insurer literal in production code,
-no change to the v1 pipeline, nothing wired (`POLICY_ENGINE` defaults to `v1`),
-committed only on the user's instruction (branch `policy-engine-cloud` from P6).
+no change to the v1 pipeline (P0 – P6: nothing wired; P7: wired behind `POLICY_ENGINE=v2`
+only, v1 proven identical), `POLICY_ENGINE` defaults to `v1`, committed only on the user's
+instruction (branch `policy-engine-cloud` from P6).
 
 | Phase | Date | Status | Tests at completion |
 |---|---|---|---|
@@ -60,6 +62,7 @@ committed only on the user's instruction (branch `policy-engine-cloud` from P6).
 | P6 reopened | 2026-09-27 | **closed again** (reopened closure audit: 15 blockers A22 – A36 found and fixed, none in P0 – P5) | derive 276 · golden spec 318 · model 79 · claim 159 · reconcile 166 · numbers 255 · layout 108 (cloud checkout: local-only corpus sweeps SKIPPED) |
 | P6 normalisation | 2026-09-27 | **closed** (golden-contract normalisation: 15 normative goldens given explicit synthetic evidence, C10 `mixed`, golden-sufficiency guard; closure audit: 7 blockers A37 – A43 found and fixed, none in P0 – P5) | derive 326 · golden spec 364 · model 83 · claim 159 · reconcile 166 · numbers 255 · layout 108 (cloud checkout: local-only corpus sweeps SKIPPED) |
 | P6 guard polarity | 2026-09-28 | **closed** (golden-sufficiency polarity audit: A44 – A47 in the guard, none in `derive.py` or P0 – P5) | derive 326 · golden spec 409 · model 83 · claim 164 · reconcile 182 · numbers 273 · layout 131 (LOCAL checkout: storage/ + Cases/ corpus sweeps RUN) |
+| P7 | 2026-09-28 | **closed** (final validation + closure audit: A48 – A51 found and fixed, one earlier-phase literal in P5 `claim.py`; zero known P7 blockers) | adapter 124 · derive 326 · golden spec 409 · model 83 · claim 164 · reconcile 182 · numbers 273 · layout 131 (LOCAL: storage/ + Cases/ sweeps and the real prefetch runs RUN) |
 
 ---
 
@@ -1256,3 +1259,129 @@ cases; the stored v1 extraction replay still needs the P7 converter (reported, n
 Open questions C1 – C7, C9 unchanged (open, encoded nowhere); C8 resolved; C10 closed.
 Deferrals unchanged (converter + stored extraction replay P7; wording characterisation
 S8 / P9; surveyor selections P7 / P10). Zero known P6 blockers; P7 NOT STARTED.
+
+---
+
+## P7 — report adapter and v2 integration (S10) (2026-09-28, starting commit `882e275`)
+
+The engine reaches the report ONLY behind `POLICY_ENGINE=v2`. Under v1 (the default, and
+unset / unknown values) the pipeline is proven identical to `882e275` and the adapter is
+never imported.
+
+**Delivered**
+
+- `backend/policy_engine/adapter.py` + `backend/data/policy_v1_conversion.json`:
+  - `convert_v1` — the stored v1 structured policy extraction -> PolicyModel. Every v1 figure
+    is re-located on the stored page text (the OCR engine's own content-keyed cache, else
+    pdfplumber; never a new OCR) through P2 layout and P3 grounding: grounded (verified /
+    fuzzy) or QUARANTINED with its reason code (a figure the page does not print, a claim-side
+    amount, a number printed at several places the v1 label cannot tell apart). A table cell
+    beats its duplicate in flowing text; a STRONG P4 `component_of` makes the addend an
+    `si_component`; v1's classification is `llm_classification`, a v1 relevance verdict is
+    never read. What v1 never extracted is named (`NO_PAGE_TEXT`, `NO_V1_STRUCTURE`,
+    `V1_INCOMPLETE_WINDOWS`, `V1_NO_INSURING_WORDING`, `V1_NO_SCOPES`, `UNLINKED_REFERENCE`,
+    `V1_UNREAD_RELATIONS`) and left uncertain.
+  - `claim_from_repo` — the P5 claim model from the case's claim documents + the website
+    API record (policy documents refused).
+  - `to_report_fields` — PROJECTION only (plan §17 Q9 gate: HIGH prints, MEDIUM is a
+    confirmable candidate, LOW / UNKNOWN never): the resolved operative value; an SI conflict
+    / unresolved item prints no winner (both candidates, `SI_CONFLICT`); triggered HIGH
+    sub-limits in `policy_applicable_limits` (an add-on's own limit only while the add-on is
+    `applicable`), never Sum Insured rows; ONE excess decision drives `policy_excess` AND
+    `deductible_excess` (both blank when it requires confirmation); add-ons / exclusions /
+    warranties / conditions / clauses in their printable states only, cap unchanged;
+    co-insurance as printed on the 100% basis; an explicit non-INR currency travels with its
+    figure (never converted, never "Rs."); `mixed` and each event's own result stay in
+    `_policy_derivation` (surveyor-only, the whole derivation + trigger graph) and reach the
+    surveyor as `COVERAGE_MIXED` — the client report states no overall result;
+    `_policy_selection` gains value_concept / bases / state / confidence / origin / derivation
+    (additive).
+  - `apply_v2` / `fail_closed` / `reassert`, `display`, `OWNED_KEYS` (Engineering + Fire keys,
+    the applicable limits, `_policy_selection`, `_policy_derivation` and the legacy flat SI
+    keys, which v2 clears).
+- Integration (`tools/policy_isolation.py` is the allowlist): `repo_fill._apply_policy_structure`
+  delegates for both departments; the prefetch primes the run's inputs
+  (`_prime_policy_v2`), runs the engine in the relevance slot INSTEAD of the v1 re-judge, and
+  gates off every v1 policy writer / AI call after it (`_ai_policy_excess`,
+  `_smart_excess_selection`, `_derive_deductible_excess`, the deductible-from-excess mapping,
+  `_ai_extract_sum_insured`, the co-insurance / list regex fallback, "As per Policy");
+  `reassert` is the last word after the API re-assertion; no repo -> fail closed. The
+  report-time field cache never fills an owned key of a v2 field set. API placeholders of the
+  policy-core keys rank below the policy document under v2 only (§17 Q7, `_api_locks`).
+- §17 Q4: ONE "Applicable Limits / Sub-limits" row right after the Sum Insured table in both
+  renderers (`report._applicable_limits_text`); v1 never writes the field.
+- `DERIVED_VERSION` unchanged for v1; a v2 field set is stamped `+policy_engine.v2.p7`.
+- Tools: `policy_replay.py --stored`, `bench_pipeline.py` (`BENCH_DEPARTMENT`, `BENCH_JSON`,
+  `BENCH_VALUES`, per-stage attribution), `tools/test_policy_adapter.py`.
+
+**Final validation / closure audit** (this pass; every finding reproduced first)
+
+| # | Finding | Class | Fix |
+|---|---|---|---|
+| A48 | The prefetch's global display passes (`₹` -> `INR `, `■` -> `INR `, doubled arrows) run AFTER the projection and BEFORE `reassert`; the snapshot held the raw text, so `reassert` undid the cleanup (and named a formatter as a "missed writer") | P7 blocker | `adapter.display` at the WRITE boundary (`apply_v2`, `fail_closed`): the projection is the fixed point of those passes. `₹` (P3: explicit INR) -> its code; `■` (P3: no currency) REMOVED, never INR; an explicit non-INR code untouched; no FX. J14 – J16 (J16 pins the prefetch order the mirror relies on) |
+| A49 | Under v2 a run with NO pages computed `_defer_excess = False`, so `_post_process_fields` still entered `_ai_policy_excess` (a v1 policy AI path reachable under v2) | P7 blocker | `_defer_excess = ((repo or fire) and pages) or v2` — the v1 expression unchanged; M0 |
+| A50 | P4 references / relations whose source is a figure v1 never extracted were dropped silently, although the converter's contract (and its docstring) say incomplete input is NAMED — 03986's "as per Memo 6" never reached the surveyor | P7 blocker | named as limitations (`UNLINKED_REFERENCE` per unresolved / missing memo / clause / document, `V1_UNREAD_RELATIONS` count); never added to the model, never filled. B14 |
+| A51 | The real-prefetch poison set did not cover the relevance re-judge itself, Sarvam, sockets or OCR page work | P7 test gap | M poisons `rejudge_policy_relevance` + Sarvam for the whole v2 run and OCR page work + `socket.connect` after the projection |
+| — | P5 `claim.py` docstring example was a place literal (`test_claim_amount_business`'s hardcoding audit, red on `882e275`) | earlier phase (P5), fixed in this working tree | generic example |
+| — | Draft docs said "P7 CLOSED" before the audit finished; the changelog still said P7 NOT STARTED; the plan's §8.15 still said "P7 decides how a mixture is worded" | docs | reconciled (one current state) |
+
+Post-adapter writer audit (every writer of every owned key after `apply_v2`): the v1 excess /
+smart excess / deductible mapping / legacy SI / co-insurance + list regex / "As per Policy"
+writers are gated; `fill_exact_fields`' list fallback returns under v2; the Fire writer
+(`apply_fire_policy`) is reached only on the v1 branch; report time writes an owned key only
+from a surveyor selection or a user-saved override (manual — allowed) or formats it; the field
+cache skips owned keys. Nothing re-decides an owned key.
+
+**Evidence** (offline; providers, embeddings, Sarvam and sockets poisoned)
+
+- `test_policy_adapter.py` **124 / 124** with the real prefetch runs (03986 Engineering, 03989
+  Fire; `POLICY_ADAPTER_PREFETCH` unset): no v1 policy AI call, no v1 writer after the
+  projection, `reassert` restored nothing, zero added calls, v1 never imports the adapter.
+- v1 parity, counting stub, 5 real cases (03986 / 04118 / 03790 Engineering, 03989 / 03887
+  Fire), `882e275` worktree vs this tree, `POLICY_ENGINE=v1` and unset: calls, per-stage
+  attribution, prompt bytes, cached-prefix bytes, key set and EVERY value **IDENTICAL**
+  (notes compared as sets — the only ordering is thread order; no normalisation of values).
+- v2 vs v1 (same stub): calls 33 -> 29, 39 -> 33, 27 -> 25, 17 -> 16, 19 -> 18; **added calls 0**
+  in every stage; removed exactly the relevance re-judge (all five) and `_ai_policy_excess`
+  (Engineering); every non-policy stage identical. v2 keys: + `_policy_derivation`; the owned
+  keys hold the projection only (blank where the derivation requires confirmation).
+- Stored replay (`policy_replay.py --stored`, 7 cases): every case converts, links clean;
+  grounding 03790 22 v / 1 u · 03843 95 v / 1 f / 6 u · 03887 303 v / 4 f / 41 u · 03888 349 v /
+  19 f / 29 u · 03989 3 v / 5 u · 04118 14 v · 03986 66 v / 3 f / 8 u; SI printed 0 in all (no
+  resolved operative value: `item_unresolved`, 03989 `not_determined`); excess printed in none
+  (03888 / 03986 `requires_confirmation`, 04118 `selected` at LOW confidence -> candidate);
+  confidence low (03989 medium); a single claim event in each (per-event derivations exist only
+  for several events). Regression data, never normative.
+- 03986 (generic): the two CEV components kept as STRONG `component_of`; the extension
+  relation `modifies` stays unresolved; no operative primary, none of the competing project
+  figures printed; the location / event limits `potentially_applicable` (not printed);
+  excess `requires_confirmation`; "as per Memo 6" named `UNLINKED_REFERENCE` (missing), never
+  filled.
+- Renders (temp `REPORTS_DIR` only; no saved report touched): 5 saved reports, PDF + DOCX —
+  v1 text byte-identical to `882e275`; v2 renders succeed, header / footer unchanged, no
+  `_policy_derivation` / selection / surveyor code / derivation id in either format, no
+  guessed SI or excess (Fire blanks print the Fire red placeholder); no stored case carries a
+  non-INR figure (explicit USD: G6 / J15, never shown as Rs.).
+- P0 – P6: golden spec 409 · model 83 · layout 131 · numbers 273 · reconcile 182 · claim 164 ·
+  derive 326, all 0 failed (storage/ + Cases/ sweeps RUN); normative replay **17 PASS /
+  0 REVIEW / 0 FAIL**; `compileall` clean.
+- Production suites: all green except the documented pre-existing reds, each proven on a clean
+  `882e275` worktree with the IDENTICAL failing checks: plan guards U-9 / X-13, content 43
+  (business lookup), claim / business lookup guards, integrity gate (`_P` stub), 04118 "no
+  eyewitness section". `test_claim_amount_business` has one FEWER failing check than `882e275`
+  (the P5 literal above). **P7 regressions: none.**
+
+**Intentional later-phase items** (none violates a P7 exit criterion): the v1 structured policy
+READ still runs under v2 as the converter's input — P8 (the new policy read) replaces it; S8
+wording characterisation / mapping — P9; surveyor selections as derivation inputs — P10;
+the billed v1 vs v2 benchmark and the rollout decisions before v2 becomes default (incl. a
+case switched between engines sharing the field cache) — the v2-default step (§15.1); the
+doc_repo ENDORSEMENT regex — shared v1 classification, left (on request).
+
+**Open insurance questions:** C1 – C7 and C9 stay OPEN, encoded nowhere (the projection prints
+nothing where they bite; the surveyor gets the question). C8 resolved, C10 closed.
+
+**Confirmed:** zero provider / OCR / embedding / Sarvam / network calls added by P7; no case /
+insurer / family literal in the adapter or its reference data; no P8 extraction, no P9
+mapping; the isolation allowlist names four modules and their exact names; `POLICY_ENGINE`
+defaults to v1. **Zero known P7 blockers. P7 CLOSED. P8 NOT STARTED. P9 NOT STARTED.**

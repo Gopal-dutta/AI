@@ -44,6 +44,12 @@ from typing import Any, Dict, Iterable, Tuple
 # ---------------------------------------------------------------------------
 DERIVED_VERSION = "2026-09-24.p1"
 
+# POLICY_ENGINE=v2 (P7) derives the policy fields with a DIFFERENT algorithm (the Policy
+# Intelligence Engine). Its stamp carries this suffix, so a field set derived by one
+# engine is never served as if the other had produced it; under v1 (the default) the
+# stamp is exactly DERIVED_VERSION, unchanged.
+ENGINE_V2_SUFFIX = "+policy_engine.v2.p7"
+
 STAMP_KEY = "_derived_version"
 
 # The derived fields whose MEANING this version changed. A value of an earlier
@@ -55,6 +61,8 @@ VERSIONED_FIELDS: Tuple[str, ...] = (
     "_clause_candidates", "_policy_discrepancies",
     "si_ai_rows", "fire_si_rows", "fire_excess_rows", "_fire_candidates",
     "_policy_selection", "policy_excess",
+    # written by POLICY_ENGINE=v2 only (v1 never writes them)
+    "policy_applicable_limits", "_policy_derivation",
 )
 
 STALE_NOTE = ("DERIVED_DATA_STALE: policy particulars were produced by an "
@@ -63,15 +71,21 @@ STALE_NOTE = ("DERIVED_DATA_STALE: policy particulars were produced by an "
               "documents")
 
 
+def current_version() -> str:
+    """The stamp of the algorithm now in force (POLICY_ENGINE read at call time)."""
+    from backend.policy_engine import engine_version
+    return DERIVED_VERSION + (ENGINE_V2_SUFFIX if engine_version() == "v2" else "")
+
+
 def stamp(fields: Dict[str, Any]) -> Dict[str, Any]:
     """Mark this field set as produced by the current algorithm."""
     if isinstance(fields, dict):
-        fields[STAMP_KEY] = DERIVED_VERSION
+        fields[STAMP_KEY] = current_version()
     return fields
 
 
 def is_current(fields: Dict[str, Any]) -> bool:
-    return str((fields or {}).get(STAMP_KEY) or "") == DERIVED_VERSION
+    return str((fields or {}).get(STAMP_KEY) or "") == current_version()
 
 
 def drop_stale(fields: Dict[str, Any],

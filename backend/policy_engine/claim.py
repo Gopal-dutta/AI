@@ -596,7 +596,7 @@ def _tokens(s: str) -> Tuple[set, set]:
 
 def _places_differ(a: str, b: str) -> bool:
     """Free-text places are compared only where it is safe: the same wording naming a
-    different number ('Warehouse 2' / 'Warehouse 5'). Spelling variants, OCR noise and
+    different number ('Store 2' / 'Store 7'). Spelling variants, OCR noise and
     fuller or shorter addresses are never called a conflict (all stay recorded)."""
     (wa, da), (wb, db) = _tokens(a), _tokens(b)
     if not (wa and wb and da and db) or da & db:
