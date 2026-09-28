@@ -1495,7 +1495,11 @@ validation (grant for THIS peril, stage inside a regime, period, liability /
 consequential response, exclusion effect and engagement, warranty facts, stage-specific
 limits and a named clause's own scope, excess choice, add-on triggers, and a stated
 negating fact behind every negative result); the replay then proves the engine reaches the
-result from that evidence.
+result from that evidence. The guard checks the DIRECTION of that evidence, never its mere
+presence (A44 – A47): a negative needs the claim fact definitively OUTSIDE the stated scope
+(inside, possible, boundary or unknown never negate), a denying indicator counts only for the
+loss's own peril, an interest is never a cause, the loss date must lie where the expected
+admissibility says, and a positive result never stands against a stated negating fact.
 
 ### 14.3 Adversarial fixtures (P0B)
 
@@ -1718,6 +1722,7 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 - [x] `tools/test_policy_derive.py` — the 40-scenario matrix, the 14 `must_not_infer` guarantees, closure-audit regressions, golden replay (normative PASS / REVIEW, 0 FAIL), 03986 regression, determinism, literal / isolation guards.
 - [x] Reopened closure audit (user review of `a95c5f9`; `POLICY_ENGINE_CHANGELOG.md`): A22 conjunctive excess scope dimensions; A23 literal vs boundary stages (C5 never answered); A24 consequential-loss exclusion effect open (C6); A25 unknown / absent facts never `not_triggered`; A26 the evidence rule — REFERENCE TAXONOMY MAY PROPOSE A CANDIDATE, IT MUST NOT CREATE A CONTRACTUAL GRANT, EXCLUSION, CONDITION OR BREACH; A27 one derivation per claim event (`Derivation.events`), facts cross only through an explicit relation; A28 `DerivationInfo.notes`, `missing` = declared missing facts only; A29 – A36 found by the complete re-audit (item scope across every damaged item, BI proviso with no MD cover in the model, sectionless liability and per-person limits, a stated damaged list never exhaustive, no MD section never "not engaged", conjunctive claim-level aggregation, site regime with the stage unknown never "covered", C7 never presumed). Normative golden expectations the corrected rules no longer support are classified in `tools/golden/policy/derivation_review.json` (goldens unmodified).
 - [x] Golden-contract normalisation (user instruction; `POLICY_ENGINE_CHANGELOG.md`): the 15 REVIEW-flagged normative goldens given the explicit synthetic evidence their expected results need (insuring wording, stated scopes, a policy state, a sourced claim interest fact, the claim's own placing facts — no expectation changed); C10 closed by the internal `mixed` result (`derive.combine`: open part wins, equal parts keep their result, different definite parts are a known mixture); the golden-sufficiency guard (`tools/policy_golden.py`); the closure audit's A37 – A43 (relation scope nodes read through the label tables, admissibility never past `not_supplied`, stated peril scopes read by kind, specific phrase groups, `Scopes.stage_boundary` + a named clause's stated scope, placing facts intersect, an uncharacterised exclusion naming the loss peril is potential). Review registry empty.
+- [x] Golden-sufficiency polarity audit (2026-09-28; `POLICY_ENGINE_CHANGELOG.md`): A44 – A47 — the guard verifies the direction of its evidence (scope negatives by `peril_fit` / `stage_fit`, related denying indicators only, interest vs cause, period position, positive-vs-negating contradictions, stage limits, excess scope, add-on and warranty states). Guard only; `derive.py` and the 17 goldens unchanged.
 - [ ] v1 → model converter and the stored v1 extraction replay — DEFERRED to P7 (decision log 2026-09-27): it reads the v1 production shapes the P7 adapter owns and cannot be validated without the local-only `storage/`; the replay tool reports it as skipped, never as run.
 - **Exit:** scenario matrices 100% — met (40 / 40 + 14 / 14; the 17 normative goldens: 17 PASS, 0 REVIEW, 0 FAIL after the normalisation — every definite expectation resting on the golden's own evidence, the review registry empty, every `must_not_infer` / uncertainty / link gate holding on all 17); scorecard vs the P0B baseline — met on the committed golden policy truth (no banned value primary in any of the 7 cases; v1 printed a banned value in 5 of the 6 cases with a stored v1 output); the stored-extraction comparison is the deferred converter above.
 - **Status (2026-09-27): CLOSED** after the P6 closure audit; REOPENED by the user's review; CLOSED again after the reopened closure audit A22 – A36; **CLOSED** after the golden-contract normalisation pass (C10, A37 – A43; zero known P6 blockers) (`POLICY_ENGINE_CHANGELOG.md`). P7 NOT STARTED.
@@ -1819,6 +1824,7 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 | 2026-09-27 | C10 closed: a claim whose parts have different DEFINITE results is the internal `mixed`; an open part keeps the whole open; report wording is P7's | user (P6 normalisation) |
 | 2026-09-27 | A37 – A43 fixed generically (relation scope nodes, `not_supplied`, stated peril scope by kind, specific phrase groups, stage boundaries + a clause's stated scope, placing-fact intersection, exclusions naming the loss peril); C1 – C7, C9 stay open, C8 resolved | P6 normalisation audit |
 | 2026-09-27 | P6 closed after the golden-contract normalisation pass (normative replay 17 PASS / 0 REVIEW / 0 FAIL, zero known blockers); next eligible phase P7 (not started) | P6 normalisation audit |
+| 2026-09-28 | The golden-sufficiency guard checks the semantic DIRECTION of the evidence, never its mere presence (A44 – A47); P6 stays closed, P7 not started | P6 polarity audit |
 
 ---
 

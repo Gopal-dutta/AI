@@ -483,6 +483,166 @@ g = copy.deepcopy(RESOLVED); g["expected_derivation"]["addons"][0]["state"] = "c
 refused(g, "G  an add-on 'claimed' with no expense stated as claimed", "expense stated as claimed")
 g = _G("syn_mce_C_flood_erected.json"); g["claim_truth"].update(normalized_peril="unknown", risk_stage="unknown")
 refused(g, "G  one excess chosen among several with the peril and the stage unknown", "choosing one provision")
+# ── A44 – A47: the guard checks the DIRECTION of the evidence, never its mere presence ──
+def sufficient(g, label):
+    e = errs(g)
+    ok(not e, label + ("" if not e else "  -> %s" % e[:3]))
+
+
+def _iso(g):
+    """Only the expectation under test stays definite."""
+    g["expected_derivation"].update(applicable_sections=[], coverage_status="not_determined",
+                                    claim_admissibility="not_determined", section_decisions=[], exclusions=[],
+                                    addons=[], sublimits=[], excess={"status": "not_determined"})
+    return g
+
+
+def _neg(g, sid="S1", reason="PERIL_NOT_TRIGGERED"):
+    _iso(g)["expected_derivation"]["section_decisions"] = [{"sid": sid, "engaged": "false", "reason_code": reason}]
+    return g
+
+
+def _sc(peril=None, stage=None, **scopes):
+    g = copy.deepcopy(RESOLVED)
+    if peril:
+        g["claim_truth"]["normalized_peril"] = peril
+    if stage:
+        g["claim_truth"]["risk_stage"] = stage
+    g["policy_truth"]["sections"][0]["scopes"] = scopes
+    return g
+
+
+_SRC = {"source_type": "policy_document", "document_id": "synthetic_schedule.pdf", "page": 2}
+_CS = [{"category": "claim_form", "document_id": "synthetic_claim_form.pdf", "page": 1, "quote": "as stated"}]
+
+
+def _ind(g, label, state, sid="S1"):
+    g["policy_truth"]["values"].append({"vid": "v%d" % (len(g["policy_truth"]["values"]) + 1), "sid": sid, "label": label,
+                                        "raw": state.upper(), "amount": None, "currency": {"code": None, "status": "unknown",
+                                                                                          "evidence": None},
+                                        "value_concept": "cover_indicator", "value_state": state, "limit_type": "wording",
+                                        "origin": dict(_SRC)})
+    return g
+
+
+def _excl(g, title, wording=None, sid="S1", pid="x9"):
+    pr = {"pid": pid, "title": title, "provision_type": "exclusion", "wording_status": "present", "sid": sid,
+          "origin": dict(_SRC)}
+    if wording:
+        pr["wording"] = wording
+    g["policy_truth"]["provisions"].append(pr)
+    return g
+
+
+def _xexp(g, pid, engagement, effect):
+    g["expected_derivation"]["exclusions"] = [{"pid": pid, "present": True, "engagement": engagement, "effect": effect}]
+    return g
+
+
+_NEG1 = "section S1: 'not engaged'"
+# A44 — a scope-based negative needs the claim fact DEFINITIVELY outside the stated scope
+refused(_neg(_sc(peril_scope=["fire"])), "A44  fire scope + fire claim + 'not engaged'", _NEG1)
+sufficient(_neg(_sc("flood_inundation", peril_scope=["fire"])), "A44  fire scope + flood claim + 'not engaged' (outside)")
+refused(_neg(_sc("unknown", peril_scope=["fire"])), "A44  fire scope + unknown peril + 'not engaged'", _NEG1)
+refused(_neg(_sc("impact", peril_scope=["accidental_damage"])),
+        "A44  a claim peril OF THE KIND of the stated peril (impact within accidental damage) is inside", _NEG1)
+refused(_neg(_sc("rain", peril_scope=["accidental_damage"])),
+        "A44  a peril only POSSIBLY within the stated scope is for the wording, never 'outside'", _NEG1)
+sufficient(_neg(_sc("flood_inundation", peril_scope=["storm"])),
+           "A44  a sibling under a shared umbrella (storm scope, flood claim) is outside (A39)")
+g = _neg(_sc("fire", peril_scope=["flood_inundation"])); _ins(g)["scopes"] = {"peril_scope": ["fire"]}
+refused(g, "A44  every stated scope of the section counts (an insuring clause's fire scope beside a flood one)", _NEG1)
+refused(_neg(_sc(stage="testing", stage_scope=["testing"]), reason="STAGE_NOT_TRIGGERED"),
+        "A44  testing scope + testing claim + 'not engaged'", _NEG1)
+sufficient(_neg(_sc(stage="inland_transit", stage_scope=["testing"]), reason="STAGE_NOT_TRIGGERED"),
+           "A44  testing scope + transit claim + 'not engaged' (outside)")
+refused(_neg(_sc(stage="unknown", stage_scope=["testing"]), reason="STAGE_NOT_TRIGGERED"),
+        "A44  testing scope + unknown stage + 'not engaged'", _NEG1)
+refused(_neg(_sc(stage="testing", stage_scope=["construction_erection"], stage_boundary=["testing"]),
+             reason="STAGE_NOT_TRIGGERED"), "A44  a claim stage at the scope's BOUNDARY is open, never 'not engaged'", _NEG1)
+# A45 — a denying indicator counts only for THIS loss's peril
+refused(_neg(_ind(_sc(), "Earthquake cover", "no"), reason="NOT_GRANTED"),
+        "A45  an unrelated denying indicator (earthquake NO) never negates a fire loss", _NEG1)
+sufficient(_neg(_ind(_sc("flood_inundation"), "Flood cover", "no"), reason="NOT_GRANTED"),
+           "A45  a related denying indicator (flood NO, flood claim) negates")
+refused(_neg(_ind(_ind(_sc("flood_inundation"), "Flood cover", "no"), "STFI cover", "yes"), reason="NOT_GRANTED"),
+        "A45  a denying indicator beside a grant of the same peril is a clash, never 'not engaged'", _NEG1)
+refused(_neg(_ind(_sc("flood_inundation"), "Flood cover", "no", sid="S2"), reason="NOT_GRANTED"),
+        "A45  another section's denying indicator never negates this one", _NEG1)
+sufficient(_ind(copy.deepcopy(RESOLVED), "Earthquake cover", "no"), "A45  an unrelated denying indicator leaves 'covered' standing")
+refused(_ind(_ind(_sc("flood_inundation"), "STFI cover", "yes"), "Flood cover", "no"),
+        "A45  'covered' while an indicator denies cover for this loss's peril", "denies cover for this loss's peril")
+# A46 — an interest is not a cause
+g = copy.deepcopy(RESOLVED); g["claim_truth"]["normalized_peril"] = "unknown"
+g["claim_truth"]["interests"] = [{"interest": "material_damage", "occurred": "true", "claimed": "true", "sources": _CS}]
+for _eng, _eff in (("direct", "unknown_pending_facts"), ("not_triggered", "none")):
+    refused(_xexp(_iso(copy.deepcopy(g)), "x1", _eng, _eff),
+            "A46  interest known, cause unknown, exclusion '%s'" % _eng, "interest is not a cause")
+sufficient(_xexp(_iso(_excl(copy.deepcopy(RESOLVED), "Fire exclusion", "Loss or damage caused by fire.")), "x9", "direct", "excludes"),
+           "A46  a stated cause the exclusion's own wording names: 'direct' is sufficient")
+refused(_xexp(_iso(_excl(copy.deepcopy(RESOLVED), "Fire exclusion", "Loss or damage caused by fire.")), "x9", "not_triggered", "none"),
+        "A46  a stated cause the exclusion names, expected 'not_triggered'", "exclusion x9")
+sufficient(_xexp(_iso(copy.deepcopy(RESOLVED)), "x1", "not_triggered", "none"),
+           "A46  a stated cause outside a clearly named exclusion (theft vs fire): 'not_triggered'")
+refused(_xexp(_iso(_sc("theft_burglary")), "x1", "not_triggered", "none"),
+        "A46  the claim's cause IS the exclusion's (theft), expected 'not_triggered'", "exclusion x1")
+refused(_xexp(_iso(_excl(copy.deepcopy(RESOLVED), "General exclusions")), "x9", "not_triggered", "none"),
+        "A46  an exclusion nothing characterises is never 'not_triggered' by a stated cause", "exclusion x9")
+refused(_xexp(_iso(copy.deepcopy(RESOLVED)), "x1", "direct", "unknown_pending_facts"),
+        "A46  'direct' for an exclusion that does not name the claim's cause", "exclusion x1")
+sufficient(_xexp(_iso(_excl(copy.deepcopy(RESOLVED), "Consequential loss exclusion")), "x9", "not_triggered", "none"),
+           "A46  an INTEREST exclusion is decided on the interest (BI stated not lost)")
+g = _excl(copy.deepcopy(RESOLVED), "Consequential loss exclusion")
+g["claim_truth"]["interests"] = [{"interest": "business_interruption", "occurred": "true", "claimed": "true", "sources": _CS}]
+g["claim_truth"]["bi_loss"] = "true"
+refused(_xexp(_iso(g), "x9", "not_triggered", "none"), "A46  an interest exclusion 'not_triggered' while that interest is claimed",
+        "exclusion x9")
+# A47 — every definite result in its direction
+g = copy.deepcopy(RESOLVED); g["expected_derivation"]["claim_admissibility"] = "prima_facie_not_admissible"
+refused(g, "A47  the policy period contains the loss, expected 'not admissible'", "not admissible")
+g = copy.deepcopy(RESOLVED); g["claim_truth"]["loss_date"] = "2027-06-01"; del g["policy_truth"]["state"]["status_at_loss"]
+refused(g, "A47  the policy period excludes the loss, expected 'admissible'", "outside the policy period")
+g["expected_derivation"]["claim_admissibility"] = "prima_facie_not_admissible"
+refused(g, "A47  a loss after expiry leaves the operative policy unconfirmed — never 'not admissible' either",
+        "operative policy unconfirmed")
+g["policy_truth"]["state"]["break_periods"] = [["2027-05-01", "2027-07-01"]]
+g["policy_truth"]["state"]["period"] = ["2026-04-01", "2028-03-31"]
+sufficient(g, "A47  a loss in a stated break period, expected 'not admissible'")
+g["expected_derivation"]["claim_admissibility"] = "prima_facie_admissible"
+refused(g, "A47  a loss in a stated break period, expected 'admissible'", "outside the policy period")
+g = copy.deepcopy(RESOLVED); g["claim_truth"]["loss_date"] = "2027-06-01"
+refused(g, "A47  a stated status at loss the dates contradict decides nothing", "disagree")
+g = copy.deepcopy(RESOLVED); g["policy_truth"]["state"] = {"status_at_loss": "after_expiry"}
+refused(g, "A47  a stated status 'after expiry', expected 'admissible'", "outside the policy period")
+g = _sc(peril_scope=["flood_inundation"])
+refused(g, "A47  an applicable / engaged section its own stated scope rules out", "S1: expected to respond")
+g = _G("syn_mce_A_inland_transit.json")
+g["expected_derivation"]["section_decisions"] = [{"sid": "S3", "engaged": "false", "reason_code": "NOT_INSURED_SUBJECT"}]
+refused(g, "A47  a transit section insuring cargo is never 'outside' its subjects for property carried", "section S3: 'not engaged'")
+g = _xexp(_excl(copy.deepcopy(RESOLVED), "Fire exclusion", "Loss or damage caused by fire."), "x9", "not_triggered", "excludes")
+g["expected_derivation"]["coverage_status"] = "excluded"
+refused(g, "A47  an exclusion that 'excludes' without being engaged", "needs engagement 'direct'")
+g = _G("syn_mce_C_flood_erected.json"); g["claim_truth"]["risk_stage"] = "port_warehouse"
+refused(g, "A47  a stage limit 'not triggered' with the loss stage INSIDE its stated scope", "sublimit v6: 'not_triggered'")
+g = _G("syn_mce_C_flood_erected.json"); g["claim_truth"]["risk_stage"] = "site_storage"
+refused(g, "A47  a stage limit 'not triggered' with the loss stage at its boundary", "sublimit v6: 'not_triggered'")
+g = copy.deepcopy(RESOLVED)
+g["policy_truth"]["values"].append(dict(g["policy_truth"]["values"][3], vid="v9", label="Limit any one location",
+                                        value_concept="sublimit", scopes={"location_scope": ["Godown 2"]}))
+g["expected_derivation"]["sublimits"] = [{"vid": "v9", "state": "not_triggered", "reason_code": "LOCATION_NOT_TRIGGERED"}]
+refused(g, "A47  a location limit 'not triggered' — claim_truth carries no loss location to compare", "sublimit v9")
+g = _G("syn_mce_D_testing_failure.json"); g["claim_truth"]["risk_stage"] = "maintenance"
+refused(g, "A47  an excess selected whose own label scope (testing) does not reach the loss (maintenance)", "excess v10")
+g = copy.deepcopy(RESOLVED); g["policy_truth"]["values"][4]["scopes"] = {"peril_scope": ["flood_inundation"]}
+refused(g, "A47  an excess selected whose stated peril scope excludes the loss peril", "excess v5")
+g = copy.deepcopy(RESOLVED); g["claim_truth"]["expense_heads"][0].update(incurred="true", claimed="true")
+refused(g, "A47  an add-on 'triggered_not_claimed' whose expense IS claimed", "is stated as claimed")
+g = copy.deepcopy(RESOLVED); g["expected_derivation"]["addons"][0].update(state="not_granted", reason_code="NOT_GRANTED")
+refused(g, "A47  an add-on 'not_granted' that the policy grants", "grants it")
+g = copy.deepcopy(RESOLVED); g["policy_truth"]["provisions"].append(dict(_W, sid="S2"))
+g["expected_derivation"]["warranties"] = [{"pid": "x9", "present": True, "applicable": "true", "compliance": "unknown",
+                                           "consequence_known": False}]
+refused(g, "A47  a warranty 'applicable' in a section the claim does not engage", "warranty x9")
 # draft real goldens are advisory; confirming one makes the guard apply
 _conf_bad = [g for g in _real if PG.sufficiency_errors(dict(g, review=dict(g["review"], status="confirmed")), ONTO)]
 ok(_conf_bad and all(not errs(g) for g in _conf_bad)

@@ -435,11 +435,19 @@ def gates(g, p, d) -> Dict[str, List[str]]:
 
 
 # ── replay ───────────────────────────────────────────────────────────────────
+def _rel(path: str) -> str:
+    """The golden's path relative to the repo; a golden on another drive (Windows temp) keeps its absolute path."""
+    try:
+        return os.path.relpath(path, ROOT)
+    except ValueError:
+        return os.path.abspath(path)
+
+
 def replay(path: str) -> Dict[str, Any]:
     g = PG.load_golden(path)
     errs = PG.validate(g)
     res: Dict[str, Any] = {"id": g["id"], "kind": g["kind"], "review_status": (g.get("review") or {}).get("status"),
-                           "normative": normative(g), "file": os.path.relpath(path, ROOT)}
+                           "normative": normative(g), "file": _rel(path)}
     if errs:
         res.update(result="INVALID", errors=errs[:5])
         return res

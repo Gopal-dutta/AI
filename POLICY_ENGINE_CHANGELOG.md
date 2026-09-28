@@ -10,7 +10,9 @@ is final once the phase is closed.
 - **Latest fully closed phase: P6** — reopened by the user's review of `a95c5f9`,
   closed again after the reopened closure audit (A22 – A36), then closed for the final
   time after the golden-contract normalisation pass (C10 `mixed`, A37 – A43, below):
-  normative replay **17 PASS / 0 REVIEW / 0 FAIL**, review registry empty
+  normative replay **17 PASS / 0 REVIEW / 0 FAIL**, review registry empty; the golden-
+  sufficiency guard then hardened to check the DIRECTION of the evidence (A44 – A47, below;
+  P6 stays closed)
 - **Next eligible phase: P7**
 - **P7 status: NOT STARTED** — starts only on the user's instruction.
 
@@ -57,6 +59,7 @@ committed only on the user's instruction (branch `policy-engine-cloud` from P6).
 | P6 | 2026-09-27 | **closed** (closure audit: 21 blockers found and fixed, none in P0 – P5) | derive 174 · golden spec 318 · model 79 · claim 159 · reconcile 166 · numbers 255 · layout 108 (cloud checkout: local-only corpus sweeps absent) |
 | P6 reopened | 2026-09-27 | **closed again** (reopened closure audit: 15 blockers A22 – A36 found and fixed, none in P0 – P5) | derive 276 · golden spec 318 · model 79 · claim 159 · reconcile 166 · numbers 255 · layout 108 (cloud checkout: local-only corpus sweeps SKIPPED) |
 | P6 normalisation | 2026-09-27 | **closed** (golden-contract normalisation: 15 normative goldens given explicit synthetic evidence, C10 `mixed`, golden-sufficiency guard; closure audit: 7 blockers A37 – A43 found and fixed, none in P0 – P5) | derive 326 · golden spec 364 · model 83 · claim 159 · reconcile 166 · numbers 255 · layout 108 (cloud checkout: local-only corpus sweeps SKIPPED) |
+| P6 guard polarity | 2026-09-28 | **closed** (golden-sufficiency polarity audit: A44 – A47 in the guard, none in `derive.py` or P0 – P5) | derive 326 · golden spec 409 · model 83 · claim 164 · reconcile 182 · numbers 273 · layout 131 (LOCAL checkout: storage/ + Cases/ corpus sweeps RUN) |
 
 ---
 
@@ -1210,3 +1213,46 @@ production pipeline file changed (only `backend/policy_engine/`, `backend/data/p
 **Final test counts** (cloud checkout; the storage/ and Cases/ sweeps SKIPPED, not
 fabricated): derive 326 · golden spec 364 · model 83 · claim 159 · reconcile 166 · numbers
 255 · layout 108 — all 0 failed. `compileall backend frontend tools` is clean.
+
+---
+
+## P6 — golden-sufficiency polarity audit (2026-09-28, starting commit `18ff1d2`)
+
+Quality-contract audit of `tools/policy_golden.py::sufficiency_errors` after an independent
+review: the guard sometimes verified that evidence EXISTED without verifying that it
+SUPPORTED THE DIRECTION of the expected result. **Permanent rule: the guard checks the
+semantic direction of the evidence, never its mere presence** — a negative needs the claim fact
+definitively outside the stated scope; a positive never stands against a stated negating fact.
+Every defect was reproduced first: 30 of the new section-G adversarial checks fail on
+`18ff1d2` (the rest are retained-behaviour controls).
+
+| # | Defect (guard only) | Generic fix |
+|---|---|---|
+| A44 | `negated()` accepted "not engaged" whenever a peril / stage scope and a claim fact both existed (fire scope + fire claim; testing scope + testing claim; a boundary stage) and read only the section's OR its insuring clauses' peril scope | `peril_fit` (yes / maybe / no / unknown: by kind, no umbrella overreach, a possible group = maybe) and `stage_fit` (the stated stage, else the placing facts); a negative only when the claim is DEFINITIVELY outside the UNION of the section's stated scopes (+ granted extension stages) and its boundary; the section-level STAGE_NOT_TRIGGERED check uses the same test |
+| A45 | Any denying cover indicator negated the section (Earthquake NO against a fire loss) | a denying indicator counts only when its label names a group THIS loss's peril belongs to, in that section, and nothing grants the peril there; `covered` beside such an indicator is refused (a clash is the wording's) |
+| A46 | `cause_known = peril_known or bool(interests)`: a known interest stood in for a cause | an INTEREST exclusion (a concept with engaging interests) is decided on that interest (claimed / stated not lost); any other needs the stated peril, then its direction: `direct` only when the exclusion's own text names the claim's cause (and the stated cause shows the mechanism where the concept turns on one); `not_triggered` only for a characterised exclusion naming nothing the cause belongs to (possible groups included) |
+| A47 | Presence-only checks elsewhere | period: the loss date is located against the period / break periods / stated status (a disagreement decides nothing); admissible / mixed refused outside the period; `prima_facie_not_admissible` needs a stated break period or coverage `not_granted` / `excluded` — before inception / after expiry leaves the operative policy unconfirmed, the engine's own rule, so it supports neither direction; an applicable or engaged section is refused against a stated negating fact; an exclusion `excludes` / `restricts` needs engagement `direct`; a stage / location limit result needs a determinable stage scope (its own, the worded clause it names, or its label's carriage words — claim_truth carries no loss location, so a location scope alone decides nothing) with the stage inside (`triggered`) or definitively outside incl. its boundary (`not_triggered`); a selected excess needs an alternative of its own scope (stated, else its label read literally) that reaches the loss; an add-on `triggered_not_claimed` with its expense claimed, or `not_granted` while granted, is refused; a warranty `applicable` in a negated section is refused; `outside_subjects` never rules a transit section insuring cargo out for carried property (it had silently "negated" the marine-transit section of `syn_mce_A`, exposed by the new positive-vs-negating check) |
+
+Also fixed (Windows portability, found by the first LOCAL run): `policy_replay.replay` called
+`os.path.relpath` on a temporary golden on another drive (`ValueError`, stopped
+`test_policy_derive.py`); it now keeps the absolute path.
+
+**`derive.py`: unchanged.** Every adversarial shape was probed through the engine (offline):
+its direction agrees with the corrected guard (fire scope + fire loss engaged; a boundary stage
+open; an unrelated denying indicator ignored; a clash `requires_confirmation`; an unknown cause
+`insufficient_facts`; a stage limit at its boundary `potentially_applicable`; a loss after
+expiry `requires_confirmation`). No engine defect reproduced.
+
+**Goldens: unchanged.** All 17 normative goldens pass the corrected guard as they stand;
+normative replay **17 PASS / 0 REVIEW / 0 FAIL**; advisory 0 / 7 (unchanged drafts).
+Deterministic: replay `--json` byte-identical under PYTHONHASHSEED 0 / 1 / 2.
+
+**Local corpus** (first local run since P6; cloud counts in brackets): layout 131 [108],
+numbers 273 [255], reconcile 182 [166], claim 164 [159] — the storage/ocr_cache (45 docs),
+storage/uploads, storage/doc_repo and Cases/ sweeps ran; derive 326 [326], model 83 [83],
+golden spec 409 [364, + 45 new]. The v1 baseline comparison read the stored v1 outputs of 6
+cases; the stored v1 extraction replay still needs the P7 converter (reported, not run).
+
+Open questions C1 – C7, C9 unchanged (open, encoded nowhere); C8 resolved; C10 closed.
+Deferrals unchanged (converter + stored extraction replay P7; wording characterisation
+S8 / P9; surveyor selections P7 / P10). Zero known P6 blockers; P7 NOT STARTED.
