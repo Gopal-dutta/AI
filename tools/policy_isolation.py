@@ -18,7 +18,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # module (relative, '/') -> the engine names it may import
 ALLOWED = {
     "backend/rag/repo_fill.py": {"engine_version", "adapter"},
-    "backend/rag/report_prefetch.py": {"engine_version", "adapter", "POLICY_DOC_TYPES", "stored_pages",
+    "backend/rag/report_prefetch.py": {"engine_version", "adapter", "claim_documents", "stored_pages",
                                        "is_api_placeholder", "reassert"},
     "backend/rag/derived_version.py": {"engine_version"},
     "backend/api/report.py": {"OWNED_KEYS"},

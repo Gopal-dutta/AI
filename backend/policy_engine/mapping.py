@@ -40,7 +40,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from backend.policy_engine import model as M
 from backend.policy_engine import ontology as O
 
-MAPPING_VERSION = "p9.1"
+MAPPING_VERSION = "p9.2"   # p9.2: A70 subject-specific grounding (a p9.1 result is never reused)
 OPERATION = "policy_mapping"
 CLAIM_EVENT = "claim"               # the pseudo event of a claim with no single loss event (derive.mapping_event_id)
 BATCH_MAX = 120
@@ -549,18 +549,30 @@ def validate_record(raw: dict, rec: dict, event_id: str, batch_id: str, n: int, 
         trig, err = _trigger(raw.get("trigger"), shown)
         if err:
             return _open(rec, event_id, batch_id, n, "rejected", "MAPPING_INVALID", err)
-    # the grounding gate: a definite answer needs at least one SUPPORTED claim fact among those it cites
+    # the grounding gate: a definite answer needs at least one SUPPORTED claim fact among those it cites;
+    # a definite maps_affected_subject (A70) needs the subjects it NAMES, every one of them supported —
+    # a grounded cause / date / event never stands in for an ungrounded subject
     opened = M.open_answer(rtype)
-    support = [i for i in cids if (grounding.get(i) is not None and grounding[i].supports)]
+
+    def supported(i: str) -> bool:
+        return grounding.get(i) is not None and grounding[i].supports
+
+    support = [i for i in cids if supported(i)]
     codes: List[str] = []
     status = "answered"
-    definite = answer != opened or (mas not in (None, "uncertain"))
-    if definite and not support:
-        status, codes = "downgraded", ["MAPPING_UNGROUNDED_SUPPORT"]
+    whys: List[str] = []
+    if answer != opened and not support:
         answer = opened
-        mas = "uncertain" if mas is not None else None
-        reason = ("no supported claim fact behind it (cited: %s) — kept open" % (", ".join(cids) or "none"))[:200]
-    elif answer == opened and (mas in (None, "uncertain")):
+        whys.append("no supported claim fact behind it (cited: %s)" % (", ".join(cids) or "none"))
+    if mas not in (None, "uncertain") and not (sids and all(supported(i) for i in sids)):
+        mas = "uncertain"
+        whys.append("the affected subject(s) it names are not supported (%s)" % (
+            ", ".join(i for i in sids if not supported(i)) or "none named"))
+    if whys:
+        status, codes = "downgraded", ["MAPPING_UNGROUNDED_SUPPORT"]
+        reason = (" / ".join(whys) + " — kept open")[:200]
+    definite = answer != opened or (mas not in (None, "uncertain"))
+    if not whys and not definite:
         codes = ["MAPPING_UNCERTAIN"]
     dv = M.DerivationInfo(method="llm_classification", inputs=[rec["id"]] + cids, policy_ids=[rec["id"]], claim_ids=cids,
                           reason_codes=codes, status="resolved" if status == "answered" and definite else "unknown")

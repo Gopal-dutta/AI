@@ -1,6 +1,8 @@
 """Policy Intelligence Engine — S10: the v1 -> model converter and the report adapter (P7).
 
-Deterministic, offline, ZERO provider calls. Three jobs:
+The converter, the claim model and the projection are deterministic, offline and make ZERO provider
+calls; apply_v2 additionally runs the P9 mapping through an INJECTED call (policy_mapping), which
+makes no call when a valid mapping for the same inputs is already persisted. Three jobs:
 
   convert_v1(repo, pages, loss_date)
       The LEGACY v1 structured policy extraction (doc_repo `policy_structure` + the flat
@@ -680,15 +682,40 @@ def convert_v1(repo: dict, pages: Dict[str, List[dict]], loss_date: Optional[str
 # ═════════════════════════════════════════════════════════════════════════════
 # The claim side (P5 builders over the reader field sets + the API record)
 # ═════════════════════════════════════════════════════════════════════════════
+def claim_documents(repo: dict) -> Dict[str, str]:
+    """{document: the doc type it feeds P5 with} — THE one claim-side / policy-side split of a case's
+    documents (claim_from_repo and the prefetch's claim page text both read it; a document is on exactly
+    one side). P8's S0 route outranks the coarse classifier: a policy-class document S0 did NOT read as a
+    contract (`policy_route.read` false: claim form, certificate, not_policy, unknown) is claim evidence,
+    typed by its grounded role where that names a claim document family (claim_form), else GENERAL
+    (unknown category — never a guessed FIR / JIR / survey). A policy-class document S0 reads, or one with
+    no route (an old repo), stays policy-side exactly as before. P5 still refuses every policy type."""
+    docs = (repo or {}).get("documents") or {}
+    dtypes = (repo or {}).get("doc_types") or {}
+    out: Dict[str, str] = {}
+    for name in sorted(set(docs) | set(dtypes)):
+        d = docs.get(name) or {}
+        dt = str(d.get("doc_type") or dtypes.get(name) or "").upper()
+        if dt not in POLICY_DOC_TYPES:
+            out[name] = dt
+            continue
+        rt = d.get("policy_route")
+        native = isinstance(d.get("policy_read"), dict) and bool(d["policy_read"].get("policy"))
+        if isinstance(rt, dict) and "read" in rt and not rt.get("read") and not native:
+            out[name] = {"claim_form": "CLAIM_FORM"}.get(rt.get("role"), "GENERAL")
+    return out
+
+
 def claim_from_repo(repo: dict, api_record: Optional[dict] = None) -> M.ClaimModel:
-    """Every claim-side document's reader fields + the website API claim record -> ClaimModel.
-    Policy-class documents are refused by P5 itself (their content is never a claim fact)."""
+    """Every claim-side document's reader fields (claim_documents) + the website API claim record ->
+    ClaimModel. Policy-class documents never reach P5, which refuses them itself as well."""
     from backend.policy_engine import claim as CL
     sts: List[dict] = []
-    for name in sorted((repo or {}).get("documents") or {}):
-        d = repo["documents"][name] or {}
+    docs = (repo or {}).get("documents") or {}
+    for name, dt in claim_documents(repo).items():
+        d = docs.get(name) or {}
         try:
-            sts += CL.statements_from_fields(name, d.get("doc_type"), d.get("fields") or {}, d.get("field_pages") or {})
+            sts += CL.statements_from_fields(name, dt, d.get("fields") or {}, d.get("field_pages") or {})
         except CL.ClaimInputError:
             continue
     if api_record:
@@ -1264,8 +1291,11 @@ def apply_v2(repo: dict, fields: Dict[str, Any], prov: Dict[str, Any], *, depart
              cap: int = 6, protected: Tuple[str, ...] = ("website_api", "api", "manual")) -> Dict[str, Any]:
     """The v2 policy projection for ONE case, in place: the case's policy model (the native P8 reads —
     or, for a case whose policy documents carry only a v1-era extraction, the P7 converter), its claim
-    model, derive, project. ZERO provider calls. The prefetch places this run's inputs on the repo:
-    `_v2_pages` (policy page text) and `_v2_api_record` (the website API claim record). A failure RAISES —
+    model, the P9 mapping, derive, project. Conversion, derivation and projection make no provider call; the
+    mapping stage calls the INJECTED `_v2_mapping_call` (the classify tier) at most once per run, and not at
+    all when a valid persisted mapping matches these inputs (or when no call is injected: offline replay).
+    The prefetch places this run's inputs on the repo: `_v2_pages` (policy page text), `_v2_claim_pages`
+    (claim page text), `_v2_api_record` (the website API claim record). A failure RAISES —
     the caller records it; nothing confident is ever printed in its place."""
     from backend.policy_engine import derive as DV
     from backend.policy_engine import extract as EX

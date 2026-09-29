@@ -258,12 +258,13 @@ def _prime_policy_v2(repo: Dict[str, Any], session_id: str,
     the CLAIM documents' page text (the OCR engine's own cache, never a new OCR), the
     website API claim record, and the injected P9 mapping call (the classify tier).
     Only the P9 mapping cache is ever re-saved (`_save_policy_mapping`)."""
-    from backend.policy_engine.adapter import POLICY_DOC_TYPES, stored_pages
+    from backend.policy_engine.adapter import claim_documents, stored_pages
     from backend.rag.ingestion import session_upload_dir
     folder = session_upload_dir(session_id)
-    types = repo.get("doc_types") or {}
-    names = [n for n, t in types.items() if str(t).upper() in POLICY_DOC_TYPES]
-    claim_names = [n for n in types if n not in names]
+    # ONE split (the adapter's, the same one its claim model reads): a policy-class
+    # document P8's S0 did not read as a contract is claim evidence, never both
+    claim_names = sorted(claim_documents(repo))
+    names = [n for n in (repo.get("doc_types") or {}) if n not in claim_names]
     fallback: Dict[str, List[dict]] = {}
     for fn, pno, text in all_pages or []:
         fallback.setdefault(fn, []).append({"page_no": pno, "text": text or "", "method": ""})
@@ -4854,8 +4855,8 @@ def _precompute_report_assets(
         # rather than pay for it twice; it runs after the repo stage only if
         # the value is still missing.
         # (Fire: deferred, and the deferred call is then never made.)
-        # POLICY_ENGINE=v2 (read once per run): the deterministic engine is the
-        # ONE policy writer; every v1 policy AI / regex fallback below is off.
+        # POLICY_ENGINE=v2 (read once per run): the policy engine's projection is
+        # the ONE policy writer; every v1 policy AI / regex fallback below is off.
         from backend.policy_engine import engine_version as _pe_version
         _pe_v2 = _pe_version() == "v2"
         _defer_excess = (((os.getenv("USE_REPO_PIPELINE", "false").lower() == "true"
@@ -5187,9 +5188,11 @@ def _precompute_report_assets(
             _pe_holder = _pe_nr
         elif _use_repo and repo and _pe_v2:
             # ── POLICY_ENGINE=v2: THE ONE AUTHORITATIVE POLICY STAGE ────────
-            # The deterministic engine (convert -> derive -> adapter) REPLACES
-            # the v1 relevance classify call below: zero provider calls, and
-            # the v1 re-judge never runs beside it (no double run).
+            # The policy engine (model -> P9 mapping -> derive -> adapter)
+            # REPLACES the v1 relevance classify call below: its P9 mapping is
+            # the ONE relevance judgement (one classify-tier call, none when a
+            # valid persisted mapping matches the inputs); derivation and the
+            # projection make no call; the v1 re-judge never runs beside it.
             try:
                 from backend.rag.repo_fill import _apply_policy_structure
                 fields.pop("_policy_lists_extracted", None)

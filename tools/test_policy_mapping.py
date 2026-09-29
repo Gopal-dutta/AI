@@ -23,6 +23,9 @@ fake that answers from a script (recorded synthetic replies), never a model.
   R  cache key identity + for_derivation staleness gate
   S  derive(policy, claim) unchanged; derive(..., mapping) deterministic; no P10
   T  03986 / BI-only / transit regressions with a mapping; the local corpus (offline, fake replies)
+  U  A69: one claim-side / policy-side split (P8's S0 route outranks the coarse doc_type)
+  V  A70: a definite maps_affected_subject rests on the subjects it names, each supported
+  Y  production integration (adapter.apply_v2, injected call, stored case)
   Z  isolation, no literal
 
     venv/Scripts/python.exe tools/test_policy_mapping.py
@@ -310,12 +313,26 @@ ok(rec(res_h, "x1").answer == "insufficient_facts" and rec(res_h, "x1").status =
    "B  ungrounded-only exclusion 'direct' -> insufficient_facts (open)")
 ok(rec(res_h, "w1").answer == "insufficient_facts" and rec(res_h, "w1").status == "downgraded",
    "B  ungrounded-only warranty 'applicable' -> insufficient_facts (open)")
-res_hv = MP.run(POLICY, hall, PAGES, Fake(default=lambda r, blk: {"answer": "true", "maps_affected_subject": "true",
-                                                                     "subject_ids": ids_of(blk, "subjects"),
-                                                                     "claim_ids": ids_of(blk, "causes")[:1]}
-                                             if r["type"] == "insured_value" else None))[0]
-ok(rec(res_hv, "v1").maps_affected_subject == "uncertain" and rec(res_hv, "v1").status == "downgraded",
-   "B  insured value mapped on ungrounded support only -> maps_affected_subject uncertain")
+
+def claim_q(cause_quote, subject_quotes, cause_page=1):
+    """claim() with each subject's own quote (A70: a subject's grounding is its own)."""
+    return CL.build_claim_model(
+        [{"kind": "cause", "text": "fire broke out in the godown due to a short circuit",
+          "source": src("claim_form", CF, cause_page, cause_quote)}] +
+        [{"kind": "subject", "ref": "s%d" % i, "description": d, "source": src("claim_form", CF, 1, q)}
+         for i, (d, q) in enumerate(subject_quotes)] +
+        [{"kind": "interest", "interest": "material_damage", "occurred": "true", "claimed": "true",
+          "source": src("claim_form", CF, 1, "Stock of cotton bales damaged")}])
+
+
+hall_all = claim_q("Flood water entered the premises", [("stock of cotton bales", "Motor winding burnt out")])
+res_hv = MP.run(POLICY, hall_all, PAGES, Fake(default=lambda r, blk: {"answer": "true", "maps_affected_subject": "true",
+                                                                         "subject_ids": ids_of(blk, "subjects"),
+                                                                         "claim_ids": ids_of(blk, "causes")[:1]}
+                                                 if r["type"] == "insured_value" else None))[0]
+ok(rec(res_hv, "v1").maps_affected_subject == "uncertain" and rec(res_hv, "v1").answer == "uncertain"
+   and rec(res_hv, "v1").status == "downgraded",
+   "B  insured value mapped on ungrounded support only (cause AND subject hallucinated) -> answer + maps_affected_subject open")
 res_g = MP.run(POLICY, claim(), PAGES, Fake(script={"S1": T()}))[0]
 ok(rec(res_g, "S1").status == "answered" and rec(res_g, "S1").answer == "true", "B  grounded support + true -> kept (eligible)")
 dh = D.derive(POLICY, hall, res_h)
@@ -784,6 +801,7 @@ ok(st_t.state != "triggered" and next(s for s in dlt0.sublimits if s.vid == "v5"
    "T  transit: a site / location limit does not map to a transit loss automatically")
 ok(rec(ra, "SA").policy_id != rec(ra, "SB").policy_id and rec(ra, "SA").answer != rec(ra, "SB").answer,
    "T  A62: same-title sections stay independent")
+from backend.policy_engine import extract as EX  # noqa: E402
 
 # local corpus: stored cases, offline, fake replies ────────────────────────────
 from backend.policy_engine import adapter as AD  # noqa: E402
@@ -800,14 +818,13 @@ if stored and os.getenv("POLICY_MAPPING_CORPUS", "1") != "0":
         if not isinstance(repo, dict) or not repo.get("documents"):
             continue
         cm = AD.claim_from_repo(repo)
-        names = [n for n, t in (repo.get("doc_types") or {}).items() if str(t).upper() not in AD.POLICY_DOC_TYPES]
+        names = sorted(AD.claim_documents(repo))
         sid = os.path.splitext(os.path.basename(fp))[0]
         from backend.rag.ingestion import session_upload_dir  # noqa: E402
         cpages = AD.stored_pages(session_upload_dir(sid), names) if os.path.isdir(session_upload_dir(sid)) else {}
         gr = MP.ground_claim(cm, cpages)
         srcs = [s for g in gr.values() for s in g.sources]
-        pol_docs = set(AD.POLICY_DOC_TYPES)
-        ok(all(s.document_id not in [n for n, t in (repo.get("doc_types") or {}).items() if str(t).upper() in pol_docs]
+        ok(all(s.document_id in names
                for s in srcs if s.source_type == "claim_document"),
            "T  corpus %s: claim facts grounded against claim documents only (%d sources, %d supported)"
            % (sid[:24], len(srcs), sum(1 for s in srcs if s.supports)))
@@ -816,6 +833,196 @@ if stored and os.getenv("POLICY_MAPPING_CORPUS", "1") != "0":
         if n_ok >= 7:
             break
 ok(True, "T  local corpus: %d stored case(s) grounded offline" % n_ok)
+
+# ═════════════════════════════════════════════════════════════════════════════
+print("\nU  A69: ONE claim-side / policy-side document split (P8's S0 route over the coarse classifier)")
+_RC = {"read": False, "role": "claim_form", "subrole": None, "mode": "", "reason": "S0 role claim_form"}
+_RP = {"read": True, "role": "schedule", "subrole": None, "mode": "full", "reason": "S0 role schedule"}
+_CFQ = "Flood water entered the premises"
+_SCHQ = "Perils insured: storm, tempest, flood and inundation"
+u_pages = {"cf_policy.pdf": [{"page_no": 1, "text": "Claim form\nCause of loss: %s through the rear shutter." % _CFQ}],
+           "sched.pdf": [{"page_no": 1, "text": "Policy schedule\n%s" % _SCHQ}],
+           "jir.pdf": [{"page_no": 1, "text": "Joint inspection\nWater marks two feet high on the stock"}],
+           "old_pol.pdf": [{"page_no": 1, "text": "Policy schedule (v1-era)\nCause: none"}]}
+
+
+def u_repo(routes=True):
+    docs = {"cf_policy.pdf": {"doc_type": "POLICY", "fields": {"cause_of_loss_short": _CFQ},
+                              "field_pages": {"cause_of_loss_short": "1"}},
+            "sched.pdf": {"doc_type": "POLICY", "fields": {"cause_of_loss_short": _SCHQ},
+                          "field_pages": {"cause_of_loss_short": "1"}},
+            "jir.pdf": {"doc_type": "JIR", "fields": {"cause_of_loss_short": "Water marks two feet high on the stock"},
+                        "field_pages": {"cause_of_loss_short": "1"}}}
+    if routes:
+        docs["cf_policy.pdf"]["policy_route"] = dict(_RC)
+        docs["sched.pdf"]["policy_route"] = dict(_RP)
+    return {"documents": docs, "doc_types": {n: d["doc_type"] for n, d in docs.items()}}
+
+
+_ur = u_repo()
+_split = AD.claim_documents(_ur)
+_ucm = AD.claim_from_repo(_ur)
+_utexts = [c.text for c in _ucm.causes]
+ok(_split.get("cf_policy.pdf") == "CLAIM_FORM" and any(_CFQ.lower() in t.lower() for t in _utexts),
+   "U  doc_type POLICY + policy_route.read=false (claim_form): its claim fact enters the ClaimModel, typed CLAIM_FORM")
+ok(any(s.category == "claim_form" and s.document_id == "cf_policy.pdf" for c in _ucm.causes for s in c.sources),
+   "U  the routed claim form's source category is its grounded role (claim_form)")
+_uc_pages = {n: p for n, p in u_pages.items() if n in _split}
+ok("cf_policy.pdf" in _uc_pages and "sched.pdf" not in _uc_pages,
+   "U  the routed claim form's stored page is claim-side text (the split the prefetch's _v2_claim_pages uses)")
+_ug = MP.ground_claim(_ucm, _uc_pages)
+_ucf = next(c for c in _ucm.causes if any(s.document_id == "cf_policy.pdf" for s in c.sources))
+ok(_ug[_ucf.cause_id].supports and any(s.status == "verified" for s in _ug[_ucf.cause_id].sources),
+   "U  that claim fact is VERIFIED against its own stored page")
+ok("sched.pdf" not in _split and not any(s.document_id == "sched.pdf" for c in _ucm.causes for s in c.sources)
+   and not any(_SCHQ.lower() in (c.text or "").lower() for c in _ucm.causes),
+   "U  doc_type POLICY + policy_route.read=true: NEVER in the ClaimModel, no policy wording becomes a claim fact")
+ok(_split.get("jir.pdf") == "JIR" and any(s.document_id == "jir.pdf" for c in _ucm.causes for s in c.sources),
+   "U  an ordinary claim document is unchanged (its own type, its facts in)")
+_uo = u_repo(routes=False)
+ok(set(AD.claim_documents(_uo)) == {"jir.pdf"} and not any(s.document_id in ("cf_policy.pdf", "sched.pdf")
+                                                         for c in AD.claim_from_repo(_uo).causes for s in c.sources),
+   "U  an OLD repo (no policy_route): policy-classified documents stay policy-side, exactly as before")
+_un = u_repo()
+_un["documents"]["cf_policy.pdf"]["policy_read"] = {"policy": {"sections": []}}
+ok("cf_policy.pdf" not in AD.claim_documents(_un), "U  a document carrying a native policy read is never claim-side")
+for _role, _want in (("not_policy", "GENERAL"), ("unknown", "GENERAL"), ("certificate", "GENERAL")):
+    _rr = u_repo()
+    _rr["documents"]["cf_policy.pdf"]["policy_route"] = dict(_RC, role=_role)
+    ok(AD.claim_documents(_rr).get("cf_policy.pdf") == _want,
+       "U  route read=false, role %s -> %s (unknown category; never a guessed FIR / JIR / survey)" % (_role, _want))
+_pol_side = [n for n in _ur["doc_types"] if n not in _split]
+ok(not set(_pol_side) & set(_split) and set(_pol_side) | set(_split) == set(_ur["doc_types"]),
+   "U  every document is on exactly ONE side (never both policy and claim evidence)")
+ok(_raises(lambda: CL.statements_from_fields("sched.pdf", "POLICY", {"cause_of_loss_short": "x"}, {})),
+   "U  P5 itself still refuses a POLICY document (the fix is in the bridge, not in P5)")
+_pf_src = io.open(os.path.join(_ROOT, "backend", "rag", "report_prefetch.py"), encoding="utf-8").read()
+_prime = _pf_src.split("def _prime_policy_v2", 1)[1].split("\ndef ", 1)[0]
+ok("claim_documents(repo)" in _prime and "POLICY_DOC_TYPES" not in _prime,
+   "U  _prime_policy_v2 takes its claim / policy split from adapter.claim_documents (one rule, never a second)")
+_ad_src = io.open(os.path.join(_ROOT, "backend", "policy_engine", "adapter.py"), encoding="utf-8").read()
+ok("for name, dt in claim_documents(repo).items()" in _ad_src.split("def claim_from_repo", 1)[1].split("\ndef ", 1)[0],
+   "U  claim_from_repo reads the same split")
+# the prefetch's own function, run on the routed repo (stored_pages with no files on disk -> the fallback pages)
+import backend.rag.report_prefetch as _RPF  # noqa: E402
+_upr = u_repo()
+_RPF._prime_policy_v2(_upr, "zqx_no_such_case_0000", [(n, p["page_no"], p["text"]) for n, ps in u_pages.items()
+                                                       if n in _upr["doc_types"] for p in ps], None)
+ok("cf_policy.pdf" in _upr["_v2_claim_pages"] and "cf_policy.pdf" not in _upr["_v2_pages"]
+   and "sched.pdf" in _upr["_v2_pages"] and "sched.pdf" not in _upr["_v2_claim_pages"],
+   "U  _prime_policy_v2: the routed claim form's page is in _v2_claim_pages, the schedule's stays policy-side only")
+_upo = u_repo(routes=False)
+_RPF._prime_policy_v2(_upo, "zqx_no_such_case_0000", [(n, p["page_no"], p["text"]) for n, ps in u_pages.items()
+                                                       if n in _upo["doc_types"] for p in ps], None)
+ok(set(_upo["_v2_claim_pages"]) == {"jir.pdf"} and set(_upo["_v2_pages"]) == {"cf_policy.pdf", "sched.pdf"},
+   "U  _prime_policy_v2 on an old repo: the legacy doc_type split, unchanged")
+_uconv = EX.build_conversion(_ur, {n: p for n, p in u_pages.items() if n not in _split})
+ok(EX.doc_state("cf_policy.pdf", _ur["documents"]["cf_policy.pdf"]) == "claim"
+   and EX.doc_state("sched.pdf", _ur["documents"]["sched.pdf"]) == "legacy",
+   "U  P8 semantics unchanged: the routed claim form is 'claim', the read schedule policy-side (%s)" % _uconv.source)
+
+# ═════════════════════════════════════════════════════════════════════════════
+print("\nV  A70: a definite maps_affected_subject rests on the subjects it NAMES")
+_vpg = {CF: [{"page_no": 1, "text": "Cause: Fire broke out in the godown due to a short circuit.\n"
+                                    "Stock of cotton bales damaged. Office furniture charred."}]}
+_FQ = "Fire broke out in the godown due to a short circuit"
+
+
+def v_case(subjects, cause_quote=_FQ):
+    cm = claim_q(cause_quote, subjects)
+    g = MP.ground_claim(cm, _vpg)
+    eid = MP.event_views(cm)[0][0]
+    blk, allowed = MP._claim_block(eid, MP.event_views(cm)[0][1], {}, g, [])
+    return cm, g, eid, allowed
+
+
+def v_rec(cm, g, eid, allowed, **raw):
+    return MP.validate_record(dict({"id": "v1", "answer": "true", "reason": "the stock"}, **raw),
+                              {"id": "v1", "type": "insured_value"}, eid, "9.1", 1, allowed, g)
+
+
+_S_OK = ("stock of cotton bales", "Stock of cotton bales damaged")
+_S_BAD = ("stock of cotton bales", "Motor winding burnt out")
+_cm, _g, _e, _al = v_case([_S_OK])
+_s, _c = _cm.subjects[0].subject_id, _cm.causes[0].cause_id
+_r = v_rec(_cm, _g, _e, _al, maps_affected_subject="true", subject_ids=[_s], claim_ids=[_c])
+ok(_g[_s].supports and _g[_c].supports and _r.status == "answered" and _r.maps_affected_subject == "true",
+   "V1 subject grounded + cause grounded -> definite subject mapping kept")
+_cm2, _g2, _e2, _al2 = v_case([_S_OK], cause_quote="Flood water entered the premises")
+_s2, _c2 = _cm2.subjects[0].subject_id, _cm2.causes[0].cause_id
+_r = v_rec(_cm2, _g2, _e2, _al2, maps_affected_subject="true", subject_ids=[_s2], claim_ids=[_c2, _s2])
+ok(not _g2[_c2].supports and _r.status == "answered" and _r.answer == "true" and _r.maps_affected_subject == "true",
+   "V2 subject grounded + cause ungrounded, the answer citing the subject -> both kept definite")
+_r = v_rec(_cm2, _g2, _e2, _al2, maps_affected_subject="true", subject_ids=[_s2], claim_ids=[_c2])
+ok(_r.status == "downgraded" and _r.answer == "uncertain" and _r.maps_affected_subject == "true",
+   "V2 subject grounded + cause ungrounded, citing only the cause -> relevance open, the SUBJECT answer (its own evidence) kept")
+_cm3, _g3, _e3, _al3 = v_case([_S_BAD])
+_s3, _c3 = _cm3.subjects[0].subject_id, _cm3.causes[0].cause_id
+_r3 = v_rec(_cm3, _g3, _e3, _al3, maps_affected_subject="true", subject_ids=[_s3], claim_ids=[_c3])
+ok(not _g3[_s3].supports and _g3[_c3].supports and _r3.status == "downgraded" and _r3.answer == "true"
+   and _r3.maps_affected_subject == "uncertain" and "MAPPING_UNGROUNDED_SUPPORT" in _r3.reason_codes,
+   "V3 subject UNgrounded + cause grounded -> answer true kept, maps_affected_subject uncertain, downgraded "
+   "(MAPPING_UNGROUNDED_SUPPORT) — the exact adversarial reply")
+_r = v_rec(_cm3, _g3, _e3, _al3, maps_affected_subject="false", subject_ids=[_s3], claim_ids=[_c3])
+ok(_r.maps_affected_subject == "uncertain" and _r.status == "downgraded", "V3 ... a definite FALSE on an ungrounded subject is opened too")
+_cm4 = CL.build_claim_model([
+    {"kind": "event", "event": "E1", "description": "fire in the godown", "source": src("claim_form", CF, 1, _FQ)},
+    {"kind": "subject", "event": "E1", "ref": "s", "description": "stock of cotton bales",
+     "source": src("claim_form", CF, 1, "Motor winding burnt out")}])
+_g4 = MP.ground_claim(_cm4, _vpg)
+_e4 = MP.event_views(_cm4)[0][0]
+_al4 = MP._claim_block(_e4, MP.event_views(_cm4)[0][1], {}, _g4, [])[1]
+_s4 = _cm4.subjects[0].subject_id
+_r = v_rec(_cm4, _g4, _e4, _al4, maps_affected_subject="true", subject_ids=[_s4], claim_ids=[_e4])
+ok(_g4[_e4].supports and not _g4[_s4].supports and _r.answer == "true" and _r.maps_affected_subject == "uncertain",
+   "V4 subject ungrounded + a GROUNDED event id cited -> relevance kept, subject mapping still open")
+_cm5, _g5, _e5, _al5 = v_case([_S_OK, ("office furniture", "Computer server rack melted")])
+_ss5 = [s.subject_id for s in _cm5.subjects]
+_r = v_rec(_cm5, _g5, _e5, _al5, maps_affected_subject="true", subject_ids=_ss5, claim_ids=[_cm5.causes[0].cause_id])
+ok(sum(_g5[x].supports for x in _ss5) == 1 and _r.maps_affected_subject == "uncertain" and _ss5[1] in (_r.reason or ""),
+   "V5 two named subjects, one grounded one not -> never 'definitely maps both' (open, the ungrounded one named)")
+_r = v_rec(_cm, _g, _e, _al, maps_affected_subject="true", subject_ids=["subject:invented"], claim_ids=[_c])
+ok(_r.status == "rejected", "V6 an invented subject id -> rejected")
+_r = v_rec(_cm, _g, _e, _al, maps_affected_subject="true", subject_ids=[_c], claim_ids=[_c])
+ok(_r.status == "rejected", "V6 a cause id passed as a subject -> rejected")
+_two_al = MP._claim_block("E1", [cm for ev, cm, _u in MP.event_views(two) if ev == "E1"][0], {},
+                          MP.ground_claim(two, PAGES), [])[1]
+_e2s = [s.subject_id for s in two.subjects if "E2" in (s.event_ids or [])]
+_r = MP.validate_record({"id": "v1", "answer": "true", "maps_affected_subject": "true", "subject_ids": _e2s,
+                         "claim_ids": [c.cause_id for c in two.causes if "E1" in (getattr(c, "event_ids", None) or [getattr(c, "event_id", None)])]},
+                        {"id": "v1", "type": "insured_value"}, "E1", "9.1", 1, _two_al, MP.ground_claim(two, PAGES))
+ok(_e2s and _r.status == "rejected", "V7 a subject of ANOTHER event -> rejected")
+_r = v_rec(_cm, _g, _e, _al, maps_affected_subject="true", subject_ids=[], claim_ids=[_c])
+ok(_r.maps_affected_subject == "uncertain" and _r.answer == "true" and _r.status == "downgraded",
+   "V8 a definite subject answer naming NO subject (e.g. resting on an amount match) -> open; relevance kept")
+_cm8 = claim()                               # carries a claimed amount (Rs 12,50,000)
+_g8 = MP.ground_claim(_cm8, PAGES)
+_e8 = MP.event_views(_cm8)[0][0]
+_al8 = MP._claim_block(_e8, MP.event_views(_cm8)[0][1], {}, _g8, [])[1]
+_amt = [v.value_id for v in _cm8.values if v.value_id]
+_r = v_rec(_cm8, _g8, _e8, _al8, maps_affected_subject="true", subject_ids=_amt, claim_ids=[_cm8.causes[0].cause_id])
+ok(_amt and _r.status == "rejected", "V8 a claim AMOUNT id passed as the subject -> rejected (an amount is never subject evidence)")
+# derive: the operative value is never confirmed by an ungrounded subject, and never swapped
+_d3 = D.derive(POLICY, _cm3)
+_fk = Fake(default=lambda r, blk: {"answer": "true", "claim_ids": ids_of(blk, "causes")[:1],
+                                   **({"maps_affected_subject": "true", "subject_ids": ids_of(blk, "subjects")}
+                                      if r["type"] == "insured_value" else {})})
+_res3 = MP.run(POLICY, _cm3, _vpg, _fk)[0]
+_dm3 = D.derive(POLICY, _cm3, _res3)
+ok(all(r.maps_affected_subject in (None, "uncertain") for r in _res3.records),
+   "V9 end to end (the exact adversarial reply over a hallucinated subject): no definite subject mapping survives")
+ok(_dm3.operative_value.vids == _d3.operative_value.vids and _dm3.operative_value.status == _d3.operative_value.status,
+   "V9 derive never selects / swaps another Sum Insured because of it (%s %s)" % (_d3.operative_value.status, _d3.operative_value.vids))
+if _d3.operative_value.status in ("resolved", "resolved_per_subject"):
+    ok(_dm3.operative_value.derivation.confidence != "high"
+       and "MAPPING_UNGROUNDED_SUPPORT" in _dm3.operative_value.derivation.reason_codes,
+       "V10 the operative value rests on an unsupported subject mapping -> never HIGH (non-printable), "
+       "MAPPING_UNGROUNDED_SUPPORT")
+else:
+    ok(_dm3.operative_value.status != "resolved", "V10 the operative value stays open (%s)" % _d3.operative_value.status)
+_res1 = MP.run(POLICY, _cm, _vpg, _fk)[0]
+ok(D.derive(POLICY, _cm, _res1).operative_value.derivation.confidence == D.derive(POLICY, _cm).operative_value.derivation.confidence,
+   "V10 control: the same reply over a GROUNDED subject leaves the rules' confidence as it was")
 
 # ═════════════════════════════════════════════════════════════════════════════
 print("\nY  production integration (adapter.apply_v2 with an injected call; stored case, offline)")
@@ -829,8 +1036,8 @@ if _yc and os.getenv("POLICY_MAPPING_CORPUS", "1") != "0":
     _yrepo0 = json.load(io.open(_yc[0], encoding="utf-8"))
     _yt = _yrepo0.get("doc_types") or {}
     _yup = session_upload_dir(_ysid)
-    _ypol = AD.stored_pages(_yup, [n for n, t in _yt.items() if str(t).upper() in AD.POLICY_DOC_TYPES])
-    _ycl = AD.stored_pages(_yup, [n for n, t in _yt.items() if str(t).upper() not in AD.POLICY_DOC_TYPES])
+    _ypol = AD.stored_pages(_yup, [n for n in _yt if n not in AD.claim_documents(_yrepo0)])
+    _ycl = AD.stored_pages(_yup, sorted(AD.claim_documents(_yrepo0)))
 
     def _yrun(call=None, repo=None):
         repo = repo if repo is not None else dict(copy.deepcopy(_yrepo0), _v2_pages=_ypol, _v2_claim_pages=_ycl)
@@ -888,6 +1095,15 @@ _users = sorted(os.path.basename(p) for p in glob.glob(os.path.join(_ROOT, "back
 ok(_users == ["adapter.py"], "Z  mapping.py does not spread beyond the adapter (%s)" % _users)
 ok(not re.search(r"^\s*(from|import)\s+backend\.policy_engine", pf, re.M) or "mapping" not in
    " ".join(re.findall(r"from backend\.policy_engine[^\n]*", pf)), "Z  the prefetch never names the mapping module")
+
+_stale = {rel: re.findall(r"(?i)zero provider calls?|deterministic engine \(convert", io.open(os.path.join(_ROOT, rel), encoding="utf-8").read())
+          for rel in ("backend/policy_engine/adapter.py", "backend/rag/repo_fill.py", "backend/rag/report_prefetch.py")}
+_cl = io.open(os.path.join(_ROOT, "CLAUDE.md"), encoding="utf-8").read().split("### 5.12", 1)[1].split("\n## ", 1)[0]
+_adoc = io.open(os.path.join(_ROOT, "backend/policy_engine/adapter.py"), encoding="utf-8").read()
+ok(not any(_stale.values()) and "Zero provider calls there" not in _cl and "P9 mapping" in _cl
+   and "ZERO provider\ncalls; apply_v2 additionally runs the P9 mapping" in _adoc,
+   "Z  A71: no current v2 architecture text claims zero provider calls (P9 is the one injected classify call) %s"
+   % {k: v for k, v in _stale.items() if v})
 
 print("\n%d checks, %d failed" % tuple(CHECKS))
 sys.exit(1 if CHECKS[1] else 0)

@@ -1,4 +1,4 @@
-# Policy Intelligence Engine — Change Record (P0A → P9)
+# Policy Intelligence Engine — Change Record (P0A → P9, P9 reclosed)
 
 Companion to `POLICY_ENGINE_PLAN.md` (the roadmap) and `CLAUDE.md` (the rulebook).
 This file records **what each completed phase actually delivered**: files, decisions,
@@ -9,8 +9,11 @@ is final once the phase is closed.
 
 - **Latest fully closed phase: P9** — the grounded claim-to-policy mapping (S8), which under
   `POLICY_ENGINE=v2` is the ONE relevance judgement and replaces the v1 relevance re-judge (below);
-  closed after its closure audit (A63 – A68, zero known P9 blockers). It also DELIVERS the
-  claim-evidence page grounding deferred from P5. P0A – P8 closed (normative replay
+  closed after its closure audit (A63 – A68), then **REOPENED after independent post-commit review**
+  for A69 – A71 (a P8-routed claim document dropped from the ClaimModel / claim grounding, a subject
+  mapping satisfied by any grounded fact, stale zero-provider-call docs), fixed, revalidated and
+  **RECLOSED** (zero known P9 blockers). It also DELIVERS the claim-evidence page grounding deferred
+  from P5. P0A – P8 closed (normative replay
   **17 PASS / 0 REVIEW / 0 FAIL**, review registry empty; stored replay 7 / 7).
 - **Next eligible phase: P10** (the Builder derivation panel, view only) — **NOT STARTED**,
   starts only on the user's instruction. **P11 NOT STARTED.**
@@ -68,6 +71,7 @@ instruction (branch `policy-engine-cloud` from P6).
 | P8 | 2026-09-29 | **closed** (closure audit: A52 – A61 found and fixed, A52's class also fixed in the P7 converter; zero known P8 blockers) | extract 182 · adapter 124 · derive 326 · golden spec 409 · model 83 · claim 164 · reconcile 182 · numbers 273 · layout 131 (LOCAL: storage/ + Cases/ sweeps, the 03986 regression and the real prefetch runs RUN) |
 | P8 reopened (A62) | 2026-09-29 | **reclosed** (reopened after independent post-commit review for one defect: section identity was the printed title alone; now title + grounded P2 path + interest + subject matter, ambiguity keeps both) | extract 201 · adapter 124 · derive 326 · golden spec 409 · model 83 · reconcile 182 · normative replay 17 / 0 / 0 · stored replay 7 / 7 (LOCAL: corpus + 03986 RUN) |
 | P9 | 2026-09-29 | **closed** (closure audit: A63 – A68 found and fixed, none in P0 – P8; the P5 claim-evidence grounding deferral DELIVERED) | mapping 168 · extract 201 · adapter 124 · derive 326 · golden spec 421 · model 83 · claim 164 · reconcile 182 · numbers 273 · layout 131 · cost pass 92 · normative replay 17 / 0 / 0 · stored replay 7 / 7 (LOCAL: corpus, 03986, both real prefetch runs and the 7-case counting-stub benchmark RUN) |
+| P9 reopened (A69 – A71) | 2026-09-29 | **reclosed** (reopened after independent post-commit review: A69 the P7 claim bridge / P9 claim pages ignored P8's S0 route, dropping P8-routed claim documents (P7 / P8 revalidated, no other P7 / P8 behaviour changed); A70 subject-specific grounding; A71 stale zero-call docs) | mapping 203 · extract 201 · adapter 124 · derive 326 · golden spec 421 · model 83 · claim 164 · reconcile 182 · numbers 273 · layout 131 · cost pass 92 · normative replay 17 / 0 / 0 · stored replay 7 / 7 (LOCAL: corpus, 03986, both real prefetch runs and the 7-case counting-stub benchmark RUN) |
 
 ---
 
@@ -1653,4 +1657,38 @@ engagement; warranties — applicable is never breached; A62 — same-title sect
 becomes default (plan §15.1); the P10 Builder panel (mapping records are surveyor / engine data,
 never printed); stored cases map on their next v2 prefetch (no backfill).
 `POLICY_ENGINE` defaults to v1. **Zero known P9 blockers. P9 CLOSED. P10 NEXT — NOT STARTED.
+P11 NOT STARTED.** *(as at the P9 closure at `14224d9`; superseded — P9 was reopened for A69 – A71
+and reclosed, below.)*
+
+### P9 reopened — claim routing, subject grounding, stale docs (A69 – A71) (2026-09-29, starting commit `14224d9`)
+
+P9 was CLOSED at `14224d9`. An independent post-commit review found two implementation defects and
+one documentation contradiction; under the phase-closure rule P9 was **REOPENED** for them alone,
+each reproduced on `14224d9` before the fix, fixed generically, revalidated and **RECLOSED**. P10 was
+not started.
+
+| # | Defect | Class | Fix / guard |
+|---|---|---|---|
+| A69 | A document the coarse classifier called POLICY but P8's S0 did NOT read as a contract (`policy_route.read` false: claim form, certificate, not_policy, unknown) keeps its claim-side menu extraction (P8) — yet `adapter.claim_from_repo` passed the legacy `doc_type` POLICY into P5, which refused it, and `_prime_policy_v2` split claim pages by `doc_type` too: its claim facts left the ClaimModel and its page left `_v2_claim_pages`. Reproduced on `14224d9`: a routed claim form's "Flood water entered the premises" gave ClaimModel causes `[]` and no claim page | P7 claim bridge x P8 routing (P8 introduced routed claim documents without updating the P7 bridge), carried into P9's claim pages. P7 / P8 briefly reopened for the bridge and revalidated with this reclosure (extract 201 / 0, adapter 124 / 0, stored replay 7 / 7); no other P7 / P8 behaviour changed | ONE split, `adapter.claim_documents(repo)`, read by BOTH `claim_from_repo` and `_prime_policy_v2` (the prefetch's approved name `POLICY_DOC_TYPES` replaced by `claim_documents`): route read=false (and no native read) -> claim side, typed CLAIM_FORM for role claim_form, else GENERAL (unknown category, never a guessed FIR / JIR / survey); route read=true or a native read -> policy side only; NO route (an old repo) -> the legacy doc_type split, unchanged. P5 still refuses every policy type (the fix is in the bridge). Every document is on exactly one side; the routed document's pages move from `_v2_pages` (never read for it) to `_v2_claim_pages` (U) |
+| A70 | `validate_record` checked that `subject_ids` are this event's subjects, but the grounding gate counted only `claim_ids`: a definite `maps_affected_subject` survived on an unrelated grounded cause while the subject's own quote was hallucinated. Reproduced on `14224d9`: subject S1 ungrounded, cause C1 verified, reply `answer true, maps_affected_subject true, subject_ids [S1], claim_ids [C1]` gave `answered / true / true` | P9 blocker | a DEFINITE `maps_affected_subject` (true or false) needs non-empty `subject_ids`, every one this event's subject (else rejected, as before) AND every one supported; otherwise it is `uncertain`, the record `downgraded` with `MAPPING_UNGROUNDED_SUPPORT`. The relevance answer is judged on its own `claim_ids` and kept when they are supported; a grounded subject's answer is kept when only the cause is ungrounded. `derive._map_operative` then sees the subject mapping OPEN: the rules' operative value is kept (never another value selected), capped below HIGH (non-printable). `MAPPING_VERSION` p9.1 -> p9.2, so a mapping validated under the old gate is never reused (V1 – V10, B) |
+| A71 | Current architecture text still said v2 makes zero provider calls (`CLAUDE.md` §5.12, the adapter module / `apply_v2` docstrings, `repo_fill._apply_policy_v2`, two prefetch comments) — untrue since P9 | documentation contradiction | corrected: P8 reads when a native extraction is built / rebuilt; P9 is ONE injected classify-stage judgement, zero-call when a valid persisted mapping matches; P6 / P7 deterministic; v1 unchanged. Guarded (Z: A71). Statements scoped to the P7 / P8 closures stay as labelled history |
+
+**Evidence** (offline: providers, cloud OCR, embeddings and sockets poisoned; zero billed calls)
+
+- `test_policy_mapping.py` **203 / 0** (168 inherited + U 18 · V 16 · Z 1; guard B updated to the A70
+  contract with a genuinely ungrounded-only fixture — cause AND subject hallucinated — never loosened);
+  extract **201 / 0**; adapter **124 / 0** (both real prefetch runs RUN); derive **326 / 0**; golden
+  spec 421 · model 83 · claim 164 · reconcile 182 · numbers 273 · layout 131 · cost pass 92 — all 0
+  failed; normative replay **17 PASS / 0 REVIEW / 0 FAIL**; stored replay **7 / 7**; `compileall` clean.
+- Counting-stub benchmark, 7 cases, `14224d9` vs the fix, v1 AND v2: call classes, prompt / prefix
+  characters and the field-key set **identical** in every case (no stored case carries a P8-routed
+  claim document yet); v2: `v1_policy_relevance` 0, exactly one `p9_policy_mapping` per case — the
+  routing correction adds no call.
+- Production suites vs `14224d9` (quality gate 144, policy report data 86, applicability 85, common
+  layer 171, optimization 27, efficiency 49, report spec 156, field matrix 980, document agnostic 360,
+  realtest 74, Fire ILA 218 — 0 failed): every red identical and PRE-EXISTING (`test_integrity_gate`
+  "the document that completed keeps its fields"; `test_plan_guards` U-9, X-13;
+  `test_fire_ila_corrections` "04118: no eyewitness section").
+
+`POLICY_ENGINE` defaults to v1. **Zero known P9 blockers. P9 RECLOSED. P10 NEXT — NOT STARTED.
 P11 NOT STARTED.**

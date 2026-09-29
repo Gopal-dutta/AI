@@ -1758,7 +1758,11 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 ### P9 — The mapping call (S8)
 - **Status (2026-09-29): CLOSED** after its closure audit (A63 – A68; mapping 168 / 0, extract 201 / 0, adapter 124 / 0,
   normative replay 17 / 0 / 0, stored replay 7 / 7; v1 identical; v2 adds one `p9_policy_mapping` call per case and no
-  v1 re-judge). P10 NEXT — NOT STARTED.
+  v1 re-judge). REOPENED 2026-09-29 after independent post-commit review for A69 – A71 (the P7 claim
+  bridge and P9 claim pages ignored P8's S0 route — one split `adapter.claim_documents` now; a definite
+  `maps_affected_subject` needs its named subjects supported; stale zero-call docs); fixed, revalidated
+  (mapping 203 / 0, extract 201 / 0, adapter 124 / 0, derive 326 / 0, replay 17 / 0 / 0, stored 7 / 7)
+  and **RECLOSED**. P10 NEXT — NOT STARTED.
 - [x] `mapping.py`; `tools/test_policy_mapping.py`; `test_cost_pass` guards updated to the new contract.
 - [x] **Claim-evidence page grounding** — DELIVERED (`mapping.ground_claim`; the hallucinated-quote test is
   `test_policy_mapping.py` B) (deferred from P5, reassigned here from "the P7 / P8 readers": P7 did not
@@ -1871,6 +1875,7 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 | 2026-09-29 | P9: the mapping is a GATE over the P6 rules, never contract evidence (policy truth / P4 > grounded claim facts > mapping > taxonomy): it may hold back or open a conclusion, never manufacture one; no injected call = P6 alone | P9 |
 | 2026-09-29 | P9: claim facts are grounded against the stored CLAIM-document text; a definite mapping resting only on ungrounded support is downgraded (MAPPING_UNGROUNDED_SUPPORT); an API / manual record is never page-verified | P9 (the P5 deferral, delivered) |
 | 2026-09-29 | P9 closed after its closure audit; next eligible phase P10 (not started); P11 not started; `POLICY_ENGINE` default stays v1 | P9 audit |
+| 2026-09-29 | P9 REOPENED for A69 – A71: P8's S0 route outranks the coarse doc_type for the claim side (ONE split, `adapter.claim_documents`, for the ClaimModel AND the claim page text; old repos unchanged; P7 / P8 bridge revalidated); a definite `maps_affected_subject` rests on its named subjects, each supported; current docs no longer claim zero v2 provider calls; P9 RECLOSED; P10 not started; default v1 | independent post-commit review |
 
 ---
 

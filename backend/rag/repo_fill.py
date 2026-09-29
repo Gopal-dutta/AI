@@ -1808,7 +1808,9 @@ def _validate_policy(ps: Dict[str, Any], si_rows: List[Dict[str, Any]]) -> List[
 def _apply_policy_v2(repo: Dict[str, Any], fields: Dict[str, str],
                      prov: Dict[str, Any]) -> None:
     """POLICY_ENGINE=v2: the engine's deterministic projection (policy_engine.adapter)
-    replaces the v1 selection for BOTH departments. Zero provider calls. A failure is
+    replaces the v1 selection for BOTH departments. Its only provider call is the P9
+    mapping (one classify-tier judgement, none when a valid persisted mapping matches the
+    inputs); derivation and projection are deterministic. A failure is
     recorded (POLICY_ENGINE_V2_FAILED) and fails CLOSED — every extracted row stays a
     candidate, nothing is auto-printed, and no v1 relevance call is made instead."""
     from backend.policy_engine import adapter as _pe
