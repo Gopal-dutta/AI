@@ -145,8 +145,11 @@ class Conversion(_Rec):
 # document role -> origin.source_type. A policy_candidate's exact role is not
 # established, so its figures are not confirmed policy evidence (POLICY_SOURCE_UNCONFIRMED
 # when proposed as a policy value); a caller that has confirmed the role passes source_type.
+# 'certificate' is P2's registration / identity certificate (Udyam, GST, incorporation) —
+# affirmative evidence AGAINST being the contract (roles.POLICY_CAPABLE_ROLES leaves it out),
+# so, like a claim form, its figures are never policy evidence.
 ROLE_SOURCE = {"schedule": "policy_document", "annexure": "policy_document", "wording": "policy_document",
-               "declaration": "policy_document", "certificate": "policy_document", "endorsement": "endorsement",
+               "declaration": "policy_document", "certificate": "claim_document", "endorsement": "endorsement",
                "claim_form": "claim_document", "not_policy": "claim_document",
                "policy_candidate": "unknown", "unknown": "unknown"}
 

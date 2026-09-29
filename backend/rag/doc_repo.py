@@ -2098,12 +2098,26 @@ def build_repo(
                         .encode("utf-8", "ignore")).hexdigest()
         for fn, fpages in groups.items()
     }
+    # POLICY_ENGINE=v2 (read at call time): the Policy Intelligence Engine's native
+    # policy read (P8) REPLACES the v1 policy reads of a policy document. Under v1
+    # (the default) the engine's reader is never imported and nothing below changes.
+    from backend.policy_engine import engine_version as _pe_version
+    _pe_v2 = _pe_version() == "v2"
+    _pe_extract = None
+    _ok_profiles = {profile}
+    if _pe_v2:
+        from backend.policy_engine import extract as _pe_extract
+        # a native read (profile + "+p8") is current under v2; a v1 extraction is reused
+        # as it is (the P7 converter reads it) — re-reading it is the billed
+        # rebuild_case --extraction decision, never automatic. Under v1 a native read is
+        # not v1's own extraction, so it is re-extracted.
+        _ok_profiles.add(profile + _pe_extract.PROFILE_SUFFIX)
     to_extract = [
         fn for fn in groups
         if fn not in prev_docs
         or not (prev_docs.get(fn, {}) or {}).get("fields")
         or (prev_docs.get(fn, {}) or {}).get("src_hash") != src_hash[fn]
-        or (prev_docs.get(fn, {}) or {}).get("extraction_profile", "") != profile
+        or (prev_docs.get(fn, {}) or {}).get("extraction_profile", "") not in _ok_profiles
     ]
     reused = [fn for fn in groups if fn not in to_extract]
     if reused:
@@ -2236,8 +2250,53 @@ def build_repo(
                 "src_hash": src_hash.get(fn, ""), "ps_ctx": "",
                 "extraction_profile": "fire"}
 
+    def _p8_policy_doc(fn: str, dtype: str, lay, rt) -> Dict[str, Any]:
+        """POLICY_ENGINE=v2: the ONE read of a policy document (P8, backend.policy_engine
+        .extract) — it replaces the flat menu call, the structured policy pass and the Fire
+        policy read for this document. The prompt carries the document's own text and its
+        S0 role only (never the case digest: it holds claim documents). The flat policy
+        facts and `policy_structure` are its one-way back-compat projection."""
+        def _p8_call(prompt: str, prefix: str, mt: int) -> Tuple[str, bool]:
+            try:
+                from backend.llm.router import call_with_completion
+                with _case_scope(_ledger_case, _pe_extract.READ_OP, document=fn):
+                    with _CALL_GATE():
+                        oc = call_with_completion(router, "cached_complete", prompt,
+                                                  cache_context=prefix, task="deep",
+                                                  max_tokens=mt, system=_pe_extract.SYSTEM)
+                return oc.text, oc.complete
+            except _BUG_EXC as e:
+                log.error("policy read BUG for %s: %s: %s", fn, type(e).__name__, e, exc_info=True)
+                return "", False
+            except Exception as e:
+                log.warning("policy read call failed for %s: %s", fn, e)
+                return "", False
+        read = _pe_extract.read_document(
+            fn, [], _p8_call, layout=lay, workers=_max_concurrent(),
+            max_chars=int(os.getenv("POLICY_READ_WINDOW_CHARS", str(_pe_extract.WINDOW_CHARS))),
+            max_depth=_RECOVERY_MAX_DEPTH, max_calls=_RECOVERY_MAX_CALLS)
+        flat, fpages = _pe_extract.legacy_fields(read, profile)
+        if read.incomplete_units:
+            log.warning("policy read of %s: unit(s) %s NOT completed — their content is not in "
+                        "the model", fn, ", ".join(read.incomplete_units))
+        return {"doc_type": dtype, "fields": flat, "field_pages": fpages,
+                "incomplete_windows": list(read.incomplete_units), "ps_skipped": "",
+                "src_hash": src_hash.get(fn, ""), "ps_ctx": "",
+                "extraction_profile": profile + _pe_extract.PROFILE_SUFFIX,
+                "policy_route": rt, "policy_read": read.to_dict()}
+
     def _extract_one_inner(fn: str, prime: bool = False) -> Tuple[str, Dict[str, Any]]:
         dtype = doc_types[fn]
+        _p8_route = None
+        if _pe_v2 and dtype in ("POLICY", "ENDORSEMENT"):
+            # S0 routes the read: a document P2 does not establish as policy-class
+            # (claim form, not_policy, unknown) is claim evidence and keeps the menu
+            # below — but no v1 policy read runs on it under v2.
+            _lay = _pe_extract.layout_for(fn, [{"page_no": p, "text": tx}
+                                              for _, p, tx in groups[fn]])
+            _p8_route = _pe_extract.route(_lay)
+            if _p8_route["read"]:
+                return fn, _p8_policy_doc(fn, dtype, _lay, _p8_route)
         question = _build_doc_question(dtype, fn)
         # U-3: read the WHOLE document. One window = one call, exactly as
         # before. A document longer than the window is split on page boundaries
@@ -2250,7 +2309,7 @@ def build_repo(
         # FIRE: a policy schedule is read ONCE, by the Fire question alone. A
         # policy-classified document that carries no schedule (a registration
         # certificate) is an ordinary claim document and takes the menu below.
-        if _fire and dtype in ("POLICY", "ENDORSEMENT") and looks_like_schedule(
+        if _fire and not _pe_v2 and dtype in ("POLICY", "ENDORSEMENT") and looks_like_schedule(
                 " ".join(tx for _, _, tx in groups[fn]), fn in _ps_forced):
             return fn, _fire_policy_doc(fn, dtype, windows)
 
@@ -2420,7 +2479,9 @@ def build_repo(
         # the same cached bundle, and is cached by src_hash with everything
         # else, so it costs once per document version.
         _ps_skipped = ""
-        if dtype in ("POLICY", "ENDORSEMENT"):
+        if _p8_route is not None:
+            _ps_skipped = _p8_route["reason"]
+        elif dtype in ("POLICY", "ENDORSEMENT"):
             _full = " ".join(tx for _, _, tx in groups[fn])
             if not looks_like_schedule(_full, fn in _ps_forced):
                 _ps_skipped = ("only %d of %d policy-schedule signal(s)"
@@ -2442,6 +2503,9 @@ def build_repo(
                                   for k, v in ps.items()})
                 except Exception as e:
                     log.warning("policy_structure skipped for %s: %s", fn, e)
+        # a v2-routed policy-class record is marked as v2's: v1 never reuses it as its own (v1 would
+        # also have run its structure pass on it). Under v1 this is exactly `profile`.
+        _xp = profile + (_pe_extract.PROFILE_SUFFIX if _p8_route is not None else "")
         return fn, {"doc_type": dtype, "fields": cleaned,
                     "field_pages": field_pages,
                     "incomplete_windows": _incomplete_flat,
@@ -2454,7 +2518,8 @@ def build_repo(
                     # ONE relevance stage run for it. Stamping ctx_hash here
                     # would let that stage skip a document nothing had judged.
                     "ps_ctx": "",
-                    **({"extraction_profile": profile} if profile else {})}
+                    **({"extraction_profile": _xp} if _xp else {}),
+                    **({"policy_route": _p8_route} if _p8_route is not None else {})}
 
     # Parallel — extraction calls are independent. Only NEW documents are sent.
     #

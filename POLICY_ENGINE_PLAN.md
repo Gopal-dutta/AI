@@ -2,11 +2,11 @@
 
 > **Status:** v0.3 — 2026-09-26 — normalised implementation contract
 > (§2.13 lists the review corrections; §20 the self-audit).
-> **Latest fully closed phase: P7** (P0A – P6 closed after their closure audits — P6 last
-> after the golden-contract normalisation, normative replay 17 PASS / 0 REVIEW / 0 FAIL; P7
-> — the report adapter and the v2 integration behind `POLICY_ENGINE` — closed after its
-> closure audit, `POLICY_ENGINE_CHANGELOG.md`). **Next eligible phase: P8.**
-> **P8 status: NOT STARTED. P9 status: NOT STARTED.** `POLICY_ENGINE` still defaults to `v1`.
+> **Latest fully closed phase: P8** (P0A – P7 closed after their closure audits — normative
+> replay 17 PASS / 0 REVIEW / 0 FAIL; P8 — the native policy read, S1 / S2, which under
+> `POLICY_ENGINE=v2` replaces the v1 policy reads — closed after its closure audit,
+> `POLICY_ENGINE_CHANGELOG.md`). **Next eligible phase: P9 — NOT STARTED.**
+> `POLICY_ENGINE` still defaults to `v1`.
 >
 > **Phase-closure rule (permanent):** a phase is complete only when its known defects
 > are resolved or explicitly classified as intentional later-phase work AND its exit
@@ -1325,7 +1325,7 @@ Typical structures (advisory):
 | XXVIII report rule | S10 + fail-closed rules |
 | XXIX quality check | S3 + S5 + scorecard |
 
-### 11.2 The policy read — draft (finalised in P8)
+### 11.2 The policy read — draft (finalised in P8 as `extract.READ_RULES`; the draft below is the design record)
 
 ```
 POLICY READ — structure, meaning and evidence
@@ -1732,7 +1732,7 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 - [x] Golden-sufficiency polarity audit (2026-09-28; `POLICY_ENGINE_CHANGELOG.md`): A44 – A47 — the guard verifies the direction of its evidence (scope negatives by `peril_fit` / `stage_fit`, related denying indicators only, interest vs cause, period position, positive-vs-negating contradictions, stage limits, excess scope, add-on and warranty states). Guard only; `derive.py` and the 17 goldens unchanged.
 - [x] v1 → model converter and the stored v1 extraction replay — DEFERRED to P7 (decision log 2026-09-27) and DELIVERED there (`adapter.convert_v1`, `policy_replay.py --stored`).
 - **Exit:** scenario matrices 100% — met (40 / 40 + 14 / 14; the 17 normative goldens: 17 PASS, 0 REVIEW, 0 FAIL after the normalisation — every definite expectation resting on the golden's own evidence, the review registry empty, every `must_not_infer` / uncertainty / link gate holding on all 17); scorecard vs the P0B baseline — met on the committed golden policy truth (no banned value primary in any of the 7 cases; v1 printed a banned value in 5 of the 6 cases with a stored v1 output); the stored-extraction comparison is the deferred converter above.
-- **Status (2026-09-27): CLOSED** after the P6 closure audit; REOPENED by the user's review; CLOSED again after the reopened closure audit A22 – A36; **CLOSED** after the golden-contract normalisation pass (C10, A37 – A43; zero known P6 blockers) (`POLICY_ENGINE_CHANGELOG.md`). (P7 has since closed, 2026-09-28.)
+- **Status (2026-09-27): CLOSED** after the P6 closure audit; REOPENED by the user's review; CLOSED again after the reopened closure audit A22 – A36; **CLOSED** after the golden-contract normalisation pass (C10, A37 – A43; zero known P6 blockers) (`POLICY_ENGINE_CHANGELOG.md`). (P7 and P8 have since closed.)
 
 ### P7 — Report adapter and integration behind the flag (S10)
 - [x] `backend/policy_engine/adapter.py` + `backend/data/policy_v1_conversion.json`: `convert_v1` (the stored v1 structured policy extraction -> PolicyModel; every v1 figure re-located on the stored page text — the OCR engine's own cache, else pdfplumber, never a new OCR — grounded or QUARANTINED; a table cell before its duplicate flowing text; a strong P4 component relation before any si_component; v1's classification is `llm_classification`, a v1 relevance verdict is never read; what v1 never extracted is named), `claim_from_repo`, `to_report_fields` (projection only; the §17 Q9 confidence gate decides printability), `apply_v2` / `fail_closed` / `reassert`, `OWNED_KEYS`.
@@ -1743,14 +1743,22 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 - [x] v1 after P7 == v1 before (5 real cases, counting stub: calls, stages, prompt / prefix bytes, key set, values — thread-order only); v2: zero new calls, the replaced v1 policy calls gone; saved reports re-rendered to a temp `REPORTS_DIR` (as-is renders byte-identical to HEAD).
 - [x] Final validation + closure audit (`POLICY_ENGINE_CHANGELOG.md` P7): A48 display cleanup at the write boundary (the fixed point of the prefetch's global display passes, so `reassert` never undoes it; `■` removed, never INR), A49 no v1 excess AI call under v2 even with no pages, A50 unlinked memo / clause references named (`UNLINKED_REFERENCE`, never filled), A51 the real-prefetch poison set completed. Adapter suite 124; P0 – P6 green; normative replay 17 / 0 / 0.
 - **Exit:** met — see `POLICY_ENGINE_CHANGELOG.md` P7 (closure audit, zero known P7 blockers).
-- **Status (2026-09-28): CLOSED.** P8 NOT STARTED.
+- **Status (2026-09-28): CLOSED.** REOPENED 2026-09-29 during the P8 closure audit for one converter defect (A52: an incomplete v1 policy window could still allow automatic printing); fixed (the converter carries incomplete windows, incomplete input fails closed), revalidated (adapter 124 / 0, stored replay 7 / 7) and **RECLOSED** (2026-09-29).
 
 ### P8 — The new policy read (S1, S2)
-- [ ] `extract.py` + §11.2 prompt; role-specific reads; wording index; anchors; completion contract by unit list; back-compat projection; policy core carries every POLICY-menu key with a reader (bench key-set diff).
-- [ ] `tools/test_policy_extract.py`; bench before / after.
+- [x] `backend/policy_engine/extract.py` + the §11.2 prompt (`READ_RULES`): S0 role routing (a claim form / registration certificate / not_policy / unknown document is never read as a contract; the model never changes a role); structural unit windows with cell ids; strict JSON; completion by UNIT (a record enters only from a reply that completed its unit) with bounded recovery by unit list (decompose, missing units only, a lone unit split by blocks / rows, holes named); deterministic grounding of every figure (cell / quote), anchor-sliced wording, TABLE CELL > DUPLICATE FLOWING TEXT; the wording booklet as an exhaustive structural index (per-unit gaps re-read); endorsement effects as evidence only (P4 decides); the native PolicyModel per document and the case merge (`build_conversion`: P4 relations / references / state over the native reads); the ONE-WAY back-compat projection (`legacy_fields`); the policy core carries the v1 POLICY-menu keys with a reader + §7.1 (P8-v2 key set ⊇ P7-v2 on 7 real cases).
+- [x] Integration (v2 only): doc_repo reads an S0-read policy document ONCE natively, replacing its flat menu, structured pass and Fire policy read; `adapter.apply_v2` routes native -> the native model, legacy-only -> the P7 converter (migration fallback), partial -> both, merged; never native -> legacy -> `convert_v1`; incomplete input fails closed in the projection.
+- [x] `tools/test_policy_extract.py` (182), `tools/p8_echo.py` (the offline echo test double), `tools/golden/policy/p8/`; bench before / after (counting stub, 7 real cases: v1 identical to `745b45e`; v2 calls 29 -> 23 on 03986, no duplicate read).
+- **Exit:** met — see `POLICY_ENGINE_CHANGELOG.md` P8 (closure audit A52 – A61, zero known P8 blockers).
+- **Status (2026-09-29): CLOSED.** P9 NEXT — NOT STARTED.
 
 ### P9 — The mapping call (S8)
 - [ ] `mapping.py`; `tools/test_policy_mapping.py`; `test_cost_pass` guards updated to the new contract.
+- [ ] **Claim-evidence page grounding** (deferred from P5, reassigned here from "the P7 / P8 readers": P7 did not
+  implement it and P8 is a POLICY reader). The mapping reads claim facts, so before it may decide anything every
+  ClaimModel statement it reads carries an S3-style grounding status against the stored claim-document page text
+  (verified / fuzzy, or `ungrounded` named). **Exit criterion:** a mapping result resting only on an ungrounded claim
+  fact is never definite (requires_confirmation), proven by a test with a hallucinated claim quote.
 
 ### P10 — Builder derivation panel (view only)
 - [ ] Trigger graph, operative value (or conflict), limits, excess decision, add-on / exclusion / warranty states, missing info, confidence.
@@ -1846,6 +1854,12 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 | 2026-09-28 | P7: `DERIVED_VERSION` stays; a v2 field set is stamped with an engine suffix | P7 |
 | 2026-09-28 | P7: the v1 policy-structure READ still runs under v2 as the converter's input (its replacement is P8's v2 read); the doc_repo ENDORSEMENT classifier regex stays unfixed (shared v1 classification — fixing it changes v1; S0 roles already read endorsements for v2) | P7 closure audit |
 | 2026-09-28 | P7 closed after its closure audit; next eligible phase P8 (not started); `POLICY_ENGINE` default stays v1 | P7 audit |
+| 2026-09-29 | P8: under v2 the native read REPLACES the v1 policy reads of every S0-read policy document (never both); the stored native read IS the policy model, the flat / `policy_structure` fields beside it a one-way projection; the P7 converter is the migration fallback for v1-era documents only | P8 |
+| 2026-09-29 | P8: incomplete policy input (a P8 unit, a v1 window) fails closed — nothing auto-prints while a hole could change a result | P8 closure audit |
+| 2026-09-29 | P7 REOPENED for A52 (the converter did not carry v1 `_incomplete_windows`, so an incomplete legacy window could still auto-print); fixed, revalidated, RECLOSED before the P8 closure proceeded | P8 closure audit |
+| 2026-09-29 | P8: P2's `certificate` (a registration / identity certificate) is claim-side evidence, never read as a contract — no "identity-only" policy read (departure from S2's role list, recorded) | P8 |
+| 2026-09-29 | P8: the P5 claim-evidence grounding deferral is owned by P9 with an explicit exit criterion | P8 closure audit |
+| 2026-09-29 | P8 closed after its closure audit; next eligible phase P9 (not started); `POLICY_ENGINE` default stays v1 | P8 audit |
 
 ---
 

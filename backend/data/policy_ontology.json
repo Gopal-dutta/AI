@@ -616,7 +616,8 @@
       "DUPLICATE_OF",
       "MORE_SPECIFIC_GOVERNS",
       "SEVERAL_SECTIONS",
-      "SEVERAL_EVENTS"
+      "SEVERAL_EVENTS",
+      "ANCHOR_UNGROUNDED"
     ]
   },
   "document_role": {

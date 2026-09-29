@@ -126,6 +126,7 @@ class Conversion:
         self.stats: Dict[str, Any] = {"rows": 0, "values": 0, "provisions": 0, "quarantined": 0,
                                       "grounding": {}, "documents": {}}
         self.type_of_policy: Optional[M.Fact] = None       # the schedule's own policy-type wording, grounded
+        self.source = "v1_conversion"                      # or "p8_native" (extract.build_conversion)
 
     def summary(self) -> Dict[str, Any]:
         return {"stats": self.stats, "limitations": self.limitations}
@@ -394,6 +395,11 @@ class _Converter:
         if ps.get("_incomplete_windows"):
             self.out.limitations.append("V1_INCOMPLETE_WINDOWS: %s pages %s were never structured by v1"
                                         % (doc.name, ps.get("_incomplete_windows")))
+            # the model carries the hole (the projection fails closed on it — a missing window can hold the
+            # figure / endorsement / provision that changes a result)
+            self.incomplete.append("%s:v1_window_%s" % (doc.name, ",".join(str(x) for x in ps["_incomplete_windows"])
+                                                       if isinstance(ps["_incomplete_windows"], list)
+                                                       else ps["_incomplete_windows"]))
         fire = "facts" in ps or "property_definitions" in ps or "section_terms" in ps or "insured_items" in ps
         vk_concept = _cd("si_value_kind_concept")
         vk_basis = _cd("si_value_kind_coverage_basis")
@@ -513,6 +519,7 @@ class _Converter:
     # ── the case ─────────────────────────────────────────────────────────────
     def run(self) -> Conversion:
         self.co_insurance: Optional[List[M.CoInsuranceShare]] = None
+        self.incomplete: List[str] = []
         dt = self.repo.get("doc_types") or {}
         names = sorted(n for n, t in dt.items() if str(t).upper() in POLICY_DOC_TYPES)
         for name in names:
@@ -538,7 +545,7 @@ class _Converter:
         pm = M.PolicyModel(program_family=program, recognition_level=level, documents=docs,
                            sections=list(self.sections.values()), values=self.values, provisions=self.provisions,
                            subjects=self.subjects, relations=self.relations, references=self.references,
-                           state=state, core=core, quarantine=self.quarantine)
+                           state=state, core=core, quarantine=self.quarantine, incomplete_units=list(self.incomplete))
         try:
             self.out.policy = M.PolicyModel.from_dict(json.loads(json.dumps(pm.to_dict())))
         except (M.ModelError, O.OntologyError) as e:
@@ -579,7 +586,7 @@ class _Converter:
         self.relations: List[M.Relation] = []
         self.references: List[M.Reference] = []
         lay = [d.layout for d in self.docs if d.layout is not None and d.role in
-               ("schedule", "endorsement", "annexure", "wording", "declaration", "policy_candidate", "certificate")]
+               ("schedule", "endorsement", "annexure", "wording", "declaration", "policy_candidate")]
         self.layouts = lay
         if not lay:
             return
@@ -704,7 +711,8 @@ NOTE_CODES = ("SI_CONFLICT", "ITEM_MATCH_UNRESOLVED", "OPERATIVE_VALUE_REQUIRES_
               "LIMIT_REQUIRES_CONFIRMATION", "COVERAGE_MIXED", "COVERAGE_REQUIRES_CONFIRMATION",
               "CONFIDENCE_GATE", "POLICY_ITEMS_CAPPED", "V1_LIMITATION", "API_PLACEHOLDER_OUTRANKED",
               "POLICY_SOURCE_UNCONFIRMED", "CLAIM_VALUE_NOT_POLICY", "GROUNDING_CELL_MISMATCH",
-              "POLICY_ENGINE_V2_FAILED", "FINDING")
+              "POLICY_ENGINE_V2_FAILED", "FINDING", "POLICY_READ_LIMITATION",
+              "POLICY_READ_INCOMPLETE")
 # The legacy flat Sum Insured keys (regex / the v1 flat reader). The SI table prints them whenever
 # si_ai_rows carries no row, so under v2 they are cleared: a v1 figure never stands in for a v2
 # "no operative value".
@@ -779,6 +787,13 @@ class _Projector:
         self.cands: List[dict] = []
         self.notes: List[str] = []
         self.roles = {r.vid: r for r in d.derivation_roles}
+        # INCOMPLETE INPUT FAILS CLOSED: a unit / window the policy read never completed can hold the figure,
+        # endorsement or provision that would change any result (a component, a superseding value, a more
+        # specific excess), so while one is missing NOTHING is auto-printed — every result stays a candidate
+        self.incomplete = list(self.p.incomplete_units or [])
+
+    def printable(self, rec: Any) -> bool:
+        return not self.incomplete and _printable(rec)
 
     # ── shared shapes ────────────────────────────────────────────────────────
     def src(self, mid: str) -> dict:
@@ -863,7 +878,7 @@ class _Projector:
         """(printable operative vids, why). Only a RESOLVED operative value of HIGH confidence prints;
         a conflict prints neither side, an unresolved item prints none."""
         ov = self.d.operative_value
-        if ov.status in ("resolved", "resolved_per_subject") and _printable(ov):
+        if ov.status in ("resolved", "resolved_per_subject") and self.printable(ov):
             return list(ov.vids), _ws(ov.why)
         if ov.status == "conflict_unresolved":
             self.note("SI_CONFLICT", "%s — neither value prints; both are candidates (%s)" % (
@@ -873,8 +888,9 @@ class _Projector:
             self.note("ITEM_MATCH_UNRESOLVED", "%d insured values could measure the damaged subject; none prints (%s)"
                       % (len(ov.vids), _ws(ov.missing_fact) or _ws(ov.why)))
         elif ov.status in ("resolved", "resolved_per_subject"):
-            self.note("CONFIDENCE_GATE", "operative value %s derived at %s confidence — shown for confirmation, "
-                      "not printed" % (", ".join(self.label(v) for v in ov.vids), _conf(ov)))
+            self.note("CONFIDENCE_GATE", "operative value %s derived at %s confidence%s — shown for confirmation, "
+                      "not printed" % (", ".join(self.label(v) for v in ov.vids), _conf(ov),
+                                       " from an INCOMPLETE policy read" if self.incomplete else ""))
         elif ov.status in ("requires_confirmation", "not_determined"):
             self.note("OPERATIVE_VALUE_REQUIRES_CONFIRMATION", "%s%s" % (
                 _ws(ov.missing_fact) or _ws(ov.why) or "no insured value is established for the damaged subject",
@@ -950,7 +966,7 @@ class _Projector:
             v = self.vals.get(s.vid)
             if v is None:
                 continue
-            on = s.state == "triggered" and _printable(s) and bool(_ws(v.raw))
+            on = s.state == "triggered" and self.printable(s) and bool(_ws(v.raw))
             reason = _ws(s.why) or s.state.replace("_", " ")
             addon_held = on and (s.vid in addon or v.value_concept == "addon_limit") and addon.get(s.vid) != "applicable"
             if addon_held:
@@ -983,7 +999,7 @@ class _Projector:
         if top is not None:
             decs = [top] if top.status == "selected" else [e for e in self.d.excesses if e.status == "selected"] \
                 if top.reason_code == "SEVERAL_SECTIONS" else []
-        printed = [e for e in decs if _printable(e) and e.vid in self.vals]
+        printed = [e for e in decs if self.printable(e) and e.vid in self.vals]
         pv = {e.vid for e in printed}
         for e in ([top] if top is not None else []) + [x for x in self.d.excesses if x is not top]:
             for vid in ([e.vid] if e.vid else []) + list(e.candidates):
@@ -1037,7 +1053,7 @@ class _Projector:
         seen = set()
         for a in self.d.addons:
             seen.add(a.pid)
-            on = a.state == "applicable" and _printable(a)
+            on = a.state == "applicable" and self.printable(a)
             reason = "%s — %s" % (a.state.replace("_", " "), _ws(a.why) or a.reason_code)
             dec = APPLICABLE if on else NOT_APPLICABLE if a.state in ("not_granted", "not_triggered") else UNCERTAIN
             self.select("addon_covers", "ADDON", a.pid, dec, reason, on, state=a.state, confidence=_conf(a),
@@ -1048,7 +1064,7 @@ class _Projector:
                 self.cand("addon_covers", a.pid, reason, state=a.state)
         for x in self.d.exclusions:
             seen.add(x.pid)
-            on = x.present and x.engagement == "direct" and x.effect in ("excludes", "restricts") and _printable(x)
+            on = x.present and x.engagement == "direct" and x.effect in ("excludes", "restricts") and self.printable(x)
             state = "%s / %s" % (x.engagement, x.effect)
             reason = "%s — %s" % (state.replace("_", " "), _ws(x.why) or (x.reason_code or ""))
             dec = APPLICABLE if on else NOT_APPLICABLE if x.engagement == "not_triggered" else UNCERTAIN
@@ -1064,7 +1080,7 @@ class _Projector:
             pr = self.provs.get(w.pid)
             ptype = w.provision_type or (pr.provision_type if pr else "")
             lst = "warranties" if ptype == "warranty" else "conditions"
-            on = w.present and w.applicable == "true" and ptype in material and _printable(w)
+            on = w.present and w.applicable == "true" and ptype in material and self.printable(w)
             state = "applicable %s / compliance %s" % (w.applicable, w.compliance)
             reason = "%s — %s" % (state, _ws(w.why) or (w.reason_code or ""))
             dec = APPLICABLE if on else NOT_APPLICABLE if w.applicable == "false" else UNCERTAIN
@@ -1097,6 +1113,10 @@ class _Projector:
 
     # ── quarantine, graph checks, findings, coverage wording (surveyor-only) ──
     def surveyor(self) -> None:
+        if self.incomplete:
+            self.note("POLICY_READ_INCOMPLETE", "the policy read did not complete %s — nothing is printed automatically, "
+                      "every row is a candidate (re-extract the case)" % ", ".join(self.incomplete[:8])
+                      + (" and %d more" % (len(self.incomplete) - 8) if len(self.incomplete) > 8 else ""))
         by: Dict[str, int] = {}
         for q in self.p.quarantine:
             rec = q.record or {}
@@ -1105,8 +1125,8 @@ class _Projector:
             by[code] = by.get(code, 0) + 1
             lst = {"sum_insured_rows": "sum_insured", "insured_items": "sum_insured", "section_terms": "clauses",
                    "coverage_status": "clauses"}.get(rec.get("list"), rec.get("list"))
-            if lst == "premium":
-                continue
+            if lst == "premium" or not lst:
+                continue            # premium / a core fact, section, location, effect or reference: noted, no row
             name = _ws(row.get("description") or row.get("name") or row.get("claim_type") or row.get("text")
                        or next(iter(row.keys()), ""))
             c = {"list": lst, "name": name, "code": _ws(row.get("code")), "wording": _ws(row.get("text")) or name,
@@ -1119,8 +1139,8 @@ class _Projector:
             self.cands.append(c)
         for code, n in sorted(by.items()):
             self.note(code if code in NOTE_CODES else "UNGROUNDED_VALUE",
-                      "%d v1 policy row(s) not verified against the page text (%s) — kept as candidates, never "
-                      "selectable" % (n, code))
+                      "%d %s policy row(s) not verified against the page text (%s) — kept as candidates, never "
+                      "selectable" % (n, "read" if self.conv.source == "p8_native" else "v1", code))
         g = self.conv.graph
         for c in (g.checks if g is not None else []):
             if c.status == "mismatch":
@@ -1135,7 +1155,7 @@ class _Projector:
             code = f.reason_code if f.reason_code in NOTE_CODES else "FINDING"
             self.note(code, ("" if code != "FINDING" else f.reason_code + " — ") + _ws(f.why))
         for lim in self.conv.limitations:
-            self.note("V1_LIMITATION", lim)
+            self.note("V1_LIMITATION" if self.conv.source != "p8_native" else "POLICY_READ_LIMITATION", lim)
         cs, ad = self.d.coverage_status, self.d.claim_admissibility
         parts = "; ".join("%s: %s" % (self.label(s.sid), s.coverage or "engaged %s" % s.engaged)
                           for s in self.d.section_decisions)
@@ -1158,7 +1178,8 @@ class _Projector:
             idx[x.pid] = {"label": x.title, "provision_type": x.provision_type, "section": x.sid}
         for s in self.p.sections:
             idx[s.sid] = {"label": s.title, "interest": s.interest, "insuring_status": s.insuring_status}
-        blob = {"engine": "v2", "stage": "P7: the stored v1 policy extraction converted; no v2 policy read yet",
+        blob = {"engine": "v2", "stage": "P8: the native policy read" if self.conv.source == "p8_native" else
+                "P7: the stored v1 policy extraction converted",
                 "coverage_status": self.d.coverage_status, "claim_admissibility": self.d.claim_admissibility,
                 "derivation": self.d.to_dict(), "ids": idx, "conversion": self.conv.summary(),
                 "claim_key": self.claim.key, "loss_date": self.claim.loss_date}
@@ -1241,13 +1262,24 @@ def merge_notes(prev: Any, notes: List[str]) -> str:
 
 def apply_v2(repo: dict, fields: Dict[str, Any], prov: Dict[str, Any], *, department: str = "Engineering",
              cap: int = 6, protected: Tuple[str, ...] = ("website_api", "api", "manual")) -> Dict[str, Any]:
-    """The v2 policy projection for ONE case, in place: convert the case's v1 policy extraction, build
-    its claim model, derive, project. ZERO provider calls. The prefetch places this run's inputs on the
-    repo: `_v2_pages` (policy page text) and `_v2_api_record` (the website API claim record). A failure
-    RAISES — the caller records it; nothing confident is ever printed in its place."""
+    """The v2 policy projection for ONE case, in place: the case's policy model (the native P8 reads —
+    or, for a case whose policy documents carry only a v1-era extraction, the P7 converter), its claim
+    model, derive, project. ZERO provider calls. The prefetch places this run's inputs on the repo:
+    `_v2_pages` (policy page text) and `_v2_api_record` (the website API claim record). A failure RAISES —
+    the caller records it; nothing confident is ever printed in its place."""
     from backend.policy_engine import derive as DV
+    from backend.policy_engine import extract as EX
     claim = claim_from_repo(repo, repo.get("_v2_api_record"))
-    conv = convert_v1(repo, repo.get("_v2_pages") or {}, claim.loss_date)
+    pages = repo.get("_v2_pages") or {}
+    if EX.native_status(repo, pages) == "legacy":
+        # migration / replay: no policy document carries a v2 read — its v1 extraction is converted (P7)
+        conv = convert_v1(repo, pages, claim.loss_date)
+        conv.limitations.append("V1_CONVERSION: no native P8 policy read is stored for this case — its legacy v1 "
+                                "extraction was converted")
+    else:
+        # P8: the native reads ARE the policy model — never round-tripped through the v1 shape (a v1-era
+        # document of a partly re-read case is converted on its own and merged, extract.build_conversion)
+        conv = EX.build_conversion(repo, pages, claim.loss_date)
     d = DV.derive(conv.policy, claim)
     out, notes = to_report_fields(conv, d, claim, department, cap)
     src = {"source": ENGINE_SOURCE}

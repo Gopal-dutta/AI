@@ -1,0 +1,161 @@
+{
+  "_doc": "P8 RECORDED REPLIES (synthetic; never a provider answer). Each is the JSON a policy read returns for one document of documents.json. The fake provider in tools/test_policy_extract.py answers with the reply for the document named in the prompt, restricting units_completed to the units that request carries. Adversarial replies (hallucinated / wrong page / wrong cell ...) live in the suite beside the check that uses them.",
+  "syn_p8_schedule.pdf": {
+    "units_completed": ["u1", "u3", "u5", "u6", "u7", "u8", "u9", "u10", "u11", "u12", "u13", "u14", "u15"],
+    "document_role": {"role": "schedule", "subrole": "", "page": 1, "quote": "POLICY SCHEDULE"},
+    "program": {"family": "erection_all_risks", "title": "ERECTION ALL RISKS POLICY", "page": 1, "quote": "ERECTION ALL RISKS POLICY"},
+    "core": [
+      {"field": "type_of_policy", "value": "ERECTION ALL RISKS POLICY", "page": 1, "quote": "ERECTION ALL RISKS POLICY"},
+      {"field": "policy_no", "value": "SYN/EAR/0042", "page": 1, "quote": "Policy No: SYN/EAR/0042"},
+      {"field": "policy_period", "value": "01/04/2026 to 31/03/2027", "page": 1, "quote": "Period of Insurance: 01/04/2026 to 31/03/2027"},
+      {"field": "insured", "value": "Example Power Private Limited\nPlot 7, Example Road, Example City 400001", "page": 1, "quote": "Insured: Example Power Private Limited"},
+      {"field": "insurer", "value": "Example General Insurance Company Limited\nExample House, Example Street, Example City 400002", "page": 1, "quote": "Insurer: Example General Insurance Company Limited"},
+      {"field": "risk_location", "value": "Survey No. 12, Example Village, Example District", "page": 1, "quote": "Risk Location: Survey No. 12, Example Village, Example District"}
+    ],
+    "sections": [
+      {"key": "S1", "title": "SECTION I - MATERIAL DAMAGE", "family": "erection_material_damage", "interest": "material_damage",
+       "subject_matters": ["plant_machinery", "civil_works"], "insuring_status": "granted",
+       "status_evidence": {"cell": "p1.t1.r3.c2", "page": 1, "quote": ""}, "coverage_basis": [], "path": []},
+      {"key": "S2", "title": "SECTION II - THIRD PARTY LIABILITY", "family": "third_party_liability", "interest": "liability",
+       "subject_matters": ["third_party_property"], "insuring_status": "granted",
+       "status_evidence": {"cell": "p1.t2.r1.c1", "page": 1, "quote": ""}, "coverage_basis": [], "path": []}
+    ],
+    "values": [
+      {"label": "Plant and Machinery to be erected", "section": "S1", "sl_no": "1", "cell": "p1.t1.r1.c2", "page": 1, "figure": "50,00,00,000", "value_concept": "policy_si", "currency": "INR", "subject_matter": "plant_machinery", "level": 1},
+      {"label": "Civil Engineering Works", "section": "S1", "sl_no": "2", "cell": "p1.t1.r2.c2", "page": 1, "figure": "10,00,00,000", "value_concept": "policy_si", "currency": "INR", "subject_matter": "civil_works", "level": 1},
+      {"label": "Total Sum Insured Section I", "section": "S1", "sl_no": "3", "cell": "p1.t1.r3.c2", "page": 1, "figure": "60,00,00,000", "value_concept": "policy_si", "currency": "INR", "total_scope": "section", "level": 1},
+      {"label": "Any one accident", "section": "S2", "cell": "p1.t2.r1.c1", "page": 1, "figure": "1,00,00,000", "value_concept": "liability_limit", "aggregation_basis": "any_one_accident"},
+      {"label": "Earthquake Cover", "cell": "p1.t3.r1.c1", "page": 1, "value_concept": "cover_indicator"},
+      {"label": "Terrorism Cover", "cell": "p1.t3.r2.c1", "page": 1, "value_concept": "cover_indicator"},
+      {"label": "Escalation", "cell": "p1.t3.r3.c1", "page": 1, "value_concept": "cover_indicator"},
+      {"label": "Removal of Debris", "cell": "p1.t3.r4.c1", "page": 1, "value_concept": "addon_limit"},
+      {"label": "Professional Fees", "cell": "p1.t3.r5.c1", "page": 1, "value_concept": "addon_limit"},
+      {"label": "Surrounding Property", "cell": "p1.t3.r6.c1", "page": 1, "value_concept": "addon_limit"},
+      {"label": "Owner's Surrounding Property", "cell": "p1.t3.r7.c1", "page": 1, "figure": "10,00,00,000", "value_concept": "addon_limit"},
+      {"label": "Excess", "page": 2, "quote": "Excess: 5% of claim amount subject to a minimum of Rs. 1,00,000 for Acts of God perils.", "value_concept": "deductible", "scopes": {"stage_scope": ["construction_erection"]}},
+      {"label": "Testing period excess", "page": 2, "quote": "Testing period excess: Rs. 2,50,000 each and every loss during testing and commissioning.", "figure": "2,50,000", "value_concept": "deductible", "currency": "INR", "aggregation_basis": "each_and_every_loss", "scopes": {"stage_scope": ["testing", "commissioning"]}},
+      {"label": "Location limit", "page": 2, "quote": "Location limit: Rs. 5,00,00,000 any one location.", "figure": "5,00,00,000", "value_concept": "sublimit", "currency": "INR", "aggregation_basis": "any_one_location"},
+      {"label": "Removal of debris limit", "page": 2, "quote": "Removal of debris limit Rs. 25,00,000 any one event.", "figure": "25,00,000", "value_concept": "addon_limit", "currency": "INR", "aggregation_basis": "any_one_event", "scopes": {"expense_scope": ["debris_removal"]}},
+      {"label": "Premium", "page": 2, "quote": "Premium: Rs. 4,50,000", "figure": "4,50,000", "value_concept": "premium_tax", "currency": "INR"},
+      {"label": "GST", "page": 2, "quote": "GST Rs. 81,000", "figure": "81,000", "value_concept": "premium_tax", "currency": "INR"},
+      {"label": "Minimum excess", "page": 2, "quote": "Minimum excess as per Memo 6.", "value_concept": "deductible", "reference": "as per Memo 6", "reference_type": "memo"}
+    ],
+    "provisions": [
+      {"type": "extension", "title": "Earthquake Clause", "code": "ENG 001", "page": 2, "wording_status": "referenced", "quote": "Earthquake Clause (ENG 001)"},
+      {"type": "extension", "title": "Escalation Clause", "code": "ENG 004", "page": 2, "wording_status": "referenced", "quote": "Escalation Clause (ENG 004)"},
+      {"type": "warranty", "title": "Warranted that the erection work", "page": 2, "wording_status": "present",
+       "anchor_start": "Warranted that the erection work shall be carried out", "anchor_end": "at all times during the period of insurance."}
+    ],
+    "subjects": [],
+    "locations": [{"id": "L1", "kind": "site", "address": "Survey No. 12, Example Village, Example District", "page": 1}],
+    "co_insurance": [
+      {"insurer": "Example General Insurance Company Limited", "share": "60%", "role": "leader", "page": 2, "cell": "p2.t1.r1.c0"},
+      {"insurer": "Sample Assurance Limited", "share": "40%", "role": "follower", "page": 2, "cell": "p2.t1.r2.c0"}
+    ],
+    "effects": [],
+    "references": [{"text": "as per Memo 6", "target_type": "memo", "page": 2, "quote": "as per Memo 6"}]
+  },
+  "syn_p8_endorsement.pdf": {
+    "units_completed": ["u1"],
+    "document_role": {"role": "endorsement", "subrole": "modification", "page": 1, "quote": "ENDORSEMENT SCHEDULE"},
+    "program": {"family": "", "title": "", "page": 1, "quote": ""},
+    "core": [
+      {"field": "endorsement_no", "value": "SYN/END/003", "page": 1, "quote": "Endorsement No: SYN/END/003"},
+      {"field": "policy_no", "value": "SYN/EAR/0042", "page": 1, "quote": "Attaching to Policy No: SYN/EAR/0042"}
+    ],
+    "sections": [], "values": [], "provisions": [], "subjects": [], "locations": [], "co_insurance": [],
+    "effects": [
+      {"type": "modifies", "target": "Sum Insured under Section I - Material Damage",
+       "original": {"label": "Sum Insured", "page": 1, "quote": "Sum Insured under Section I - Material Damage is revised from Rs. 60,00,00,000", "figure": "60,00,00,000", "value_concept": "policy_si", "currency": "INR"},
+       "revised": {"page": 1, "quote": "to Rs. 70,00,00,000", "figure": "70,00,00,000", "value_concept": "policy_si", "currency": "INR"},
+       "effective_from": "01/10/2026", "effective_to": "", "scope": "Section I - Material Damage", "policy_no": "SYN/EAR/0042",
+       "wording": {"page": 1, "quote": "It is hereby agreed and declared that with effect from 01/10/2026 the Sum Insured under Section I - Material Damage is revised from Rs. 60,00,00,000 to Rs. 70,00,00,000."}},
+      {"type": "clarifies", "target": "", "original": null, "revised": null, "effective_from": "", "effective_to": "", "scope": "", "policy_no": "",
+       "wording": {"page": 1, "quote": "It is further noted that the premium is adjusted."}}
+    ],
+    "references": []
+  },
+  "syn_p8_annexure.pdf": {
+    "units_completed": ["u1", "u3"],
+    "document_role": {"role": "annexure", "subrole": "insured_item_list", "page": 1, "quote": "LIST OF INSURED MACHINES"},
+    "program": {"family": "", "title": "", "page": 1, "quote": ""},
+    "core": [{"field": "policy_no", "value": "SYN/MB/0007", "page": 1, "quote": "Policy No: SYN/MB/0007"}],
+    "sections": [], "values": [], "provisions": [], "locations": [], "co_insurance": [], "effects": [], "references": [],
+    "subjects": [
+      {"subject_matter": "plant_machinery", "property_category": "induction_motor", "description": "Induction Motor 250 kW", "page": 1,
+       "identifiers": {"schedule_item_no": "1", "serial_number": "SN-4471-A", "make": "Example Motors", "capacity": "250 kW"},
+       "value": {"label": "Induction Motor 250 kW", "cell": "p1.t1.r1.c4", "page": 1, "figure": "12,00,000", "value_concept": "policy_si"}},
+      {"subject_matter": "plant_machinery", "property_category": "induction_motor", "description": "Induction Motor 250 kW", "page": 1,
+       "identifiers": {"schedule_item_no": "2", "serial_number": "SN-4471-B", "make": "Example Motors", "capacity": "250 kW"},
+       "value": {"label": "Induction Motor 250 kW", "cell": "p1.t1.r2.c4", "page": 1, "figure": "12,00,000", "value_concept": "policy_si"}},
+      {"subject_matter": "plant_machinery", "description": "Air Compressor", "page": 1,
+       "identifiers": {"schedule_item_no": "3", "serial_number": "AC-0099", "make": "Sample Air"},
+       "value": {"label": "Air Compressor", "cell": "p1.t1.r3.c4", "page": 1, "figure": "8,50,000", "value_concept": "policy_si"}}
+    ]
+  },
+  "syn_p8_wording.pdf": {
+    "units_completed": ["u1", "u3", "u5", "u7", "u9"],
+    "document_role": {"role": "wording", "subrole": "", "page": 1, "quote": "STANDARD POLICY WORDING"},
+    "program": {"family": "", "title": "STANDARD POLICY WORDING", "page": 1, "quote": "STANDARD POLICY WORDING"},
+    "core": [], "values": [], "subjects": [], "locations": [], "co_insurance": [], "effects": [], "references": [],
+    "sections": [{"key": "W1", "title": "SECTION I - MATERIAL DAMAGE", "family": "erection_material_damage", "interest": "material_damage", "insuring_status": "unknown"}],
+    "provisions": [
+      {"type": "definition", "title": "DEFINITIONS", "page": 1, "wording_status": "present",
+       "anchor_start": "In this policy the word Site means the place of erection", "anchor_end": "means the property described in the policy."},
+      {"type": "insuring_clause", "title": "SECTION I - MATERIAL DAMAGE", "section": "W1", "page": 1, "wording_status": "present",
+       "anchor_start": "The Company will indemnify the Insured against unforeseen and sudden", "anchor_end": "during the policy term at the site."},
+      {"type": "exclusion", "title": "GENERAL EXCLUSIONS", "page": 1, "wording_status": "present",
+       "anchor_start": "This policy does not cover loss or damage due to wilful act", "anchor_end": "including penalties and losses due to delay."},
+      {"type": "extension", "title": "EARTHQUAKE CLAUSE", "code": "ENG 001", "page": 1, "wording_status": "present",
+       "anchor_start": "It is agreed that the insurance shall extend to cover loss or damage caused directly by earthquake", "anchor_end": "subject to the deductible stated for such perils.",
+       "scopes": {"peril_scope": ["earthquake"]}},
+      {"type": "condition_precedent", "title": "GENERAL CONDITIONS", "page": 1, "wording_status": "present",
+       "anchor_start": "It is a condition precedent to any liability that the Insured", "anchor_end": "comply with all statutory requirements at all times."}
+    ]
+  },
+  "syn_p8_package.pdf": {
+    "units_completed": ["u1", "u3", "u5", "u6", "u7", "u8", "u9", "u10"],
+    "document_role": {"role": "schedule", "subrole": "", "page": 1, "quote": "POLICY SCHEDULE"},
+    "program": {"family": "sunrise shield combined", "title": "SUNRISE SHIELD COMBINED POLICY", "page": 1, "quote": "SUNRISE SHIELD COMBINED POLICY"},
+    "core": [{"field": "policy_no", "value": "SYN/SSC/0101", "page": 1, "quote": "Policy No: SYN/SSC/0101"}],
+    "sections": [
+      {"key": "A", "title": "Section A - Asset Guard", "family": "asset guard", "interest": "material_damage", "subject_matters": ["building", "stock"], "insuring_status": "granted", "status_evidence": {"cell": "p1.t1.r1.c1", "page": 1}},
+      {"key": "B", "title": "Section B - Earnings Shield (Loss of Gross Profit)", "family": "earnings shield", "interest": "business_interruption", "subject_matters": ["gross_profit"], "insuring_status": "granted", "status_evidence": {"cell": "p1.t2.r1.c1", "page": 1}},
+      {"key": "C", "title": "Section C - Glass Guard", "family": "plate_glass", "interest": "material_damage", "insuring_status": "not_applicable", "status_evidence": {"cell": "p1.t3.r1.c1", "page": 1}}
+    ],
+    "values": [
+      {"label": "Building", "section": "A", "cell": "p1.t1.r1.c1", "page": 1, "figure": "2,00,00,000", "value_concept": "policy_si", "subject_matter": "building"},
+      {"label": "Stock", "section": "A", "cell": "p1.t1.r2.c1", "page": 1, "figure": "1,50,00,000", "value_concept": "policy_si", "subject_matter": "stock"},
+      {"label": "Gross Profit", "section": "B", "cell": "p1.t2.r1.c1", "page": 1, "figure": "80,00,000", "value_concept": "policy_si", "coverage_basis": "gross_profit", "subject_matter": "gross_profit"},
+      {"label": "Indemnity Period", "section": "B", "cell": "p1.t2.r2.c1", "page": 1, "value_concept": "maximum_indemnity_period", "limit_type": "time"},
+      {"label": "Plate Glass", "section": "C", "cell": "p1.t3.r1.c1", "page": 1, "value_concept": "policy_si"}
+    ],
+    "provisions": [], "subjects": [], "locations": [], "co_insurance": [], "effects": [], "references": []
+  },
+  "syn_p8_floater.pdf": {
+    "units_completed": ["u1", "u3", "u5", "u6", "u7"],
+    "document_role": {"role": "schedule", "subrole": "", "page": 1, "quote": "POLICY SCHEDULE"},
+    "program": {"family": "standard_fire_special_perils", "title": "STANDARD FIRE AND SPECIAL PERILS POLICY - FLOATER", "page": 1, "quote": "STANDARD FIRE AND SPECIAL PERILS POLICY - FLOATER"},
+    "core": [{"field": "policy_no", "value": "SYN/FLT/0055", "page": 1, "quote": "Policy No: SYN/FLT/0055"}],
+    "sections": [{"key": "F1", "title": "SECTION I - STOCK (FLOATER)", "family": "property_damage", "interest": "material_damage", "subject_matters": ["stock"], "insuring_status": "granted", "status_evidence": {"cell": "p1.t1.r4.c1", "page": 1}}],
+    "values": [
+      {"label": "Warehouse A, Example City", "section": "F1", "cell": "p1.t1.r1.c1", "page": 1, "figure": "3,00,00,000", "value_concept": "policy_si", "currency": "INR", "subject_matter": "stock"},
+      {"label": "Warehouse B, Example Town", "section": "F1", "cell": "p1.t1.r2.c1", "page": 1, "figure": "2,00,00,000", "value_concept": "policy_si", "currency": "INR", "subject_matter": "stock"},
+      {"label": "Imported consignment", "section": "F1", "cell": "p1.t1.r3.c2", "page": 1, "figure": "1,500,000", "value_concept": "policy_si", "currency": "USD"},
+      {"label": "Floater Sum Insured (all locations)", "section": "F1", "cell": "p1.t1.r4.c1", "page": 1, "figure": "4,00,00,000", "value_concept": "policy_si", "currency": "INR", "coverage_basis": "floater", "aggregation_basis": "shared_floater"}
+    ],
+    "locations": [
+      {"id": "L1", "kind": "warehouse", "address": "Warehouse A, Example City", "page": 1},
+      {"id": "L2", "kind": "warehouse", "address": "Warehouse B, Example Town", "page": 1}
+    ],
+    "provisions": [], "subjects": [], "co_insurance": [], "effects": [], "references": []
+  },
+  "syn_p8_certificate.pdf": {
+    "units_completed": ["u1"],
+    "document_role": {"role": "certificate", "subrole": "", "page": 1, "quote": "UDYAM REGISTRATION CERTIFICATE"},
+    "program": {"family": "", "title": "", "page": 1, "quote": ""},
+    "core": [{"field": "insured", "value": "Example Power Private Limited", "page": 1, "quote": "Name of Enterprise: Example Power Private Limited"}],
+    "sections": [], "values": [{"label": "Registration", "page": 1, "quote": "Date of Registration: 12/01/2024", "value_concept": "unknown"}],
+    "provisions": [], "subjects": [], "locations": [], "co_insurance": [], "effects": [], "references": []
+  }
+}

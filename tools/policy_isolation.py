@@ -1,6 +1,6 @@
 """The Policy Intelligence Engine's integration boundary (P7, plan 15.1) — shared by the suites' guards.
 
-Through P6 nothing outside backend/policy_engine imported the engine. P7 wires it behind
+Through P6 nothing outside backend/policy_engine imported the engine. P7 (and P8's policy read) wire it behind
 POLICY_ENGINE=v2 through a NARROW, explicit boundary: only the modules below may name the
 engine, and only through the names listed for them. Any other importer — or any other name —
 is a failure. Imports nothing from backend.
@@ -19,6 +19,8 @@ ALLOWED = {
                                        "is_api_placeholder", "reassert"},
     "backend/rag/derived_version.py": {"engine_version"},
     "backend/api/report.py": {"OWNED_KEYS"},
+    # P8: the native policy read replaces the v1 policy reads of a policy document (v2 only)
+    "backend/rag/doc_repo.py": {"engine_version", "extract"},
 }
 _IMPORT = re.compile(r"from\s+backend\.policy_engine(?:\.(\w+))?\s+import\s+([\w\s,]+?)(?:\s+as\s+\w+)?\s*$")
 

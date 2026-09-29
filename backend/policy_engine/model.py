@@ -330,6 +330,14 @@ class CoInsurance(_Rec):
 
 
 @dataclass
+class NamedFact(_Rec):
+    """A policy-core fact with no attribute of its own (P8: project capacity, principal ...)."""
+    name: str
+    value: str
+    origin: Origin
+
+
+@dataclass
 class PolicyCore(_Rec):
     insured: Optional[Fact] = None
     insurer: Optional[Fact] = None
@@ -341,6 +349,14 @@ class PolicyCore(_Rec):
     occupancy: Optional[Fact] = None
     project: Optional[Fact] = None
     co_insurance: Optional[CoInsurance] = None
+    # P8 (additive): the rest of the plan 7.1 core as printed
+    type_of_policy: Optional[Fact] = None
+    endorsement_no: Optional[Fact] = None
+    extended_to: Optional[Fact] = None
+    interest_insured: Optional[Fact] = None
+    voyage: Optional[Fact] = None
+    territorial_limits: Optional[Fact] = None
+    other: List[NamedFact] = L()
 
 
 @dataclass

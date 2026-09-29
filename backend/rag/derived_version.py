@@ -47,8 +47,9 @@ DERIVED_VERSION = "2026-09-24.p1"
 # POLICY_ENGINE=v2 (P7) derives the policy fields with a DIFFERENT algorithm (the Policy
 # Intelligence Engine). Its stamp carries this suffix, so a field set derived by one
 # engine is never served as if the other had produced it; under v1 (the default) the
-# stamp is exactly DERIVED_VERSION, unchanged.
-ENGINE_V2_SUFFIX = "+policy_engine.v2.p7"
+# stamp is exactly DERIVED_VERSION, unchanged. p8: the native policy read is the v2
+# policy model wherever a case carries it (a p7 v2 field set is not served as p8's).
+ENGINE_V2_SUFFIX = "+policy_engine.v2.p8"
 
 STAMP_KEY = "_derived_version"
 

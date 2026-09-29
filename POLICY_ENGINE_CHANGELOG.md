@@ -1,4 +1,4 @@
-# Policy Intelligence Engine — Change Record (P0A → P7)
+# Policy Intelligence Engine — Change Record (P0A → P8)
 
 Companion to `POLICY_ENGINE_PLAN.md` (the roadmap) and `CLAUDE.md` (the rulebook).
 This file records **what each completed phase actually delivered**: files, decisions,
@@ -7,12 +7,13 @@ is final once the phase is closed.
 
 ## CURRENT PROJECT STATE
 
-- **Latest fully closed phase: P7** — the report adapter and the v2 integration behind
-  `POLICY_ENGINE` (below), closed after its final validation and closure audit (A48 – A51,
-  zero known P7 blockers). P6 stays closed (normative replay **17 PASS / 0 REVIEW / 0 FAIL**,
-  review registry empty).
-- **Next eligible phase: P8** — **NOT STARTED**, starts only on the user's instruction.
-- **P9: NOT STARTED.**
+- **Latest fully closed phase: P8** — the native policy read (S1 / S2), which under
+  `POLICY_ENGINE=v2` replaces the v1 policy reads (below), closed after its closure audit
+  (A52 – A61, zero known P8 blockers). A52 was also a P7 converter defect: P7 was briefly
+  REOPENED for it, fixed (incomplete v1 windows carried, incomplete input fails closed),
+  revalidated and RECLOSED before the P8 closure proceeded. P0A – P7 closed (normative replay **17 PASS / 0 REVIEW / 0 FAIL**, review registry empty).
+- **Next eligible phase: P9** (the mapping call, S8; it also owns the claim-evidence page
+  grounding deferred from P5) — **NOT STARTED**, starts only on the user's instruction.
 - **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag).
 
 ## Phase-closure rule (permanent)
@@ -41,7 +42,7 @@ same provider-call behaviour.
 
 **Invariant for every phase so far:** offline only (no provider, OCR, embedding,
 website-API or web call in any test), no case / insurer literal in production code,
-no change to the v1 pipeline (P0 – P6: nothing wired; P7: wired behind `POLICY_ENGINE=v2`
+no change to the v1 pipeline (P0 – P6: nothing wired; P7 / P8: wired behind `POLICY_ENGINE=v2`
 only, v1 proven identical), `POLICY_ENGINE` defaults to `v1`, committed only on the user's
 instruction (branch `policy-engine-cloud` from P6).
 
@@ -63,6 +64,8 @@ instruction (branch `policy-engine-cloud` from P6).
 | P6 normalisation | 2026-09-27 | **closed** (golden-contract normalisation: 15 normative goldens given explicit synthetic evidence, C10 `mixed`, golden-sufficiency guard; closure audit: 7 blockers A37 – A43 found and fixed, none in P0 – P5) | derive 326 · golden spec 364 · model 83 · claim 159 · reconcile 166 · numbers 255 · layout 108 (cloud checkout: local-only corpus sweeps SKIPPED) |
 | P6 guard polarity | 2026-09-28 | **closed** (golden-sufficiency polarity audit: A44 – A47 in the guard, none in `derive.py` or P0 – P5) | derive 326 · golden spec 409 · model 83 · claim 164 · reconcile 182 · numbers 273 · layout 131 (LOCAL checkout: storage/ + Cases/ corpus sweeps RUN) |
 | P7 | 2026-09-28 | **closed** (final validation + closure audit: A48 – A51 found and fixed, one earlier-phase literal in P5 `claim.py`; zero known P7 blockers) | adapter 124 · derive 326 · golden spec 409 · model 83 · claim 164 · reconcile 182 · numbers 273 · layout 131 (LOCAL: storage/ + Cases/ sweeps and the real prefetch runs RUN) |
+| P7 reopened (A52) | 2026-09-29 | **reclosed** (reopened during the P8 audit for one converter defect: an incomplete v1 policy window could still allow automatic printing; the converter now carries incomplete windows and incomplete input fails closed) | adapter 124 · stored replay 7 / 7 |
+| P8 | 2026-09-29 | **closed** (closure audit: A52 – A61 found and fixed, A52's class also fixed in the P7 converter; zero known P8 blockers) | extract 182 · adapter 124 · derive 326 · golden spec 409 · model 83 · claim 164 · reconcile 182 · numbers 273 · layout 131 (LOCAL: storage/ + Cases/ sweeps, the 03986 regression and the real prefetch runs RUN) |
 
 ---
 
@@ -635,8 +638,11 @@ maps a reader's field set (today's v1 claim-side extraction keys, `claim_signals
 
 1. The optional classify call (plan §11.3) — not built; the deterministic normalisers
    are the whole stage; no provider path exists in P5.
-2. Claim quotes are the reader's extracted values, not yet grounded to page text
-   (S3-style grounding of claim evidence arrives with the P7 / P8 readers).
+2. Claim quotes are the reader's extracted values, not yet grounded to page text.
+   **Owner: P9** (reassigned in the P8 closure audit — P7 did not implement it and P8 is a
+   POLICY reader; the mapping reads claim facts, so P9 must ground them first). Exit
+   criterion in the plan's P9 entry: a mapping result resting only on an ungrounded claim
+   fact is never definite.
 3. Free-text place sameness (a loss address that is really the repairer's, 04118) is
    not decided: all readings stay recorded, only the numbered-variant conflict is raised.
 4. Quantities in words ("One") and dates without a year ("4th September") are kept
@@ -1258,7 +1264,7 @@ cases; the stored v1 extraction replay still needs the P7 converter (reported, n
 
 Open questions C1 – C7, C9 unchanged (open, encoded nowhere); C8 resolved; C10 closed.
 Deferrals unchanged (converter + stored extraction replay P7; wording characterisation
-S8 / P9; surveyor selections P7 / P10). Zero known P6 blockers; P7 NOT STARTED.
+S8 / P9; surveyor selections P7 / P10). Zero known P6 blockers; P7 NOT STARTED *(as at the P6 closure; superseded)*.
 
 ---
 
@@ -1384,4 +1390,145 @@ nothing where they bite; the surveyor gets the question). C8 resolved, C10 close
 **Confirmed:** zero provider / OCR / embedding / Sarvam / network calls added by P7; no case /
 insurer / family literal in the adapter or its reference data; no P8 extraction, no P9
 mapping; the isolation allowlist names four modules and their exact names; `POLICY_ENGINE`
-defaults to v1. **Zero known P7 blockers. P7 CLOSED. P8 NOT STARTED. P9 NOT STARTED.**
+defaults to v1. **Zero known P7 blockers. P7 CLOSED. P8 NOT STARTED. P9 NOT STARTED.** *(Status as at the P7 closure on 2026-09-28; superseded — P7 was briefly reopened for A52 and reclosed, and P8 has since closed. See CURRENT PROJECT STATE.)*
+
+---
+
+## P8 — the native policy read (S1, S2) (2026-09-29, starting commit `745b45e`)
+
+Built over three sessions from the uncommitted working tree on `policy-engine-cloud`
+(`745b45e` is the last commit). Under `POLICY_ENGINE=v2` the native read REPLACES the v1
+policy reads of every policy-class document S0 reads; v1 (the default) is unchanged.
+
+**Delivered**
+
+- `backend/policy_engine/extract.py`:
+  - **Routing (S0 authoritative).** `route(layout)`: schedule / endorsement / annexure /
+    declaration / policy_candidate read in full, wording read as a structural INDEX; a claim
+    form, a registration certificate, a not_policy and an unknown document are never read as a
+    contract (claim / identity evidence). The model never changes a role (`ROLE_DISAGREEMENT`).
+    A policy_candidate's policy-side figures stay `POLICY_SOURCE_UNCONFIRMED` (P3's rule).
+    Departure from plan S2 recorded: P2's `certificate` is a registration / identity
+    certificate (Udyam, GST), not an insurance certificate — it is claim-side evidence
+    (`grounding.ROLE_SOURCE`) and keeps its claim-side menu read; no "identity-only" policy read.
+  - **Windows.** Leaf structural units rendered with page markers, heading levels, table ids
+    with caption / path, cell-addressed rows; an oversize unit split at whole blocks / rows
+    (`u<k>#n`); whole parts packed into windows (`WINDOW_CHARS` 40,000,
+    `POLICY_READ_WINDOW_CHARS`). The request carries the document's own units and its S0 role
+    ONLY — no claim, no case digest, no file name.
+  - **The prompt** (`READ_RULES`, plan §11.2 finalised; the cached prefix) and `build_prompt`.
+  - **Strict JSON** (`parse_reply`): one object, the contract keys only, `units_completed` a
+    list of ids; anything else is unusable (never salvaged).
+  - **Completion per UNIT** (`read_document`): a record is admitted only from a reply that
+    COMPLETED the unit holding its evidence; evidence outside the request is quarantined.
+    Bounded recovery (the doc_repo M-1 bound per original window: depth 2, 7 calls): an
+    unusable reply is decomposed (halved by units; a lone unit halved by blocks / table rows);
+    a usable reply that left units unread has exactly those re-read; never the same request
+    twice; a completed child survives a failed sibling; holes are `incomplete_units`
+    (`P8_UNIT_INCOMPLETE`). Serial prime, then fan-out.
+  - **Grounding** (`_Grounder`, deterministic): the CODE reads every figure — a cell (wrong /
+    missing cell, wrong page, a figure the cell does not print, a label that is not the cell's
+    -> quarantine), a quote (verified / fuzzy on the cited page; elsewhere / nowhere /
+    ambiguous / a hallucinated number -> quarantine), anchors (the wording is the source slice
+    between them; not printed, printed twice, spanning another indexed provision, or a
+    start-only anchor stopping mid-line -> `ANCHOR_UNGROUNDED`). TABLE CELL > DUPLICATE
+    FLOWING TEXT: a flowing-text quote that restates a table grounds to the one cell printing
+    the figure — or, several cells printing it, the one whose own text the quote restates.
+    Durations are time limits, never amounts; percentages never money; currency only where
+    printed (a proposed, unprinted one -> `CURRENCY_UNGROUNDED`; never INR by default);
+    co-insurance shares / roles, subject identifiers (in the item's own row), core facts,
+    locations, effects and references each only where printed. One printed element is one
+    value (two meanings -> `unknown`); two printed rows are two items.
+  - **The native PolicyModel** per document (`DocumentRead`, stored as `policy_read`) and the
+    case merge `build_conversion` (sections by printed title, every record its own origin, P4
+    relations / references / policy state computed ONCE over the policy page text and mapped
+    onto the grounded values; a reference resolves only to a provision of THIS case printing
+    its wording — never a catalogue).
+  - **`legacy_fields`** — the ONE-WAY back-compat projection (flat core facts,
+    `policy_structure` lists, the Fire read's keys) for code outside the engine; never read
+    back, never a claim decision.
+  - **`native_status` / `doc_state`** — native / partial / legacy.
+- `adapter.apply_v2`: native -> `extract.build_conversion` (the P7 converter never called);
+  legacy-only -> `convert_v1` (`V1_CONVERSION` named); partial -> only the v1-era documents
+  converted, merged (`V2_READ_PARTIAL`). Notes from a native read are `POLICY_READ_LIMITATION`.
+- `backend/rag/doc_repo.py` (v2 only): `_p8_policy_doc` — the ONE read of an S0-read policy
+  document (the flat menu, the structured pass and the Fire policy read do not run on it); a
+  policy-typed document S0 does not read keeps its claim-side menu call only; reuse: a v1-era
+  record is reused under v2, a native record (`extraction_profile` + `+p8`) re-extracted under v1.
+- `model.py`: additive `PolicyCore` facts (`type_of_policy`, `endorsement_no`, `extended_to`,
+  `interest_insured`, `voyage`, `territorial_limits`, `other: [NamedFact]`); ontology reason
+  code `ANCHOR_UNGROUNDED`; `grounding.ROLE_SOURCE['certificate'] = claim_document`.
+- `derived_version`: v2 stamp `+policy_engine.v2.p8`.
+- Tools: `tools/test_policy_extract.py` (NEW), `tools/p8_echo.py` (the ECHO reader: a literal
+  test double of the request's own text, tools only), `tools/golden/policy/p8/`
+  (synthetic documents + recorded replies), `bench_pipeline.py` (per-call class
+  `p8_policy_read` / `v1_policy_*` / `claim_extraction*` / `narrative`; the stub answers a P8
+  request with the echo).
+
+**Closure audit** (this session; every finding reproduced first)
+
+| # | Finding | Class | Fix |
+|---|---|---|---|
+| A52 | `incomplete_units` was recorded but nothing downstream read it: a half-read schedule could still auto-print a HIGH operative SI / excess | P8 blocker (and the same class in P7: v1 `_incomplete_windows` only noted) | the projection fails closed on any hole (`POLICY_READ_INCOMPLETE`, every row a candidate); the P7 converter now carries v1 `_incomplete_windows` (incomplete units / windows) into the model, so incomplete legacy input fails closed too. **P7 was REOPENED for this one defect**, fixed, revalidated (adapter 124 / 0, stored replay 7 / 7, 03843 now `POLICY_READ_INCOMPLETE`) and RECLOSED before the P8 closure proceeded. E6, E7 |
+| A53 | A fuzzy reader quote was reported VERIFIED (P3 re-grounds the page's own slice) | P8 blocker | fuzzy stays fuzzy. G2 |
+| A54 | A co-insurer role was kept when the row printed ANY role word ('leader' on a 'Follower' row) | P8 blocker | the role itself must be printed. P3 |
+| A55 | Two printed rows with the same description, no identifier and equal value collapsed into one item | P8 blocker | the item's row is part of its identity. O5 |
+| A56 | References deduplicated by TEXT: two prints of "as per Memo 6" became one | P8 blocker | one printed position = one reference (the reader's record and a value citing it merge). R5, R6 |
+| A57 | Endorsement effect dates / policy number / target accepted when printed ANYWHERE in the document | P8 blocker | only on the effect's own page. T6 |
+| A58 | A start-only anchor stopping mid-line stored a truncated provision as its whole wording; anchors spanning a second indexed provision stored both | P8 blocker | `ANCHOR_UNGROUNDED` for both. H3, H5 |
+| A59 | TABLE CELL > FLOWING TEXT gave up when the figure printed in several cells although the quote itself identified one (03986: rail / road, air / sea, location limits all 100000000) | P8 blocker | the cell the quote restates. R86-2 |
+| A60 | Co-insurance printed on another policy document of the case was lost from the native core (P7 merges it case-wide) | P8 blocker | merged case-wide |
+| A61 | P7 guards asserted "extract.py does not exist" and "v2 adds zero calls" | stale guards | updated to the P8 contract (not loosened): no call class added except the native read, only on S0-read documents, total within plan 13, non-policy classes identical |
+| — | The P5 deferral "claim quotes grounded by the P7 / P8 readers" was stale (P7 did not, P8 is a policy reader) | docs | reassigned to **P9** with an exit criterion (plan P9) |
+
+**Evidence** (offline; providers, embeddings, Sarvam, OCR page work and sockets poisoned; the
+benchmarks socket-guarded)
+
+- `test_policy_extract.py` **182 / 182** (local corpus + 03986 RUN).
+- **P7 reopen / reclose (A52).** The P7 converter defect (an incomplete v1 policy window noted but not carried, so a half-read legacy schedule could still auto-print) reopened P7; after the fix `test_policy_adapter.py` 124 / 0 and the stored replay re-ran green and P7 was reclosed. No other P7 defect was found.
+- v1 parity (counting stub, 7 real cases: 03986 / 04118 / 03790 / 03888 Engineering, 03989 /
+  03887 / 03843 Fire), clean `745b45e` worktree vs this tree: calls, per-call op / stage /
+  document / prompt bytes / prefix bytes and the key set **IDENTICAL**; values identical except
+  the order of two documents' identical stub rows in 03986 — the clean `745b45e` itself flips
+  it run to run (thread completion order), so not a change.
+- v2, P7 (`745b45e`) -> P8 (this tree), calls: 03986 29 -> 23 · 04118 33 -> 26 · 03790
+  25 -> 22 · 03888 47 -> 32 · 03989 16 -> 16 · 03887 18 -> 20 · 03843 24 -> 25 (v1: 33 / 39 /
+  27 / 48 / 17 / 19 / 25). Removed: every v1 flat-menu call on an S0-read policy document
+  and every v1 structured / Fire policy read; added: `p8_policy_read` only (2 / 4 / 1 / 9 /
+  1 / 6 / 3). A policy-typed document S0 routes as claim evidence keeps exactly its v1 menu
+  call (04118 claim form 1, 03843 intimation + Udyam 6). Non-policy calls (claim extraction,
+  narrative, prefetch) byte-identical v1 = P7-v2 = P8-v2. No duplicate read. Key set: P8-v2 ⊇
+  P7-v2 (adds `_policy_selection` / `si_ai_rows` where P7 had none); non-owned values unchanged.
+- Prompt bytes: the per-call prompt grows (the document's own rendered units: 03986 7.4 KB ->
+  29.5 KB on the schedule) while the cached prefix shrinks (the 54 – 65 KB case bundle / digest
+  -> the 12.7 KB rules); billed characters (prefix cached after first use) 03986 411,453 ->
+  345,410, 03888 1,736,962 -> 999,059, 03887 704,088 -> 679,163. Output bytes recorded are the
+  echo's, NOT provider output — the real output-token cost is the billed-benchmark item.
+  Fire 03887: 18 -> 20 calls (+11% vs P7-v2; +5% vs v1 — within plan 13's Fire ±10% of v1).
+- Local corpus sweep (echo; structure, never model quality): 16 stored policy-class documents
+  (+ Cases/), 12 read, 4 routed as claim / identity evidence; every unit accounted for; every
+  rendered cell id real; 1,753 grounded vs 102 quarantined echo proposals; every read a valid
+  round-tripping model; native routing + P4 over every stored case clean, the stored page text
+  the text the read grounded against.
+- 03986 structural (echo, no case logic): distinct grounded values for the CEV total, a CEV
+  component, rail / road, air / sea and location limits (three values of the same figure, three
+  cells), TPL, debris removal, professional fees, off-site storage and the extension-period
+  amount; "as per Memo" stays missing; no strong extension / endorsement relation; no operative
+  value decided.
+- P0 – P7: golden spec 409 · model 83 · layout 131 · numbers 273 · reconcile 182 · claim 164 · derive 326 · adapter 124 — all 0 failed (storage/ + Cases/ sweeps and the adapter's two real prefetch runs RUN); normative replay **17 PASS / 0 REVIEW / 0 FAIL**; stored replay 7 / 7 stored cases convert (their v1-era extraction: the P7 fallback), links clean; 03843 now names `POLICY_READ_INCOMPLETE` (its v1 `_incomplete_windows`); `compileall`
+  clean.
+- Production suites vs clean `745b45e`: the same five suites fail on the clean `745b45e` worktree with IDENTICAL failing checks, so all five are PRE-EXISTING, none introduced by P8: `test_claim_amount_business` (external note scoped to line of business), `test_fire_ila_corrections` (04118 eyewitness, AI content), `test_integrity_gate` (`_P` stub lacks `set_report_prefetch`), `test_plan_guards` (U-9 / X-13 `published_rate`), `test_report_content_43` (business lookup trade); the other 31 production suites pass
+
+**Intentional later-phase items** (none violates a P8 exit criterion): claim-evidence page
+grounding — P9; the S8 mapping / relevance — P9; the Builder derivation panel — P10; the
+billed v1 vs v2 benchmark (real output tokens, the wording-index tier) and the rollout
+decisions — the v2-default step (§15.1); stored cases re-read only by the billed
+`rebuild_case --extraction`; section family is the reader's classification (advisory, like
+v1), not printed-title-checked as the program family is.
+
+**Open insurance questions:** C1 – C7 and C9 stay OPEN, encoded nowhere.
+
+**Confirmed:** zero provider / billed / OCR / embedding / network calls in this pass; no case /
+insurer literal in `extract.py`, the echo logic or the doc_repo integration; P9 NOT STARTED
+(no `mapping.py`); the isolation allowlist adds only doc_repo's `engine_version` / `extract`;
+`POLICY_ENGINE` defaults to v1. **Zero known P8 blockers. P8 CLOSED. P9 NEXT — NOT STARTED.**
