@@ -4,7 +4,8 @@
 > (§2.13 lists the review corrections; §20 the self-audit).
 > **Latest fully closed phase: P8** (P0A – P7 closed after their closure audits — normative
 > replay 17 PASS / 0 REVIEW / 0 FAIL; P8 — the native policy read, S1 / S2, which under
-> `POLICY_ENGINE=v2` replaces the v1 policy reads — closed after its closure audit,
+> `POLICY_ENGINE=v2` replaces the v1 policy reads — closed after its closure audit; REOPENED
+> after independent post-commit review for one defect, A62 section identity, and RECLOSED —
 > `POLICY_ENGINE_CHANGELOG.md`). **Next eligible phase: P9 — NOT STARTED.**
 > `POLICY_ENGINE` still defaults to `v1`.
 >
@@ -1748,9 +1749,10 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 ### P8 — The new policy read (S1, S2)
 - [x] `backend/policy_engine/extract.py` + the §11.2 prompt (`READ_RULES`): S0 role routing (a claim form / registration certificate / not_policy / unknown document is never read as a contract; the model never changes a role); structural unit windows with cell ids; strict JSON; completion by UNIT (a record enters only from a reply that completed its unit) with bounded recovery by unit list (decompose, missing units only, a lone unit split by blocks / rows, holes named); deterministic grounding of every figure (cell / quote), anchor-sliced wording, TABLE CELL > DUPLICATE FLOWING TEXT; the wording booklet as an exhaustive structural index (per-unit gaps re-read); endorsement effects as evidence only (P4 decides); the native PolicyModel per document and the case merge (`build_conversion`: P4 relations / references / state over the native reads); the ONE-WAY back-compat projection (`legacy_fields`); the policy core carries the v1 POLICY-menu keys with a reader + §7.1 (P8-v2 key set ⊇ P7-v2 on 7 real cases).
 - [x] Integration (v2 only): doc_repo reads an S0-read policy document ONCE natively, replacing its flat menu, structured pass and Fire policy read; `adapter.apply_v2` routes native -> the native model, legacy-only -> the P7 converter (migration fallback), partial -> both, merged; never native -> legacy -> `convert_v1`; incomplete input fails closed in the projection.
-- [x] `tools/test_policy_extract.py` (182), `tools/p8_echo.py` (the offline echo test double), `tools/golden/policy/p8/`; bench before / after (counting stub, 7 real cases: v1 identical to `745b45e`; v2 calls 29 -> 23 on 03986, no duplicate read).
-- **Exit:** met — see `POLICY_ENGINE_CHANGELOG.md` P8 (closure audit A52 – A61, zero known P8 blockers).
-- **Status (2026-09-29): CLOSED.** P9 NEXT — NOT STARTED.
+- [x] Section identity (A62): `Section.path` is the grounded P2 heading path above the title (the reader's proposed path only selects among printed positions, never stored); identity = title + path + interest + subject matter (`extract.same_section`), never the title alone; across documents the same printed path decides, else a unique compatible section per document, else both kept (`SECTION_IDENTITY_AMBIGUOUS`); no endorsement supersession through identity (P4's).
+- [x] `tools/test_policy_extract.py` (201, incl. SI1 – SI19), `tools/p8_echo.py` (the offline echo test double), `tools/golden/policy/p8/`; bench before / after (counting stub, 7 real cases: v1 identical to `745b45e`; v2 calls 29 -> 23 on 03986, no duplicate read).
+- **Exit:** met — see `POLICY_ENGINE_CHANGELOG.md` P8 (closure audit A52 – A61; reopened closure A62; zero known P8 blockers).
+- **Status (2026-09-29): CLOSED.** REOPENED 2026-09-29 after independent post-commit review for one defect (A62: section identity was the printed title alone, `Section` had no structural path); fixed, revalidated (extract 201 / 0, adapter 124 / 0, normative replay 17 / 0 / 0, stored replay 7 / 7) and **RECLOSED** (2026-09-29). P9 NEXT — NOT STARTED.
 
 ### P9 — The mapping call (S8)
 - [ ] `mapping.py`; `tools/test_policy_mapping.py`; `test_cost_pass` guards updated to the new contract.
@@ -1860,6 +1862,7 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 | 2026-09-29 | P8: P2's `certificate` (a registration / identity certificate) is claim-side evidence, never read as a contract — no "identity-only" policy read (departure from S2's role list, recorded) | P8 |
 | 2026-09-29 | P8: the P5 claim-evidence grounding deferral is owned by P9 with an explicit exit criterion | P8 closure audit |
 | 2026-09-29 | P8 closed after its closure audit; next eligible phase P9 (not started); `POLICY_ENGINE` default stays v1 | P8 audit |
+| 2026-09-29 | P8 REOPENED for A62: a printed title is not a section's identity — `Section.path` (grounded P2 path, never the reader's) + interest + subject matter; ambiguity keeps both; P8 RECLOSED; P9 not started; default v1 | independent post-commit review |
 
 ---
 

@@ -11,7 +11,10 @@ is final once the phase is closed.
   `POLICY_ENGINE=v2` replaces the v1 policy reads (below), closed after its closure audit
   (A52 – A61, zero known P8 blockers). A52 was also a P7 converter defect: P7 was briefly
   REOPENED for it, fixed (incomplete v1 windows carried, incomplete input fails closed),
-  revalidated and RECLOSED before the P8 closure proceeded. P0A – P7 closed (normative replay **17 PASS / 0 REVIEW / 0 FAIL**, review registry empty).
+  revalidated and RECLOSED before the P8 closure proceeded. P8 was then REOPENED after an
+  independent post-commit review for ONE defect (A62: section identity was the printed title
+  alone — two distinct same-title sections collapsed; `Section` kept no structural path), fixed,
+  revalidated and **RECLOSED** (2026-09-29, zero known P8 blockers). P0A – P7 closed (normative replay **17 PASS / 0 REVIEW / 0 FAIL**, review registry empty).
 - **Next eligible phase: P9** (the mapping call, S8; it also owns the claim-evidence page
   grounding deferred from P5) — **NOT STARTED**, starts only on the user's instruction.
 - **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag).
@@ -66,6 +69,7 @@ instruction (branch `policy-engine-cloud` from P6).
 | P7 | 2026-09-28 | **closed** (final validation + closure audit: A48 – A51 found and fixed, one earlier-phase literal in P5 `claim.py`; zero known P7 blockers) | adapter 124 · derive 326 · golden spec 409 · model 83 · claim 164 · reconcile 182 · numbers 273 · layout 131 (LOCAL: storage/ + Cases/ sweeps and the real prefetch runs RUN) |
 | P7 reopened (A52) | 2026-09-29 | **reclosed** (reopened during the P8 audit for one converter defect: an incomplete v1 policy window could still allow automatic printing; the converter now carries incomplete windows and incomplete input fails closed) | adapter 124 · stored replay 7 / 7 |
 | P8 | 2026-09-29 | **closed** (closure audit: A52 – A61 found and fixed, A52's class also fixed in the P7 converter; zero known P8 blockers) | extract 182 · adapter 124 · derive 326 · golden spec 409 · model 83 · claim 164 · reconcile 182 · numbers 273 · layout 131 (LOCAL: storage/ + Cases/ sweeps, the 03986 regression and the real prefetch runs RUN) |
+| P8 reopened (A62) | 2026-09-29 | **reclosed** (reopened after independent post-commit review for one defect: section identity was the printed title alone; now title + grounded P2 path + interest + subject matter, ambiguity keeps both) | extract 201 · adapter 124 · derive 326 · golden spec 409 · model 83 · reconcile 182 · normative replay 17 / 0 / 0 · stored replay 7 / 7 (LOCAL: corpus + 03986 RUN) |
 
 ---
 
@@ -1532,3 +1536,38 @@ v1), not printed-title-checked as the program family is.
 insurer literal in `extract.py`, the echo logic or the doc_repo integration; P9 NOT STARTED
 (no `mapping.py`); the isolation allowlist adds only doc_repo's `engine_version` / `extract`;
 `POLICY_ENGINE` defaults to v1. **Zero known P8 blockers. P8 CLOSED. P9 NEXT — NOT STARTED.**
+
+### P8 reopened — structural section identity (A62) (2026-09-29, starting commit `6d79ade`)
+
+P8 was CLOSED at `6d79ade`. An independent post-commit review found one concrete P8 defect;
+under the phase-closure rule P8 was **REOPENED** for it alone, fixed, revalidated and
+**RECLOSED**. P9 was not started.
+
+| # | Defect | Class | Fix / guard |
+|---|---|---|---|
+| A62 | A section's identity was its normalised printed TITLE: `_Grounder.add_section` matched an existing section by title before grounding, `section_id` / a value's `section_scope` fell back to the FIRST section of a title, `build_conversion` merged sections across documents through a title-only `by_title` map, and `model.Section` had no structural path although `READ_RULES` asks for one. Reproduced before the fix on a synthetic schedule printing `SECTION I - MATERIAL DAMAGE` under `PART A` (building) and under `PART B` (machinery): ONE section, both parents' values attached to it | P8 blocker | `Section.path` (additive, `[]` = no structural context, omitted from JSON when empty — old stored models and every golden load unchanged; the golden schema allows it). Identity (`extract.same_section`) = title AND every structural signal both sides state: the grounded P2 heading path, the interest, the subject matters — a signal one side does not state never splits, one both state and that differs always does; never an amount, a claim fact, a case, insurer or family. The stored path is P2's heading path ABOVE the title's grounded print (`path_at`); the reader's `path` only SELECTS among prints of the title (`locate_section`) and a proposal P2 does not carry is `SECTION_PATH_UNGROUNDED`, never stored. One grounded print = one section (a later proposal meaning another print of the title takes the unclaimed one); a continuation reprint / another window's re-mention with the same parents is the same section; a proposal two sections could be is kept apart (`SECTION_IDENTITY_AMBIGUOUS`). Across documents (`_cross_doc_section`): the same printed path decides; else the title must name exactly one section in each document with a compatible interest / subject matter; anything else keeps both (named). A same-title endorsement section is a separate representation linked by identity only — no supersession (P4 owns effects). A record / scope naming a title two sections carry resolves to none (named). The P7 converter is unchanged (legacy sections carry `[]`; no path fabricated). SI1 – SI19 |
+
+**Adversarial reproduction** (the SI checks run against `6d79ade`'s `extract.py` / `model.py`):
+SI1, SI5, SI6, SI7, SI14, SI15 fail on behaviour (collapse / title merge); SI8, SI9, SI13, SI16
+pass there too (non-regression: continuation, re-mention, schedule + wording link, endorsement).
+
+**Evidence** (offline, zero provider / OCR / embedding / network calls)
+
+- `test_policy_extract.py` **201 / 201** (182 + SI1 – SI19; local corpus + 03986 RUN). Local
+  corpus sweep identical to `6d79ade` (same documents, units, calls, values, quarantine; 1,753
+  grounded / 102 quarantined); 03986 regression unchanged.
+- `test_policy_model.py` 83 · `test_policy_golden_spec.py` 409 · `test_policy_reconcile.py` 182 ·
+  `test_policy_derive.py` 326 · `test_policy_adapter.py` 124 (both real prefetch runs RUN) — all
+  0 failed; normative replay **17 PASS / 0 REVIEW / 0 FAIL**; stored replay 7 / 7 convert;
+  `compileall` clean.
+- Provider calls: unchanged (identity is deterministic, after the reply; routing, the P8 call
+  count, v1 and the report integration untouched).
+
+**Closure audit (A62):** no title-only section merge remains (reader, record keys, scopes,
+cross-document merge); the path is in the model and round-trips; no model-supplied path is
+stored; two different sections no longer collapse; the same section is not duplicated across
+windows / continuation pages; identity performs no endorsement supersession; no amount in the
+identity code; no case / insurer / family literal; legacy models load; no P9 code.
+Known limitation, not a defect: P2 treats a line printed on >= 60% of pages as page-header noise,
+so a heading reprinted on 2 of 2 pages is noise (pre-existing S0 behaviour, unchanged).
+`POLICY_ENGINE` defaults to v1. **Zero known P8 blockers. P8 RECLOSED. P9 NEXT — NOT STARTED.**

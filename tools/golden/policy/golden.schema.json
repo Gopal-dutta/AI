@@ -183,7 +183,8 @@
             "status_origin": {"$ref": "#/$defs/origin"},
             "subject_matters": {"type": "array", "items": {"x-ontology": "subject_matter"}},
             "coverage_basis": {"type": "array", "items": {"x-ontology": "coverage_basis"}},
-            "scopes": {"$ref": "#/$defs/scopes"}
+            "scopes": {"$ref": "#/$defs/scopes"},
+            "path": {"type": "array", "items": {"type": "string"}}
           }}},
         "values": {"type": "array", "items": {"$ref": "#/$defs/policy_value"}},
         "provisions": {"type": "array", "items": {

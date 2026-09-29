@@ -115,6 +115,38 @@ def _nt(s: Any) -> str:
     return re.sub(r"[^a-z0-9]+", " ", _ws(s).lower().replace("&", " and ")).strip()
 
 
+# ── section identity ─────────────────────────────────────────────────────────
+# A printed title is NOT a section's identity: two sections of one title under different parent
+# headings, for different interests or different subject matters are two sections. Identity is the
+# title PLUS every structural signal both records state — the grounded heading path, the interest,
+# the subject matters. A signal one side does not state (path [], interest 'other', no subject) never
+# splits; a signal both state and that differs always does. Never an amount, never a claim fact.
+def _path_key(path: List[str]) -> List[str]:
+    return [k for k in (_nt(x) for x in path or []) if k]
+
+
+def _subsequence(want: List[str], have: List[str]) -> bool:
+    it = iter(have)
+    return all(any(w == h for h in it) for w in want)
+
+
+def _subject_keys(s: M.Section) -> Set[str]:
+    return {_nt(x.value if isinstance(x, O.UnknownTerm) else x) for x in s.subject_matters or []} - {""}
+
+
+def same_section(a: M.Section, b: M.Section, by_path: bool = True) -> bool:
+    """Could `a` and `b` be ONE contractual section? `by_path` compares heading paths — only meaningful
+    within one document (another document's headings are its own structure)."""
+    if _nt(a.title) != _nt(b.title):
+        return False
+    if by_path and a.path and b.path and _path_key(a.path) != _path_key(b.path):
+        return False
+    if "other" not in (a.interest, b.interest) and a.interest != b.interest:
+        return False
+    sa, sb = _subject_keys(a), _subject_keys(b)
+    return not (sa and sb and not sa & sb)
+
+
 def _tag(doc_id: str) -> str:
     """A per-document id prefix: record ids of different documents never collide when merged."""
     return hashlib.md5(doc_id.encode("utf-8", "ignore")).hexdigest()[:6]
@@ -600,6 +632,7 @@ class _Grounder:
         self.window: Set[str] = set()                       # this reply's request (unit ids)
         self.done: Set[str] = set()                         # the units this reply completed
         self.keys: Dict[str, str] = {}                      # this reply's own section keys -> section ids
+        self.sec_at: Dict[Tuple[int, int], str] = {}        # a section title's grounded print -> its section
 
     # ── bookkeeping ──────────────────────────────────────────────────────────
     def _id(self, k: str) -> str:
@@ -732,37 +765,106 @@ class _Grounder:
             return None
         if k in self.keys:
             return self.keys[k]
-        sid = next((s for s, y in self.sections.items() if _nt(y.title) == k), None)
-        if sid is None:
-            self.note("SECTION_UNRESOLVED", "a record names section %r, which neither this reply nor a printed "
-                      "title carries — kept without a section" % _ws(key)[:60])
-        return sid
+        same = [s for s, y in self.sections.items() if _nt(y.title) == k]
+        if len(same) == 1:
+            return same[0]
+        self.note("SECTION_UNRESOLVED", "a record names section %r, which %s — kept without a section"
+                  % (_ws(key)[:60], "several sections of that printed title carry (never a pick)" if same else
+                     "neither this reply nor a printed title carries"))
+        return None
+
+    def path_at(self, page: Optional[int], pos: Optional[int], title: str) -> List[str]:
+        """The P2 heading path ABOVE a section title printed at `pos` of `page` (the title's own heading —
+        its heading block, or the caption heading of the table printing it — is not its own parent)."""
+        for b in self.page_blocks.get(page, []):
+            if pos is not None and b.start <= pos < b.end:
+                path = list(b.heading_path)
+                if path and (b.kind == "heading" or _nt(path[-1]) == _nt(title) or (
+                        b.table_id and _nt(title) in _nt(path[-1]) and any(
+                            h.text == path[-1] and h.source.startswith(b.table_id + ".") for h in self.lay.headings))):
+                    path = path[:-1]
+                return [re.sub(r"^#+\s*", "", _ws(x)) for x in path]
+        return []
+
+    def locate_section(self, title: str, page: Optional[int], want: List[str]):
+        """locate() for a section title + the grounded P2 path of the print. When the title is printed more
+        than once on that page, the print whose P2 path carries the reader's proposed parents is the one
+        meant (the proposal SELECTS among printed positions; it is never stored as a fact)."""
+        st, pg, raw, code, pids, a = self.locate(title, page)
+        if st is None:
+            return st, pg, raw, code, pids, a, []
+        path = self.path_at(pg, a, title)
+        if want and not _subsequence(want, _path_key(path)):
+            alts = [(self._rank(self.pids_at(pg, x)), x, y, z) for x, y, z in find_spans(self.page_raw[pg], title)
+                    if _subsequence(want, _path_key(self.path_at(pg, x, title)))]
+            if alts:
+                _r, a, b, st = min(alts, key=lambda t: (t[0], t[1]))
+                raw, pids, path = self.page_raw[pg][a:b], self.pids_at(pg, a), self.path_at(pg, a, title)
+        return st, pg, raw, code, pids, a, path
 
     def add_section(self, s: dict) -> Optional[str]:
+        """One section proposal -> a section id. IDENTITY (same_section): the printed title AND the grounded
+        heading path AND the interest AND the subject matters — the same print, or a compatible reprint (a
+        continuation page, another window, a repeated table header) is the SAME section; the same title
+        under another parent / for another interest or subject is ANOTHER section; a proposal two existing
+        sections could both be is kept apart (SECTION_IDENTITY_AMBIGUOUS). The stored path is P2's, never
+        the reader's (a proposed path P2 does not carry is SECTION_PATH_UNGROUNDED)."""
         title = _ws(s.get("title"))
         if not title:
             return None
-        for sid, x in self.sections.items():
-            if _nt(x.title) == _nt(title):
-                self._status(x, s)
-                return sid
-        st, pg, raw, code, pids, _a = self.locate(title, self._page(s.get("page")) or self._find_page(title))
+        interest = s.get("interest") if s.get("interest") in O.values("section_interest") else "other"
+        subjects = [O.term("subject_matter", _ws(x)) for x in s.get("subject_matters") or [] if _ws(x)]
+        want = _path_key(s.get("path") if isinstance(s.get("path"), list) else [])
+        if want and want[-1] == _nt(title):
+            want = want[:-1]
+        st, pg, raw, code, pids, a, path = self.locate_section(
+            title, self._page(s.get("page")) or self._find_page(title), want)
+        probe = M.Section(sid="", title=_ws(raw) if st else title, family=O.UnknownTerm("unknown"), interest=interest,
+                          insuring_status="unknown", heading_present=True, subject_matters=subjects, path=path)
         if st is None:
+            # an ungroundable re-mention of a section already read: that section, when only ONE can be meant
+            same = [sid for sid, x in self.sections.items() if same_section(x, probe, by_path=False)]
+            if len(same) == 1:
+                self._status(self.sections[same[0]], s)
+                return same[0]
             self.quarantine_it("section", s, code, "section title %r is not printed in %s" % (title[:80], self.lay.doc_id),
                                self._page(s.get("page")))
             return None
+        claimed = self.sec_at.get((pg, a))
+        if claimed is not None and not same_section(self.sections[claimed], probe):
+            # that print is already another section: the proposal means another print of the title, if any
+            alts = [(self._rank(self.pids_at(pg, x)), x, y, z) for x, y, z in find_spans(self.page_raw[pg], title)
+                    if (pg, x) not in self.sec_at
+                    and (not want or _subsequence(want, _path_key(self.path_at(pg, x, title))))]
+            if alts:
+                _r, a, b, st = min(alts, key=lambda t: (t[0], t[1]))
+                raw, pids, path = self.page_raw[pg][a:b], self.pids_at(pg, a), self.path_at(pg, a, title)
+                probe.path = path
+        if want and not _subsequence(want, _path_key(path)):
+            self.note("SECTION_PATH_UNGROUNDED", "section '%s': the proposed parent headings %s are not the printed "
+                      "structure above it — its path is the printed one %s" % (_ws(raw), s.get("path"), path))
+        sid = self.sec_at.get((pg, a))
+        if sid is None:
+            same = [x for x, y in self.sections.items() if same_section(y, probe)]
+            if len(same) == 1:
+                sid = same[0]
+            elif same:
+                self.note("SECTION_IDENTITY_AMBIGUOUS", "section '%s' (path %s) could be any of %s — kept apart, "
+                          "never merged by its title" % (_ws(raw), path, ", ".join(same)))
+        if sid is not None:
+            self.sec_at[(pg, a)] = sid
+            self._status(self.sections[sid], s)
+            return sid
         if not self.gate(pids, "section", s, pg, "GROUNDING_PAGE_MISMATCH", "section %r" % title[:60], level="window"):
             return None
         sid = self._id("S")
-        interest = s.get("interest") if s.get("interest") in O.values("section_interest") else "other"
         fam = _ws(s.get("family")) or title
         sec = M.Section(sid=sid, title=_ws(raw), family=O.term("section_family", fam), interest=interest,
-                        insuring_status="unknown", heading_present=True,
-                        subject_matters=[O.term("subject_matter", _ws(x)) for x in s.get("subject_matters") or []
-                                         if _ws(x)])
+                        insuring_status="unknown", heading_present=True, subject_matters=subjects, path=path)
         sec.coverage_basis = [O.term("coverage_basis", _ws(x)) for x in s.get("coverage_basis") or []
                               if _ws(x) and self.basis_printed(x)]
         self.sections[sid] = sec
+        self.sec_at[(pg, a)] = sid
         self._status(sec, s)
         self._count(st)
         self.rows[sid] = {"list": "section", "source_file": self.lay.doc_id,
@@ -1087,9 +1189,13 @@ class _Grounder:
                 elif _ws(x):
                     self.note("SCOPE_UNSUPPORTED", "%s %s %r is not printed in its evidence — dropped" % (what, dim, x))
         for x in sc.get("section_scope") or []:
-            sid = self.keys.get(_nt(x)) or next((s for s, y in self.sections.items() if _nt(y.title) == _nt(x)), None)
+            same = [s for s, y in self.sections.items() if _nt(y.title) == _nt(x)]
+            sid = self.keys.get(_nt(x)) or (same[0] if len(same) == 1 else None)
             if sid:
                 out.section_scope.append(sid)
+            elif same:
+                self.note("SCOPE_UNSUPPORTED", "%s section_scope %r names %d sections of that printed title — "
+                          "dropped, never a pick" % (what, x, len(same)))
         return out if out.to_dict() else None
 
     # ── provisions ───────────────────────────────────────────────────────────
@@ -1867,12 +1973,37 @@ def native_status(repo: dict, pages: Optional[Dict[str, List[dict]]] = None) -> 
     return "partial" if "legacy" in states else "native"
 
 
+def _cross_doc_section(s: M.Section, doc_id: str, own: List[M.Section], kept: Dict[str, M.Section],
+                       sec_doc: Dict[str, str], notes: List[str]) -> Optional[M.Section]:
+    """The kept section (of ANOTHER document) that `s` is, or None (kept as its own section). Another
+    document's heading path is its own structure, so across documents the path decides only when both
+    documents print the same one; otherwise the title must name exactly ONE section in each document and
+    the interest / subject matters must agree. Anything else is ambiguous: both are kept (a same-title
+    section in an endorsement is a separate representation — its effect is P4's, never a merge that
+    supersedes). Sections of ONE document were told apart by its read and are never merged here."""
+    cands = [k for k in kept.values() if sec_doc[k.sid] != doc_id and same_section(k, s, by_path=False)]
+    if not cands:
+        return None
+    exact = [k for k in cands if s.path and k.path and _path_key(k.path) == _path_key(s.path)]
+    if len(exact) == 1:
+        return exact[0]
+    t = _nt(s.title)
+    if len(cands) == 1 and sum(_nt(x.title) == t for x in own) == 1 and sum(
+            _nt(x.title) == t for x in kept.values() if sec_doc[x.sid] == sec_doc[cands[0].sid]) == 1:
+        return cands[0]
+    line = ("SECTION_IDENTITY_AMBIGUOUS: section '%s' of %s could be %s — kept apart, never merged by its title"
+            % (_ws(s.title), doc_id or "the v1-era extraction", ", ".join(k.sid for k in cands)))
+    if line not in notes:
+        notes.append(line)
+    return None
+
+
 def build_conversion(repo: dict, pages: Dict[str, List[dict]], loss_date: Optional[str] = None):
     """The case's native reads -> ONE adapter.Conversion. The native model IS the policy model: it is never
     projected into the v1 shape and converted back. A policy document that carries only a v1-era extraction
     (a case partly read before P8) is converted by the P7 converter ON ITS OWN and merged record by record;
-    a document S0 does not read is claim evidence and not in the model. Sections of one printed title merge
-    across documents; every record keeps its own origin; P4 relations / references and the policy state are
+    a document S0 does not read is claim evidence and not in the model. Sections merge across documents
+    only where their identity allows ONE answer (_cross_doc_section) — never by the printed title alone; every record keeps its own origin; P4 relations / references and the policy state are
     computed ONCE over every policy document's page text and mapped onto the grounded values; the reader's
     references resolve only against this case's own printed provisions (never a catalogue)."""
     from backend.policy_engine import adapter as AD
@@ -1912,21 +2043,20 @@ def build_conversion(repo: dict, pages: Dict[str, List[dict]], loss_date: Option
         models.append(("", lconv.policy))
     sections: Dict[str, M.Section] = {}
     sec_map: Dict[str, str] = {}
-    by_title: Dict[str, str] = {}
+    sec_doc: Dict[str, str] = {}                     # kept section -> the document (model) it came from
     values, provisions, subjects, locations, quarantine = [], [], [], [], []
     documents, incomplete = [], []
     reader_refs: List[M.Reference] = []
     for doc_id, p in models:
         documents += p.documents
         for s in p.sections:
-            k = _nt(s.title)
-            if k in by_title:
-                sec_map[s.sid] = by_title[k]
-                keep = sections[by_title[k]]
+            keep = _cross_doc_section(s, doc_id, p.sections, sections, sec_doc, conv.limitations)
+            if keep is not None:
+                sec_map[s.sid] = keep.sid
                 if keep.insuring_status == "unknown" and s.insuring_status != "unknown":
                     keep.insuring_status, keep.status_origin = s.insuring_status, s.status_origin
                 continue
-            by_title[k] = sec_map[s.sid] = s.sid
+            sec_map[s.sid], sec_doc[s.sid] = s.sid, doc_id
             sections[s.sid] = s
         for v in p.values:
             v.sid = sec_map.get(v.sid, v.sid) if v.sid else None

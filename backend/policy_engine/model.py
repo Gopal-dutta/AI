@@ -371,6 +371,10 @@ class Section(_Rec):
     subject_matters: List[Term] = D("subject_matter", factory=list)
     coverage_basis: List[Term] = D("coverage_basis", factory=list)
     scopes: Optional[Scopes] = None
+    # the printed headings ABOVE the title, as the document's own structure (P2) places it; [] = no
+    # structural context known (a legacy / P7-converted section). Part of the section's identity: two
+    # sections of one printed title under different parents are two sections.
+    path: List[str] = L()
 
     def validate(self, where=""):
         super().validate(where)

@@ -22,6 +22,7 @@ Cases/, POLICY_EXTRACT_CORPUS=0 skips the whole local corpus).
   K  currency                                     X  provider / network isolation
   L  program / section / interest                 Y  the P9 boundary
   M  scopes                                       Z  hard-coding
+  SI  section identity (A62): title + grounded P2 path + interest + subject matter, never the title alone
   CORPUS  local storage / Cases/ structural sweep (echo)   R86  03986 structural regression
 """
 from __future__ import annotations
@@ -1132,6 +1133,169 @@ q("Z1 no case / insurer / fixture literal in extract.py or the echo reader's log
   lambda: not _banned.search(_EX_SRC) and not _banned.search(_echo_code))
 q("Z2 no case / insurer literal in doc_repo's P8 integration",
   lambda: not _banned.search(_p8fn))
+
+# ═══ SI — section identity (A62: P8 reopened — a printed title is NOT a section's identity) ══════════
+print("\nSI  section identity: title + grounded P2 path + interest + subject matter (never the title alone)")
+# Before A62 the reader collapsed two same-title sections under different parents into ONE (add_section
+# matched on the normalised title before grounding; Section had no path) and attached BOTH parents'
+# values to it; build_conversion merged sections across documents through a title-only `by_title` map.
+_HEAD = DOCS[SCHED][0]["text"].split("### SECTION I")[0]
+_MD = "SECTION I - MATERIAL DAMAGE"
+TWIN = one(_HEAD + "## PART A - SITE ONE\n\n### SECTION I - MATERIAL DAMAGE\n\nBuilding: Rs. 10,00,000\n\n"
+           "## PART B - SITE TWO\n\n### SECTION I - MATERIAL DAMAGE\n\nMachinery: Rs. 20,00,000\n")
+
+
+def _sec(key, path, subj=None, interest="material_damage", page=1, title=_MD):
+    return {"key": key, "title": title, "interest": interest, "subject_matters": subj or [], "page": page,
+            "path": path}
+
+
+def _v(label, key, quote, figure):
+    return {"label": label, "section": key, "page": 1, "quote": quote, "figure": figure,
+            "value_concept": "policy_si", "currency": "INR"}
+
+
+def _nt(s):
+    return EX._nt(s)
+
+
+_TWIN_REPLY = {"sections": [_sec("A1", ["PART A - SITE ONE"], ["building"]),
+                            _sec("B1", ["PART B - SITE TWO"], ["plant_machinery"])],
+               "values": [_v("Building", "A1", "Building: Rs. 10,00,000", "10,00,000"),
+                          _v("Machinery", "B1", "Machinery: Rs. 20,00,000", "20,00,000")]}
+_tw = read("twin.pdf", _TWIN_REPLY, pages=TWIN)
+_twl = EX.LY.parse_document("twin.pdf", TWIN)
+_p2 = [[re.sub(r"^#+\s*", "", x) for x in h.path[:-1]] for h in _twl.headings if _MD in h.text]
+q("SI1 GUARD: two contractually distinct sections with the SAME printed title under different parents NEVER "
+  "collapse (two sections, each parent's value on its own section)",
+  lambda: len(_tw.policy.sections) == 2 and len({v.sid for v in _tw.policy.values}) == 2
+  and all(v.sid for v in _tw.policy.values))
+q("SI2 the stored path is P2's heading structure above the title (never the reader's text)",
+  lambda: [s.path for s in _tw.policy.sections] == _p2
+  and [s.path[-1] for s in _tw.policy.sections] == ["PART A - SITE ONE", "PART B - SITE TWO"])
+q("SI3 same_section: same title + different non-empty paths -> distinct; a path one side does not know never splits",
+  lambda: not EX.same_section(*_tw.policy.sections)
+  and EX.same_section(_tw.policy.sections[0],
+                      M.Section.from_dict(dict(_tw.policy.sections[0].to_dict(), path=[], sid="x"))))
+_inv = read("twin.pdf", dict(_TWIN_REPLY, sections=[_sec("A1", ["PART C - SITE THREE"], ["building"]),
+                                                    _sec("B1", ["PART B - SITE TWO"], ["plant_machinery"])]),
+            pages=TWIN)
+q("SI4 a path the reader INVENTS is not trusted: the stored path is P2's, SECTION_PATH_UNGROUNDED names it",
+  lambda: not any("PART C" in " ".join(s.path) for s in _inv.policy.sections)
+  and any(n.startswith("SECTION_PATH_UNGROUNDED") and "PART C" in n for n in _inv.notes))
+q("SI5 the reader's path only SELECTS among printed prints: B1 (path PART B) grounds to PART B's heading "
+  "even when listed first",
+  lambda: (lambda r: [(s.path[-1], [str(x) for x in s.subject_matters]) for s in r.policy.sections] ==
+           [("PART B - SITE TWO", ["plant_machinery"]), ("PART A - SITE ONE", ["building"])])(
+      read("twin.pdf", dict(_TWIN_REPLY, sections=_TWIN_REPLY["sections"][::-1]), pages=TWIN)))
+SAMEP = one(_HEAD + "## PART A - SITE ONE\n\n### SECTION I - MATERIAL DAMAGE\n\nBuilding: Rs. 10,00,000\n\n"
+            "### SECTION I - MATERIAL DAMAGE\n\nMachinery: Rs. 20,00,000\n")
+_subj = read("samep.pdf", dict(_TWIN_REPLY, sections=[_sec("A1", ["PART A - SITE ONE"], ["building"]),
+                                                      _sec("B1", ["PART A - SITE ONE"], ["plant_machinery"])]),
+             pages=SAMEP)
+q("SI6 same title + same path, two PRINTED headings for different subject matters -> two sections (the second "
+  "proposal takes the unclaimed print)",
+  lambda: len(_subj.policy.sections) == 2 and len({v.sid for v in _subj.policy.values}) == 2)
+_int = read("samep.pdf", dict(_TWIN_REPLY, sections=[
+    _sec("A1", [], interest="material_damage"), _sec("B1", [], interest="business_interruption")]), pages=SAMEP)
+q("SI7 same title, different INTEREST -> two sections",
+  lambda: sorted(s.interest for s in _int.policy.sections) == ["business_interruption", "material_damage"])
+CONT = [{"page_no": 1, "text": _HEAD + "### SECTION I - MATERIAL DAMAGE\n\nBuilding: Rs. 10,00,000\n",
+         "method": "sarvam_vision"},
+        {"page_no": 2, "text": "### SECTION I - MATERIAL DAMAGE\n\nMachinery: Rs. 20,00,000\n", "method": "sarvam_vision"},
+        {"page_no": 3, "text": "### SECTION II - THIRD PARTY LIABILITY\n\nAny one accident: Rs. 5,00,000\n",
+         "method": "sarvam_vision"},
+        {"page_no": 4, "text": "### GENERAL CONDITIONS\n\nThe Insured shall take all reasonable precautions.\n",
+         "method": "sarvam_vision"}]      # four pages: a line printed on 2 of 2 pages is P2 page-header noise
+_cont = read("cont.pdf", {"sections": [_sec("S1", [], ["building"]), _sec("S1c", [], ["building"], page=2)],
+                          "values": [_v("Building", "S1", "Building: Rs. 10,00,000", "10,00,000"),
+                                     dict(_v("Machinery", "S1c", "Machinery: Rs. 20,00,000", "20,00,000"), page=2)]},
+             pages=CONT)
+q("SI8 the same title reprinted on a CONTINUATION page (same P2 parents) is the SAME section — never duplicated",
+  lambda: len(_cont.policy.sections) == 1 and {v.sid for v in _cont.policy.values} == {_cont.policy.sections[0].sid})
+_win = read("cont.pdf", Fake(lambda us: {"sections": [_sec("K", [], ["building"])],
+                                         "values": [_v("Building", "K", "Building: Rs. 10,00,000", "10,00,000")]}),
+            pages=CONT, max_chars=120)
+q("SI9 the same section named again by ANOTHER window's reply is de-duplicated (one section, windows > 1)",
+  lambda: _win.stats["windows"] > 1 and len(_win.policy.sections) == 1)
+q("SI10 JSON round-trip keeps the path (Section and the whole DocumentRead)",
+  lambda: [s.path for s in EX.DocumentRead.from_dict(json.loads(json.dumps(_tw.to_dict()))).policy.sections]
+  == [s.path for s in _tw.policy.sections] and all(s.path for s in _tw.policy.sections))
+_old = {k: v for k, v in _tw.policy.sections[0].to_dict().items() if k != "path"}
+q("SI11 an old model JSON without 'path' still loads (path [] = no structural context); an empty path is "
+  "never written",
+  lambda: M.Section.from_dict(_old).path == [] and "path" not in M.Section.from_dict(_old).to_dict()
+  and M.PolicyModel.from_dict(json.loads(json.dumps(RD[W].policy.to_dict()))).sections[0].path == [])
+_lg = copy.deepcopy(_legacy_repo)
+_lg["documents"]["schedule.pdf"]["fields"]["policy_structure"]["sum_insured_rows"][0]["section"] = _MD
+_lgc = AD.convert_v1(_lg, {"schedule.pdf": one(DUP.replace("Building", _MD + "\n\nBuilding"), method="plumber")},
+                     "2026-08-18")
+q("SI12 the P7 converter fabricates no path (a legacy section carries [] — unknown structural context)",
+  lambda: _lgc.policy.sections and all(s.path == [] for s in _lgc.policy.sections))
+
+
+def _repo(reads):
+    """reads: name -> (DocumentRead, doc_type)."""
+    repo = {"documents": {}, "doc_types": {}}
+    for n, (rd, dt) in reads.items():
+        repo["documents"][n] = {"doc_type": dt, "fields": EX.legacy_fields(rd)[0], "policy_route": rd.route,
+                                "policy_read": rd.to_dict()}
+        repo["doc_types"][n] = dt
+    return repo
+
+
+q("SI13 schedule + wording: the ONE genuine section each prints stays linkable (merged; the wording's section id "
+  "is mapped onto the schedule's)",
+  lambda: [_nt(s.title) for s in _case.policy.sections].count(_nt(_MD)) == 1
+  and not any("SECTION_IDENTITY_AMBIGUOUS" in x for x in _case.limitations))
+_tw_w = EX.build_conversion(_repo({"twin.pdf": (_tw, "POLICY"), W: (RD[W], "POLICY")}),
+                            {"twin.pdf": TWIN, W: DOCS[W]}, "2026-08-18")
+q("SI14 across documents an AMBIGUOUS identity keeps both: a wording section that could be either of two "
+  "same-title schedule sections is never merged into one of them",
+  lambda: [_nt(s.title) for s in _tw_w.policy.sections].count(_nt(_MD)) == 3
+  and any(x.startswith("SECTION_IDENTITY_AMBIGUOUS") for x in _tw_w.limitations))
+_tw2 = read("twin2.pdf", _TWIN_REPLY, pages=TWIN)
+_tw_tw = EX.build_conversion(_repo({"twin.pdf": (_tw, "POLICY"), "twin2.pdf": (_tw2, "POLICY")}),
+                             {"twin.pdf": TWIN, "twin2.pdf": TWIN}, "2026-08-18")
+q("SI15 across documents the SAME printed path identifies the section: two documents printing both same-title "
+  "sections -> two sections, each document's values on the right one",
+  lambda: len(_tw_tw.policy.sections) == 2 and all(
+      len({v.sid for v in _tw_tw.policy.values if v.label == lab}) == 1 for lab in ("Building", "Machinery"))
+  and {v.sid for v in _tw_tw.policy.values if v.label == "Building"} !=
+  {v.sid for v in _tw_tw.policy.values if v.label == "Machinery"})
+_en = read("syn_p8_endorsement.pdf", rec("syn_p8_endorsement.pdf", sections=[
+    {"key": "E1", "title": "Section I - Material Damage", "interest": "material_damage", "page": 1, "path": [],
+     "insuring_status": "excluded", "status_evidence": {"page": 1, "quote": "Section I - Material Damage is revised"}}]))
+_sch_only = EX.build_conversion(_repo({SCHED: (RD[SCHED], "POLICY")}), {SCHED: DOCS[SCHED]}, "2026-08-18")
+_se = EX.build_conversion(_repo({SCHED: (RD[SCHED], "POLICY"), "syn_p8_endorsement.pdf": (_en, "ENDORSEMENT")}),
+                          {SCHED: DOCS[SCHED], "syn_p8_endorsement.pdf": DOCS["syn_p8_endorsement.pdf"]}, "2026-08-18")
+
+
+def _s1(c):
+    return next(s for s in c.policy.sections if _nt(s.title) == _nt(_MD))
+
+
+q("SI16 an endorsement naming the same section is linked, never a supersession: the schedule's status and every "
+  "schedule value survive, no effect becomes operative through identity",
+  lambda: _en.policy.sections and _s1(_se).insuring_status == _s1(_sch_only).insuring_status
+  and [s.sid for s in _se.policy.sections if _nt(s.title) == _nt(_MD)] == [_s1(_se).sid]
+  and [v.amount for v in _sch_only.policy.values if v.sid == _s1(_sch_only).sid]
+  == [v.amount for v in _se.policy.values if v.sid == _s1(_se).sid and v.origin.document_id == SCHED]
+  and not (_se.policy.state and [e for e in _se.policy.state.effects if e.state == "operative"]))
+_eq = read("twin.pdf", dict(_TWIN_REPLY, values=[_v("Building", "A1", "Building: Rs. 10,00,000", "10,00,000")]),
+           pages=one(TWIN[0]["text"].replace("20,00,000", "10,00,000")))
+_idsrc = inspect.getsource(EX.same_section) + inspect.getsource(EX._cross_doc_section) + inspect.getsource(
+    EX._Grounder.add_section) + inspect.getsource(EX._Grounder.locate_section) + inspect.getsource(EX._Grounder.path_at)
+q("SI17 equal monetary values never make one section: equal figures under two parents -> still two sections; the "
+  "identity code reads no amount",
+  lambda: len(_eq.policy.sections) == 2 and not re.search(r"amount|figure", _idsrc))
+q("SI18 no case / insurer / fixture literal in the identity code",
+  lambda: not _banned.search(_idsrc))
+_scp = read("twin.pdf", dict(_TWIN_REPLY, values=[dict(_v("Building", "A1", "Building: Rs. 10,00,000", "10,00,000"),
+                                                       scopes={"section_scope": [_MD]})]), pages=TWIN)
+q("SI19 a scope naming a printed title two sections carry is dropped (named), never resolved to the first one",
+  lambda: not (_scp.policy.values[0].scopes and _scp.policy.values[0].scopes.section_scope)
+  and any("never a pick" in n for n in _scp.notes))
 
 # ═══ CORPUS — local stored text (echo; structural only) ═══════════════════════
 print("\nCORPUS  local storage / Cases/ structural sweep (echo reader — structure, never model quality)")
