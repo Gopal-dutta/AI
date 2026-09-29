@@ -538,5 +538,19 @@ ok("context_key=_lc2_key" in _RP,
 ok("source_fp" in _DR and "core_hash" in _DR,
    "Q  new/changed policy sources or stable claim facts invalidate it")
 
+# ═══ R — POLICY_ENGINE=v2 (P9): the mapping IS the one relevance judgement ══
+print("\nR  v2: the P9 mapping replaces the v1 re-judge (classify tier, no bundle, no figures)")
+_mc = _RP[_RP.find("def _mapping_call"):_RP.find("def _save_policy_mapping")]
+ok('task="classify"' in _mc and "cache_context=prefix" in _mc and "_cache_bundle" not in _mc,
+   "R  the mapping call is the classify tier; its cached prefix is the event's claim facts, never the bundle")
+ok('case_scope(session_id, "policy_mapping")' in _mc, "R  the mapping call is attributed to its case, own operation")
+_v2b = _RP[_RP.find("elif _use_repo and repo and _pe_v2:"):_RP.find("elif _use_repo and repo:\n")]
+ok(_v2b and "refresh_policy_relevance" not in _v2b and "rejudge" not in _v2b
+   and _RP.find("elif _use_repo and repo and _pe_v2:") < _RP.find("refresh_policy_relevance(\n"),
+   "R  under v2 the v1 relevance re-judge never runs (the v2 branch precedes it and never calls it)")
+_MPS = open(os.path.join(_ROOT, "backend", "policy_engine", "mapping.py"), encoding="utf-8").read()
+ok("withhold(" in _MPS and "size of a number" in _MPS and "_cache_bundle" not in _MPS,
+   "R  the mapping request withholds every figure and carries no document bundle")
+
 print("\n%d checks, %d failed" % (CHECKS[0], CHECKS[1]))
 sys.exit(1 if CHECKS[1] else 0)

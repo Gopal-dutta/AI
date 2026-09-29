@@ -252,21 +252,26 @@ _API_AUTHORITATIVE = {
 
 
 def _prime_policy_v2(repo: Dict[str, Any], session_id: str,
-                     all_pages: List[Tuple[str, int, str]]) -> None:
-    """POLICY_ENGINE=v2 only: this run's inputs for the deterministic policy engine,
-    placed on the repo — the policy documents' page text (the OCR engine's own cache,
-    never a new OCR) and the website API claim record. Nothing re-saves the repo after
-    this point under v2 (the v1 relevance stage that did is not run)."""
+                     all_pages: List[Tuple[str, int, str]], router=None) -> None:
+    """POLICY_ENGINE=v2 only: this run's inputs for the policy engine, placed on the
+    repo (run-local, `_v2_*`, never persisted) — the policy documents' page text and
+    the CLAIM documents' page text (the OCR engine's own cache, never a new OCR), the
+    website API claim record, and the injected P9 mapping call (the classify tier).
+    Only the P9 mapping cache is ever re-saved (`_save_policy_mapping`)."""
     from backend.policy_engine.adapter import POLICY_DOC_TYPES, stored_pages
     from backend.rag.ingestion import session_upload_dir
     folder = session_upload_dir(session_id)
-    names = [n for n, t in (repo.get("doc_types") or {}).items()
-             if str(t).upper() in POLICY_DOC_TYPES]
+    types = repo.get("doc_types") or {}
+    names = [n for n, t in types.items() if str(t).upper() in POLICY_DOC_TYPES]
+    claim_names = [n for n in types if n not in names]
     fallback: Dict[str, List[dict]] = {}
     for fn, pno, text in all_pages or []:
-        if fn in names:
-            fallback.setdefault(fn, []).append({"page_no": pno, "text": text or "", "method": ""})
+        fallback.setdefault(fn, []).append({"page_no": pno, "text": text or "", "method": ""})
     repo["_v2_pages"] = stored_pages(folder, names, fallback)
+    # P9: claim facts are grounded against the CLAIM documents' own stored text only
+    repo["_v2_claim_pages"] = stored_pages(folder, claim_names, fallback)
+    if router is not None:
+        repo["_v2_mapping_call"] = _mapping_call(router, session_id)
     api: Dict[str, Any] = {}
     try:
         with open(os.path.join(folder, "_api_fields.json"), encoding="utf-8") as fh:
@@ -274,6 +279,31 @@ def _prime_policy_v2(repo: Dict[str, Any], session_id: str,
     except Exception:
         api = {}
     repo["_v2_api_record"] = api
+
+
+def _mapping_call(router, session_id: str):
+    """POLICY_ENGINE=v2 (P9): the ONE claim-to-policy mapping call, injected into the
+    engine's mapping stage — the classify tier, its own ledger operation, the event's
+    claim facts as the cached prefix (rule 1 of the mapping prompt reads them), the
+    completion contract carried back as (text, complete)."""
+    def call(prompt: str, prefix: str, max_tokens: int):
+        from backend.llm.router import call_with_completion, case_scope
+        with case_scope(session_id, "policy_mapping"):
+            oc = call_with_completion(router, "cached_complete", prompt, cache_context=prefix,
+                                      task="classify", max_tokens=max_tokens)
+        return oc.text, oc.complete
+    return call
+
+
+def _save_policy_mapping(repo: Dict[str, Any], session_id: str) -> None:
+    """POLICY_ENGINE=v2 (P9): persist a NEW mapping result (the cache the next run
+    reuses for identical inputs) — the repo as built, without this run's `_v2_*`
+    inputs; nothing else of the repo changes here."""
+    if not repo.pop("_v2_mapping_dirty", False):
+        return
+    from backend.rag.doc_repo import _save_repo
+    _save_repo(session_id, {k: v for k, v in repo.items()
+                            if not k.startswith("_v2_") and k != "_page_kinds"})
 
 
 def _api_locks(key: str, v: Any) -> bool:
@@ -5093,7 +5123,7 @@ def _precompute_report_assets(
                 from backend.rag.ingestion import sanitize_id as _sid_pk
                 repo["_page_kinds"] = _PAGE_KINDS.get(_sid_pk(session_id)) or {}
                 if _pe_v2:
-                    _prime_policy_v2(repo, session_id, all_pages)
+                    _prime_policy_v2(repo, session_id, all_pages, router)
                 log.info("⏱ [%.1fs] repo built (%d docs)", time.time()-start,
                          len(repo.get("documents", {})))
 
@@ -5164,6 +5194,7 @@ def _precompute_report_assets(
                 from backend.rag.repo_fill import _apply_policy_structure
                 fields.pop("_policy_lists_extracted", None)
                 _apply_policy_structure(repo, fields, prov)
+                _save_policy_mapping(repo, session_id)
                 log.info("⏱ [%.1fs] policy engine v2 applied", time.time()-start)
             except Exception as _e:
                 log.warning("policy engine v2 stage failed: %s", _e)

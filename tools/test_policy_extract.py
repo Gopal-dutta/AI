@@ -1120,8 +1120,11 @@ q("Y1 no identifier, function or record key of claim mapping / applicability / e
 q("Y2 extract.py never imports the derivation, the claim model or a mapping module",
   lambda: not re.search(r"import\s+(derive|claim|mapping)\b|from backend\.policy_engine import (derive|claim|mapping)",
                         _EX_SRC))
-q("Y3 P9 NOT STARTED: no mapping module exists", lambda: not os.path.exists(
-    os.path.join(_ROOT, "backend", "policy_engine", "mapping.py")))
+_MP_SRC = io.open(os.path.join(_ROOT, "backend", "policy_engine", "mapping.py"), encoding="utf-8").read()
+q("Y3 the P9 boundary: the mapping (mapping.py) reuses ONLY P8's quote locator (find_spans) — it never calls the "
+  "policy reader, and the reader never reads a claim (Y2)",
+  lambda: re.findall(r"from backend\.policy_engine\.extract import (\w+)", _MP_SRC) == ["find_spans"]
+  and not re.search(r"\bEX\.|read_document|build_conversion|import extract", _MP_SRC))
 
 # ═══ Z — hard-coding ═════════════════════════════════════════════════════════
 print("\nZ  hard-coding")

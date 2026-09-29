@@ -617,7 +617,15 @@
       "MORE_SPECIFIC_GOVERNS",
       "SEVERAL_SECTIONS",
       "SEVERAL_EVENTS",
-      "ANCHOR_UNGROUNDED"
+      "ANCHOR_UNGROUNDED",
+      "MAPPING_INCOMPLETE",
+      "MAPPING_INVALID",
+      "MAPPING_UNCERTAIN",
+      "MAPPING_DISAGREEMENT",
+      "MAPPING_UNGROUNDED_SUPPORT",
+      "MAPPING_CANDIDATE",
+      "QUOTE_AMBIGUOUS",
+      "CLAIM_TEXT_UNAVAILABLE"
     ]
   },
   "document_role": {
@@ -1595,6 +1603,76 @@
       "not_determined",
       "not_supplied",
       "mixed"
+    ]
+  },
+  "mapping_record_type": {
+    "kind": "control",
+    "doc": "P9 S8: what kind of policy record one mapping answer is about; decides its answer set (section / insured_value / limit / excess / addon / limit_clause -> mapping_answer; exclusion -> exclusion_engagement; condition -> applicability_answer)",
+    "values": [
+      "section",
+      "insured_value",
+      "limit",
+      "excess",
+      "addon",
+      "limit_clause",
+      "exclusion",
+      "condition"
+    ]
+  },
+  "mapping_answer": {
+    "kind": "control",
+    "doc": "P9 S8: semantic relevance of a policy record to ONE claim event. true = materially maps to it; false = the grounded claim facts establish it is another subject / interest / peril / section; uncertain = the supplied grounded facts establish neither. Never proof of cover",
+    "values": [
+      "true",
+      "false",
+      "uncertain"
+    ]
+  },
+  "applicability_answer": {
+    "kind": "control",
+    "doc": "P9 S8: whether a warranty / condition bears on ONE claim event - applicability only, never compliance or breach",
+    "values": [
+      "applicable",
+      "not_applicable",
+      "insufficient_facts"
+    ]
+  },
+  "mapping_record_status": {
+    "kind": "control",
+    "doc": "P9: answered = a validated classification; downgraded = validated but made open (ungrounded-only claim support); rejected = the record failed validation (open answer kept); missing = no completed answer reached it (batch failed / truncated / omitted / not run). Only answered and downgraded are complete",
+    "values": [
+      "answered",
+      "downgraded",
+      "rejected",
+      "missing"
+    ]
+  },
+  "mapping_run_status": {
+    "kind": "control",
+    "doc": "P9: a whole mapping run. complete = every requested record answered or downgraded; incomplete = some records missing / rejected; failed = no usable answer; not_run = the stage has not run for these inputs; stale = computed for other policy / claim inputs",
+    "values": [
+      "complete",
+      "incomplete",
+      "failed",
+      "not_run",
+      "stale"
+    ]
+  },
+  "trigger_dimension": {
+    "kind": "control",
+    "doc": "P9 S8: the dimensions a sublimit / extension / limit clause's grounded wording states its trigger on (a characterisation - never 'triggered'; S9 evaluates it against the claim facts)",
+    "values": [
+      "circumstance",
+      "peril",
+      "stage",
+      "location",
+      "conveyance",
+      "subject",
+      "interest",
+      "event",
+      "expense",
+      "time",
+      "territorial"
     ]
   }
 }

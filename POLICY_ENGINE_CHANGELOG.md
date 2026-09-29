@@ -1,4 +1,4 @@
-# Policy Intelligence Engine — Change Record (P0A → P8)
+# Policy Intelligence Engine — Change Record (P0A → P9)
 
 Companion to `POLICY_ENGINE_PLAN.md` (the roadmap) and `CLAUDE.md` (the rulebook).
 This file records **what each completed phase actually delivered**: files, decisions,
@@ -7,16 +7,13 @@ is final once the phase is closed.
 
 ## CURRENT PROJECT STATE
 
-- **Latest fully closed phase: P8** — the native policy read (S1 / S2), which under
-  `POLICY_ENGINE=v2` replaces the v1 policy reads (below), closed after its closure audit
-  (A52 – A61, zero known P8 blockers). A52 was also a P7 converter defect: P7 was briefly
-  REOPENED for it, fixed (incomplete v1 windows carried, incomplete input fails closed),
-  revalidated and RECLOSED before the P8 closure proceeded. P8 was then REOPENED after an
-  independent post-commit review for ONE defect (A62: section identity was the printed title
-  alone — two distinct same-title sections collapsed; `Section` kept no structural path), fixed,
-  revalidated and **RECLOSED** (2026-09-29, zero known P8 blockers). P0A – P7 closed (normative replay **17 PASS / 0 REVIEW / 0 FAIL**, review registry empty).
-- **Next eligible phase: P9** (the mapping call, S8; it also owns the claim-evidence page
-  grounding deferred from P5) — **NOT STARTED**, starts only on the user's instruction.
+- **Latest fully closed phase: P9** — the grounded claim-to-policy mapping (S8), which under
+  `POLICY_ENGINE=v2` is the ONE relevance judgement and replaces the v1 relevance re-judge (below);
+  closed after its closure audit (A63 – A68, zero known P9 blockers). It also DELIVERS the
+  claim-evidence page grounding deferred from P5. P0A – P8 closed (normative replay
+  **17 PASS / 0 REVIEW / 0 FAIL**, review registry empty; stored replay 7 / 7).
+- **Next eligible phase: P10** (the Builder derivation panel, view only) — **NOT STARTED**,
+  starts only on the user's instruction. **P11 NOT STARTED.**
 - **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag).
 
 ## Phase-closure rule (permanent)
@@ -70,6 +67,7 @@ instruction (branch `policy-engine-cloud` from P6).
 | P7 reopened (A52) | 2026-09-29 | **reclosed** (reopened during the P8 audit for one converter defect: an incomplete v1 policy window could still allow automatic printing; the converter now carries incomplete windows and incomplete input fails closed) | adapter 124 · stored replay 7 / 7 |
 | P8 | 2026-09-29 | **closed** (closure audit: A52 – A61 found and fixed, A52's class also fixed in the P7 converter; zero known P8 blockers) | extract 182 · adapter 124 · derive 326 · golden spec 409 · model 83 · claim 164 · reconcile 182 · numbers 273 · layout 131 (LOCAL: storage/ + Cases/ sweeps, the 03986 regression and the real prefetch runs RUN) |
 | P8 reopened (A62) | 2026-09-29 | **reclosed** (reopened after independent post-commit review for one defect: section identity was the printed title alone; now title + grounded P2 path + interest + subject matter, ambiguity keeps both) | extract 201 · adapter 124 · derive 326 · golden spec 409 · model 83 · reconcile 182 · normative replay 17 / 0 / 0 · stored replay 7 / 7 (LOCAL: corpus + 03986 RUN) |
+| P9 | 2026-09-29 | **closed** (closure audit: A63 – A68 found and fixed, none in P0 – P8; the P5 claim-evidence grounding deferral DELIVERED) | mapping 168 · extract 201 · adapter 124 · derive 326 · golden spec 421 · model 83 · claim 164 · reconcile 182 · numbers 273 · layout 131 · cost pass 92 · normative replay 17 / 0 / 0 · stored replay 7 / 7 (LOCAL: corpus, 03986, both real prefetch runs and the 7-case counting-stub benchmark RUN) |
 
 ---
 
@@ -1535,7 +1533,7 @@ v1), not printed-title-checked as the program family is.
 **Confirmed:** zero provider / billed / OCR / embedding / network calls in this pass; no case /
 insurer literal in `extract.py`, the echo logic or the doc_repo integration; P9 NOT STARTED
 (no `mapping.py`); the isolation allowlist adds only doc_repo's `engine_version` / `extract`;
-`POLICY_ENGINE` defaults to v1. **Zero known P8 blockers. P8 CLOSED. P9 NEXT — NOT STARTED.**
+`POLICY_ENGINE` defaults to v1. **Zero known P8 blockers. P8 CLOSED. P9 NEXT — NOT STARTED.** *(as at the P8 closure; superseded — P9 has since closed. See CURRENT PROJECT STATE.)*
 
 ### P8 reopened — structural section identity (A62) (2026-09-29, starting commit `6d79ade`)
 
@@ -1570,4 +1568,89 @@ windows / continuation pages; identity performs no endorsement supersession; no 
 identity code; no case / insurer / family literal; legacy models load; no P9 code.
 Known limitation, not a defect: P2 treats a line printed on >= 60% of pages as page-header noise,
 so a heading reprinted on 2 of 2 pages is noise (pre-existing S0 behaviour, unchanged).
-`POLICY_ENGINE` defaults to v1. **Zero known P8 blockers. P8 RECLOSED. P9 NEXT — NOT STARTED.**
+`POLICY_ENGINE` defaults to v1. **Zero known P8 blockers. P8 RECLOSED. P9 NEXT — NOT STARTED.** *(as at the P8 reclosure; superseded — P9 has since closed. See CURRENT PROJECT STATE.)*
+
+---
+
+## P9 — the grounded claim-to-policy mapping (S8) (2026-09-29, starting commit `af5e9bf`)
+
+Continued from an interrupted session (the previous one stopped mid-way through the `derive.py`
+integration). The inherited WIP (`policy_ontology.json`, `model.py`, `mapping.py`, `derive.py`) was
+audited before anything was added: it compiled, the ontology JSON was valid with no duplicate value,
+`derive(policy, claim)` without a mapping was identical to P6 (derive 326 / 0) and no half-inserted
+helper or undefined name remained. The defects the audit found are A63 – A68 below.
+
+**Delivered**
+
+| File | What |
+|---|---|
+| `backend/policy_engine/mapping.py` (new) | `ground_claim`: every ClaimModel source re-found on the STORED claim-document page text with P8's own locator (`extract.find_spans`) — verified / fuzzy on the cited page; printed only on another page -> ungrounded `GROUNDING_PAGE_MISMATCH` (kept, never repaired); no page cited and printed on several -> `QUOTE_AMBIGUOUS`; not printed / no quote -> ungrounded; no stored text -> `CLAIM_TEXT_UNAVAILABLE`; a website-API / manual record supports through the source hierarchy and carries NO page status; a fact is supported when any source is; grounding never deletes or changes a fact. `map_policy`: one request per claim EVENT (the scopes `derive` uses; facts cross only an explicit `bi_results_from_md` relation), policy records by id (a section by its sid, never its title), the event's claim facts as the cached prefix; strict JSON; a batch applies only when the provider AND the parser completed it and every requested id appears exactly once; per-record validation (answer set per type, claim ids of THIS event only, subject ids only on insured values, no figure in a reason, a trigger characterisation only on limit / add-on / limit-clause records with ontology terms and a verbatim quote of the record's own shown wording, never 'triggered'); THE GROUNDING GATE — a definite answer needs at least one SUPPORTED claim fact it cites, otherwise it is downgraded to its type's open answer (`MAPPING_UNGROUNDED_SUPPORT`). `run` / `for_derivation`: cache key = mapping version + rules + whole policy + whole claim + grounding; only a COMPLETE result for the same key is reused; a stale one is never read. No figure (policy SI / limit / premium / deductible, claim amount) and no page text / bundle / narrative enters a request; a record nothing reads (premium, definition, insuring clause) is never asked |
+| `backend/policy_engine/model.py` | `SourceGrounding`, `FactGrounding`, `TriggerCharacterisation`, `MappingRecord`, `MappingBatch`, `MappingResult` (+ `answer_key` / `open_answer`); `DerivationInfo.mapping_ids` (additive, omitted when empty — old derivations load unchanged) |
+| `backend/data/policy_ontology.json` | control vocabularies `mapping_record_type`, `mapping_answer`, `applicability_answer`, `mapping_record_status`, `mapping_run_status`, `trigger_dimension`; reason codes `MAPPING_INCOMPLETE / _INVALID / _UNCERTAIN / _DISAGREEMENT / _UNGROUNDED_SUPPORT / _CANDIDATE`, `QUOTE_AMBIGUOUS`, `CLAIM_TEXT_UNAVAILABLE`. Exclusions answer in the existing `exclusion_engagement` vocabulary |
+| `backend/policy_engine/derive.py` | `derive(policy, claim, mapping=None)`: no mapping -> P6 exactly; with one, each event's `_Engine` reads ONLY `mapping.for_event(event_id)`. The mapping is a GATE, never contract evidence (precedence: grounded policy truth / P4 > grounded claim facts > mapping > taxonomy): a conclusion the rules would print stays printable only with a complete positive answer, otherwise it is capped to MEDIUM (confirmable) with the reason named; a disagreement never flips the rules' result (`MAPPING_DISAGREEMENT`); the operative value is never picked, swapped or added (`maps_affected_subject` false -> requires_confirmation on the SAME vids); an exclusion the rules leave `insufficient_facts` becomes a `MAPPING_CANDIDATE` (potential, effect for its wording) and only a grounded DIRECT connection holds physical cover for confirmation; a warranty's APPLICABILITY may be opened, compliance is never touched; a limit / add-on trigger characterised by the mapping is EVALUATED here against the claim facts (unknown stays open, never false by absence; at most medium) and a limit "as per" ONE named clause reads that clause's own characterisation; the excess engine keeps its own selection. `mapping_ids` name the records a conclusion read |
+| `backend/policy_engine/adapter.py` | `policy_mapping(repo, policy, claim)`: runs the INJECTED call once per run for identical inputs (the persisted `_policy_mapping` reused when its key matches), fails closed on any error; `apply_v2` passes the validated result into `derive`. No injected call (offline replay / tests) -> P6 alone |
+| `backend/rag/report_prefetch.py` | v2 only: `_prime_policy_v2` also places the CLAIM documents' stored page text (`_v2_claim_pages`, never OCR) and the injected `_mapping_call` (classify tier, `case_scope(..., "policy_mapping")`, completion carried back); `_save_policy_mapping` persists a new result (the repo without the run-local `_v2_*` inputs). The v1 relevance re-judge is untouched and never runs under v2 |
+| `tools/bench_pipeline.py` | the mapping stub (a complete OPEN reply per requested record — a literal test double) and the `p9_policy_mapping` call class |
+| `tools/test_policy_mapping.py` (new) | 168 checks, sections A – Z |
+| guards updated to the new contract | `test_policy_adapter.py` M3 (v2 call classes `p8_policy_read` + `p9_policy_mapping`, no `v1_policy_relevance`) and Z4 (P9 present, reached through the adapter only); `test_policy_extract.py` Y3 (the P9 boundary: the mapping reuses only P8's locator); `test_cost_pass.py` R (classify tier, no bundle, no figures, the v1 re-judge never runs under v2); `tools/policy_isolation.py` docstring (no new approved name: the prefetch injects a plain callable and never names the mapping module) |
+
+**Closure audit**
+
+| # | Defect | Class | Fix / guard |
+|---|---|---|---|
+| A63 | The request carried record types no derivation reads (`value`: premium / market value / cover indicator; `provision`: definitions, subrogation, settlement basis …) — output nobody reads, a premium label beside the claim | P9 blocker | `record_type` returns none for them, never requested; both left the `mapping_record_type` vocabulary (C, N) |
+| A64 | A mapping `potential` on an exclusion the rules left `insufficient_facts` demoted every engaged physical section to requires_confirmation | P9 blocker | only a grounded DIRECT connection holds cover for confirmation; `potential` stays an exclusion candidate (I) |
+| A65 | A limit "as per <clause>" could not read the clause's own characterisation (only the value's label was characterised) — the Location Clause case | P9 blocker | the value reads the characterisation of the ONE limit clause / memorandum its label names; never a catalogue (K) |
+| A66 | Held-back references stored as a comma-joined vid string (not an id); an engaged section held back by an open / failed mapping produced no `MAPPING_INCOMPLETE` finding (a failed mapping on a case with nothing else printable was silent) | P9 blocker | ids kept individually; the section cap is counted (Y: provider failure, malformed reply) |
+| A67 | The prefetch would have named the engine's mapping module (a new isolation exception) only to pass a redundant system prompt | P9 blocker | the call carries no system prompt (the rules are the cached prefix); isolation unchanged (Z) |
+| A68 | Production held no claim page text: `_v2_pages` carries the POLICY documents only — grounding would have read nothing | P9 blocker | `_v2_claim_pages` = the claim documents' stored text; grounding never reads a policy document (T corpus, Y) |
+
+**Hallucinated-quote regression (the P5 deferral's exit criterion):** a ClaimModel cause "Flood
+water entered the premises" whose quote is not printed on its cited stored page and a provider reply
+`section -> true` citing it: the record is `downgraded` to `uncertain` (`MAPPING_UNGROUNDED_SUPPORT`)
+and the derived section is never HIGH (B). Likewise an exclusion `direct`, a warranty `applicable`
+and an insured value's `maps_affected_subject`.
+
+**Evidence** (offline: every provider path, cloud OCR, embeddings and sockets poisoned; the mapping
+call a scripted fake; zero billed calls)
+
+- `test_policy_mapping.py` **168 / 0**; `test_policy_extract.py` **201 / 0**; adapter 124 (both real
+  prefetch runs RUN) · derive 326 · golden spec 421 · model 83 · claim 164 · reconcile 182 · numbers
+  273 · layout 131 · cost pass 92 — all 0 failed; normative replay **17 PASS / 0 REVIEW / 0 FAIL**;
+  stored replay 7 / 7; `compileall` clean.
+- Local corpus (storage/, 7 cases, fake replies): claim sources grounded against claim documents
+  only — 03790 51 / 53 supported, 03843 123 / 143, 03887 22 / 55, 03888 31 / 69, 03989 18 / 33,
+  04118 12 / 23, 03986 44 / 79 (an ungrounded fact stays in the ClaimModel; it only cannot carry a
+  definite mapping). 03986 end to end through `apply_v2` with an injected fake: 1 call, persisted,
+  reused next run with zero calls, provider failure / malformed reply fail closed, no v1 re-judge.
+- Counting-stub benchmark, 7 cases, pre (`af5e9bf`) vs post: **v1 identical** (call classes and
+  field keys); v2 adds exactly ONE `p9_policy_mapping` call per case, `v1_policy_relevance` 0, every
+  non-policy call class and the v2 field-key set unchanged:
+
+  | case | v1 pre / post | v2 P8 / P9 | P8 reads | P9 calls | P9 prompt + prefix bytes |
+  |---|---|---|---|---|---|
+  | 03986 | 33 / 33 | 23 / 24 | 2 | 1 | 4,363 + 3,764 |
+  | 04118 | 39 / 39 | 26 / 27 | 4 | 1 | 1,165 + 3,821 |
+  | 03790 | 27 / 27 | 22 / 23 | 1 | 1 | 1,530 + 3,868 |
+  | 03888 | 48 / 48 | 32 / 33 | 9 | 1 | 5,960 + 3,744 |
+  | 03989 | 17 / 17 | 16 / 17 | 1 | 1 | 598 + 3,802 |
+  | 03887 | 19 / 19 | 20 / 21 | 6 | 1 | 4,137 + 3,764 |
+  | 03843 | 25 / 25 | 25 / 26 | 3 | 1 | 3,071 + 3,795 |
+
+  (The stub's claim extraction is fixed, so the claim block is small; a real case's block size and
+  output tokens are the billed benchmark's to measure.)
+- Production suites vs clean `af5e9bf`: every red identical and PRE-EXISTING (`test_integrity_gate`
+  "the document that completed keeps its fields"; `test_plan_guards` U-9, X-13;
+  `test_fire_ila_corrections` "04118: no eyewitness section"); no P9 regression.
+
+**Regressions held:** 03986 — the mapping never selects between 3,04,51,20,000 and 43,79,69,332
+(`conflict_unresolved` kept), the memo stays missing, with no stored claim text every definite answer
+is downgraded; BI-only — a physical MD fact is not an MD claim (a mapping `true` changes nothing);
+transit — a location / site limit never auto-triggers on a transit loss; exclusions — presence is not
+engagement; warranties — applicable is never breached; A62 — same-title sections map separately by sid.
+
+**Intentional deferrals:** the BILLED v1 vs v2 benchmark (real output tokens, latency) before v2
+becomes default (plan §15.1); the P10 Builder panel (mapping records are surveyor / engine data,
+never printed); stored cases map on their next v2 prefetch (no backfill).
+`POLICY_ENGINE` defaults to v1. **Zero known P9 blockers. P9 CLOSED. P10 NEXT — NOT STARTED.
+P11 NOT STARTED.**

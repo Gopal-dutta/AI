@@ -2,11 +2,12 @@
 
 > **Status:** v0.3 — 2026-09-26 — normalised implementation contract
 > (§2.13 lists the review corrections; §20 the self-audit).
-> **Latest fully closed phase: P8** (P0A – P7 closed after their closure audits — normative
-> replay 17 PASS / 0 REVIEW / 0 FAIL; P8 — the native policy read, S1 / S2, which under
-> `POLICY_ENGINE=v2` replaces the v1 policy reads — closed after its closure audit; REOPENED
-> after independent post-commit review for one defect, A62 section identity, and RECLOSED —
-> `POLICY_ENGINE_CHANGELOG.md`). **Next eligible phase: P9 — NOT STARTED.**
+> **Latest fully closed phase: P9** (P0A – P7 closed after their closure audits — normative
+> replay 17 PASS / 0 REVIEW / 0 FAIL; P8 — the native policy read, S1 / S2 — closed, reopened for
+> A62 and RECLOSED; P9 — the grounded claim-to-policy mapping, S8, which under `POLICY_ENGINE=v2`
+> replaces the v1 relevance re-judge and delivers the claim-evidence grounding deferred from P5 —
+> closed after its closure audit — `POLICY_ENGINE_CHANGELOG.md`). **Next eligible phase: P10 —
+> NOT STARTED. P11 — NOT STARTED.**
 > `POLICY_ENGINE` still defaults to `v1`.
 >
 > **Phase-closure rule (permanent):** a phase is complete only when its known defects
@@ -1568,7 +1569,7 @@ burglary, package, IAR + BI, MB + annexure, CAR + TPL, EEI.
 | `test_policy_derive.py` | P6 | scenario matrices; operative node; states; trigger graph; confidence gate; `must_not_infer`; the reopened-audit regressions A22 – A36 (conjunctive scopes, literal vs boundary stages, open questions never answered, unknown never negative, the taxonomy evidence rule, per-event derivation, notes vs missing, conjunctive claim-level aggregation); the normalisation regressions (C10 `mixed` lattice over sections / interests / events, A37 – A43); 17 / 17 normative goldens PASS with an empty review registry; determinism of every fixture under three hash seeds |
 | `test_policy_adapter.py` | P7 | field contract, metadata, Fire keys, protected sources, surveyor-only notes |
 | `test_policy_extract.py` | P8 | recorded replies good / hallucinated / truncated / malformed; prompt audit; wording index |
-| `test_policy_mapping.py` | P9 | every row reaches the call, no figures, no bundle, classify tier, states parsed explicitly |
+| `test_policy_mapping.py` | P9 | claim-evidence grounding (exact / fuzzy / wrong page / ambiguous / hallucinated / API / manual), the grounding gate, ids, strict reply, per-batch completion, per-type answer sets, A62, maps_affected_subject, exclusions / warranties / trigger characterisation / add-ons through derive, no figures, compactness, event isolation, cache + staleness, derive compatibility, 03986 / BI-only / transit, the local corpus and `apply_v2` with an injected call |
 
 Every suite poisons `_cloud_complete`, `_openai_complete`, `_claude_complete`, the
 embedding call, Sarvam and the socket layer at import.
@@ -1752,11 +1753,15 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 - [x] Section identity (A62): `Section.path` is the grounded P2 heading path above the title (the reader's proposed path only selects among printed positions, never stored); identity = title + path + interest + subject matter (`extract.same_section`), never the title alone; across documents the same printed path decides, else a unique compatible section per document, else both kept (`SECTION_IDENTITY_AMBIGUOUS`); no endorsement supersession through identity (P4's).
 - [x] `tools/test_policy_extract.py` (201, incl. SI1 – SI19), `tools/p8_echo.py` (the offline echo test double), `tools/golden/policy/p8/`; bench before / after (counting stub, 7 real cases: v1 identical to `745b45e`; v2 calls 29 -> 23 on 03986, no duplicate read).
 - **Exit:** met — see `POLICY_ENGINE_CHANGELOG.md` P8 (closure audit A52 – A61; reopened closure A62; zero known P8 blockers).
-- **Status (2026-09-29): CLOSED.** REOPENED 2026-09-29 after independent post-commit review for one defect (A62: section identity was the printed title alone, `Section` had no structural path); fixed, revalidated (extract 201 / 0, adapter 124 / 0, normative replay 17 / 0 / 0, stored replay 7 / 7) and **RECLOSED** (2026-09-29). P9 NEXT — NOT STARTED.
+- **Status (2026-09-29): CLOSED.** REOPENED 2026-09-29 after independent post-commit review for one defect (A62: section identity was the printed title alone, `Section` had no structural path); fixed, revalidated (extract 201 / 0, adapter 124 / 0, normative replay 17 / 0 / 0, stored replay 7 / 7) and **RECLOSED** (2026-09-29). (P9 has since closed — see P9 below.)
 
 ### P9 — The mapping call (S8)
-- [ ] `mapping.py`; `tools/test_policy_mapping.py`; `test_cost_pass` guards updated to the new contract.
-- [ ] **Claim-evidence page grounding** (deferred from P5, reassigned here from "the P7 / P8 readers": P7 did not
+- **Status (2026-09-29): CLOSED** after its closure audit (A63 – A68; mapping 168 / 0, extract 201 / 0, adapter 124 / 0,
+  normative replay 17 / 0 / 0, stored replay 7 / 7; v1 identical; v2 adds one `p9_policy_mapping` call per case and no
+  v1 re-judge). P10 NEXT — NOT STARTED.
+- [x] `mapping.py`; `tools/test_policy_mapping.py`; `test_cost_pass` guards updated to the new contract.
+- [x] **Claim-evidence page grounding** — DELIVERED (`mapping.ground_claim`; the hallucinated-quote test is
+  `test_policy_mapping.py` B) (deferred from P5, reassigned here from "the P7 / P8 readers": P7 did not
   implement it and P8 is a POLICY reader). The mapping reads claim facts, so before it may decide anything every
   ClaimModel statement it reads carries an S3-style grounding status against the stored claim-document page text
   (verified / fuzzy, or `ungrounded` named). **Exit criterion:** a mapping result resting only on an ungrounded claim
@@ -1863,6 +1868,9 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 | 2026-09-29 | P8: the P5 claim-evidence grounding deferral is owned by P9 with an explicit exit criterion | P8 closure audit |
 | 2026-09-29 | P8 closed after its closure audit; next eligible phase P9 (not started); `POLICY_ENGINE` default stays v1 | P8 audit |
 | 2026-09-29 | P8 REOPENED for A62: a printed title is not a section's identity — `Section.path` (grounded P2 path, never the reader's) + interest + subject matter; ambiguity keeps both; P8 RECLOSED; P9 not started; default v1 | independent post-commit review |
+| 2026-09-29 | P9: the mapping is a GATE over the P6 rules, never contract evidence (policy truth / P4 > grounded claim facts > mapping > taxonomy): it may hold back or open a conclusion, never manufacture one; no injected call = P6 alone | P9 |
+| 2026-09-29 | P9: claim facts are grounded against the stored CLAIM-document text; a definite mapping resting only on ungrounded support is downgraded (MAPPING_UNGROUNDED_SUPPORT); an API / manual record is never page-verified | P9 (the P5 deferral, delivered) |
+| 2026-09-29 | P9 closed after its closure audit; next eligible phase P10 (not started); P11 not started; `POLICY_ENGINE` default stays v1 | P9 audit |
 
 ---
 

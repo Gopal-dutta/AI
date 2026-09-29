@@ -490,6 +490,8 @@ class _Sec:
     open_q: Optional[Tuple[str, str, str]] = None  # an OPEN section: (the fact that decides it, what resolves it, kind)
     probe: Optional[Tuple[str, Optional[str]]] = None  # physical cover WHETHER OR NOT claimed: (engaged, coverage)
     stage_q: Optional[Tuple[str, str]] = None      # routed with the loss stage NOT established: (the question, resolves)
+    mids: List[str] = field(default_factory=list)  # P9: the mapping records this section decision read
+    mcodes: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -509,10 +511,14 @@ class _Map:
 
 
 class _Engine:
-    def __init__(self, policy: M.PolicyModel, claim: M.ClaimModel, upstream: Optional[dict] = None):
+    def __init__(self, policy: M.PolicyModel, claim: M.ClaimModel, upstream: Optional[dict] = None,
+                 mapping: Optional[Dict[str, M.MappingRecord]] = None):
         self.p, self.c = policy, claim
         self.x = claim_context(claim)
         self.upstream = upstream                  # A27: facts crossing an EXPLICIT claim-event relation
+        # P9: THIS event's validated mapping records by policy id (None = no mapping stage: the P6 rules alone)
+        self.mp = mapping
+        self.mp_open: List[str] = []              # mapping-dependent conclusions held back (incomplete / open mapping)
         self.vals = {v.vid: v for v in policy.values}
         self.secs = {s.sid: s for s in policy.sections}
         self.rels = [(r.rid or "R%d" % (i + 1), r) for i, r in enumerate(policy.relations)]
@@ -2795,12 +2801,14 @@ class _Engine:
         x = self.x
         position, vreason, vwhy = self.validity()
         self.sections()
+        self._map_sections()
         # referenced wording that is not in the model, of a section that is (or may be) engaged
         for pr in self.p.provisions:
             if pr.wording_status == "referenced_unavailable" and pr.provision_type != "exclusion" \
                     and (pr.sid is None or (pr.sid in self.sec and self.sec[pr.sid].engaged in ("true", "unknown"))):
                 self.miss("%s wording" % pr.title, "the referenced document", "REFERENCE_UNRESOLVED", [pr.pid])
         excl = self.exclusions()
+        self._map_exclusions(excl)
         ov, op_conf = self.operative()
         unconfirmed = position in ("after_expiry", "before_inception")
         if unconfirmed and ov.status in ("resolved", "resolved_per_subject"):
@@ -2820,10 +2828,19 @@ class _Engine:
                                   why="the loss falls in a break period the policy does not cover",
                                   derivation=_tr("claim_policy_derivation", list(self.lost), x.loss_ids,
                                                  reasons=["POLICY_PERIOD_MISMATCH"], status="resolved", confidence="high"))
+        ov, op_conf = self._map_operative(ov, op_conf)
         addons = self.addons()
+        self._map_addons(addons)
         limits = self.limits(ov, {a.pid: a for a in addons})
+        self._map_limits(limits)
         warr = self.warranties()
+        self._map_warranties(warr)
         excess, excesses = self.excesses()
+        self._map_excess([e for e in [excess] + list(excesses) if e is not None])
+        if self.mp_open:
+            self.note("MAPPING_INCOMPLETE", self.mp_open[:40],
+                      "%d mapping-dependent conclusion(s) held back from automatic printing: the claim-to-policy mapping "
+                      "is incomplete or open for them (confirmable by the surveyor)" % len(self.mp_open))
         roles = self.roles(ov, unconfirmed)
         val = self.valuation(ov)
 
@@ -3024,13 +3041,345 @@ class _Engine:
             raise AssertionError("derivation links: %s" % errs)
         return out
 
+    # ── P9: the claim-to-policy mapping — an additional GATE, never contract evidence ──
+    # Precedence: grounded contract facts / P4 > grounded claim facts > the mapping > the taxonomy.
+    # A mapping answer never makes a conclusion MORE definite than these rules made it. A conclusion the
+    # rules would print stays printable only with a complete POSITIVE answer; otherwise it is capped to
+    # MEDIUM (confirmable, never auto-printed) with the reason named (MAPPING_INCOMPLETE / _UNCERTAIN /
+    # _UNGROUNDED_SUPPORT / _DISAGREEMENT). The mapping may OPEN a question the rules left insufficient (an
+    # exclusion / warranty it ties to grounded claim facts becomes a candidate), and it characterises a limit
+    # / extension trigger the rules could not read — which the rules then EVALUATE against the claim facts
+    # (at most medium). It never grants, excludes, breaches, selects a value or an excess, and a
+    # deterministic contradiction (not insured, a stated scope, another section) always wins.
+    def _mrec(self, pid: str) -> Tuple[Optional[M.MappingRecord], str]:
+        if self.mp is None:
+            return None, "off"
+        r = self.mp.get(pid)
+        if r is None or r.status not in ("answered", "downgraded"):
+            return r, "incomplete"
+        return r, r.answer
+
+    @staticmethod
+    def _with_map(info: Optional[M.DerivationInfo], mids: Iterable[str]) -> Optional[M.DerivationInfo]:
+        mids = [m for m in mids if m]
+        if info is not None and mids:
+            info.mapping_ids = _uniq(list(info.mapping_ids) + mids)
+        return info
+
+    def _cap(self, info: Optional[M.DerivationInfo], code: str, refs) -> None:
+        if info is not None:
+            info.confidence = _worst(info.confidence, "medium")
+            info.reason_codes = _uniq(list(info.reason_codes) + [code])
+        self.mp_open = _uniq(self.mp_open + ([refs] if isinstance(refs, str) else list(refs)))
+
+    @staticmethod
+    def _open_code(r: Optional[M.MappingRecord], a: str) -> str:
+        if a == "incomplete":
+            return "MAPPING_INCOMPLETE"
+        return "MAPPING_UNGROUNDED_SUPPORT" if r is not None and r.status == "downgraded" else "MAPPING_UNCERTAIN"
+
+    def _hold(self, rec: Any, pid: str, positive: Tuple[str, ...], label: str, concluded: str) -> None:
+        """A conclusion the rules would print: kept printable only with a complete POSITIVE mapping answer."""
+        r, a = self._mrec(pid)
+        if a == "off":
+            return
+        info = rec.derivation
+        if r is not None:
+            self._with_map(info, [r.mapping_id])
+        if a in positive:
+            return
+        if a == "incomplete" or a == M.open_answer(r.record_type):
+            self._cap(info, self._open_code(r, a), pid)
+            return
+        self._cap(info, "MAPPING_DISAGREEMENT", pid)
+        self.note("MAPPING_DISAGREEMENT", [pid, r.mapping_id], "%s: the rules conclude %s; the mapping classification "
+                  "answers %s — the deterministic result is kept and requires confirmation" % (label, concluded, a))
+
+    def _map_sections(self) -> None:
+        if self.mp is None:
+            return
+        for sid, d in self.sec.items():
+            r, a = self._mrec(sid)
+            if r is not None:
+                d.mids.append(r.mapping_id)
+            title = self.secs[sid].title
+            if d.engaged == "true" and a != "true":
+                d.conf = _worst(d.conf, "medium")
+                self.mp_open = _uniq(self.mp_open + [sid])
+                if a in ("incomplete", "uncertain"):
+                    d.mcodes.append(self._open_code(r, a))
+                else:
+                    d.mcodes.append("MAPPING_DISAGREEMENT")
+                    self.note("MAPPING_DISAGREEMENT", [sid, r.mapping_id], "section %s: the rules engage it; the mapping "
+                              "classification answers false — the deterministic result is kept and requires confirmation" % title)
+            elif d.engaged == "false" and a == "true":
+                # a deterministic contradiction (not insured, another interest / section) is never overridden
+                d.mcodes.append("MAPPING_DISAGREEMENT")
+                self.note("MAPPING_DISAGREEMENT", [sid, r.mapping_id], "section %s: the mapping classification answers "
+                          "true; the rules establish it is not engaged (%s) — kept" % (title, d.why or d.reason))
+
+    def _map_exclusions(self, excl: List[M.ExclusionDecision]) -> None:
+        if self.mp is None:
+            return
+        provs = {p.pid: p for p in self.p.provisions}
+        for i, e in enumerate(excl):
+            pr = provs[e.pid]
+            if e.engagement == "direct":
+                self._hold(e, e.pid, ("direct",), "exclusion %s" % pr.title, "direct engagement")
+                continue
+            r, a = self._mrec(e.pid)
+            if r is not None:
+                self._with_map(e.derivation, [r.mapping_id])
+            if e.engagement == "insufficient_facts" and a in ("direct", "potential") and r.status == "answered":
+                # a CANDIDATE: the mapping ties it to grounded claim facts; its effect stays its wording's
+                excl[i] = M.ExclusionDecision(
+                    pid=e.pid, present=True, engagement="potential", effect="unknown_pending_facts",
+                    reason_code="MAPPING_CANDIDATE",
+                    why="the mapping classification connects it to the grounded claim facts (%s); what it excludes is "
+                        "decided by its wording — a candidate, never an exclusion by itself" % ", ".join(r.claim_ids),
+                    derivation=self._with_map(_tr("claim_policy_derivation", [e.pid], r.claim_ids, reasons=["MAPPING_CANDIDATE"],
+                                                  status="requires_confirmation", confidence="medium"), [r.mapping_id]))
+                self.miss("whether %s excludes this loss (the mapping connects it to the claim facts; its wording decides)"
+                          % pr.title, "the policy wording / survey findings", "MAPPING_CANDIDATE", [e.pid] + list(r.claim_ids))
+                text = "%s %s" % (pr.title, pr.wording or "")
+                of_interest = any(c.get("engaging_interests") for c in _tx("exclusions") if has(text, c["signals"], negation=False))
+                # A24: an exclusion of an INTEREST never demotes physical cover; a mapping 'potential' alone never
+                # demotes it either (only a grounded DIRECT connection holds the cover for confirmation)
+                if not of_interest and a == "direct":
+                    targets = [pr.sid] if pr.sid else [s for s, d in self.sec.items() if d.engaged == "true"]
+                    for sid in targets:
+                        d = self.sec.get(sid)
+                        if d and d.engaged == "true" and d.coverage == "covered":
+                            d.coverage = "requires_confirmation"
+                            d.pol.append(e.pid)
+            elif e.engagement == "not_triggered" and a in ("direct", "potential"):
+                self.note("MAPPING_DISAGREEMENT", [e.pid, r.mapping_id], "exclusion %s: the mapping classification answers "
+                          "%s; the rules establish it is not triggered (%s) — kept" % (pr.title, a, e.why or e.reason_code))
+
+    def _map_operative(self, ov: M.OperativeValue, op_conf: str) -> Tuple[M.OperativeValue, str]:
+        """maps_affected_subject: the resolved operative value stays printable only when the mapping says
+        each chosen value maps to the affected subject. The mapping never picks, swaps or adds a value."""
+        if self.mp is None:
+            return ov, op_conf
+        answers = {v: self._mrec(v) for v in ov.vids}
+        mids = [r.mapping_id for r, _a in answers.values() if r is not None]
+        self._with_map(ov.derivation, mids)
+        if ov.status not in ("resolved", "resolved_per_subject"):
+            return ov, op_conf
+        mas = {v: (r.maps_affected_subject if r is not None and a != "incomplete" else None) for v, (r, a) in answers.items()}
+        labels = ", ".join(self.vals[v].label for v in ov.vids if v in self.vals)
+        if any(m == "false" for m in mas.values()):
+            fact = "whether %s measures the damaged subject (the mapping classification disagrees)" % labels
+            self.miss(fact, "the schedule / surveyor confirmation", "MAPPING_DISAGREEMENT", list(ov.vids))
+            self.note("MAPPING_DISAGREEMENT", list(ov.vids) + mids, "operative value %s: the rules select it; the mapping "
+                      "classification says it does not map to the affected subject — requires confirmation" % labels)
+            self.mp_open = _uniq(self.mp_open + list(ov.vids))
+            return M.OperativeValue(
+                status="requires_confirmation", vids=list(ov.vids), reason_code="MAPPING_DISAGREEMENT",
+                why="selected by the rules (%s); the mapping classification disagrees" % (ov.why or ov.reason_code),
+                missing_fact=fact, derivation=self._with_map(_tr(
+                    "claim_policy_derivation", list(ov.vids), (ov.derivation.claim_ids if ov.derivation else []) or ["claim"],
+                    reasons=["MAPPING_DISAGREEMENT"], status="requires_confirmation", confidence="medium"), mids)), \
+                _worst(op_conf, "medium")
+        if all(m == "true" for m in mas.values()):
+            return ov, op_conf
+        worst = next((self._open_code(r, a) for r, a in answers.values() if a == "incomplete"), None) or \
+            next((self._open_code(r, a) for r, a in answers.values() if r is not None and r.status == "downgraded"), None) \
+            or "MAPPING_UNCERTAIN"
+        self._cap(ov.derivation, worst, list(ov.vids))
+        return ov, _worst(op_conf, "medium")
+
+    def _eval_trigger(self, t: M.TriggerCharacterisation) -> Tuple[str, List[str]]:
+        """yes | no | unknown — a mapping-characterised trigger evaluated against THIS event's claim facts
+        (conjunctive; unknown never 'no'; an accumulation-at-one-location trigger is the wording's question)."""
+        x = self.x
+        fits: List[str] = []
+        ids: List[str] = []
+        stages = {s for s in t.stages if _s(s)}
+        if stages:
+            fits.append(self.stage_fit(stages))
+            ids += x.stage_ids + x.position_ids
+        perils = [p for p in t.perils if _s(p)]
+        if perils:
+            if x.perils and x.peril_state != "conflict":
+                pf = [self.peril_fit(perils, p) for p in x.perils]
+                fits.append("yes" if "yes" in pf else "no" if all(f == "no" for f in pf) else "unknown")
+                ids += x.peril_ids
+            else:
+                fits.append("unknown")
+        if t.conveyance_modes or t.basis == "conveyance" or "conveyance" in t.dimensions:
+            modes = set(t.conveyance_modes)
+            if x.in_conveyance == "true":
+                fits.append("yes" if not modes else ("yes" if x.modes & modes else "no") if x.modes_state == "stated"
+                            else "unknown")
+            elif x.in_conveyance == "false":
+                fits.append("no")
+            else:
+                fits.append("unknown")
+            ids += x.stage_ids + x.position_ids
+        if t.basis == "location" or "location" in t.dimensions:
+            fits.append("no" if x.in_conveyance == "true" else "unknown")
+        for it in t.interests:
+            fits.append("yes" if self.established(it) else "no" if "false" in (x.occurred.get(it), x.claimed.get(it))
+                        else "unknown")
+            ids += x.interest_ids.get(it, [])
+        for h in [h for h in t.expense_heads if _s(h)]:
+            e = x.expenses.get(h)
+            fits.append("yes" if e is not None and "true" in (e.incurred, e.claimed) else
+                        "no" if e is not None and e.incurred == "false" and e.claimed != "true" else "unknown")
+            if e is not None:
+                ids.append(e.expense_id or "brief:expense:%s" % h)
+        if not fits:
+            return "unknown", []
+        return ("no" if "no" in fits else "yes" if all(f == "yes" for f in fits) else "unknown"), _uniq(ids)
+
+    @staticmethod
+    def _trigger_desc(t: M.TriggerCharacterisation) -> str:
+        parts = [("basis " + t.basis) if t.basis else ""] + [
+            "%s: %s" % (k, ", ".join(O.term_to_json(x) if not isinstance(x, str) else x for x in xs))
+            for k, xs in (("stages", t.stages), ("perils", t.perils), ("conveyance", t.conveyance_modes),
+                          ("interests", t.interests), ("expenses", t.expense_heads)) if xs]
+        return "characterised from its wording (P9 mapping): %s — '%s'" % (
+            "; ".join(p for p in parts if p) or ", ".join(t.dimensions), (t.quote or "")[:120])
+
+    def _map_addons(self, addons: List[M.AddonDecision]) -> None:
+        if self.mp is None:
+            return
+        for i, a in enumerate(addons):
+            if a.state == "applicable":
+                self._hold(a, a.pid, ("true",), "add-on %s" % a.pid, "applicable")
+                continue
+            r, ans = self._mrec(a.pid)
+            if r is not None:
+                self._with_map(a.derivation, [r.mapping_id])
+            if r is None or ans == "incomplete" or r.trigger is None or a.state != "not_determined" \
+                    or a.reason_code != "WORDING_NOT_CHARACTERISED" or a.dims.get("granted") != "true" \
+                    or a.dims.get("triggered") != "unknown":
+                continue
+            fit, ids = self._eval_trigger(r.trigger)
+            if fit == "unknown":
+                continue
+            dims = dict(a.dims, triggered="true" if fit == "yes" else "false")
+            if fit == "no":
+                st, reason, why = "not_triggered", "TRIGGER_NOT_MET", "the claim facts fall outside its characterised trigger"
+            elif dims.get("claimed") == "true":
+                st, reason = ("applicable", "TRIGGER_MET") if dims.get("supported") == "true" else \
+                    ("claimed_pending_support", "NOT_SUPPORTED")
+                why = "its characterised trigger is met; %s" % ("claimed and supported" if st == "applicable" else
+                                                                 "claimed, support not established")
+            else:
+                st, reason, why = "triggered_not_claimed", "NOT_CLAIMED", "its characterised trigger is met; no claim made for it"
+            status = {"applicable": "resolved", "not_triggered": "resolved", "triggered_not_claimed": "resolved",
+                      "claimed_pending_support": "requires_confirmation"}[st]
+            addons[i] = M.AddonDecision(pid=a.pid, state=st, reason_code=reason, why=why + " — " + self._trigger_desc(r.trigger),
+                                        dims=dims, derivation=self._with_map(_tr(
+                                            "claim_policy_derivation", a.derivation.policy_ids if a.derivation else [a.pid],
+                                            _uniq(list(a.derivation.claim_ids if a.derivation else []) + ids) or ["claim"],
+                                            reasons=[reason, "MAPPING_CANDIDATE"], status=status, confidence="medium",
+                                            notes=["trigger characterised by the mapping classification; evaluated here "
+                                                   "against the claim facts"]), [r.mapping_id]))
+
+    def _map_limits(self, limits: List[M.SublimitDecision]) -> None:
+        if self.mp is None:
+            return
+        for i, s in enumerate(limits):
+            v = self.vals.get(s.vid)
+            if s.state == "triggered":
+                self._hold(s, s.vid, ("true",), "limit %s" % (v.label if v else s.vid), "triggered")
+                continue
+            r, a = self._mrec(s.vid)
+            if r is not None:
+                self._with_map(s.derivation, [r.mapping_id])
+            if v is not None and (r is None or a == "incomplete" or r.trigger is None):
+                # a limit 'as per' ONE named clause reads that clause's own characterised wording (never a catalogue)
+                named = [self._mrec(pr.pid) for pr in self.p.provisions
+                         if pr.provision_type in ("limit_clause", "memorandum") and has(v.label, [pr.title], negation=False)]
+                if len(named) == 1 and named[0][0] is not None and named[0][1] != "incomplete" and named[0][0].trigger:
+                    r, a = named[0]
+                    self._with_map(s.derivation, [r.mapping_id])
+            if r is None or a == "incomplete" or r.trigger is None or v is None or v.value_concept == "addon_limit" \
+                    or s.state not in ("not_determined", "potentially_applicable") \
+                    or s.reason_code not in ("WORDING_NOT_CHARACTERISED", "WORDING_AMBIGUOUS"):
+                continue
+            if v.scopes and (any(_s(x) for x in v.scopes.stage_scope) or any(_s(x) for x in v.scopes.peril_scope)):
+                continue                                # the policy states its own scope: that governs, never the mapping
+            fit, ids = self._eval_trigger(r.trigger)
+            t = r.trigger
+            kind = s.limit_kind if s.limit_kind not in (None, "other") else (t.basis or s.limit_kind)
+            desc = self._trigger_desc(t)
+            if fit == "no":
+                state, reason, why = "not_triggered", "TRIGGER_NOT_MET", "the claim facts fall outside its characterised trigger"
+            elif fit == "yes":
+                state, reason, why = "triggered", "TRIGGER_MET", "the claim facts meet its characterised trigger"
+            else:
+                state, reason, why = "potentially_applicable", "WORDING_AMBIGUOUS", "its characterised trigger is not " \
+                    "settled by the claim facts"
+                self.miss("whether %s applies to this loss (%s)" % (v.label, desc), "the policy wording / survey findings",
+                          "WORDING_AMBIGUOUS", [s.vid])
+            status = {"triggered": "resolved", "not_triggered": "resolved", "potentially_applicable": "requires_confirmation"}[state]
+            limits[i] = M.SublimitDecision(
+                vid=s.vid, state=state, reason_code=reason, why=why, limit_kind=kind, relationship=s.relationship,
+                trigger=desc, scope=s.scope, amount=s.amount, raw=s.raw, currency=s.currency,
+                derivation=self._with_map(_tr("claim_policy_derivation", s.derivation.policy_ids if s.derivation else [s.vid],
+                                              _uniq(list(s.derivation.claim_ids if s.derivation else []) + ids) or ["claim"],
+                                              list(s.derivation.relation_ids) if s.derivation else [],
+                                              [reason, "MAPPING_CANDIDATE"], status, "medium"), [r.mapping_id]))
+            if state == "triggered":
+                self.mp_open.append(s.vid)             # mapping-characterised: confirmable, never auto-printed
+
+    def _map_warranties(self, warr: List[M.WarrantyDecision]) -> None:
+        if self.mp is None:
+            return
+        material = set(_tx("material_provision_types"))
+        provs = {p.pid: p for p in self.p.provisions}
+        for w in warr:
+            title = provs[w.pid].title if w.pid in provs else w.pid
+            if w.applicable == "true":
+                self._hold(w, w.pid, ("applicable",), "%s %s" % ((w.provision_type or "condition").replace("_", " "), title),
+                           "applicable")
+                continue
+            r, a = self._mrec(w.pid)
+            if r is not None:
+                self._with_map(w.derivation, [r.mapping_id])
+            if w.applicable == "unknown" and a == "applicable" and r.status == "answered":
+                # APPLICABILITY only — compliance stays as the evidence left it; a breach is never inferred
+                w.applicable, w.reason_code = "true", "MAPPING_CANDIDATE"
+                w.why = "the mapping classification says it bears on this loss (%s); compliance is not established" % \
+                    ", ".join(r.claim_ids)
+                if w.derivation is not None:
+                    w.derivation.confidence = _worst(w.derivation.confidence, "medium")
+                    w.derivation.reason_codes = _uniq(list(w.derivation.reason_codes) + ["MAPPING_CANDIDATE"])
+                    w.derivation.claim_ids = _uniq(list(w.derivation.claim_ids) + list(r.claim_ids))
+                    w.derivation.inputs = _uniq(list(w.derivation.inputs) + list(r.claim_ids))
+                if w.provision_type in material and w.compliance == "unknown":
+                    self.miss("compliance with the %s (%s)" % (w.provision_type.replace("_", " "), title),
+                              "survey observation of the insured's arrangements", "FACT_MISSING", [w.pid])
+            elif w.applicable == "false" and a == "applicable":
+                self.note("MAPPING_DISAGREEMENT", [w.pid, r.mapping_id], "%s: the mapping classification says it applies; "
+                          "the rules establish it does not (%s) — kept" % (title, w.why or w.reason_code))
+
+    def _map_excess(self, decs: List[M.ExcessDecision]) -> None:
+        if self.mp is None:
+            return
+        seen: Set[int] = set()
+        for e in decs:
+            if id(e) in seen:
+                continue
+            seen.add(id(e))
+            if e.status == "selected" and e.vid:
+                self._hold(e, e.vid, ("true",), "excess %s" % (self.vals[e.vid].label if e.vid in self.vals else e.vid),
+                           "selected")
+            else:
+                self._with_map(e.derivation, [r.mapping_id for r, _a in (self._mrec(c) for c in e.candidates) if r])
+
     def _sec_decision(self, s: M.Section) -> M.SectionDecision:
         d = self.sec[s.sid]
         status = "resolved" if d.engaged in ("true", "false") and d.conf in ("high", "medium") else "unknown"
         return M.SectionDecision(sid=s.sid, engaged=d.engaged, reason_code=d.reason, why=d.why or None,
                                  coverage=d.coverage if d.engaged == "true" else ("not_granted" if d.coverage == "not_granted" else None),
-                                 role=d.role, derivation=_tr("claim_policy_derivation", d.pol, d.cl or ["claim"],
-                                                             reasons=[d.reason], status=status, confidence=d.conf))
+                                 role=d.role, derivation=self._with_map(
+                                     _tr("claim_policy_derivation", d.pol, d.cl or ["claim"],
+                                         reasons=[d.reason] + d.mcodes, status=status, confidence=d.conf), d.mids))
 
     def _mapping(self, m: _Map) -> M.SubjectMapping:
         status = {"item_matched": "resolved", "subject_matched": "resolved", "section_matched": "resolved",
@@ -3183,7 +3532,7 @@ def _rel_label(r: M.EventRelation) -> str:
 
 
 def _derive_events(policy: M.PolicyModel, claim: M.ClaimModel,
-                   loss: List[Tuple[M.ClaimEvent, M.ClaimModel]]) -> M.Derivation:
+                   loss: List[Tuple[M.ClaimEvent, M.ClaimModel]], view=lambda eid: None) -> M.Derivation:
     models = {ev.event_id: (ev, cm) for ev, cm in loss}
     order: List[str] = []
     pending = [ev.event_id for ev, _ in loss]
@@ -3204,7 +3553,7 @@ def _derive_events(policy: M.PolicyModel, claim: M.ClaimModel,
                           responds=[s for s, (e, c) in phys.items() if e == "true" and c == "covered"],
                           candidate=[s for s, (e, c) in phys.items() if e == "true" and c == "requires_confirmation"],
                           opened=[s for s, (e, c) in phys.items() if e == "unknown"], ids=[_rel_label(r)])
-        eng = _Engine(policy, models[eid][1], upstream=up)
+        eng = _Engine(policy, models[eid][1], upstream=up, mapping=view(eid))
         results[eid] = eng.run()
         engines[eid] = eng
     return _aggregate(policy, claim, [(models[e][0], results[e]) for e, _ in [(ev.event_id, 0) for ev, _ in loss]])
@@ -3402,19 +3751,30 @@ def _aggregate(policy: M.PolicyModel, claim: M.ClaimModel, parts: List[Tuple[M.C
     return out
 
 
-def derive(policy: M.PolicyModel, claim: M.ClaimModel) -> M.Derivation:
-    """PolicyModel x ClaimModel -> ONE validated Derivation (plan 9 S9). Deterministic,
-    offline, never modifies its inputs; the same inputs always give the same output."""
-    if not isinstance(policy, M.PolicyModel) or not isinstance(claim, M.ClaimModel):
-        raise DerivationInputError("derive(policy: PolicyModel, claim: ClaimModel)")
+def mapping_event_id(claim: M.ClaimModel) -> str:
+    """The mapping scope of a claim derived as ONE context (no two loss events): its single event, else the
+    whole claim (P9 CLAIM_EVENT)."""
+    return claim.events[0].event_id if len(claim.events) == 1 else "claim"
+
+
+def derive(policy: M.PolicyModel, claim: M.ClaimModel, mapping: Optional[M.MappingResult] = None) -> M.Derivation:
+    """PolicyModel x ClaimModel [x a validated P9 MappingResult] -> ONE validated Derivation (plan 9 S9).
+    Deterministic, offline, never modifies its inputs; the same inputs always give the same output. With no
+    mapping the P6 rules alone decide (unchanged); with one, each claim event reads ITS OWN mapping records
+    as an additional gate (never contract evidence) — a record the mapping did not complete holds back every
+    conclusion that depends on it."""
+    if not isinstance(policy, M.PolicyModel) or not isinstance(claim, M.ClaimModel) or \
+            (mapping is not None and not isinstance(mapping, M.MappingResult)):
+        raise DerivationInputError("derive(policy: PolicyModel, claim: ClaimModel, mapping: MappingResult = None)")
     before = (json.dumps(policy.to_dict(), sort_keys=True), json.dumps(claim.to_dict(), sort_keys=True))
+    view = (lambda eid: mapping.for_event(eid)) if mapping is not None else (lambda eid: None)   # noqa: E731
     loss = [(ev, cm) for ev, cm in _event_claims(claim) if _loss_facts(cm)]
     if len(loss) >= 2:
-        out = _derive_events(policy, claim, loss)          # A27: never one context flattened across events
+        out = _derive_events(policy, claim, loss, view)    # A27: never one context flattened across events
     elif len(loss) == 1:
-        out = _Engine(policy, loss[0][1]).run()             # one loss event; the others carry no loss facts
+        out = _Engine(policy, loss[0][1], mapping=view(loss[0][0].event_id)).run()   # one loss event
     else:
-        out = _Engine(policy, claim).run()
+        out = _Engine(policy, claim, mapping=view(mapping_event_id(claim))).run()
     if (json.dumps(policy.to_dict(), sort_keys=True), json.dumps(claim.to_dict(), sort_keys=True)) != before:
         raise AssertionError("derive() modified its inputs")
     return out

@@ -1280,7 +1280,7 @@ def apply_v2(repo: dict, fields: Dict[str, Any], prov: Dict[str, Any], *, depart
         # P8: the native reads ARE the policy model — never round-tripped through the v1 shape (a v1-era
         # document of a partly re-read case is converted on its own and merged, extract.build_conversion)
         conv = EX.build_conversion(repo, pages, claim.loss_date)
-    d = DV.derive(conv.policy, claim)
+    d = DV.derive(conv.policy, claim, policy_mapping(repo, conv.policy, claim))
     out, notes = to_report_fields(conv, d, claim, department, cap)
     src = {"source": ENGINE_SOURCE}
 
@@ -1308,6 +1308,35 @@ def apply_v2(repo: dict, fields: Dict[str, Any], prov: Dict[str, Any], *, depart
     record_notes(fields, prov, notes, protected)
     _snapshot(repo, fields)
     return {"conversion": conv, "claim": claim, "derivation": d, "notes": notes}
+
+
+MAPPING_KEY = "_policy_mapping"          # the persisted P9 mapping (its cache key names its inputs)
+
+
+def policy_mapping(repo: dict, policy: M.PolicyModel, claim: M.ClaimModel) -> Optional[M.MappingResult]:
+    """P9: the validated claim-to-policy mapping derive() reads. The prefetch injects the ONE classify call
+    (`_v2_mapping_call`) and the claim documents' stored page text (`_v2_claim_pages`); the mapping runs
+    ONCE per run for identical inputs (a complete persisted result for the same key is reused, never a
+    stale one) and a failure leaves every mapping-dependent conclusion OPEN — never a v1 relevance call.
+    No call injected (offline replay, tests) -> None: the deterministic P6 rules alone."""
+    from backend.policy_engine import mapping as MP
+    call = repo.get("_v2_mapping_call")
+    if not callable(call):
+        return None
+    pages = repo.get("_v2_claim_pages") or {}
+    live = repo.get("_v2_mapping_live")
+    key = MP.cache_key(policy, claim, MP.ground_claim(claim, pages))
+    if isinstance(live, M.MappingResult) and live.cache_key == key:
+        return live                                   # this run already mapped these inputs (no second call)
+    try:
+        res, reused = MP.run(policy, claim, pages, call, repo.get(MAPPING_KEY))
+    except Exception as e:                            # fail closed: every mapping-dependent conclusion held back
+        res, reused = MP.empty("failed", "mapping stage failed (%s)" % type(e).__name__, key), True
+    repo["_v2_mapping_live"] = res
+    if not reused:
+        repo[MAPPING_KEY] = res.to_dict()
+        repo["_v2_mapping_dirty"] = True
+    return MP.for_derivation(res, policy, claim, pages)
 
 
 SNAPSHOT_KEY = "_v2_projection"

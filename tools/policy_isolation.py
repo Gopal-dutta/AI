@@ -4,6 +4,9 @@ Through P6 nothing outside backend/policy_engine imported the engine. P7 (and P8
 POLICY_ENGINE=v2 through a NARROW, explicit boundary: only the modules below may name the
 engine, and only through the names listed for them. Any other importer — or any other name —
 is a failure. Imports nothing from backend.
+
+P9: the claim-to-policy mapping (policy_engine/mapping.py) is reached ONLY through `adapter` (apply_v2 ->
+policy_mapping); the prefetch injects the classify call as a plain callable and never names the mapping module.
 """
 import glob
 import io

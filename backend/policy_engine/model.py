@@ -254,6 +254,9 @@ class DerivationInfo(_Rec):
     reason_codes: List[str] = CL("reason_code")
     missing: List[str] = L()
     notes: List[str] = L()
+    # P9 (additive): the mapping records (MappingRecord.mapping_id) a conclusion read — the audit
+    # trail claim fact -> mapping record -> policy record -> deterministic derivation
+    mapping_ids: List[str] = L()
 
     def validate(self, where=""):
         super().validate(where)
@@ -1509,6 +1512,167 @@ class EventDerivation(_Rec):
     derivation: Derivation = field(default=None, metadata={"required": True})
     event_type: Optional[Term] = D("claim_event_type", None)
     relations: List[str] = L()
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# P9 — claim-evidence grounding + the claim-to-policy mapping (S8)
+# ═════════════════════════════════════════════════════════════════════════════
+_PAGE_SUPPORT = ("verified", "fuzzy")
+_RECORD_SUPPORT = ("website_api", "user_manual")       # attested non-page records (source hierarchy), never page quotes
+
+
+@dataclass
+class SourceGrounding(_Rec):
+    """ONE claim source checked against the STORED claim-document page text. `status` is page evidence
+    only (verified / fuzzy / ungrounded); a website-API or manual record is not page evidence and carries
+    no status — it supports a fact through the source hierarchy, never as a verified quote."""
+    source_type: str = C("source_type")
+    category: str = C("claim_source_category")
+    supports: bool = False
+    status: Optional[str] = C("grounding", None)
+    document_id: Optional[str] = None
+    page: Optional[int] = None                  # the page the source CITED
+    found_pages: List[int] = L()                # where the quote is printed (a mismatch is kept, never repaired)
+    reason_code: Optional[str] = C("reason_code", None)
+
+    def validate(self, where=""):
+        super().validate(where)
+        if self.source_type in _RECORD_SUPPORT:
+            if self.status is not None:
+                raise ModelError("%s: an API / manual record is not page evidence — it has no page status" % where)
+        elif self.supports and self.status not in _PAGE_SUPPORT:
+            raise ModelError("%s: a claim-document source supports a fact only when verified / fuzzy on its page" % where)
+        if self.status in _PAGE_SUPPORT and (not self.document_id or (self.page is None and len(self.found_pages) != 1)):
+            raise ModelError("%s: a verified / fuzzy source names its document and its one page" % where)
+        if self.supports != (self.status in _PAGE_SUPPORT or self.source_type in _RECORD_SUPPORT):
+            raise ModelError("%s: supports follows the status / the record source" % where)
+
+
+@dataclass
+class FactGrounding(_Rec):
+    """The grounding of ONE claim fact (by its ClaimModel id): supported when ANY of its sources is.
+    The fact itself stays in the ClaimModel whatever its grounding (never deleted)."""
+    fact_id: str
+    kind: str
+    supports: bool
+    event_ids: List[str] = L()
+    sources: List[SourceGrounding] = L()
+
+    def validate(self, where=""):
+        super().validate(where)
+        if self.supports != any(s.supports for s in self.sources):
+            raise ModelError("%s: a fact is supported exactly when one of its sources is" % where)
+
+
+@dataclass
+class TriggerCharacterisation(_Rec):
+    """P9: what circumstance a sublimit / extension / limit clause's GROUNDED wording states its trigger on.
+    A characterisation, never 'triggered' — S9 evaluates it against the claim facts. `quote` is a verbatim
+    slice of the record's own shown wording (checked by the code)."""
+    dimensions: List[str] = CL("trigger_dimension")
+    basis: Optional[str] = C("limit_kind", None)
+    perils: List[Term] = D("normalized_peril", factory=list)
+    stages: List[Term] = D("risk_stage", factory=list)
+    conveyance_modes: List[str] = L()
+    expense_heads: List[Term] = D("expense_head", factory=list)
+    interests: List[str] = CL("section_interest")
+    quote: Optional[str] = None
+
+    def validate(self, where=""):
+        super().validate(where)
+        if not self.dimensions:
+            raise ModelError("%s: a characterisation names at least one dimension" % where)
+
+
+_ANSWERS = {"exclusion": "exclusion_engagement", "condition": "applicability_answer"}
+_OPEN = {"mapping_answer": "uncertain", "exclusion_engagement": "insufficient_facts",
+         "applicability_answer": "insufficient_facts"}
+
+
+def answer_key(record_type: str) -> str:
+    """The answer vocabulary of a mapping record type (plan S8 per-type answer sets)."""
+    return _ANSWERS.get(record_type, "mapping_answer")
+
+
+def open_answer(record_type: str) -> str:
+    return _OPEN[answer_key(record_type)]
+
+
+@dataclass
+class MappingRecord(_Rec):
+    """ONE policy record's mapping to ONE claim event (S8). derivation.method = llm_classification; its
+    inputs are the policy id and the claim fact ids the answer rests on. Only `answered` / `downgraded`
+    records are complete; a rejected / missing record carries its type's OPEN answer."""
+    mapping_id: str
+    event_id: str
+    policy_id: str
+    record_type: str = C("mapping_record_type")
+    status: str = C("mapping_record_status")
+    answer: str = field(default=None, metadata={"required": True})
+    maps_affected_subject: Optional[str] = C("mapping_answer", None)
+    subject_ids: List[str] = L()
+    claim_ids: List[str] = L()
+    reason: Optional[str] = None
+    reason_codes: List[str] = CL("reason_code")
+    trigger: Optional[TriggerCharacterisation] = None
+    batch_id: Optional[str] = None
+    derivation: Optional[DerivationInfo] = None
+
+    def validate(self, where=""):
+        super().validate(where)
+        key = answer_key(self.record_type)
+        O.check_control(key, self.answer, "%s.answer" % where)
+        if self.status in ("rejected", "missing") and self.answer != open_answer(self.record_type):
+            raise ModelError("%s: a %s record carries its type's open answer" % (where, self.status))
+        if self.maps_affected_subject is not None and self.record_type != "insured_value":
+            raise ModelError("%s: maps_affected_subject is an insured-value answer" % where)
+        if self.trigger is not None and self.record_type not in ("limit", "addon", "limit_clause"):
+            raise ModelError("%s: a trigger characterisation belongs to a limit / extension / limit clause" % where)
+        if self.status in ("answered", "downgraded"):
+            if self.derivation is None or self.derivation.method != "llm_classification":
+                raise ModelError("%s: a classified record's derivation is llm_classification" % where)
+
+
+@dataclass
+class MappingBatch(_Rec):
+    batch_id: str
+    event_id: str
+    status: str = C("mapping_run_status")
+    policy_ids: List[str] = L()
+    reason_code: Optional[str] = C("reason_code", None)
+    why: Optional[str] = None
+
+
+@dataclass
+class MappingResult(_Rec):
+    """The validated S8 mapping of one case: one record per (event, policy record), the batches that
+    produced them, the claim-evidence grounding they were validated against and the cache identity of
+    the inputs. Surveyor / engine data only — never printed."""
+    version: str
+    status: str = C("mapping_run_status")
+    cache_key: Optional[str] = None
+    event_ids: List[str] = L()
+    records: List[MappingRecord] = L()
+    batches: List[MappingBatch] = L()
+    grounding: List[FactGrounding] = L()
+    notes: List[str] = L()
+
+    def validate(self, where=""):
+        super().validate(where)
+        seen = set()
+        for r in self.records:
+            k = (r.event_id, r.policy_id)
+            if k in seen:
+                raise ModelError("%s: one mapping record per event and policy record, %s twice" % (where, k))
+            seen.add(k)
+            if self.event_ids and r.event_id not in self.event_ids:
+                raise ModelError("%s: record %s names unknown event %r" % (where, r.mapping_id, r.event_id))
+        ids = [r.mapping_id for r in self.records]
+        if len(ids) != len(set(ids)):
+            raise ModelError("%s: duplicate mapping id" % where)
+
+    def for_event(self, event_id: str) -> Dict[str, MappingRecord]:
+        return {r.policy_id: r for r in self.records if r.event_id == event_id}
 
 
 def check_links(policy: PolicyModel, derivation: Derivation) -> List[str]:

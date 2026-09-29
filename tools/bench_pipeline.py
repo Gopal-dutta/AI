@@ -155,11 +155,13 @@ POLICY_TYPES = ("POLICY", "ENDORSEMENT")
 def call_class(c, doc_types, routes):
     """What a call IS, for a v1 / v2 before / after diff: a legacy v1 policy read (the flat menu on a
     policy document, the structured / Fire policy pass, the relevance re-judge, the legacy excess / SI
-    calls), the native P8 policy read, a claim-side extraction (incl. a policy-TYPED document S0 routes
+    calls), the native P8 policy read, the P9 claim-to-policy mapping, a claim-side extraction (incl. a policy-TYPED document S0 routes
     as claim evidence under v2), narrative, or other."""
     op, st, doc = c["op"], c["stage"], c["document"]
     if op == "policy_read":
         return "p8_policy_read"
+    if op == "policy_mapping":
+        return "p9_policy_mapping"
     if op == "policy_structure":
         return "v1_policy_structure_read"
     if op == "rejudge" or st.endswith("rejudge_policy_relevance"):
@@ -218,6 +220,13 @@ class StubRouter:
             # document and the field set is real; it never invents policy content
             import p8_echo
             return p8_echo.reply(p)
+        if "===== POLICY RECORDS (event" in p:
+            # P9 mapping (POLICY_ENGINE=v2): a COMPLETE reply giving every requested record its type's OPEN
+            # answer — a literal test double (no judgement), so the stage runs end to end and nothing is decided
+            from backend.policy_engine import mapping as MP, model as PM
+            req = MP.parse_request(p) or {}
+            return json.dumps({"event_id": req.get("event_id"), "records": [
+                {"id": r["id"], "answer": PM.open_answer(r["type"])} for r in req.get("records") or []]})
         if "sum_insured_rows" in p or "policy structure" in p.lower():
             # One DISTINCT row per document. A stub that answered identically
             # for every policy made the merge produce duplicate rows, so the

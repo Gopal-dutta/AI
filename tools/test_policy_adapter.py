@@ -21,7 +21,7 @@ exists (POLICY_ADAPTER_PREFETCH=0 skips the two real prefetch runs).
   K  Fire and Engineering compatibility (composers / normalizers / renderers)
   L  stored-case converter replay + the 03986 regression (local storage only)
   M  the prefetch under v2: no v1 policy writer or call after the adapter (local storage only)
-  Z  isolation, provider poison, P8 present / no P9, no case literal
+  Z  isolation, provider poison, P8 + P9 present, no case literal
 """
 from __future__ import annotations
 
@@ -935,13 +935,17 @@ else:
         _cl1, _cl2 = (v1.get("bench") or {}).get("by_class", {}), (v2.get("bench") or {}).get("by_class", {})
         _n = lambda b: sum(x["n"] for x in b.values())                                    # noqa: E731
         _rd2 = {d for d, rt in ((v2.get("bench") or {}).get("routes") or {}).items() if rt.get("read")}
-        # P8 (plan 13): the native policy read REPLACES the v1 policy reads — the one call class v2 may add is
-        # p8_policy_read, only on a document S0 reads, and the case total never exceeds v1 (Engineering) / +10% (Fire)
-        q("M3 %s: v2 adds no call outside the native policy read (every other call class <= v1), the read runs only on "
-          "documents S0 reads, total %s -> %s within the plan 13 target" % (_case, _n(_cl1), _n(_cl2)),
-          lambda: v2 and all(n["n"] <= _cl1.get(c, {}).get("n", 0) for c, n in _cl2.items() if c != "p8_policy_read")
+        # P8 (plan 13): the native policy read REPLACES the v1 policy reads; P9: the mapping call REPLACES the v1
+        # relevance re-judge — the call classes v2 may add are p8_policy_read (only on a document S0 reads) and
+        # p9_policy_mapping (the ONE relevance judgement, never beside a v1 re-judge)
+        q("M3 %s: v2 adds no call outside the native policy read and the P9 mapping (every other call class <= v1), "
+          "the read runs only on documents S0 reads, no v1 relevance call, total %s -> %s"
+          % (_case, _n(_cl1), _n(_cl2)),
+          lambda: v2 and all(n["n"] <= _cl1.get(c, {}).get("n", 0) for c, n in _cl2.items()
+                             if c not in ("p8_policy_read", "p9_policy_mapping"))
           and {c["document"] for c in v2["bench"]["call_list"] if c["cls"] == "p8_policy_read"} <= _rd2
-          and _n(_cl2) <= _n(_cl1) * (1.1 if _dept == "Fire" else 1.0))
+          and not _cl2.get("v1_policy_relevance")
+          and _n(_cl2) - _cl2.get("p9_policy_mapping", {}).get("n", 0) <= _n(_cl1) * (1.1 if _dept == "Fire" else 1.0))
         q("M4 %s: the v1 policy calls v2 REPLACES do not run (relevance re-judge, legacy excess)" % _case,
           lambda: v2 and not any("rejudge" in s or "_ai_policy_excess" in s or "_ai_extract_sum_insured" in s
                                  or "_smart_excess" in s for s in _st2))
@@ -960,7 +964,7 @@ else:
           and bool(_vv.get("policy_excess")) == bool(_vv.get("deductible_excess")))
 
 # ═══ Z — isolation, poison, P8 / P9, literals ════════════════════════════════
-print("\nZ  isolation, provider poison, P8 present / no P9, no case literal")
+print("\nZ  isolation, provider poison, P8 + P9 present, no case literal")
 q("Z1 only the approved P7 integration points name the engine, through their approved names (plan 15.1) %s"
   % PI.violations(), lambda: not PI.violations())
 _ad_src = io.open(AD.__file__, encoding="utf-8").read()
@@ -970,12 +974,14 @@ q("Z2 the adapter / converter imports no provider, router, embedding, network or
 q("Z3 the checker itself refuses an unapproved name and an unapproved module (self-test)",
   lambda: PI._IMPORT.search("from backend.policy_engine.derive import derive").group(1) == "derive"
   and "derive" not in PI.ALLOWED["backend/api/report.py"])
-q("Z4 P8 present, P9 absent: the native read (extract.py) is the v2 policy model and the P7 converter its migration "
-  "fallback only (apply_v2 routes on extract.native_status); no mapping call (mapping.py) exists",
+q("Z4 P8 + P9 present: the native read (extract.py) is the v2 policy model and the P7 converter its migration "
+  "fallback only (apply_v2 routes on extract.native_status); the P9 mapping (mapping.py) runs only through the "
+  "adapter's injected call and derive receives its validated result — no provider call inside the adapter",
   lambda: os.path.exists(os.path.join(_ROOT, "backend", "policy_engine", "extract.py"))
-  and not os.path.exists(os.path.join(_ROOT, "backend", "policy_engine", "mapping.py"))
+  and os.path.exists(os.path.join(_ROOT, "backend", "policy_engine", "mapping.py"))
   and re.search(r'if EX\.native_status\(repo, pages\) == "legacy":\s+# migration', _ad_src)
-  and "map_policy" not in _ad_src)
+  and "DV.derive(conv.policy, claim, policy_mapping(" in _ad_src
+  and "call_with_completion" not in _ad_src and "backend.llm" not in _ad_src)
 _banned = re.compile(r"03986|03790|03843|03887|03888|03989|04118|AKG[/_]|Tata|Bajaj|ICICI|HDFC|Reliance|New India|"
                      r"Oriental|United India|National Insurance|Munich|SBI General|IFFCO", re.I)
 _data_src = io.open(AD.DATA_PATH, encoding="utf-8").read()
