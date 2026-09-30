@@ -14,7 +14,9 @@ is final once the phase is closed.
   commands and acceptance criteria (below). P11 is not closed.
 - **Latest fully closed phase: P10** — the Builder policy derivation panel (view only). P0A – P10 closed;
   during P11-A three earlier phases were **reopened, fixed, revalidated and RECLOSED**: P8 (A72 — the P8
-  reader version was not part of a stored native read's reuse identity), P9 (A73 — the v2 derived stamp
+  reader version was not part of a stored native read's reuse identity; and, after the checkpoint commit
+  `47c49ad`, A75 — a native `policy_read` whose PolicyModel payload was absent could be taken for legacy
+  input and reach `convert_v1`), P9 (A73 — the v2 derived stamp
   did not move with P9's `_policy_derivation`), P7 (A74 — stale docstrings, docs only). Normative replay
   **17 PASS / 0 REVIEW / 0 FAIL**; stored replay 7 / 7.
 - **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag). **v1 retained** — no
@@ -78,6 +80,8 @@ instruction (branch `policy-engine-cloud` from P6).
 | P9 reopened (A73) | 2026-09-30 | **reclosed** (reopened during P11-A: the v2 derived stamp stayed `.p8` after P9 changed `_policy_derivation`; now `.p9`, pinned to the reader + mapping versions) | mapping 203 · adapter 124 · hardening 113 |
 | P7 reopened (A74) | 2026-09-30 | **reclosed** (docs only: stale package / derive docstrings) | — |
 | P11-A | 2026-09-30 | **checkpoint complete — P11 IN PROGRESS** (offline hardening; real / billed validation awaiting approval; default v1; v1 retained) | hardening 113 · extract 206 · every other engine suite unchanged · normative replay 17 / 0 / 0 · stored replay 7 / 7 |
+| P8 reopened (A75) | 2026-09-30 | **reclosed** (reopened after independent post-checkpoint review of `47c49ad`: a native `policy_read` whose PolicyModel payload was missing / None / empty / unloadable was 'current', classified `legacy` and sent to `convert_v1`; now a native record's presence is never legacy, a malformed one is not current (re-read) and is refused by `build_conversion` (fails closed); v2 stamp `.p9` -> `.p9.a75`) | extract 223 · hardening 120 · adapter 124 · mapping 203 · derive 326 · normative replay 17 / 0 / 0 · stored replay 7 / 7 |
+| P11-A (updated) | 2026-09-30 | **checkpoint updated for A75 — P11 IN PROGRESS** (real / billed validation NOT RUN, awaiting approval; default v1; v1 retained) | as the A75 row |
 
 ---
 
@@ -1804,6 +1808,7 @@ were NOT run (not maintained, not guaranteed offline — `test_llm_provider` poi
 |---|---|---|---|
 | A72 | A stored P8 native read was reused across READER versions: `DocumentRead.to_dict` writes `EXTRACT_VERSION` but neither `doc_repo`'s reuse test (source hash + `+p8` profile only) nor `build_conversion` ever compared it, so a future reader change would have silently served old-reader records as current policy facts. Latent (one version exists, no stored native read yet) | **P8 reopened** | `extract.read_current(d)` (False only for a native read of another version); `doc_repo` re-reads such a document (v2 only; v1 untouched); `build_conversion` REFUSES one (`ExtractError`, the v2 stage fails closed), never merges it. `test_policy_extract` A72-1 – A72-4 (201 -> 206). **P8 RECLOSED** |
 | A73 | P9 changed what `_policy_derivation` (a `VERSIONED_FIELDS` member) contains — the mapping gate, mapping ids — but the v2 derived stamp stayed `+policy_engine.v2.p8`, so a P8-era v2 field set would be served as current | **P9 reopened** | `ENGINE_V2_SUFFIX` -> `+policy_engine.v2.p9`; the hardening guard pins the stamp to (`EXTRACT_VERSION`, `MAPPING_VERSION`), so a version change without a stamp decision fails. v1 stamp unchanged. **P9 RECLOSED** |
+| A75 | (found by independent review AFTER the checkpoint commit `47c49ad`) A malformed native read acquired a second life as legacy input: `read_current` returned True and `doc_state` returned `legacy` whenever a stored `policy_read` had no truthy `policy`, so a native record with its PolicyModel payload missing / `None` / `{}` was reused by `doc_repo` and its one-way flat projection was sent to `convert_v1` by `build_conversion` (reproduced: A / B / C accepted, `convert_v1` called on the native document); a non-dict payload crashed with an unnamed `ModelError` | **P8 reopened** | THREE states, one predicate each: NO `policy_read` = legacy (P7 fallback, never re-read / re-billed by v2); a valid current native read (`extract.native_valid`: a non-empty dict payload that loads, and `EXTRACT_VERSION`) = native; ANY other native record (malformed or stale) = not current (`read_current` False, `doc_repo` re-reads it under v2) and `doc_state` `native`, so `build_conversion` refuses it (`ExtractError` '... malformed ...', the v2 stage fails closed, `POLICY_ENGINE_V2_FAILED`); `native_status` counts a native record even without a route; `adapter.claim_documents` keeps any native record policy-side. `convert_v1` spy: ZERO calls for a malformed native document; genuine legacy and partial cases unchanged. Derived stamp `.p9` -> `.p9.a75` (a p9 v2 field set may hold converted content of a malformed read); `EXTRACT_VERSION` NOT moved (the reader's output did not change — moving it would re-bill every valid native read). `test_policy_extract` A75-1 – A75-16 (206 -> 223), hardening F matrix (113 -> 120). **P8 RECLOSED** |
 | A74 | `backend/policy_engine/__init__.py` still said "No policy read or report integration yet … v2 wiring arrives in P7" (stale since P7); `derive.py`'s usage line omitted the P9 mapping argument | **P7 reopened (docs only)** | docstrings corrected; no behaviour. **P7 RECLOSED** |
 
 P11 hardening (not an earlier-phase defect — no producer creates the input):
@@ -1812,7 +1817,7 @@ P11 hardening (not an earlier-phase defect — no producer creates the input):
 |---|---|---|
 | H1 | `build_conversion` took a case's incompleteness from each read's stored MODEL only; a read record listing incomplete units whose model did not (a hand-edited / corrupted record) would still auto-print | the read record's own incomplete units always reach the case model (`POLICY_READ_INCOMPLETE`, fail closed) |
 
-### `tools/test_policy_hardening.py` — the P11-A META guard (113 checks, 0 failed)
+### `tools/test_policy_hardening.py` — the P11-A META guard (120 checks, 0 failed; 113 at `47c49ad`, + the A75 matrix rows)
 
 A rollout state (default v1, nothing sets v2, the local `.env` does not, every v1 policy path and `convert_v1`
 present) · B boundaries (isolation, no frontend engine import, no provider SDK / router / network / pipeline
@@ -1895,7 +1900,8 @@ and it has no provider latency. No semantic superiority of v2 is claimed from th
 
 ### Cache / version / staleness audit
 
-- **P8 read identity** = source-text hash + extraction profile (`+p8`) + reader version (A72). A removed
+- **P8 read identity** = source-text hash + extraction profile (`+p8`) + reader version (A72) + a valid
+  PolicyModel payload (A75: a native record without one is re-read / refused, never legacy). A removed
   document is never carried (`build_repo` copies only documents still present). Page-text change -> new
   source hash -> re-read; the native grounding is never reused against other text.
 - **Partial native + legacy**: each legacy document converted on its own and merged (`V2_READ_PARTIAL`
@@ -1905,7 +1911,7 @@ and it has no provider latency. No semantic superiority of v2 is claimed from th
   an added endorsement, a claim fact change, a changed claim page text and a version change each give a new
   key; a stale persisted mapping is never read (derive receives an empty `stale` result) and is re-mapped;
   an older-version mapping is never reused; a failed / incomplete one is never persisted as complete.
-- **Derived stamp**: v1 = `DERIVED_VERSION` (unchanged); v2 = `+policy_engine.v2.p9` (A73), pinned to the
+- **Derived stamp**: v1 = `DERIVED_VERSION` (unchanged); v2 = `+policy_engine.v2.p9.a75` (A73, A75), pinned to the
   reader + mapping versions; `_policy_derivation` is a versioned field. The report-time field cache never
   refills an owned key of a v2 field set.
 - **P10** caches nothing (no `cache_data`, no `session_state`).

@@ -1946,20 +1946,39 @@ def _text_hash(pages: List[dict]) -> str:
     return hashlib.md5(" ".join(p["text"] for p in read_pages(pages)).encode("utf-8", "ignore")).hexdigest()
 
 
+def has_native_read(d: dict) -> bool:
+    """The document went through the native P8 path: a `policy_read` record is stored, whatever its state.
+    Only a document WITHOUT one is a v1-era (legacy) document; a broken native record is never legacy."""
+    return "policy_read" in (d or {})
+
+
+def native_valid(pr: Any) -> bool:
+    """A stored native read carries its PolicyModel payload and loads (read_document always builds one): a
+    missing / None / empty / unloadable `policy` is a malformed native read, never a model to fabricate."""
+    try:
+        return (isinstance(pr, dict) and isinstance(pr.get("policy"), dict) and bool(pr["policy"])
+                and DocumentRead.from_dict(pr).policy is not None)
+    except Exception:
+        return False
+
+
 def read_current(d: dict) -> bool:
-    """False only for a stored native read made by ANOTHER version of this reader (EXTRACT_VERSION): its
-    records are not what this reader would produce, so it is read again (doc_repo) and never merged as
-    current (build_conversion). A v1-era record (no native read) is not judged here."""
-    pr = (d or {}).get("policy_read")
-    return not (isinstance(pr, dict) and pr.get("policy")) or pr.get("version") == EXTRACT_VERSION
+    """A v1-era record (NO native read) is not judged here: True. A stored native read is current only when
+    its payload is valid (native_valid) AND it was made by THIS reader version (EXTRACT_VERSION); a stale or
+    malformed one is read again (doc_repo) and never merged as current (build_conversion) — and never
+    reinterpreted as a v1-era document (A75)."""
+    if not has_native_read(d):
+        return True
+    pr = d["policy_read"]
+    return native_valid(pr) and pr.get("version") == EXTRACT_VERSION
 
 
 def doc_state(name: str, d: dict, pages: Optional[List[dict]] = None) -> str:
-    """One policy-class document under v2: 'native' (its native read is stored), 'claim' (S0 does not read
-    it as a contract — claim / identity evidence), 'legacy' (a document S0 reads that carries only a
-    v1-era extraction)."""
-    pr = (d or {}).get("policy_read")
-    if isinstance(pr, dict) and pr.get("policy"):
+    """One policy-class document under v2: 'native' (a native read record is stored — valid or not; an
+    invalid / stale one is refused by build_conversion, never converted), 'claim' (S0 does not read it as a
+    contract — claim / identity evidence), 'legacy' (a document S0 reads that carries NO native read, only
+    a v1-era extraction)."""
+    if has_native_read(d):
         return "native"
     rt = (d or {}).get("policy_route")
     if isinstance(rt, dict) and "read" in rt:
@@ -1975,7 +1994,8 @@ def native_status(repo: dict, pages: Optional[Dict[str, List[dict]]] = None) -> 
     record (the P7 converter's case, unchanged)."""
     docs = (repo or {}).get("documents") or {}
     names = [n for n, t in ((repo or {}).get("doc_types") or {}).items() if str(t).upper() in POLICY_DOC_TYPES]
-    if not any(isinstance((docs.get(n) or {}).get("policy_route"), dict) for n in names):
+    if not any(isinstance((docs.get(n) or {}).get("policy_route"), dict) or has_native_read(docs.get(n) or {})
+               for n in names):
         return "legacy"
     states = [doc_state(n, docs.get(n) or {}, (pages or {}).get(n)) for n in names]
     return "partial" if "legacy" in states else "native"
@@ -2028,10 +2048,15 @@ def build_conversion(repo: dict, pages: Dict[str, List[dict]], loss_date: Option
     for name in names:
         st = doc_state(name, docs.get(name) or {}, pages.get(name))
         if st == "native":
+            pr = docs[name]["policy_read"]
+            if not native_valid(pr):
+                # A75: a native record without its PolicyModel payload is corrupt — never legacy input
+                raise ExtractError("%s: its stored native read is malformed (no loadable PolicyModel payload) — "
+                                   "re-extract it; a broken native read is never converted as a v1-era document"
+                                   % name)
             if not read_current(docs[name]):
                 raise ExtractError("%s: its stored native read is version %r, this reader is %r — re-extract it; "
-                                   "an old read is never merged as current" % (
-                                       name, docs[name]["policy_read"].get("version"), EXTRACT_VERSION))
+                                   "an old read is never merged as current" % (name, pr.get("version"), EXTRACT_VERSION))
             reads.append(DocumentRead.from_dict(docs[name]["policy_read"]))
         elif st == "legacy":
             legacy.append(name)

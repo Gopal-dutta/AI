@@ -682,9 +682,15 @@ make no provider call themselves. The v1 relevance re-judge does not run. v1 is 
 - **Engine output identity (P11-A)**: a stored P8 native read is reused only while its source text hash, its
   extraction profile (`+p8`) AND its reader version (`extract.EXTRACT_VERSION`, `extract.read_current`) match —
   an old-version read is read again by `doc_repo` and refused by `build_conversion` (fails closed), never merged as
-  current; the read record's own incomplete units fail the case closed even where its stored model omits them. The
+  current; the read record's own incomplete units fail the case closed even where its stored model omits them.
+  **A native record is never legacy** (A75): legacy means NO `policy_read` at all (the P7 fallback, never re-read
+  or re-billed automatically). A stored `policy_read` whose PolicyModel payload is missing / None / empty /
+  unloadable (`extract.native_valid`) is not current (re-read under v2), is `doc_state` `native` and is REFUSED by
+  `build_conversion` — its one-way flat projection never reaches `convert_v1`. The
   v2 derived stamp (`derived_version.ENGINE_V2_SUFFIX`) moves whenever the engine's output changes (reader or
-  mapping version, a new stage) — `test_policy_hardening.py` pins it to (`EXTRACT_VERSION`, `MAPPING_VERSION`).
+  mapping version, a new stage, a fail-closed rule that changes what a v2 field set may hold) —
+  `test_policy_hardening.py` pins it to (`EXTRACT_VERSION`, `MAPPING_VERSION`); a stamp move is not a reason to
+  move `EXTRACT_VERSION` (that re-bills every valid native read).
 
 ## 6. Report rules
 
@@ -1253,7 +1259,8 @@ as `AttributeError: Open.SaveAs`.
 
 **Pass:** Policy Intelligence Engine **P11 — IN PROGRESS: OFFLINE HARDENING CHECKPOINT (P11-A) COMPLETE;
 REAL / BILLED VALIDATION (P11-B) AWAITING USER APPROVAL.** P0A – P10 closed (P7, P8, P9 reopened in this
-pass for A72 – A74 and reclosed). **`POLICY_ENGINE` still defaults to `v1`; every v1 path is retained; no
+pass for A72 – A74 and reclosed; P8 reopened again after the checkpoint commit `47c49ad` for A75 and
+reclosed). **P11-B NOT RUN.** **`POLICY_ENGINE` still defaults to `v1`; every v1 path is retained; no
 real run has been made.** Details, benchmark, the real-run plan and the default-switch / v1-deletion
 inventory: `POLICY_ENGINE_CHANGELOG.md` "P11". Durable rules: §5.12 (engine output identity), §3
 (`test_policy_hardening.py`), plan §15.1.
@@ -1265,12 +1272,13 @@ poisoned). No provider, OCR, embedding, website-API or mapping call; no `rebuild
 
 | File | What |
 |---|---|
-| `backend/policy_engine/extract.py` | A72: `read_current` — a stored native read is current only for this reader version; `build_conversion` refuses an old-version read (fails closed); H1: the read record's incomplete units always reach the case model |
+| `backend/policy_engine/extract.py` | A72: `read_current` — a stored native read is current only for this reader version; `build_conversion` refuses an old-version read (fails closed); H1: the read record's incomplete units always reach the case model; A75: `has_native_read` / `native_valid` — a native record with no loadable PolicyModel payload is not current, never `legacy`, refused by `build_conversion` (never `convert_v1`) |
+| `backend/policy_engine/adapter.py` | A75: `claim_documents` keeps any native record policy-side |
 | `backend/rag/doc_repo.py` | A72: the reuse test re-reads an old-version native read (v2 only; v1 unchanged) |
-| `backend/rag/derived_version.py` | A73: v2 stamp `+policy_engine.v2.p8` -> `.p9` (P9 changed `_policy_derivation`) |
+| `backend/rag/derived_version.py` | A73: v2 stamp `+policy_engine.v2.p8` -> `.p9` (P9 changed `_policy_derivation`); A75: `.p9` -> `.p9.a75` (a p9 v2 field set may hold a malformed read's converted content); `EXTRACT_VERSION` unchanged |
 | `backend/policy_engine/__init__.py`, `derive.py` | A74: stale docstrings (no behaviour) |
-| `tools/test_policy_hardening.py` (new) | the P11-A META guard |
-| `tools/test_policy_extract.py` | A72 regression (A72-1 – A72-4) |
+| `tools/test_policy_hardening.py` (new) | the P11-A META guard (+ the A75 failure-matrix rows and stamp) |
+| `tools/test_policy_extract.py` | A72 regression (A72-1 – A72-4); A75 regression (A75-1 – A75-16) |
 
 `DERIVED_VERSION` NOT bumped (v1 output unchanged).
 

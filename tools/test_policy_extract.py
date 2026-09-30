@@ -1453,5 +1453,137 @@ _DR_SRC = io.open(os.path.join(_ROOT, "backend", "rag", "doc_repo.py"), encoding
 q("A72-4 doc_repo's reuse test asks the reader whether a stored native read is current (version, not profile alone)",
   lambda: "_pe_extract.read_current(prev_docs.get(fn, {}) or {})" in _DR_SRC)
 
+# ═══ A75 — a malformed native read never becomes legacy input (P8 reopened in P11) ═══════════════════
+print("\nA75  a malformed native read fails closed, never through the P7 converter")
+
+
+def _a75_repo(mut):
+    """A stored native document (profile +p8, route read, one-way legacy fields kept) with its read mutated."""
+    r = case_repo([SCHED])
+    d = r["documents"][SCHED]
+    d["extraction_profile"] = "engineering" + EX.PROFILE_SUFFIX
+    assert d["policy_route"].get("read") and d["fields"]
+    mut(d)
+    return r
+
+
+_A75 = {"A policy key removed": lambda d: d["policy_read"].pop("policy"),
+        "B policy=None": lambda d: d["policy_read"].__setitem__("policy", None),
+        "C policy={}": lambda d: d["policy_read"].__setitem__("policy", {}),
+        "D policy not a dict": lambda d: d["policy_read"].__setitem__("policy", "garbage"),
+        "D policy unloadable": lambda d: d["policy_read"].__setitem__("policy", {"not_a_policy_model": 1}),
+        "D record without its doc id": lambda d: d["policy_read"].pop("doc"),
+        "D policy_read a string": lambda d: d.__setitem__("policy_read", "garbage"),
+        "D policy_read None": lambda d: d.__setitem__("policy_read", None)}
+_a75_bad = {k: _a75_repo(m) for k, m in _A75.items()}
+_a75_calls, _a75_err = [], {}
+
+
+def _a75_spy(repo, *a, **k):
+    _a75_calls.append(sorted((repo.get("doc_types") or {})))
+    return _orig(repo, *a, **k)
+
+
+AD.convert_v1 = _a75_spy
+try:
+    for _k, _r in _a75_bad.items():
+        try:
+            EX.build_conversion(_r, {SCHED: DOCS[SCHED]}, "2026-08-18")
+            _a75_err[_k] = ""
+        except EX.ExtractError as e:
+            _a75_err[_k] = str(e)
+    _a75_n_bad = len(_a75_calls)
+    EX.build_conversion(_legacy_repo, {"schedule.pdf": one(DUP, method="plumber")}, "2026-08-18")
+    _a75_legacy_calls = _a75_calls[_a75_n_bad:]
+    _a75_n1 = len(_a75_calls)
+    _a75_part = EX.build_conversion(_mixed, dict(DOCS, **{"schedule.pdf": one(DUP, method="plumber")}), "2026-08-18")
+    _a75_part_calls = _a75_calls[_a75_n1:]
+finally:
+    AD.convert_v1 = _orig
+_a75_old = copy.deepcopy(_cur)
+_a75_old["documents"][SCHED]["policy_read"]["version"] = "p8.0"
+q("A75-1 a valid native read of this reader's version is current",
+  lambda: EX.read_current(_cur["documents"][SCHED]) and EX.native_valid(_cur["documents"][SCHED]["policy_read"]))
+q("A75-2 a valid native read of an old reader version is not current",
+  lambda: not EX.read_current(_a75_old["documents"][SCHED]))
+q("A75-3/4/5 a native record with its policy payload missing / None / {} is NOT current (was: current)",
+  lambda: not any(EX.read_current(_a75_bad[k]["documents"][SCHED])
+                  for k in ("A policy key removed", "B policy=None", "C policy={}")))
+q("A75-5b a structurally malformed native record (policy not a dict / unloadable, no doc id, the record a string / "
+  "None) is NOT current", lambda: not any(EX.read_current(r["documents"][SCHED]) for k, r in _a75_bad.items()
+                                          if k.startswith("D")))
+q("A75-6 a malformed native record is 'native' (refused), never 'legacy' — a native read's presence is not v1-era",
+  lambda: all(EX.doc_state(SCHED, r["documents"][SCHED], DOCS[SCHED]) == "native" for r in _a75_bad.values())
+  and all(EX.native_status(r, {SCHED: DOCS[SCHED]}) == "native" for r in _a75_bad.values()))
+_a75_noroute = _a75_repo(lambda d: (d["policy_read"].pop("policy"), d.pop("policy_route")))
+q("A75-6b with no policy_route beside it, a native record still keeps the case off the all-legacy converter route",
+  lambda: EX.native_status(_a75_noroute, {SCHED: DOCS[SCHED]}) == "native"
+  and EX.doc_state(SCHED, _a75_noroute["documents"][SCHED]) == "native")
+q("A75-7 build_conversion REFUSES every malformed native record (fails closed, 'malformed', the document named)",
+  lambda: all(v and "malformed" in v and SCHED in v for v in _a75_err.values()))
+q("A75-8 convert_v1 received ZERO calls for every malformed native document (no native -> legacy round trip)",
+  lambda: _a75_n_bad == 0)
+q("A75-9 a genuine v1-era document with NO policy_read: current (never re-read / re-billed by v2), 'legacy', and "
+  "still through convert_v1", lambda: EX.read_current(_legacy_repo["documents"]["schedule.pdf"])
+  and EX.doc_state("schedule.pdf", _legacy_repo["documents"]["schedule.pdf"]) == "legacy"
+  and _a75_legacy_calls == [["schedule.pdf"]])
+q("A75-10 partial: the native document stays native, ONLY the v1-era document is converted",
+  lambda: _a75_part_calls == [["schedule.pdf"]] and SCHED in {v.origin.document_id for v in _a75_part.policy.values})
+q("A75-10b the claim-side split keeps a malformed native record policy-side (never claim evidence)",
+  lambda: all(SCHED not in AD.claim_documents(r) for r in list(_a75_bad.values()) + [_a75_noroute]))
+q("A75-11 doc_repo reuse under v2 (its read_current clause, A72-4): valid current reused; old-version and every "
+  "malformed native re-extracted; a genuine v1-era record reused (P7 migration unchanged, nothing billed)",
+  lambda: EX.read_current(_cur["documents"][SCHED]) and not EX.read_current(_a75_old["documents"][SCHED])
+  and not any(EX.read_current(r["documents"][SCHED]) for r in _a75_bad.values())
+  and EX.read_current(_legacy_repo["documents"]["schedule.pdf"]))
+# the integrated v2 path: repo_fill._apply_policy_v2 on a malformed native read, every v1 policy AI stage poisoned
+from backend.rag import doc_repo as _A75DR, repo_fill as _A75RF, report_prefetch as _A75RP
+_a75_v1, _a75_saved = [], {}
+for _mod, _fn in ((_A75DR, "rejudge_policy_relevance"), (_A75DR, "extract_policy_structure"),
+                  (_A75DR, "extract_policy_structure_all"), (_A75RP, "_ai_extract_sum_insured"),
+                  (_A75RP, "_ai_policy_excess")):
+    _a75_saved[(_mod, _fn)] = getattr(_mod, _fn)
+    setattr(_mod, _fn, lambda *a, _n=_fn, **k: _a75_v1.append(_n))
+_a75_fr = _a75_repo(lambda d: d["policy_read"].__setitem__("policy", None))
+_a75_fr.update({"_v2_pages": {SCHED: DOCS[SCHED]}, "_v2_api_record": {}})
+_a75_ff, _a75_fp = {}, {}
+os.environ["POLICY_ENGINE"] = "v2"
+AD.convert_v1 = _a75_spy
+_a75_n2 = len(_a75_calls)
+try:
+    _A75RF._apply_policy_v2(_a75_fr, _a75_ff, _a75_fp)
+finally:
+    os.environ.pop("POLICY_ENGINE", None)
+    AD.convert_v1 = _orig
+    for (_mod, _fn), _f in _a75_saved.items():
+        setattr(_mod, _fn, _f)
+_a75_rows = json.loads(_a75_ff.get("si_ai_rows") or "[]")
+q("A75-12 the integrated v2 path prints NOTHING automatically for a malformed native read (every SI row a candidate; "
+  "no excess / deductible / provision list / applicable limit written)",
+  lambda: _a75_rows and not any(r.get("applies_to_loss") or r.get("selected") for r in _a75_rows)
+  and not any(_a75_ff.get(k) for k in ("policy_excess", "deductible_excess", "policy_clauses", "policy_warranties",
+                                       "policy_conditions", "policy_exclusions", "policy_addon_covers",
+                                       "policy_applicable_limits")))
+q("A75-13 the failure is named: a POLICY_ENGINE_V2_FAILED surveyor note and a fail-closed `_policy_derivation` "
+  "carrying the malformed-read error",
+  lambda: "POLICY_ENGINE_V2_FAILED" in (_a75_ff.get("_policy_discrepancies") or "")
+  and "malformed" in json.loads(_a75_ff.get("_policy_derivation") or "{}").get("error", ""))
+q("A75-14 no v1 policy AI stage and no P7 conversion ran in its place (providers and sockets poisoned at import)",
+  lambda: _a75_v1 == [] and len(_a75_calls) == _a75_n2)
+_a75_dflt = []
+for _v in (None, "v1", "zzz"):
+    if _v is None:
+        os.environ.pop("POLICY_ENGINE", None)
+    else:
+        os.environ["POLICY_ENGINE"] = _v
+    from backend.policy_engine import engine_version as _a75_ev
+    _a75_dflt.append(_a75_ev())
+os.environ.pop("POLICY_ENGINE", None)
+q("A75-15 POLICY_ENGINE still defaults to v1 (unset / v1 / unknown)", lambda: _a75_dflt == ["v1"] * 3)
+_a75_v1f, _a75_v1p = {}, {}
+_A75RF._apply_policy_structure(_a75_repo(lambda d: d["policy_read"].__setitem__("policy", None)), _a75_v1f, _a75_v1p)
+q("A75-16 v1 unchanged: the same repo under v1 runs the v1 selection (no engine output, no v2 failure note)",
+  lambda: "_policy_derivation" not in _a75_v1f and "POLICY_ENGINE_V2_FAILED" not in json.dumps(_a75_v1f))
+
 print("\n%d checks, %d failed" % (CHECKS[0], CHECKS[1]))
 sys.exit(1 if CHECKS[1] else 0)

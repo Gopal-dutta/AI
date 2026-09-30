@@ -700,7 +700,7 @@ def claim_documents(repo: dict) -> Dict[str, str]:
             out[name] = dt
             continue
         rt = d.get("policy_route")
-        native = isinstance(d.get("policy_read"), dict) and bool(d["policy_read"].get("policy"))
+        native = "policy_read" in d      # a native read record, valid or not (A75: never claim evidence)
         if isinstance(rt, dict) and "read" in rt and not rt.get("read") and not native:
             out[name] = {"claim_form": "CLAIM_FORM"}.get(rt.get("role"), "GENERAL")
     return out

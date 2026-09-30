@@ -474,6 +474,22 @@ scenario("no policy document", _r, "COVERAGE_REQUIRES_CONFIRMATION", evidence_ke
 _r = case()
 _r["documents"][PKG]["policy_read"]["policy"] = {"not_a_policy_key": 1}
 scenario("malformed native policy read", _r, "POLICY_ENGINE_V2_FAILED")
+# A75: a native record WITHOUT its PolicyModel payload is a broken native read — never v1-era input for convert_v1
+_A75_CV = []
+_a75_real_cv = AD.convert_v1
+AD.convert_v1 = lambda *a, **k: (_A75_CV.append(1), _a75_real_cv(*a, **k))[1]
+try:
+    for _lbl, _mut in (("removed", lambda pr: pr.pop("policy")), ("None", lambda pr: pr.__setitem__("policy", None)),
+                       ("{}", lambda pr: pr.__setitem__("policy", {}))):
+        _r = case()
+        _r["documents"][PKG]["extraction_profile"] = "engineering" + EX.PROFILE_SUFFIX
+        _mut(_r["documents"][PKG]["policy_read"])
+        ok(not EX.read_current(_r["documents"][PKG]) and EX.doc_state(PKG, _r["documents"][PKG]) == "native",
+           "F  A75 native read with its policy payload %s: not current (re-read by doc_repo), never 'legacy'" % _lbl)
+        scenario("A75 native read, policy payload %s" % _lbl, _r, "POLICY_ENGINE_V2_FAILED")
+finally:
+    AD.convert_v1 = _a75_real_cv
+ok(not _A75_CV, "F  A75 convert_v1 received ZERO calls for a malformed native read (no native -> legacy round trip)")
 _r = case()
 _r["documents"][PKG]["policy_read"]["incomplete_units"] = ["u1"]
 scenario("incomplete native read (the read record names the hole)", _r, "POLICY_READ_INCOMPLETE")
@@ -627,7 +643,9 @@ ok(_te and all(s in _te.group(0) for s in ('get("src_hash") != src_hash[fn]', "n
    "carried (only `reused` current documents are copied)")
 ok("for fn in reused:\n        documents[fn] = prev_docs[fn]" in _dr, "C5 build_repo carries forward only documents still present")
 # the v2 derived stamp must move with the engine's output versions: a version change here without a new stamp fails
-STAMPS = {("p8.1", "p9.2"): "+policy_engine.v2.p9"}
+# A75 moved the stamp with no reader / mapping version change (a malformed native read now fails closed
+# instead of reaching convert_v1): the reader is NOT re-versioned, so no valid native read is re-billed
+STAMPS = {("p8.1", "p9.2"): "+policy_engine.v2.p9.a75"}
 ok(STAMPS.get((EX.EXTRACT_VERSION, MP.MAPPING_VERSION)) == DVER.ENGINE_V2_SUFFIX,
    "C  the v2 derived stamp (%s) is the one recorded for reader %s / mapping %s — a version change needs a stamp decision"
    % (DVER.ENGINE_V2_SUFFIX, EX.EXTRACT_VERSION, MP.MAPPING_VERSION))
