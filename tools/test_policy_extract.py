@@ -673,8 +673,10 @@ q("K1 explicit INR / USD / EUR are each read from the evidence; an unmarked figu
   and _cur["Spares"][0] is None and _cur["Spares"][1] != "explicit")
 _fxc = read("fx.pdf", {"values": [{"label": "Spares", "cell": "p1.t1.r2.c1", "page": 1, "value_concept": "policy_si",
                                    "currency": "INR"}]}, pages=one(FX))
-q("K2 a currency the reader PROPOSES but the evidence does not print is refused (CURRENCY_UNGROUNDED) — never INR",
-  lambda: not _fxc.policy.values and qcodes(_fxc) == ["CURRENCY_UNGROUNDED"])
+q("K2 a currency the reader PROPOSES but the evidence does not print is never taken (A76): the grounded amount is KEPT "
+  "with currency unknown, CURRENCY_UNGROUNDED named — never INR, never quarantined for it",
+  lambda: [(v.amount, v.currency.code, v.currency.status) for v in _fxc.policy.values] == [(300000.0, None, "unknown")]
+  and not qcodes(_fxc) and any(n.startswith("CURRENCY_UNGROUNDED") for n in _fxc.notes))
 q("K3 no conversion anywhere: the USD figure stays 1,500,000 USD (no rate, no INR amount)",
   lambda: [(v.amount, v.currency.code) for v in _fx.policy.values if v.label == "Imported"] == [(1500000.0, "USD")])
 q("K4 extract.py holds no default currency (no 'INR' fallback in code)",
@@ -1584,6 +1586,181 @@ _a75_v1f, _a75_v1p = {}, {}
 _A75RF._apply_policy_structure(_a75_repo(lambda d: d["policy_read"].__setitem__("policy", None)), _a75_v1f, _a75_v1p)
 q("A75-16 v1 unchanged: the same repo under v1 runs the v1 selection (no engine output, no v2 failure note)",
   lambda: "_policy_derivation" not in _a75_v1f and "POLICY_ENGINE_V2_FAILED" not in json.dumps(_a75_v1f))
+
+# ═══ A76 – A79 — the real-pilot findings (generic; no case literal) ══════════
+print("\nA76  a grounded amount survives an ungrounded / conflicting currency (the evidence decides, never the reader)")
+
+
+def _a76(rows, header="Sum Insured", values=None, extra=""):
+    text = ("## POLICY SCHEDULE\n\nPolicy No: SYN/A76/0001\n\nPeriod of Insurance: 01/04/2026 to 31/03/2027\n\n"
+            "| Item | %s |\n|---|---|\n" % header + "".join("| %s | %s |\n" % r for r in rows) + extra)
+    vs = values or [{"label": r[0], "cell": "p1.t1.r%d.c1" % i, "page": 1, "value_concept": "policy_si"}
+                    for i, r in enumerate(rows, 1)]
+    return read("a76.pdf", base_values(values=vs), pages=one(text))
+
+
+def _cur(rd):
+    return [(v.label, v.amount, v.currency.code, v.currency.status) for v in rd.policy.values]
+
+
+_c1 = _a76([("Plant", "Rs. 10,00,000")])
+q("A76-1 amount + explicit currency in the same cell -> amount and currency kept",
+  lambda: _cur(_c1) == [("Plant", 1000000.0, "INR", "explicit")] and not qcodes(_c1))
+_c2 = _a76([("Plant", "10,00,000")], header="Sum Insured (INR)")
+q("A76-2 amount + currency in the column header -> the header grounds the currency (P3 bound context)",
+  lambda: _cur(_c2) == [("Plant", 1000000.0, "INR", "explicit")])
+_c3 = _a76([("Plant", "10,00,000")])
+q("A76-3 no printed currency anywhere -> amount kept, currency unknown",
+  lambda: _cur(_c3) == [("Plant", 1000000.0, None, "unknown")] and not qcodes(_c3))
+_c4 = _a76([("Plant", "10,00,000")], values=[{"label": "Plant", "cell": "p1.t1.r1.c1", "page": 1,
+                                              "value_concept": "policy_si", "currency": "INR"}])
+q("A76-4 an unsupported reader-proposed INR -> amount kept, currency unknown, CURRENCY_UNGROUNDED noted (never quarantined)",
+  lambda: _cur(_c4) == [("Plant", 1000000.0, None, "unknown")] and not qcodes(_c4)
+  and any(n.startswith("CURRENCY_UNGROUNDED") and "Plant" in n for n in _c4.notes))
+_c5 = _a76([("Plant", "10,00,000")], header="Sum Insured (In `)")
+q("A76-5 an ambiguous header glyph ('(In `)') grounds nothing -> amount kept, currency unknown",
+  lambda: _cur(_c5) == [("Plant", 1000000.0, None, "unknown")])
+_c6 = _a76([("Plant", "10,00,000")], header="Sum Insured (INR / USD)")
+q("A76-6 two currencies in the surrounding structure -> neither chosen: amount kept, currency unknown, conflict named",
+  lambda: _cur(_c6) == [("Plant", 1000000.0, None, "unknown")] and not qcodes(_c6)
+  and any(n.startswith("CURRENCY_CONFLICT") for n in _c6.notes))
+_c7 = _a76([("Imported", "USD 1,500,000"), ("Spares", "EUR 2,50,000")],
+           values=[{"label": "Imported", "cell": "p1.t1.r1.c1", "page": 1, "value_concept": "policy_si", "currency": "INR"},
+                   {"label": "Spares", "cell": "p1.t1.r2.c1", "page": 1, "value_concept": "policy_si", "currency": "EUR"}])
+q("A76-7 explicit USD stays USD, even against a proposed INR (the proposal is named, never taken)",
+  lambda: _cur(_c7)[0] == ("Imported", 1500000.0, "USD", "explicit")
+  and any(n.startswith("CURRENCY_UNGROUNDED") and "Imported" in n for n in _c7.notes))
+q("A76-8 explicit EUR stays EUR", lambda: _cur(_c7)[1] == ("Spares", 250000.0, "EUR", "explicit"))
+q("A76-9 no default INR: no unmarked figure in A76 is ever INR, and neither P8 nor P3 holds an INR fallback",
+  lambda: all(v.currency.code is None for rd in (_c3, _c4, _c5, _c6) for v in rd.policy.values)
+  and not re.search(r"""(?:or|default=|=)\s*["']INR["']""", _EX_SRC)
+  and not re.search(r"""(?:or|default=|=)\s*["']INR["']""", io.open(G.__file__, encoding="utf-8").read()))
+q("A76-10 a kept unknown-currency value survives the JSON round trip unchanged",
+  lambda: M.PolicyModel.from_dict(json.loads(json.dumps(_c4.policy.to_dict()))).to_dict() == _c4.policy.to_dict()
+  and EX.DocumentRead.from_dict(json.loads(json.dumps(_c4.to_dict()))).to_dict() == _c4.to_dict())
+# the regression shaped like the real finding: a project schedule whose amount cells carry no currency and whose
+# header glyph is ambiguous; the components and their completed value; an extension limit apart (synthetic figures)
+_CEV = ("## PROJECT SCHEDULE\n\nPolicy No: SYN/CEV/0001\n\nPeriod of Insurance: 01/04/2026 to 31/03/2027\n\n"
+        "| Particulars | Sum Insured (In `) |\n|---|---|\n| Indigenous Machinery | 8,40,00,000 |\n| Erection | 60,00,000 |\n"
+        "| Permanent Civil Works | 1,00,00,000 |\n| Completed Erected Value (CEV) | 10,00,00,000 |\n\n"
+        "## EXTENSIONS\n\n| Extension | Limit |\n|---|---|\n| Location Clause | 2,00,00,000 |\n")
+_CEVV = [{"label": l, "cell": "p1.t1.r%d.c1" % i, "page": 1, "value_concept": c, "currency": "INR", "level": 1}
+         for i, (l, c) in enumerate([("Indigenous Machinery", "si_component"), ("Erection", "si_component"),
+                                     ("Permanent Civil Works", "si_component"),
+                                     ("Completed Erected Value (CEV)", "policy_si")], 1)]
+_CEVV.append({"label": "Location Clause", "cell": "p1.t2.r1.c1", "page": 1, "value_concept": "sublimit", "currency": "INR"})
+_cev = read("cev.pdf", base_values(values=_CEVV), pages=one(_CEV))
+_cevd = DV.derive(_cev.policy, AD.claim_from_repo({}))
+_role = {r.vid: r for r in _cevd.derivation_roles}
+_cvid = {v.label: v.vid for v in _cev.policy.values}
+q("A76-11 the project schedule regression: ALL FOUR values (three components + the completed value) survive with "
+  "their printed amounts and currency unknown; nothing is quarantined for currency",
+  lambda: [(v.label, v.amount, v.currency.code) for v in _cev.policy.values][:4] ==
+  [("Indigenous Machinery", 84000000.0, None), ("Erection", 6000000.0, None), ("Permanent Civil Works", 10000000.0, None),
+   ("Completed Erected Value (CEV)", 100000000.0, None)] and not any(c.startswith("CURRENCY") for c in qcodes(_cev)))
+q("A76-12 an unknown currency keeps the amount available to the deterministic SI logic: the components are "
+  "components of the declared value, the completed value keeps its own role, the extension limit is a distinct "
+  "limit and NEVER the primary SI (derivation links clean)",
+  lambda: all(_role[_cvid[x]].role == "component" for x in ("Indigenous Machinery", "Erection", "Permanent Civil Works"))
+  and _role[_cvid["Completed Erected Value (CEV)"]].role != "limit"
+  and _role[_cvid["Location Clause"]].role == "limit" and _cvid["Location Clause"] not in (_cevd.operative_value.vids or [])
+  and M.check_links(_cev.policy, _cevd) == [])
+_cevi = read("cev.pdf", base_values(values=_CEVV), pages=one(_CEV.replace("Sum Insured (In `)", "Sum Insured (INR)")))
+_cevid = DV.derive(_cevi.policy, AD.claim_from_repo({}))
+q("A76-13 no value becomes primary merely because its currency was recovered: the same schedule with a grounded INR "
+  "header derives the same roles and the same operative-value decision",
+  lambda: [(r.role, r.reason_code) for r in _cevid.derivation_roles] == [(r.role, r.reason_code) for r in _cevd.derivation_roles]
+  and (_cevid.operative_value.status, len(_cevid.operative_value.vids)) ==
+  (_cevd.operative_value.status, len(_cevd.operative_value.vids))
+  and all(v.currency.code == "INR" for v in _cevi.policy.values[:4]))
+
+print("\nA78  an uncertain MEANING or a percentage never removes / fabricates a grounded amount")
+_c8 = _a76([("Plant", "10,00,000")], header="Invoice Cost",
+           values=[{"label": "Plant", "cell": "p1.t1.r1.c1", "page": 1, "value_concept": "si_component"}])
+q("A78-1 a grounded figure whose printed context reads as another concept is KEPT with concept unknown (never the "
+  "proposed meaning), VALUE_CONCEPT_DISAGREEMENT named",
+  lambda: [(v.amount, v.value_concept) for v in _c8.policy.values] == [(1000000.0, "unknown")] and not qcodes(_c8)
+  and any(n.startswith("VALUE_CONCEPT_DISAGREEMENT") for n in _c8.notes))
+_c9 = _a76([("Expediting cost", "Up to 30% of net claim amount")],
+           values=[{"label": "Expediting cost", "cell": "p1.t1.r1.c1", "page": 1, "value_concept": "addon_limit",
+                    "figure": "Up to 30% of net claim amount"}])
+q("A78-2 a percentage figure in a cell is never a monetary amount and never a NUMERIC_CONFLICT with itself",
+  lambda: [(v.amount, v.percentage, v.limit_type) for v in _c9.policy.values] == [(None, 30.0, "percentage")]
+  and not qcodes(_c9))
+_PQ = ("## POLICY SCHEDULE\n\nPolicy No: SYN/A78/0001\n\nPeriod of Insurance: 01/04/2026 to 31/03/2027\n\n"
+       "| Item | Sum Insured |\n|---|---|\n| Plant | 10,00,000 |\n\nExpediting cost limit: Up to 30% of the adjusted loss.\n")
+_c10 = read("a78.pdf", base_values(values=[{"label": "Expediting cost limit", "page": 1, "value_concept": "addon_limit",
+                                            "quote": "Expediting cost limit: Up to 30% of the adjusted loss.",
+                                            "figure": "Up to 30% of the adjusted loss"}], ) | {"units_completed": None},
+            pages=one(_PQ))
+q("A78-3 a quoted percentage figure is read as the printed percentage wording, never as the amount 30",
+  lambda: [(v.amount, v.percentage) for v in _c10.policy.values] == [(None, 30.0)])
+
+print("\nA79  a header printed alone at the foot of a page binds the headerless figure row that opens the next")
+_LONG = ("c ) On cost of erection including salaries of all technicians and wages of all\nskilled and unskilled "
+         "labour employed at the site during erection :")          # > 100 characters: P2's header shape declines it
+_H1 = "SCHEDULE\n\n[TABLE]\nSl. No. | Particulars\n1 | Plant\n[/TABLE]\n\n[TABLE]\nSl. No. | %s\n[/TABLE]\n" % _LONG
+_H2 = "[TABLE]\n1 | 552980000\n[/TABLE]\n\nNEXT text.\n"
+_hl = EX.layout_for("a79.pdf", EX.read_pages([{"page_no": 1, "text": _H1, "method": "pdfplumber"},
+                                              {"page_no": 2, "text": _H2, "method": "pdfplumber"}]))
+_ht = [t for t in _hl.tables if t.page == 2]
+q("A79-1 the next-page figure row takes the lone label row as its header (HEADER_FROM_PREVIOUS_PAGE), every cell on "
+  "its own page",
+  lambda: _ht and _ht[0].continued_from and "HEADER_FROM_PREVIOUS_PAGE" in _ht[0].warnings
+  and any("erection" in " ".join(c.headers).lower() for c in _ht[0].cells if c.col == 1)
+  and all(c.page == 2 for c in _ht[0].cells))
+_hn = EX.layout_for("a79b.pdf", EX.read_pages([{"page_no": 1, "text": "[TABLE]\nNote | %s\n[/TABLE]\n" % _LONG,
+                                                "method": "pdfplumber"},
+                                               {"page_no": 2, "text": "[TABLE]\nAlpha | Beta\n[/TABLE]\n",
+                                                "method": "pdfplumber"}]))
+q("A79-2 a lone row is never a header over a next-page row of TEXT (only a figure row binds)",
+  lambda: not any(t.continued_from for t in _hn.tables))
+
+print("\nA77  normalize_scope: a scalar scope is ONE entry, never its characters (every dimension)")
+_bad = []
+q("A77-1 'rail / road transit' -> ['rail / road transit']",
+  lambda: EX.normalize_scope("rail / road transit") == ["rail / road transit"])
+q("A77-2 a list keeps its entries in order", lambda: EX.normalize_scope(["rail", "road"]) == ["rail", "road"])
+q("A77-3 '' / None / whitespace-only -> []", lambda: EX.normalize_scope("") == [] and EX.normalize_scope(None) == []
+  and EX.normalize_scope("   ") == [])
+q("A77-4 whitespace is normalised inside one element", lambda: EX.normalize_scope("  rail   transit ") == ["rail transit"])
+q("A77-5 a tuple -> list; a set -> a stable sorted list", lambda: EX.normalize_scope(("a", "b")) == ["a", "b"]
+  and EX.normalize_scope({"road", "air", "rail"}) == ["air", "rail", "road"])
+q("A77-6 duplicate entries are kept as given (the caller dedupes by what an entry resolves to — unchanged behaviour)",
+  lambda: EX.normalize_scope(["rail", "rail"]) == ["rail", "rail"])
+q("A77-7 a dict / a number / a nested entry is not a stated scope: refused through the callback, contributes nothing",
+  lambda: EX.normalize_scope({"x": 1}, _bad.append) == [] and EX.normalize_scope(7, _bad.append) == []
+  and EX.normalize_scope(["ok", ["n"]], _bad.append) == ["ok"] and _bad == ["dict", "int", "list entry"])
+_SQ = ("Transit limit by rail / road transit within India for flood during erection storage for debris removal at Plant "
+       "site on the item Boiler-1 during the period of cover and for material damage to plant: Rs. 10,00,000")
+_SC = "## POLICY SCHEDULE\n\nPolicy No: SYN/A77/0001\n\nPeriod of Insurance: 01/04/2026 to 31/03/2027\n\n" + _SQ + "\n"
+_scs = {"transit_scope": "rail / road transit", "territorial_scope": "within India", "location_scope": "Plant site",
+        "item_scope": "Boiler-1", "time_scope": "during the period of cover", "peril_scope": "flood",
+        "stage_scope": "erection", "expense_scope": "debris removal", "property_scope": "plant",
+        "interest_scope": "material_damage"}
+_c11 = read("a77.pdf", base_values(values=[{"label": "Transit limit", "page": 1, "value_concept": "sublimit",
+                                            "quote": _SQ, "figure": "10,00,000", "scopes": _scs}]), pages=one(_SC))
+_sd = (_c11.policy.values[0].scopes.to_dict() if _c11.policy.values and _c11.policy.values[0].scopes else {})
+q("A77-8 through the reader, a SCALAR in every scope dimension is one entry — no dimension holds a single-character "
+  "entry (transit, territorial, location, item, time, peril, stage, expense, property, interest)",
+  lambda: _sd.get("transit_scope") == ["rail / road transit"] and _sd.get("territorial_scope") == ["within India"]
+  and _sd.get("location_scope") == ["Plant site"] and _sd.get("item_scope") == ["Boiler-1"]
+  and _sd.get("time_scope") == ["during the period of cover"] and _sd.get("interest_scope") == ["material_damage"]
+  and len(_sd.get("peril_scope") or []) == 1 and len(_sd.get("stage_scope") or []) == 1
+  and len(_sd.get("expense_scope") or []) == 1 and len(_sd.get("property_scope") or []) == 1
+  and not any(isinstance(x, str) and len(x) == 1 for xs in _sd.values() for x in (xs if isinstance(xs, list) else [])))
+_c12 = read("a77.pdf", base_values(values=[{"label": "Transit limit", "page": 1, "value_concept": "sublimit", "quote": _SQ,
+                                            "figure": "10,00,000", "scopes": {"transit_scope": {"mode": "rail"},
+                                                                               "section_scope": "no such section"}}]),
+            pages=one(_SC))
+q("A77-9 a dict scope is refused and named (SCOPE_UNSUPPORTED); an unmatched scalar section scope is dropped whole — "
+  "never iterated into letters that could match a one-letter section",
+  lambda: _c12.policy.values and _c12.policy.values[0].scopes is None
+  and any(n.startswith("SCOPE_UNSUPPORTED") and "dict" in n for n in _c12.notes))
+q("A77-10 ONE normaliser: the reader reads every scope dimension through normalize_scope (no per-field "
+  "`sc.get(dim) or []` iteration left)",
+  lambda: "sc.get(dim) or []" not in _EX_SRC and 'sc.get("interest_scope") or []' not in _EX_SRC
+  and 'sc.get("section_scope") or []' not in _EX_SRC and _EX_SRC.count("self._scope_list(sc,") == 4)
 
 print("\n%d checks, %d failed" % (CHECKS[0], CHECKS[1]))
 sys.exit(1 if CHECKS[1] else 0)

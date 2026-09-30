@@ -39,7 +39,7 @@ from backend.policy_engine import model as M
 from backend.policy_engine import numbers as N
 from backend.policy_engine import ontology as O
 
-EXTRACT_VERSION = "p8.1"
+EXTRACT_VERSION = "p8.2"                 # p8.2: A76 - A79 change what a read admits
 PROFILE_SUFFIX = "+p8"                    # doc_repo extraction_profile marker of a v2 policy-class record
 READ_OP = "policy_read"                  # the ledger operation name of a P8 call
 
@@ -109,6 +109,42 @@ class ExtractError(ValueError):
 
 def _ws(s: Any) -> str:
     return re.sub(r"\s+", " ", str(s if s is not None else "")).strip()
+
+
+def _figure_key(figure: Any) -> Tuple[Optional[str], bool]:
+    """(the number a proposed figure prints, whether it is a PERCENTAGE). A percentage ('Up to 30% of ...') is
+    never a monetary amount: it is read as the printed wording / percentage it is, never as the number 30."""
+    if not _ws(figure):
+        return None, False
+    if any(x.kind == "percentage" for x in N.scan_numbers(_ws(figure), whole=True)):
+        ns = [x for x in N.scan_numbers(_ws(figure), whole=True) if x.kind == "percentage"]
+        return (ns[0].normalized if len(ns) == 1 else None), True
+    return G._amount_key(figure), False
+
+
+def normalize_scope(v: Any, on_bad: Optional[Callable[[str], None]] = None) -> List[str]:
+    """ONE scope-dimension normaliser (A77). None / '' -> []; a string -> [it, stripped] (never its characters);
+    a list / tuple -> its non-blank string entries in order; a set -> sorted; anything else (a dict, a number, a
+    nested list) is refused through on_bad and contributes nothing. Duplicates are kept (the caller dedupes
+    by what the entry resolves to)."""
+    if v is None:
+        return []
+    if isinstance(v, str):
+        return [_ws(v)] if _ws(v) else []
+    if isinstance(v, (set, frozenset)):
+        v = sorted(v, key=str)
+    if isinstance(v, (list, tuple)):
+        out = []
+        for x in v:
+            if isinstance(x, str):
+                if _ws(x):
+                    out.append(_ws(x))
+            elif x is not None and on_bad:
+                on_bad(type(x).__name__ + " entry")
+        return out
+    if on_bad:
+        on_bad(type(v).__name__)
+    return []
 
 
 def _nt(s: Any) -> str:
@@ -997,9 +1033,8 @@ class _Grounder:
             want = figure or cell.raw
             res = G.ground_proposal({"document_id": self.lay.doc_id, "page": cell.page, "cell_id": cell_id,
                                      "amount": want, "label": label or None,
-                                     "value_concept": concept, "currency": _ws(pv.get("currency")) or None,
-                                     "source_type": self.source}, {self.lay.doc_id: self.lay})
-            if not res.selectable:
+                                     "value_concept": concept, "source_type": self.source}, {self.lay.doc_id: self.lay})
+            if not self._amount_kept(res):
                 q = res.quarantine
                 self.quarantine_it("value", pv, (q.reason_code if q else None) or "UNGROUNDED_VALUE",
                                    (q.why if q else "not grounded"), page, figure)
@@ -1007,12 +1042,13 @@ class _Grounder:
             g = res.grounding
             self._count(g.status)
             return M.Value(vid=self._id("v"), label=own, raw=_ws(cell.raw), amount=float(res.matched.normalized),
-                           value_state=state, limit_type="monetary", currency=res.currency or M.Currency.unknown(),
-                           value_concept=concept, sid=sid,
+                           value_state=state, limit_type="monetary", currency=self._evidence_currency(res, pv, own),
+                           value_concept=self._kept_concept(res, concept, own), sid=sid,
                            origin=self.origin(g.page, g.status, cell=cell_id, quote=g.raw_quote),
                            derivation=self.classified(cell_id)), key
         # not ONE plain figure: the cell's own printed text is the value; a model figure it does not print fails
-        if figure and G._amount_key(figure) and G._amount_key(figure) not in {x.normalized for x in figs}:
+        fk, fpct = _figure_key(figure)
+        if fk and fk not in {x.normalized for x in (pct if fpct else figs)}:
             self.quarantine_it("value", pv, "NUMERIC_CONFLICT", "cell %s prints %r, not %r" % (cell_id, _ws(cell.raw), figure),
                                page, figure)
             return None
@@ -1053,14 +1089,15 @@ class _Grounder:
         scan = N.scan_numbers(G.ocr_digits(raw), whole=len(raw.split()) == 1, exclude=skip)
         amounts = [x for x in scan if x.kind in ("amount", "number") and x.normalized is not None]
         pct = [x for x in N.scan_numbers(raw, exclude=skip) if x.kind == "percentage"]
-        want = G._amount_key(figure) if figure else (amounts[0].normalized if len(amounts) == 1 and not pct else None)
-        if figure and want is None:
+        fk, fpct = _figure_key(figure)
+        want = (None if fpct else fk) if figure else (amounts[0].normalized if len(amounts) == 1 and not pct else None)
+        if figure and want is None and not fpct:
             self.quarantine_it("value", pv, "NUMBER_PARSE_AMBIGUOUS", "the proposed figure %r is not a readable number"
                                % figure, page, figure)
             return None
         if want is not None:
             prop = {"document_id": self.lay.doc_id, "page": pg, "quote": raw, "amount": want, "label": label or None,
-                    "value_concept": concept, "currency": _ws(pv.get("currency")) or None, "source_type": self.source}
+                    "value_concept": concept, "source_type": self.source}
             res = G.ground_proposal(prop, {self.lay.doc_id: self.lay})
             twin = self._table_twin(res.found_at, raw) if "GROUNDING_CELL_MISMATCH" in res.reason_codes else None
             if twin is not None:
@@ -1068,7 +1105,7 @@ class _Grounder:
                 # only other print is one cell of that table: the table is authoritative for values (plan S0, as P7)
                 res = G.ground_proposal(dict(prop, quote=None, cell_id=twin.cell_id, page=twin.page),
                                         {self.lay.doc_id: self.lay})
-            if not res.selectable:
+            if not self._amount_kept(res):
                 q = res.quarantine
                 self.quarantine_it("value", pv, (q.reason_code if q else None) or "UNGROUNDED_VALUE",
                                    (q.why if q else "not grounded"), page, figure)
@@ -1081,8 +1118,8 @@ class _Grounder:
             key = ("cell", g.cell_id) if g.cell_id else ("fact", g.block_id, g.raw_start, g.raw_end)
             return M.Value(vid=self._id("v"), label=label or _ws(raw)[:120], raw=_ws(raw),
                            amount=float(res.matched.normalized), value_state="figure", limit_type="monetary",
-                           currency=res.currency or M.Currency.unknown(), value_concept=concept, sid=sid,
-                           origin=self.origin(g.page, status, cell=g.cell_id, quote=raw),
+                           currency=self._evidence_currency(res, pv, label or _ws(raw)[:120]),
+                           value_concept=self._kept_concept(res, concept, label or _ws(raw)[:120]), sid=sid, origin=self.origin(g.page, status, cell=g.cell_id, quote=raw),
                            derivation=self.classified("p%s" % pg)), key
         # wording / percentage / formula / state: the verbatim printed quote IS the value; never computed
         bad, sig = G.concept_disagrees(concept, raw)
@@ -1114,6 +1151,38 @@ class _Grounder:
         cell = self.ix.cells[cells[0]]
         ok = all(b is not None and b.kind == "paragraph" and cell.table_id in b.duplicates for b in blocks)
         return cell if ok else None
+
+    # an uncertain ATTRIBUTE of a grounded amount (its currency, its meaning) never removes the amount (A76)
+    _ATTRIBUTE_ONLY = frozenset({"CURRENCY_CONFLICT", "VALUE_CONCEPT_DISAGREEMENT"})
+
+    def _amount_kept(self, res) -> bool:
+        """Selectable, or refused ONLY for an attribute of a figure whose number, location and label are
+        grounded: the evidence's currency is in conflict (the amount is kept, currency unknown) or the printed
+        context reads as another concept than proposed (kept, concept unknown — never the proposed meaning)."""
+        return res.selectable or (res.status in ("verified", "fuzzy") and res.matched is not None
+                                  and bool(res.reason_codes) and set(res.reason_codes) <= self._ATTRIBUTE_ONLY)
+
+    def _kept_concept(self, res, concept: str, label: str) -> str:
+        if "VALUE_CONCEPT_DISAGREEMENT" not in res.reason_codes:
+            return concept
+        self.note("VALUE_CONCEPT_DISAGREEMENT", "'%s': proposed %s, its printed context reads otherwise — kept with "
+                  "concept unknown" % (label[:60], concept))
+        return "unknown"
+
+    def _evidence_currency(self, res, pv: dict, label: str) -> M.Currency:
+        """The currency the EVIDENCE states (P3: the figure's own marker or its bound header / label / caption),
+        else unknown — never the reader's proposal, never a default (A76). A proposal the evidence does not
+        state is named CURRENCY_UNGROUNDED; the value itself survives."""
+        conflict = "CURRENCY_CONFLICT" in res.reason_codes
+        cur = res.currency if res.currency is not None and not conflict else M.Currency.unknown()
+        pc = _ws(pv.get("currency")).upper()
+        if conflict:
+            self.note("CURRENCY_CONFLICT", "'%s': its printed context states more than one currency — kept with "
+                      "currency unknown" % label[:60])
+        if pc and pc != (cur.code or ""):
+            self.note("CURRENCY_UNGROUNDED", "'%s': proposed currency %s is not stated by its evidence (%s) — kept "
+                      "with the evidence's currency" % (label[:60], pc, cur.code or "unknown"))
+        return cur
 
     def _currency_in(self, page: int, text: str, cell_id: Optional[str]) -> M.Currency:
         """The currency the printed figures INSIDE this evidence carry, when exactly one explicit code."""
@@ -1163,6 +1232,13 @@ class _Grounder:
         c = _nt(ctx)
         return any(w in c or (len(w) > 5 and w[:5] in c) for w in words)
 
+    def _scope_list(self, sc: dict, dim: str, what: str) -> List[str]:
+        """normalize_scope (A77): a scope dimension as the list of its stated entries. A scalar string is ONE
+        entry — never iterated into characters; a list / tuple keeps its order; a set is sorted (stable); None /
+        blank -> []. Any other shape (a dict, a number) is not a stated scope: dropped and named."""
+        return normalize_scope(sc.get(dim), lambda bad: self.note(
+            "SCOPE_UNSUPPORTED", "%s %s has the shape %s, not a list of stated entries — dropped" % (what, dim, bad)))
+
     def scopes(self, sc: Any, ctx: str, what: str) -> Optional[M.Scopes]:
         """Only STATED scopes: a peril / stage / expense / property term survives only when its own words
         are printed in the record's evidence — never from what a family usually covers."""
@@ -1172,23 +1248,23 @@ class _Grounder:
         for dim in ("peril_scope", "stage_scope", "expense_scope", "property_scope"):
             key = {"peril_scope": "normalized_peril", "stage_scope": "risk_stage", "expense_scope": "expense_head",
                    "property_scope": "subject_matter"}[dim]
-            for x in sc.get(dim) or []:
+            for x in self._scope_list(sc, dim, what):
                 if not _ws(x):
                     continue
                 if self._stated(x, ctx):
                     getattr(out, dim).append(O.term(key, _ws(x)))
                 else:
                     self.note("SCOPE_UNSUPPORTED", "%s %s %r is not stated in its evidence — dropped" % (what, dim, x))
-        for x in sc.get("interest_scope") or []:
+        for x in self._scope_list(sc, "interest_scope", what):
             if x in O.values("section_interest"):
                 out.interest_scope.append(x)
         for dim in ("item_scope", "location_scope", "time_scope", "territorial_scope", "transit_scope"):
-            for x in sc.get(dim) or []:
+            for x in self._scope_list(sc, dim, what):
                 if _ws(x) and G.compact(x) in G.compact(ctx):
                     getattr(out, dim).append(_ws(x))
                 elif _ws(x):
                     self.note("SCOPE_UNSUPPORTED", "%s %s %r is not printed in its evidence — dropped" % (what, dim, x))
-        for x in sc.get("section_scope") or []:
+        for x in self._scope_list(sc, "section_scope", what):
             same = [s for s, y in self.sections.items() if _nt(y.title) == _nt(x)]
             sid = self.keys.get(_nt(x)) or (same[0] if len(same) == 1 else None)
             if sid:

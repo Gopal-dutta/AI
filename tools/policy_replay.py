@@ -579,6 +579,14 @@ def stored_replay(case: str) -> Dict[str, Any]:
         api = {}
     dept = "Fire" if repo.get("_profile") == "fire" else "Engineering"
     out.update(department=dept, policy_documents=len(names), documents_with_text=len(pages))
+    from backend.policy_engine import extract as EX
+    native = sorted(n for n in names if EX.has_native_read((repo.get("documents") or {}).get(n) or {}))
+    if native:
+        # a native P8 read is never v1-era input: its flat fields are a ONE-WAY projection (A75) — the v1
+        # converter is not run on it; a current read is the v2 path's own input, a stale one is re-read there
+        out.update(conversion="native", native=native,
+                   current=[n for n in native if EX.read_current((repo.get("documents") or {}).get(n) or {})])
+        return out
     try:
         claim = AD.claim_from_repo(repo, api)
         conv = AD.convert_v1(repo, pages, claim.loss_date)
@@ -619,6 +627,10 @@ def print_stored_replay(argv: List[str]) -> bool:
     ok = True
     for c in cases:
         r = stored_replay(c)
+        if r.get("conversion") == "native":
+            print("  %-20s NOT REPLAYED by the v1 converter — native P8 read(s) %s; current for this reader: %s"
+                  % (c, ", ".join(r["native"]), ", ".join(r["current"]) or "none (re-read under v2)"))
+            continue
         if r.get("conversion") != "ok":
             ok = False
             print("  %-20s conversion FAILED — %s" % (c, r.get("error")))

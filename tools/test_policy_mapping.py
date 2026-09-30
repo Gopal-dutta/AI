@@ -1029,7 +1029,39 @@ print("\nY  production integration (adapter.apply_v2 with an injected call; stor
 import backend.rag.doc_repo as _DR  # noqa: E402
 
 _DR.refresh_policy_relevance = _DR.rejudge_policy_relevance = _boom          # the v1 re-judge never runs under v2
-_yc = [p for p in stored if os.path.basename(p).startswith("AKG_MB_")] or stored[:1]
+def _y_current(p):
+    """A stored repo every document of which this reader accepts as current (a native read of an older reader
+    version is refused by build_conversion — covered in test_policy_extract A72 — never an input for Y)."""
+    try:
+        docs = (json.load(io.open(p, encoding="utf-8")).get("documents") or {}).values()
+    except Exception:  # noqa: BLE001
+        return False
+    return all(EX.read_current(d or {}) for d in docs)
+
+
+def _y_gated(p):
+    """Y's precondition: the case's derivation HAS mapping-dependent conclusions (a failed mapping call must
+    hold something back), else "held back on failure" has nothing to test."""
+    from backend.rag.ingestion import session_upload_dir  # noqa: E402
+    sid = os.path.splitext(os.path.basename(p))[0]
+    r = json.load(io.open(p, encoding="utf-8"))
+    t, up = r.get("doc_types") or {}, session_upload_dir(sid)
+
+    def _down(*a):
+        raise RuntimeError("provider down")
+    r = dict(r, _v2_pages=AD.stored_pages(up, [n for n in t if n not in AD.claim_documents(r)]),
+             _v2_claim_pages=AD.stored_pages(up, sorted(AD.claim_documents(r))), _v2_mapping_call=_down)
+    try:
+        o = AD.apply_v2(r, {}, {}, department="Engineering")
+    except Exception:  # noqa: BLE001
+        return False
+    return any(f.reason_code == "MAPPING_INCOMPLETE" for f in o["derivation"].findings)
+
+
+# a stored repo holding a native read of an OLDER reader (e.g. a real pilot's rebuilt state) is never Y's input
+_yc = [p for p in stored if _y_current(p) and _y_gated(p)][:1]
+if not _yc and stored:
+    print("  SKIP  Y  no current stored case has a mapping-dependent conclusion — never counted as run")
 if _yc and os.getenv("POLICY_MAPPING_CORPUS", "1") != "0":
     from backend.rag.ingestion import session_upload_dir  # noqa: E402
     _ysid = os.path.splitext(os.path.basename(_yc[0]))[0]

@@ -961,11 +961,13 @@ def link_across_pages(doc: LayoutDocument) -> None:
         if b != a + 1:
             continue
         prev, cur = by_page[a][-1], by_page[b][0]
-        if prev.n_cols != cur.n_cols or not (prev.header_rows or prev.header_source):
+        lone = _lone_header_row(prev, cur)
+        if prev.n_cols != cur.n_cols or not (prev.header_rows or prev.header_source or lone is not None):
             continue
         base = doc.table(prev.header_source) if prev.header_source else prev
+        hrows = base.header_rows or ([lone] if lone is not None and base is prev else [])
         head_grid = [[_ws(c.raw) for c in sorted((x for x in base.cells if x.row == h), key=lambda x: x.col)]
-                     for h in base.header_rows]
+                     for h in hrows]
         cur_first = [_ws(c.raw) for c in sorted((x for x in cur.cells if x.row == min(y.row for y in cur.cells)),
                                                    key=lambda x: x.col)]
         repeated = cur_first in head_grid
@@ -977,7 +979,7 @@ def link_across_pages(doc: LayoutDocument) -> None:
                               explicit_header=[] if headerless else None,
                               caption_above=base.caption, heading_path=cur.heading_path or base.heading_path,
                               header_grid=[[c.raw for c in sorted((x for x in base.cells if x.row == h), key=lambda x: x.col)]
-                                           for h in base.header_rows],
+                                           for h in hrows],
                               header_source=base.table_id)
         rebuilt.block_id, rebuilt.warnings = cur.block_id, list(cur.warnings)
         if repeated:
@@ -988,7 +990,7 @@ def link_across_pages(doc: LayoutDocument) -> None:
                     c.headers = []
             if "REPEATED_HEADER" not in rebuilt.warnings:
                 rebuilt.warnings.append("REPEATED_HEADER")
-        elif not prev.body_rows():
+        elif lone is not None or not prev.body_rows():
             rebuilt.warnings.append("HEADER_FROM_PREVIOUS_PAGE")
         else:
             rebuilt.warnings.append("TABLE_CONTINUATION_ASSUMED")
@@ -996,6 +998,20 @@ def link_across_pages(doc: LayoutDocument) -> None:
         prev.continues_to = cur.table_id
         doc.tables[doc.tables.index(cur)] = rebuilt
         by_page[b][0] = rebuilt
+
+
+def _lone_header_row(prev: Table, cur: Table) -> Optional[int]:
+    """A page's LAST table that is one row of labels (no digit in any cell — a header whose body starts
+    overleaf) above a same-width, headerless next-page table whose first row is all figures: that row is the
+    header printed on the previous page. Returns its row, else None (A79; nothing else is re-read as header)."""
+    rows = {c.row for c in prev.cells}
+    if prev.header_rows or prev.header_source or len(rows) != 1 or cur.header_rows or prev.n_cols != cur.n_cols:
+        return None
+    if not all(_ws(c.raw) for c in prev.cells) or any(re.search(r"\d", c.raw or "") for c in prev.cells):
+        return None
+    first = [c for c in cur.cells if c.row == min(y.row for y in cur.cells)]
+    vals = [_ws(c.raw) for c in first if _ws(c.raw)]
+    return rows.pop() if vals and all(re.search(r"\d", v) for v in vals) else None
 
 
 def table_hints(t: Table) -> List[str]:

@@ -449,6 +449,11 @@ def _tally_attribution(bucket: str, row: dict) -> None:
     try:
         with _tel_lock:
             b = _TEL["by_attribution"].setdefault(bucket, _new_tel())
+            if row.get("cost_status") == "unknown":
+                # H3: an attempt whose usage the provider never reported is not a
+                # $0 call -- it is counted apart and never summed as a cost
+                b["unknown_cost_attempts"] = b.get("unknown_cost_attempts", 0) + 1
+                return
             b["calls"] += 1
             for k in ("tokens_in", "tokens_cached", "tokens_out", "tokens_reasoning"):
                 b[k] += int(row.get(k) or 0)
@@ -504,12 +509,16 @@ def get_case_ledger(case_id: str) -> dict:
     def _zero():
         return {"calls": 0, "tokens_in": 0, "tokens_cached": 0, "tokens_out": 0,
                 "tokens_reasoning": 0, "cost_usd": 0.0, "retries": 0,
-                "truncations": 0, "seconds": 0.0}
+                "truncations": 0, "seconds": 0.0, "unknown_cost_attempts": 0}
     tot = _zero()
     by_op: dict = {}
     estimated_cost = False
     for r in rows:
         for b in (tot, by_op.setdefault(str(r.get("operation") or "?"), _zero())):
+            if r.get("cost_status") == "unknown":      # H3: never a $0 call
+                b["unknown_cost_attempts"] += 1
+                b["seconds"] += float(r.get("seconds") or 0.0)
+                continue
             b["calls"] += 1
             for k in ("tokens_in", "tokens_cached", "tokens_out",
                       "tokens_reasoning", "retries"):
@@ -594,6 +603,50 @@ _OA_BASE        = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstr
 _OA_FORCE_RESP  = os.getenv("OPENAI_USE_RESPONSES", "").strip().lower() in ("1", "true", "yes")
 
 
+# H2: the HTTP READ timeout is REQUEST-AWARE. A deep read that may legitimately
+# write a large answer (the P8 native policy read asks for up to 12,000 tokens)
+# needs longer than a short classification; one flat 120 s made such a read time
+# out near its allowed size and be re-issued. The timeout is the provider's base
+# timeout or, when larger, a fixed overhead plus the request's own output
+# allowance at a CONSERVATIVE generation rate -- bounded by a hard ceiling.
+# A small request (classify, narrative) keeps its base timeout unchanged.
+_TIMEOUT_OVERHEAD_SEC = float(os.getenv("LLM_TIMEOUT_OVERHEAD_SEC", "30"))
+_MIN_OUTPUT_TOK_PER_SEC = float(os.getenv("LLM_MIN_OUTPUT_TOKENS_PER_SEC", "50"))
+_MAX_READ_TIMEOUT_SEC = float(os.getenv("LLM_MAX_READ_TIMEOUT_SEC", "600"))
+_ANTHROPIC_TIMEOUT = float(os.getenv("ANTHROPIC_TIMEOUT", "120"))
+
+
+def read_timeout(output_tokens: int, base: float) -> float:
+    """The read timeout for ONE request allowed `output_tokens` of output."""
+    need = _TIMEOUT_OVERHEAD_SEC + max(0, int(output_tokens or 0)) / max(_MIN_OUTPUT_TOK_PER_SEC, 1.0)
+    return max(float(base), min(need, _MAX_READ_TIMEOUT_SEC))
+
+
+def record_failed_attempt(model: str, task: str, t0: float, attempt: int, err: BaseException,
+                          effort: str = "", timeout: float = 0.0) -> None:
+    """H3: EVERY outbound provider attempt leaves a ledger outcome. An attempt that
+    ended without a usage block (a timeout, a transport error, an HTTP error
+    response) is written with usage UNAVAILABLE and cost UNKNOWN -- tokens and cost
+    are null, never 0. Only the error CLASS and HTTP status are kept: no message
+    text, no header, no key."""
+    try:
+        import httpx
+        timed_out = isinstance(err, (httpx.TimeoutException, TimeoutError))
+        status = getattr(getattr(err, "response", None), "status_code", None)
+    except Exception:
+        timed_out, status = isinstance(err, TimeoutError), None
+    record_case_call(model, task, {
+        "status": "timeout" if timed_out else "error",
+        "attempt": int(attempt), "error_class": type(err).__name__,
+        "http_status": status, "effort": effort or None,
+        "timeout_sec": round(float(timeout), 1) if timeout else None,
+        "seconds": round(time.time() - t0, 3),
+        "usage_status": "unavailable", "cost_status": "unknown",
+        "tokens_in": None, "tokens_cached": None, "tokens_out": None,
+        "tokens_reasoning": None, "cost_usd": None,
+    })
+
+
 def _use_responses(model: str) -> bool:
     return _OA_FORCE_RESP or "-pro" in model or model.endswith("pro")
 
@@ -648,6 +701,7 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
         return ""
 
     _set_truncated(False)
+    ledgered, _timeout = False, 0.0
     try:
         body = {"model": model, "max_tokens": max_tokens,
                 "messages": [{"role": "user", "content": prompt}]}
@@ -677,16 +731,22 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
         # Hold the provider governor ONLY while the network request is in
         # flight. Retry backoff, response parsing and ledger I/O must not occupy
         # a scarce provider slot while no provider work is happening.
+        _timeout = read_timeout(max_tokens, _ANTHROPIC_TIMEOUT)
         with llm_gate():
             resp = httpx.post(
                 "https://api.anthropic.com/v1/messages",
                 headers=headers,
                 json=body,
-                timeout=120.0,
+                timeout=_timeout,
             )
         resp.raise_for_status()
         data = resp.json()
-        text = data["content"][0]["text"].strip()
+        # H3: the usage block is read BEFORE the text, so a malformed body after a
+        # billed HTTP success still records what the provider reported
+        _blocks = data.get("content") if isinstance(data, dict) else None
+        _first = _blocks[0] if isinstance(_blocks, list) and _blocks and isinstance(_blocks[0], dict) else {}
+        _malformed = not isinstance(_first.get("text"), str)
+        text = "" if _malformed else _first["text"].strip()
         # P0-A: "max_tokens" means the model was still writing. Flag it so a
         # structured caller never stores a half answer as a complete one.
         _truncated = (data.get("stop_reason") == "max_tokens")
@@ -694,7 +754,7 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
         if _truncated:
             log.warning("Claude [%s] answer TRUNCATED at max_tokens — caller "
                         "must treat it as incomplete", task)
-        u = data.get("usage", {})
+        u = data.get("usage", {}) or {}
         tok_in = (u.get("input_tokens", 0)
                   + u.get("cache_creation_input_tokens", 0)
                   + u.get("cache_read_input_tokens", 0))
@@ -723,7 +783,15 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
             "cost_usd": round(cost, 6), "seconds": round(time.time() - t0, 3),
             "truncated": _truncated,
             "cache_hit": bool(u.get("cache_read_input_tokens", 0)),
+            "status": "malformed" if _malformed else "ok", "attempt": 1,
+            "usage_status": "observed" if u else "unavailable",
+            "timeout_sec": round(_timeout, 1),
         })
+        ledgered = True
+        if _malformed:
+            log.error("Claude API [%s] returned no text block (usage recorded)", task)
+            record_llm_failure(task, "malformed response: no text block")
+            return ""
         log.info(
             "Claude [%s] %s %.1fs in=%s out=%s cache_write=%s cache_read=%s "
             "cost=$%.4f spent=$%.2f left=$%.2f",
@@ -743,10 +811,13 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
         # clean and the report ships with silently blank narrative.
         log.error(f"Claude API [{task}] failed: {e} — {e.response.text[:300]}")
         record_llm_failure(task, f"{e} — {e.response.text[:200]}")
+        record_failed_attempt(model, task, t0, 1, e, timeout=_timeout)
         return ""
     except Exception as e:
         log.error(f"Claude API [{task}] failed: {e}")
         record_llm_failure(task, str(e))
+        if not ledgered:                            # no usage was ever recorded for this attempt
+            record_failed_attempt(model, task, t0, 1, e, timeout=_timeout)
         return ""
 
 
@@ -803,8 +874,10 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
     resp_api = _use_responses(model)
     url      = f"{_OA_BASE}/{'responses' if resp_api else 'chat/completions'}"
     last_err = ""
+    ledgered, _timeout = 0, 0.0
 
     for attempt in range(1, _OA_RETRIES + 1):
+        t_att = time.time()
         if resp_api:
             body = {"model": model, "input": msgs,
                     "max_output_tokens": budget, "store": False}
@@ -819,9 +892,10 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
             # The semaphore covers only the actual provider request. In
             # particular, exponential retry sleep below must not block other
             # independent case calls from using the provider slot.
+            _timeout = read_timeout(budget, _OA_TIMEOUT)
             with llm_gate():
                 resp = httpx.post(url, headers=headers,
-                                  json=body, timeout=_OA_TIMEOUT)
+                                  json=body, timeout=_timeout)
             if resp.status_code in (408, 409, 429, 500, 502, 503, 504):
                 raise httpx.HTTPStatusError("retryable", request=resp.request,
                                             response=resp)
@@ -864,7 +938,11 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
                 "retries": attempt - 1, "truncated": bool(truncated),
                 "effort": effort, "budget_tokens": budget,
                 "cache_hit": bool(cached),
+                "status": "ok", "attempt": attempt,
+                "usage_status": "observed" if u else "unavailable",
+                "timeout_sec": round(_timeout, 1),
             })
+            ledgered = attempt
             log.info(
                 "OpenAI [%s] %s %.1fs in=%s cached=%s out=%s reasoning=%s "
                 "cost=$%.4f spent=$%.2f left=$%.2f",
@@ -899,6 +977,12 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
             return ""
         except Exception as e:
             last_err = f"{e}"
+            # H3: an attempt that produced no usage block is still an outbound
+            # attempt -- ledgered with unknown cost (a parse failure after the
+            # usage was recorded above is not written twice)
+            if ledgered != attempt:
+                record_failed_attempt(model, task, t_att, attempt, e, effort=effort,
+                                      timeout=_timeout)
             if isinstance(e, httpx.HTTPStatusError) and e.response is not None:
                 last_err += f" — {e.response.text[:300]}"
                 if e.response.status_code not in (408, 409, 429, 500, 502, 503, 504):

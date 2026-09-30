@@ -52,7 +52,10 @@ DERIVED_VERSION = "2026-09-24.p1"
 # p9: the claim-to-policy mapping gates the derivation (a p8 v2 field set carries no mapping).
 # p9.a75: a malformed stored native read (no PolicyModel payload) fails closed instead of being
 # converted as v1-era input — a p9 v2 field set may hold that converted content.
-ENGINE_V2_SUFFIX = "+policy_engine.v2.p9.a75"
+# p9.a79: the P8 reader (EXTRACT_VERSION p8.2) keeps a grounded amount whose currency or meaning is
+# uncertain, never reads a percentage as an amount, reads a scalar scope whole, and P2 binds a lone
+# header row to the next page's figure row — a p9.a75 v2 field set lacks those values.
+ENGINE_V2_SUFFIX = "+policy_engine.v2.p9.a79"
 
 STAMP_KEY = "_derived_version"
 

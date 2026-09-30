@@ -7,20 +7,23 @@ is final once the phase is closed.
 
 ## CURRENT PROJECT STATE
 
-- **P11 — IN PROGRESS.** The **offline hardening checkpoint (P11-A) is COMPLETE** (below: P0 – P10
-  revalidation, hard-coding / isolation / provider-call / cache / serialisation / determinism /
-  failure-mode audits, the 7-case counting-stub benchmark, `tools/test_policy_hardening.py`). The
-  **real / billed validation (P11-B) is NOT RUN and awaits the user's approval** of the proposed cases,
-  commands and acceptance criteria (below). P11 is not closed.
+- **P11 — IN PROGRESS.** The **offline hardening checkpoint (P11-A) is COMPLETE** (below). The first
+  real P11-B pilot (03986) was **STOPPED — BLOCKED** on three code / infrastructure defects and one
+  harness issue; no further real call was made. They were **repaired OFFLINE** ("P11-B pilot 03986 —
+  BLOCKED; offline repair", below: A76 – A79, H2 – H4).
+  **The controlled real rerun of 03986 is REQUIRED and NOT RUN — awaiting the user's approval**; it rebuilds every P8 native read (reader `p8.2`, fresh
+  billed P8 calls). P11 is not closed.
 - **Latest fully closed phase: P10** — the Builder policy derivation panel (view only). P0A – P10 closed;
   during P11-A three earlier phases were **reopened, fixed, revalidated and RECLOSED**: P8 (A72 — the P8
   reader version was not part of a stored native read's reuse identity; and, after the checkpoint commit
   `47c49ad`, A75 — a native `policy_read` whose PolicyModel payload was absent could be taken for legacy
   input and reach `convert_v1`), P9 (A73 — the v2 derived stamp
-  did not move with P9's `_policy_derivation`), P7 (A74 — stale docstrings, docs only). Normative replay
-  **17 PASS / 0 REVIEW / 0 FAIL**; stored replay 7 / 7.
+  did not move with P9's `_policy_derivation`), P7 (A74 — stale docstrings, docs only); after the pilot,
+  **P8 (A76, A77, A78) and P2 (A79) reopened, fixed, revalidated and RECLOSED**. Normative replay
+  **17 PASS / 0 REVIEW / 0 FAIL**; stored replay 6 / 6 converted + 03986 not replayed by the v1 converter
+  (its storage holds the pilot's native reads — never v1-era input, A75).
 - **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag). **v1 retained** — no
-  v1 path deleted. No real run has been made.
+  v1 path deleted. One real pilot was made and stopped (evidence only); the controlled rerun is not run.
 
 ## Phase-closure rule (permanent)
 
@@ -2060,7 +2063,56 @@ and the rollback requirement (how long v1 must stay switchable) is decided.
 
 ### Blockers before live validation
 
-None technical. Required: the user's approval of the case set, the billed budget and the commands above.
+None technical after the repair below. Required: the user's approval of the controlled 03986 rerun (and then the
+case set), the billed budget and the commands above.
 
-**P11 IN PROGRESS — offline hardening checkpoint complete; real / billed validation awaiting user approval.
-`POLICY_ENGINE` default v1; v1 retained; no real run made.**
+### P11-B pilot 03986 — BLOCKED; offline repair (2026-09-30, starting commit `21a5b36`)
+
+**The pilot (evidence only).** A real v1 then v2 run of 03986 (audit folder `P11B_03986_20260930_124218`, outside
+the repository, never modified). Ledgered spend: ingestion $0.0004 (1 call), v1 $0.5551 (19 calls), v2 $0.9612
+(18 calls) — **plus two v2 P8 attempts that timed out and are NOT in that ledger** (the defect H3). It was stopped
+on the defects below; its partially rebuilt storage is not used as a test oracle.
+
+| # | Defect (generic) | Real evidence | Owner | Fix |
+|---|---|---|---|---|
+| A76 | A grounded policy amount was QUARANTINED solely because the currency the reader proposed was not printed: P8 sent the reader's `currency` into P3's `ground_proposal`, whose currency comparison fails the whole proposal | 57 `CURRENCY_UNGROUNDED` quarantines in Policy.PDF, incl. the completed erected value and its civil-works component (amount cells with no marker under an `(In \`)` header) | **P8 reopened** | the proposal's currency is never a claim to verify: the value's currency is the EVIDENCE's (P3: the figure's own marker or its bound header / label / caption) or unknown; a disagreeing proposal is named `CURRENCY_UNGROUNDED` (a note) and the value is KEPT. A figure P3 flags only `CURRENCY_CONFLICT` keeps its amount with currency unknown. No default, no geography / insurer / family / formatting / claim inference, no conversion; P3's `ground_proposal` contract unchanged |
+| A78 | (exposed once A76 stopped masking it) an uncertain MEANING removed a grounded amount: a figure P3 reads as another concept (`VALUE_CONCEPT_DISAGREEMENT`, e.g. an SI component under an "Invoice Cost" column) was quarantined whole; and a PERCENTAGE figure ("Up to 30% of net claim amount") entered the amount path (quote: admitted as the amount 30; cell: a false NUMERIC_CONFLICT with itself) | the indigenous-machinery component (the largest CEV component); the expediting-cost limit | **P8 reopened** | a figure refused ONLY for an attribute (`CURRENCY_CONFLICT`, `VALUE_CONCEPT_DISAGREEMENT`) is kept with that attribute unknown (concept `unknown` — never the proposed meaning, never a primary SI; named); `_figure_key`: a percentage figure is read as the printed percentage / wording, never a monetary amount |
+| A79 | (exposed by A76) a header printed ALONE at the foot of a page (one label row, > 100 characters, so P2's header shape declines it) never bound the headerless figure row opening the next page: the value's printed label was unreachable (`GROUNDING_LABEL_MISMATCH`) | the erection component (header on page 2, figure on page 3) | **P2 reopened** | `layout._lone_header_row`: a page's LAST table that is one all-label row (no digit) above a same-width headerless next-page table whose first row is all figures is its header (`HEADER_FROM_PREVIOUS_PAGE`, every cell on its own page); a row of text overleaf never binds |
+| A77 | A scalar scope was iterated character by character: `for x in sc.get(dim) or []` over `"By Rail/ Road"` stored `['B','y','R','a','i','l',...]` | `transit_scope` of the rail / road and air / sea transit limits | **P8 reopened** | `extract.normalize_scope` — the ONE scope normaliser for every dimension (section, interest, property, item, location, peril, stage, time, territorial, transit, expense): None / blank -> [], a string -> one entry, list / tuple in order, set sorted, anything else (dict, number, nested) refused and named `SCOPE_UNSUPPORTED` |
+| H2 | The Anthropic path used a flat 120 s read timeout for every request; a legitimate P8 deep read near its 12,000-token allowance (the successful reply: 11,894 output tokens in 114 s) timed out twice at exactly 120 s and was re-issued by P8's bounded recovery | log `prefetch_04_v2.log` 12:55:54 / 12:57:54 | **provider infrastructure (P11)** | `router.read_timeout(output_tokens, base)`: the provider's base timeout (Anthropic `ANTHROPIC_TIMEOUT` 120, OpenAI `OPENAI_TIMEOUT` 180) or, when larger, 30 s + the request's own output allowance at a conservative 50 tokens / s, capped at 600 s (all three knobs in `.env`). A P8 full read (12,000) gets 270 s; classify / narrative keep the base. Retry counts unchanged (OpenAI `OPENAI_MAX_RETRIES`, Anthropic one attempt per logical request) |
+| H3 | A provider attempt that ended without a usage block (timeout, transport error, HTTP error) left NO ledger row, so total spend could not be reconciled | the two timed-out P8 attempts are absent from the ledger | **provider infrastructure (P11)** | `router.record_failed_attempt`: every failed attempt is a ledger row — status timeout / error, attempt, error class, HTTP status, elapsed, timeout, `usage_status: unavailable`, `cost_status: unknown`, tokens and cost NULL (never 0), no message text / header / key; a malformed Anthropic body after an HTTP success records the usage it reported (status `malformed`); success rows gain `status` / `attempt` / `usage_status` / `timeout_sec`. `get_case_ledger`, the attribution telemetry and `tools/llm_cost_report.py` count unknown attempts APART (`KNOWN LEDGERED COST` / `UNPRICED / UNKNOWN ATTEMPTS`); historical rows load unchanged |
+| H4 | The first offline v2 render of the pilot ran with `POLICY_ENGINE` unset (= v1), so the v2 stamp read as stale | pilot re-run correctly under v2 | **P11 validation tooling** | `tools/policy_engine_pin.py` `pinned_engine(version)` — every comparison step runs under an explicit engine, asserted before it runs, environment restored; production default untouched |
+
+**Version decisions.** `EXTRACT_VERSION` **p8.1 -> p8.2**: A76 – A79 change what a native read CONTAINS (values that
+were quarantined are now admitted, scopes read whole, a P2 header bound), so a p8.1 read is not semantically
+equivalent and must not be reused as current — every stored native read is read again (billed) on the controlled
+rerun. v2 derived stamp **`.p9.a75` -> `.p9.a79`** (pinned in the hardening registry to (p8.2, p9.2)).
+`MAPPING_VERSION` unchanged (the mapping's own contract did not change; its cache key covers the policy model).
+`DERIVED_VERSION` unchanged (v1 output unchanged). H2 / H3 are infrastructure and move no extraction version.
+
+**Offline 03986 regression (scratch, never committed; no provider).** The pilot's RECORDED value proposals (the 77
+quarantined ones as recorded, the 15 admitted ones reconstructed from their saved records, the char-split scope
+re-joined into the scalar it was) re-fed as a recorded reply through today's P8 over the stored page text; derive
+with the claim model from the pilot's saved v2 repo. Before: 15 admitted, 57 `CURRENCY_UNGROUNDED`, 2 char-split
+scopes. After: 62 admitted, 0 currency quarantines, 0 char-split scopes; the completed erected value and all three
+components are represented (civil works and erection as components; indigenous machinery kept with concept
+`unknown` — the "Invoice Cost" column disagreement named, never a primary); the three components sum exactly to
+the completed value; the Location-Clause limit is a `limit` (SUBLIMIT_NOT_PRIMARY_SI), never the operative SI; the
+transit limits stay distinct values; the operative value stays `not_determined` (no wording proves the CEV /
+extension relationship); the `as per 1(b) / 1(d) above` references stay unresolved; derivation links clean. This is
+regression proof only — not a real v2 result.
+
+**Tests.** `test_policy_extract` 223 -> 251 (K2 moved to the A76 contract; A76-1 – A76-13, A77-1 – A77-10, A78-1 –
+A78-3, A79-1 – A79-2); `test_provider_accounting.py` NEW, 20 (H2-1 – H2-6, H3-1 – H3-10b; red on the unfixed
+router); `test_policy_hardening` 120 -> 131 (registry rows for A76 – A79 / H2 / H3, the H4 pin, the p8.2 stamp); `test_policy_adapter` 124 -> 122 (its stored-case block L1 – L6 now replays only v1-era repos — 03986's storage holds the pilot's native reads, so L5 / L6 skip until the controlled rerun).
+`test_policy_mapping` Y selects a stored case whose reads are current and whose derivation has
+mapping-dependent conclusions (the pilot left 03986's storage holding p8.1 native reads, which the new reader
+correctly refuses); `tools/policy_replay.py --stored` never runs the v1 converter on a native read.
+
+**Open question (not answered here).** P3 restores a backtick printed directly before a figure / colon as the rupee
+glyph (`` ` 75000`` -> INR, a PDF rupee-font artefact; P3 contract since P3) but a header's `(In \`)` is not restored
+(its currency stays unknown, as this pass requires). Whether the header glyph should also ground INR is the user's
+decision.
+
+**P11 IN PROGRESS — the controlled real 03986 rerun is REQUIRED and awaiting approval. `POLICY_ENGINE` default v1;
+v1 retained.**

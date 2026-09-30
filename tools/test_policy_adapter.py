@@ -821,7 +821,13 @@ _stored = RP.stored_cases()
 if not _stored:
     print("  SKIP  storage/doc_repo is absent in this checkout — nothing replayed (never counted as run)")
 else:
-    _res = {c: RP.stored_replay(c) for c in _stored}
+    _all = {c: RP.stored_replay(c) for c in _stored}
+    # a stored repo holding native P8 reads (e.g. a real pilot's rebuilt state) is never v1-era input (A75)
+    _native = sorted(c for c, r in _all.items() if r.get("conversion") == "native")
+    _res = {c: r for c, r in _all.items() if c not in _native}
+    _stored = [c for c in _stored if c not in _native]
+    if _native:
+        print("  NOTE  not v1-era (native P8 reads, not replayed by the v1 converter): %s" % ", ".join(_native))
     q("L1 every stored case converts (no ConversionError), links clean: %s" % ", ".join(_stored),
       lambda: all(r.get("conversion") == "ok" and not r["links"] for r in _res.values()))
     q("L2 stored cases: a Sum Insured prints only for a resolved operative value (none of the legacy extractions supports one)",

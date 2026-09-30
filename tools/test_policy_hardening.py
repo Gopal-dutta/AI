@@ -326,6 +326,17 @@ REGISTRY = {
     "C7 '% of claim amount' base": ("test_policy_derive.py", "Q  A36 C7: a '% of claim amount' base never presumes WHICH claim amount"),
     "C7 formula base never a figure": ("test_policy_derive.py", "E  #24 percentage of claim: the base is a claim-side amount -> FORMULA_BASE_UNRESOLVED"),
     "DD/MM ambiguity kept": ("test_policy_derive.py", "K  readings on both sides of the effective date -> requires_confirmation (DATE_PARSE_AMBIGUOUS"),
+    # the real-pilot findings (P11): each generic rule held by its live guard
+    "A76 an ungrounded currency keeps the amount": ("test_policy_extract.py", "A76-4 an unsupported reader-proposed INR"),
+    "A76 no default INR": ("test_policy_extract.py", "A76-9 no default INR"),
+    "A76 currency recovery never makes a primary": ("test_policy_extract.py", "A76-13 no value becomes primary"),
+    "A77 one scope normaliser": ("test_policy_extract.py", "A77-10 ONE normaliser"),
+    "A78 a percentage is never an amount": ("test_policy_extract.py", "A78-2 a percentage figure in a cell"),
+    "A79 lone header row binds overleaf": ("test_policy_extract.py", "A79-1 the next-page figure row"),
+    "H2 request-aware bounded read timeout": ("test_provider_accounting.py", "H2-1 a P8 deep native read"),
+    "H3 every attempt ledgered, unknown != $0": ("test_provider_accounting.py", "H3-2 a timeout before any response"),
+    "H3 cost report separates unknown attempts": ("test_provider_accounting.py", "H3-8b llm_cost_report prints KNOWN"),
+    "H3 retries bounded": ("test_provider_accounting.py", "H3-10 retries stay BOUNDED"),
 }
 for k, (suite, label) in REGISTRY.items():
     ok(label in src("tools/" + suite), "%s — live guard in %s" % (k, suite))
@@ -645,7 +656,9 @@ ok("for fn in reused:\n        documents[fn] = prev_docs[fn]" in _dr, "C5 build_
 # the v2 derived stamp must move with the engine's output versions: a version change here without a new stamp fails
 # A75 moved the stamp with no reader / mapping version change (a malformed native read now fails closed
 # instead of reaching convert_v1): the reader is NOT re-versioned, so no valid native read is re-billed
-STAMPS = {("p8.1", "p9.2"): "+policy_engine.v2.p9.a75"}
+# A76 - A79 changed what a native read holds: the reader moved to p8.2 (every older native read is read again,
+# billed) and the stamp moved with it
+STAMPS = {("p8.1", "p9.2"): "+policy_engine.v2.p9.a75", ("p8.2", "p9.2"): "+policy_engine.v2.p9.a79"}
 ok(STAMPS.get((EX.EXTRACT_VERSION, MP.MAPPING_VERSION)) == DVER.ENGINE_V2_SUFFIX,
    "C  the v2 derived stamp (%s) is the one recorded for reader %s / mapping %s — a version change needs a stamp decision"
    % (DVER.ENGINE_V2_SUFFIX, EX.EXTRACT_VERSION, MP.MAPPING_VERSION))
@@ -655,6 +668,22 @@ os.environ.pop("POLICY_ENGINE", None)
 ok(DVER.current_version() == DVER.DERIVED_VERSION and _v2stamp == DVER.DERIVED_VERSION + DVER.ENGINE_V2_SUFFIX
    and "_policy_derivation" in DVER.VERSIONED_FIELDS,
    "C  v1 stamp unchanged; a v2 field set carries the engine stamp; `_policy_derivation` is a versioned field")
+# H4: a v1 vs v2 comparison step runs under an EXPLICIT engine, never the environment default
+import policy_engine_pin as PIN  # noqa: E402
+_h4 = []
+os.environ.pop("POLICY_ENGINE", None)
+for _want in ("v1", "v2"):
+    with PIN.pinned_engine(_want) as _v:
+        _h4.append((_v, os.environ.get("POLICY_ENGINE"), DVER.current_version()))
+try:
+    with PIN.pinned_engine("v3"):
+        _h4.append("ran")
+except ValueError:
+    _h4.append("refused")
+ok(_h4 == [("v1", "v1", DVER.DERIVED_VERSION), ("v2", "v2", DVER.DERIVED_VERSION + DVER.ENGINE_V2_SUFFIX), "refused"]
+   and "POLICY_ENGINE" not in os.environ,
+   "H4 pinned_engine runs a comparison step under the REQUESTED engine (asserted before it runs), refuses an unknown "
+   "version and restores the environment (the production default stays v1)")
 _panel = src("frontend/views/report/derivation.py")
 ok(not re.search(r"cache_data|cache_resource|session_state|lru_cache", _panel),
    "C8 the P10 view caches nothing and keeps no session state of its own")
