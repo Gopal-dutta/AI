@@ -5,7 +5,8 @@ with the claim (P5 claim model) to derive claim-relevant policy conclusions. Det
 offline, no provider call; reference knowledge comes from backend/data/policy_taxonomy.json
 (candidates only — the policy's own structure and wording always outrank it).
 
-    derive(policy, claim) -> Derivation      (validated, JSON round-trips, check_links clean)
+    derive(policy, claim[, mapping]) -> Derivation   (validated, JSON round-trips, check_links clean;
+                                                      a P9 MappingResult is a gate, never evidence)
 
 The coverage trigger graph, in explanation order (plan 9 S9):
 

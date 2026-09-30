@@ -1946,6 +1946,14 @@ def _text_hash(pages: List[dict]) -> str:
     return hashlib.md5(" ".join(p["text"] for p in read_pages(pages)).encode("utf-8", "ignore")).hexdigest()
 
 
+def read_current(d: dict) -> bool:
+    """False only for a stored native read made by ANOTHER version of this reader (EXTRACT_VERSION): its
+    records are not what this reader would produce, so it is read again (doc_repo) and never merged as
+    current (build_conversion). A v1-era record (no native read) is not judged here."""
+    pr = (d or {}).get("policy_read")
+    return not (isinstance(pr, dict) and pr.get("policy")) or pr.get("version") == EXTRACT_VERSION
+
+
 def doc_state(name: str, d: dict, pages: Optional[List[dict]] = None) -> str:
     """One policy-class document under v2: 'native' (its native read is stored), 'claim' (S0 does not read
     it as a contract — claim / identity evidence), 'legacy' (a document S0 reads that carries only a
@@ -2020,6 +2028,10 @@ def build_conversion(repo: dict, pages: Dict[str, List[dict]], loss_date: Option
     for name in names:
         st = doc_state(name, docs.get(name) or {}, pages.get(name))
         if st == "native":
+            if not read_current(docs[name]):
+                raise ExtractError("%s: its stored native read is version %r, this reader is %r — re-extract it; "
+                                   "an old read is never merged as current" % (
+                                       name, docs[name]["policy_read"].get("version"), EXTRACT_VERSION))
             reads.append(DocumentRead.from_dict(docs[name]["policy_read"]))
         elif st == "legacy":
             legacy.append(name)
@@ -2082,6 +2094,8 @@ def build_conversion(repo: dict, pages: Dict[str, List[dict]], loss_date: Option
         conv.rows.update(r.rows)
         conv.limitations += r.notes
         if r.incomplete_units:
+            # the read record's own holes fail the case closed even where its stored model does not list them
+            incomplete += [u for u in ("%s:%s" % (r.doc_id, x) for x in r.incomplete_units) if u not in incomplete]
             conv.limitations.append("P8_INCOMPLETE_UNITS: %s units %s were not completed by the read — their content "
                                     "is not in the model" % (r.doc_id, ", ".join(r.incomplete_units)))
         conv.stats["documents"][r.doc_id] = {"role": r.route.get("role"), "calls": r.calls, "source": "p8_native",

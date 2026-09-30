@@ -1430,5 +1430,28 @@ else:
                and r.strength == "strong"]
       and "derivation_role" not in json.dumps(_86conv.policy.to_dict()))
 
+# ═══ A72 — the reader's version is part of a native read's identity (P8 reopened in P11) ══════════════
+print("\nA72  native read version identity")
+_cur = case_repo([SCHED])
+_old = copy.deepcopy(_cur)
+_old["documents"][SCHED]["policy_read"]["version"] = "p8.0"
+try:
+    EX.build_conversion(_old, {SCHED: DOCS[SCHED]}, "2026-08-18")
+    _old_err = ""
+except EX.ExtractError as e:
+    _old_err = str(e)
+q("A72-1 a stored native read of THIS reader's version is current; a v1-era record is not judged",
+  lambda: EX.read_current(_cur["documents"][SCHED]) and EX.read_current({"fields": {"x": "1"}})
+  and EX.read_current({}))
+q("A72-2 a stored native read of ANOTHER reader version is not current (doc_repo reads it again)",
+  lambda: not EX.read_current(_old["documents"][SCHED]))
+q("A72-3 build_conversion never merges an old-version native read as current (fails closed, named)",
+  lambda: bool(_old_err) and EX.build_conversion(_cur, {SCHED: DOCS[SCHED]}, "2026-08-18").policy is not None)
+q("A72-3b the refusal names the document and both versions",
+  lambda: SCHED in _old_err and "p8.0" in _old_err and EX.EXTRACT_VERSION in _old_err)
+_DR_SRC = io.open(os.path.join(_ROOT, "backend", "rag", "doc_repo.py"), encoding="utf-8").read()
+q("A72-4 doc_repo's reuse test asks the reader whether a stored native read is current (version, not profile alone)",
+  lambda: "_pe_extract.read_current(prev_docs.get(fn, {}) or {})" in _DR_SRC)
+
 print("\n%d checks, %d failed" % (CHECKS[0], CHECKS[1]))
 sys.exit(1 if CHECKS[1] else 0)

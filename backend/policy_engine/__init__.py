@@ -9,9 +9,12 @@ never whether a policy responds (claim.py); P6 the derivation — PolicyModel x 
 -> one Derivation (one per claim event, aggregated conservatively): sections, operative
 insured value, limits, add-ons, exclusions, warranties, excess, confidence and the trigger
 graph, deterministic; the advisory reference data in backend/data/policy_taxonomy.json
-proposes candidates and never creates a contractual conclusion (derive.py). No policy read or
-report integration yet. Nothing in the pipeline calls this package while POLICY_ENGINE
-is v1 (the default); v2 wiring arrives in P7.
+proposes candidates and never creates a contractual conclusion (derive.py); P7 the v1 ->
+model converter and the report projection (adapter.py); P8 the native policy read
+(extract.py); P9 the claim-to-policy mapping through an injected call (mapping.py). The
+Builder panel (P10) reads `_policy_derivation` and never imports this package.
+Nothing in the pipeline calls this package while POLICY_ENGINE is v1 (the default); v2 is
+wired only through the approved integration points (tools/policy_isolation.py).
 """
 from __future__ import annotations
 

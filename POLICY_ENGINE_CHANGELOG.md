@@ -1,4 +1,4 @@
-# Policy Intelligence Engine — Change Record (P0A → P10)
+# Policy Intelligence Engine — Change Record (P0A → P11)
 
 Companion to `POLICY_ENGINE_PLAN.md` (the roadmap) and `CLAUDE.md` (the rulebook).
 This file records **what each completed phase actually delivered**: files, decisions,
@@ -7,20 +7,18 @@ is final once the phase is closed.
 
 ## CURRENT PROJECT STATE
 
-- **Latest fully closed phase: P10** — the Builder policy derivation panel (view only, below):
-  a surveyor-only, read-only presentation of `_policy_derivation`; zero calls, zero decisions,
-  no client-report exposure, one implementation shared by Engineering and Fire.
-- **P9** — the grounded claim-to-policy mapping (S8), which under
-  `POLICY_ENGINE=v2` is the ONE relevance judgement and replaces the v1 relevance re-judge (below);
-  closed after its closure audit (A63 – A68), then **REOPENED after independent post-commit review**
-  for A69 – A71 (a P8-routed claim document dropped from the ClaimModel / claim grounding, a subject
-  mapping satisfied by any grounded fact, stale zero-provider-call docs), fixed, revalidated and
-  **RECLOSED** (zero known P9 blockers). It also DELIVERS the claim-evidence page grounding deferred
-  from P5. P0A – P8 closed (normative replay
-  **17 PASS / 0 REVIEW / 0 FAIL**, review registry empty; stored replay 7 / 7).
-- **Next eligible phase: P11** (hardening, documentation, cleanup) — **NOT STARTED**, starts only
-  on the user's instruction.
-- **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag).
+- **P11 — IN PROGRESS.** The **offline hardening checkpoint (P11-A) is COMPLETE** (below: P0 – P10
+  revalidation, hard-coding / isolation / provider-call / cache / serialisation / determinism /
+  failure-mode audits, the 7-case counting-stub benchmark, `tools/test_policy_hardening.py`). The
+  **real / billed validation (P11-B) is NOT RUN and awaits the user's approval** of the proposed cases,
+  commands and acceptance criteria (below). P11 is not closed.
+- **Latest fully closed phase: P10** — the Builder policy derivation panel (view only). P0A – P10 closed;
+  during P11-A three earlier phases were **reopened, fixed, revalidated and RECLOSED**: P8 (A72 — the P8
+  reader version was not part of a stored native read's reuse identity), P9 (A73 — the v2 derived stamp
+  did not move with P9's `_policy_derivation`), P7 (A74 — stale docstrings, docs only). Normative replay
+  **17 PASS / 0 REVIEW / 0 FAIL**; stored replay 7 / 7.
+- **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag). **v1 retained** — no
+  v1 path deleted. No real run has been made.
 
 ## Phase-closure rule (permanent)
 
@@ -75,6 +73,11 @@ instruction (branch `policy-engine-cloud` from P6).
 | P8 reopened (A62) | 2026-09-29 | **reclosed** (reopened after independent post-commit review for one defect: section identity was the printed title alone; now title + grounded P2 path + interest + subject matter, ambiguity keeps both) | extract 201 · adapter 124 · derive 326 · golden spec 409 · model 83 · reconcile 182 · normative replay 17 / 0 / 0 · stored replay 7 / 7 (LOCAL: corpus + 03986 RUN) |
 | P9 | 2026-09-29 | **closed** (closure audit: A63 – A68 found and fixed, none in P0 – P8; the P5 claim-evidence grounding deferral DELIVERED) | mapping 168 · extract 201 · adapter 124 · derive 326 · golden spec 421 · model 83 · claim 164 · reconcile 182 · numbers 273 · layout 131 · cost pass 92 · normative replay 17 / 0 / 0 · stored replay 7 / 7 (LOCAL: corpus, 03986, both real prefetch runs and the 7-case counting-stub benchmark RUN) |
 | P9 reopened (A69 – A71) | 2026-09-29 | **reclosed** (reopened after independent post-commit review: A69 the P7 claim bridge / P9 claim pages ignored P8's S0 route, dropping P8-routed claim documents (P7 / P8 revalidated, no other P7 / P8 behaviour changed); A70 subject-specific grounding; A71 stale zero-call docs) | mapping 203 · extract 201 · adapter 124 · derive 326 · golden spec 421 · model 83 · claim 164 · reconcile 182 · numbers 273 · layout 131 · cost pass 92 · normative replay 17 / 0 / 0 · stored replay 7 / 7 (LOCAL: corpus, 03986, both real prefetch runs and the 7-case counting-stub benchmark RUN) |
+| P10 | 2026-09-30 | **closed** (closure audit; zero known blockers; no backend file changed) | derivation panel 70 · mapping 203 · frontend render 10 · normative replay 17 / 0 / 0 · stored replay 7 / 7 |
+| P8 reopened (A72) | 2026-09-30 | **reclosed** (reopened during P11-A: a stored native read was reused across reader versions; `EXTRACT_VERSION` now part of the reuse identity, an old read re-read / refused) | extract 206 · adapter 124 · hardening 113 |
+| P9 reopened (A73) | 2026-09-30 | **reclosed** (reopened during P11-A: the v2 derived stamp stayed `.p8` after P9 changed `_policy_derivation`; now `.p9`, pinned to the reader + mapping versions) | mapping 203 · adapter 124 · hardening 113 |
+| P7 reopened (A74) | 2026-09-30 | **reclosed** (docs only: stale package / derive docstrings) | — |
+| P11-A | 2026-09-30 | **checkpoint complete — P11 IN PROGRESS** (offline hardening; real / billed validation awaiting approval; default v1; v1 retained) | hardening 113 · extract 206 · every other engine suite unchanged · normative replay 17 / 0 / 0 · stored replay 7 / 7 |
 
 ---
 
@@ -1757,3 +1760,301 @@ labels, lost mapping ids, client exposure, Fire / Engineering divergence, P11 / 
 Found and fixed during the pass: valuation / participation / claim value ids were in the view model but
 not displayed (now a group, W3); the conversion summary was not displayed (now in Technical details,
 W4). **Zero known P10 blockers. P10 CLOSED. P11 NOT STARTED.** `POLICY_ENGINE` defaults to v1.
+
+## P11 — hardening, documentation, cleanup (2026-09-30, starting commit `3963af1`) — IN PROGRESS
+
+P11 has two gates. **P11-A — offline hardening (this checkpoint): COMPLETE.** **P11-B — the user-approved
+real / billed validation and rollout: NOT AUTHORIZED, NOT RUN.** P11 stays IN PROGRESS until P11-B. Zero
+provider spend: stored files, recorded replies, fakes and counting stubs only; sockets and provider entry
+points poisoned; no `rebuild_case --extraction`; the LLM ledger only READ. `POLICY_ENGINE` default stays
+`v1`; no v1 path deleted; `DERIVED_VERSION` unchanged.
+
+### P0 – P10 revalidation (before any change, clean `3963af1`)
+
+golden spec 421 · model 83 · layout 131 · numbers 273 · reconcile 182 · claim 164 · derive 326 · adapter 124
+(both real prefetch runs RUN) · extract 201 · mapping 203 · P10 panel 70 — all 0 failed; normative replay
+**17 PASS / 0 REVIEW / 0 FAIL**; stored replay **7 / 7** conversions ok; `policy_isolation` clean;
+`compileall` clean. No inherited suite newly failed.
+
+### Production baseline (clean `3963af1`, then again after the fixes — identical)
+
+0 failed: plan-independent suites report spec 156 · report text 123 · canonical e2e 269 · report reuse 19 ·
+content 42 61 · builder rows 77 · builder selection 118 · final validation 88 · field matrix 980 · document
+agnostic 360 · xlsx 195 · efficiency 49 · quality gate 144 · policy report data 86 · cost pass 92 ·
+optimization 27 · Fire ILA 218 · applicability 85 · realtest 74 · common layer 171 · frontend render 10 ·
+frontend chat index 29 · chat query 64 · chat regression 105; `test_frontend_contract` SKIP (no saved case
+state on disk).
+
+Reds — every one **PRE-EXISTING** (identical on clean `3963af1`, none touches the engine):
+
+| Suite | Failing checks | Classification |
+|---|---|---|
+| `test_integrity_gate` | "the document that completed keeps its fields" | pre-existing (documented since P7) |
+| `test_plan_guards` | U-9, X-13 | pre-existing (documented since P7) |
+| `test_fire_ila_corrections` | "04118: no eyewitness section" | pre-existing (documented since P7) |
+| `test_claim_amount_business` | 5 insured-business lookup checks | pre-existing, **newly documented**: commit `a034758` (2026-09-22, before the engine) made the insured-business web lookup opt-in (`INSURED_BUSINESS_WEB_LOOKUP` default false); these guards still expect it on by default. Not an engine regression; not fixed here (outside P11's scope; the guard update is a product decision) |
+| `test_report_content_43` | 6 business-lookup checks | same cause as above |
+
+The two rotted legacy drivers stay out of the maintained set; the unlisted ad-hoc `tools/test_*.py` scripts
+were NOT run (not maintained, not guaranteed offline — `test_llm_provider` poisons nothing).
+
+### Defects found — earlier phases reopened, fixed, reclosed
+
+| # | Defect | Owner | Fix |
+|---|---|---|---|
+| A72 | A stored P8 native read was reused across READER versions: `DocumentRead.to_dict` writes `EXTRACT_VERSION` but neither `doc_repo`'s reuse test (source hash + `+p8` profile only) nor `build_conversion` ever compared it, so a future reader change would have silently served old-reader records as current policy facts. Latent (one version exists, no stored native read yet) | **P8 reopened** | `extract.read_current(d)` (False only for a native read of another version); `doc_repo` re-reads such a document (v2 only; v1 untouched); `build_conversion` REFUSES one (`ExtractError`, the v2 stage fails closed), never merges it. `test_policy_extract` A72-1 – A72-4 (201 -> 206). **P8 RECLOSED** |
+| A73 | P9 changed what `_policy_derivation` (a `VERSIONED_FIELDS` member) contains — the mapping gate, mapping ids — but the v2 derived stamp stayed `+policy_engine.v2.p8`, so a P8-era v2 field set would be served as current | **P9 reopened** | `ENGINE_V2_SUFFIX` -> `+policy_engine.v2.p9`; the hardening guard pins the stamp to (`EXTRACT_VERSION`, `MAPPING_VERSION`), so a version change without a stamp decision fails. v1 stamp unchanged. **P9 RECLOSED** |
+| A74 | `backend/policy_engine/__init__.py` still said "No policy read or report integration yet … v2 wiring arrives in P7" (stale since P7); `derive.py`'s usage line omitted the P9 mapping argument | **P7 reopened (docs only)** | docstrings corrected; no behaviour. **P7 RECLOSED** |
+
+P11 hardening (not an earlier-phase defect — no producer creates the input):
+
+| # | Finding | Fix |
+|---|---|---|
+| H1 | `build_conversion` took a case's incompleteness from each read's stored MODEL only; a read record listing incomplete units whose model did not (a hand-edited / corrupted record) would still auto-print | the read record's own incomplete units always reach the case model (`POLICY_READ_INCOMPLETE`, fail closed) |
+
+### `tools/test_policy_hardening.py` — the P11-A META guard (113 checks, 0 failed)
+
+A rollout state (default v1, nothing sets v2, the local `.env` does not, every v1 policy path and `convert_v1`
+present) · B boundaries (isolation, no frontend engine import, no provider SDK / router / network / pipeline
+import in the engine — the adapter's local OCR-cache / pdfplumber read the one exception — P8 / P9 reached only
+through injected calls, the mapping on the classify tier in its own ledger operation) · H hard-coding with the
+literals READ from the goldens and stored cases (8 case numbers, 54 insured / insurer names, golden source files
+and monetary figures; every money-sized literal a reviewed size bound; `'INR'` never SUPPLIED as a value; an
+unmarked figure carries no currency) · R the contract registry (latest-endorsement, amount equality, section /
+mapping identity, claim amount vs SI, exclusion / warranty / MD shortcuts, event flattening, catalogue wording,
+v1 re-judge, mapping fail-closed, P10 view-only, client leak, and the OPEN questions C1, C4 – C7 and DD/MM each
+pinned to its live guard) plus the **family-blind probe** (all 17 normative goldens: an unknown program family
+leaves coverage, admissibility, operative value, roles, excess, sections and per-event results identical) · F
+the integrated failure-mode matrix · C cache / version identities · S serialisation · T determinism · P P10 /
+renderer · G tracked-file hygiene · D one current documentation state (P11 in progress, never closed).
+
+### Hard-coding audit
+
+Engine code, engine data, the P10 panel and the code (not comments) of the integration points: no real case
+/ claim number, no insurer / insured name, no golden source-file name, no golden monetary figure, no grouped
+money figure, no defaulted currency. Money-sized literals in the engine are all named size / structural bounds
+(`WINDOW_CHARS` 40000, `MAX_TOKENS` 12000 / 9000, a 30000-char wording cap, `BATCH_CHARS` 60000, S0 role
+heuristics 20000 / 1500, year bounds 1900 – 2100, P4's 1000 magnitude floor for a relation candidate — the
+§5.7 "at least 4 digits" idea, never a rule value). The `AKG/` reference prefix and the example case refs in
+`report.py` comments pre-date the engine (the firm's own reference format / documentation), not case literals.
+
+### Provider-call inventory (authoritative)
+
+| Stage | v1 | v2 | When (v2) |
+|---|---|---|---|
+| flat field menu on a POLICY / ENDORSEMENT document | deep, per window | **none** on a document S0 reads as a contract; a policy-typed document S0 routes as claim evidence keeps exactly its v1 menu call (same bytes, reclassified `claim_extraction_policy_typed_doc`) | — |
+| structured policy read (`extract_policy_structure[_all]`, bounded recovery) / Fire policy read | deep, per window | **none** | — |
+| **P8 native policy read** | none | deep, per unit window + bounded recovery | only when the document's native read is built / rebuilt: new document, source-text change, profile change, **reader-version change (A72)** — a v1-era record is reused through the P7 converter, never re-read automatically |
+| v1 relevance re-judge (`refresh_policy_relevance`) | classify, batches | **none** | — |
+| **P9 mapping** | none | classify, one request per claim event (batched by `BATCH_MAX` / `BATCH_CHARS`) | only when no complete persisted mapping matches (mapping version + rules + whole policy + whole claim + grounding); failure / malformed / truncated -> fail closed, never persisted, never a v1 call |
+| `_ai_policy_excess`, `_smart_excess_selection`, `_ai_extract_sum_insured`, list / co-insurance regex, "As per Policy" | deep / regex fallbacks | **none** (a v2 blank is a decision) | — |
+| P2 – P7 (layout, numbers, grounding, reconcile, state, claim model, derive, projection) | — | **zero** | — |
+| P10 panel | — | **zero** (no request) | — |
+| claim extraction, narrative, classification / prefetch, OCR cleanup, embeddings, chat | unchanged | unchanged (byte-identical in the benchmark) | — |
+
+Proved offline: no v1 re-judge beside P9 (hardening F-V, mapping Y, adapter real prefetch runs with every v1
+policy AI call poisoned); no v1 policy reader beside a native read of the same document (benchmark: zero
+`v1_policy_*` calls under v2); no duplicate P8 read (one read per S0-read document); no duplicate mapping call
+(one `p9_policy_mapping` per case; a second projection in the same run and the next run with unchanged inputs
+make zero); no provider call in derive / projection / P10 (import audit + poisoned suites).
+
+### Counting-stub benchmark — 7 cases, v1 and v2, OFFLINE PROXY ONLY
+
+The P8 / P9 matrix (03986 / 04118 / 03790 / 03888 Engineering; 03989 / 03887 / 03843 Fire), real prefetch
+with the counting stub (`tools/bench_pipeline.py`), sockets blocked. Run twice: on a clean `3963af1`
+worktree and on this tree. **Clean vs this tree: every call (class, operation, stage, document, prompt
+bytes, prefix bytes, max_tokens) and every field key IDENTICAL in v1 AND v2; every value identical except
+v2's `_derived_version` (`.p8` -> `.p9`, A73) and the ORDER of two identical `EXTRACTION_INCOMPLETE`
+coverage notes (thread completion order, pre-existing, same set).** v1 is unchanged.
+
+| case | calls v1 / v2 | P8 reads | P9 calls | v1 policy calls v1 / v2 | v1 relevance v1 / v2 | non-policy calls (v1 = v2) | prompt bytes v1 / v2 | cached-prefix bytes v1 / v2 | billed-chars proxy v1 / v2 | policy max_tokens budget v1 / v2 | field keys v1 / v2 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 03986 | 33 / 24 | 2 | 1 | 12 / 0 | 2 / 0 | 21 (yes) | 130,528 / 108,959 | 1,666,152 / 1,191,102 | 458,315 / 353,537 | 56,496 / 27,760 | 60 / 53 |
+| 04118 | 39 / 27 | 4 | 1 | 18 / 0 | 1 / 0 | 21 (yes) | 463,278 / 184,756 | 1,020,071 / 750,559 | 648,813 / 338,336 | 84,248 / 49,120 | 62 / 55 |
+| 03790 | 27 / 23 | 1 | 1 | 6 / 0 | 1 / 0 | 21 (yes) | 98,384 / 83,801 | 1,014,007 / 848,044 | 313,992 / 262,857 | 28,248 / 13,480 | 55 / 49 |
+| 03888 | 48 / 33 | 9 | 1 | 25 / 0 | 1 / 0 | 23 (yes) | 1,337,172 / 653,264 | 2,387,304 / 1,889,266 | 1,744,853 / 1,008,763 | 145,248 / 112,840 | 65 / 57 |
+| 03989 | 17 / 17 | 1 | 1 | 2 / 0 | 1 / 0 | 15 (yes) | 109,017 / 104,297 | 466,453 / 464,387 | 231,022 / 224,236 | 10,248 / 12,760 | 43 / 43 |
+| 03887 | 19 / 21 | 6 | 1 | 5 / 0 | 1 / 0 | 14 (yes) | 499,909 / 474,994 | 540,347 / 560,367 | 709,646 / 687,064 | 37,248 / 75,400 | 54 / 48 |
+| 03843 | 25 / 26 | 3 | 1 | 9 / 0 | 1 / 0 | 16 (yes) | 239,112 / 233,201 | 738,613 / 740,026 | 386,931 / 377,128 | 49,248 / 38,440 | 49 / 42 |
+
+(`v1 policy calls` = flat menu + structure / Fire read + relevance + excess / SI fallbacks. 04118 and 03843 each
+keep, under v2, the v1 menu call of a policy-typed document S0 routes as claim evidence — same bytes,
+counted as non-policy claim extraction. The max_tokens column is the reply BUDGET the pipeline asked for, not
+output: 03887's rises because each P8 read reserves 12,000 tokens.)
+
+**Field-key parity:** in every case the keys v1 has and v2 lacks are ALL `adapter.OWNED_KEYS` the projection
+decided blank (policy lists, excess, `deductible_excess`, `sum_insured_total`, `co_insurance_rows`,
+`fire_si_rows` — a v2 blank is a decision); the one key v2 adds is `_policy_derivation`; no non-owned key
+differs in presence, and the only non-owned VALUE differences are the surveyor notes (`_coverage_notes`,
+`_policy_discrepancies`) the engine writes.
+
+**OFFLINE PROXY vs REAL.** Calls, prompt bytes, cached-prefix bytes and the billed-chars proxy (prefix
+billed once, then at the cached rate) are measured from the stub. Real input tokens, cached input tokens,
+output / reasoning tokens, USD and latency are **NOT measured in P11-A** — the stub's replies are fixtures
+and it has no provider latency. No semantic superiority of v2 is claimed from these runs.
+
+### Cache / version / staleness audit
+
+- **P8 read identity** = source-text hash + extraction profile (`+p8`) + reader version (A72). A removed
+  document is never carried (`build_repo` copies only documents still present). Page-text change -> new
+  source hash -> re-read; the native grounding is never reused against other text.
+- **Partial native + legacy**: each legacy document converted on its own and merged (`V2_READ_PARTIAL`
+  named); a native read never goes through `convert_v1` (hardening W).
+- **P9 mapping key** = `MAPPING_VERSION` + `RULES` hash + the whole policy model + the whole claim model +
+  the claim grounding, recomputed every run from the stored claim page text. Proved: a policy source change,
+  an added endorsement, a claim fact change, a changed claim page text and a version change each give a new
+  key; a stale persisted mapping is never read (derive receives an empty `stale` result) and is re-mapped;
+  an older-version mapping is never reused; a failed / incomplete one is never persisted as complete.
+- **Derived stamp**: v1 = `DERIVED_VERSION` (unchanged); v2 = `+policy_engine.v2.p9` (A73), pinned to the
+  reader + mapping versions; `_policy_derivation` is a versioned field. The report-time field cache never
+  refills an owned key of a v2 field set.
+- **P10** caches nothing (no `cache_data`, no `session_state`).
+
+### Serialisation, determinism, failure modes
+
+- PolicyModel / ClaimModel / Derivation round-trip on every golden; MappingResult, every P8 DocumentRead and
+  the P7 conversion model round-trip. Older additive JSON (no `Section.path`, no read `units` / `stats` /
+  `calls`) loads with the documented defaults (`path` [] = unknown, never invented); an unknown key is
+  refused (strict); a stored mapping with an out-of-vocabulary answer is a failed / empty result, never read.
+- Determinism: golden derivations, the threaded P8 conversion, P9 validation with a deterministic fake, the
+  projection and the P10 view are byte-identical under PYTHONHASHSEED 0 / 1 / 4242 (derive's own J check:
+  three seeds).
+- Failure-mode matrix through the production entry `repo_fill._apply_policy_v2` on the recorded synthetic
+  package case (whose baseline prints its resolved operative value, so the matrix is not vacuous): no claim
+  document · no policy document · malformed native read · incomplete native read · policy read failure on
+  every unit · legacy-only repo · partial native + legacy · missing referenced wording · no loss date ·
+  ambiguous DD/MM loss date · projection failure · mapping provider failure / malformed / truncated / omitted
+  record — each fails closed (nothing auto-printed, or for the two date cases admissibility never concluded
+  with `LOSS_DATE_MISSING` / `DATE_PARSE_AMBIGUOUS` named), keeps its evidence as candidates, names the
+  uncertainty, and never runs a v1 AI stage. Ambiguous section identity, unknown family, ungrounded claim
+  quote, multiple events, explicit non-INR, unknown currency, unsupported formula base, unknown excess and a
+  malformed `_policy_derivation` in P10 are held by their phase suites (registry).
+
+### Open insurance questions (re-audited — none answered by a default)
+
+C1 forcible entry (bent fencing) · C2 excess-candidate scope · C3 money in transit vs in premises · C4 site
+storage vs a Location Clause · C5 storage & erection vs testing · C6 consequential-loss exclusion effect · C7
+which claim amount a "% of claim amount" base means · C9 scoring — **OPEN**, encoded nowhere, each held open
+by a live guard. C8 resolved by the user (A25); C10 closed (`mixed`). Ambiguous DD/MM dates stay ambiguous
+(`DATE_PARSE_AMBIGUOUS`, never a picked reading). API vs document evidentiary hierarchy: only §17 Q7 is
+decided (an API PLACEHOLDER ranks below the schedule's grounded wording under v2); any other API / document
+disagreement is reported both ways (`FACT_CONFLICT`), never resolved.
+
+### Cleanup (conservative)
+
+Stale docstrings (A74); plan header / P10 status line no longer say "P11 NOT STARTED". Nothing deleted: no
+scratch utility, dead import or debug output was found in the engine (the only `print` calls are in the
+tools); no v1 path, migration data, changelog record or regression test removed.
+
+### Security / repository hygiene
+
+No tracked `.env`, `API KEYS.txt`, key / pem / credential file, `storage/`, `Cases/`, `venv/`, `code/` or
+bytecode; no secret pattern in the 97 engine-related tracked files (file names only were inspected, no value
+printed); `.mcp.json` carries no secret; `test_sarvam_key.py` reads its key from the environment. Scratch
+output (benchmarks, worktree) stayed in the session scratchpad, never staged.
+
+### P11-B — the proposed REAL validation (NOT RUN; awaiting approval)
+
+Cases (local stored cases only; nothing hard-coded into production):
+
+| Case | Why it is representative |
+|---|---|
+| `AKG_MB_26-27_03986` | Engineering marine-cum-erection, flood: the plan's worked example — base vs extension SI conflict (§17 Q1), transit / location limits, a wording booklet (2 P8 reads), 44 / 79 claim facts grounded; the richest structure |
+| `AKG_DL_26-27_04118` | Fire profile, motor winding earth fault: item identifiers (SU-12, 132 kW), a POLICY-typed claim form S0 routes to the claim side, 4 P8 reads, the Fire ILA composer |
+| `AKG_DL_26-27_03888` | Engineering, theft after bent fencing (open question C1): the largest policy set (9 P8 reads, 48 v1 calls) — the one closest to the 12,000-token reply budget and the best cost-delta case |
+| `AKG_DL_26-27_03843` (optional 4th) | Fire, stock + a burnt residential building (two subjects), two policy-typed claim documents (intimation, Udyam) routed as claim |
+
+**Gap:** no stored case has a BI / ALOP section; BI is validated on synthetic goldens only. A real BI case
+must be supplied before BI is claimed validated.
+
+What the run would measure, per case and per stage (`tools/llm_cost_report.py <CASE> --calls`): model /
+provider and effort per call; P8 read calls and P9 mapping calls; v1 policy calls (must be zero under v2);
+non-policy calls (must equal v1); uncached input, cached input, output and of-which-reasoning tokens; USD
+(ledger-recorded AND re-priced); wall-clock latency of the prefetch and of each stage; the field-key set
+(`BENCH_FIELDS`-style diff against the v1 run); the derivation result (`_policy_derivation`: coverage,
+admissibility, operative value, excess, findings, events); the client report impact (PDF / DOCX policy
+sections, v1 vs v2); a second v2 prefetch with unchanged inputs (expected: zero P8, zero P9 calls); a manual
+surveyor comparison against the policy documents.
+
+Commands (NOT executed — each billed step needs the user's go; run one case end to end first):
+
+```bat
+:: 0. read-only snapshot of what is already recorded
+venv\Scripts\python.exe tools\llm_cost_report.py AKG_MB_26-27_03986 --calls > p11b\03986_ledger_before.txt
+:: 1. v1 real baseline (BILLED): fresh v1 extraction + prefetch
+venv\Scripts\python.exe tools\rebuild_case.py AKG/MB/26-27/03986 --extraction --apply
+set POLICY_ENGINE=v1&& run_backend.bat
+curl -X POST "http://localhost:8000/api/report/prefetch/AKG_MB_26-27_03986/refresh?force=true&department=Engineering&report_type=ILA"
+venv\Scripts\python.exe tools\llm_cost_report.py AKG_MB_26-27_03986 --calls > p11b\03986_v1.txt
+:: generate ILA (zero AI) and keep the v1 PDF / DOCX + field set for the comparison
+:: 2. v2 real run (BILLED): native P8 read + P9 mapping
+venv\Scripts\python.exe tools\rebuild_case.py AKG/MB/26-27/03986 --extraction --apply
+set POLICY_ENGINE=v2&& run_backend.bat
+curl -X POST "http://localhost:8000/api/report/prefetch/AKG_MB_26-27_03986/refresh?force=true&department=Engineering&report_type=ILA"
+venv\Scripts\python.exe tools\llm_cost_report.py AKG_MB_26-27_03986 --calls > p11b\03986_v2.txt
+:: 3. cache proof (expected ZERO P8 / P9 calls): the same refresh again, then the cost report
+:: 4. offline afterwards: policy_replay.py --stored AKG_MB_26-27_03986; key-set diff; ILA generate + render
+::    (zero AI); search PDF / DOCX text for internal markers (_policy_derivation, reason codes, mapping ids)
+:: 5. rollback of the case to v1 = step 1 again (BILLED: the native read is not v1's extraction)
+```
+
+(Fire cases: `department=Fire`. `rebuild_case` without `--apply` is a dry run — run it first.)
+
+### P11-B acceptance criteria (proposed; the user decides)
+
+1. No v1 + v2 duplicate policy call for the same work (zero `v1_policy_*` calls under v2).
+2. No increase in any non-policy call class caused by the engine.
+3. Every P8 read structurally complete, or its holes named and the case failed closed.
+4. Every P9 mapping complete, or named and failed closed.
+5. Every printed policy value grounded (document, page, cell / quote).
+6. No known primary-SI misclassification.
+7. No sub-limit promoted to Sum Insured.
+8. No exclusion / warranty overreach (presence never effect / breach).
+9. No event flattening.
+10. No internal metadata in the client report (PDF / DOCX).
+11. No v1 regression (v1 run of the same case unchanged in calls, keys and printed output).
+12. Actual tokens / USD / latency recorded from the ledger, not estimated.
+13. Surveyor review of every selected case completed.
+14. Any semantic defect discovered blocks rollout (reopen its phase).
+
+No cost threshold is proposed: the measurements are presented for the user's decision.
+
+### Default-switch and v1-deletion inventory (NOT IMPLEMENTED — after an accepted real run only)
+
+**A. Make v2 the default** (a one-line change + tests; reversible):
+- `backend/policy_engine/__init__.py::engine_version` — the `"v1"` default (and `_VERSIONS`); or, less
+  invasive, `POLICY_ENGINE=v2` in `.env` (read at call time).
+- Tests pinning the default today: `test_policy_model`, `test_policy_derive` (Z), `test_policy_adapter`,
+  `test_policy_extract`, `test_policy_claim`, `test_policy_numbers`, `test_policy_reconcile`,
+  `test_policy_hardening` (A / AG) — each updated to the new contract, never loosened.
+- Implications: `DERIVED_VERSION` + v2 stamp -> every v1 field set is stale and rebuilt on its next prefetch;
+  stored cases stay on v1-era extractions through the P7 converter until re-read (billed per case); a case's
+  field cache is shared between engines.
+
+**B. Delete v1 paths** (irreversible; a later, separate decision after an approved default-v2 period):
+- v1 policy reads: `doc_repo` flat menu on policy documents, `extract_policy_structure[_all]` + recovery,
+  `_fire_policy_doc` / `_FIRE_POLICY_QUESTION`, `looks_like_schedule` gating of the structure pass.
+- v1 relevance: `doc_repo.refresh_policy_relevance` / `rejudge_policy_relevance`, the `report_prefetch`
+  re-judge stage, `repo_fill.policy_decision` / `si_decision` / section gating / `_relevant` / `_judged`.
+- v1 fallbacks: `_ai_policy_excess`, `_smart_excess_selection`, `_derive_deductible_excess`,
+  `_ai_extract_sum_insured`, the list / co-insurance regex, "As per Policy".
+- **Keep** `adapter.convert_v1` while any stored case carries a v1-era extraction (every stored case today) —
+  it is the migration path of `apply_v2` and of partial cases; remove it only under an approved migration
+  plan (all cases re-read, or saved v1 data retired).
+- Tests that require v1 (to be migrated, not deleted): quality gate, policy report data, applicability, cost
+  pass, optimization, Fire ILA + corrections, common layer, field matrix, document agnostic, realtest,
+  integrity gate, plan guards (policy sections), and the v1 parity halves of the adapter / extract / mapping
+  suites.
+
+**Rollback** (while v1 exists): set `POLICY_ENGINE=v1` (read at call time; no restart needed for the engine
+switch); the v2 stamp makes every v2 field set stale, so the next prefetch rebuilds v1 fields; a document
+holding a native read is re-extracted under v1 (BILLED — its `+p8` profile is not v1's); saved reports are
+never rewritten. Recommendation: no deletion until the real run is accepted, a default-v2 period is approved
+and the rollback requirement (how long v1 must stay switchable) is decided.
+
+### Blockers before live validation
+
+None technical. Required: the user's approval of the case set, the billed budget and the commands above.
+
+**P11 IN PROGRESS — offline hardening checkpoint complete; real / billed validation awaiting user approval.
+`POLICY_ENGINE` default v1; v1 retained; no real run made.**

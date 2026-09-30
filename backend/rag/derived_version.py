@@ -49,7 +49,8 @@ DERIVED_VERSION = "2026-09-24.p1"
 # engine is never served as if the other had produced it; under v1 (the default) the
 # stamp is exactly DERIVED_VERSION, unchanged. p8: the native policy read is the v2
 # policy model wherever a case carries it (a p7 v2 field set is not served as p8's).
-ENGINE_V2_SUFFIX = "+policy_engine.v2.p8"
+# p9: the claim-to-policy mapping gates the derivation (a p8 v2 field set carries no mapping).
+ENGINE_V2_SUFFIX = "+policy_engine.v2.p9"
 
 STAMP_KEY = "_derived_version"
 

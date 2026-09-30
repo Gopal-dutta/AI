@@ -85,6 +85,7 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_policy_extract.py` | Policy Intelligence Engine P8 (S1 / S2, the native policy read): `backend/policy_engine/extract.py` over the recorded synthetic replies (`tools/golden/policy/p8/`) and the ECHO reader (`tools/p8_echo.py`, a literal test double of the request's own text — tools only, never a model): the reader has ZERO claim context (every request line is the document's own text or fixed markup; no file name); S0 routes the read (claim form / certificate / not_policy / unknown never read; a policy_candidate's figures stay POLICY_SOURCE_UNCONFIRMED; the model never changes a role); deterministic unit windows with cell ids; strict JSON (any other key, a truncated or incomplete reply -> nothing enters); per-UNIT admission (a record from a unit the reply did not complete never enters; outside its request -> quarantined); bounded recovery (decompose, only missing units re-read, a lone unit split by blocks / rows, a completed child survives a failed sibling, holes named); the CODE reads every figure (cell / quote / anchors; wrong cell / page / label / figure / currency -> quarantine; TABLE CELL > DUPLICATE FLOWING TEXT incl. the cell the quote itself restates); anchors slice the source (not printed / printed twice / spanning another provision / truncated -> ANCHOR_UNGROUNDED); value concepts / states / currency never normalised or defaulted; program / section / interest separate; scopes only where stated; core, subjects, co-insurance, durations, references (resolved / ambiguous / missing, never a catalogue), the wording index (per-unit gaps re-read), endorsement evidence (candidates only; P4 decides); the native model round-trips and derives link-clean; SECTION IDENTITY (A62: a printed title is never a section's identity — title + the grounded P2 heading path above it (`Section.path`; the reader's proposed path only selects among prints, never stored) + interest + subject matter; a continuation / another window's re-mention is the same section; ambiguity keeps both, within and across documents; no endorsement supersession through identity); the ONE-WAY legacy projection; routing native / partial / P7 legacy fallback (never native -> legacy -> convert_v1); incomplete input fails closed in the projection; isolation, the P9 boundary, no literal; the local corpus sweep and the 03986 structural regression (`POLICY_EXTRACT_CORPUS=0` skips the corpus) |
 | `test_policy_mapping.py` | Policy Intelligence Engine P9 (S8, the grounded claim-to-policy mapping): `backend/policy_engine/mapping.py` with an INJECTED fake call (recorded / scripted replies, never a model). CLAIM-EVIDENCE GROUNDING against the stored claim-document page text (exact -> verified, representation-only -> fuzzy, absent / no quote -> ungrounded, cited on the wrong page -> ungrounded `GROUNDING_PAGE_MISMATCH` never repaired, several pages with none cited -> `QUOTE_AMBIGUOUS`, no stored text -> `CLAIM_TEXT_UNAVAILABLE`; an API / manual record supports with NO page status; the fact stays in the ClaimModel); THE GROUNDING GATE (a definite answer resting only on ungrounded support -> its type's open answer, `MAPPING_UNGROUNDED_SUPPORT` — the hallucinated-quote regression); ids (invented policy / claim / event ids, duplicate mapping ids); strict reply (empty / malformed / truncated / omitted / duplicate / unknown / illegal / wrong vocabulary / extra key / a figure in a reason); per-batch completion (a failed batch leaves only its records missing, never a valid prefix); sections, A62 (same title, different path -> separate by sid), `maps_affected_subject` (never a selection), exclusions (presence != engagement, never an effect, `potential` never demotes cover), warranties (applicability only, never a breach), trigger characterisation (never 'triggered', evaluated by derive; a limit "as per" one clause reads that clause), add-on lifecycle kept apart — each through `derive(policy, claim, mapping)`; no figures, compactness, event isolation, unknown family, provider contract, cache key + staleness, derive without a mapping unchanged, 03986 / BI-only / transit, the local corpus, `adapter.apply_v2` with an injected call (runs once per run, persisted, reused, fails closed, no v1 re-judge); isolation; the ONE claim-side / policy-side split `adapter.claim_documents` (P8's S0 route over the coarse doc_type, old repos unchanged — U) and a definite `maps_affected_subject` resting on its named, supported subjects (V) (`POLICY_MAPPING_CORPUS=0` skips the stored cases) |
 | `test_policy_derivation_panel.py` | Policy Intelligence Engine P10 (the Builder derivation panel, VIEW ONLY): `frontend/views/report/derivation.py` over schema-true synthetic derivations, the real fail-closed blob and every golden's real `_policy_derivation`: absent (v1) -> nothing, malformed -> "Derivation data could not be read", fail-closed -> "Policy derivation unavailable" + the error; every stored status verbatim (resolved / conflict_unresolved / resolved_per_subject, limit states, excess selected vs requires_confirmation with every candidate and no winner, add-on dimensions, exclusion potential never "excludes", a warranty never "breached", `mixed` kept), missing information, trigger graph order + policy / claim / mapping ids, events separate, unknown ids verbatim, no currency conversion, the input never mutated; no engine import, stdlib + streamlit only, no widget / session_state / field write, no renderer reads `_policy_derivation`; AppTest of the real Builder (Engineering AND Fire): zero added backend requests, no added button, the stored blob unchanged |
+| `test_policy_hardening.py` | Policy Intelligence Engine P11-A (the META / architectural guard, offline): the rollout state (POLICY_ENGINE defaults to v1, nothing sets v2, every v1 policy path and the P7 migration converter still present); the boundaries (isolation, no frontend engine import, no provider SDK / router / network / pipeline import in the engine — the adapter's local OCR-cache read the one exception — and the P8 read / P9 mapping reached only through INJECTED calls); the hard-coding audit with its literals read from the goldens and stored cases (case / claim numbers, insurer / insured names, golden source files and monetary figures, every money-sized literal a reviewed size bound, 'INR' never SUPPLIED as a value); a contract registry pinning each permanent contract and each OPEN insurance question (C1, C4 – C7, DD/MM) to its live guard in the phase suites; the family-blind probe (an unknown program family leaves every normative golden's definite results unchanged); the integrated v2 failure-mode matrix through `repo_fill._apply_policy_v2` (no policy / claim document, malformed / incomplete / failed native read, legacy-only and partial repos, missing wording, no / ambiguous loss date, projection failure, mapping failure / malformed / truncated / omitted record — fail closed, evidence kept, uncertainty named, no v1 AI stage, a native read never through `convert_v1`); the cache / version identities (P8 reader version, P9 mapping key over policy / claim / grounding / version, stale mappings never read, the v2 derived stamp tied to the reader and mapping versions); serialisation (round trips, older additive JSON, strict unknown keys); determinism under three PYTHONHASHSEED values; P10 view only and no client leak; tracked-file hygiene (no env / key / secret / storage content); ONE current documentation state with P11 in progress, never closed |
 
 `tools/policy_replay.py [GOLDEN ...] [--synthetic] [--trail] [--json]` is not a test
 — it runs the P6 derivation over the committed policy goldens (synthetic / confirmed
@@ -678,6 +679,12 @@ make no provider call themselves. The v1 relevance re-judge does not run. v1 is 
 - **Incomplete input is named, never filled**: a memo / clause / document the policy cites in
   text v1 never extracted is `UNLINKED_REFERENCE`, a P4 relation to a figure v1 never read is
   counted (`V1_UNREAD_RELATIONS`); neither enters the model.
+- **Engine output identity (P11-A)**: a stored P8 native read is reused only while its source text hash, its
+  extraction profile (`+p8`) AND its reader version (`extract.EXTRACT_VERSION`, `extract.read_current`) match —
+  an old-version read is read again by `doc_repo` and refused by `build_conversion` (fails closed), never merged as
+  current; the read record's own incomplete units fail the case closed even where its stored model omits them. The
+  v2 derived stamp (`derived_version.ENGINE_V2_SUFFIX`) moves whenever the engine's output changes (reader or
+  mapping version, a new stage) — `test_policy_hardening.py` pins it to (`EXTRACT_VERSION`, `MAPPING_VERSION`).
 
 ## 6. Report rules
 
@@ -1244,46 +1251,54 @@ as `AttributeError: Open.SaveAs`.
 
 *Replace this whole section when the next implementation completes. Do not append.*
 
-**Pass:** Policy Intelligence Engine **P10 — the Builder policy derivation panel (view only)**,
-CLOSED after its closure audit (`POLICY_ENGINE_CHANGELOG.md` "P10"). **P11 NOT STARTED.**
-**`POLICY_ENGINE` still defaults to `v1`.** Durable rules: §5.12 (P10 bullet), §3
-(`test_policy_derivation_panel.py`), plan §15.1.
+**Pass:** Policy Intelligence Engine **P11 — IN PROGRESS: OFFLINE HARDENING CHECKPOINT (P11-A) COMPLETE;
+REAL / BILLED VALIDATION (P11-B) AWAITING USER APPROVAL.** P0A – P10 closed (P7, P8, P9 reopened in this
+pass for A72 – A74 and reclosed). **`POLICY_ENGINE` still defaults to `v1`; every v1 path is retained; no
+real run has been made.** Details, benchmark, the real-run plan and the default-switch / v1-deletion
+inventory: `POLICY_ENGINE_CHANGELOG.md` "P11". Durable rules: §5.12 (engine output identity), §3
+(`test_policy_hardening.py`), plan §15.1.
 
-**Cost:** zero. The panel reads `_policy_derivation` from the fields the Builder already holds: no
-provider, OCR, embedding, mapping or extraction call and no new backend request (proved by AppTest
-request sets, Engineering and Fire). No backend file changed; no billed call was made in this pass.
+**Cost:** zero. Offline only (stored files, recorded replies, fakes, counting stubs; sockets and providers
+poisoned). No provider, OCR, embedding, website-API or mapping call; no `rebuild_case --extraction`.
 
 ### What changed
 
 | File | What |
 |---|---|
-| `frontend/views/report/derivation.py` (new) | pure `parse_policy_derivation` / `label_for` / `build_derivation_view` / `view_lines` / `technical_lines` + `render` |
-| `frontend/views/report/__init__.py` | `derivation.render(ctx.fields)` in the Policy tab of Engineering (after Policy Particulars) and Fire (end of its Policy tab) |
-| `tools/test_policy_derivation_panel.py` (new) | the P10 contract (70 checks) |
+| `backend/policy_engine/extract.py` | A72: `read_current` — a stored native read is current only for this reader version; `build_conversion` refuses an old-version read (fails closed); H1: the read record's incomplete units always reach the case model |
+| `backend/rag/doc_repo.py` | A72: the reuse test re-reads an old-version native read (v2 only; v1 unchanged) |
+| `backend/rag/derived_version.py` | A73: v2 stamp `+policy_engine.v2.p8` -> `.p9` (P9 changed `_policy_derivation`) |
+| `backend/policy_engine/__init__.py`, `derive.py` | A74: stale docstrings (no behaviour) |
+| `tools/test_policy_hardening.py` (new) | the P11-A META guard |
+| `tools/test_policy_extract.py` | A72 regression (A72-1 – A72-4) |
 
-`DERIVED_VERSION` NOT bumped (no derived field changed).
+`DERIVED_VERSION` NOT bumped (v1 output unchanged).
 
 ### Open work
 
-1. P11 (hardening, documentation, cleanup; v1 deletion only after an approved real run) NOT STARTED.
-2. Before v2 becomes default: a BILLED v1 vs v2 benchmark per stage (plan §15.1) — the counting
-   stub measures calls and prompt bytes, not real output tokens (a large schedule read may approach
-   the 12,000-token reply budget; a real case's mapping claim block is larger than the stub's); the
-   wording-index tier; the rollout decisions (a case switched between engines shares the field cache).
-3. Stored cases keep their v1-era policy extraction under v2 (P7 converter, sections with no path)
-   until re-read (`tools/rebuild_case.py <CASE> --extraction`, billed) and are mapped on their next v2
-   prefetch. Stored Fire policy reads have no `section_terms` until re-read. Engine-level OCR cache
-   entries of already-ingested scans keep their old page placement until `--clean` + re-upload.
-   P2 treats a line printed on >= 60% of pages as page-header noise.
-4. Real API re-test of 03989 (billed); person-name completion wired for the insured only;
-   `(attached as (Annexure: X))` wording from the narrative prompt.
-5. Pre-existing reds, identical on `12071fb`: `test_integrity_gate` (a completed document's fields),
-   `test_plan_guards` U-9 / X-13, `test_fire_ila_corrections` (04118 eyewitness section).
+1. **P11-B (the user's decision):** the billed real validation on the proposed cases (change record "P11",
+   real-run plan and acceptance criteria), then the separate decisions: v2 default, then (later) v1 deletion.
+2. Before v2 becomes default: real input / cached / output / reasoning tokens, USD and latency per stage (the
+   counting stub measures calls and prompt bytes only — a large schedule read may approach the 12,000-token reply
+   budget; a real case's mapping claim block is larger than the stub's); the wording-index tier; a case switched between engines
+   shares the field cache; rolling back from v2 re-extracts every native-read policy document under v1 (billed).
+3. No stored case has a BI / ALOP section: BI is validated on synthetic goldens only until a real BI case exists.
+4. Stored cases keep their v1-era policy extraction under v2 (P7 converter) until re-read
+   (`tools/rebuild_case.py <CASE> --extraction`, billed). Stored Fire policy reads have no `section_terms` until
+   re-read. Engine-level OCR cache entries of already-ingested scans keep their old page placement until `--clean`
+   + re-upload. P2 treats a line printed on >= 60% of pages as page-header noise.
+5. Pre-existing reds, identical on clean `3963af1` and unrelated to the engine: `test_integrity_gate` (a completed
+   document's fields), `test_plan_guards` U-9 / X-13, `test_fire_ila_corrections` (04118 eyewitness section),
+   and — since `a034758` made the insured-business web lookup opt-in — `test_claim_amount_business` (5) and
+   `test_report_content_43` (6), whose lookup guards still expect it on by default.
    `test_frontend_contract` SKIPs with no saved case state on disk.
-6. Carried over: `doc_repo.py:106` endorsement regex holds literal BACKSPACE characters (never
-   matches; shared v1 classification, left); the Engineering narrative can still state a disputed
-   rating; field cache / `ILA.json` keyed by report type only; unbounded
-   `storage/generated_reports/`; three session-id sanitizers; `DELETE /api/workspace/{sid}` does not
-   clear field memory; CORS `*` with no auth -- **do not expose the API beyond localhost**;
-   `_external_knowledge` sends the raw question to DuckDuckGo; the two rotted legacy drivers.
+6. Carried over: `doc_repo.py:106` endorsement regex holds literal BACKSPACE characters (never matches; shared v1
+   classification, left); the Engineering narrative can still state a disputed rating; field cache / `ILA.json`
+   keyed by report type only; unbounded `storage/generated_reports/`; three session-id sanitizers;
+   `DELETE /api/workspace/{sid}` does not clear field memory; CORS `*` with no auth -- **do not expose the API
+   beyond localhost**; `_external_knowledge` sends the raw question to DuckDuckGo; the two rotted legacy drivers;
+   the unlisted ad-hoc tools/test_*.py scripts are not maintained suites and are not guaranteed offline
+   (`test_llm_provider` poisons nothing and makes HTTP requests) — never run them as part of the offline suite;
+   real API re-test of 03989 (billed); person-name completion wired for the insured only;
+   `(attached as (Annexure: X))` wording from the narrative prompt.
    **Bump `DERIVED_VERSION` whenever a change alters WHAT a versioned derived field contains.**

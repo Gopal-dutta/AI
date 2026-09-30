@@ -2118,6 +2118,8 @@ def build_repo(
         or not (prev_docs.get(fn, {}) or {}).get("fields")
         or (prev_docs.get(fn, {}) or {}).get("src_hash") != src_hash[fn]
         or (prev_docs.get(fn, {}) or {}).get("extraction_profile", "") not in _ok_profiles
+        # a native read made by another version of the reader is not this reader's output
+        or (_pe_extract is not None and not _pe_extract.read_current(prev_docs.get(fn, {}) or {}))
     ]
     reused = [fn for fn in groups if fn not in to_extract]
     if reused:

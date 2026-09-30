@@ -7,8 +7,9 @@
 > A62 and RECLOSED; P9 — the grounded claim-to-policy mapping, S8, which under `POLICY_ENGINE=v2`
 > replaces the v1 relevance re-judge and delivers the claim-evidence grounding deferred from P5 —
 > closed after its closure audit — `POLICY_ENGINE_CHANGELOG.md`; P10 closed after its closure
-> audit). **Next eligible phase: P11 — NOT STARTED.**
-> `POLICY_ENGINE` still defaults to `v1`.
+> audit; P7 / P8 / P9 reopened during P11-A for A74 / A72 / A73 and RECLOSED).
+> **P11 — IN PROGRESS: offline hardening checkpoint (P11-A) complete; real / billed validation
+> (P11-B) awaiting user approval.** `POLICY_ENGINE` still defaults to `v1`; v1 retained; no real run yet.
 >
 > **Phase-closure rule (permanent):** a phase is complete only when its known defects
 > are resolved or explicitly classified as intentional later-phase work AND its exit
@@ -1570,6 +1571,8 @@ burglary, package, IAR + BI, MB + annexure, CAR + TPL, EEI.
 | `test_policy_adapter.py` | P7 | field contract, metadata, Fire keys, protected sources, surveyor-only notes |
 | `test_policy_extract.py` | P8 | recorded replies good / hallucinated / truncated / malformed; prompt audit; wording index |
 | `test_policy_mapping.py` | P9 | claim-evidence grounding (exact / fuzzy / wrong page / ambiguous / hallucinated / API / manual), the grounding gate, ids, strict reply, per-batch completion, per-type answer sets, A62, maps_affected_subject, exclusions / warranties / trigger characterisation / add-ons through derive, no figures, compactness, event isolation, cache + staleness, derive compatibility, 03986 / BI-only / transit, the local corpus and `apply_v2` with an injected call |
+| `test_policy_derivation_panel.py` | P10 | the Builder panel reads `_policy_derivation` only: absent / malformed / fail-closed states, every stored status verbatim, ids, events, trigger order, no engine import, no widget / field write / request, AppTest of the real Builder (Engineering and Fire) |
+| `test_policy_hardening.py` | P11-A | the META guard: rollout state (default v1, v1 retained), boundaries and injected calls, the hard-coding audit (literals read from goldens / stored cases), the contract + open-question registry, the family-blind probe, the integrated v2 failure-mode matrix, cache / version identities, serialisation, hash-seed determinism, P10 / client-leak, repository hygiene, one current documentation state |
 
 Every suite poisons `_cloud_complete`, `_openai_complete`, `_claude_complete`, the
 embedding call, Sarvam and the socket layer at import.
@@ -1775,10 +1778,14 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 - [x] Trigger graph, operative value (or conflict), limits, excess decision, add-on / exclusion / warranty states, missing info, confidence — plus sections / section decisions, subject mappings, admissibility inputs, findings, valuation / participation, per-event derivations, conversion summary, provenance and mapping ids.
 - [x] `frontend/views/report/derivation.py`: pure `parse_policy_derivation` / `label_for` / `build_derivation_view` / `view_lines` + a thin `render`, called from the Policy tab of Engineering AND Fire. `_policy_derivation` is the ONLY source; no engine import, no decision, no call, no widget, no field write; absent under v1 -> nothing shown; fail-closed -> "Policy derivation unavailable" + the error; malformed -> "Derivation data could not be read".
 - [x] `tools/test_policy_derivation_panel.py` (70).
-- **Status (2026-09-30): CLOSED** after its closure audit (zero known blockers; no backend file changed). P11 NEXT — NOT STARTED.
+- **Status (2026-09-30): CLOSED** after its closure audit (zero known blockers; no backend file changed). P11 followed (below).
 
 ### P11 — Hardening, documentation, cleanup
-- [ ] Full suites + compileall; hard-coding audit; CLAUDE.md durable rules + CURRENT IMPLEMENTATION STATE; v1 deletion after your approved real run.
+Two gates: **P11-A** offline hardening (zero spend) and **P11-B** the user-approved real run / rollout.
+- [x] P11-A: full suites + compileall; P0 – P10 revalidation; hard-coding audit; isolation and provider-call audit; the 7-case counting-stub v1 / v2 benchmark and field-key parity; cache / version / staleness, serialisation, determinism and failure-mode audits; open questions re-audited (C1 – C7, C9 still open); conservative cleanup; repository hygiene; `tools/test_policy_hardening.py`; CLAUDE.md durable rules + CURRENT IMPLEMENTATION STATE. Earlier-phase defects found and fixed by reopening their phase: A72 (P8), A73 (P9), A74 (P7, docs only).
+- [ ] P11-B (NOT AUTHORIZED YET): the billed real validation on the proposed cases, measured per stage (calls, input / cached / output / reasoning tokens, USD, latency), surveyor review, acceptance criteria (`POLICY_ENGINE_CHANGELOG.md` "P11").
+- [ ] Then, as SEPARATE decisions: v2 default (after an accepted real run); v1 deletion (only after an approved default-v2 period and a decided rollback requirement).
+- **Status (2026-09-30): IN PROGRESS** — offline hardening checkpoint complete; real / billed validation awaiting user approval; `POLICY_ENGINE` default v1; v1 retained.
 
 ---
 
@@ -1880,6 +1887,11 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 | 2026-09-29 | P9 closed after its closure audit; next eligible phase P10 (not started); P11 not started; `POLICY_ENGINE` default stays v1 | P9 audit |
 | 2026-09-29 | P9 REOPENED for A69 – A71: P8's S0 route outranks the coarse doc_type for the claim side (ONE split, `adapter.claim_documents`, for the ClaimModel AND the claim page text; old repos unchanged; P7 / P8 bridge revalidated); a definite `maps_affected_subject` rests on its named subjects, each supported; current docs no longer claim zero v2 provider calls; P9 RECLOSED; P10 not started; default v1 | independent post-commit review |
 | 2026-09-30 | P10 closed: the Builder derivation panel reads `_policy_derivation` only (view only, zero calls, zero decisions, surveyor-only, one implementation for Engineering and Fire); P11 not started; default v1 | P10 audit |
+| 2026-09-30 | P11 split into P11-A (offline hardening, zero spend) and P11-B (the approved real run); P11 stays IN PROGRESS until P11-B; v2 default and v1 deletion are separate later decisions | user (P11) |
+| 2026-09-30 | P8 REOPENED for A72 (a stored native read was reused across reader versions — `EXTRACT_VERSION` written, never compared): now part of the reuse identity, an old read is re-read / refused, never merged as current; RECLOSED | P11-A audit |
+| 2026-09-30 | P9 REOPENED for A73 (P9 changed `_policy_derivation` but left the v2 derived stamp at `.p8`): stamp `.p9`, pinned to the reader + mapping versions by the hardening guard; RECLOSED | P11-A audit |
+| 2026-09-30 | P7 REOPENED for A74 (docs only: the package docstring still said "no policy read or report integration yet"); RECLOSED | P11-A audit |
+| 2026-09-30 | P11-A offline hardening checkpoint complete; P11 IN PROGRESS; real validation awaiting approval; default v1; v1 retained | P11-A audit |
 
 ---
 
