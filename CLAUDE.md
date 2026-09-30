@@ -86,6 +86,7 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_policy_mapping.py` | Policy Intelligence Engine P9 (S8, the grounded claim-to-policy mapping): `backend/policy_engine/mapping.py` with an INJECTED fake call (recorded / scripted replies, never a model). CLAIM-EVIDENCE GROUNDING against the stored claim-document page text (exact -> verified, representation-only -> fuzzy, absent / no quote -> ungrounded, cited on the wrong page -> ungrounded `GROUNDING_PAGE_MISMATCH` never repaired, several pages with none cited -> `QUOTE_AMBIGUOUS`, no stored text -> `CLAIM_TEXT_UNAVAILABLE`; an API / manual record supports with NO page status; the fact stays in the ClaimModel); THE GROUNDING GATE (a definite answer resting only on ungrounded support -> its type's open answer, `MAPPING_UNGROUNDED_SUPPORT` — the hallucinated-quote regression); ids (invented policy / claim / event ids, duplicate mapping ids); strict reply (empty / malformed / truncated / omitted / duplicate / unknown / illegal / wrong vocabulary / extra key / a figure in a reason); per-batch completion (a failed batch leaves only its records missing, never a valid prefix); sections, A62 (same title, different path -> separate by sid), `maps_affected_subject` (never a selection), exclusions (presence != engagement, never an effect, `potential` never demotes cover), warranties (applicability only, never a breach), trigger characterisation (never 'triggered', evaluated by derive; a limit "as per" one clause reads that clause), add-on lifecycle kept apart — each through `derive(policy, claim, mapping)`; no figures, compactness, event isolation, unknown family, provider contract, cache key + staleness, derive without a mapping unchanged, 03986 / BI-only / transit, the local corpus, `adapter.apply_v2` with an injected call (runs once per run, persisted, reused, fails closed, no v1 re-judge); isolation; the ONE claim-side / policy-side split `adapter.claim_documents` (P8's S0 route over the coarse doc_type, old repos unchanged — U) and a definite `maps_affected_subject` resting on its named, supported subjects (V) (`POLICY_MAPPING_CORPUS=0` skips the stored cases) |
 | `test_policy_derivation_panel.py` | Policy Intelligence Engine P10 (the Builder derivation panel, VIEW ONLY): `frontend/views/report/derivation.py` over schema-true synthetic derivations, the real fail-closed blob and every golden's real `_policy_derivation`: absent (v1) -> nothing, malformed -> "Derivation data could not be read", fail-closed -> "Policy derivation unavailable" + the error; every stored status verbatim (resolved / conflict_unresolved / resolved_per_subject, limit states, excess selected vs requires_confirmation with every candidate and no winner, add-on dimensions, exclusion potential never "excludes", a warranty never "breached", `mixed` kept), missing information, trigger graph order + policy / claim / mapping ids, events separate, unknown ids verbatim, no currency conversion, the input never mutated; no engine import, stdlib + streamlit only, no widget / session_state / field write, no renderer reads `_policy_derivation`; AppTest of the real Builder (Engineering AND Fire): zero added backend requests, no added button, the stored blob unchanged |
 | `test_policy_hardening.py` | Policy Intelligence Engine P11-A (the META / architectural guard, offline): the rollout state (POLICY_ENGINE defaults to v1, nothing sets v2, every v1 policy path and the P7 migration converter still present); the boundaries (isolation, no frontend engine import, no provider SDK / router / network / pipeline import in the engine — the adapter's local OCR-cache read the one exception — and the P8 read / P9 mapping reached only through INJECTED calls); the hard-coding audit with its literals read from the goldens and stored cases (case / claim numbers, insurer / insured names, golden source files and monetary figures, every money-sized literal a reviewed size bound, 'INR' never SUPPLIED as a value); a contract registry pinning each permanent contract and each OPEN insurance question (C1, C4 – C7, DD/MM) to its live guard in the phase suites; the family-blind probe (an unknown program family leaves every normative golden's definite results unchanged); the integrated v2 failure-mode matrix through `repo_fill._apply_policy_v2` (no policy / claim document, malformed / incomplete / failed native read, legacy-only and partial repos, missing wording, no / ambiguous loss date, projection failure, mapping failure / malformed / truncated / omitted record — fail closed, evidence kept, uncertainty named, no v1 AI stage, a native read never through `convert_v1`); the cache / version identities (P8 reader version, P9 mapping key over policy / claim / grounding / version, stale mappings never read, the v2 derived stamp tied to the reader and mapping versions); serialisation (round trips, older additive JSON, strict unknown keys); determinism under three PYTHONHASHSEED values; P10 view only and no client leak; tracked-file hygiene (no env / key / secret / storage content); ONE current documentation state with P11 in progress, never closed; the real-pilot registry (A76 – A79, H2, H3 each pinned to its live guard) and H4 (`tools/policy_engine_pin.py` runs a comparison step under the requested, asserted engine) |
+| `test_policy_windowing.py` | P11 H5 / A83, offline: proactive structure-aware P8 windowing — the part limit and the initial window limit decoupled, every part exactly once in order, deterministic, a row never sliced, split tables keep id / header / path, the dense synthetic schedule split before any call (old vs new shape), bounded recovery per initial window (a good window never repeated, an always-truncating one bounded by `RECOVERY_MAX_CALLS`), one section / core facts / later provisions / P4 component relations across windows, `MAX_TOKENS` unchanged, no provider / case literal, reader p8.5 + stamp `.p9.a83` |
 | `test_provider_accounting.py` | provider timeout + accounting (P11 H2 / H3), offline (scripted httpx, temp ledger, budget file untouched): the read timeout is REQUEST-AWARE and bounded (`router.read_timeout`: a P8 full read gets its allowance-sized timeout, classify / narrative keep the base, the ceiling holds); EVERY outbound attempt is a ledger row (success observed; timeout / transport / HTTP error with usage unavailable, cost unknown, tokens and cost NULL — never 0; a malformed body keeps its reported usage); attempts numbered, retries bounded, repeated timeouts fail closed; no secret in any row; `get_case_ledger`, the attribution telemetry and `llm_cost_report.py` count unknown attempts apart; historical rows load |
 
 `tools/policy_replay.py [GOLDEN ...] [--synthetic] [--trail] [--json]` is not a test
@@ -688,6 +689,14 @@ make no provider call themselves. The v1 relevance re-judge does not run. v1 is 
   kept; a figure P3 refuses only for `CURRENCY_CONFLICT` or `VALUE_CONCEPT_DISAGREEMENT` is kept with that attribute
   unknown (concept `unknown`, never the proposed meaning, never a primary SI). No currency from geography, insurer,
   family, formatting or the claim; no conversion. A percentage figure is never a monetary amount (`_figure_key`).
+- **Proactive structure-aware P8 windowing (H5 / A83)**: two limits, never one. `extract.PART_MAX_CHARS` protects
+  STRUCTURE (a larger unit is split only at P2 split points — whole blocks, whole table rows, the table id / caption /
+  path / header re-rendered on each subset); `extract.WINDOW_CHARS` (full 18,000, index 40,000) bounds the INITIAL
+  request: complete parts packed in document order, every part in exactly one window, deterministic, never a
+  relevance filter (P8 stays exhaustive, never retrieval). Bounded decomposition stays the fallback; never a
+  same-request retry, a larger `MAX_TOKENS` or a continuation. Cross-window relations / totals / section identity /
+  core facts come from the merge and P4 over the whole document, never from the model. Window construction is
+  provider-agnostic. A full limit change moves `EXTRACT_VERSION` (the model sees different requests).
 - **One scope normaliser (A77)**: every scope dimension is read through `extract.normalize_scope` — a scalar string
   is ONE entry, never its characters; a dict / number / nested entry is refused and named.
 - **A lone header row closing a page (A79)** — one all-label row P2's header shape declines — is the header of the
@@ -1294,45 +1303,33 @@ fakes; sockets and providers poisoned). The pilot audit folder was read, never m
 
 ### What changed
 
-The A80/A81/A82 offline repair adds generic evidence-number hardening. `grounding.py` keeps numeric
-digits owned by deterministic P2/P3 evidence and rejects provider-proposed digits that disagree with
-the cited evidence. `REPRESENTATION_CONFLICT` is reserved for proven duplicate representations (a
-P2 duplicate link, or an immediately adjacent flow/table record with the exact printed row label),
-never a loose same-page label match. The first inspection of 03986 incorrectly associated
-`169237877.1` with Indigenous Machinery; preserved-artifact tracing corrected that: Indigenous
-Machinery is the correctly normalised `1692378771`, while `169237877.1` is a separate page-3 Limit
-of Indemnity value. The actual failure was semantic/projection: the grounded Indigenous Machinery
-row remained `unknown` and therefore was not an SI component. `adapter.py` and `extract.py` now use
-the same P4 rule: only a grounded `unknown` / `policy_si` source in a strong structural-plus-
-arithmetic `component_of` relation whose grounded target is established `policy_si` becomes
-`si_component`. Invoice, declared, limit, claim, and unknown-total semantics remain distinct.
-`policy_ontology.json` adds only that generic quarantine reason; it contains no case, insurer,
-policy-family, or contractual shortcut. `mapping.py` keeps strict parsing unchanged and strengthens
-the provider transport instruction to require one complete JSON object as the first and only bytes.
-The native-read semantics are now `EXTRACT_VERSION=p8.4`, with v2 suffix `.p9.a82`; the controlled
-03986 rerun is still required. P11 remains IN PROGRESS, v2 remains non-default, and v1 is retained.
+**H5 / A83 — proactive structure-aware P8 windowing.** The targeted real p8.4 attempt on 03986 sent ONE dense
+full-read window (27,495 rendered chars, 45 parts) and got 12,000 output tokens back — truncated, USD 0.226191,
+121.6 s (historical evidence; bounded recovery itself was proven correct offline). The structural part limit and the
+initial request window are now decoupled (§5.12): `PART_MAX_CHARS` 40,000 (unchanged structure) and
+`WINDOW_CHARS` full 18,000 / index 40,000, calibrated offline over the 9 stored full-read policy documents (26 -> 51
+windows in total; only two single-window documents become two; none 3+). 03986's schedule is now two initial windows
+(17,875 / 9,620 chars; 22 / 23 parts; all 45 exactly once). Recovery, `MAX_TOKENS` and P9 unchanged. Earlier
+A76 – A82 rules live in §5.12 / §9 and `POLICY_ENGINE_CHANGELOG.md`.
 
 | File | What |
 |---|---|
-| `backend/policy_engine/extract.py` | A76: the reader's proposed currency is never sent as a claim to verify — the EVIDENCE's currency (P3: marker / bound header) or unknown, a disagreeing proposal named `CURRENCY_UNGROUNDED`, the grounded amount kept; A78: a figure refused only for an attribute (`CURRENCY_CONFLICT`, `VALUE_CONCEPT_DISAGREEMENT`) is kept (currency / concept unknown, named); a percentage figure is never a monetary amount (`_figure_key`); A77: `normalize_scope`, the ONE scope normaliser (a scalar is one entry); `EXTRACT_VERSION` p8.1 -> p8.2 |
-| `backend/policy_engine/layout.py` | A79: a lone all-label row closing page N (P2's header shape declines it, e.g. > 100 characters) is the header of a same-width headerless figure row opening page N+1 (`_lone_header_row`, HEADER_FROM_PREVIOUS_PAGE) |
-| `backend/llm/router.py` | H2: `read_timeout(output_tokens, base)` — request-aware, bounded (`LLM_TIMEOUT_OVERHEAD_SEC`, `LLM_MIN_OUTPUT_TOKENS_PER_SEC`, `LLM_MAX_READ_TIMEOUT_SEC`, `ANTHROPIC_TIMEOUT`); H3: `record_failed_attempt` — every failed attempt is a ledger row (usage unavailable, cost unknown, tokens / cost null); a malformed Anthropic body keeps its reported usage; unknown attempts counted apart in `get_case_ledger` and the attribution telemetry |
-| `backend/rag/derived_version.py` | v2 stamp `.p9.a75` -> `.p9.a79` (a p9.a75 v2 field set lacks the values A76 – A79 keep) |
-| `tools/llm_cost_report.py` | `KNOWN LEDGERED COST` and `UNPRICED / UNKNOWN ATTEMPTS` printed apart; an unknown attempt is never priced; historical rows load unchanged |
-| `tools/policy_engine_pin.py` (new) | H4: `pinned_engine(version)` — every v1 / v2 comparison step runs under an explicit, asserted engine |
-| `tools/test_provider_accounting.py` (new) | H2 / H3 offline suite (fake httpx, temp ledger) |
-| `tools/test_policy_extract.py`, `tools/test_policy_hardening.py` | A76 – A79 regressions (K2 moved to the new contract); registry rows, H4, the p8.2 stamp pin |
+| `backend/policy_engine/extract.py` | `PART_MAX_CHARS` + `WINDOW_CHARS[mode]`; `read_document(window_chars=None)`; `stats["window_chars"]`; `EXTRACT_VERSION` p8.4 -> p8.5 |
+| `backend/rag/doc_repo.py` | `POLICY_READ_WINDOW_CHARS` is now only an explicit initial-window override (no longer the part limit) |
+| `backend/rag/derived_version.py` | v2 stamp `.p9.a82` -> `.p9.a83` |
+| `tools/test_policy_windowing.py` (new) | W1 – W5 (24 checks) |
+| `tools/test_policy_extract.py`, `tools/test_policy_hardening.py` | S5 / SI9 pass `window_chars` explicitly (the new contract); the p8.5 stamp pin |
 
 `DERIVED_VERSION` NOT bumped (v1 output unchanged).
 
 ### Open work
 
-The current offline repair uses native reader `EXTRACT_VERSION=p8.4` and v2 suffix
-`+policy_engine.v2.p9.a82`; `MAPPING_VERSION` remains `p9.2`. The real P9 response was not
+The current offline repair uses native reader `EXTRACT_VERSION=p8.5` and v2 suffix
+`+policy_engine.v2.p9.a83`; `MAPPING_VERSION` remains `p9.2`. The real P9 response was not
 preserved, so prompt hardening is not proof of provider transport reliability until rerun.
 
 1. **The controlled real rerun of 03986 (the user's decision):** it rebuilds every P8 native read (reader
-   p8.4 — fresh, billed P8 calls) under `pinned_engine`, then the P11-B acceptance criteria; then the separate
+   p8.5 — fresh, billed P8 calls) under `pinned_engine`, then the P11-B acceptance criteria; then the separate
    decisions: v2 default, then (later) v1 deletion.
 2. Before v2 becomes default: real input / cached / output / reasoning tokens, USD and latency per stage (a large
    schedule read approaches its 12,000-token allowance); the wording-index tier; a case switched between engines

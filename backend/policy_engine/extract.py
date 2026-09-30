@@ -39,7 +39,7 @@ from backend.policy_engine import model as M
 from backend.policy_engine import numbers as N
 from backend.policy_engine import ontology as O
 
-EXTRACT_VERSION = "p8.4"                 # p8.4: A82 target-policy-SI component refinement
+EXTRACT_VERSION = "p8.5"                 # p8.5: A83 proactive structure-aware initial windows
 PROFILE_SUFFIX = "+p8"                    # doc_repo extraction_profile marker of a v2 policy-class record
 READ_OP = "policy_read"                  # the ledger operation name of a P8 call
 
@@ -52,7 +52,16 @@ READ_MODES = {"schedule": "full", "endorsement": "full", "annexure": "full", "de
 # the bounds of the existing completion / recovery contract (doc_repo M-1): per ORIGINAL window
 RECOVERY_MAX_DEPTH = 2
 RECOVERY_MAX_CALLS = 7
-WINDOW_CHARS = 40000
+# Two different limits (A83). PART_MAX_CHARS protects STRUCTURE: a unit larger than it is split at its P2
+# split points (whole blocks / whole table rows). WINDOW_CHARS bounds the INITIAL REQUEST: whole parts are
+# packed, in document order, into windows of at most this many rendered characters — a response-size risk
+# control, never a relevance filter (every part is in exactly one window). FULL is calibrated from the
+# offline stored-corpus sweep and the observed output density of a truncated full read (a 27,495-char
+# dense schedule window exhausted the 12,000-token full allowance, i.e. >= ~0.44 output tokens per
+# rendered character): 18,000 chars keeps the expected output near 2/3 of the allowance. INDEX is
+# unchanged (no evidence yet). A part larger than its window is sent alone; recovery stays the fallback.
+PART_MAX_CHARS = 40000
+WINDOW_CHARS = {"full": 18000, "index": 40000}
 MAX_TOKENS = {"full": 12000, "index": 9000}
 
 # policy-core facts the reader returns (the v1 POLICY / ENDORSEMENT menu keys with a policy
@@ -263,7 +272,7 @@ def _render_blocks(layout: LY.LayoutDocument, block_ids: List[str], rows: Option
     return "\n".join(x for x in out if x)
 
 
-def parts_for(layout: LY.LayoutDocument, max_chars: int = WINDOW_CHARS) -> List[_Part]:
+def parts_for(layout: LY.LayoutDocument, max_chars: int = PART_MAX_CHARS) -> List[_Part]:
     """Every LEAF unit as one part; a unit larger than a window is split at its P2 split points
     (whole blocks, whole table rows) into u<k>#1, u<k>#2 ... — never inside a block or a row. A unit
     that renders nothing (only recurring letterhead / footer noise) has nothing to read and is no part."""
@@ -340,7 +349,7 @@ def split_part(layout: LY.LayoutDocument, part: _Part) -> List[_Part]:
     return out if len(out) > 1 else []
 
 
-def windows_for(parts: List[_Part], max_chars: int = WINDOW_CHARS) -> List[List[_Part]]:
+def windows_for(parts: List[_Part], max_chars: int = WINDOW_CHARS["full"]) -> List[List[_Part]]:
     """Whole parts packed in document order into windows of at most `max_chars` rendered characters."""
     wins: List[List[_Part]] = []
     cur: List[_Part] = []
@@ -1785,7 +1794,8 @@ def _index_gaps(layout: LY.LayoutDocument, parts: List[_Part], obj: dict) -> Lis
     return gaps
 
 
-def read_document(doc_id: str, pages: List[dict], call: Call, *, max_chars: int = WINDOW_CHARS,
+def read_document(doc_id: str, pages: List[dict], call: Call, *, max_chars: int = PART_MAX_CHARS,
+                  window_chars: Optional[int] = None,
                   max_depth: int = RECOVERY_MAX_DEPTH, max_calls: int = RECOVERY_MAX_CALLS,
                   workers: int = 1, layout: Optional[LY.LayoutDocument] = None) -> DocumentRead:
     """The native read of ONE document. Every unit of every window is either COMPLETED by a usable reply
@@ -1805,7 +1815,8 @@ def read_document(doc_id: str, pages: List[dict], call: Call, *, max_chars: int 
     mode = rt["mode"]
     parts = parts_for(lay, max_chars)
     out.units = [p.pid for p in parts]
-    wins = windows_for(parts, max_chars)
+    win_chars = window_chars or WINDOW_CHARS[mode]
+    wins = windows_for(parts, win_chars)
     lock = threading.Lock()
     counter = [0]
     diag: List[str] = []
@@ -1884,7 +1895,7 @@ def read_document(doc_id: str, pages: List[dict], call: Call, *, max_chars: int 
     out.policy = g.build(incomplete)
     out.rows, out.effects, out.notes = g.rows, g.effects, g.notes
     out.incomplete_units, out.calls = incomplete, counter[0]
-    out.stats = {"windows": len(wins), "units": len(parts), "grounding": dict(g.grounding),
+    out.stats = {"windows": len(wins), "window_chars": win_chars, "units": len(parts), "grounding": dict(g.grounding),
                  "values": len(g.values), "provisions": len(g.provisions), "quarantined": len(g.quarantine),
                  "sections": len(g.sections), "subjects": len(g.subjects), "admission": dict(g.admission),
                  "replies": len(replies)}

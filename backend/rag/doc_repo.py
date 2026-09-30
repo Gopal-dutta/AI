@@ -2275,7 +2275,7 @@ def build_repo(
                 return "", False
         read = _pe_extract.read_document(
             fn, [], _p8_call, layout=lay, workers=_max_concurrent(),
-            max_chars=int(os.getenv("POLICY_READ_WINDOW_CHARS", str(_pe_extract.WINDOW_CHARS))),
+            window_chars=int(os.getenv("POLICY_READ_WINDOW_CHARS") or 0) or None,
             max_depth=_RECOVERY_MAX_DEPTH, max_calls=_RECOVERY_MAX_CALLS)
         flat, fpages = _pe_extract.legacy_fields(read, profile)
         if read.incomplete_units:

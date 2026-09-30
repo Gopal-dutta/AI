@@ -939,7 +939,7 @@ _c2 = EX.build_conversion(case_repo(CASE_DOCS, {"documents": dict(case_repo(CASE
 q("S4 no provision disappears because of the claim: two different claims -> the SAME provisions and values",
   lambda: [x.to_dict() for x in _c1.policy.provisions] == [x.to_dict() for x in _c2.policy.provisions]
   and [v.to_dict() for v in _c1.policy.values] == [v.to_dict() for v in _c2.policy.values])
-_wlog = read(W, Fake(lambda us: dict(rec(W), units_completed=us)), max_chars=400).fake.log
+_wlog = read(W, Fake(lambda us: dict(rec(W), units_completed=us)), max_chars=400, window_chars=400).fake.log
 q("S5 no whole-booklet dump: each window request carries ONLY its own units' text (and the rules prefix no text)",
   lambda: len(_wlog) > 1 and all(re.findall(r"=== UNIT (\S+) ", c["prompt"]) == c["units"] for c in _wlog)
   and len({u for c in _wlog for u in c["units"]}) == sum(len(c["units"]) for c in _wlog)
@@ -1220,7 +1220,7 @@ q("SI8 the same title reprinted on a CONTINUATION page (same P2 parents) is the 
   lambda: len(_cont.policy.sections) == 1 and {v.sid for v in _cont.policy.values} == {_cont.policy.sections[0].sid})
 _win = read("cont.pdf", Fake(lambda us: {"sections": [_sec("K", [], ["building"])],
                                          "values": [_v("Building", "K", "Building: Rs. 10,00,000", "10,00,000")]}),
-            pages=CONT, max_chars=120)
+            pages=CONT, max_chars=120, window_chars=120)
 q("SI9 the same section named again by ANOTHER window's reply is de-duplicated (one section, windows > 1)",
   lambda: _win.stats["windows"] > 1 and len(_win.policy.sections) == 1)
 q("SI10 JSON round-trip keeps the path (Section and the whole DocumentRead)",

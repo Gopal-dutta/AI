@@ -11,8 +11,8 @@ is final once the phase is closed.
   real P11-B pilot (03986) was **STOPPED — BLOCKED** on three code / infrastructure defects and one
   harness issue; no further real call was made. They were **repaired OFFLINE** ("P11-B pilot 03986 —
   BLOCKED; offline repair", below: A76 – A79, H2 – H4).
-  **The controlled real rerun of 03986 is REQUIRED and NOT RUN — awaiting the user's approval**; it rebuilds every P8 native read (reader `p8.4`, fresh
-  billed P8 calls). P11 is not closed. The current offline repair uses reader `p8.4` and requires
+  **The controlled real rerun of 03986 is REQUIRED and NOT RUN — awaiting the user's approval**; it rebuilds every P8 native read (reader `p8.5`, fresh
+  billed P8 calls). P11 is not closed. The current offline repair (H5 / A83) uses reader `p8.5` and requires
   the next controlled rerun to rebuild native reads.
 - **Latest fully closed phase: P10** — the Builder policy derivation panel (view only). P0A – P10 closed;
   during P11-A three earlier phases were **reopened, fixed, revalidated and RECLOSED**: P8 (A72 — the P8
@@ -25,6 +25,58 @@ is final once the phase is closed.
   (its storage holds the pilot's native reads — never v1-era input, A75).
 - **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag). **v1 retained** — no
   v1 path deleted. One real pilot was made and stopped (evidence only); the controlled rerun is not run.
+
+### H5 / A83 proactive structure-aware P8 windowing (2026-09-30, starting commit `0ea634e`; P11 IN PROGRESS)
+
+Historical validation evidence (the targeted real p8.4 attempt on 03986's policy schedule): ONE initial full-read
+window of 27,495 rendered characters / 45 structural parts (prompt 29,608 chars, 14,507 input tokens) returned
+12,000 output tokens — the whole full allowance — **truncated**, USD 0.226191, 121.6 s. The offline diagnosis proved
+production bounded recovery correct (the parent decomposes into 22 + 23 parts, is never re-sent, max seven calls per
+original window; the single-call stop was an external harness interruption). The defect was COST / RELIABILITY: P8
+knowingly started with a dense window that could exhaust the output allowance and paid for the truncated answer
+before decomposing.
+
+Fix: one `max_chars` used to govern BOTH structural part splitting and initial request packing. They are now
+DECOUPLED in `extract.py`: `PART_MAX_CHARS = 40000` (a unit larger is split at its P2 split points — whole blocks,
+whole table rows, table id / caption / path / header re-rendered on every row subset — unchanged) and
+`WINDOW_CHARS = {"full": 18000, "index": 40000}` (complete parts packed in document order; every part in exactly one
+window; deterministic; no relevance filter; a part larger than its window goes alone). `read_document(...,
+window_chars=None)` picks the mode's limit; `doc_repo` passes `POLICY_READ_WINDOW_CHARS` only as an explicit
+window override. Bounded recovery (`RECOVERY_MAX_DEPTH` 2, `RECOVERY_MAX_CALLS` 7 per ORIGINAL window, `split_part`,
+`decompose`, incomplete-unit accounting) is unchanged and remains the fallback; no same-request retry, no larger
+budget, no continuation; `MAX_TOKENS["full"]` stays 12,000. The rules prefix (the provider cache prefix) is the same
+stable text on every window; no document text is added as a cache context. P4 relations, section identity and core
+facts are computed / merged over the whole document after the window replies (never asked of the model).
+
+Calibration (offline, the 9 stored policy documents S0 routes as full reads; no index-mode document is stored, so
+INDEX is unchanged):
+
+| limit | windows | median/doc | max/doc | max chars/window | max parts | max rows | 1-window docs -> multi |
+|---|---|---|---|---|---|---|---|
+| 12,000 | 75 | 3 | 31 | 39,405* | 22 | 65 | 3 |
+| 16,000 | 58 | 2 | 22 | 39,405* | 29 | 81 | 2 |
+| 18,000 | 51 | 2 | 20 | 39,405* | 27 | 81 | 2 |
+| 20,000 | 48 | 2 | 18 | 39,405* | 30 | 104 | 2 |
+| 24,000 | 40 | 2 | 15 | 39,405* | 36 | 111 | 2 |
+| 30,000 | 33 | 1 | 12 | 39,405* | 46 | 114 | 0 |
+| 40,000 | 26 | 1 | 9 | 39,983 | 54 | 149 | 0 |
+
+\* one stored structural part is 39,405 chars on its own (under the part limit; sent alone, recovery-backed).
+Reason for 18,000: the truncated window shows an output density of >= ~0.44 output tokens per rendered character;
+18,000 chars keeps the expected output near 2/3 of the 12,000 allowance, where 24,000 (~10,500) leaves little
+headroom and 16,000 adds windows with no change in which documents split. Only two single-window documents become
+two windows (1 -> 2); none becomes 3+; the multi-window documents grow in proportion to their size (3 -> 7, 6 -> 12,
+9 -> 20, 3 -> 5) — at 40,000 chars their windows (~38 – 40k) were beyond the observed truncation size anyway, so each
+was a predicted truncated call followed by decomposition. No document multiplies unusually.
+
+03986 policy schedule offline (stored page text, no provider): OLD one window 27,495 chars / 45 parts / 59 table
+rows; NEW two windows — w1 17,875 chars, 22 parts (u1 – u23 less u13), pages 1 – 3, 37 rows; w2 9,620 chars, 23 parts
+(u24 – u48 less u38 / u47), pages 3 – 5, 22 rows; all 45 parts exactly once. **A real p8.5 read has NOT run.**
+
+`EXTRACT_VERSION` p8.4 -> **p8.5** (the model sees different requests; stored p8.4 reads are not current);
+`ENGINE_V2_SUFFIX` `.p9.a82` -> **`.p9.a83`**; `MAPPING_VERSION` stays p9.2 (P9 unchanged); v1 `DERIVED_VERSION`
+unchanged. Guard: `tools/test_policy_windowing.py` (W1 – W5). P11 remains IN PROGRESS; the targeted real 03986 p8.5
+rerun is REQUIRED and not run; v2 remains non-default; v1 retained.
 
 ### A80/A81/A82 offline repair (2026-09-30; P11 IN PROGRESS)
 
