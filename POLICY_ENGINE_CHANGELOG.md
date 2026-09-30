@@ -12,7 +12,8 @@ is final once the phase is closed.
   harness issue; no further real call was made. They were **repaired OFFLINE** ("P11-B pilot 03986 —
   BLOCKED; offline repair", below: A76 – A79, H2 – H4).
   **The controlled real rerun of 03986 is REQUIRED and NOT RUN — awaiting the user's approval**; it rebuilds every P8 native read (reader `p8.2`, fresh
-  billed P8 calls). P11 is not closed.
+  billed P8 calls). P11 is not closed. The current offline repair uses reader `p8.3` and requires
+  the next controlled rerun to rebuild native reads.
 - **Latest fully closed phase: P10** — the Builder policy derivation panel (view only). P0A – P10 closed;
   during P11-A three earlier phases were **reopened, fixed, revalidated and RECLOSED**: P8 (A72 — the P8
   reader version was not part of a stored native read's reuse identity; and, after the checkpoint commit
@@ -24,6 +25,28 @@ is final once the phase is closed.
   (its storage holds the pilot's native reads — never v1-era input, A75).
 - **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag). **v1 retained** — no
   v1 path deleted. One real pilot was made and stopped (evidence only); the controlled rerun is not run.
+
+### A80/A81 offline repair (2026-09-30; P11 IN PROGRESS)
+
+The controlled 03986 run exposed an A80 provider/evidence numeric mismatch: a malformed proposed
+numeral could survive into a native policy value. Numeric amount digits now come only from
+deterministic grounded P2/P3 evidence; provider proposals may identify records, cite evidence, or
+propose meaning, but cannot alter digits. A genuine conflict between distinct source
+representations with the same grounded label fails closed as `REPRESENTATION_CONFLICT`; arithmetic
+reconciliation remains validation only. `EXTRACT_VERSION` moved from p8.2 to p8.3 and the v2
+suffix moved from `.p9.a79` to `.p9.a80`. `MAPPING_VERSION` remains p9.2 because MappingResult
+semantics and schema did not change.
+
+The real P9 run failed strict-JSON parsing, but its raw provider response was not preserved, so the
+original formatting defect cannot be classified. The strict parser remains strict: no markdown
+fences, leading/trailing prose, multiple objects, partial/truncated objects, omitted IDs, invented
+IDs, or unknown keys are salvaged. The mapping prompt now requires one complete JSON object as the
+first and only bytes. This hardens the provider instruction but cannot prove the previous real
+provider formatting failure is eliminated until the controlled rerun. P9 remains one semantic
+mapping judgement per batch; a failed mapping still fails closed, with no v1 fallback.
+
+P11 remains IN PROGRESS. The targeted v2-only 03986 rerun is REQUIRED and has not run; v2 remains
+non-default and v1 is retained.
 
 ## Phase-closure rule (permanent)
 

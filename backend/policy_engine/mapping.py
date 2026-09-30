@@ -428,6 +428,10 @@ RULES
 7. Never invent a claim fact, a stage, a damaged item, a policy scope or any wording.
 8. "reason": one short sentence, no figures.
 
+TRANSPORT CONTRACT: emit the JSON object as the first and only bytes of the reply. Do not emit Markdown
+fences, a language tag, leading prose, an explanation, trailing prose, or a second object. Do not return an
+empty reply. The complete object must be emitted before the response ends; a partial prefix is invalid.
+
 Return STRICT JSON only, exactly:
 {"event_id": "<the event id>", "records": [{"id": "...", "answer": "...", "claim_ids": [...], "reason": "..."}]}
 Every requested record id exactly once; no other keys."""

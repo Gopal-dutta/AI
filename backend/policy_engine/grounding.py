@@ -461,6 +461,17 @@ def concept_disagrees(concept: str, context: str) -> Tuple[bool, set]:
     sig = concept_signals(context)
     if not sig or not concept:
         return False, sig
+    # An invoice-cost column is not, by itself, claim-side evidence.  In an
+    # erection schedule it can be a printed component of the declared policy
+    # value.  The structural headings are deterministic evidence of that
+    # meaning; the provider's label or figure never supplies it.
+    if concept == "si_component" and "invoice" in sig and re.search(
+            r"(?:plant\s*(?:and|&)\s*equipment|machinery)\s+(?:to\s+be\s+erected|fabricated|manufactured)"
+            r"|material\s+damage",
+            context or "", re.I):
+        sig = set(sig) - {"invoice"}
+        if not sig:
+            return False, sig
     return (not any(concept in _COMPATIBLE[s] for s in sig)), sig
 
 
@@ -667,6 +678,30 @@ def ground_proposal(p: Dict[str, Any], docs) -> GroundingResult:
     if hit.quarantined:
         for code in hit.reason_codes:
             fail(code, "the evidence itself is quarantined (%s)" % code)
+
+    # A flowing-text and table representation may look like duplicates while
+    # carrying different digits.  Do not silently prefer the table (or the
+    # flow) in that case.  The caller must establish provenance or quarantine
+    # the proposal.  This check is deliberately label-scoped so unrelated
+    # figures on the same page do not become a false conflict.
+    if p.get("quote") and not p.get("cell_id") and p.get("label") and hit.number is not None and hit.grounding.page is not None:
+        label_tokens = _tokens(p.get("label"))
+        if len(label_tokens) >= 2:
+            def fact_context(f: NumericFact) -> str:
+                g = f.grounding
+                return " ".join(list(g.headers) + [g.row_label or "", g.left_label or "",
+                                                   g.caption or "", " ".join(g.heading_path or []),
+                                                   g.raw_context or "", g.raw_quote or ""])
+
+            related = [f for f in fs.facts if f.number is not None and f.number.normalized is not None
+                       and f.grounding.page == hit.grounding.page
+                       and label_tokens <= _tokens(fact_context(f))]
+            numbers = {f.number.normalized for f in related}
+            if len(numbers) > 1:
+                fail("REPRESENTATION_CONFLICT",
+                     "the cited representation has conflicting grounded numbers %s for %r" %
+                     (sorted(numbers), p.get("label")))
+                return done()
     # label and heading must be the evidence's own
     if p.get("label"):
         lt = _tokens(p["label"])

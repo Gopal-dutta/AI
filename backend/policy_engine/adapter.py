@@ -605,13 +605,13 @@ class _Converter:
             rel = M.Relation.from_dict(r.to_dict())
             rel.source, rel.target = s, t
             self.relations.append(rel)
-            if r.type == "component_of" and r.strength == "strong" and vals[s].value_concept == "policy_si":
+            if r.type == "component_of" and r.strength == "strong" and vals[s].value_concept in ("policy_si", "unknown"):
                 vals[s].value_concept = "si_component"
                 vals[s].derivation = M.DerivationInfo(method="rule", inputs=[r.rid or r.source, r.target],
                                                       relation_ids=[r.rid] if r.rid else [], confidence="high",
                                                       reason_codes=["SI_COMPONENT"],
-                                                      notes=["a strong component relation (P4) re-classified the v1 "
-                                                             "sum insured row as a component of its total"])
+                                                      notes=["a strong component relation (P4) re-classified the "
+                                                             "grounded value row as a component of its total"])
         named = set()
         for ref in g.references:
             frm = self.fact_vid.get(ref.from_ or "")

@@ -39,7 +39,7 @@ from backend.policy_engine import model as M
 from backend.policy_engine import numbers as N
 from backend.policy_engine import ontology as O
 
-EXTRACT_VERSION = "p8.2"                 # p8.2: A76 - A79 change what a read admits
+EXTRACT_VERSION = "p8.3"                 # p8.3: A80 evidence-owned numeric values and representation conflicts
 PROFILE_SUFFIX = "+p8"                    # doc_repo extraction_profile marker of a v2 policy-class record
 READ_OP = "policy_read"                  # the ledger operation name of a P8 call
 
@@ -2281,13 +2281,13 @@ def build_conversion(repo: dict, pages: Dict[str, List[dict]], loss_date: Option
             x = M.Relation.from_dict(rel.to_dict())
             x.source, x.target = s, t
             relations.append(x)
-            if rel.type == "component_of" and rel.strength == "strong" and vals[s].value_concept == "policy_si":
+            if rel.type == "component_of" and rel.strength == "strong" and vals[s].value_concept in ("policy_si", "unknown"):
                 vals[s].value_concept = "si_component"
                 vals[s].derivation = M.DerivationInfo(method="rule", inputs=[rel.rid or rel.source, rel.target],
                                                       relation_ids=[rel.rid] if rel.rid else [], confidence="high",
                                                       reason_codes=["SI_COMPONENT"],
                                                       notes=["a strong component relation (P4) re-classified the "
-                                                             "read's sum insured as a component of its total"])
+                                                             "grounded value row as a component of its total"])
                 row = (conv.rows.get(s) or {}).get("row")
                 if isinstance(row, dict) and "value_kind" in row:
                     row["value_kind"] = _value_kind("si_component")
