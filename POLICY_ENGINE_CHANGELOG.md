@@ -11,8 +11,8 @@ is final once the phase is closed.
   real P11-B pilot (03986) was **STOPPED — BLOCKED** on three code / infrastructure defects and one
   harness issue; no further real call was made. They were **repaired OFFLINE** ("P11-B pilot 03986 —
   BLOCKED; offline repair", below: A76 – A79, H2 – H4).
-  **The controlled real rerun of 03986 is REQUIRED and NOT RUN — awaiting the user's approval**; it rebuilds every P8 native read (reader `p8.2`, fresh
-  billed P8 calls). P11 is not closed. The current offline repair uses reader `p8.3` and requires
+  **The controlled real rerun of 03986 is REQUIRED and NOT RUN — awaiting the user's approval**; it rebuilds every P8 native read (reader `p8.4`, fresh
+  billed P8 calls). P11 is not closed. The current offline repair uses reader `p8.4` and requires
   the next controlled rerun to rebuild native reads.
 - **Latest fully closed phase: P10** — the Builder policy derivation panel (view only). P0A – P10 closed;
   during P11-A three earlier phases were **reopened, fixed, revalidated and RECLOSED**: P8 (A72 — the P8
@@ -26,16 +26,25 @@ is final once the phase is closed.
 - **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag). **v1 retained** — no
   v1 path deleted. One real pilot was made and stopped (evidence only); the controlled rerun is not run.
 
-### A80/A81 offline repair (2026-09-30; P11 IN PROGRESS)
+### A80/A81/A82 offline repair (2026-09-30; P11 IN PROGRESS)
 
-The controlled 03986 run exposed an A80 provider/evidence numeric mismatch: a malformed proposed
-numeral could survive into a native policy value. Numeric amount digits now come only from
-deterministic grounded P2/P3 evidence; provider proposals may identify records, cite evidence, or
-propose meaning, but cannot alter digits. A genuine conflict between distinct source
-representations with the same grounded label fails closed as `REPRESENTATION_CONFLICT`; arithmetic
-reconciliation remains validation only. `EXTRACT_VERSION` moved from p8.2 to p8.3 and the v2
-suffix moved from `.p9.a79` to `.p9.a80`. `MAPPING_VERSION` remains p9.2 because MappingResult
-semantics and schema did not change.
+The first real-run inspection initially associated `169237877.1` with the Indigenous Machinery
+component. Deeper preserved-artifact tracing corrected that interpretation without erasing the
+history: Indigenous Machinery was stored with its correct normalised digits `1692378771`; the
+malformed-looking `169237877.1` belongs to a separate page-3 Limit of Indemnity value. Numeric
+amount digits remain owned by deterministic grounded P2/P3 evidence, so provider-proposed changed
+digits cannot override them. The actual 03986 defect was semantic/projection: Indigenous Machinery
+remained concept `unknown`, so it did not survive as the required SI component.
+
+A82 constrains the shared native-P8 and legacy-conversion refinement rule. A grounded `unknown` or
+`policy_si` source becomes `si_component` only when its strong P4 structural-plus-arithmetic
+`component_of` relation targets a grounded value already established as `policy_si`; an invoice,
+sublimit, claim, declared, or unknown total does not supply SI semantics. The broad Material Damage /
+machinery fabricated-manufactured-erected invoice exception is removed. `REPRESENTATION_CONFLICT`
+now requires proven duplicate identity (a P2 duplicate link or an immediately adjacent flow/table
+record with the exact printed row label), not a loose same-page label match. Arithmetic remains
+validation only. `EXTRACT_VERSION` moves p8.3 to p8.4 and the v2 suffix `.p9.a80` to `.p9.a82`.
+`MAPPING_VERSION` remains p9.2 because MappingResult semantics and schema did not change.
 
 The real P9 run failed strict-JSON parsing, but its raw provider response was not preserved, so the
 original formatting defect cannot be classified. The strict parser remains strict: no markdown

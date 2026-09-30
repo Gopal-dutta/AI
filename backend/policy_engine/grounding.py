@@ -461,18 +461,32 @@ def concept_disagrees(concept: str, context: str) -> Tuple[bool, set]:
     sig = concept_signals(context)
     if not sig or not concept:
         return False, sig
-    # An invoice-cost column is not, by itself, claim-side evidence.  In an
-    # erection schedule it can be a printed component of the declared policy
-    # value.  The structural headings are deterministic evidence of that
-    # meaning; the provider's label or figure never supplies it.
-    if concept == "si_component" and "invoice" in sig and re.search(
-            r"(?:plant\s*(?:and|&)\s*equipment|machinery)\s+(?:to\s+be\s+erected|fabricated|manufactured)"
-            r"|material\s+damage",
-            context or "", re.I):
-        sig = set(sig) - {"invoice"}
-        if not sig:
-            return False, sig
     return (not any(concept in _COMPATIBLE[s] for s in sig)), sig
+
+
+def may_refine_to_si_component(relation: Any, source: Any, target: Any) -> bool:
+    """Whether P4 may refine a grounded row's UNKNOWN / policy-SI meaning.
+
+    Arithmetic only corroborates a P4 relation.  The refinement is permitted
+    only after that relation's existing strong structural contract is met and
+    its *grounded target* is an established policy-SI total.  In particular,
+    a component of an invoice, sublimit, claim, or unknown total stays
+    unknown; the relation does not supply policy-SI semantics by itself.
+    """
+    if (getattr(relation, "type", None) != "component_of" or
+            getattr(relation, "strength", None) != "strong" or
+            getattr(source, "value_concept", None) not in ("unknown", "policy_si") or
+            getattr(target, "value_concept", None) != "policy_si"):
+        return False
+    evidence = set(getattr(relation, "evidence", None) or [])
+    structural = evidence - set(O.values("corroborative_signals"))
+    if len(structural) < 2 or not ({"exact_arithmetic", "explicit_total_wording"} & evidence):
+        return False
+    for value in (source, target):
+        origin = getattr(value, "origin", None)
+        if origin is None or getattr(origin, "grounding", None) not in ("verified", "fuzzy"):
+            return False
+    return True
 
 
 def _amount_key(v: Any) -> Optional[str]:
@@ -681,22 +695,34 @@ def ground_proposal(p: Dict[str, Any], docs) -> GroundingResult:
 
     # A flowing-text and table representation may look like duplicates while
     # carrying different digits.  Do not silently prefer the table (or the
-    # flow) in that case.  The caller must establish provenance or quarantine
-    # the proposal.  This check is deliberately label-scoped so unrelated
-    # figures on the same page do not become a false conflict.
+    # flow) in that case.  This is an identity check, not a same-page label
+    # search: P2 must have linked the paragraph and table as duplicate
+    # representations, and the table row must print this exact row label.
     if p.get("quote") and not p.get("cell_id") and p.get("label") and hit.number is not None and hit.grounding.page is not None:
-        label_tokens = _tokens(p.get("label"))
-        if len(label_tokens) >= 2:
-            def fact_context(f: NumericFact) -> str:
-                g = f.grounding
-                return " ".join(list(g.headers) + [g.row_label or "", g.left_label or "",
-                                                   g.caption or "", " ".join(g.heading_path or []),
-                                                   g.raw_context or "", g.raw_quote or ""])
-
+        label = compact(p.get("label"))
+        block = ix.doc.block(hit.grounding.block_id or "")
+        duplicate_tables = set(getattr(block, "duplicates", None) or []) if block is not None else set()
+        # A changed digit prevents P2's token-overlap detector from linking an
+        # otherwise duplicated flow/table representation.  Preserve the same
+        # identity rule for that narrow case: the flow record directly abuts
+        # one table and that table has one row with the exact printed label.
+        # Mere co-location on a page is never enough.
+        if label and not duplicate_tables and block is not None and block.kind == "paragraph":
+            for table in ix.doc.tables:
+                table_block = ix.doc.block(table.block_id or "")
+                if table.page != hit.grounding.page or table_block is None or table_block.start < block.end:
+                    continue
+                between = ix.page_raw[hit.grounding.page][block.end:table_block.start]
+                direct_rows = [c for c in table.cells if not c.is_header and
+                               compact(c.row_label or c.left_label or "") == label]
+                if not between.strip() and len(direct_rows) == 1:
+                    duplicate_tables.add(table.table_id)
+        if label and duplicate_tables:
             related = [f for f in fs.facts if f.number is not None and f.number.normalized is not None
                        and f.grounding.page == hit.grounding.page
-                       and label_tokens <= _tokens(fact_context(f))]
-            numbers = {f.number.normalized for f in related}
+                       and f.grounding.table_id in duplicate_tables
+                       and compact(f.grounding.row_label or f.grounding.left_label or "") == label]
+            numbers = {hit.number.normalized} | {f.number.normalized for f in related}
             if len(numbers) > 1:
                 fail("REPRESENTATION_CONFLICT",
                      "the cited representation has conflicting grounded numbers %s for %r" %

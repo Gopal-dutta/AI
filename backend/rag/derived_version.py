@@ -57,7 +57,9 @@ DERIVED_VERSION = "2026-09-24.p1"
 # header row to the next page's figure row — a p9.a75 v2 field set lacks those values.
 # p9.a80: EXTRACT_VERSION p8.3 makes grounded evidence authoritative for numeric
 # digits and fails closed on conflicting source representations.
-ENGINE_V2_SUFFIX = "+policy_engine.v2.p9.a80"
+# p9.a82: EXTRACT_VERSION p8.4 refines a component only when its strong P4
+# relation targets a grounded policy-SI total; invoice semantics remain distinct.
+ENGINE_V2_SUFFIX = "+policy_engine.v2.p9.a82"
 
 STAMP_KEY = "_derived_version"
 

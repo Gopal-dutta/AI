@@ -1294,15 +1294,22 @@ fakes; sockets and providers poisoned). The pilot audit folder was read, never m
 
 ### What changed
 
-The A80/A81 offline repair adds generic evidence-number hardening. `grounding.py` keeps numeric
-digits owned by deterministic P2/P3 evidence, rejects provider-proposed digits that disagree with
-the cited evidence, and fails closed on genuine same-label source-representation conflicts with
-`REPRESENTATION_CONFLICT`. `adapter.py` and `extract.py` preserve those grounded values while a
-strong structural component relation may classify an otherwise-unknown value as `si_component`.
+The A80/A81/A82 offline repair adds generic evidence-number hardening. `grounding.py` keeps numeric
+digits owned by deterministic P2/P3 evidence and rejects provider-proposed digits that disagree with
+the cited evidence. `REPRESENTATION_CONFLICT` is reserved for proven duplicate representations (a
+P2 duplicate link, or an immediately adjacent flow/table record with the exact printed row label),
+never a loose same-page label match. The first inspection of 03986 incorrectly associated
+`169237877.1` with Indigenous Machinery; preserved-artifact tracing corrected that: Indigenous
+Machinery is the correctly normalised `1692378771`, while `169237877.1` is a separate page-3 Limit
+of Indemnity value. The actual failure was semantic/projection: the grounded Indigenous Machinery
+row remained `unknown` and therefore was not an SI component. `adapter.py` and `extract.py` now use
+the same P4 rule: only a grounded `unknown` / `policy_si` source in a strong structural-plus-
+arithmetic `component_of` relation whose grounded target is established `policy_si` becomes
+`si_component`. Invoice, declared, limit, claim, and unknown-total semantics remain distinct.
 `policy_ontology.json` adds only that generic quarantine reason; it contains no case, insurer,
 policy-family, or contractual shortcut. `mapping.py` keeps strict parsing unchanged and strengthens
 the provider transport instruction to require one complete JSON object as the first and only bytes.
-The native-read semantics are now `EXTRACT_VERSION=p8.3`, with v2 suffix `.p9.a80`; the controlled
+The native-read semantics are now `EXTRACT_VERSION=p8.4`, with v2 suffix `.p9.a82`; the controlled
 03986 rerun is still required. P11 remains IN PROGRESS, v2 remains non-default, and v1 is retained.
 
 | File | What |
@@ -1320,12 +1327,12 @@ The native-read semantics are now `EXTRACT_VERSION=p8.3`, with v2 suffix `.p9.a8
 
 ### Open work
 
-The current offline repair uses native reader `EXTRACT_VERSION=p8.3` and v2 suffix
-`+policy_engine.v2.p9.a80`; `MAPPING_VERSION` remains `p9.2`. The real P9 response was not
+The current offline repair uses native reader `EXTRACT_VERSION=p8.4` and v2 suffix
+`+policy_engine.v2.p9.a82`; `MAPPING_VERSION` remains `p9.2`. The real P9 response was not
 preserved, so prompt hardening is not proof of provider transport reliability until rerun.
 
 1. **The controlled real rerun of 03986 (the user's decision):** it rebuilds every P8 native read (reader
-   p8.3 — fresh, billed P8 calls) under `pinned_engine`, then the P11-B acceptance criteria; then the separate
+   p8.4 — fresh, billed P8 calls) under `pinned_engine`, then the P11-B acceptance criteria; then the separate
    decisions: v2 default, then (later) v1 deletion.
 2. Before v2 becomes default: real input / cached / output / reasoning tokens, USD and latency per stage (a large
    schedule read approaches its 12,000-token allowance); the wording-index tier; a case switched between engines

@@ -659,7 +659,7 @@ ok("for fn in reused:\n        documents[fn] = prev_docs[fn]" in _dr, "C5 build_
 # A76 - A79 changed what a native read holds: the reader moved to p8.2 (every older native read is read again,
 # billed) and the stamp moved with it
 STAMPS = {("p8.1", "p9.2"): "+policy_engine.v2.p9.a75", ("p8.2", "p9.2"): "+policy_engine.v2.p9.a79",
-          ("p8.3", "p9.2"): "+policy_engine.v2.p9.a80"}
+          ("p8.4", "p9.2"): "+policy_engine.v2.p9.a82"}
 ok(STAMPS.get((EX.EXTRACT_VERSION, MP.MAPPING_VERSION)) == DVER.ENGINE_V2_SUFFIX,
    "C  the v2 derived stamp (%s) is the one recorded for reader %s / mapping %s — a version change needs a stamp decision"
    % (DVER.ENGINE_V2_SUFFIX, EX.EXTRACT_VERSION, MP.MAPPING_VERSION))

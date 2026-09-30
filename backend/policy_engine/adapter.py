@@ -583,8 +583,9 @@ class _Converter:
 
     def _reclassify_and_link(self) -> None:
         """P4 over the policy documents: its relations / references are carried onto the values they
-        connect; a STRONG component_of (>= 2 structural signals + arithmetic) makes the addend an
-        si_component (plan S5). A relation whose ends v1 never read is left out (named, never guessed)."""
+        connect; a STRONG component_of can make the addend an si_component only when its grounded target
+        is an established policy-SI total (plan S5). A relation whose ends v1 never read is left out (named,
+        never guessed)."""
         self.relations: List[M.Relation] = []
         self.references: List[M.Reference] = []
         lay = [d.layout for d in self.docs if d.layout is not None and d.role in
@@ -605,7 +606,7 @@ class _Converter:
             rel = M.Relation.from_dict(r.to_dict())
             rel.source, rel.target = s, t
             self.relations.append(rel)
-            if r.type == "component_of" and r.strength == "strong" and vals[s].value_concept in ("policy_si", "unknown"):
+            if G.may_refine_to_si_component(r, vals[s], vals[t]):
                 vals[s].value_concept = "si_component"
                 vals[s].derivation = M.DerivationInfo(method="rule", inputs=[r.rid or r.source, r.target],
                                                       relation_ids=[r.rid] if r.rid else [], confidence="high",

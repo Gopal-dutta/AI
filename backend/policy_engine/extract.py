@@ -39,7 +39,7 @@ from backend.policy_engine import model as M
 from backend.policy_engine import numbers as N
 from backend.policy_engine import ontology as O
 
-EXTRACT_VERSION = "p8.3"                 # p8.3: A80 evidence-owned numeric values and representation conflicts
+EXTRACT_VERSION = "p8.4"                 # p8.4: A82 target-policy-SI component refinement
 PROFILE_SUFFIX = "+p8"                    # doc_repo extraction_profile marker of a v2 policy-class record
 READ_OP = "policy_read"                  # the ledger operation name of a P8 call
 
@@ -2281,7 +2281,7 @@ def build_conversion(repo: dict, pages: Dict[str, List[dict]], loss_date: Option
             x = M.Relation.from_dict(rel.to_dict())
             x.source, x.target = s, t
             relations.append(x)
-            if rel.type == "component_of" and rel.strength == "strong" and vals[s].value_concept in ("policy_si", "unknown"):
+            if G.may_refine_to_si_component(rel, vals[s], vals[t]):
                 vals[s].value_concept = "si_component"
                 vals[s].derivation = M.DerivationInfo(method="rule", inputs=[rel.rid or rel.source, rel.target],
                                                       relation_ids=[rel.rid] if rel.rid else [], confidence="high",
