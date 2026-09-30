@@ -23,8 +23,8 @@ from components.status import esc, pill
 from services import workspace as ws
 from styles.assets import welcome_bg_uri
 from styles.theme import room_backdrop
-from views.report import (downloads, fields as fields_view, header as header_view,
-                          photos, policy, preview)
+from views.report import (derivation, downloads, fields as fields_view,
+                          header as header_view, photos, policy, preview)
 from views.report.context import RB
 from views.report.schema import FSR_DEFAULTS, TAB_GROUPS, field_sections
 
@@ -272,6 +272,8 @@ def _workspace() -> None:
             for tab, sec in zip(tabs[:5], fire_tab_sections):
                 with tab:
                     fields_view.render_section(ctx, sec, sections.get(sec, []))
+            with tabs[1]:                               # Policy: surveyor-only, view only
+                derivation.render(ctx.fields)
             with tabs[-3]:
                 photos.gallery()
                 st.divider()
@@ -298,6 +300,7 @@ def _workspace() -> None:
                 fields_view.render_section(ctx, POLICY_SECTION,
                                            sections[POLICY_SECTION],
                                            si_mode="skip")
+            derivation.render(ctx.fields)       # surveyor-only, view only
             if dept != "Fire":
                 policy.category_panel(policy.POLICY_CATEGORIES,
                                       "Clauses, warranties, conditions, exclusions, "

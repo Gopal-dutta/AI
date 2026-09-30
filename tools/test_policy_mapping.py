@@ -21,7 +21,7 @@ fake that answers from a script (recorded synthetic replies), never a model.
   P  unknown program family still maps (no coercion)
   Q  provider contract (injected call only; no SDK import; classify tier at the integration point)
   R  cache key identity + for_derivation staleness gate
-  S  derive(policy, claim) unchanged; derive(..., mapping) deterministic; no P10
+  S  derive(policy, claim) unchanged; derive(..., mapping) deterministic; no Builder mapping view (P10 reads `_policy_derivation` only)
   T  03986 / BI-only / transit regressions with a mapping; the local corpus (offline, fake replies)
   U  A69: one claim-side / policy-side split (P8's S0 route outranks the coarse doc_type)
   V  A70: a definite maps_affected_subject rests on the subjects it names, each supported
@@ -752,7 +752,7 @@ dem = D.derive(POLICY, claim(), MP.empty("not_run"))
 ok(any(f.reason_code == "MAPPING_INCOMPLETE" for f in dem.findings)
    and all(s.derivation.confidence != "high" for s in dem.section_decisions if s.engaged == "true"),
    "S  a mapping that never ran: every mapping-dependent conclusion held back (fail closed)")
-ok(not glob.glob(os.path.join(_ROOT, "frontend", "**", "*mapping*"), recursive=True), "S  no P10 (no Builder mapping view)")
+ok(not glob.glob(os.path.join(_ROOT, "frontend", "**", "*mapping*"), recursive=True), "S  no Builder mapping view (the P10 panel reads _policy_derivation only)")
 
 # ═════════════════════════════════════════════════════════════════════════════
 print("\nT  regressions")

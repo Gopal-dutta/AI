@@ -1,4 +1,4 @@
-# Policy Intelligence Engine — Change Record (P0A → P9, P9 reclosed)
+# Policy Intelligence Engine — Change Record (P0A → P10)
 
 Companion to `POLICY_ENGINE_PLAN.md` (the roadmap) and `CLAUDE.md` (the rulebook).
 This file records **what each completed phase actually delivered**: files, decisions,
@@ -7,7 +7,10 @@ is final once the phase is closed.
 
 ## CURRENT PROJECT STATE
 
-- **Latest fully closed phase: P9** — the grounded claim-to-policy mapping (S8), which under
+- **Latest fully closed phase: P10** — the Builder policy derivation panel (view only, below):
+  a surveyor-only, read-only presentation of `_policy_derivation`; zero calls, zero decisions,
+  no client-report exposure, one implementation shared by Engineering and Fire.
+- **P9** — the grounded claim-to-policy mapping (S8), which under
   `POLICY_ENGINE=v2` is the ONE relevance judgement and replaces the v1 relevance re-judge (below);
   closed after its closure audit (A63 – A68), then **REOPENED after independent post-commit review**
   for A69 – A71 (a P8-routed claim document dropped from the ClaimModel / claim grounding, a subject
@@ -15,8 +18,8 @@ is final once the phase is closed.
   **RECLOSED** (zero known P9 blockers). It also DELIVERS the claim-evidence page grounding deferred
   from P5. P0A – P8 closed (normative replay
   **17 PASS / 0 REVIEW / 0 FAIL**, review registry empty; stored replay 7 / 7).
-- **Next eligible phase: P10** (the Builder derivation panel, view only) — **NOT STARTED**,
-  starts only on the user's instruction. **P11 NOT STARTED.**
+- **Next eligible phase: P11** (hardening, documentation, cleanup) — **NOT STARTED**, starts only
+  on the user's instruction.
 - **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag).
 
 ## Phase-closure rule (permanent)
@@ -1692,3 +1695,65 @@ not started.
 
 `POLICY_ENGINE` defaults to v1. **Zero known P9 blockers. P9 RECLOSED. P10 NEXT — NOT STARTED.
 P11 NOT STARTED.**
+
+## P10 — Builder policy derivation panel (view only) (2026-09-30, starting commit `12071fb`)
+
+**Rule.** THE PANEL READS THE DERIVATION; IT NEVER CREATES IT. `fields["_policy_derivation"]` (the
+surveyor-only JSON `adapter._Projector.derivation_blob` / `fail_closed` already write under
+`POLICY_ENGINE=v2`) is the panel's ONLY source. The frontend imports nothing from the engine (the
+string does not even appear under `frontend/`; `tools/policy_isolation.py` clean) and re-runs no
+derivation, mapping, SI / excess / limit selection, coverage, admissibility, exclusion-effect or
+breach logic. This is the one frontend touch the plan approved (§6.3); no backend file changed.
+
+**Files.** `frontend/views/report/derivation.py` (new), `frontend/views/report/__init__.py` (two
+calls), `tools/test_policy_derivation_panel.py` (new), `tools/test_policy_mapping.py` (guard S relabelled from "no P10" to "no Builder mapping view" — assertion unchanged), docs.
+
+**Architecture.**
+- PURE: `parse_policy_derivation(raw)` -> `absent` (None / blank — the normal v1 state, nothing
+  shown) · `unreadable` (bad JSON, not an object, no `derivation` object -> "Derivation data could not
+  be read") · `failed` (the engine's `{"engine": "v2", "error": ...}` -> "Policy derivation
+  unavailable" + the error, nothing invented under it) · `ok`. `label_for(ids, id)` -> the id index's
+  own label or None (the caller prints the id itself; never a guess). `build_derivation_view(raw)` ->
+  the presentation model (the input is deep-copied, never mutated): summary (coverage_status,
+  claim_admissibility, confidence, stage), operative value (status + every vid with label / raw from
+  the index, reason, why, missing fact, trail), applicable sections + section decisions, subject
+  mappings, admissibility inputs, sub-limits (state / kind / relationship / trigger / scope / amount /
+  raw / currency as stored), excess + per-part excesses (status, selected vid only when the backend
+  selected it, every candidate, missing fact, rejected, computation), add-ons (the six lifecycle
+  dimensions verbatim), exclusions (present / engagement / effect), warranties / conditions
+  (applicable / compliance / consequence_known / type / evidence ids), missing information, findings,
+  valuation / participation / claim value ids, the trigger graph in STORED order with every trail
+  (policy / claim / relation / mapping ids, reason codes, method, status, confidence) and origin, and
+  one sub-view per claim EVENT (never flattened; relations shown as recorded). `view_lines(view)` ->
+  {group: markdown lines}; `technical_lines` -> engine, stage, claim key, loss date, conversion summary.
+- RENDER: `render(fields)`, called from the Policy tab of BOTH departments (Engineering: after Policy
+  Particulars, before the candidate review; Fire: at the end of its Policy tab). Status chips print the
+  stored word (colour only: requires_confirmation / conflicts / medium amber, mixed blue); `medium`
+  reads "medium — confirmation required"; collapsible groups; a per-event expander; a collapsed
+  Technical details expander (derivation roles + the raw JSON, secondary). No button or input widget,
+  no session-state access, no service import.
+
+**Evidence** (offline: providers, cloud OCR, embeddings poisoned; any non-loopback socket a failure)
+- `test_policy_derivation_panel.py` **70 / 0**: A – Z of the matrix over schema-true synthetic
+  derivations (each validated by `Derivation.from_dict` first); the REAL fail-closed blob; every
+  synthetic / example golden with a policy + claim truth through `derive` + `to_report_fields` (real
+  blobs: operative ids, trigger order + trails, missing facts, decisions, events, statuses preserved);
+  isolation (AA), imports stdlib + streamlit only (AB), no widget / session_state / field-map write /
+  selection wording (AC), renderers and report builders never read `_policy_derivation` (AD, plus
+  adapter K7); Streamlit AppTest of the real Builder, Engineering AND Fire, with none / ok / failed /
+  malformed blobs: v1 panel absent, identical backend request set with and without the panel over two
+  runs (zero added requests), no button added, the stored blob byte-identical after rendering (AE – AG).
+- Regression: frontend render 10 / 0, chat index 29 / 0, frontend contract SKIP (no saved case state
+  on disk — identical at `12071fb`); adapter **124 / 0**, mapping **203 / 0**, extract **201 / 0**,
+  derive **326 / 0**, normative replay **17 / 0 / 0**, stored replay **7 / 7**, `compileall` clean;
+  `test_plan_guards` reds U-9 / X-13 PRE-EXISTING (identical at `12071fb`), its frontend guard passes.
+- No backend file changed, so every P6 – P9 output, report field, candidate selection and PDF / DOCX is
+  unchanged by construction; `DERIVED_VERSION` not bumped.
+
+**Closure audit.** Searched for: frontend engine import, frontend derivation / mapping / selection /
+coverage / breach / limit logic, field or session mutation, new API / provider / network calls, event
+flattening, conflict collapsed to a winner, `mixed` translated, missing information dropped, guessed
+labels, lost mapping ids, client exposure, Fire / Engineering divergence, P11 / default-v2 work.
+Found and fixed during the pass: valuation / participation / claim value ids were in the view model but
+not displayed (now a group, W3); the conversion summary was not displayed (now in Technical details,
+W4). **Zero known P10 blockers. P10 CLOSED. P11 NOT STARTED.** `POLICY_ENGINE` defaults to v1.

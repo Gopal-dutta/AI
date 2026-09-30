@@ -2,12 +2,12 @@
 
 > **Status:** v0.3 — 2026-09-26 — normalised implementation contract
 > (§2.13 lists the review corrections; §20 the self-audit).
-> **Latest fully closed phase: P9** (P0A – P7 closed after their closure audits — normative
+> **Latest fully closed phase: P10** — the Builder derivation panel, view only (P0A – P7 closed after their closure audits — normative
 > replay 17 PASS / 0 REVIEW / 0 FAIL; P8 — the native policy read, S1 / S2 — closed, reopened for
 > A62 and RECLOSED; P9 — the grounded claim-to-policy mapping, S8, which under `POLICY_ENGINE=v2`
 > replaces the v1 relevance re-judge and delivers the claim-evidence grounding deferred from P5 —
-> closed after its closure audit — `POLICY_ENGINE_CHANGELOG.md`). **Next eligible phase: P10 —
-> NOT STARTED. P11 — NOT STARTED.**
+> closed after its closure audit — `POLICY_ENGINE_CHANGELOG.md`; P10 closed after its closure
+> audit). **Next eligible phase: P11 — NOT STARTED.**
 > `POLICY_ENGINE` still defaults to `v1`.
 >
 > **Phase-closure rule (permanent):** a phase is complete only when its known defects
@@ -1762,7 +1762,7 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
   bridge and P9 claim pages ignored P8's S0 route — one split `adapter.claim_documents` now; a definite
   `maps_affected_subject` needs its named subjects supported; stale zero-call docs); fixed, revalidated
   (mapping 203 / 0, extract 201 / 0, adapter 124 / 0, derive 326 / 0, replay 17 / 0 / 0, stored 7 / 7)
-  and **RECLOSED**. P10 NEXT — NOT STARTED.
+  and **RECLOSED**. (P10 has since closed — see P10 below.)
 - [x] `mapping.py`; `tools/test_policy_mapping.py`; `test_cost_pass` guards updated to the new contract.
 - [x] **Claim-evidence page grounding** — DELIVERED (`mapping.ground_claim`; the hallucinated-quote test is
   `test_policy_mapping.py` B) (deferred from P5, reassigned here from "the P7 / P8 readers": P7 did not
@@ -1772,7 +1772,10 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
   fact is never definite (requires_confirmation), proven by a test with a hallucinated claim quote.
 
 ### P10 — Builder derivation panel (view only)
-- [ ] Trigger graph, operative value (or conflict), limits, excess decision, add-on / exclusion / warranty states, missing info, confidence.
+- [x] Trigger graph, operative value (or conflict), limits, excess decision, add-on / exclusion / warranty states, missing info, confidence — plus sections / section decisions, subject mappings, admissibility inputs, findings, valuation / participation, per-event derivations, conversion summary, provenance and mapping ids.
+- [x] `frontend/views/report/derivation.py`: pure `parse_policy_derivation` / `label_for` / `build_derivation_view` / `view_lines` + a thin `render`, called from the Policy tab of Engineering AND Fire. `_policy_derivation` is the ONLY source; no engine import, no decision, no call, no widget, no field write; absent under v1 -> nothing shown; fail-closed -> "Policy derivation unavailable" + the error; malformed -> "Derivation data could not be read".
+- [x] `tools/test_policy_derivation_panel.py` (70).
+- **Status (2026-09-30): CLOSED** after its closure audit (zero known blockers; no backend file changed). P11 NEXT — NOT STARTED.
 
 ### P11 — Hardening, documentation, cleanup
 - [ ] Full suites + compileall; hard-coding audit; CLAUDE.md durable rules + CURRENT IMPLEMENTATION STATE; v1 deletion after your approved real run.
@@ -1876,6 +1879,7 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 | 2026-09-29 | P9: claim facts are grounded against the stored CLAIM-document text; a definite mapping resting only on ungrounded support is downgraded (MAPPING_UNGROUNDED_SUPPORT); an API / manual record is never page-verified | P9 (the P5 deferral, delivered) |
 | 2026-09-29 | P9 closed after its closure audit; next eligible phase P10 (not started); P11 not started; `POLICY_ENGINE` default stays v1 | P9 audit |
 | 2026-09-29 | P9 REOPENED for A69 – A71: P8's S0 route outranks the coarse doc_type for the claim side (ONE split, `adapter.claim_documents`, for the ClaimModel AND the claim page text; old repos unchanged; P7 / P8 bridge revalidated); a definite `maps_affected_subject` rests on its named subjects, each supported; current docs no longer claim zero v2 provider calls; P9 RECLOSED; P10 not started; default v1 | independent post-commit review |
+| 2026-09-30 | P10 closed: the Builder derivation panel reads `_policy_derivation` only (view only, zero calls, zero decisions, surveyor-only, one implementation for Engineering and Fire); P11 not started; default v1 | P10 audit |
 
 ---
 
