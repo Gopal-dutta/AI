@@ -2337,3 +2337,16 @@ authorization, disallowed operation, prior spend at the cap, the cap reached mid
 each stopped before transport; authorized policy_read and policy_mapping through the production router seam; every
 report-stage operation refused); SUMMARY_COMPLETE before FIRST_TRANSPORT PASS; `--dry-run` PASS.
 The real p8.6 / p9.2 03986 validation has NOT run; the cloud baseline is NOT frozen.
+
+Report readiness (2026-10-05, after the final 03986 data-integrity preflight). Two report-side defects: the runner's
+ReportRequest took the class defaults (sub_type 'Solar' for an Erection case), and a case with no saved ILA occurrence
+reached `_gen_report_narrative` at DOCX_RENDER — refused by the report guard, but only AFTER paid P8 / P9. Now:
+`resolve_report_profile` reads department / sub_type from the case's saved report-prefetch slot (never a file or insurer
+name; a missing value is a named problem) and `--report-type ILA|FSR` is required with `--through-report`; the profile
+reaches the ReportRequest, the report-stage identities and the report snapshot identity. `report_readiness` (zero AI:
+the prefetch fields + `_saved_narrative`, the same reads `_resolve_narrative` reuses; every key of the report type's
+narrative family) runs in PRECHECK; a through-report run that is not ready stops there with
+`REPORT_NOT_DETERMINISTIC_READY: missing saved <department> / <sub_type> / <type> narrative: <keys>`, before any
+transport. A semantic run is not blocked; P8 - install stage identities no longer carry the report flag, so the same
+audit later resumes `--through-report` with zero repeated P8 / P9. The report guard is unchanged. 03986 resolves to
+Engineering / Erection / ILA and is NOT ready for a deterministic through-report run (no saved ila_occurrence).

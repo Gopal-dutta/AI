@@ -416,7 +416,8 @@ SUMMARY_KEYS = ("repository_head", "git_clean", "case", "source_hashes", "engine
                 "oversized_atomic_units", "installed_reusable_native_reads", "audit_reusable_native_reads",
                 "replayable_raw_response_checkpoints", "p9_checkpoint_state",
                 "estimated_new_policy_read_attempts", "estimated_new_policy_mapping_calls",
-                "new_run_spend_usd", "hard_cost_cap_usd", "allowed_operations", "report_provider_block")
+                "new_run_spend_usd", "hard_cost_cap_usd", "allowed_operations", "report_provider_block",
+                "through_report", "report_profile", "report_readiness")
 results = {}
 
 with tempfile.TemporaryDirectory() as td:
@@ -478,25 +479,29 @@ with tempfile.TemporaryDirectory() as td:
     def counting_pdf(report, sid):
         renders["pdf"] += 1; return orig_pdf(report, sid)
 
-    def make_case(case_name):
+    def make_case(case_name, narrative=True, sub_type="Erection"):
         atomic_json(Path(DR._repo_path(case_name)), copy.deepcopy(repo))
         case_folder = Path(session_upload_dir(case_name)); case_folder.mkdir(parents=True, exist_ok=True)
         atomic_json(case_folder / "_api_fields.json", {"raw_summary": {"dateLoss": "18/08/2026",
             "causeLoss": "flood water damaged plant and machinery", "estimatedLoss": "100000"}})
-        atomic_json(case_folder / ".ingestion_meta.json", {"files": {}, "profiles": {}, "report_prefetches":
-            {"engineering": {"department": "Engineering", "fields": {"ila_occurrence": "Saved offline occurrence."},
-                               "field_provenance": {}, "detailed_observations": {}}}})
+        slot = {"department": "Engineering", "report_type": "ILA",
+                "fields": {"ila_occurrence": "Saved offline occurrence."} if narrative else {},
+                "field_provenance": {}, "detailed_observations": {}}
+        if sub_type:
+            slot["sub_type"] = sub_type
+        atomic_json(case_folder / ".ingestion_meta.json", {"files": {}, "profiles": {},
+                                                           "report_prefetches": {"engineering": slot}})
 
     def inside_temp():
         for path in (DR._repo_path("probe"), os.environ.get("UPLOAD_DIR", ""), os.environ.get("REPORTS_DIR", "")):
             assert str(Path(path).resolve()).startswith(str(Path(td).resolve())), ("left the temp tree", path)
 
-    def run(case_name, audit, transport, fault_hook=None):
+    def run(case_name, audit, transport, fault_hook=None, through_report=True, report_type="ILA"):
         inside_temp()
         try:
-            return run_production(case_name, audit, engine="v2", max_cost_usd=1.0, through_report=True,
+            return run_production(case_name, audit, engine="v2", max_cost_usd=1.0, through_report=through_report,
                                   authorized=True, run_real=True, fake_transport=transport, fault_hook=fault_hook,
-                                  out=lambda *_a, **_k: None)
+                                  report_type=report_type, out=lambda *_a, **_k: None)
         finally:
             inside_temp()
 
@@ -659,8 +664,8 @@ with tempfile.TemporaryDirectory() as td:
             for label, change in live_changes.items():
                 change(); rerun_regenerates(label)
             # (b) every component: an artifact recorded under a different value is not reused
-            components = ("case_state_sha256", "report_data_sha256", "policy_derivation_sha256", "mapping_sha256",
-                          "engine", "extract_version", "mapping_version")
+            components = ("case_state_sha256", "report_profile", "report_data_sha256", "policy_derivation_sha256",
+                          "mapping_sha256", "engine", "extract_version", "mapping_version")
             current = icp.read(icp.path("report", "docx.json"))["snapshot_components"]
             assert set(current) == set(components), current
             for comp in components:
@@ -675,15 +680,20 @@ with tempfile.TemporaryDirectory() as td:
             stt = icp.read(icp.state_path)["stages"]
             args = (saved["snapshot_components"]["case_state_sha256"], stt["DERIVE_PROJECT"]["result"]["report_fields"],
                     stt["DERIVE_PROJECT"]["result"]["derivation"], stt["P9_MAPPING"]["result"])
-            live = report_identity(*args, "v2")
+            prof = saved["snapshot_components"]["report_profile"]
+            assert prof == {"department": "Engineering", "report_type": "ILA", "sub_type": "Erection"}, prof
+            live = report_identity(*args, "v2", prof)
             assert artifact_current(saved, "docx_path", live)
+            # an Erection artifact is never current for a Solar (or any other) profile
+            for other in ({**prof, "sub_type": "Solar"}, {**prof, "report_type": "FSR"}, {**prof, "department": "Fire"}):
+                assert not artifact_current(saved, "docx_path", report_identity(*args, "v2", other)), other
             from backend.rag import derived_version as DVN
             for label, module, attr in (("EXTRACT_VERSION", EX, "EXTRACT_VERSION"),
                                         ("MAPPING_VERSION", MP, "MAPPING_VERSION"),
                                         ("engine suffix", DVN, "ENGINE_V2_SUFFIX")):
                 with unittest.mock.patch.object(module, attr, getattr(module, attr) + ".moved"):
-                    assert not artifact_current(saved, "docx_path", report_identity(*args, "v2")), label
-            assert not artifact_current(saved, "docx_path", report_identity(*args, "v3")), "engine"
+                    assert not artifact_current(saved, "docx_path", report_identity(*args, "v2", prof)), label
+            assert not artifact_current(saved, "docx_path", report_identity(*args, "v3", prof)), "engine"
             # (d) the bytes still matter: a modified file is not reused even with the same identity
             Path(saved["docx_path"]).write_bytes(Path(saved["docx_path"]).read_bytes() + b"\0")
             assert not artifact_current(saved, "docx_path", live)
@@ -742,7 +752,7 @@ with tempfile.TemporaryDirectory() as td:
             audit_cli = fresh("cli_ok"); ct = Transport(Path(audit_cli))
             timeline.clear()
             code, printed = cli(["--case", "cli_ok", "--audit-dir", audit_cli, "--run-real", "--authorized", "cli_ok",
-                                 "--max-new-cost-usd", "1.0", "--through-report"], ct)
+                                 "--max-new-cost-usd", "1.0", "--through-report", "--report-type", "ILA"], ct)
             assert code == 0, (code, printed[-500:])
             ops = {c["op"] for c in ct.calls}
             assert ops == {"policy_read", "policy_mapping"}, ops
@@ -779,7 +789,7 @@ with tempfile.TemporaryDirectory() as td:
             with unittest.mock.patch.object(Report, "_generate_report_impl", generate_trying_provider):
                 try:
                     cli(["--case", "cli_report", "--audit-dir", audit_cli, "--run-real", "--authorized", "cli_report",
-                         "--max-new-cost-usd", "1.0", "--through-report"], ct)
+                         "--max-new-cost-usd", "1.0", "--through-report", "--report-type", "ILA"], ct)
                     raise AssertionError("report-stage provider access was not refused")
                 except RuntimeError as exc:
                     assert "report generation attempted provider access" in str(exc), exc
@@ -800,6 +810,87 @@ with tempfile.TemporaryDirectory() as td:
             assert code == 0 and done_summary["estimated_new_policy_read_attempts"] == 0
             assert done_summary["estimated_new_policy_mapping_calls"] == 0 and done_summary["p9_reusable"] is True
             results["--dry-run"] = "PASS"
+            # ---- report profile + zero-AI report readiness (fail closed in PRECHECK) --------------------
+            from policy_validation_runner import resolve_report_profile, report_readiness, ReportNotReady
+            ILA_KEYS, FSR_KEYS = list(Report._narrative_keys("ILA", "Engineering")), list(Report._narrative_keys("FSR", "Engineering"))
+            # 1 / 2 the saved Engineering / Erection profile resolves; Solar is never substituted
+            make_case("prof_erection")
+            prof = resolve_report_profile("prof_erection", "ILA")
+            assert (prof["department"], prof["sub_type"], prof["report_type"], prof["problems"]) == \
+                ("Engineering", "Erection", "ILA", []), prof
+            make_case("prof_nosub", sub_type=None)
+            nosub = resolve_report_profile("prof_nosub", "ILA")
+            assert nosub["sub_type"] is None and any("sub_type" in x for x in nosub["problems"]), nosub
+            nt = Transport(Path(td) / "prof-nosub")
+            try:
+                run("prof_nosub", Path(td) / "prof-nosub", nt); raise AssertionError("missing sub_type was not refused")
+            except ReportNotReady as exc:
+                assert "sub_type" in str(exc) and "Solar" not in str(exc), exc
+            assert not nt.calls
+            seen = []
+            orig_generate = Report._generate_report_impl
+            def recording_generate(req):
+                seen.append((req.department, req.report_type, req.sub_type)); return orig_generate(req)
+            rt5 = Transport(Path(td) / "prof-erection")
+            r0 = dict(renders)
+            with unittest.mock.patch.object(Report, "_generate_report_impl", recording_generate):
+                out5 = run("prof_erection", Path(td) / "prof-erection", rt5)
+            # 5 a persisted ILA occurrence: through fake P8 / P9 and deterministic DOCX / PDF
+            assert out5["DONE"]["status"] == "complete" and rt5.count("p8") > 0 and rt5.count("p9") > 0
+            assert renders["docx"] == r0["docx"] + 1 and renders["pdf"] == r0["pdf"] + 1
+            assert seen and set(seen) == {("Engineering", "ILA", "Erection")}, seen
+            # 9 the ILA contract is the ILA occurrence family
+            ila_ready = report_readiness("prof_erection", prof)
+            assert ila_ready["keys"] == ILA_KEYS and ila_ready["ready"], ila_ready
+            # 8 an explicit FSR uses the FSR contract (and is not ready here: no saved FSR narrative)
+            fsr_prof = resolve_report_profile("prof_erection", "FSR")
+            fsr_ready = report_readiness("prof_erection", fsr_prof)
+            assert fsr_ready["keys"] == FSR_KEYS and fsr_ready["missing"] == FSR_KEYS and set(FSR_KEYS).isdisjoint(ILA_KEYS)
+            ft = Transport(Path(td) / "prof-fsr")
+            try:
+                run("prof_erection", Path(td) / "prof-fsr", ft, report_type="FSR"); raise AssertionError("FSR not refused")
+            except ReportNotReady as exc:
+                assert str(exc) == ("REPORT_NOT_DETERMINISTIC_READY: missing saved Engineering / Erection / FSR narrative: "
+                                    + ", ".join(FSR_KEYS)), exc
+            assert not ft.calls
+            # 3 / 4 --through-report with no saved ILA occurrence stops in PRECHECK before any transport
+            make_case("prof_nonarr", narrative=False)
+            na_audit = Path(td) / "prof-nonarr-report"; nat = Transport(na_audit)
+            try:
+                run("prof_nonarr", na_audit, nat); raise AssertionError("missing ILA occurrence was not refused")
+            except ReportNotReady as exc:
+                assert str(exc) == "REPORT_NOT_DETERMINISTIC_READY: missing saved Engineering / Erection / ILA narrative: ila_occurrence", exc
+            assert not nat.calls
+            st = state(na_audit)
+            assert st["PRECHECK"]["status"] == "failed" and st["P8_POLICY_DOCS"]["status"] == "not_started", st["PRECHECK"]
+            ct = Transport(); code, printed = cli(["--case", "prof_nonarr", "--audit-dir", str(Path(td) / "prof-nonarr-cli"),
+                "--run-real", "--authorized", "prof_nonarr", "--max-new-cost-usd", "1.0", "--through-report",
+                "--report-type", "ILA"], ct)
+            assert code == 4 and not ct.calls and "REPORT_NOT_DETERMINISTIC_READY" in printed, (code, printed[-300:])
+            ct = Transport(); code, _ = cli(["--case", "prof_nonarr", "--audit-dir", str(Path(td) / "prof-nort"),
+                "--run-real", "--authorized", "prof_nonarr", "--max-new-cost-usd", "1.0", "--through-report"], ct)
+            assert code == ("exit", 2) and not ct.calls, code       # no implicit ILA / FSR
+            # 6 a semantic run (no --through-report) is not blocked by the missing narrative
+            sem_audit = Path(td) / "prof-nonarr-semantic"; st6 = Transport(sem_audit)
+            out6 = run("prof_nonarr", sem_audit, st6, through_report=False, report_type=None)
+            assert out6["DONE"]["status"] == "complete" and out6["DOCX_RENDER"] == {"skipped": True}
+            assert st6.count("p8") > 0 and st6.count("p9") > 0
+            # 7 the narrative is saved later (offline fixture, production's workspace report); the SAME audit resumes
+            ws = Path(Report._workspace_report_path("prof_nonarr", "ILA")); ws.parent.mkdir(parents=True, exist_ok=True)
+            atomic_json(ws, {"fields": {"ila_occurrence": "• Saved offline workspace occurrence."}})
+            assert report_readiness("prof_nonarr", resolve_report_profile("prof_nonarr", "ILA"))["ready"]
+            before = state(sem_audit); started = {n: before[n].get("started_at") for n in STAGES}
+            mark, r7 = len(st6.calls), dict(renders)
+            out7 = run("prof_nonarr", sem_audit, st6)
+            after = state(sem_audit)
+            assert out7["DONE"]["status"] == "complete" and len(st6.calls) == mark, st6.calls[mark:]
+            assert renders["docx"] == r7["docx"] + 1 and renders["pdf"] == r7["pdf"] + 1
+            semantic_reused = [n for n in ("P8_POLICY_DOCS", "P8_CONVERSION", "P9_MAPPING", "DERIVE_PROJECT",
+                                           "INSTALL_CASE_STATE", "CACHE_PROOF") if after[n].get("started_at") == started[n]]
+            assert len(semantic_reused) == 6, semantic_reused
+            results["report readiness"] = "PASS"
+            results["semantic then report resume P8 / P9 repeats"] = "%d / %d" % (
+                sum(c["kind"] == "p8" for c in st6.calls[mark:]), sum(c["kind"] == "p9" for c in st6.calls[mark:]))
             results["leak scan"] = "PASS"            # CLIENT_LEAK_SCAN ran on every completed run above
             results["report provider delta"] = sum(x.report_calls() for x in (t, rt_, it, dt))
             assert results["report provider delta"] == 0
@@ -813,6 +904,7 @@ print()
 for label in ("full production-wired fake end-to-end", "multi-document runner resume", "production-wired crash matrix",
               "completed P8 request repeats", "completed P9 repeats", "DOCX resume", "PDF resume",
               "report identity negative tests", "report provider delta", "leak scan",
-              "--run-real fake transport guard", "pre-network summary ordering", "--dry-run"):
+              "--run-real fake transport guard", "pre-network summary ordering", "--dry-run",
+              "report readiness", "semantic then report resume P8 / P9 repeats"):
     print("%s = %s" % (label, results[label]))
 print("runner acceptance = PASS")

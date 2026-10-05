@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import threading
 from contextlib import contextmanager
@@ -158,13 +159,80 @@ class ProviderGuardStop(BaseException):
     it; a refusal is no attempt at all and must stop the run before any transport."""
 
 
+class ReportNotReady(RuntimeError):
+    """A through-report run whose report cannot render deterministically from saved state. Raised in PRECHECK,
+    before any provider transport."""
+
+
+REPORT_TYPES = ("ILA", "FSR")
+REPORT_STAGES = ("REPORT_INPUT_SNAPSHOT", "DOCX_RENDER", "PDF_RENDER", "CLIENT_LEAK_SCAN", "DONE")
+
+
+def resolve_report_profile(case_id: str, report_type: Optional[str] = None,
+                           department: Optional[str] = None) -> dict:
+    """The production report profile from the case's SAVED report-prefetch slot (department, sub_type), plus the
+    explicitly requested report type. Never inferred from file or insurer names; a missing value is a named
+    problem, never ReportRequest's default (sub_type 'Solar')."""
+    from backend.rag.ingestion import IngestionPipeline
+    pipeline = IngestionPipeline(case_id)
+    slots = {k: v for k, v in (pipeline._load_meta().get("report_prefetches") or {}).items() if isinstance(v, dict)}
+    problems = []
+    slot_key = None
+    if department:
+        slot_key = pipeline._prefetch_profile(department)
+        if slot_key not in slots:
+            problems.append("no saved report prefetch for department %s" % department)
+    elif len(slots) == 1:
+        slot_key = next(iter(slots))
+    else:
+        problems.append("no saved report prefetch" if not slots else
+                        "several saved report prefetches (%s); name --department" % ", ".join(sorted(slots)))
+    slot = slots.get(slot_key) or {}
+    dept = str(slot.get("department") or "").strip()
+    sub_type = str(slot.get("sub_type") or "").strip()
+    if slot and not dept:
+        problems.append("the saved report prefetch names no department")
+    if dept.lower() == "engineering" and not sub_type:
+        problems.append("the saved Engineering report prefetch names no sub_type")
+    rt = str(report_type or "").strip().upper()
+    if rt not in REPORT_TYPES:
+        problems.append("no explicit report type (ILA / FSR)")
+    return {"department": dept or None, "report_type": rt or None, "sub_type": sub_type or None,
+            "prefetch_slot": slot_key, "saved_report_type": slot.get("report_type"), "problems": problems}
+
+
+def report_readiness(case_id: str, profile: dict) -> dict:
+    """ZERO-AI: is every report-type narrative asset already SAVED where `_resolve_narrative` reuses it from (the
+    case prefetch fields, then `_saved_narrative`: the workspace report, then the field cache by ref)? Reads only;
+    never reaches `_gen_report_narrative`. Stricter than production's `any` (an FSR never generates): every key."""
+    if profile["problems"]:
+        return {"ready": False, "keys": [], "missing": [], "problems": list(profile["problems"])}
+    from backend.api import report as RP
+    from backend.rag.ingestion import IngestionPipeline
+    dept, rt = profile["department"], profile["report_type"]
+    fields = (IngestionPipeline(case_id).get_report_prefetch(dept) or {}).get("fields") or {}
+    keys = list(RP._narrative_keys(rt, dept))
+    saved = RP._saved_narrative(case_id, rt, keys, ref_no=str(fields.get("ref_no") or fields.get("akg_ref") or ""))
+    missing = [k for k in keys if not str(saved.get(k) or fields.get(k) or "").strip()]
+    return {"ready": not missing, "keys": keys, "missing": missing, "problems": []}
+
+
+def readiness_message(profile: dict, readiness: dict) -> str:
+    what = " / ".join(str(profile.get(k) or "?") for k in ("department", "sub_type", "report_type"))
+    if readiness["problems"]:
+        return "REPORT_NOT_DETERMINISTIC_READY: report profile %s unresolved: %s" % (what, "; ".join(readiness["problems"]))
+    return "REPORT_NOT_DETERMINISTIC_READY: missing saved %s narrative: %s" % (what, ", ".join(readiness["missing"]))
+
+
 def report_identity(case_state_sha256: str, report_data: Any, derivation: Any, mapping: Any,
-                    engine: str) -> dict:
+                    engine: str, profile: Optional[dict] = None) -> dict:
     """The ONE report snapshot identity. A DOCX / PDF is current only for exactly these components."""
     from backend.policy_engine import extract as EX
     from backend.policy_engine import mapping as MP
     from backend.rag.derived_version import ENGINE_V2_SUFFIX
+    profile = profile or {}
     components = {"case_state_sha256": case_state_sha256,
+                  "report_profile": {k: profile.get(k) for k in ("department", "report_type", "sub_type")},
                   "report_data_sha256": sha256_json(report_data),
                   "policy_derivation_sha256": sha256_json(derivation),
                   "mapping_sha256": sha256_json(mapping),
@@ -691,7 +759,8 @@ def router_completion_call(router: Any, case_id: str, operation: str) -> Callabl
 
 def build_dry_run_summary(case_id: str, checkpoints: Checkpoints, *, max_new_cost_usd: float,
                           engine: str = "v2", allowed_operations: Iterable[str] = ("policy_read", "policy_mapping"),
-                          save_as: str = "precheck-summary.json") -> dict:
+                          save_as: str = "precheck-summary.json", report_type: Optional[str] = None,
+                          department: Optional[str] = None, through_report: bool = False) -> dict:
     """Read cached repository/page text only; compute reusable P8/P9 work before considering transport."""
     from backend.policy_engine import adapter as AD
     from backend.policy_engine import extract as EX
@@ -846,6 +915,11 @@ def build_dry_run_summary(case_id: str, checkpoints: Checkpoints, *, max_new_cos
         "hard_cost_cap_usd": max_new_cost_usd,
         "allowed_operations": sorted(set(allowed_operations)),
         "report_provider_block": {"enforced": True, "allowed_operations_during_report": []}}
+    profile = resolve_report_profile(case_id, report_type, department)
+    readiness = report_readiness(case_id, profile)
+    summary.update({"through_report": bool(through_report), "report_profile": profile,
+                    "report_readiness": {**readiness, "message": "" if readiness["ready"]
+                                         else readiness_message(profile, readiness)}})
     checkpoints.write(checkpoints.path(save_as), summary)
     return summary
 
@@ -855,7 +929,7 @@ SEMANTIC_OPERATIONS = ("policy_read", "policy_mapping")
 
 def run_production(case_id, audit_dir, *, engine='v2', max_cost_usd=0.0, through_report=False, authorized=False,
                    run_real=False, fake_transport=None, provider_transport=None, fault_hook=None,
-                   allowed_operations=SEMANTIC_OPERATIONS, out=print):
+                   allowed_operations=SEMANTIC_OPERATIONS, report_type=None, department=None, out=print):
     """The resumable production route. `provider_transport` replaces ONLY the provider transport behind the
     outbound guard (the production router seam runs unchanged); `fake_transport` replaces the P8/P9 call
     itself (the offline crash matrix). Neither is ever set by a real run."""
@@ -863,6 +937,8 @@ def run_production(case_id, audit_dir, *, engine='v2', max_cost_usd=0.0, through
         raise ValueError("run_production requires run_real and an authorization for this case")
     if engine != 'v2':
         raise ValueError("run_production requires engine='v2'")
+    if through_report and str(report_type or "").upper() not in REPORT_TYPES:
+        raise ValueError("a through-report run requires an explicit report_type (ILA / FSR)")
     allowed_operations = set(allowed_operations)
     if not allowed_operations or allowed_operations - set(SEMANTIC_OPERATIONS):
         raise ValueError("allowed operations must be a non-empty subset of " + ", ".join(SEMANTIC_OPERATIONS))
@@ -883,6 +959,14 @@ def run_production(case_id, audit_dir, *, engine='v2', max_cost_usd=0.0, through
     cp = Checkpoints(audit_dir)
     machine = StageMachine(cp)
     run_id = uuid.uuid4().hex
+    # the saved production report profile (department / sub_type) + the explicit report type
+    profile = resolve_report_profile(case_id, report_type, department)
+
+    def case_department(repo):
+        """The saved report profile's department; the repo marker only where no profile is saved."""
+        if profile.get("department"):
+            return profile["department"]
+        return "Fire" if repo.get("_profile") == "fire" else "Engineering"
     record_event(cp, run_id, "RUN_START", case=case_id)
     first_transport = [False]
 
@@ -963,15 +1047,19 @@ def run_production(case_id, audit_dir, *, engine='v2', max_cost_usd=0.0, through
         case_state = sha256_json({"doc_repo": sha256_bytes(Path(DR._repo_path(case_id)).read_bytes()),
                                   "ingestion_meta": sha256_bytes(meta.read_bytes()) if meta.is_file() else None})
         return report_identity(case_state, derive["report_fields"], derive["derivation"],
-                               st["P9_MAPPING"]["result"], engine)
+                               st["P9_MAPPING"]["result"], engine, profile)
 
     def do_precheck():
         summary = build_dry_run_summary(case_id, cp, max_new_cost_usd=max_cost_usd, engine=engine,
-                                        allowed_operations=allowed_operations)
+                                        allowed_operations=allowed_operations, report_type=report_type,
+                                        department=department, through_report=through_report)
         out(json.dumps({"pre_network_summary": summary}, indent=2, ensure_ascii=False))
         record_event(cp, run_id, "SUMMARY_COMPLETE")
         if summary.get("oversized_atomic_units"):
             raise ValueError("oversized atomic units detected")
+        # A report that cannot render from saved state would stop AFTER paid P8 / P9: stop here instead.
+        if through_report and not summary["report_readiness"]["ready"]:
+            raise ReportNotReady(summary["report_readiness"]["message"])
         return summary
 
     def do_p8_docs():
@@ -1034,7 +1122,7 @@ def run_production(case_id, audit_dir, *, engine='v2', max_cost_usd=0.0, through
         mapping = M.MappingResult.from_dict(stages()["P9_MAPPING"]["result"])
         derivation = DV.derive(conv.policy, claim, mapping)
         fault("derive_project")
-        department = "Fire" if repo.get("_profile") == "fire" else "Engineering"
+        department = case_department(repo)
         fields, notes = AD.to_report_fields(conv, derivation, claim, department)
         return {"derivation": derivation.to_dict(), "report_fields": fields,
                 "notes": notes, "conversion_summary": conv.summary()}
@@ -1059,9 +1147,9 @@ def run_production(case_id, audit_dir, *, engine='v2', max_cost_usd=0.0, through
         # only the v2 projection keys.
         pipeline = IngestionPipeline(case_id)
         meta = pipeline._load_meta()
-        profile = "fire" if repo.get("_profile") == "fire" else "engineering"
+        slot = pipeline._prefetch_profile(case_department(repo))
         prefetches = meta.setdefault("report_prefetches", {})
-        prefetch = dict(prefetches.get(profile) or {})
+        prefetch = dict(prefetches.get(slot) or {})
         fields = dict(prefetch.get("fields") or {})
         provenance = dict(prefetch.get("field_provenance") or {})
         for key, value in st["DERIVE_PROJECT"]["result"]["report_fields"].items():
@@ -1071,9 +1159,9 @@ def run_production(case_id, audit_dir, *, engine='v2', max_cost_usd=0.0, through
                 fields[key] = value; provenance[key] = {"source": "policy_engine_v2"}
         from backend.rag.derived_version import stamp as stamp_derived
         stamp_derived(fields)
-        prefetch.update({"department": "Fire" if profile == "fire" else "Engineering",
+        prefetch.update({"department": case_department(repo),
                          "fields": fields, "field_provenance": provenance})
-        prefetches[profile] = prefetch
+        prefetches[slot] = prefetch
         meta["report_prefetch"] = prefetch
         replacements = {repo_path: json.dumps(repo, indent=2, ensure_ascii=False).encode("utf-8"),
                         Path(pipeline.meta_path): json.dumps(meta, indent=2, ensure_ascii=False).encode("utf-8")}
@@ -1127,8 +1215,10 @@ def run_production(case_id, audit_dir, *, engine='v2', max_cost_usd=0.0, through
         fields = stages()["DERIVE_PROJECT"]["result"]["report_fields"]
         guard = report_guard()
         with guard.installed():
-            req = Report.ReportRequest(session_id=case_id, manual_fields=fields,
-                                       include_observation=False, force_regenerate=False)
+            # the RESOLVED saved profile, never ReportRequest's defaults (sub_type 'Solar')
+            req = Report.ReportRequest(session_id=case_id, department=profile["department"],
+                                       report_type=profile["report_type"], sub_type=profile["sub_type"],
+                                       manual_fields=fields, include_observation=False, force_regenerate=False)
             report_input = Report._generate_report_impl(req)
             artifact = renderer(report_input, case_id)
         if guard.calls or guard.denied_calls:
@@ -1203,7 +1293,11 @@ def run_production(case_id, audit_dir, *, engine='v2', max_cost_usd=0.0, through
     # reuses a completed stage built under another version.
     base = {"case": case_id, "engine": engine, "engine_suffix": ENGINE_V2_SUFFIX,
             "extract_version": EX.EXTRACT_VERSION, "mapping_version": MP.MAPPING_VERSION,
-            "window_contract": WINDOW_CONTRACT_VERSION, "through_report": bool(through_report)}
+            "window_contract": WINDOW_CONTRACT_VERSION}
+    # Only the report stages depend on whether / how a report is rendered: a semantic run's P8 / P9 / derive /
+    # install stages are reused unchanged when the same audit later continues with --through-report.
+    report_base = {**base, "through_report": bool(through_report),
+                   "report_profile": {k: profile.get(k) for k in ("department", "report_type", "sub_type")}}
     predecessor = {"P8_CONVERSION": "P8_POLICY_DOCS", "P9_MAPPING": "P8_CONVERSION",
                    "DERIVE_PROJECT": "P9_MAPPING", "INSTALL_CASE_STATE": "DERIVE_PROJECT",
                    "CACHE_PROOF": "INSTALL_CASE_STATE", "REPORT_INPUT_SNAPSHOT": "CACHE_PROOF",
@@ -1217,9 +1311,10 @@ def run_production(case_id, audit_dir, *, engine='v2', max_cost_usd=0.0, through
         if name == "P8_POLICY_DOCS":
             return {**base, "sources": (st["PRECHECK"].get("result") or {}).get("source_hashes")}
         if name == "CLIENT_LEAK_SCAN":
-            return {**base, "docx": st["DOCX_RENDER"].get("output_identity"),
+            return {**report_base, "docx": st["DOCX_RENDER"].get("output_identity"),
                     "pdf": st["PDF_RENDER"].get("output_identity")}
-        return {**base, "after": st[predecessor[name]].get("output_identity")}
+        stage_base = report_base if name in REPORT_STAGES else base
+        return {**stage_base, "after": st[predecessor[name]].get("output_identity")}
 
     # Evaluate each identity only after its predecessor has completed.  A
     # precomputed map captures `None` before stage outputs exist and makes a
@@ -1245,6 +1340,10 @@ def main(argv=None, *, transport=None) -> int:
     parser.add_argument("--max-new-cost-usd", type=float, default=0.0)
     parser.add_argument("--audit-dir", required=True)
     parser.add_argument("--through-report", action="store_true")
+    parser.add_argument("--report-type", choices=REPORT_TYPES, default=None,
+                        help="the report rendered by --through-report (required with it)")
+    parser.add_argument("--department", default=None,
+                        help="the saved report profile to use when the case has more than one")
     args = parser.parse_args(argv)
     operations = [x.strip() for x in args.allowed_operations.split(",") if x.strip()]
     if not operations or set(operations) - set(SEMANTIC_OPERATIONS):
@@ -1256,22 +1355,33 @@ def main(argv=None, *, transport=None) -> int:
         parser.error("--authorized names a different case than --case; no provider call was made")
     if args.dry_run and args.run_real:
         parser.error("choose --dry-run or --run-real, not both")
+    if args.through_report and not args.report_type:
+        parser.error("--through-report requires an explicit --report-type ILA or FSR; no provider call was made")
     if args.dry_run:
         if args.engine != "v2":
             parser.error("policy validation dry-run currently supports --engine v2 only")
         cp = Checkpoints(args.audit_dir)
         summary = build_dry_run_summary(args.case, cp,
                                         max_new_cost_usd=args.max_new_cost_usd,
-                                        engine=args.engine, allowed_operations=operations)
+                                        engine=args.engine, allowed_operations=operations,
+                                        report_type=args.report_type, department=args.department,
+                                        through_report=args.through_report)
         print(json.dumps(summary, indent=2, ensure_ascii=False))
         if summary.get("oversized_atomic_units"):
             return 2
+        if args.through_report and not summary["report_readiness"]["ready"]:
+            print(summary["report_readiness"]["message"], file=sys.stderr)
+            return 4
         return 0
     if args.run_real:
         try:
             run_production(args.case, args.audit_dir, engine=args.engine, max_cost_usd=args.max_new_cost_usd,
                            through_report=args.through_report, authorized=args.authorized, run_real=True,
-                           provider_transport=transport, allowed_operations=operations)
+                           provider_transport=transport, allowed_operations=operations,
+                           report_type=args.report_type, department=args.department)
+        except ReportNotReady as exc:
+            print(json.dumps({"case": args.case, "status": "stopped_in_precheck", "reason": str(exc)}))
+            return 4
         except ProviderGuardStop as exc:
             print(json.dumps({"case": args.case, "status": "stopped_by_provider_guard", "reason": str(exc)}))
             return 3
