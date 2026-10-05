@@ -138,6 +138,11 @@ def rec(doc, **patch):
 
 def read(doc, reply=None, pages=None, name=None, **kw):
     f = reply if isinstance(reply, Fake) else Fake(reply if reply is not None else rec(doc))
+    # This suite pins per-window response admission/recovery. Initial packing limits are covered by
+    # test_policy_windowing.py; keep the complete fixture in one explicit request here.
+    kw.setdefault("window_chars", 40000)
+    kw.setdefault("window_parts", 1000)
+    kw.setdefault("window_table_rows", 1000)
     rd = EX.read_document(name or doc, pages if pages is not None else DOCS[doc], f, **kw)
     rd.fake = f
     return rd

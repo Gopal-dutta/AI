@@ -151,7 +151,7 @@ def dense_pages():
 DENSE = dense_pages()
 _dlay = EX.layout_for("dense.pdf", DENSE)
 _dparts = EX.parts_for(_dlay)
-_old = EX.windows_for(_dparts, 40000)
+_old = EX.windows_for(_dparts, 40000, 0, 0)
 _new = EX.windows_for(_dparts, EX.WINDOW_CHARS["full"])
 
 
@@ -188,6 +188,27 @@ q("W1-9 a large table is split only by whole ROWS (P2 row structure): the row se
 q("W1-10 every split-table child keeps the table id, the column header and its heading path",
   lambda: all(re.search(r"\[TABLE p1\.t\d+[^\]]*path: [^\]]*LONG TABLE", p.text) and "  header: " in p.text for p in _bt))
 
+# A84: proactive decomposition uses the same P2 whole-block / whole-row boundaries as recovery.
+_full_table_parts = EX.parts_for(_btlay, EX.PART_MAX_CHARS)
+_safe_table_parts, _safe_table_oversize = EX.requestable_parts(_btlay, _full_table_parts, 1200)
+_table_root = next(p for p in _full_table_parts if p.table_rows)
+_table_original_rows = sorted(r for t in _btlay.tables for r in t.body_rows())
+_table_safe_rows = sorted(r for p in _safe_table_parts for rs in (p.rows or {}).values() for r in rs)
+q("W1-11 A84 proactively decomposes an over-bound table by whole body rows, preserving all rows once",
+  lambda: len(_safe_table_parts) > 1 and not _safe_table_oversize
+  and _table_safe_rows == _table_original_rows and len(_table_safe_rows) == len(set(_table_safe_rows)))
+q("W1-12 recursively split table children retain table identity, caption, headers, path and lineage",
+  lambda: all("caption: ### LONG TABLE" in p.text and "header:" in p.text and "path: ### LONG TABLE" in p.text
+              and p.pid.startswith(_table_root.pid + "/")
+              and _btlay.tables[0].table_id in p.text for p in _safe_table_parts if p.table_rows))
+_atomic_pages = [{"page_no": 7, "text": _HEAD + "\n### ATOMIC CLAUSE\n\n" + ("A single indivisible contractual paragraph. " * 400),
+                 "method": "test"}]
+_atomic_fake = Fake(lambda us, pr: empty())
+_atomic_read = EX.read_document("atomic.pdf", _atomic_pages, _atomic_fake)
+q("W1-13 an oversized atomic clause is diagnosed and fails before any provider call",
+  lambda: _atomic_read.calls == 0 and not _atomic_fake.log
+  and _atomic_read.stats.get("oversized_atomic_units", [{}])[0].get("code") == "OVERSIZED_ATOMIC_UNIT")
+
 # ═══ W2 — the dense schedule is windowed before any call ═════════════════════
 print("\nW2  dense synthetic schedule: proactive split (offline shape only, no cost claim)")
 print("         old (40k): windows %d, max chars %d, max parts %d" % _shape(_old))
@@ -198,6 +219,10 @@ q("W2-1 the synthetic dense schedule has the failure's shape: 40-50 parts, one-r
   and any(p.unit.kind == "table" for p in _dparts))
 q("W2-2 under the NEW full packing it is several initial requests, the first strictly smaller than the old one",
   lambda: len(_new) > 1 and wchars(_new[0]) < _shape(_old)[1] and _shape(_new)[2] < _shape(_old)[2])
+q("W2-2b FULL requests respect character and structural-part bounds (complete table rows remain intact)",
+  lambda: all((wchars(w) <= EX.WINDOW_CHARS["full"] and len(w) <= EX.WINDOW_PARTS["full"]
+               and all(not p.rows or all(rows for rows in p.rows.values()) for p in w))
+              or len(w) == 1 for w in _new))
 _dfake = Fake(lambda us, pr: empty())
 _dread = EX.read_document("dense.pdf", DENSE, _dfake)
 q("W2-3 read_document uses the FULL window limit by default: one call per initial window, every unit completed",
@@ -299,7 +324,8 @@ def _tot_reply(us, pr):
     return r
 
 
-_tr = EX.read_document("tot.pdf", _TOT, Fake(_tot_reply), max_chars=260, window_chars=260)
+_tr = EX.read_document("tot.pdf", _TOT, Fake(_tot_reply), max_chars=260, window_chars=500,
+                       window_parts=0, window_table_rows=0)
 _conv = EX.build_conversion({"doc_types": {"tot.pdf": "POLICY"}, "documents": {"tot.pdf": {
     "doc_type": "POLICY", "policy_route": _tr.route, "policy_read": _tr.to_dict()}}}, {"tot.pdf": _TOT})
 _vid = {v.label: v.vid for v in _conv.policy.values}
@@ -315,18 +341,19 @@ q("W4-6 arithmetic is still corroborative only: every component relation carries
 # ═══ W5 — contract ═══════════════════════════════════════════════════════════
 print("\nW5  contract")
 _SRC = io.open(EX.__file__, encoding="utf-8").read()
-q("W5-1 the part limit and the initial window limit are DECOUPLED; the full window is calibrated below the part "
-  "limit; the index window is unchanged",
-  lambda: EX.PART_MAX_CHARS == 40000 and EX.WINDOW_CHARS == {"full": 18000, "index": 40000}
-  and "parts = parts_for(lay, max_chars)" in _SRC and "windows_for(parts, win_chars)" in _SRC)
+q("W5-1 the part limit is structural; FULL initial requests use deterministic character and part ceilings; INDEX is unchanged",
+  lambda: EX.PART_MAX_CHARS == 40000 and EX.WINDOW_CHARS == {"full": 12000, "index": 40000}
+  and EX.WINDOW_PARTS == {"full": 12, "index": 0} and EX.WINDOW_TABLE_ROWS == {"full": 0, "index": 0}
+  and "parts = parts_for(lay, max_chars)" in _SRC and "WINDOW_PARTS[mode] if window_parts is None" in _SRC
+  and "WINDOW_TABLE_ROWS[mode] if window_table_rows is None" in _SRC)
 q("W5-2 MAX_TOKENS unchanged (never raised to hide truncation); the recovery bounds kept",
   lambda: EX.MAX_TOKENS == {"full": 12000, "index": 9000} and EX.RECOVERY_MAX_DEPTH == 2 and EX.RECOVERY_MAX_CALLS == 7
   and "def split_part(" in _SRC and "def decompose(" in _SRC)
 q("W5-3 window construction is provider-agnostic and case-blind (no provider / model / case literal in extract.py)",
   lambda: not re.search(r"anthropic|claude|openai|gpt-|03986|3045120000|1692378771|552980179|799761050|43,79,69,332",
                         _SRC, re.I))
-q("W5-4 versions: reader p8.5, v2 stamp .p9.a83",
-  lambda: EX.EXTRACT_VERSION == "p8.5" and DVER.ENGINE_V2_SUFFIX == "+policy_engine.v2.p9.a83")
+q("W5-4 versions: reader p8.6, v2 stamp .p9.a84; P9 remains p9.2",
+  lambda: EX.EXTRACT_VERSION == "p8.6" and DVER.ENGINE_V2_SUFFIX == "+policy_engine.v2.p9.a84")
 
 print("\n%d checks, %d failed" % (CHECKS[0], CHECKS[1]))
 sys.exit(1 if CHECKS[1] else 0)

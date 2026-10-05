@@ -9,9 +9,10 @@
 > closed after its closure audit — `POLICY_ENGINE_CHANGELOG.md`; P10 closed after its closure
 > audit; P7 / P8 / P9 reopened during P11-A for A74 / A72 / A73 and RECLOSED; P8 reopened again after
 > the checkpoint commit for A75 and RECLOSED).
-> **P11 — IN PROGRESS: offline hardening checkpoint (P11-A) complete; the first real 03986 pilot
-> (P11-B) was STOPPED on defects, repaired offline (A76 – A79, H2 – H4); the controlled real rerun is
-> REQUIRED, NOT RUN, awaiting user approval.** `POLICY_ENGINE` still defaults to `v1`; v1 retained.
+> **P11 — IN PROGRESS: offline hardening was reopened for A84 request-risk packing and a resumable validation
+> runner after the stopped real 03986 pilot. The new atomic-unit gate and focused tests pass, but the required
+> production runner, full crash matrix, full offline suite and acceptance audit remain incomplete. The controlled
+> p8.6 / p9.2 rerun is NOT RUN.** `POLICY_ENGINE` still defaults to `v1`; v1 retained.
 >
 > **Phase-closure rule (permanent):** a phase is complete only when its known defects
 > are resolved or explicitly classified as intentional later-phase work AND its exit
@@ -1784,6 +1785,12 @@ Deliverables (all under `tools/golden/policy/`, nothing in `backend/`):
 
 ### P11 — Hardening, documentation, cleanup
 Two gates: **P11-A** offline hardening (zero spend) and **P11-B** the user-approved real run / rollout.
+- **2026-10-01 A84:** FULL P8 request packing moved to p8.6 (12,000 chars + 12 parts), calibrated
+  offline against the available policy fixtures and preserved 03986 cache text; output allowance and bounded
+  recovery unchanged; v2 stamp `.p9.a84`; P9 remains p9.2; v1 remains default. The resumable validation runner
+  `tools/policy_validation_runner.py` passes its offline acceptance (2026-10-05: production-wired fake route, 11/11
+  crash matrix, report snapshot identity, `--run-real` guard with an injected transport, `--dry-run`). No real P8/P9
+  or case run was made.
 - [x] P11-A: full suites + compileall; P0 – P10 revalidation; hard-coding audit; isolation and provider-call audit; the 7-case counting-stub v1 / v2 benchmark and field-key parity; cache / version / staleness, serialisation, determinism and failure-mode audits; open questions re-audited (C1 – C7, C9 still open); conservative cleanup; repository hygiene; `tools/test_policy_hardening.py`; CLAUDE.md durable rules + CURRENT IMPLEMENTATION STATE. Earlier-phase defects found and fixed by reopening their phase: A72 (P8), A73 (P9), A74 (P7, docs only); after the checkpoint commit, A75 (P8: a native read with no PolicyModel payload was taken for legacy input and reached `convert_v1` — now refused, fails closed; v2 stamp `.p9.a75`).
 - [x] P11-B pilot 03986: STOPPED (BLOCKED) on A76 (P8: a grounded amount quarantined for an ungrounded currency), A77 (P8: a scalar scope iterated into characters), H2 (a flat 120 s provider timeout for a legitimate large P8 read), H3 (timed-out attempts absent from the ledger), H4 (harness engine not pinned); A78 (P8) and A79 (P2) exposed during the repair. All repaired OFFLINE; P8 and P2 reopened and RECLOSED; `EXTRACT_VERSION` p8.2, v2 stamp `.p9.a79`. A80/A81 subsequently moved the current reader to p8.3 and the current v2 stamp to `.p9.a80`.
 - [x] A80/A81 offline repair (historical): deterministic grounded evidence owns numeric digits; provider-proposed changed digits never enter the PolicyModel; genuine conflicting source representations fail closed; P9 strict JSON parsing remains strict. The preserved real P9 response was unavailable, so transport reliability is not proven. This moved `EXTRACT_VERSION` to p8.3 and the v2 stamp to `.p9.a80`; `MAPPING_VERSION` remained p9.2.
@@ -1791,7 +1798,7 @@ Two gates: **P11-A** offline hardening (zero spend) and **P11-B** the user-appro
 - [x] H5 / A83 offline repair: the real p8.4 attempt (one 27,495-char / 45-part dense window, 12,000 output tokens, truncated, USD 0.226191) showed P8 could exhaust the full output allowance before bounded recovery ran. The structural PART limit (`PART_MAX_CHARS` 40,000) and the INITIAL REQUEST window (`WINDOW_CHARS` full 18,000, calibrated offline over the stored corpus; index unchanged 40,000) are decoupled: complete P2 parts packed proactively, every part in exactly one window, bounded decomposition kept as the fallback, `MAX_TOKENS` unchanged. `EXTRACT_VERSION` p8.5, v2 stamp `.p9.a83`; `MAPPING_VERSION` p9.2. A real p8.5 read has not run.
 - [ ] P11-B (NOT AUTHORIZED YET): the CONTROLLED real rerun of 03986 (rebuilds every P8 native read, billed) under `tools/policy_engine_pin.py`, then the billed real validation on the proposed cases, measured per stage (calls, input / cached / output / reasoning tokens, USD, latency, unknown-cost attempts), surveyor review, acceptance criteria (`POLICY_ENGINE_CHANGELOG.md` "P11").
 - [ ] Then, as SEPARATE decisions: v2 default (after an accepted real run); v1 deletion (only after an approved default-v2 period and a decided rollback requirement).
-- **Status (2026-09-30): IN PROGRESS** — offline hardening checkpoint complete; pilot blocked and repaired offline; the controlled real rerun awaiting user approval; `POLICY_ENGINE` default v1; v1 retained.
+- **Status (2026-10-05): IN PROGRESS** — A84 / p8.6 implemented; the resumable validation runner implemented and offline-accepted. The real p8.6 / p9.2 03986 validation has NOT run; the cloud baseline is not frozen; `POLICY_ENGINE` default v1; v1 retained.
 
 ---
 
@@ -1900,6 +1907,7 @@ Two gates: **P11-A** offline hardening (zero spend) and **P11-B** the user-appro
 | 2026-09-30 | P11-A offline hardening checkpoint complete; P11 IN PROGRESS; real validation awaiting approval; default v1; v1 retained | P11-A audit |
 | 2026-09-30 | P8 REOPENED for A75 (a native `policy_read` with its PolicyModel payload missing / None / empty was 'current', classified legacy and converted by `convert_v1`): a native record's presence is never legacy; a malformed one is re-read under v2 and refused by `build_conversion` (fail closed); v2 stamp `.p9.a75`, `EXTRACT_VERSION` unchanged; RECLOSED. P11-A checkpoint updated; P11 IN PROGRESS; P11-B not run; default v1 | post-checkpoint review |
 | 2026-09-30 | Real 03986 pilot STOPPED (BLOCKED). P8 REOPENED (A76 an uncertain currency never removes a grounded amount; A77 one scope normaliser; A78 an uncertain concept keeps the amount with concept unknown, a percentage is never an amount) and P2 REOPENED (A79 a lone header row binds the next page's figure row); both RECLOSED. Provider infrastructure: H2 request-aware bounded read timeout, H3 every attempt ledgered (unknown cost never $0); H4 `pinned_engine`. `EXTRACT_VERSION` p8.2, v2 stamp `.p9.a79`. Controlled rerun REQUIRED; P11 IN PROGRESS; default v1; v1 retained | real pilot (P11-B) |
+| 2026-10-01 | P8 reopened for A84: FULL requests use 12,000 chars + 12 parts; over-bound parts decompose by whole P2 blocks / rows; oversized atomic leaves fail before provider. Nine-document offline corpus comparison and exact four-window 03986 Policy.PDF replay recorded in the changelog. `EXTRACT_VERSION` p8.6, v2 suffix `.p9.a84`, P9 p9.2. Resumable runner remains a blocker; real run NOT RUN; default v1; v1 retained | offline continuation |
 
 ---
 

@@ -39,7 +39,7 @@ from backend.policy_engine import model as M
 from backend.policy_engine import numbers as N
 from backend.policy_engine import ontology as O
 
-EXTRACT_VERSION = "p8.5"                 # p8.5: A83 proactive structure-aware initial windows
+EXTRACT_VERSION = "p8.6"                 # p8.6: A84 response-risk-aware FULL windows
 PROFILE_SUFFIX = "+p8"                    # doc_repo extraction_profile marker of a v2 policy-class record
 READ_OP = "policy_read"                  # the ledger operation name of a P8 call
 
@@ -52,16 +52,16 @@ READ_MODES = {"schedule": "full", "endorsement": "full", "annexure": "full", "de
 # the bounds of the existing completion / recovery contract (doc_repo M-1): per ORIGINAL window
 RECOVERY_MAX_DEPTH = 2
 RECOVERY_MAX_CALLS = 7
-# Two different limits (A83). PART_MAX_CHARS protects STRUCTURE: a unit larger than it is split at its P2
+# Structural part protection (A83) remains separate from the request bounds (A84). PART_MAX_CHARS protects STRUCTURE: a unit larger than it is split at its P2
 # split points (whole blocks / whole table rows). WINDOW_CHARS bounds the INITIAL REQUEST: whole parts are
-# packed, in document order, into windows of at most this many rendered characters — a response-size risk
-# control, never a relevance filter (every part is in exactly one window). FULL is calibrated from the
-# offline stored-corpus sweep and the observed output density of a truncated full read (a 27,495-char
-# dense schedule window exhausted the 12,000-token full allowance, i.e. >= ~0.44 output tokens per
-# rendered character): 18,000 chars keeps the expected output near 2/3 of the allowance. INDEX is
-# unchanged (no evidence yet). A part larger than its window is sent alone; recovery stays the fallback.
+# packed, in document order, into windows under deterministic character and structural-part ceilings — a
+# response-size risk control, never a relevance filter (every part is in exactly one window). Corpus evidence
+# showed a row ceiling bought many extra calls while indivisible rows/parts still exceeded it. INDEX is unchanged.
+# Over-bound FULL parts are recursively split on P2 block / row boundaries; an atomic oversized leaf fails closed.
 PART_MAX_CHARS = 40000
-WINDOW_CHARS = {"full": 18000, "index": 40000}
+WINDOW_CHARS = {"full": 12000, "index": 40000}
+WINDOW_PARTS = {"full": 12, "index": 0}
+WINDOW_TABLE_ROWS = {"full": 0, "index": 0}
 MAX_TOKENS = {"full": 12000, "index": 9000}
 
 # policy-core facts the reader returns (the v1 POLICY / ENDORSEMENT menu keys with a policy
@@ -224,6 +224,8 @@ class _Part:
     def __init__(self, pid: str, unit: LY.StructuralUnit, block_ids: List[str], rows: Optional[Dict[str, List[int]]]):
         self.pid, self.unit, self.block_ids, self.rows = pid, unit, block_ids, rows
         self.text = ""
+        self.table_rows = 0
+        self.oversized_atomic = False
 
 
 def _heading_level(layout: LY.LayoutDocument, block_id: str) -> int:
@@ -282,6 +284,9 @@ def parts_for(layout: LY.LayoutDocument, max_chars: int = PART_MAX_CHARS) -> Lis
             continue
         p = _Part(u.unit_id, u, list(u.block_ids), None)
         p.text = _render_blocks(layout, p.block_ids, None)
+        p.table_rows = sum(len(t.body_rows()) for t in layout.tables
+                           if t.table_id in {getattr(layout.block(bid), "table_id", None)
+                                             for bid in p.block_ids})
         if not p.text.strip():
             continue
         if len(p.text) <= max_chars:
@@ -305,6 +310,7 @@ def parts_for(layout: LY.LayoutDocument, max_chars: int = PART_MAX_CHARS) -> Lis
                 k += 1
                 q = _Part("%s#%d" % (u.unit_id, k), u, cur, cur_rows or None)
                 q.text = _render_blocks(layout, cur, cur_rows or None)
+                q.table_rows = sum(len(rows) for rows in cur_rows.values())
                 out.append(q)
                 cur, cur_rows, size = [], {}, 0
             if bid not in cur:
@@ -316,6 +322,7 @@ def parts_for(layout: LY.LayoutDocument, max_chars: int = PART_MAX_CHARS) -> Lis
             k += 1
             q = _Part("%s#%d" % (u.unit_id, k), u, cur, cur_rows or None)
             q.text = _render_blocks(layout, cur, cur_rows or None)
+            q.table_rows = sum(len(rows) for rows in cur_rows.values())
             out.append(q)
     return out
 
@@ -344,18 +351,62 @@ def split_part(layout: LY.LayoutDocument, part: _Part) -> List[_Part]:
     for k, (g, r) in enumerate(groups, 1):
         q = _Part("%s/%d" % (part.pid, k), part.unit, list(g), r)
         q.text = _render_blocks(layout, q.block_ids, r)
+        q.table_rows = sum(len(rows) for rows in (r or {}).values())
         if q.text.strip():
             out.append(q)
     return out if len(out) > 1 else []
 
 
-def windows_for(parts: List[_Part], max_chars: int = WINDOW_CHARS["full"]) -> List[List[_Part]]:
-    """Whole parts packed in document order into windows of at most `max_chars` rendered characters."""
+def _part_rows(part: _Part) -> int:
+    return part.table_rows
+
+
+def requestable_parts(layout: LY.LayoutDocument, parts: List[_Part], max_chars: int) -> Tuple[List[_Part], List[dict]]:
+    """Recursively decompose over-risk parts only at whole-block / whole-row boundaries.
+
+    Returned child ids preserve ancestry (uN/1/2), and table renderings retain the table's
+    id, caption, headers and heading path. An indivisible oversized leaf is returned with an
+    explicit diagnostic; callers must fail closed before making any provider call.
+    """
+    ready: List[_Part] = []
+    oversized: List[dict] = []
+
+    def visit(part: _Part) -> None:
+        if len(part.text) <= max_chars:
+            ready.append(part)
+            return
+        children = split_part(layout, part)
+        if not children:
+            part.oversized_atomic = True
+            ready.append(part)
+            oversized.append({"code": "OVERSIZED_ATOMIC_UNIT", "part_id": part.pid, "chars": len(part.text),
+                              "unit_id": part.unit.unit_id,
+                              "pages": list(part.unit.pages), "kind": part.unit.kind})
+            return
+        for child in children:
+            visit(child)
+
+    for part in parts:
+        visit(part)
+    return ready, oversized
+
+
+def windows_for(parts: List[_Part], max_chars: int = WINDOW_CHARS["full"],
+                max_parts: int = WINDOW_PARTS["full"],
+                max_table_rows: int = WINDOW_TABLE_ROWS["full"]) -> List[List[_Part]]:
+    """Pack whole requestable parts in order under response-risk bounds.
+
+    FULL callers must run requestable_parts first so a part above max_chars is decomposed
+    at P2 boundaries or rejected as an oversized atomic unit.
+    """
     wins: List[List[_Part]] = []
     cur: List[_Part] = []
     size = 0
     for p in parts:
-        if cur and size + len(p.text) > max_chars:
+        rows = sum(_part_rows(x) for x in cur)
+        if cur and (size + len(p.text) > max_chars
+                    or (max_parts and len(cur) >= max_parts)
+                    or (max_table_rows and rows + _part_rows(p) > max_table_rows)):
             wins.append(cur)
             cur, size = [], 0
         cur.append(p)
@@ -1796,6 +1847,7 @@ def _index_gaps(layout: LY.LayoutDocument, parts: List[_Part], obj: dict) -> Lis
 
 def read_document(doc_id: str, pages: List[dict], call: Call, *, max_chars: int = PART_MAX_CHARS,
                   window_chars: Optional[int] = None,
+                  window_parts: Optional[int] = None, window_table_rows: Optional[int] = None,
                   max_depth: int = RECOVERY_MAX_DEPTH, max_calls: int = RECOVERY_MAX_CALLS,
                   workers: int = 1, layout: Optional[LY.LayoutDocument] = None) -> DocumentRead:
     """The native read of ONE document. Every unit of every window is either COMPLETED by a usable reply
@@ -1814,9 +1866,19 @@ def read_document(doc_id: str, pages: List[dict], call: Call, *, max_chars: int 
         return out
     mode = rt["mode"]
     parts = parts_for(lay, max_chars)
+    atomic_oversize: List[dict] = []
+    if mode == "full":
+        parts, atomic_oversize = requestable_parts(lay, parts, window_chars or WINDOW_CHARS[mode])
     out.units = [p.pid for p in parts]
+    if atomic_oversize:
+        out.incomplete_units = [x["part_id"] for x in atomic_oversize]
+        out.stats = {"windows": 0, "calls": 0, "window_chars": window_chars or WINDOW_CHARS[mode],
+                     "oversized_atomic_units": atomic_oversize}
+        return out
     win_chars = window_chars or WINDOW_CHARS[mode]
-    wins = windows_for(parts, win_chars)
+    wins = windows_for(parts, win_chars,
+                       WINDOW_PARTS[mode] if window_parts is None else window_parts,
+                       WINDOW_TABLE_ROWS[mode] if window_table_rows is None else window_table_rows)
     lock = threading.Lock()
     counter = [0]
     diag: List[str] = []

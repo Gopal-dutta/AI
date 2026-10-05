@@ -59,9 +59,9 @@ DERIVED_VERSION = "2026-09-24.p1"
 # digits and fails closed on conflicting source representations.
 # p9.a82: EXTRACT_VERSION p8.4 refines a component only when its strong P4
 # relation targets a grounded policy-SI total; invoice semantics remain distinct.
-# p9.a83: EXTRACT_VERSION p8.5 packs complete structural parts into smaller initial FULL-read windows
+# p9.a84: EXTRACT_VERSION p8.6 adds response-risk-aware FULL window ceilings for chars and structural parts
 # (the model sees different requests; bounded recovery unchanged).
-ENGINE_V2_SUFFIX = "+policy_engine.v2.p9.a83"
+ENGINE_V2_SUFFIX = "+policy_engine.v2.p9.a84"
 
 STAMP_KEY = "_derived_version"
 

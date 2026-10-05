@@ -11,9 +11,9 @@ is final once the phase is closed.
   real P11-B pilot (03986) was **STOPPED — BLOCKED** on three code / infrastructure defects and one
   harness issue; no further real call was made. They were **repaired OFFLINE** ("P11-B pilot 03986 —
   BLOCKED; offline repair", below: A76 – A79, H2 – H4).
-  **The controlled real rerun of 03986 is REQUIRED and NOT RUN — awaiting the user's approval**; it rebuilds every P8 native read (reader `p8.5`, fresh
-  billed P8 calls). P11 is not closed. The current offline repair (H5 / A83) uses reader `p8.5` and requires
-  the next controlled rerun to rebuild native reads.
+  **The controlled real rerun of 03986 is REQUIRED and NOT RUN in this session**; it rebuilds every P8 native read
+  (reader `p8.6`, fresh billed P8 calls). P11 is not closed. A84 changes P8 request semantics, so old native
+  reads require rebuilding before semantic validation.
 - **Latest fully closed phase: P10** — the Builder policy derivation panel (view only). P0A – P10 closed;
   during P11-A three earlier phases were **reopened, fixed, revalidated and RECLOSED**: P8 (A72 — the P8
   reader version was not part of a stored native read's reuse identity; and, after the checkpoint commit
@@ -25,6 +25,55 @@ is final once the phase is closed.
   (its storage holds the pilot's native reads — never v1-era input, A75).
 - **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag). **v1 retained** — no
   v1 path deleted. One real pilot was made and stopped (evidence only); the controlled rerun is not run.
+
+### A84 response-risk-aware packing and crash-safe runner (2026-10-01; P11 IN PROGRESS)
+
+The real p8.5 Policy.PDF evidence showed that 18,000 chars left too little output headroom: 17,875 chars / 22 parts
+returned 12,000 output tokens and truncated for $0.214299. Bounded recovery completed its 11,044-char / 11-part
+child for $0.120087 and 6,831-char / 11-part child for $0.125541; the 9,620-char / 23-part second initial window
+completed at 9,439 output tokens for $0.154818. Policy.PDF total was $0.614745. The result was lost after the
+external harness accessed `read.version`; raw replies were not persisted.
+
+The selected generic FULL contract is 12,000 rendered chars + 12 structural parts per initial request.
+`PART_MAX_CHARS=40000`, whole blocks/rows, stable table context, structural order, and bounded recovery are
+retained. Offline sweep: nine stored policy-class full-read documents in local storage plus the preserved 03986
+five-page cache text (10 documents). Selected strategy: 84 windows total (median 4/document, max 32/document; 8
+documents change count from the 18,000-char baseline); max window 39,405 chars / 12 parts / 54 rows, where the
+39,405-char window is one indivisible P2 part under the 40,000 structural-part bound. The stored corpus includes
+large singleton parts, so character/part ceilings bound packed windows while that explicit P2 exception remains.
+03986-shaped Policy.PDF partitions into 11,722 chars (u1-u12, 12 parts, pages 1-2, 28 rows); 6,721
+(u14-u25, 12 parts, pages 2-3, 11 rows); 5,664 (u26-u37, 12 parts, pages 3-4, 12 rows); and 3,388
+(u39-u46,u48, 9 parts, pages 4-5, 8 rows). All 45 parts are covered once.
+Exact ordered ids:
+1. 11,722 chars, pages 1-2, 28 rows: u1,u2,u3,u4,u5,u6,u7,u8,u9,u10,u11,u12.
+2. 6,721 chars, pages 2-3, 11 rows: u14,u15,u16,u17,u18,u19,u20,u21,u22,u23,u24,u25.
+3. 5,664 chars, pages 3-4, 12 rows: u26,u27,u28,u29,u30,u31,u32,u33,u34,u35,u36,u37.
+4. 3,388 chars, pages 4-5, 8 rows: u39,u40,u41,u42,u43,u44,u45,u46,u48.
+
+The compared strategies (10 documents: nine stored policy-class documents plus the preserved 03986 cache text) were:
+
+| Strategy | Total windows | Median/doc | Max/doc | Docs changing vs A | Max chars/window | Max parts/window | Max table rows/window |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| A: chars <= 18,000 | 53 | 2 | 20 | 0 | 39,405 | 27 | 81 |
+| B: chars <= 12,000 | 78 | 3 | 31 | 7 | 39,405 | 22 | 65 |
+| C: chars <= 10,000 | 91 | 3 | 39 | 8 | 39,405 | 20 | 52 |
+| D: chars <= 9,000 | 105 | 4 | 43 | 9 | 39,405 | 18 | 45 |
+| E (selected): chars <= 12,000 + parts <= 12 | 84 | 4 | 32 | 8 | 39,405 | 12 | 54 |
+| F: E + table rows <= 24 | 104 | 4 | 46 | 9 | 39,405 | 12 | 40 |
+| G: chars <= 12,000 + parts <= 12 + rows <= 16 | 131 | 5 | 61 | 9 | 39,405 | 12 | 40 |
+| H: chars <= 12,000 + parts <= 12 + rows <= 12 | 162 | 6 | 77 | 10 | 39,405 | 12 | 40 |
+
+E is the lowest-call strategy that limits FULL requests to the 12-part scale of the completed p8.5 child reads;
+the 03986 parent is split into four windows, none materially larger than the completed 11,044-char child. The
+row-ceiling variants cost 20-78 additional windows over E across this corpus, yet indivisible P2 parts still
+exceeded those row ceilings (40 rows at best), so the generic row cap did not justify its cost. The 39,405-char
+singleton is under the unchanged PART_MAX_CHARS protection and is sent alone as before. These partitions reduce
+known output risk, not eliminate unpredictable truncation; bounded recovery remains required.
+
+`EXTRACT_VERSION=p8.6`; engine suffix `.p9.a84`; `MAPPING_VERSION=p9.2`; v1 derived version unchanged. The output
+limit remains 12,000 and bounded recovery is unchanged. `tools/policy_validation_runner.py` is the resumable
+validation runner; its offline acceptance is recorded under "Runner status" below. No real p8.6 run is claimed. P11
+is IN PROGRESS, v2 remains non-default, v1 is retained, and no real case was run.
 
 ### H5 / A83 proactive structure-aware P8 windowing (2026-09-30, starting commit `0ea634e`; P11 IN PROGRESS)
 
@@ -2200,3 +2249,91 @@ decision.
 
 **P11 IN PROGRESS — the controlled real 03986 rerun is REQUIRED and awaiting approval. `POLICY_ENGINE` default v1;
 v1 retained.**
+### P11 offline continuation — A84 structural oversize gate (2026-10-01)
+
+The prior A84 working-tree candidate is retained. `EXTRACT_VERSION` is `p8.6`; v2 remains opt-in and carries
+the `.p9.a84` suffix; P9 remains `p9.2`; v1 is unchanged. This entry records offline evidence only. **P11 remains
+IN PROGRESS. No real p8.6 / p9.2 run was started.**
+
+FULL packing uses complete structural parts under 12,000 rendered characters and 12 parts per request.
+`PART_MAX_CHARS=40,000` remains the P2 structural-unit ceiling. Before packing, an over-bound part is
+recursively decomposed using existing safe P2 boundaries: multiple whole blocks or whole table body rows.
+The generated child id retains its parent path; table rendering retains table id, caption, headers and heading
+path; page identity comes from the original structural unit. Order is retained. An indivisible leaf above the
+request bound is reported as `OVERSIZED_ATOMIC_UNIT`; `read_document()` makes zero provider calls and marks it
+incomplete. Bounded recovery (`RECOVERY_MAX_DEPTH`, `RECOVERY_MAX_CALLS`, `split_part()`, `decompose()` and
+incomplete-unit accounting) is unchanged. `MAX_TOKENS["full"]` remains 12,000.
+
+Offline stored-corpus packing comparison, current nine policy-side documents in `storage/doc_repo`; table-row
+ceilings were omitted because they added calls without bounding indivisible row groups. Prefix estimate is
+`len(READ_RULES)=12,606` chars/request; `chars/4` is a rough input-token estimate, not a provider tokenizer or
+price. Rendered-source characters are approximately 769,600 for all strategies; repeated prefix chars are the
+cacheable stable prompt prefix, shown to make request-count overhead visible:
+
+| Contract | Initial windows | Median / max per document | Documents changed vs A83 | Max chars / parts / table rows | Oversized atomic | Prefix chars (rough tokens) |
+|---|---:|---:|---:|---:|---:|---:|
+| A83: 18,000 chars | 52 | 2 / 20 | — | 17,875 / 27 / 81 | 0 | 655,512 (~163,878) |
+| 12,000 chars only | 80 | 3 / 31 | 7 | 11,993 / 22 / 65 | 0 | 1,008,480 (~252,120) |
+| 10,000 chars only | 95 | 3 / 39 | 7 | 11,384 / 20 / 52 | 2 | 1,197,570 (~299,393) |
+| 9,000 chars only | 109 | 4 / 43 | 8 | 11,384 / 18 / 45 | 2 | 1,374,054 (~343,514) |
+| **A84: 12,000 chars + 12 parts** | **84** | **4 / 32** | **8** | **11,994 / 12 / 54** | **0** | **1,058,904 (~264,726)** |
+| 15,000 chars + 12 parts | 71 | 4 / 26 | 7 | 14,988 / 12 / 60 | 0 | 895,026 (~223,757) |
+| 18,000 chars + 12 parts | 63 | 4 / 22 | 6 | 17,740 / 12 / 69 | 0 | 794,178 (~198,545) |
+
+A84 is retained as the minimum-risk candidate supported by the observed completed/truncated requests: the
+17,875-character / 22-part p8.5 request exhausted the 12,000 output-token ceiling and truncated; the successful
+bounded children were 11,044 / 11 parts and 6,831 / 11 parts; 9,620 / 23 parts completed at 9,439 output tokens.
+The 12-part ceiling reduces the known part-density risk without sending the known 17,875 / 22 parent, while
+using 13 more calls than A83 over this corpus. Stable prefix reuse can cache prompt rules; no dollar savings or
+exact token costs are claimed. The 10k and 9k character-only candidates are not valid universal bounds because
+they leave over-bound indivisible units; more decomposing cannot split a paragraph or row safely.
+
+Recomputed offline 03986 Policy.PDF initial partitions under A84 have zero oversized atomic units:
+
+| Window | Chars | Parts | Part ids | Pages | Table body rows |
+|---:|---:|---:|---|---|---:|
+| 1 | 11,722 | 12 | u1–u12 | 1–2 | 28 |
+| 2 | 6,721 | 12 | u14–u25 | 2–3 | 11 |
+| 3 | 5,664 | 12 | u26–u37 | 3–4 | 12 |
+| 4 | 3,388 | 9 | u39–u46, u48 | 4–5 | 8 |
+
+Focused `test_policy_windowing.py`: 28 checks passed, including recursive table decomposition, whole-row identity,
+table context and lineage, and fail-closed oversized atomic behavior. `test_policy_extract.py` completed its full
+local sweep (not skip mode): 251 checks, 0 failures; 16 stored policy-class documents scanned (12 contract reads,
+4 identity/claim-side routes), with the 03986 structural replay passing. These are not a completed full P11 suite.
+
+### Runner status — offline acceptance PASS (2026-10-05)
+
+`tools/policy_validation_runner.py` is the resumable production validation runner (offline acceptance only; no
+provider, OCR or embedding call). Defects found and fixed in this pass:
+
+- the crash matrix failed at `p9_raw_saved`: the injected fault was an `Exception`, which `mapping.map_policy` (by
+  design) absorbs as a failed batch. A crash is a process kill: the suite now injects a BaseException. Guard
+  refusals are `ProviderGuardStop` (BaseException) for the same reason: a refusal is no provider attempt and must
+  never be recorded / decomposed as one.
+- DOCX / PDF reuse was file-SHA only; it now also requires the saved report snapshot identity (case state =
+  doc_repo + ingestion meta, report data, derivation, mapping, engine + suffix, EXTRACT_VERSION, MAPPING_VERSION) to
+  equal the current one; a render that changes that identity fails.
+- completed stages were reusable across a reader / mapping / engine version move (stage identities carried only the
+  case); every stage identity now carries the versions and the P8 stage the source hashes.
+- a restart re-sent an identical request whose saved attempt was incomplete; any saved attempt of the same request
+  is now replayed as it was.
+- an installed repo native read was never reused by the runner (the wrapper fields were missing) although the
+  summary counted it as reusable; one predicate (`installed_native_current`) now decides for both.
+- the summary grounded P9 against NO claim pages, so its mapping key never matched; it uses the claim-side pages.
+- the old suite's `.env` reload (override=True, triggered by report imports) pointed later synthetic runs at REAL
+  storage: synthetic `offline_*` doc_repos, uploads, generated reports and a synthetic `field_cache/Awaited.json`
+  (a ref placeholder real cases carry) were written there. All moved to
+  `storage/_quarantine_synthetic_tests_20261005/` (never deleted); the suite now stubs `load_project_env` and asserts
+  every run stays inside its temp tree.
+
+Acceptance (`test_policy_validation_runner.py`): full production-wired fake end-to-end + zero-delta rerun PASS;
+multi-document resume PASS; production-wired crash matrix 11/11 PASS with 0 repeated completed P8 and 0 repeated
+completed P9 requests; DOCX / PDF resume PASS (snapshot crash -> both generated; DOCX crash -> DOCX reused, PDF
+generated; PDF crash -> both reused; crash before DONE -> only the offline PRECHECK summary and DONE rerun); report
+identity negative tests PASS for every component; report-stage provider delta 0; leak scan PASS (DOCX paragraphs +
+tables and PDF text, an empty extraction fails); `--run-real` with an injected transport PASS (no / wrong
+authorization, disallowed operation, prior spend at the cap, the cap reached mid-run, a prior unknown-cost attempt —
+each stopped before transport; authorized policy_read and policy_mapping through the production router seam; every
+report-stage operation refused); SUMMARY_COMPLETE before FIRST_TRANSPORT PASS; `--dry-run` PASS.
+The real p8.6 / p9.2 03986 validation has NOT run; the cloud baseline is NOT frozen.
