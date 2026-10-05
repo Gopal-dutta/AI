@@ -11,9 +11,11 @@ is final once the phase is closed.
   real P11-B pilot (03986) was **STOPPED — BLOCKED** on three code / infrastructure defects and one
   harness issue; no further real call was made. They were **repaired OFFLINE** ("P11-B pilot 03986 —
   BLOCKED; offline repair", below: A76 – A79, H2 – H4).
-  **The controlled real rerun of 03986 is REQUIRED and NOT RUN in this session**; it rebuilds every P8 native read
-  (reader `p8.6`, fresh billed P8 calls). P11 is not closed. A84 changes P8 request semantics, so old native
-  reads require rebuilding before semantic validation.
+  **The real policy-only 03986 run (p8.6 / p9.2, 2026-10-05) was made**: P8 PASSED every semantic gate; P9 made
+  one complete call whose valid object was Markdown-fenced, which the strict parser correctly rejected — the
+  POLICY-ONLY CLOUD BASELINE is NOT frozen. Repaired OFFLINE (A85 – A87, below): reader `p8.7`, mapping `p9.3`,
+  v2 stamp `.p9.a85`. **No further real call has been made**; the changed P8 needs an independent review first.
+  P11 is not closed.
 - **Latest fully closed phase: P10** — the Builder policy derivation panel (view only). P0A – P10 closed;
   during P11-A three earlier phases were **reopened, fixed, revalidated and RECLOSED**: P8 (A72 — the P8
   reader version was not part of a stored native read's reuse identity; and, after the checkpoint commit
@@ -25,6 +27,60 @@ is final once the phase is closed.
   (its storage holds the pilot's native reads — never v1-era input, A75).
 - **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag). **v1 retained** — no
   v1 path deleted. One real pilot was made and stopped (evidence only); the controlled rerun is not run.
+
+### Real 03986 policy-only run (p8.6 / p9.2) and offline repair A85 – A87 (2026-10-05; P11 IN PROGRESS)
+
+**Real run** (authorized, policy-only, cap USD 0.90; HEAD `386a090`; audit `D:\P11B_03986_FINAL_POLICY_20261005_180157`;
+P8 run first with only `policy_read` allowed so the P8 gate preceded P9; the same audit resumed for P9):
+
+- P8: 6 real `policy_read` calls (`claude-sonnet-4-5`), exactly the 6 deterministic initial windows (Policy.PDF 4,
+  endorsement 2), 0 truncations, 0 recovery calls, `incomplete_units = []` on both p8.6 reads, USD 0.465237.
+  Semantic gate PASS: Indigenous Machinery 1692378771, Erection 552980179, Permanent Civil 799761050 each
+  `si_component` through a strong `component_of` to the grounded `policy_si` CEV 3045120000 (structural signals +
+  exact arithmetic as corroboration only); the 169237877.1 limit a separate record (its 10% link
+  `ARITHMETIC_ONLY`); the extension value 437969332 an UNRESOLVED `modifies` relation to CEV (`SI_CONFLICT`); no
+  limit promoted; grounded amounts kept with currency unknown; scalar scopes whole.
+- P9: 1 real `policy_mapping` call (`claude-haiku-4-5`, 8,103 in / 4,293 out, 30.6 s, USD 0.029568), provider-
+  complete, but the whole (valid) object was wrapped in Markdown fences: the strict parser rejected it
+  (`MAPPING_INVALID`, every record missing) — correct. Diagnostically the fenced text held all 64 requested ids
+  exactly once, no unknown id; it was NOT admitted and no repair / retry call was made.
+- Derive / project ran with zero calls and failed closed (operative value `requires_confirmation`, nothing
+  auto-printed); the semantic install replaced the 03986 doc_repo / ingestion meta (before-images kept in the
+  audit's `install-backup`); cache proof 0 / 0. New known cost USD 0.494805, 0 unknown-cost attempts, no
+  `report_narrative`, OCR or embedding call, no other case. All six real P8 replies were fenced too; P8's own
+  parser admits that representation (existing P8 behaviour, unchanged).
+
+**Offline repair** (no provider call):
+
+- **A86 (P9 transport)** — the reply shape is requested through the provider's NATIVE structured output, never by
+  stripping fences, extracting a substring or a repair call. `mapping.output_schema()` (the mapping owns its
+  contract) is the transport shape only — the exact reply / record / trigger keys, JSON types, the union of every
+  record type's answers; `validate_record()` still decides per type and `parse_reply()` is unchanged (a fenced
+  reply stays rejected — a permanent invariant). The router gained ONE generic optional `output_schema`
+  (`complete` / `cached_complete` / `_cloud_complete` / `_claude_complete`): Anthropic sends
+  `output_config.format = {type: json_schema, schema}` (GA, no beta header, model unchanged); a call without a
+  schema is the call it was before (the argument is forwarded only when given); the OpenAI path and local mode
+  raise `StructuredOutputUnsupported` BEFORE transport. ONE P9 seam passes it: `report_prefetch._mapping_call`
+  (via `adapter.p9_reply_schema`, a new approved isolation name), which the validation runner now reuses;
+  P8 never passes a schema. `MAPPING_VERSION` p9.3 (a p9.2 result or raw reply is never reused).
+- **A85 (P8)** — DEFECT: a table cell printing its label AND exactly one figure (`Limit : By Rail/ Road `: 100000000`)
+  kept its wording but lost the amount the reader proposed and the cell prints once (`_cell_value` grounded only a
+  figure-only cell; the quote path grounds the same evidence). Now grounded the same way: the proposed figure is
+  that one printed number, no percentage beside it; a failed grounding keeps the old wording record; a limit stays
+  a limit (never a primary insured value). `EXTRACT_VERSION` p8.7. Replaying the six saved real replies under
+  p8.7 (byte-identical requests, zero cost): Rail/Road, Air/Sea and Location each carry 100000000 as a sublimit;
+  everything else unchanged.
+- **A87 (derive)** — a value with NO section was ranked `DIFFERENT_SECTION`; no section is not a different section.
+  A sectionless value in an unproven P4 effect relation is `SI_CONFLICT` (requires confirmation, both values kept,
+  never latest-wins); otherwise `FACT_MISSING`. The CEV / extension relationship and the operative value are
+  unchanged.
+- v2 stamp `+policy_engine.v2.p9.a85`; v1 `DERIVED_VERSION` unchanged; v2 non-default; v1 retained.
+
+**Consequence (decision pending):** p8.7 makes the installed p8.6 reads non-current, so a P9 rerun through the
+runner re-reads P8 (~USD 0.47) unless a reviewed decision lets a saved raw reply be replayed by its full REQUEST
+identity (rules prefix + prompt + max tokens + model + role) rather than by reader version — the offline replay
+proved the six requests byte-identical. Per instruction, no real call is made until the changed P8 is independently
+reviewed. The installed fail-closed 03986 state and the install backup are kept.
 
 ### A84 response-risk-aware packing and crash-safe runner (2026-10-01; P11 IN PROGRESS)
 

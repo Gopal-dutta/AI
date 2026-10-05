@@ -448,19 +448,22 @@ with tempfile.TemporaryDirectory() as td:
     class Transport:
         """One fake for both seams: the P8/P9 call (prompt, prefix, max_tokens) and the provider transport
         behind the guard (prompt, cache_context=, task=, max_tokens=). Records kind, op, stage, request hash."""
-        def __init__(self, audit=None, cost=0.01):
-            self.audit, self.calls = audit, []
+        def __init__(self, audit=None, cost=0.01, fenced_p9=False):
+            self.audit, self.calls, self.fenced_p9 = audit, [], fenced_p9
             self.last_metadata = {"cost_usd": cost, "model": "offline-fake"}
         def __call__(self, prompt, prefix=None, max_tokens=None, *, cache_context=None, task=None, **_):
             kind = "p9" if "===== POLICY RECORDS" in prompt else "p8"
             self.calls.append({"kind": kind, "op": getattr(R._call_state, "op", None),
                                "stage": running_stage(self.audit) if self.audit else None,
-                               "request": hashlib.sha256(prompt.encode("utf-8")).hexdigest()})
+                               "request": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
+                               "output_schema": _.get("output_schema")})
             timeline.append("TRANSPORT")
             if kind == "p9":
                 request = MP.parse_request(prompt)
                 records = [{"id": r["id"], "answer": M.open_answer(r["type"])} for r in request["records"]]
-                return json.dumps({"event_id": request["event_id"], "records": records}), True
+                body = json.dumps({"event_id": request["event_id"], "records": records})
+                # the real p9.2 failure: a complete, valid object wrapped in Markdown fences
+                return ("```json\n" + body + "\n```" if self.fenced_p9 else body), True
             which = "syn_p8_endorsement.pdf" if "endorsement" in prompt.lower() else "syn_p8_schedule.pdf"
             result = copy.deepcopy(fixture_replies[which])
             result["units_completed"] = [x.strip() for x in unit_re.search(prompt).group(1).split(",")]
@@ -810,6 +813,35 @@ with tempfile.TemporaryDirectory() as td:
             assert code == 0 and done_summary["estimated_new_policy_read_attempts"] == 0
             assert done_summary["estimated_new_policy_mapping_calls"] == 0 and done_summary["p9_reusable"] is True
             results["--dry-run"] = "PASS"
+
+            # ---- A86: installed failed p9.2 (fenced) -> p9.3 structured output, through the real runner ----
+            p93, p93_audit = "offline_p93", Path(td) / "p93-audit"; make_case(p93)
+            def semantic(transport):
+                return run_production(p93, p93_audit, engine="v2", max_cost_usd=1.0, through_report=False,
+                                      authorized=True, run_real=True, provider_transport=transport,
+                                      out=lambda *_a, **_k: None)
+            t92 = Transport(p93_audit, fenced_p9=True)
+            with unittest.mock.patch.object(MP, "MAPPING_VERSION", "p9.2"):
+                inside_temp(); semantic(t92); inside_temp()
+            failed = json.loads(Path(DR._repo_path(p93)).read_text(encoding="utf-8"))["_policy_mapping"]
+            assert failed["version"] == "p9.2" and failed["status"] == "failed", (failed["version"], failed["status"])
+            assert t92.count("p8") > 0 and t92.count("p9") == 1
+            assert all(c["output_schema"] == MP.output_schema() for c in t92.calls if c["kind"] == "p9")
+            assert all(c["output_schema"] is None for c in t92.calls if c["kind"] == "p8"), "P8 must carry no schema"
+            p92_attempts = {x.name for x in (p93_audit / "p9" / "attempts").glob("*.json")}
+            t93 = Transport(p93_audit)
+            inside_temp(); out93 = semantic(t93); inside_temp()
+            assert MP.MAPPING_VERSION == "p9.3" and out93["DONE"]["status"] == "complete"
+            assert t93.count("p8") == 0, "installed current P8 reads must be reused (0 P8 calls)"
+            assert t93.count("p9") == 1 and t93.calls[0]["output_schema"] == MP.output_schema()
+            assert {x.name for x in (p93_audit / "p9" / "attempts").glob("*.json")} - p92_attempts, (
+                "the p9.2 raw reply must not be replayed as p9.3")
+            installed = json.loads(Path(DR._repo_path(p93)).read_text(encoding="utf-8"))["_policy_mapping"]
+            assert installed["version"] == "p9.3" and installed["status"] == "complete", (installed["version"], installed["status"])
+            assert out93["P9_MAPPING"]["status"] == "complete"
+            mark = len(t93.calls); semantic(t93)
+            assert len(t93.calls) == mark, "cache proof: policy_read 0, policy_mapping 0"
+            results["p9.2 failed -> p9.3 structured (P8 0, P9 1, cache 0/0)"] = "PASS"
             # ---- report profile + zero-AI report readiness (fail closed in PRECHECK) --------------------
             from policy_validation_runner import resolve_report_profile, report_readiness, ReportNotReady
             ILA_KEYS, FSR_KEYS = list(Report._narrative_keys("ILA", "Engineering")), list(Report._narrative_keys("FSR", "Engineering"))
@@ -905,6 +937,7 @@ for label in ("full production-wired fake end-to-end", "multi-document runner re
               "completed P8 request repeats", "completed P9 repeats", "DOCX resume", "PDF resume",
               "report identity negative tests", "report provider delta", "leak scan",
               "--run-real fake transport guard", "pre-network summary ordering", "--dry-run",
-              "report readiness", "semantic then report resume P8 / P9 repeats"):
+              "report readiness", "semantic then report resume P8 / P9 repeats",
+              "p9.2 failed -> p9.3 structured (P8 0, P9 1, cache 0/0)"):
     print("%s = %s" % (label, results[label]))
 print("runner acceptance = PASS")

@@ -673,8 +673,19 @@ def _get_ollama_llm(model_name: str, timeout: int = _TIMEOUT):
     return llm
 
 
+class StructuredOutputUnsupported(RuntimeError):
+    """An output schema was requested from a provider / runtime this code has no NATIVE schema mechanism for.
+    Raised BEFORE transport: a schema is never silently dropped."""
+
+
+def _schema_kw(output_schema: Optional[dict]) -> dict:
+    """Forward `output_schema` only when one is given, so every call without one is the call it was before."""
+    return {"output_schema": output_schema} if output_schema is not None else {}
+
+
 def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
-                     system: str = "", cache_context: str = "") -> str:
+                     system: str = "", cache_context: str = "",
+                     output_schema: Optional[dict] = None) -> str:
     """Call Anthropic Messages API.
 
     system=         short instruction block (not cached).
@@ -687,6 +698,8 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
                     biggest cost lever for multi-call report generation, where
                     the same documents feed Haiku extraction + several Sonnet
                     narrative calls.
+    output_schema=  optional JSON schema: the reply is constrained by Anthropic's native structured output
+                    (`output_config.format`, GA); the caller still receives — and validates — the text.
     """
     import httpx
     model = _HAIKU_MODEL if task in ("chunk", "fast", "classify") else _SONNET_MODEL
@@ -705,6 +718,8 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
     try:
         body = {"model": model, "max_tokens": max_tokens,
                 "messages": [{"role": "user", "content": prompt}]}
+        if output_schema is not None:
+            body["output_config"] = {"format": {"type": "json_schema", "schema": output_schema}}
 
         # Build the system field. Two shapes:
         #  - plain string  → no caching (back-compat path)
@@ -822,7 +837,8 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
 
 
 def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
-                     system: str = "", cache_context: str = "") -> str:
+                     system: str = "", cache_context: str = "",
+                     output_schema: Optional[dict] = None) -> str:
     """Call the OpenAI Chat Completions API (GPT-5.x).
 
     Same signature as _claude_complete so the two are interchangeable.
@@ -836,7 +852,11 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
     Reasoning models spend part of the completion budget on hidden reasoning
     tokens, so the request asks for max_tokens + headroom and retries once with
     a doubled budget if the answer got truncated before any text came out.
+
+    output_schema= not implemented for this provider yet: refused BEFORE transport, never dropped.
     """
+    if output_schema is not None:
+        raise StructuredOutputUnsupported("structured output is not implemented for the OpenAI provider path")
     import httpx
     if task == "classify":
         model, effort = _OA_MID_MODEL, _OA_MID_EFFORT
@@ -1001,7 +1021,8 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
 
 
 def _cloud_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
-                    system: str = "", cache_context: str = "") -> str:
+                    system: str = "", cache_context: str = "",
+                    output_schema: Optional[dict] = None) -> str:
     """Single cloud entry point — routes to OpenAI or Anthropic.
 
     P1-H: this is also the ONE provider-level execution governor. Extraction,
@@ -1014,7 +1035,7 @@ def _cloud_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
     # Provider functions acquire the governor only around the actual HTTP
     # request. Keeping the gate outside would make a 2/4/8-second retry sleep
     # consume a concurrency slot and unnecessarily increase case latency.
-    return fn(prompt, task, max_tokens, system=system, cache_context=cache_context)
+    return fn(prompt, task, max_tokens, system=system, cache_context=cache_context, **_schema_kw(output_schema))
 
 
 def _local_response_truncated(resp) -> bool:
@@ -1044,9 +1065,11 @@ class LLMRouter:
         return _get_ollama_llm(_PRIMARY_MODEL, _TIMEOUT)
 
     def complete(self, prompt: str, task: str = "deep", max_tokens: int = 2048,
-                 system: str = "") -> str:
+                 system: str = "", output_schema: Optional[dict] = None) -> str:
         if _MODE == "cloud":
-            return _cloud_complete(prompt, task, max_tokens, system=system)
+            return _cloud_complete(prompt, task, max_tokens, system=system, **_schema_kw(output_schema))
+        if output_schema is not None:
+            raise StructuredOutputUnsupported("local mode has no native structured output")
         # Local mode — original Ollama logic unchanged
         _set_truncated(False)
         llm = _get_ollama_llm(_PRIMARY_MODEL, _TIMEOUT)
@@ -1063,7 +1086,7 @@ class LLMRouter:
             return ""
 
     def cached_complete(self, prompt: str, cache_context: str, task: str = "deep",
-                        max_tokens: int = 2048, system: str = "") -> str:
+                        max_tokens: int = 2048, system: str = "", output_schema: Optional[dict] = None) -> str:
         """Like complete(), but sends `cache_context` (the uploaded documents)
         as an Anthropic-cached system block. Call this for every AI step that
         reuses the same document bundle — the repo-builder, the narrative
@@ -1073,10 +1096,10 @@ class LLMRouter:
         """
         if _MODE == "cloud":
             return _cloud_complete(prompt, task, max_tokens,
-                                   system=system, cache_context=cache_context)
+                                   system=system, cache_context=cache_context, **_schema_kw(output_schema))
         # Local mode: no caching available — inline the context.
         merged = f"{cache_context}\n\n{prompt}" if cache_context else prompt
-        return self.complete(merged, task=task, max_tokens=max_tokens, system=system)
+        return self.complete(merged, task=task, max_tokens=max_tokens, system=system, **_schema_kw(output_schema))
 
     async def acomplete(self, prompt: str, task: str = "deep") -> str:
         return await asyncio.get_event_loop().run_in_executor(

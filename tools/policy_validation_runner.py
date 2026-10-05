@@ -748,6 +748,10 @@ def router_completion_call(router: Any, case_id: str, operation: str) -> Callabl
     from backend.llm import router as R
     if operation not in ("policy_read", "policy_mapping"):
         raise ValueError("unsupported semantic provider operation")
+    if operation == "policy_mapping":
+        # the ONE production P9 call (the prefetch's): classify tier + the mapping's structured output (A86)
+        from backend.rag.report_prefetch import _mapping_call
+        return _mapping_call(router, case_id)
     def invoke(prompt: str, prefix: str, max_tokens: int):
         task = "deep" if operation == "policy_read" else "classify"
         with R.case_scope(case_id, operation):

@@ -19,7 +19,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ALLOWED = {
     "backend/rag/repo_fill.py": {"engine_version", "adapter"},
     "backend/rag/report_prefetch.py": {"engine_version", "adapter", "claim_documents", "stored_pages",
-                                       "is_api_placeholder", "reassert"},
+                                       "is_api_placeholder", "reassert", "p9_reply_schema"},
     "backend/rag/derived_version.py": {"engine_version"},
     "backend/api/report.py": {"OWNED_KEYS"},
     # P8: the native policy read replaces the v1 policy reads of a policy document (v2 only)

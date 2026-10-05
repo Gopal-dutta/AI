@@ -286,12 +286,15 @@ def _mapping_call(router, session_id: str):
     """POLICY_ENGINE=v2 (P9): the ONE claim-to-policy mapping call, injected into the
     engine's mapping stage — the classify tier, its own ledger operation, the event's
     claim facts as the cached prefix (rule 1 of the mapping prompt reads them), the
-    completion contract carried back as (text, complete)."""
+    completion contract carried back as (text, complete). A86: the reply's transport shape is requested
+    through the provider's native structured output; the engine still parses it strictly."""
     def call(prompt: str, prefix: str, max_tokens: int):
         from backend.llm.router import call_with_completion, case_scope
+        from backend.policy_engine.adapter import p9_reply_schema
         with case_scope(session_id, "policy_mapping"):
             oc = call_with_completion(router, "cached_complete", prompt, cache_context=prefix,
-                                      task="classify", max_tokens=max_tokens)
+                                      task="classify", max_tokens=max_tokens,
+                                      output_schema=p9_reply_schema())
         return oc.text, oc.complete
     return call
 

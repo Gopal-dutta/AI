@@ -352,8 +352,8 @@ q("W5-2 MAX_TOKENS unchanged (never raised to hide truncation); the recovery bou
 q("W5-3 window construction is provider-agnostic and case-blind (no provider / model / case literal in extract.py)",
   lambda: not re.search(r"anthropic|claude|openai|gpt-|03986|3045120000|1692378771|552980179|799761050|43,79,69,332",
                         _SRC, re.I))
-q("W5-4 versions: reader p8.6, v2 stamp .p9.a84; P9 remains p9.2",
-  lambda: EX.EXTRACT_VERSION == "p8.6" and DVER.ENGINE_V2_SUFFIX == "+policy_engine.v2.p9.a84")
+q("W5-4 versions: reader p8.7 (A85 grounding; the A84 windows unchanged), v2 stamp .p9.a85",
+  lambda: EX.EXTRACT_VERSION == "p8.7" and DVER.ENGINE_V2_SUFFIX == "+policy_engine.v2.p9.a85")
 
 print("\n%d checks, %d failed" % (CHECKS[0], CHECKS[1]))
 sys.exit(1 if CHECKS[1] else 0)

@@ -1344,6 +1344,13 @@ def apply_v2(repo: dict, fields: Dict[str, Any], prov: Dict[str, Any], *, depart
 MAPPING_KEY = "_policy_mapping"          # the persisted P9 mapping (its cache key names its inputs)
 
 
+def p9_reply_schema() -> dict:
+    """A86: the P9 reply's transport schema, for the injected call's provider-native structured output (the
+    prefetch never names the mapping module)."""
+    from backend.policy_engine import mapping as MP
+    return MP.output_schema()
+
+
 def policy_mapping(repo: dict, policy: M.PolicyModel, claim: M.ClaimModel) -> Optional[M.MappingResult]:
     """P9: the validated claim-to-policy mapping derive() reads. The prefetch injects the ONE classify call
     (`_v2_mapping_call`) and the claim documents' stored page text (`_v2_claim_pages`); the mapping runs

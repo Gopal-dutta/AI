@@ -61,7 +61,9 @@ DERIVED_VERSION = "2026-09-24.p1"
 # relation targets a grounded policy-SI total; invoice semantics remain distinct.
 # p9.a84: EXTRACT_VERSION p8.6 adds response-risk-aware FULL window ceilings for chars and structural parts
 # (the model sees different requests; bounded recovery unchanged).
-ENGINE_V2_SUFFIX = "+policy_engine.v2.p9.a84"
+# p9.a85: EXTRACT_VERSION p8.7 (A85 labelled single-figure cells keep their amount) and MAPPING_VERSION p9.3
+# (A86 provider-native structured P9 output); A87 a sectionless value is never DIFFERENT_SECTION.
+ENGINE_V2_SUFFIX = "+policy_engine.v2.p9.a85"
 
 STAMP_KEY = "_derived_version"
 

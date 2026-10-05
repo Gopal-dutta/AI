@@ -40,7 +40,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from backend.policy_engine import model as M
 from backend.policy_engine import ontology as O
 
-MAPPING_VERSION = "p9.2"   # p9.2: A70 subject-specific grounding (a p9.1 result is never reused)
+MAPPING_VERSION = "p9.3"   # p9.3: A86 provider-native structured output (a p9.2 result is never reused)
 OPERATION = "policy_mapping"
 CLAIM_EVENT = "claim"               # the pseudo event of a claim with no single loss event (derive.mapping_event_id)
 BATCH_MAX = 120
@@ -449,6 +449,23 @@ def prompt_for(event_id: str, batch: List[dict]) -> str:
     return "%s\n%s\n%s\nAnswer every record above for event %s. Return ONLY the JSON object." % (
         _REQ % event_id, json.dumps({"event_id": event_id, "records": batch}, ensure_ascii=False, sort_keys=True),
         _END, event_id)
+
+
+def output_schema() -> dict:
+    """A86: the reply's TRANSPORT shape, for a provider's native structured output (a JSON schema). Syntax only:
+    the contract keys, their JSON types, the union of every record type's answers. Which answer a record type may
+    give, the ids it may cite, the trigger vocabulary and the grounding gate stay with validate_record(), and the
+    text is still read by the strict parse_reply() — the schema never replaces either."""
+    answers = sorted({a for key in set(M._ANSWERS.values()) | {"mapping_answer"} for a in O.values(key)})
+    ids = {"type": "array", "items": {"type": "string"}}
+    trigger = {"type": "object", "additionalProperties": False,
+               "properties": {k: ({"type": "string"} if k in ("basis", "quote") else ids) for k in sorted(_TRIGGER_KEYS)}}
+    record = {"type": "object", "additionalProperties": False, "required": ["id", "answer", "claim_ids", "reason"],
+              "properties": {"id": {"type": "string"}, "answer": {"type": "string", "enum": answers},
+                             "maps_affected_subject": {"type": "string", "enum": sorted(O.values("mapping_answer"))},
+                             "subject_ids": ids, "claim_ids": ids, "reason": {"type": "string"}, "trigger": trigger}}
+    return {"type": "object", "additionalProperties": False, "required": ["event_id", "records"],
+            "properties": {"event_id": {"type": "string"}, "records": {"type": "array", "items": record}}}
 
 
 def parse_request(prompt: str) -> Optional[dict]:

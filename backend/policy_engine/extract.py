@@ -39,7 +39,7 @@ from backend.policy_engine import model as M
 from backend.policy_engine import numbers as N
 from backend.policy_engine import ontology as O
 
-EXTRACT_VERSION = "p8.6"                 # p8.6: A84 response-risk-aware FULL windows
+EXTRACT_VERSION = "p8.7"                 # p8.7: A85 a labelled single-figure cell keeps its amount
 PROFILE_SUFFIX = "+p8"                    # doc_repo extraction_profile marker of a v2 policy-class record
 READ_OP = "policy_read"                  # the ledger operation name of a P8 call
 
@@ -1089,11 +1089,22 @@ class _Grounder:
         state, nums, _ref = N.parse_value(cell.raw)
         figs = [x for x in nums if x.kind in ("amount", "number") and x.normalized is not None]
         pct = [x for x in nums if x.kind == "percentage"]
-        if state in ("figure", "declared_zero") and len(figs) == 1:
+        fk, fpct = _figure_key(figure)
+        # A85: a cell printing its label AND exactly one figure ('Limit : By Rail/ Road : <figure>') carries that
+        # amount as surely as a figure-only cell — the reader proposed it and the cell prints it once, no
+        # percentage beside it. It is grounded the same way; its concept (a limit stays a limit) is unchanged.
+        plain = state in ("figure", "declared_zero") and len(figs) == 1
+        labelled_figure = (not plain and bool(fk) and not fpct and not pct and len(figs) == 1
+                           and figs[0].normalized == fk)
+        res = None
+        if plain or labelled_figure:
             want = figure or cell.raw
             res = G.ground_proposal({"document_id": self.lay.doc_id, "page": cell.page, "cell_id": cell_id,
                                      "amount": want, "label": label or None,
                                      "value_concept": concept, "source_type": self.source}, {self.lay.doc_id: self.lay})
+            if labelled_figure and not self._amount_kept(res):
+                res = None                   # not grounded as an amount: the cell's printed wording, as before A85
+        if res is not None:
             if not self._amount_kept(res):
                 q = res.quarantine
                 self.quarantine_it("value", pv, (q.reason_code if q else None) or "UNGROUNDED_VALUE",
@@ -1102,12 +1113,12 @@ class _Grounder:
             g = res.grounding
             self._count(g.status)
             return M.Value(vid=self._id("v"), label=own, raw=_ws(cell.raw), amount=float(res.matched.normalized),
-                           value_state=state, limit_type="monetary", currency=self._evidence_currency(res, pv, own),
+                           value_state=state if state in ("figure", "declared_zero") else "figure",
+                           limit_type="monetary", currency=self._evidence_currency(res, pv, own),
                            value_concept=self._kept_concept(res, concept, own), sid=sid,
                            origin=self.origin(g.page, g.status, cell=cell_id, quote=g.raw_quote),
                            derivation=self.classified(cell_id)), key
         # not ONE plain figure: the cell's own printed text is the value; a model figure it does not print fails
-        fk, fpct = _figure_key(figure)
         if fk and fk not in {x.normalized for x in (pct if fpct else figs)}:
             self.quarantine_it("value", pv, "NUMERIC_CONFLICT", "cell %s prints %r, not %r" % (cell_id, _ws(cell.raw), figure),
                                page, figure)

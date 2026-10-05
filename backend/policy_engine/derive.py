@@ -2780,7 +2780,17 @@ class _Engine:
                     why = "its section is not engaged: %s" % (d.why or d.reason)
                     pol.append(v.sid)
                 elif v.sid is None:
-                    code, why = "DIFFERENT_SECTION", "a value outside the engaged sections"
+                    # A87: no section is not a DIFFERENT section. A value in an unproven P4 effect relation is that
+                    # conflict, never ranked away; otherwise its section is simply not established
+                    rel = [rid for rid, r in self.relations(_EFFECT_TYPES, source=v.vid) +
+                           self.relations(_EFFECT_TYPES, target=v.vid)
+                           if not (r.strength == "strong" and r.status == "established")]
+                    if rel:
+                        code = "SI_CONFLICT"
+                        why = "its relation to %s is not proven — both values kept, never latest-wins" % ", ".join(
+                            sorted({x for rid, r in self.rels if rid in rel for x in (r.source, r.target)} - {v.vid}))
+                    else:
+                        code, why = "FACT_MISSING", "its section is not established (a different section is not proven)"
                 elif ov.status == "none" and d is not None and d.role == "consequential":
                     code, why = d.reason, d.why
                 elif v.value_state in _NOT_INSURED:
@@ -2789,7 +2799,8 @@ class _Engine:
                     fams = self.subj_of_value(v)[0]
                     code = "NOT_INSURED_SUBJECT"
                     why = "measures %s, not the damaged subject" % (", ".join(fams) or v.label)
-            status = "resolved" if role != "operative_primary_candidate" else "requires_confirmation"
+            status = "resolved" if role != "operative_primary_candidate" and code != "SI_CONFLICT" \
+                else "requires_confirmation"
             conf = self.parent_ev.get(v.vid, ("high", []))[0] if role == "parent_limit" else \
                 "high" if status == "resolved" else "medium"
             out.append(M.RoleAssignment(vid=v.vid, role=role, reason_code=code, why=why,
