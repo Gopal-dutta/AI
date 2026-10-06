@@ -13,8 +13,12 @@ is final once the phase is closed.
   BLOCKED; offline repair", below: A76 – A79, H2 – H4).
   **The real policy-only 03986 validation (2026-10-05 / 06, one audit)**: p8.6 P8 PASSED; p9.2 fenced and strictly
   rejected; p9.3 (native structured output) parsed directly but was INCOMPLETE (cross-type answers). Repaired
-  OFFLINE through A88 (reader `p8.7`, mapping `p9.4`, v2 stamp `.p9.a86`). The policy-only cloud baseline is NOT
-  frozen; ONE real p9.4 call is NOT RUN, awaiting approval. P11 is not closed.
+  OFFLINE through A88 (mapping `p9.4`). **The real p9.4 attempt WAS made once (after `6b26ea2`) and was refused by
+  Anthropic before generation** (HTTP 400: 47 optional schema parameters, limit 24; request
+  `req_011CfkQ2cH2bTgfWkY1aRQAy`): 0 P8, 1 P9 transport attempt, 0 records, nothing installed. Repaired OFFLINE as
+  A89 (mapping `p9.5`, v2 stamp `.p9.a87`, reader `p8.7`) plus an audit-bound acknowledgement mechanism for that one
+  historical unknown-cost attempt (not created, not consumed). Audit spend: known USD 0.523895, **1 unknown-cost
+  attempt**. `POLICY_ONLY_CLOUD_BASELINE` = FAIL / not frozen. No real p9.5 call is authorized. P11 is not closed.
 - **Latest fully closed phase: P10** — the Builder policy derivation panel (view only). P0A – P10 closed;
   during P11-A three earlier phases were **reopened, fixed, revalidated and RECLOSED**: P8 (A72 — the P8
   reader version was not part of a stored native read's reuse identity; and, after the checkpoint commit
@@ -26,6 +30,47 @@ is final once the phase is closed.
   (its storage holds the pilot's native reads — never v1-era input, A75).
 - **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag). **v1 retained** — no
   v1 path deleted. One real pilot was made and stopped (evidence only); the controlled rerun is not run.
+
+### Real p9.4 attempt (HTTP 400) and offline repair A89 + the unknown-cost acknowledgement (2026-10-06; P11 IN PROGRESS)
+
+**Real p9.4 attempt** (after `6b26ea2`; same audit `D:\P11B_03986_FINAL_POLICY_20261005_180157`, run
+`9698db708fe64cc6ac2c28f5aa433685`): 0 P8 calls, ONE P9 transport attempt (`claude-haiku-4-5`, classify), refused by
+Anthropic with HTTP 400 BEFORE generation — "Schemas contains too many optional parameters (47) ... (limit: 24)",
+request id `req_011CfkQ2cH2bTgfWkY1aRQAy`. 0 mapping records returned; the MappingResult failed
+(`MAPPING_INCOMPLETE`, 64 missing) and was NOT installed; no derive / project, no report, narrative, OCR, embedding
+or other case. H3 held: the ledger row is `usage_status: unavailable`, `cost_status: unknown`, tokens / cost NULL —
+**never $0**. Audit: known cumulative USD 0.523895, unknown-cost attempts 1 (the runner's guard now stops every
+further transport on that audit). Evidence: `p9/attempts/0e5b3654…f0.json` (request hash `a0f1fd90…`, the request
+p9.3 answered), `p9/incomplete-54362c4e2ae8eb68.json`, `p94-run/real_stderr.txt` (the provider's error text with
+the request id), the case ledger row (ts 1791262976.776, HTTP 400). Root cause: A88 had one `const` branch PER
+REQUESTED ID; each insured value carried 2 optional fields and each limit 1 (13 × 2 + 21 × 1 = 47 — the provider's
+count, which does not count the `$defs` trigger's properties).
+
+**A89 (offline):** `mapping.output_schema(request)` emits ONE branch per record TYPE present in the request: `id` a
+string `enum` of that type's requested ids (request order), `answer` the type's legal vocabulary,
+`maps_affected_subject` / `subject_ids` only on `insured_value`, `trigger` only on `limit` / `addon` / `limit_clause`;
+no nullable, no type-array union, no presence flag; the trigger contract, `parse_reply()` and `validate_record()`
+unchanged; duplicates / omissions stay parser-level (`map_policy`). `MAPPING_VERSION` p9.5, v2 stamp `.p9.a87`.
+The real 03986 request rebuilt OFFLINE from the audit's `P8_CONVERSION` + the stored claim (hash `a0f1fd90…` = the
+p9.3 / p9.4 request): 64 records — insured_value 13, limit 21, excess 22, condition 6, section 2 — 5 branches,
+11 optional properties counted over the whole schema (`$defs` included; 3 by the provider's count), 1 union location
+(`records.items.anyOf`, 5 branches); all 43 accepted p9.3 answers representable, all 21 cross-type errors
+schema-impossible. Maximal eight-type schema: 13 optional (5 by the provider's count), 1 union location, 8 branches.
+Provider acceptance is NOT tested (no call).
+
+**Historical unknown-cost acknowledgement (offline, validation runner only):** `refresh_cost_ledger` stays truthful
+(the attempt stays unknown, never $0). An operator step (`--acknowledge-unknown REQUEST_IDENTITY --provider-request-id
+--evidence --acknowledged-by`, `--authorized CASE` = `--case`, never with `--run-real` / `--dry-run`, no provider
+call) writes `acknowledgements/<request_identity>.ack.json` ONCE (exclusive create) bound to the audit path, case,
+operation `policy_mapping`, the run that made the transport, the attempt checkpoint's SHA-256 and identities (request
+identity / hash, cache key, mapping version, engine suffix, policy / claim / grounding hashes; empty reply, no usage,
+cost unknown), HTTP 400, the provider request id and the SHA-256 of the saved failure text (which must name exactly
+that id), and the SHA-256 of the ONE matching H3 ledger row. Every read re-derives the binding from those facts; any
+difference (another audit, case, operation, request id, attempt, evidence, ledger row, an edited acknowledgement)
+voids it. The outbound guard is excused only when EVERY historical unknown attempt is so acknowledged, only for
+`policy_mapping`, and for ONE transport: the acknowledgement is consumed (`.consumed.json`, exclusive create) before
+it; the stop is back for any later transport, any new unknown attempt, `policy_read` and every report operation.
+**No live acknowledgement was created or consumed for the real audit.**
 
 ### Real p9.3 call and offline repair A88 (2026-10-06; P11 IN PROGRESS)
 

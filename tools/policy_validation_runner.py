@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -476,17 +477,165 @@ def refresh_cost_ledger(checkpoints: Checkpoints) -> dict:
     total, unknown = 0.0, 0
     for path in attempts:
         item = checkpoints.read(path) or {}
-        meta = item.get("metadata") or {}
-        cost = meta.get("cost_usd")
-        if (item.get("error_class") or meta.get("cost_status") == "unknown"
-                or not isinstance(cost, (int, float))):
+        if _cost_unknown(item):
             unknown += 1
         else:
-            total += float(cost)
+            total += float((item.get("metadata") or {})["cost_usd"])
     ledger = {"attempts": len(attempts), "known_cost_usd": round(total, 6),
               "unknown_cost_attempts": unknown, "updated_at": _now()}
     checkpoints.write(checkpoints.path("new-run-cost-ledger.json"), ledger)
     return ledger
+
+
+def _cost_unknown(item: dict) -> bool:
+    """The ONE unknown-cost predicate (refresh_cost_ledger and the acknowledgement read the same rule)."""
+    meta = item.get("metadata") or {}
+    return bool(item.get("error_class") or meta.get("cost_status") == "unknown"
+                or not isinstance(meta.get("cost_usd"), (int, float)))
+
+
+def unknown_cost_attempts(checkpoints: "Checkpoints") -> Dict[str, dict]:
+    """Every saved P8 / P9 attempt of this audit whose cost is unknown, keyed by its audit-relative path."""
+    out = {}
+    for path in sorted(list(checkpoints.path("p8", "attempts").glob("*.json"))
+                       + list(checkpoints.path("p9", "attempts").glob("*.json"))):
+        item = checkpoints.read(path) or {}
+        if _cost_unknown(item):
+            out[path.relative_to(checkpoints.root).as_posix()] = item
+    return out
+
+
+# ── Historical unknown-cost ACKNOWLEDGEMENT (validation runner only) ─────────────────────────────────────────
+# H3 stays true: an attempt without usage is cost unknown, never $0, and refresh_cost_ledger counts it as such.
+# An acknowledgement names ONE historical unknown attempt of THIS audit that the provider REFUSED before generation
+# (HTTP 400, no usage, empty reply) and lets exactly ONE later policy_mapping transport past the guard's
+# unknown-cost stop. It is bound to every immutable fact the audit holds for that attempt and is re-verified
+# from those facts on every read: a changed fact, another audit / case / operation / provider request, another
+# unknown attempt or any NEW unknown attempt keeps (or restores) the stop. Written once (exclusive create),
+# consumed once (exclusive create), never rewritten. Creating one is an operator decision (--acknowledge-unknown).
+ACK_OPERATION = "policy_mapping"
+ACK_HTTP_STATUS = 400
+_ACK_DIR = "acknowledgements"
+
+
+def _ack_paths(checkpoints: "Checkpoints", request_identity: str) -> Tuple[Path, Path]:
+    if not re.fullmatch(r"[0-9a-f]{64}", str(request_identity or "")):
+        raise ValueError("request identity must be a sha256 hex digest")
+    d = checkpoints.path(_ACK_DIR)
+    return d / (request_identity + ".ack.json"), d / (request_identity + ".consumed.json")
+
+
+def ack_binding(checkpoints: "Checkpoints", case_id: str, request_identity: str, provider_request_id: str,
+                evidence: str) -> dict:
+    """Every immutable fact of ONE refused historical P9 attempt, read from the audit (the caller only names
+    which). Raises ValueError unless the facts are exactly a pre-generation HTTP 400 refusal of THIS case's
+    policy_mapping with no usage, recorded once in the attempt checkpoint, the saved failure text and the ledger."""
+    from backend.llm import router as R
+    root = checkpoints.root.resolve()
+    _ack_paths(checkpoints, request_identity)
+    rel = "p9/attempts/%s.json" % request_identity
+    attempt_path = checkpoints.path("p9", "attempts", request_identity + ".json")
+    if not attempt_path.is_file():
+        raise ValueError("no saved P9 attempt with that request identity in this audit")
+    attempt_raw = attempt_path.read_bytes()
+    attempt = json.loads(attempt_raw.decode("utf-8"))
+    meta = attempt.get("metadata") or {}
+    if (attempt.get("request_identity") != request_identity or not _cost_unknown(attempt)
+            or meta.get("cost_usd") is not None or attempt.get("raw_reply") != ""
+            or attempt.get("complete") is not False
+            or any(meta.get(k) is not None for k in ("input_tokens", "output_tokens", "cached_input_tokens"))):
+        raise ValueError("the attempt is not an unknown-cost, usage-free, empty-reply refusal")
+    if rel not in unknown_cost_attempts(checkpoints):
+        raise ValueError("the attempt is not one of this audit's unknown-cost attempts")
+    ev_path = (root / str(evidence or "")).resolve()
+    if root not in ev_path.parents or not ev_path.is_file():
+        raise ValueError("the failure evidence must be a file inside this audit")
+    ev_raw = ev_path.read_bytes()
+    ev_text = ev_raw.decode("utf-8", "replace")
+    ids = set(re.findall(r'"request_id"\s*:\s*"(req_[A-Za-z0-9]+)"', ev_text))
+    if not provider_request_id or ids != {provider_request_id} \
+            or not re.search(r"\b%d Bad Request\b" % ACK_HTTP_STATUS, ev_text):
+        raise ValueError("the evidence does not record exactly this provider request id with HTTP %d"
+                         % ACK_HTTP_STATUS)
+    events = checkpoints.read(checkpoints.path("events.json"), []) or []
+    at = str(attempt.get("timestamp") or "")
+    firsts = [e for e in events if e.get("event") == "FIRST_TRANSPORT" and e.get("operation") == ACK_OPERATION
+              and at and str(e.get("at") or "") <= at]
+    if not firsts:
+        raise ValueError("no policy_mapping transport event precedes the attempt")
+    run = firsts[-1]
+    lo, hi = datetime.fromisoformat(run["at"]).timestamp(), datetime.fromisoformat(at).timestamp()
+    rows = (R.get_case_ledger(case_id) or {}).get("rows") or []
+    hits = [r for r in rows if r.get("case") == case_id and r.get("operation") == ACK_OPERATION
+            and r.get("http_status") == ACK_HTTP_STATUS and r.get("cost_status") == "unknown"
+            and r.get("cost_usd") is None and lo <= float(r.get("ts") or 0) <= hi]
+    if len(hits) != 1:
+        raise ValueError("expected ONE HTTP %d unknown-cost policy_mapping ledger row for the attempt, found %d"
+                         % (ACK_HTTP_STATUS, len(hits)))
+    return {"audit_dir": str(root), "case": case_id, "operation": ACK_OPERATION, "run_id": run.get("run_id"),
+            "request_identity": request_identity, "attempt": rel, "attempt_sha256": sha256_bytes(attempt_raw),
+            "request_hash": attempt.get("request_hash"), "cache_key": attempt.get("cache_key"),
+            "mapping_version": attempt.get("mapping_version"), "engine_suffix": attempt.get("engine_suffix"),
+            "policy_sha256": attempt.get("policy_sha256"), "claim_sha256": attempt.get("claim_sha256"),
+            "claim_grounding_sha256": attempt.get("claim_grounding_sha256"),
+            "http_status": ACK_HTTP_STATUS, "provider_request_id": provider_request_id,
+            "evidence": ev_path.relative_to(root).as_posix(), "evidence_sha256": sha256_bytes(ev_raw),
+            "ledger_row_sha256": sha256_json(hits[0]), "ledger_row_ts": hits[0].get("ts")}
+
+
+def write_unknown_ack(checkpoints: "Checkpoints", case_id: str, request_identity: str, provider_request_id: str,
+                      evidence: str, authorized_by: str) -> Path:
+    """Create the acknowledgement ONCE (exclusive create; an existing one is never rewritten). No provider call."""
+    if not str(authorized_by or "").strip():
+        raise ValueError("an acknowledgement needs the authorizing operator")
+    binding = ack_binding(checkpoints, case_id, request_identity, provider_request_id, evidence)
+    ack, _consumed = _ack_paths(checkpoints, request_identity)
+    ack.parent.mkdir(parents=True, exist_ok=True)
+    body = json.dumps({"binding": binding, "binding_sha256": sha256_json(binding), "authorized_by": authorized_by,
+                       "allows": {"operation": ACK_OPERATION, "transports": 1}, "created_at": _now()},
+                      ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
+    with open(ack, "xb") as f:
+        f.write(body)
+        f.flush()
+        os.fsync(f.fileno())
+    return ack
+
+
+def acknowledged_unknown(checkpoints: "Checkpoints", case_id: str, operation: str) -> Dict[str, str]:
+    """-> {audit-relative attempt path: request identity} of the VALID, UNCONSUMED acknowledgements that may excuse
+    their historical unknown attempt for ONE `operation` transport. Only policy_mapping is ever excusable."""
+    out: Dict[str, str] = {}
+    if operation != ACK_OPERATION:
+        return out
+    for ack in sorted(checkpoints.path(_ACK_DIR).glob("*.ack.json")):
+        rid = ack.name[:-len(".ack.json")]
+        try:
+            _a, consumed = _ack_paths(checkpoints, rid)
+            if consumed.exists():
+                continue
+            saved = json.loads(ack.read_text(encoding="utf-8"))
+            b = saved.get("binding") or {}
+            current = ack_binding(checkpoints, case_id, rid, b.get("provider_request_id"), b.get("evidence"))
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            continue
+        if b == current and saved.get("binding_sha256") == sha256_json(current):
+            out[current["attempt"]] = rid
+    return out
+
+
+def consume_unknown_ack(checkpoints: "Checkpoints", request_identity: str, run_id: str, operation: str) -> None:
+    """Mark the acknowledgement used, BEFORE the one transport it allows (exclusive create: never twice)."""
+    if operation != ACK_OPERATION:
+        raise ProviderGuardStop("an acknowledgement never authorizes %s" % operation)
+    _ack, consumed = _ack_paths(checkpoints, request_identity)
+    try:
+        with open(consumed, "xb") as f:
+            f.write(json.dumps({"request_identity": request_identity, "run_id": run_id, "operation": operation,
+                                "consumed_at": _now()}, sort_keys=True).encode("utf-8"))
+            f.flush()
+            os.fsync(f.fileno())
+    except FileExistsError:
+        raise ProviderGuardStop("the unknown-cost acknowledgement was already used")
 
 
 def p8_read(checkpoints: Checkpoints, doc_id: str, pages: list, call: Callable,
@@ -650,8 +799,11 @@ class OutboundGuard:
                  max_cost_usd: float = 0.0, fake: Optional[Callable] = None, *, allow_real: bool = False,
                  initial_spend_usd: float = 0.0, initial_unknown_cost: bool = False,
                  preflight: Optional[Callable[[], bool]] = None,
-                 on_transport: Optional[Callable[[str], None]] = None):
+                 on_transport: Optional[Callable[[str], None]] = None,
+                 acknowledgement: Optional[Callable[[str], None]] = None):
         self.preflight = preflight
+        # consumes the historical unknown-cost acknowledgement that excused initial_unknown_cost: ONE transport only
+        self.acknowledgement = acknowledgement
         self.on_transport = on_transport
         self.allowed_case = allowed_case
         self.allowed_operations = set(allowed_operations)
@@ -707,7 +859,6 @@ class OutboundGuard:
         return op
 
     def _invoke(self, original: Callable, args: tuple, kwargs: dict, *, strip_self: bool = False):
-        from backend.llm import router as R
         if getattr(self._dispatching, "inside", False):
             return original(*args, **kwargs)
         try:
@@ -718,6 +869,22 @@ class OutboundGuard:
         if not self.allow_real and self.fake is None:
             self.denied_calls += 1
             raise ProviderGuardStop("provider guard has no injected transport and real transport is disabled")
+        if self.acknowledgement is None:
+            return self._transport(op, original, args, kwargs, strip_self)
+        consume, self.acknowledgement = self.acknowledgement, None
+        try:
+            consume(op)
+        except BaseException:
+            self.denied_calls += 1
+            self.unknown_cost = True
+            raise
+        try:
+            return self._transport(op, original, args, kwargs, strip_self)
+        finally:
+            self.unknown_cost = True    # the excused historical attempt is unknown again for every LATER transport
+
+    def _transport(self, op, original: Callable, args: tuple, kwargs: dict, strip_self: bool):
+        from backend.llm import router as R
         if self.on_transport is not None:
             self.on_transport(op)
         if self.fake is not None:
@@ -941,6 +1108,7 @@ def build_dry_run_summary(case_id: str, checkpoints: Checkpoints, *, max_new_cos
         "estimated_new_policy_mapping_calls": p9["estimated_new_policy_mapping_calls"],
         "new_run_spend_usd": ledger["known_cost_usd"],
         "unknown_cost_attempts": ledger["unknown_cost_attempts"],
+        "acknowledged_unknown_cost_attempts": sorted(acknowledged_unknown(checkpoints, case_id, ACK_OPERATION)),
         "hard_cost_cap_usd": max_new_cost_usd,
         "allowed_operations": sorted(set(allowed_operations)),
         "report_provider_block": {"enforced": True, "allowed_operations_during_report": []}}
@@ -1028,12 +1196,24 @@ def run_production(case_id, audit_dir, *, engine='v2', max_cost_usd=0.0, through
 
     def stage_guard(op):
         ledger = refresh_cost_ledger(cp)
+        # the ledger stays truthful (unknown stays unknown); only exact, valid, unconsumed acknowledgements of
+        # EVERY historical unknown attempt excuse them, for ONE transport of the one excusable operation
+        unknown = set(unknown_cost_attempts(cp))
+        acked = acknowledged_unknown(cp, case_id, op) if op in allowed_operations else {}
+        excused = bool(unknown) and unknown <= set(acked)
+        rids = sorted({acked[p] for p in unknown}) if excused else []
+
+        def consume(operation):
+            for rid in rids:
+                consume_unknown_ack(cp, rid, run_id, operation)
+            record_event(cp, run_id, "UNKNOWN_COST_ACK_CONSUMED", operation=operation, request_identities=rids)
         return OutboundGuard(allowed_case=case_id, allowed_operations={op} & allowed_operations,
                              max_cost_usd=max_cost_usd, fake=provider_transport,
                              allow_real=fake_transport is None and provider_transport is None,
                              initial_spend_usd=ledger["known_cost_usd"],
-                             initial_unknown_cost=ledger["unknown_cost_attempts"] > 0,
-                             preflight=summary_complete, on_transport=transport_event)
+                             initial_unknown_cost=ledger["unknown_cost_attempts"] > 0 and not excused,
+                             preflight=summary_complete, on_transport=transport_event,
+                             acknowledgement=consume if excused else None)
 
     def report_guard():
         return OutboundGuard(allowed_case=case_id, allowed_operations=(), max_cost_usd=0.0, allow_real=False)
@@ -1386,6 +1566,13 @@ def main(argv=None, *, transport=None) -> int:
                         help="the report rendered by --through-report (required with it)")
     parser.add_argument("--department", default=None,
                         help="the saved report profile to use when the case has more than one")
+    parser.add_argument("--acknowledge-unknown", metavar="REQUEST_IDENTITY", default=None,
+                        help="write the ONE-transport acknowledgement of a historical HTTP 400 policy_mapping "
+                             "attempt of this audit (no provider call); needs --authorized CASE, "
+                             "--provider-request-id, --evidence and --acknowledged-by")
+    parser.add_argument("--provider-request-id", default=None)
+    parser.add_argument("--evidence", default=None, help="audit-relative path of the saved provider failure text")
+    parser.add_argument("--acknowledged-by", default=None)
     args = parser.parse_args(argv)
     operations = [x.strip() for x in args.allowed_operations.split(",") if x.strip()]
     if not operations or set(operations) - set(SEMANTIC_OPERATIONS):
@@ -1397,6 +1584,21 @@ def main(argv=None, *, transport=None) -> int:
         parser.error("--authorized names a different case than --case; no provider call was made")
     if args.dry_run and args.run_real:
         parser.error("choose --dry-run or --run-real, not both")
+    if args.acknowledge_unknown:
+        if args.run_real or args.dry_run or args.through_report:
+            parser.error("--acknowledge-unknown is its own step (no --run-real / --dry-run / --through-report)")
+        if args.authorized != args.case:
+            parser.error("--acknowledge-unknown requires --authorized CASE equal to --case; nothing was written")
+        if not (args.provider_request_id and args.evidence and args.acknowledged_by):
+            parser.error("--acknowledge-unknown needs --provider-request-id, --evidence and --acknowledged-by")
+        try:
+            path = write_unknown_ack(Checkpoints(args.audit_dir), args.case, args.acknowledge_unknown,
+                                     args.provider_request_id, args.evidence, args.acknowledged_by)
+        except (ValueError, FileExistsError) as exc:
+            print(json.dumps({"case": args.case, "status": "acknowledgement_refused", "reason": str(exc)}))
+            return 6
+        print(json.dumps({"case": args.case, "status": "acknowledged", "acknowledgement": str(path)}))
+        return 0
     if args.through_report and not args.report_type:
         parser.error("--through-report requires an explicit --report-type ILA or FSR; no provider call was made")
     if args.dry_run:

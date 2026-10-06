@@ -1,4 +1,5 @@
-"""Offline checks for atomic P8 response/native checkpoints and outbound guard wiring."""
+"""Offline checks for atomic P8 response/native checkpoints, outbound guard wiring and the audit-bound
+historical unknown-cost acknowledgement (no provider transport anywhere)."""
 import copy
 import json
 import jsonschema
@@ -968,6 +969,219 @@ with tempfile.TemporaryDirectory() as td:
             results["report readiness"] = "PASS"
             results["semantic then report resume P8 / P9 repeats"] = "%d / %d" % (
                 sum(c["kind"] == "p8" for c in st6.calls[mark:]), sum(c["kind"] == "p9" for c in st6.calls[mark:]))
+            # ---- historical unknown-cost acknowledgement (audit-bound, one policy_mapping transport) ----------
+            import shutil
+            import policy_validation_runner as PVR
+            from datetime import datetime as _dt
+            old_ledger_dir = R._LEDGER_DIR
+            R._LEDGER_DIR = Path(td) / "ledger"            # the router ledger of this section stays in the temp tree
+            try:
+                ack_case, ack_audit = "offline_ack", Path(td) / "ack-audit"; make_case(ack_case)
+                REQ_ID = "req_offlineACK000000001"
+
+                class RefusingTransport(Transport):
+                    """P9 refused before generation: empty reply, no usage (cost unknown) — the p9.4 shape."""
+                    def __call__(self, prompt, prefix=None, max_tokens=None, **kw):
+                        if "===== POLICY RECORDS" not in prompt:
+                            return Transport.__call__(self, prompt, prefix, max_tokens, **kw)
+                        self.calls.append({"kind": "p9", "op": getattr(R._call_state, "op", None), "stage": None,
+                                           "request": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
+                                           "output_schema": kw.get("output_schema")})
+                        self.last_metadata.update({"cost_usd": None, "cost_status": "unknown"})
+                        return "", False
+
+                def ack_run(transport, version=None, ops=("policy_read", "policy_mapping")):
+                    patch = unittest.mock.patch.object(MP, "MAPPING_VERSION", version) if version \
+                        else contextlib.nullcontext()
+                    with patch:
+                        inside_temp()
+                        try:
+                            return run_production(ack_case, ack_audit, engine="v2", max_cost_usd=1.0,
+                                                  through_report=False, authorized=True, run_real=True,
+                                                  provider_transport=transport, allowed_operations=ops,
+                                                  out=lambda *_a, **_k: None)
+                        finally:
+                            inside_temp()
+
+                # history: a paid earlier mapping, then ONE refused attempt (unknown cost) — as on the real audit
+                h0 = Transport(ack_audit); ack_run(h0, "p9.ack-hist-0")
+                h1 = RefusingTransport(ack_audit)
+                try:
+                    ack_run(h1, "p9.ack-hist-1"); raise AssertionError("the refused mapping must stop the run")
+                except PVR_MappingIncomplete:
+                    pass
+                assert h1.count("p9") == 1 and h1.count("p8") == 0
+                acp = Checkpoints(ack_audit)
+                unknown = PVR.unknown_cost_attempts(acp)
+                assert len(unknown) == 1, unknown
+                rel = next(iter(unknown)); rid = Path(rel).stem
+                att = json.loads((ack_audit / rel).read_text(encoding="utf-8"))
+                # the H3 ledger row of that refusal and the saved provider failure text (what the real run left)
+                ts = _dt.fromisoformat(att["timestamp"]).timestamp()
+                R._LEDGER_DIR.mkdir(parents=True, exist_ok=True)
+                row = {"ts": ts, "case": ack_case, "attribution": "case", "operation": "policy_mapping",
+                       "task": "classify", "status": "error", "attempt": 1, "error_class": "HTTPStatusError",
+                       "http_status": 400, "usage_status": "unavailable", "cost_status": "unknown",
+                       "tokens_in": None, "tokens_out": None, "cost_usd": None}
+                with open(R._ledger_path(ack_case), "a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(row) + "\n")
+                (ack_audit / "p9x-run").mkdir()
+                (ack_audit / "p9x-run" / "real_stderr.txt").write_text(
+                    "Claude API [classify] failed: Client error '400 Bad Request' for url 'x' "
+                    '{"type":"error","error":{"type":"invalid_request_error","message":"too many optional"},'
+                    '"request_id":"%s"}\n' % REQ_ID, encoding="utf-8")
+                EV = "p9x-run/real_stderr.txt"
+                ledger0 = PVR.refresh_cost_ledger(acp)
+                assert ledger0["unknown_cost_attempts"] == 1 and ledger0["known_cost_usd"] > 0, ledger0
+
+                # 1 with no acknowledgement the historical unknown attempt blocks the next transport
+                b1 = Transport(ack_audit)
+                try:
+                    ack_run(b1); raise AssertionError("an unknown-cost attempt must block")
+                except ProviderGuardStop as exc:
+                    assert "unknown cost" in str(exc), exc
+                assert not b1.calls
+                # 2 wrong request id / case / attempt / evidence / operator: refused, nothing written
+                for args in ((ack_case, rid, "req_offlineWRONG", EV), ("another_case", rid, REQ_ID, EV),
+                             (ack_case, "0" * 64, REQ_ID, EV), (ack_case, rid, REQ_ID, "../outside.txt"),
+                             (ack_case, rid, REQ_ID, "events.json")):
+                    try:
+                        PVR.write_unknown_ack(acp, *args, authorized_by="offline test"); raise AssertionError(args)
+                    except ValueError:
+                        pass
+                try:
+                    PVR.write_unknown_ack(acp, ack_case, rid, REQ_ID, EV, authorized_by=" ")
+                    raise AssertionError("an operator is required")
+                except ValueError:
+                    pass
+                assert not (ack_audit / "acknowledgements").exists()
+                # 3 the CLI keeps --authorized CASE mandatory, and refuses a wrong request id
+                base_argv = ["--case", ack_case, "--audit-dir", str(ack_audit), "--acknowledge-unknown", rid,
+                             "--evidence", EV, "--acknowledged-by", "offline test"]
+                ct = Transport()
+                for argv in (base_argv + ["--provider-request-id", REQ_ID],
+                             base_argv + ["--provider-request-id", REQ_ID, "--authorized", "another_case"],
+                             base_argv + ["--provider-request-id", REQ_ID, "--authorized", ack_case, "--run-real"]):
+                    code, _ = cli(argv, ct)
+                    assert code == ("exit", 2), (argv[-3:], code)
+                code, printed = cli(base_argv + ["--provider-request-id", "req_offlineWRONG", "--authorized", ack_case], ct)
+                assert code == 6 and "acknowledgement_refused" in printed, (code, printed)
+                assert not (ack_audit / "acknowledgements").exists() and not ct.calls
+                # 4 the exact acknowledgement (CLI, no provider call)
+                code, printed = cli(base_argv + ["--provider-request-id", REQ_ID, "--authorized", ack_case], ct)
+                assert code == 0 and "acknowledged" in printed and not ct.calls, (code, printed)
+                ack_file = ack_audit / "acknowledgements" / (rid + ".ack.json")
+                saved_ack = json.loads(ack_file.read_text(encoding="utf-8"))
+                b = saved_ack["binding"]
+                assert (b["case"], b["operation"], b["http_status"], b["provider_request_id"], b["request_identity"],
+                        b["mapping_version"]) == (ack_case, "policy_mapping", 400, REQ_ID, rid, "p9.ack-hist-1"), b
+                assert b["attempt_sha256"] and b["evidence_sha256"] and b["ledger_row_sha256"] and b["run_id"] \
+                    and b["request_hash"] == att["request_hash"] and b["audit_dir"] == str(ack_audit.resolve())
+                try:
+                    PVR.write_unknown_ack(acp, ack_case, rid, REQ_ID, EV, authorized_by="again")
+                    raise AssertionError("an acknowledgement is never rewritten")
+                except FileExistsError:
+                    pass
+                assert ack_file.read_bytes() == json.dumps(saved_ack, ensure_ascii=False, indent=2,
+                                                           sort_keys=True).encode("utf-8")
+                assert PVR.acknowledged_unknown(acp, ack_case, "policy_mapping") == {rel: rid}
+                # 5 it never authorizes another operation, case or audit
+                for op in ("policy_read", "report", "report_narrative", "ocr", "embed"):
+                    assert PVR.acknowledged_unknown(acp, ack_case, op) == {}, op
+                assert PVR.acknowledged_unknown(acp, "another_case", "policy_mapping") == {}
+                try:
+                    PVR.consume_unknown_ack(acp, rid, "r", "policy_read"); raise AssertionError("policy_read")
+                except ProviderGuardStop:
+                    pass
+                copy_audit = Path(td) / "ack-audit-copy"; shutil.copytree(ack_audit, copy_audit)
+                assert PVR.acknowledged_unknown(Checkpoints(copy_audit), ack_case, "policy_mapping") == {}, \
+                    "an acknowledgement copied into another audit is not that audit's"
+                # 6 any changed fingerprint invalidates it (evidence, attempt, ledger row, the acknowledgement itself)
+                for path, mutate in ((ack_audit / EV, lambda t: t + " "),
+                                     (ack_audit / rel, lambda t: t + " "),
+                                     (ack_file, lambda t: t.replace(REQ_ID, "req_offlineOTHER0000001"))):
+                    keep = path.read_bytes()
+                    path.write_text(mutate(keep.decode("utf-8")), encoding="utf-8")
+                    assert PVR.acknowledged_unknown(acp, ack_case, "policy_mapping") == {}, path
+                    path.write_bytes(keep)
+                keep = R._ledger_path(ack_case).read_bytes()
+                R._ledger_path(ack_case).write_text(json.dumps(dict(row, http_status=429)) + "\n", encoding="utf-8")
+                assert PVR.acknowledged_unknown(acp, ack_case, "policy_mapping") == {}, "ledger row"
+                R._ledger_path(ack_case).write_bytes(keep)
+                assert PVR.acknowledged_unknown(acp, ack_case, "policy_mapping") == {rel: rid}
+                # 7 the ledger stays truthful: still ONE unknown-cost attempt, the known spend unchanged
+                assert PVR.refresh_cost_ledger(acp)["unknown_cost_attempts"] == 1
+                assert PVR.refresh_cost_ledger(acp)["known_cost_usd"] == ledger0["known_cost_usd"]
+                assert R.get_case_ledger(ack_case)["total"]["unknown_cost_attempts"] == 1
+                # 8 a policy_read-only run is NOT excused (the acknowledgement covers policy_mapping only)
+                pr = Transport(ack_audit)
+                try:
+                    ack_run(pr, ops=("policy_read",)); raise AssertionError("policy_read must not be excused")
+                except ProviderGuardStop as exc:
+                    assert "unknown cost" in str(exc), exc
+                assert not pr.calls and not (ack_audit / "acknowledgements" / (rid + ".consumed.json")).exists()
+                # 9 a NEW unknown attempt beside the acknowledged one: the stop holds, the acknowledgement unused
+                extra = ack_audit / "p8" / "attempts" / ("f" * 64 + ".json")
+                atomic_json(extra, {"raw_reply": "", "metadata": {"cost_status": "unknown", "cost_usd": None}})
+                b9 = Transport(ack_audit)
+                try:
+                    ack_run(b9); raise AssertionError("a new unknown attempt must stop the run")
+                except ProviderGuardStop as exc:
+                    assert "unknown cost" in str(exc), exc
+                assert not b9.calls and not (ack_audit / "acknowledgements" / (rid + ".consumed.json")).exists()
+                extra.unlink()
+                # 10 the ONE excused transport: the mapping completes; the acknowledgement is consumed first
+                class LedgerTransport(Transport):
+                    """A priced P9 reply that, like the real router, leaves its own ledger row."""
+                    def __call__(self, prompt, prefix=None, max_tokens=None, **kw):
+                        out = Transport.__call__(self, prompt, prefix, max_tokens, **kw)
+                        if "===== POLICY RECORDS" in prompt:
+                            with open(R._ledger_path(ack_case), "a", encoding="utf-8") as fh:
+                                fh.write(json.dumps({"ts": _dt.now().timestamp(), "case": ack_case, "status": "ok",
+                                                     "operation": "policy_mapping", "task": "classify",
+                                                     "tokens_in": 10, "tokens_out": 5, "cost_usd": 0.01}) + "\n")
+                        return out
+                ok_t = LedgerTransport(ack_audit)
+                out_ok = ack_run(ok_t)
+                assert out_ok["DONE"]["status"] == "complete" and ok_t.count("p9") == 1 and ok_t.count("p8") == 0
+                consumed = ack_audit / "acknowledgements" / (rid + ".consumed.json")
+                assert consumed.is_file() and json.loads(consumed.read_text(encoding="utf-8"))["operation"] == "policy_mapping"
+                assert any(e["event"] == "UNKNOWN_COST_ACK_CONSUMED" for e in json.loads(
+                    (ack_audit / "events.json").read_text(encoding="utf-8")))
+                assert PVR.acknowledged_unknown(acp, ack_case, "policy_mapping") == {}
+                assert PVR.refresh_cost_ledger(acp)["unknown_cost_attempts"] == 1, "still unknown, never $0"
+                assert ack_file.read_bytes() == json.dumps(saved_ack, ensure_ascii=False, indent=2,
+                                                           sort_keys=True).encode("utf-8")
+                # 11 consumed: the next transport is blocked again by the same historical unknown attempt
+                b11 = Transport(ack_audit)
+                try:
+                    ack_run(b11, "p9.ack-after"); raise AssertionError("a consumed acknowledgement must not excuse again")
+                except ProviderGuardStop as exc:
+                    assert "unknown cost" in str(exc), exc
+                assert not b11.calls
+                # 12 inside ONE guard the acknowledgement excuses exactly one transport; never policy_read
+                fired = []
+                g = OutboundGuard("case-A", {"policy_mapping"}, 1.0, fake_out, acknowledgement=fired.append)
+                with g.installed():
+                    with R.case_scope("case-A", "policy_mapping"):
+                        assert R._cloud_complete("one") == "fake-only"
+                        try:
+                            R._cloud_complete("two"); raise AssertionError("second transport after the excuse")
+                        except ProviderGuardStop:
+                            pass
+                assert fired == ["policy_mapping"] and g.calls == 1
+                g = OutboundGuard("case-A", {"policy_read"}, 1.0, fake_out,
+                                  acknowledgement=lambda op: PVR.consume_unknown_ack(acp, rid, "r", op))
+                with g.installed(), R.case_scope("case-A", "policy_read"):
+                    try:
+                        R._cloud_complete("p8"); raise AssertionError("policy_read excused")
+                    except ProviderGuardStop:
+                        pass
+                assert g.calls == 0
+                shutil.rmtree(copy_audit)
+                results["historical unknown-cost acknowledgement"] = "PASS"
+            finally:
+                R._LEDGER_DIR = old_ledger_dir
             results["leak scan"] = "PASS"            # CLIENT_LEAK_SCAN ran on every completed run above
             results["report provider delta"] = sum(x.report_calls() for x in (t, rt_, it, dt))
             assert results["report provider delta"] == 0
@@ -984,6 +1198,7 @@ for label in ("full production-wired fake end-to-end", "multi-document runner re
               "--run-real fake transport guard", "pre-network summary ordering", "--dry-run",
               "report readiness", "semantic then report resume P8 / P9 repeats",
               "incomplete mapping never installed, no retry; p9.5 completes (P8 0, P9 1, cache 0/0)",
-              "immutable install evidence (attempt-001 unchanged after attempt-002)"):
+              "immutable install evidence (attempt-001 unchanged after attempt-002)",
+              "historical unknown-cost acknowledgement"):
     print("%s = %s" % (label, results[label]))
 print("runner acceptance = PASS")
