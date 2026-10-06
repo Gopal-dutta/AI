@@ -9,6 +9,9 @@ A85  P8: a table cell printing its label AND exactly one figure ('Limit : By Rai
      cell now; a limit stays a limit.
 A87  derive: a value with NO section was ranked DIFFERENT_SECTION. No section is not a different section: an
      unproven effect relation is SI_CONFLICT (requires confirmation), otherwise FACT_MISSING.
+A89  the p9.4 per-id schema (A88) carried 47 optional parameters on 03986 and the provider refused it (HTTP 400,
+     limit 24) before generation. p9.5 has ONE branch per record TYPE (ids as an enum): the optional count is bounded
+     by the eight types, never by the number of records.
 """
 import inspect
 import json
@@ -72,30 +75,54 @@ _PR = inspect.getsource(MP.parse_reply)
 ok("```" not in _PR and "strip('`')" not in _PR and ".find('{')" not in _PR and "re." not in _PR,
    "S1 parse_reply has no fence stripping and no substring extraction")
 
-# ═══ S2 — the mapping owns a REQUEST-SPECIFIC transport schema (A88) ═════════
-print("\nS2  mapping.output_schema(request): one const-bound branch per requested record")
+# ═══ S2 — the mapping owns a REQUEST-SPECIFIC transport schema, grouped by record TYPE (A88 / A89) ═══
+print("\nS2  mapping.output_schema(request): one branch per requested record TYPE (A89)")
 import jsonschema  # noqa: E402
 
 TYPES = ("section", "insured_value", "limit", "excess", "addon", "limit_clause", "exclusion", "condition")
-REQ = {"event_id": "E1", "records": [{"id": "r_%s" % t, "type": t, "label": t} for t in TYPES]}
+# two ids per type, interleaved, so the grouping and the id order are both exercised
+REQ = {"event_id": "E1", "records": [{"id": "r_%s%s" % (t, n), "type": t, "label": t}
+                                     for n in ("", "_b") for t in TYPES]}
 SCH = MP.output_schema(REQ)
 BR = SCH["properties"]["records"]["items"]["anyOf"]
-BY = {b["properties"]["id"]["const"]: b for b in BR}
+
+
+def _branch_ids(b):
+    return b["properties"]["id"]["enum"]
+
+
+BY = {i: b for b in BR for i in _branch_ids(b)}
 ok(set(SCH["properties"]) == MP._REPLY_KEYS and SCH["required"] == ["event_id", "records"]
    and SCH["properties"]["event_id"]["const"] == "E1", "S2 top object: exactly event_id (const) + records")
-ok(len(BR) == len(REQ["records"]) == len(BY) and set(BY) == {r["id"] for r in REQ["records"]},
-   "S2 every requested id has exactly one branch; no unrequested id has one")
+ok(len(BR) == len(TYPES) and len(REQ["records"]) == 2 * len(TYPES),
+   "S2-1 branch count == distinct requested record types (%d), not requested ids (%d)" % (len(BR), len(REQ["records"])))
+_all_ids = [i for b in BR for i in _branch_ids(b)]
+ok(sorted(_all_ids) == sorted(r["id"] for r in REQ["records"]) and len(_all_ids) == len(set(_all_ids)),
+   "S2-2 every requested id is in exactly one branch enum")
+ok(all(_branch_ids(BY["r_" + t]) == ["r_" + t, "r_%s_b" % t] for t in TYPES),
+   "S2-2 each type's id enum keeps the request order")
+ok(all(b["properties"]["id"] == {"type": "string", "enum": _branch_ids(b)} for b in BR),
+   "S2 the id is a string enum per type (no per-id const branch)")
 ok(all(set(b["properties"]) <= MP._RECORD_KEYS and set(b["required"]) == {"id", "answer", "claim_ids", "reason"}
        for b in BR), "S2 branches use only the existing record keys; id / answer / claim_ids / reason required")
 for t in TYPES:
     legal = sorted(O.values(M.answer_key(t)))
-    ok(BY["r_" + t]["properties"]["answer"]["enum"] == legal, "S2 %s: answer enum == its legal vocabulary %s" % (t, legal))
+    ok(BY["r_" + t]["properties"]["answer"] == {"type": "string", "enum": legal},
+       "S2-4 %s: answer enum == its legal vocabulary %s" % (t, legal))
 ok(set(BY["r_insured_value"]["properties"]) >= {"maps_affected_subject", "subject_ids"}
-   and all("maps_affected_subject" not in BY["r_" + t]["properties"] for t in TYPES if t != "insured_value"),
-   "S2 maps_affected_subject / subject_ids only on an insured value")
+   and all(not {"maps_affected_subject", "subject_ids"} & set(BY["r_" + t]["properties"])
+           for t in TYPES if t != "insured_value"),
+   "S2-6 maps_affected_subject / subject_ids only on the insured_value branch")
 ok(all(("trigger" in BY["r_" + t]["properties"]) == (t in ("limit", "addon", "limit_clause")) for t in TYPES),
-   "S2 a trigger only on a limit / add-on / limit clause")
-ok(set(SCH["$defs"]["trigger"]["properties"]) == MP._TRIGGER_KEYS, "S2 trigger: exactly the existing trigger keys")
+   "S2-7 a trigger only on the limit / add-on / limit_clause branches")
+ok(SCH["$defs"]["trigger"] == {"type": "object", "additionalProperties": False, "properties": {
+    k: ({"type": "string"} if k in ("basis", "quote") else {"$ref": "#/$defs/ids"}) for k in sorted(MP._TRIGGER_KEYS)}},
+   "S2 trigger: the existing contract, unchanged (no presence flag, not nullable)")
+_SUB = MP.output_schema({"event_id": "E9", "records": [{"id": "x1", "type": "excess"},
+                                                       {"id": "x2", "type": "condition"},
+                                                       {"id": "x3", "type": "excess"}]})
+ok([_branch_ids(b) for b in _SUB["properties"]["records"]["items"]["anyOf"]] == [["x1", "x3"], ["x2"]],
+   "S2 no branch for a record type the request does not carry")
 
 
 def _objects(node):
@@ -109,45 +136,79 @@ def _objects(node):
             yield from _objects(v)
 
 
+def optional_count(schema):
+    """Every property its object does not list in `required`, counted syntactically over the WHOLE schema
+    ($defs included, each definition once)."""
+    return sum(len(set(o.get("properties") or {}) - set(o.get("required") or [])) for o in _objects(schema))
+
+
+def union_count(node):
+    """Locations using a union: anyOf / oneOf / a type array."""
+    if isinstance(node, dict):
+        return (int("anyOf" in node) + int("oneOf" in node) + int(isinstance(node.get("type"), list))
+                + sum(union_count(v) for v in node.values()))
+    if isinstance(node, list):
+        return sum(union_count(v) for v in node)
+    return 0
+
+
 ok(all(o.get("additionalProperties") is False for o in _objects(SCH)), "S2 every object closes additionalProperties")
-ok(not re.search(r'"(minimum|maximum|minLength|maxLength|multipleOf|minItems|maxItems|oneOf|prefixItems)"',
-                 json.dumps(SCH)), "S2 only anyOf / const / enum / $ref (no construct the provider refuses)")
-ok(json.dumps(MP.output_schema(REQ), sort_keys=True) == json.dumps(SCH, sort_keys=True), "S2 deterministic")
+_J = json.dumps(SCH)
+ok(not re.search(r'"(minimum|maximum|minLength|maxLength|multipleOf|minItems|maxItems|oneOf|prefixItems)"', _J),
+   "S2 only anyOf / const / enum / $ref (no construct the provider refuses)")
+ok('"null"' not in _J and '"present"' not in _J and not re.search(r'"type": \[', _J) and union_count(SCH) == 1,
+   "S2-11 no nullable, no type-array union, no presence flag: ONE anyOf location (records.items)")
+_OPT, _UN = optional_count(SCH), union_count(SCH)
+ok(_OPT <= 24, "S2-12 the maximal eight-type schema has %d optional properties (provider limit 24)" % _OPT)
+ok(_UN <= 16 and len(BR) <= 16, "S2-13 union locations %d, anyOf branches %d (provider limit 16)" % (_UN, len(BR)))
+ok(json.dumps(MP.output_schema(REQ), sort_keys=True) == json.dumps(SCH, sort_keys=True)
+   and json.dumps(MP.output_schema(json.loads(json.dumps(REQ)))) == _J, "S2-10 deterministic (same request, same bytes)")
 _V = jsonschema.Draft202012Validator(SCH)
 
 
-def _valid(records, event="E1"):
-    return _V.is_valid({"event_id": event, "records": records})
+def _valid(records, event="E1", v=_V):
+    return v.is_valid({"event_id": event, "records": records})
 
 
 def _rec(rid, answer, **kw):
     return dict({"id": rid, "answer": answer, "claim_ids": [], "reason": "r"}, **kw)
 
 
-ok(_valid([_rec("r_" + t, M.open_answer(t)) for t in TYPES]), "S2 every type's open answer is representable")
+ok(_valid([_rec(r["id"], M.open_answer(r["type"])) for r in REQ["records"]]), "S2 every type's open answer is representable")
 ok(_valid([_rec("r_excess", "true"), _rec("r_condition", "applicable"), _rec("r_exclusion", "potential"),
            _rec("r_insured_value", "false", maps_affected_subject="true", subject_ids=["S1"]),
-           _rec("r_limit", "true", trigger={"dimensions": ["conveyance"], "quote": "q"})]),
+           _rec("r_limit_b", "true", trigger={"dimensions": ["conveyance"], "quote": "q"})]),
    "S2 legal answers and type-specific fields stay representable")
+_cross = [(r["id"], bad) for r in REQ["records"] for other in TYPES
+          for bad in sorted(set(O.values(M.answer_key(other))) - set(O.values(M.answer_key(r["type"]))))]
+_leak = [x for x in _cross if _valid([_rec(*x)])]
+ok(_cross and not _leak, "S2-5 all %d cross-type (id, answer) pairs are schema-impossible %s" % (len(_cross), _leak[:3]))
 for rid, bad in (("r_excess", "applicable"), ("r_excess", "not_triggered"), ("r_excess", "potential"),
                  ("r_limit", "not_applicable"), ("r_condition", "uncertain"), ("r_exclusion", "true"),
                  ("r_section", "direct")):
-    ok(not _valid([_rec(rid, bad)]), "S2 schema-impossible: %s -> %s" % (rid[2:], bad))
-ok(not _valid([_rec("r_unrequested", "true")]), "S2 schema-impossible: an unrequested id")
-ok(not _valid([_rec("r_excess", "true", trigger={"quote": "q"})]), "S2 schema-impossible: a trigger on an excess")
+    ok(not _valid([_rec(rid, bad)]), "S2-5 schema-impossible: %s -> %s" % (rid[2:], bad))
+ok(not _valid([_rec("r_unrequested", "true")]) and not _valid([_rec("r_excess_c", "true")]),
+   "S2-3 schema-impossible: an unrequested id")
+ok(not _valid([_rec("r_excess", "true", trigger={"quote": "q"})]), "S2-7 schema-impossible: a trigger on an excess")
+ok(not _valid([_rec("r_excess", "true", maps_affected_subject="true")])
+   and not _valid([_rec("r_limit", "true", subject_ids=["S1"])]),
+   "S2-6 schema-impossible: subject fields off an insured value")
 ok(not _valid([_rec("r_excess", "true")], event="E2"), "S2 schema-impossible: another event id")
 ok(_valid([_rec("r_excess", "true"), _rec("r_excess", "false")]) and _valid([]),
-   "S2 duplicates / omissions are NOT schema-level: parse_reply + map_policy still catch them")
+   "S2-8 duplicates / omissions are NOT schema-level (representable) ...")
 try:
     MP.output_schema(None)
     _bad = False
 except ValueError:
     _bad = True
 ok(_bad, "S2 no request -> no schema (ValueError, never a generic one)")
-ok(MP.MAPPING_VERSION == "p9.4", "S2 MAPPING_VERSION p9.4 (a p9.3 result / raw reply is never reused)")
+ok(MP.MAPPING_VERSION == "p9.5", "S2 MAPPING_VERSION p9.5 (a p9.4 request / raw reply is never reused)")
 _vr = inspect.getsource(MP.validate_record)
 ok("answer_key(rtype)" in _vr and "maps_affected_subject" in _vr and "_trigger(" in _vr,
-   "S2 per-type answers, maps_affected_subject and trigger stay with validate_record (authoritative)")
+   "S2-9 per-type answers, maps_affected_subject and trigger stay with validate_record (authoritative)")
+_mp = inspect.getsource(MP.map_policy)
+ok('"duplicate record id(s)"' in _mp and '"omitted requested id(s): %s"' in _mp and '"unknown policy id(s): %s"' in _mp,
+   "S2-9 map_policy still rejects duplicate / omitted / unknown ids (batch completion unchanged)")
 
 # ═══ S3 — the router: one optional generic schema argument ═══════════════════
 print("\nS3  router output_schema (mocked httpx: the real Anthropic request builder)")
@@ -404,6 +465,88 @@ ok("v2" not in _D6.operative_value.vids or _D6.operative_value.status != "resolv
 _v3 = _r6.get("v3")
 ok(_v3 is None or _v3.reason_code in ("FACT_MISSING", "SI_CONFLICT") or _v3.role == "operative_primary_candidate",
    "S6 a sectionless value with no relation: section not established (FACT_MISSING), never DIFFERENT_SECTION")
+
+# ═══ S7 — A89: duplicates / omissions stay parser-level (map_policy, unchanged) ═══
+print("\nS7  A89 duplicates and omissions are rejected by map_policy, never by the schema")
+_P7 = M.PolicyModel.from_dict(_POL)
+_G7 = MP.ground_claim(_CLAIM, {})
+_E7 = MP.event_views(_CLAIM)[0][0]
+_R7 = MP.policy_records(_P7)
+_S7 = MP.output_schema({"event_id": _E7, "records": _R7})
+_V7 = jsonschema.Draft202012Validator(_S7)
+_full = [_rec(r["id"], M.open_answer(r["type"])) for r in _R7]
+
+
+def _reply(records):
+    def call(prompt, prefix, max_tokens):
+        return json.dumps({"event_id": _E7, "records": records}), True
+    return call
+
+
+for label, recs7 in (("duplicate", _full + _full[:1]), ("omission", _full[1:])):
+    res7 = MP.map_policy(_P7, _CLAIM, _G7, _reply(recs7))
+    ok(_V7.is_valid({"event_id": _E7, "records": recs7}) and res7.status == "failed"
+       and all(b.status == "failed" and b.reason_code == "MAPPING_INVALID" for b in res7.batches),
+       "S2-8 a schema-valid %s is rejected by map_policy (batch failed, MAPPING_INVALID)" % label)
+_ok7 = MP.map_policy(_P7, _CLAIM, _G7, _reply(_full))
+ok(_V7.is_valid({"event_id": _E7, "records": _full}) and _ok7.batches[0].status == "complete",
+   "S2-8 the exact cover of every requested id completes the batch")
+
+# ═══ S8 — the REAL 03986 request, rebuilt offline (audit P8_CONVERSION + stored claim state) ═══
+print("\nS8  the real 03986 P9 request under the p9.5 schema (offline; P9_SCHEMA_03986=0 skips)")
+_AUD = os.environ.get("P11B_03986_AUDIT", r"D:\P11B_03986_FINAL_POLICY_20261005_180157")
+_CASE = "AKG_MB_26-27_03986"
+
+
+def _s8():
+    import glob
+    import hashlib
+    from collections import Counter
+    from backend.policy_engine import adapter as AD
+    from backend.rag import doc_repo as DR
+    from backend.rag.ingestion import session_upload_dir
+    st = json.load(open(os.path.join(_AUD, "run-state.json"), encoding="utf-8"))["stages"]
+    policy = M.PolicyModel.from_dict(st["P8_CONVERSION"]["result"]["policy"])
+    repo = DR.load_repo(_CASE)
+    api_path = os.path.join(session_upload_dir(_CASE), "_api_fields.json")
+    api = (json.load(open(api_path, encoding="utf-8")) or {}).get("raw_summary") or {} if os.path.isfile(api_path) else {}
+    claim = AD.claim_from_repo(repo, api)
+    reqs = [(hashlib.sha256(MP.prompt_for(eid, b).encode("utf-8")).hexdigest(), MP.parse_request(MP.prompt_for(eid, b)))
+            for eid, _c, _u in MP.event_views(claim) for b in MP.batches(MP.policy_records(policy), MP.BATCH_MAX, MP.BATCH_CHARS)]
+    atts = [json.load(open(p, encoding="utf-8")) for p in glob.glob(os.path.join(_AUD, "p9", "attempts", "*.json"))]
+    p94 = [a for a in atts if a.get("mapping_version") == "p9.4"]
+    p93 = [a for a in atts if a.get("mapping_version") == "p9.3"]
+    ok(len(reqs) == 1 and len(p94) == 1 and reqs[0][0] == p94[0]["request_hash"] == p93[0]["request_hash"],
+       "S8 the rebuilt request IS the one p9.3 answered and p9.4 sent (request hash %s)" % reqs[0][0][:16])
+    req = reqs[0][1]
+    sch = MP.output_schema(req)
+    br = sch["properties"]["records"]["items"]["anyOf"]
+    by_type = Counter(r["type"] for r in req["records"])
+    opt, un = optional_count(sch), union_count(sch)
+    print("         records %d, by type %s, branches %d, optional %d, unions %d, anyOf branches %d"
+          % (len(req["records"]), dict(sorted(by_type.items())), len(br), opt, un, len(br)))
+    ok(len(br) == len(by_type) and opt <= 24 and un <= 16 and len(br) <= 16,
+       "S8 03986: %d records -> %d branches, %d optional, %d union location(s)" % (len(req["records"]), len(br), opt, un))
+    ok(sorted(i for b in br for i in b["properties"]["id"]["enum"]) == sorted(r["id"] for r in req["records"]),
+       "S8 03986: every requested id in exactly one branch enum")
+    v = jsonschema.Draft202012Validator(sch)
+    reply = json.loads(p93[0]["raw_reply"])
+    mres = [json.load(open(p, encoding="utf-8")) for p in glob.glob(os.path.join(_AUD, "p9", "*.mapping.json"))]
+    m93 = [m for m in mres if m.get("mapping_version") == "p9.3"][0]["mapping"]["records"]
+    status = {r["policy_id"]: r for r in m93}
+    acc = [x for x in reply["records"] if status[x["id"]]["status"] in ("answered", "downgraded")]
+    rej = [x for x in reply["records"] if status[x["id"]]["status"] == "rejected"
+           and "illegal answer" in status[x["id"]]["reason"]]
+    rep = lambda x: v.is_valid({"event_id": req["event_id"], "records": [x]})  # noqa: E731
+    ok(len(acc) == 43 and all(rep(x) for x in acc), "S8 every p9.3 answer validate_record accepted (%d) stays representable" % len(acc))
+    ok(len(rej) == 21 and not any(rep(x) for x in rej), "S8 all %d p9.3 cross-type vocabulary errors are schema-impossible" % len(rej))
+    return True
+
+
+if os.environ.get("P9_SCHEMA_03986") == "0" or not os.path.isfile(os.path.join(_AUD, "run-state.json")):
+    print("  SKIP  S8 (audit or case storage absent)")
+else:
+    q("S8 the real 03986 request (offline)", _s8)
 
 print("\n%d checks, %d failed" % (CHECKS[0], CHECKS[1]))
 sys.exit(1 if CHECKS[1] else 0)

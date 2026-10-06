@@ -40,7 +40,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from backend.policy_engine import model as M
 from backend.policy_engine import ontology as O
 
-MAPPING_VERSION = "p9.4"   # p9.4: A88 request-specific schema, answers bound per record (a p9.3 result is never reused)
+MAPPING_VERSION = "p9.5"   # p9.5: A89 schema grouped by record type (p9.4 exceeded the provider's optional-parameter limit)
 OPERATION = "policy_mapping"
 CLAIM_EVENT = "claim"               # the pseudo event of a claim with no single loss event (derive.mapping_event_id)
 BATCH_MAX = 120
@@ -455,21 +455,26 @@ _TRIGGER_TYPES = ("limit", "addon", "limit_clause")
 
 
 def output_schema(request: dict) -> dict:
-    """A88: the reply's TRANSPORT shape for ONE request, for a provider's native structured output (JSON schema;
-    `anyOf` / `const` / `enum` / `$ref`). Every requested record id has exactly ONE branch binding that id (`const`)
-    to the answers legal for ITS record type and to the optional fields its type's contract allows
-    (maps_affected_subject / subject_ids for an insured value, a trigger for a limit / add-on / limit clause), so a
-    cross-type answer is not representable. Syntax only: whether an answer is right, the ids it cites, the trigger
-    vocabulary and the grounding gate stay with validate_record(), and the text is still read by the strict
-    parse_reply(), which still checks duplicate / omitted / unknown ids — the schema never replaces either."""
+    """A88 / A89: the reply's TRANSPORT shape for ONE request, for a provider's native structured output (JSON
+    schema; `anyOf` / `enum` / `const` / `$ref`). ONE branch per record TYPE present in the request: its `id` is an
+    `enum` of exactly the requested ids of that type (request order), its `answer` the answers legal for that type,
+    and only that type's optional fields (maps_affected_subject / subject_ids for an insured value, a trigger for a
+    limit / add-on / limit clause) — so a cross-type answer and an unrequested id are not representable, while the
+    optional-parameter count stays bounded by the number of TYPES, never of records (p9.4's per-id branches carried
+    47 optional parameters on a real 64-record request; the provider's limit is 24). Syntax only: whether an answer
+    is right, the ids it cites, the trigger vocabulary and the grounding gate stay with validate_record(), and the
+    text is still read by the strict parse_reply(), which still checks duplicate / omitted / unknown ids — the
+    schema never replaces either."""
     recs = request.get("records") if isinstance(request, dict) else None
     if not isinstance(recs, list) or not recs or not isinstance(request.get("event_id"), str):
         raise ValueError("output_schema needs the mapping request (event_id + its records)")
     ids = {"$ref": "#/$defs/ids"}
-    branches = []
+    by_type: Dict[str, List[str]] = {}
     for rec in recs:
-        rtype = rec["type"]
-        props = {"id": {"type": "string", "const": rec["id"]},
+        by_type.setdefault(rec["type"], []).append(rec["id"])
+    branches = []
+    for rtype, rids in by_type.items():
+        props = {"id": {"type": "string", "enum": rids},
                  "answer": {"type": "string", "enum": sorted(O.values(M.answer_key(rtype)))},
                  "claim_ids": ids, "reason": {"type": "string"}}
         if rtype == "insured_value":

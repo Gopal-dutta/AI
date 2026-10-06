@@ -64,7 +64,8 @@ DERIVED_VERSION = "2026-09-24.p1"
 # p9.a85: EXTRACT_VERSION p8.7 (A85 labelled single-figure cells keep their amount) and MAPPING_VERSION p9.3
 # (A86 provider-native structured P9 output); A87 a sectionless value is never DIFFERENT_SECTION.
 # p9.a86: MAPPING_VERSION p9.4 (A88 request-specific P9 schema: each record id bound to its type's answers).
-ENGINE_V2_SUFFIX = "+policy_engine.v2.p9.a86"
+# p9.a87: MAPPING_VERSION p9.5 (A89 P9 schema grouped by record type: one branch per type, ids as an enum).
+ENGINE_V2_SUFFIX = "+policy_engine.v2.p9.a87"
 
 STAMP_KEY = "_derived_version"
 

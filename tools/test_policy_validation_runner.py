@@ -824,7 +824,7 @@ with tempfile.TemporaryDirectory() as td:
             assert done_summary["estimated_new_policy_mapping_calls"] == 0 and done_summary["p9_reusable"] is True
             results["--dry-run"] = "PASS"
 
-            # ---- A88: an incomplete mapping is never installed; p9.4 request-specific schema completes ----
+            # ---- A88: an incomplete mapping is never installed; the current (p9.5, A89) request-specific schema completes ----
             p94, p94_audit = "offline_p94", Path(td) / "p94-audit"; make_case(p94)
             def semantic(transport):
                 return run_production(p94, p94_audit, engine="v2", max_cost_usd=1.0, through_report=False,
@@ -857,22 +857,23 @@ with tempfile.TemporaryDirectory() as td:
             p93_attempts = {x.name for x in (p94_audit / "p9" / "attempts").glob("*.json")}
             t94 = Transport(p94_audit)
             inside_temp(); out94 = semantic(t94); inside_temp()
-            assert MP.MAPPING_VERSION == "p9.4" and out94["DONE"]["status"] == "complete"
+            assert MP.MAPPING_VERSION == "p9.5" and out94["DONE"]["status"] == "complete"
             assert t94.count("p8") == 0, "the audit's current P8 reads must be reused (0 P8 calls)"
             p9c = [c for c in t94.calls if c["kind"] == "p9"]
-            assert len(p9c) == 1, "exactly one p9.4 call"
+            assert len(p9c) == 1, "exactly one p9.5 call"
             _br = p9c[0]["output_schema"]["properties"]["records"]["items"]["anyOf"]
-            assert len(_br) == len({b["properties"]["id"]["const"] for b in _br}) > 0, "one const branch per record"
+            _ids = [i for b in _br for i in b["properties"]["id"]["enum"]]
+            assert 0 < len(_br) <= 8 and len(_ids) == len(set(_ids)), "A89: one branch per record type, each id in one enum"
             assert {x.name for x in (p94_audit / "p9" / "attempts").glob("*.json")} - p93_attempts, \
-                "the p9.3 raw reply must not be replayed as p9.4"
+                "the p9.3 raw reply must not be replayed as p9.5"
             installed = json.loads(Path(DR._repo_path(p94)).read_text(encoding="utf-8"))["_policy_mapping"]
-            assert installed["version"] == "p9.4" and installed["status"] == "complete", (installed["version"], installed["status"])
+            assert installed["version"] == "p9.5" and installed["status"] == "complete", (installed["version"], installed["status"])
             att = sorted((p94_audit / "installs").glob("attempt-*"))
             assert [x.name for x in att] == ["attempt-001"] and (att[0] / "result.json").is_file() \
                 and (att[0] / "journal.json").is_file() and list((att[0] / "install-backup").glob("*.before.json")), att
             mark = len(t94.calls); semantic(t94)
             assert len(t94.calls) == mark, "cache proof: policy_read 0, policy_mapping 0"
-            results["incomplete mapping never installed, no retry; p9.4 completes (P8 0, P9 1, cache 0/0)"] = "PASS"
+            results["incomplete mapping never installed, no retry; p9.5 completes (P8 0, P9 1, cache 0/0)"] = "PASS"
             # ---- immutable install evidence: two attempts, the first byte-identical afterwards ----
             inst = Path(td) / "install-evidence"; inst.mkdir()
             tgt = inst / "case.json"; tgt.write_text('{"v": 0}', encoding="utf-8")
@@ -982,7 +983,7 @@ for label in ("full production-wired fake end-to-end", "multi-document runner re
               "report identity negative tests", "report provider delta", "leak scan",
               "--run-real fake transport guard", "pre-network summary ordering", "--dry-run",
               "report readiness", "semantic then report resume P8 / P9 repeats",
-              "incomplete mapping never installed, no retry; p9.4 completes (P8 0, P9 1, cache 0/0)",
+              "incomplete mapping never installed, no retry; p9.5 completes (P8 0, P9 1, cache 0/0)",
               "immutable install evidence (attempt-001 unchanged after attempt-002)"):
     print("%s = %s" % (label, results[label]))
 print("runner acceptance = PASS")
