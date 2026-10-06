@@ -39,7 +39,7 @@ from backend.llm import router as R  # noqa: E402
 R._LEDGER_DIR = __import__("pathlib").Path(tempfile.mkdtemp(prefix="structout_"))
 R._record_spend = lambda cost: 0.0
 R.get_credit_status = lambda: {"exhausted": False, "spent_usd": 0.0, "budget_usd": 1e9}
-R._ANTHROPIC_KEY = "sk-test-structured-output"
+R._ANTHROPIC_KEY = "offline-test-placeholder"
 from backend.policy_engine import claim as CL, derive as DV, extract as EX, mapping as MP, model as M  # noqa: E402
 from backend.policy_engine import ontology as O  # noqa: E402
 

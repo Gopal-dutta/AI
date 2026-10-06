@@ -1332,10 +1332,14 @@ details: `POLICY_ENGINE_CHANGELOG.md` "P11".
 
 ### Open work
 
-1. **Before the next real call:** independent review of the p8.7 change. Decide whether a saved raw reply may be
-   replayed by its full REQUEST identity (rules prefix + prompt + max tokens + model + role) across reader versions
-   — the six real 03986 P8 requests are byte-identical under p8.7 — or whether P8 is re-read (billed, ~USD 0.47).
-   Then ONE P9 rerun of 03986 into the SAME audit (`D:\P11B_03986_FINAL_POLICY_20261005_180157`).
+1. **The p8.7 change was reviewed and accepted.** Normal reuse stays version-bound (no cross-version replay rule).
+   The six paid 03986 p8.6 replies were migrated ONCE, explicitly, by `tools/policy_p8_audit_migration.py` (case- and
+   audit-bound, no provider: every provider-visible request part of the historical reader — loaded from git at
+   `--historical-ref` — equals the current reader's, the saved replies replayed through the production
+   `read_document`, installed atomically with before-images under `<audit>\p87-migration\`). The installed 03986
+   reads are p8.7; the runner dry-run estimates 0 P8 and 1 P9 call. Next: ONE real p9.3 call into the SAME audit
+   (`D:\P11B_03986_FINAL_POLICY_20261005_180157`) — its cost cap is CUMULATIVE for the audit (known spend so far
+   USD 0.494805), so `--max-new-cost-usd` must exceed that (e.g. the original 0.90).
 2. The installed real 03986 state is the fail-closed p9.2 result (before-images in the audit's `install-backup`);
    the next accepted run replaces it through the normal atomic installer. 03986 has NO saved ILA occurrence:
    `--through-report` stops in PRECHECK until one is saved.

@@ -76,11 +76,19 @@ P8 run first with only `policy_read` allowed so the P8 gate preceded P9; the sam
   unchanged.
 - v2 stamp `+policy_engine.v2.p9.a85`; v1 `DERIVED_VERSION` unchanged; v2 non-default; v1 retained.
 
-**Consequence (decision pending):** p8.7 makes the installed p8.6 reads non-current, so a P9 rerun through the
-runner re-reads P8 (~USD 0.47) unless a reviewed decision lets a saved raw reply be replayed by its full REQUEST
-identity (rules prefix + prompt + max tokens + model + role) rather than by reader version — the offline replay
-proved the six requests byte-identical. Per instruction, no real call is made until the changed P8 is independently
-reviewed. The installed fail-closed 03986 state and the install backup are kept.
+**Review and one-time migration (2026-10-06):** A85 – A87 accepted. Normal reuse stays version-bound — no
+cross-version replay rule was added. `tools/policy_p8_audit_migration.py` (explicit case + audit + historical commit,
+no provider, fail closed) rebuilt each of the six paid requests with the historical p8.6 reader (`extract.py` at
+`386a090`, its deterministic dependencies verified unchanged) and with the current p8.7 reader: document, source,
+role, window units, prompt, cached rules prefix, max tokens, tier and model all identical (6 / 6). The saved replies
+were replayed through the production `read_document` (6 replayed, 0 provider calls; both reads p8.7,
+`incomplete_units` []) and installed atomically into the 03986 doc_repo (before-image and journal in
+`<audit>\p87-migration\`). Semantics: the four core values / components / CEV unchanged with their strong
+structural relations; the separate 169237877.1 limit (arithmetic-only link); the extension `SI_CONFLICT` /
+requires confirmation; Rail/Road, Air/Sea and Location 100000000 sublimits, never primary or a component;
+percentage deductibles carry no amount. The failed p9.2 mapping, the fenced p9.2 reply, every p8.6 reply and the
+original install backup are kept. Runner dry-run: 0 P8, 1 P9 (p9.3) call; the audit's known spend USD 0.494805
+counts against the cumulative cap. One real p9.3 call remains NOT RUN, awaiting approval.
 
 ### A84 response-risk-aware packing and crash-safe runner (2026-10-01; P11 IN PROGRESS)
 
