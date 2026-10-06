@@ -40,7 +40,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from backend.policy_engine import model as M
 from backend.policy_engine import ontology as O
 
-MAPPING_VERSION = "p9.3"   # p9.3: A86 provider-native structured output (a p9.2 result is never reused)
+MAPPING_VERSION = "p9.4"   # p9.4: A88 request-specific schema, answers bound per record (a p9.3 result is never reused)
 OPERATION = "policy_mapping"
 CLAIM_EVENT = "claim"               # the pseudo event of a claim with no single loss event (derive.mapping_event_id)
 BATCH_MAX = 120
@@ -451,21 +451,40 @@ def prompt_for(event_id: str, batch: List[dict]) -> str:
         _END, event_id)
 
 
-def output_schema() -> dict:
-    """A86: the reply's TRANSPORT shape, for a provider's native structured output (a JSON schema). Syntax only:
-    the contract keys, their JSON types, the union of every record type's answers. Which answer a record type may
-    give, the ids it may cite, the trigger vocabulary and the grounding gate stay with validate_record(), and the
-    text is still read by the strict parse_reply() — the schema never replaces either."""
-    answers = sorted({a for key in set(M._ANSWERS.values()) | {"mapping_answer"} for a in O.values(key)})
-    ids = {"type": "array", "items": {"type": "string"}}
+_TRIGGER_TYPES = ("limit", "addon", "limit_clause")
+
+
+def output_schema(request: dict) -> dict:
+    """A88: the reply's TRANSPORT shape for ONE request, for a provider's native structured output (JSON schema;
+    `anyOf` / `const` / `enum` / `$ref`). Every requested record id has exactly ONE branch binding that id (`const`)
+    to the answers legal for ITS record type and to the optional fields its type's contract allows
+    (maps_affected_subject / subject_ids for an insured value, a trigger for a limit / add-on / limit clause), so a
+    cross-type answer is not representable. Syntax only: whether an answer is right, the ids it cites, the trigger
+    vocabulary and the grounding gate stay with validate_record(), and the text is still read by the strict
+    parse_reply(), which still checks duplicate / omitted / unknown ids — the schema never replaces either."""
+    recs = request.get("records") if isinstance(request, dict) else None
+    if not isinstance(recs, list) or not recs or not isinstance(request.get("event_id"), str):
+        raise ValueError("output_schema needs the mapping request (event_id + its records)")
+    ids = {"$ref": "#/$defs/ids"}
+    branches = []
+    for rec in recs:
+        rtype = rec["type"]
+        props = {"id": {"type": "string", "const": rec["id"]},
+                 "answer": {"type": "string", "enum": sorted(O.values(M.answer_key(rtype)))},
+                 "claim_ids": ids, "reason": {"type": "string"}}
+        if rtype == "insured_value":
+            props["maps_affected_subject"] = {"type": "string", "enum": sorted(O.values("mapping_answer"))}
+            props["subject_ids"] = ids
+        if rtype in _TRIGGER_TYPES:
+            props["trigger"] = {"$ref": "#/$defs/trigger"}
+        branches.append({"type": "object", "additionalProperties": False,
+                         "required": ["id", "answer", "claim_ids", "reason"], "properties": props})
     trigger = {"type": "object", "additionalProperties": False,
                "properties": {k: ({"type": "string"} if k in ("basis", "quote") else ids) for k in sorted(_TRIGGER_KEYS)}}
-    record = {"type": "object", "additionalProperties": False, "required": ["id", "answer", "claim_ids", "reason"],
-              "properties": {"id": {"type": "string"}, "answer": {"type": "string", "enum": answers},
-                             "maps_affected_subject": {"type": "string", "enum": sorted(O.values("mapping_answer"))},
-                             "subject_ids": ids, "claim_ids": ids, "reason": {"type": "string"}, "trigger": trigger}}
     return {"type": "object", "additionalProperties": False, "required": ["event_id", "records"],
-            "properties": {"event_id": {"type": "string"}, "records": {"type": "array", "items": record}}}
+            "properties": {"event_id": {"type": "string", "const": request["event_id"]},
+                           "records": {"type": "array", "items": {"anyOf": branches}}},
+            "$defs": {"ids": {"type": "array", "items": {"type": "string"}}, "trigger": trigger}}
 
 
 def parse_request(prompt: str) -> Optional[dict]:

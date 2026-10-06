@@ -1799,7 +1799,8 @@ Two gates: **P11-A** offline hardening (zero spend) and **P11-B** the user-appro
 - [ ] P11-B (NOT AUTHORIZED YET): the CONTROLLED real rerun of 03986 (rebuilds every P8 native read, billed) under `tools/policy_engine_pin.py`, then the billed real validation on the proposed cases, measured per stage (calls, input / cached / output / reasoning tokens, USD, latency, unknown-cost attempts), surveyor review, acceptance criteria (`POLICY_ENGINE_CHANGELOG.md` "P11").
 - [ ] Then, as SEPARATE decisions: v2 default (after an accepted real run); v1 deletion (only after an approved default-v2 period and a decided rollback requirement).
 - [x] Real policy-only 03986 run (p8.6 / p9.2, 2026-10-05): P8 PASS (6 calls, 0 truncations, USD 0.465237); P9 one complete call, Markdown-fenced, strictly rejected (USD 0.029568). Offline repair A85 (P8 labelled single-figure cells, p8.7), A86 (P9 provider-native structured output, p9.3), A87 (derive: no section is not DIFFERENT_SECTION); v2 stamp `.p9.a85`.
-- **Status (2026-10-05): IN PROGRESS** — the policy-only cloud baseline is NOT frozen; the changed P8 (p8.7) awaits independent review before any further real call; `POLICY_ENGINE` default v1; v1 retained.
+- [x] p8.7 reviewed; one-time audit-bound migration of the paid p8.6 replies (zero calls). Real p9.3 (2026-10-06): structured output parsed directly, MappingResult INCOMPLETE (21 cross-type answers). Offline A88: request-specific P9 schema (p9.4, `.p9.a86`), the runner never installs an incomplete mapping, immutable install attempts.
+- **Status (2026-10-06): IN PROGRESS** — the policy-only cloud baseline is NOT frozen; ONE real p9.4 call awaits approval; `POLICY_ENGINE` default v1; v1 retained.
 
 ---
 

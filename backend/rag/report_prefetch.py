@@ -294,7 +294,7 @@ def _mapping_call(router, session_id: str):
         with case_scope(session_id, "policy_mapping"):
             oc = call_with_completion(router, "cached_complete", prompt, cache_context=prefix,
                                       task="classify", max_tokens=max_tokens,
-                                      output_schema=p9_reply_schema())
+                                      output_schema=p9_reply_schema(prompt))
         return oc.text, oc.complete
     return call
 

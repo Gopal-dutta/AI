@@ -11,11 +11,10 @@ is final once the phase is closed.
   real P11-B pilot (03986) was **STOPPED — BLOCKED** on three code / infrastructure defects and one
   harness issue; no further real call was made. They were **repaired OFFLINE** ("P11-B pilot 03986 —
   BLOCKED; offline repair", below: A76 – A79, H2 – H4).
-  **The real policy-only 03986 run (p8.6 / p9.2, 2026-10-05) was made**: P8 PASSED every semantic gate; P9 made
-  one complete call whose valid object was Markdown-fenced, which the strict parser correctly rejected — the
-  POLICY-ONLY CLOUD BASELINE is NOT frozen. Repaired OFFLINE (A85 – A87, below): reader `p8.7`, mapping `p9.3`,
-  v2 stamp `.p9.a85`. **No further real call has been made**; the changed P8 needs an independent review first.
-  P11 is not closed.
+  **The real policy-only 03986 validation (2026-10-05 / 06, one audit)**: p8.6 P8 PASSED; p9.2 fenced and strictly
+  rejected; p9.3 (native structured output) parsed directly but was INCOMPLETE (cross-type answers). Repaired
+  OFFLINE through A88 (reader `p8.7`, mapping `p9.4`, v2 stamp `.p9.a86`). The policy-only cloud baseline is NOT
+  frozen; ONE real p9.4 call is NOT RUN, awaiting approval. P11 is not closed.
 - **Latest fully closed phase: P10** — the Builder policy derivation panel (view only). P0A – P10 closed;
   during P11-A three earlier phases were **reopened, fixed, revalidated and RECLOSED**: P8 (A72 — the P8
   reader version was not part of a stored native read's reuse identity; and, after the checkpoint commit
@@ -27,6 +26,31 @@ is final once the phase is closed.
   (its storage holds the pilot's native reads — never v1-era input, A75).
 - **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag). **v1 retained** — no
   v1 path deleted. One real pilot was made and stopped (evidence only); the controlled rerun is not run.
+
+### Real p9.3 call and offline repair A88 (2026-10-06; P11 IN PROGRESS)
+
+**Real p9.3 call** (authorized: ONE `policy_mapping`, 03986, same audit; `--allowed-operations policy_mapping`):
+0 P8 calls (the migrated p8.7 reads reused), exactly 1 P9 call (`claude-haiku-4-5`, 8,845 in incl. 4,322 cache-write,
+3,833 out, 44.4 s, USD 0.029090, complete). Native structured output worked: bare JSON, strict parse accepted it
+directly, 64 / 64 ids, no duplicate / unknown / omitted id, no extra key. But the MappingResult was INCOMPLETE:
+41 answered, 2 downgraded (ungrounded support), 21 rejected — every rejection an answer from ANOTHER record type's
+vocabulary (16 excess `applicable`, 2 excess `not_triggered`, 1 excess `potential`, 1 limit `not_applicable`,
+1 condition `uncertain`). Root cause: the A86 schema allowed the UNION of answers on every record. No retry, no
+repair. The pre-A88 runner then derived from and INSTALLED the incomplete mapping (fail closed, nothing extra printed)
+and its installer skipped the before image (an older `install-backup` existed) and overwrote `install-new` / the
+journal — the operator had copied all of it to `p93-preserve\` first. Cumulative audit spend USD 0.523895, 0 unknown.
+Cache proof 0 / 0.
+
+**A88 (offline):** `mapping.output_schema(request)` is REQUEST-SPECIFIC — one `anyOf` branch per requested id, `id`
+`const`, `answer` the `enum` of that record type's legal answers, type-specific optional fields only where the type
+allows them, `event_id` `const`, `$defs` / `$ref` (constructs Anthropic structured output supports). The seam builds
+it from the prompt's own request (`adapter.p9_reply_schema(prompt)`). Validator and parser unchanged and authoritative.
+`MAPPING_VERSION` p9.4, v2 stamp `.p9.a86`, `EXTRACT_VERSION` p8.7 unchanged. Real 03986 request, offline: 64 requested,
+64 const branches, 0 missing / duplicate / extra; all 21 rejected p9.3 answers are schema-impossible under p9.4, all
+43 accepted answers stay representable. Runner: an incomplete mapping stops at `P9_MAPPING` (`MAPPING_INCOMPLETE`,
+evidence kept, no derive / install, no retry); every install is its own `installs/attempt-NNN/`. The active 03986
+state was restored offline to the pre-p9.3 state (p8.7 reads current, the p9.2 mapping stale) through
+`installs/attempt-001` (before image = the incomplete p9.3 state). Dry-run: 0 P8, 1 P9, USD 0 during the repair.
 
 ### Real 03986 policy-only run (p8.6 / p9.2) and offline repair A85 – A87 (2026-10-05; P11 IN PROGRESS)
 

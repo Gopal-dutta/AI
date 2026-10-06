@@ -72,16 +72,30 @@ _PR = inspect.getsource(MP.parse_reply)
 ok("```" not in _PR and "strip('`')" not in _PR and ".find('{')" not in _PR and "re." not in _PR,
    "S1 parse_reply has no fence stripping and no substring extraction")
 
-# ═══ S2 — the mapping owns its transport schema ══════════════════════════════
-print("\nS2  mapping.output_schema(): the transport shape, syntax only")
-SCH = MP.output_schema()
-REC = SCH["properties"]["records"]["items"]
-TRG = REC["properties"]["trigger"]
-ok(set(SCH["properties"]) == MP._REPLY_KEYS and SCH["required"] == ["event_id", "records"],
-   "S2 top object: exactly event_id + records, both required")
-ok(set(REC["properties"]) == MP._RECORD_KEYS and set(REC["required"]) == {"id", "answer", "claim_ids", "reason"},
-   "S2 records: exactly the existing record keys; id / answer / claim_ids / reason required")
-ok(set(TRG["properties"]) == MP._TRIGGER_KEYS, "S2 trigger: exactly the existing trigger keys (no new field)")
+# ═══ S2 — the mapping owns a REQUEST-SPECIFIC transport schema (A88) ═════════
+print("\nS2  mapping.output_schema(request): one const-bound branch per requested record")
+import jsonschema  # noqa: E402
+
+TYPES = ("section", "insured_value", "limit", "excess", "addon", "limit_clause", "exclusion", "condition")
+REQ = {"event_id": "E1", "records": [{"id": "r_%s" % t, "type": t, "label": t} for t in TYPES]}
+SCH = MP.output_schema(REQ)
+BR = SCH["properties"]["records"]["items"]["anyOf"]
+BY = {b["properties"]["id"]["const"]: b for b in BR}
+ok(set(SCH["properties"]) == MP._REPLY_KEYS and SCH["required"] == ["event_id", "records"]
+   and SCH["properties"]["event_id"]["const"] == "E1", "S2 top object: exactly event_id (const) + records")
+ok(len(BR) == len(REQ["records"]) == len(BY) and set(BY) == {r["id"] for r in REQ["records"]},
+   "S2 every requested id has exactly one branch; no unrequested id has one")
+ok(all(set(b["properties"]) <= MP._RECORD_KEYS and set(b["required"]) == {"id", "answer", "claim_ids", "reason"}
+       for b in BR), "S2 branches use only the existing record keys; id / answer / claim_ids / reason required")
+for t in TYPES:
+    legal = sorted(O.values(M.answer_key(t)))
+    ok(BY["r_" + t]["properties"]["answer"]["enum"] == legal, "S2 %s: answer enum == its legal vocabulary %s" % (t, legal))
+ok(set(BY["r_insured_value"]["properties"]) >= {"maps_affected_subject", "subject_ids"}
+   and all("maps_affected_subject" not in BY["r_" + t]["properties"] for t in TYPES if t != "insured_value"),
+   "S2 maps_affected_subject / subject_ids only on an insured value")
+ok(all(("trigger" in BY["r_" + t]["properties"]) == (t in ("limit", "addon", "limit_clause")) for t in TYPES),
+   "S2 a trigger only on a limit / add-on / limit clause")
+ok(set(SCH["$defs"]["trigger"]["properties"]) == MP._TRIGGER_KEYS, "S2 trigger: exactly the existing trigger keys")
 
 
 def _objects(node):
@@ -96,16 +110,44 @@ def _objects(node):
 
 
 ok(all(o.get("additionalProperties") is False for o in _objects(SCH)), "S2 every object closes additionalProperties")
-_ALL = sorted({a for k in ("mapping_answer", "exclusion_engagement", "applicability_answer") for a in O.values(k)})
-ok(REC["properties"]["answer"]["enum"] == _ALL,
-   "S2 answer is the UNION of every record type's answers (validate_record still decides per type)")
-ok(not re.search(r'"(minimum|maximum|minLength|maxLength|multipleOf|minItems|maxItems)"', json.dumps(SCH)),
-   "S2 no constraint the provider's schema dialect refuses")
-ok(json.dumps(MP.output_schema(), sort_keys=True) == json.dumps(SCH, sort_keys=True), "S2 deterministic")
-ok(MP.MAPPING_VERSION == "p9.3", "S2 MAPPING_VERSION p9.3 (a p9.2 result / raw reply is never reused)")
+ok(not re.search(r'"(minimum|maximum|minLength|maxLength|multipleOf|minItems|maxItems|oneOf|prefixItems)"',
+                 json.dumps(SCH)), "S2 only anyOf / const / enum / $ref (no construct the provider refuses)")
+ok(json.dumps(MP.output_schema(REQ), sort_keys=True) == json.dumps(SCH, sort_keys=True), "S2 deterministic")
+_V = jsonschema.Draft202012Validator(SCH)
+
+
+def _valid(records, event="E1"):
+    return _V.is_valid({"event_id": event, "records": records})
+
+
+def _rec(rid, answer, **kw):
+    return dict({"id": rid, "answer": answer, "claim_ids": [], "reason": "r"}, **kw)
+
+
+ok(_valid([_rec("r_" + t, M.open_answer(t)) for t in TYPES]), "S2 every type's open answer is representable")
+ok(_valid([_rec("r_excess", "true"), _rec("r_condition", "applicable"), _rec("r_exclusion", "potential"),
+           _rec("r_insured_value", "false", maps_affected_subject="true", subject_ids=["S1"]),
+           _rec("r_limit", "true", trigger={"dimensions": ["conveyance"], "quote": "q"})]),
+   "S2 legal answers and type-specific fields stay representable")
+for rid, bad in (("r_excess", "applicable"), ("r_excess", "not_triggered"), ("r_excess", "potential"),
+                 ("r_limit", "not_applicable"), ("r_condition", "uncertain"), ("r_exclusion", "true"),
+                 ("r_section", "direct")):
+    ok(not _valid([_rec(rid, bad)]), "S2 schema-impossible: %s -> %s" % (rid[2:], bad))
+ok(not _valid([_rec("r_unrequested", "true")]), "S2 schema-impossible: an unrequested id")
+ok(not _valid([_rec("r_excess", "true", trigger={"quote": "q"})]), "S2 schema-impossible: a trigger on an excess")
+ok(not _valid([_rec("r_excess", "true")], event="E2"), "S2 schema-impossible: another event id")
+ok(_valid([_rec("r_excess", "true"), _rec("r_excess", "false")]) and _valid([]),
+   "S2 duplicates / omissions are NOT schema-level: parse_reply + map_policy still catch them")
+try:
+    MP.output_schema(None)
+    _bad = False
+except ValueError:
+    _bad = True
+ok(_bad, "S2 no request -> no schema (ValueError, never a generic one)")
+ok(MP.MAPPING_VERSION == "p9.4", "S2 MAPPING_VERSION p9.4 (a p9.3 result / raw reply is never reused)")
 _vr = inspect.getsource(MP.validate_record)
 ok("answer_key(rtype)" in _vr and "maps_affected_subject" in _vr and "_trigger(" in _vr,
-   "S2 per-type answers, maps_affected_subject and trigger stay with validate_record")
+   "S2 per-type answers, maps_affected_subject and trigger stay with validate_record (authoritative)")
 
 # ═══ S3 — the router: one optional generic schema argument ═══════════════════
 print("\nS3  router output_schema (mocked httpx: the real Anthropic request builder)")
@@ -210,13 +252,22 @@ class _Router:
 from backend.rag import report_prefetch as RPF  # noqa: E402
 import policy_validation_runner as PVR  # noqa: E402
 
+_PROMPT = MP.prompt_for("E1", REQ["records"])
 fr = _Router()
-text, complete = RPF._mapping_call(fr, "zz_struct_case")("prompt", "prefix", 800)
+text, complete = RPF._mapping_call(fr, "zz_struct_case")(_PROMPT, "prefix", 800)
 ok(complete and fr.calls[-1]["task"] == "classify" and fr.calls[-1]["op"] == "policy_mapping"
-   and fr.calls[-1].get("output_schema") == SCH, "S4 report_prefetch._mapping_call: classify, policy_mapping, the schema")
+   and fr.calls[-1].get("output_schema") == SCH,
+   "S4 report_prefetch._mapping_call: classify, policy_mapping, THIS request's schema")
 fr = _Router()
-PVR.router_completion_call(fr, "zz_struct_case", "policy_mapping")("prompt", "prefix", 800)
+PVR.router_completion_call(fr, "zz_struct_case", "policy_mapping")(_PROMPT, "prefix", 800)
 ok(fr.calls[-1].get("output_schema") == SCH, "S4 the validation runner's P9 call IS the prefetch's (same schema)")
+fr = _Router()
+try:
+    RPF._mapping_call(fr, "zz_struct_case")("not a mapping request", "prefix", 800)
+    _refused = False
+except ValueError:
+    _refused = True
+ok(_refused and not fr.calls, "S4 a prompt carrying no request is refused BEFORE the router (no schema-less call)")
 fr = _Router()
 PVR.router_completion_call(fr, "zz_struct_case", "policy_read")("prompt", "prefix", 800)
 ok("output_schema" not in fr.calls[-1] and fr.calls[-1]["op"] == "policy_read", "S4 the runner's P8 call carries no schema")

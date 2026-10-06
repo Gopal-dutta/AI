@@ -1344,11 +1344,11 @@ def apply_v2(repo: dict, fields: Dict[str, Any], prov: Dict[str, Any], *, depart
 MAPPING_KEY = "_policy_mapping"          # the persisted P9 mapping (its cache key names its inputs)
 
 
-def p9_reply_schema() -> dict:
-    """A86: the P9 reply's transport schema, for the injected call's provider-native structured output (the
-    prefetch never names the mapping module)."""
+def p9_reply_schema(prompt: str) -> dict:
+    """A86 / A88: the transport schema of THIS P9 request, for the injected call's provider-native structured output
+    (built from the request the prompt carries; the prefetch never names the mapping module)."""
     from backend.policy_engine import mapping as MP
-    return MP.output_schema()
+    return MP.output_schema(MP.parse_request(prompt))
 
 
 def policy_mapping(repo: dict, policy: M.PolicyModel, claim: M.ClaimModel) -> Optional[M.MappingResult]:

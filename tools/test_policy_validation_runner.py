@@ -1,6 +1,7 @@
 """Offline checks for atomic P8 response/native checkpoints and outbound guard wiring."""
 import copy
 import json
+import jsonschema
 import os
 import re
 import socket
@@ -29,7 +30,8 @@ from policy_validation_runner import (Checkpoints, OutboundGuard, atomic_install
                                      recover_install_bundle, p8_read, p9_map,
                                      visible_text_leaks, write_report_snapshot, STAGES, StageMachine,
                                      atomic_json, run_production, sha256_json, ProviderGuardStop,
-                                     report_identity, artifact_current, main as runner_main)
+                                     report_identity, artifact_current, main as runner_main,
+                                     MappingIncomplete as PVR_MappingIncomplete, install_attempt as PVR_install_attempt)
 
 base = Path(ROOT / "tools/golden/policy/p8")
 pages = json.loads((base / "documents.json").read_text(encoding="utf-8"))["documents"]["syn_p8_schedule.pdf"]
@@ -448,8 +450,8 @@ with tempfile.TemporaryDirectory() as td:
     class Transport:
         """One fake for both seams: the P8/P9 call (prompt, prefix, max_tokens) and the provider transport
         behind the guard (prompt, cache_context=, task=, max_tokens=). Records kind, op, stage, request hash."""
-        def __init__(self, audit=None, cost=0.01, fenced_p9=False):
-            self.audit, self.calls, self.fenced_p9 = audit, [], fenced_p9
+        def __init__(self, audit=None, cost=0.01, fenced_p9=False, cross_type=False):
+            self.audit, self.calls, self.fenced_p9, self.cross_type = audit, [], fenced_p9, cross_type
             self.last_metadata = {"cost_usd": cost, "model": "offline-fake"}
         def __call__(self, prompt, prefix=None, max_tokens=None, *, cache_context=None, task=None, **_):
             kind = "p9" if "===== POLICY RECORDS" in prompt else "p8"
@@ -460,8 +462,16 @@ with tempfile.TemporaryDirectory() as td:
             timeline.append("TRANSPORT")
             if kind == "p9":
                 request = MP.parse_request(prompt)
-                records = [{"id": r["id"], "answer": M.open_answer(r["type"])} for r in request["records"]]
-                body = json.dumps({"event_id": request["event_id"], "records": records})
+                # cross_type: the real p9.3 failure — well-formed JSON, every answer from ANOTHER type's vocabulary
+                wrong = {"mapping_answer": "applicable", "applicability_answer": "uncertain",
+                         "exclusion_engagement": "true"}
+                records = [{"id": r["id"], "answer": wrong[M.answer_key(r["type"])] if self.cross_type
+                            else M.open_answer(r["type"]), "claim_ids": [], "reason": "offline"}
+                           for r in request["records"]]
+                reply = {"event_id": request["event_id"], "records": records}
+                if _.get("output_schema") is not None and not self.cross_type:
+                    jsonschema.validate(reply, _["output_schema"])      # the fake honours THIS request's schema
+                body = json.dumps(reply)
                 # the real p9.2 failure: a complete, valid object wrapped in Markdown fences
                 return ("```json\n" + body + "\n```" if self.fenced_p9 else body), True
             which = "syn_p8_endorsement.pdf" if "endorsement" in prompt.lower() else "syn_p8_schedule.pdf"
@@ -814,34 +824,68 @@ with tempfile.TemporaryDirectory() as td:
             assert done_summary["estimated_new_policy_mapping_calls"] == 0 and done_summary["p9_reusable"] is True
             results["--dry-run"] = "PASS"
 
-            # ---- A86: installed failed p9.2 (fenced) -> p9.3 structured output, through the real runner ----
-            p93, p93_audit = "offline_p93", Path(td) / "p93-audit"; make_case(p93)
+            # ---- A88: an incomplete mapping is never installed; p9.4 request-specific schema completes ----
+            p94, p94_audit = "offline_p94", Path(td) / "p94-audit"; make_case(p94)
             def semantic(transport):
-                return run_production(p93, p93_audit, engine="v2", max_cost_usd=1.0, through_report=False,
+                return run_production(p94, p94_audit, engine="v2", max_cost_usd=1.0, through_report=False,
                                       authorized=True, run_real=True, provider_transport=transport,
                                       out=lambda *_a, **_k: None)
-            t92 = Transport(p93_audit, fenced_p9=True)
-            with unittest.mock.patch.object(MP, "MAPPING_VERSION", "p9.2"):
-                inside_temp(); semantic(t92); inside_temp()
-            failed = json.loads(Path(DR._repo_path(p93)).read_text(encoding="utf-8"))["_policy_mapping"]
-            assert failed["version"] == "p9.2" and failed["status"] == "failed", (failed["version"], failed["status"])
-            assert t92.count("p8") > 0 and t92.count("p9") == 1
-            assert all(c["output_schema"] == MP.output_schema() for c in t92.calls if c["kind"] == "p9")
-            assert all(c["output_schema"] is None for c in t92.calls if c["kind"] == "p8"), "P8 must carry no schema"
-            p92_attempts = {x.name for x in (p93_audit / "p9" / "attempts").glob("*.json")}
-            t93 = Transport(p93_audit)
-            inside_temp(); out93 = semantic(t93); inside_temp()
-            assert MP.MAPPING_VERSION == "p9.3" and out93["DONE"]["status"] == "complete"
-            assert t93.count("p8") == 0, "installed current P8 reads must be reused (0 P8 calls)"
-            assert t93.count("p9") == 1 and t93.calls[0]["output_schema"] == MP.output_schema()
-            assert {x.name for x in (p93_audit / "p9" / "attempts").glob("*.json")} - p92_attempts, (
-                "the p9.2 raw reply must not be replayed as p9.3")
-            installed = json.loads(Path(DR._repo_path(p93)).read_text(encoding="utf-8"))["_policy_mapping"]
-            assert installed["version"] == "p9.3" and installed["status"] == "complete", (installed["version"], installed["status"])
-            assert out93["P9_MAPPING"]["status"] == "complete"
-            mark = len(t93.calls); semantic(t93)
-            assert len(t93.calls) == mark, "cache proof: policy_read 0, policy_mapping 0"
-            results["p9.2 failed -> p9.3 structured (P8 0, P9 1, cache 0/0)"] = "PASS"
+            def case_bytes():
+                return (Path(DR._repo_path(p94)).read_bytes(), (Path(session_upload_dir(p94)) / ".ingestion_meta.json").read_bytes())
+            before = case_bytes()
+            t93 = Transport(p94_audit, cross_type=True)
+            for attempt in (1, 2):                              # the second run proves: no automatic retry
+                with unittest.mock.patch.object(MP, "MAPPING_VERSION", "p9.3"):
+                    inside_temp()
+                    try:
+                        semantic(t93); raise AssertionError("an incomplete mapping must stop the run")
+                    except PVR_MappingIncomplete as exc:
+                        assert "MAPPING_INCOMPLETE" in str(exc), exc
+                    inside_temp()
+                assert t93.count("p9") == 1, ("P9 must not be re-sent", attempt, t93.count("p9"))
+            assert case_bytes() == before, "the active case state must NOT be replaced by an incomplete mapping"
+            st94 = state(p94_audit)
+            assert st94["P9_MAPPING"]["status"] == "failed" and st94["DERIVE_PROJECT"]["status"] == "not_started" \
+                and st94["INSTALL_CASE_STATE"]["status"] == "not_started", {k: st94[k]["status"] for k in STAGES}
+            assert not (p94_audit / "installs").exists(), "no install attempt for an incomplete mapping"
+            ev = [json.loads(x.read_text(encoding="utf-8")) for x in (p94_audit / "p9").glob("incomplete-*.json")]
+            assert ev and ev[0]["code"] == "MAPPING_INCOMPLETE" and ev[0]["installed"] is False \
+                and ev[0]["mapping_version"] == "p9.3", ev
+            assert list((p94_audit / "p9" / "attempts").glob("*.json")), "the raw reply is preserved"
+            assert any(not json.loads(x.read_text(encoding="utf-8"))["complete"] for x in (p94_audit / "p9").glob("*.mapping.json")), \
+                "the incomplete MappingResult is preserved as evidence"
+            p93_attempts = {x.name for x in (p94_audit / "p9" / "attempts").glob("*.json")}
+            t94 = Transport(p94_audit)
+            inside_temp(); out94 = semantic(t94); inside_temp()
+            assert MP.MAPPING_VERSION == "p9.4" and out94["DONE"]["status"] == "complete"
+            assert t94.count("p8") == 0, "the audit's current P8 reads must be reused (0 P8 calls)"
+            p9c = [c for c in t94.calls if c["kind"] == "p9"]
+            assert len(p9c) == 1, "exactly one p9.4 call"
+            _br = p9c[0]["output_schema"]["properties"]["records"]["items"]["anyOf"]
+            assert len(_br) == len({b["properties"]["id"]["const"] for b in _br}) > 0, "one const branch per record"
+            assert {x.name for x in (p94_audit / "p9" / "attempts").glob("*.json")} - p93_attempts, \
+                "the p9.3 raw reply must not be replayed as p9.4"
+            installed = json.loads(Path(DR._repo_path(p94)).read_text(encoding="utf-8"))["_policy_mapping"]
+            assert installed["version"] == "p9.4" and installed["status"] == "complete", (installed["version"], installed["status"])
+            att = sorted((p94_audit / "installs").glob("attempt-*"))
+            assert [x.name for x in att] == ["attempt-001"] and (att[0] / "result.json").is_file() \
+                and (att[0] / "journal.json").is_file() and list((att[0] / "install-backup").glob("*.before.json")), att
+            mark = len(t94.calls); semantic(t94)
+            assert len(t94.calls) == mark, "cache proof: policy_read 0, policy_mapping 0"
+            results["incomplete mapping never installed, no retry; p9.4 completes (P8 0, P9 1, cache 0/0)"] = "PASS"
+            # ---- immutable install evidence: two attempts, the first byte-identical afterwards ----
+            inst = Path(td) / "install-evidence"; inst.mkdir()
+            tgt = inst / "case.json"; tgt.write_text('{"v": 0}', encoding="utf-8")
+            r1 = PVR_install_attempt(inst / "audit", {tgt: b'{"v": 1}'})
+            snap1 = {p.relative_to(inst / "audit"): p.read_bytes() for p in (inst / "audit").rglob("*") if p.is_file()}
+            r2 = PVR_install_attempt(inst / "audit", {tgt: b'{"v": 2}'})
+            after = {p.relative_to(inst / "audit"): p.read_bytes() for p in (inst / "audit").rglob("*") if p.is_file()}
+            assert (r1["attempt"], r2["attempt"]) == ("attempt-001", "attempt-002")
+            assert all(after[k] == v for k, v in snap1.items()), "attempt-001 evidence changed after attempt-002"
+            assert r1["files"][0]["before_sha256"] != r2["files"][0]["before_sha256"] \
+                and r2["files"][0]["before_sha256"] == r1["files"][0]["new_sha256"], (r1, r2)
+            assert json.loads(tgt.read_text(encoding="utf-8")) == {"v": 2}
+            results["immutable install evidence (attempt-001 unchanged after attempt-002)"] = "PASS"
             # ---- report profile + zero-AI report readiness (fail closed in PRECHECK) --------------------
             from policy_validation_runner import resolve_report_profile, report_readiness, ReportNotReady
             ILA_KEYS, FSR_KEYS = list(Report._narrative_keys("ILA", "Engineering")), list(Report._narrative_keys("FSR", "Engineering"))
@@ -938,6 +982,7 @@ for label in ("full production-wired fake end-to-end", "multi-document runner re
               "report identity negative tests", "report provider delta", "leak scan",
               "--run-real fake transport guard", "pre-network summary ordering", "--dry-run",
               "report readiness", "semantic then report resume P8 / P9 repeats",
-              "p9.2 failed -> p9.3 structured (P8 0, P9 1, cache 0/0)"):
+              "incomplete mapping never installed, no retry; p9.4 completes (P8 0, P9 1, cache 0/0)",
+              "immutable install evidence (attempt-001 unchanged after attempt-002)"):
     print("%s = %s" % (label, results[label]))
 print("runner acceptance = PASS")

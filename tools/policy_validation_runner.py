@@ -159,6 +159,31 @@ class ProviderGuardStop(BaseException):
     it; a refusal is no attempt at all and must stop the run before any transport."""
 
 
+class MappingIncomplete(RuntimeError):
+    """MAPPING_INCOMPLETE: the P9 MappingResult is not COMPLETE. Its raw reply and the parsed result stay in the audit
+    as evidence; nothing is derived from it as accepted and nothing is installed. No automatic retry (a rerun of the
+    same request replays the same saved reply)."""
+
+
+def install_attempt(audit_dir: Path, replacements: Dict[Path, bytes]) -> dict:
+    """ONE semantic install in its OWN never-reused directory `installs/attempt-NNN/` (before images, new images,
+    journal, result with hashes). An earlier attempt's evidence is never overwritten; a pre-existing root
+    install-backup / install-new / install-journal.json from older runs is left as it is."""
+    root = Path(audit_dir) / "installs"
+    root.mkdir(parents=True, exist_ok=True)
+    taken = [int(p.name.split("-", 1)[1]) for p in root.glob("attempt-*") if p.name.split("-", 1)[1].isdigit()]
+    attempt = root / ("attempt-%03d" % (max(taken or [0]) + 1))
+    attempt.mkdir()                                       # never exist_ok: an attempt directory is never reused
+    befores = {str(Path(t).resolve()): (sha256_bytes(Path(t).read_bytes()) if Path(t).exists() else None)
+               for t in replacements}
+    res = atomic_install_bundle(replacements, attempt, attempt / "journal.json")
+    result = {"attempt": attempt.name, "status": res["status"], "completed_at": res.get("completed_at"),
+              "files": [{"target": f["target"], "before_sha256": befores.get(f["target"]), "new_sha256": f["sha256"],
+                         "backup": f["backup"], "staged": f["staged"]} for f in res["files"]]}
+    atomic_json(attempt / "result.json", result)
+    return result
+
+
 class ReportNotReady(RuntimeError):
     """A through-report run whose report cannot render deterministically from saved state. Raised in PRECHECK,
     before any provider transport."""
@@ -1115,6 +1140,19 @@ def run_production(case_id, audit_dir, *, engine='v2', max_cost_usd=0.0, through
         guard = stage_guard("policy_mapping")
         with guard.installed():
             res = p9_map(cp, policy, claim, claim_pages, call_fn, case_id=case_id, fault_hook=fault_hook)
+        if res.status != "complete":
+            # A88: never derive / install an incomplete mapping as the accepted one; keep it as evidence
+            counts = {}
+            for r in res.records:
+                counts[r.status] = counts.get(r.status, 0) + 1
+            cp.write(cp.path("p9", "incomplete-%s.json" % res.cache_key[:16]),
+                     {"code": "MAPPING_INCOMPLETE", "mapping_version": res.version, "status": res.status,
+                      "cache_key": res.cache_key, "record_status": counts, "installed": False,
+                      "batches": [{"batch_id": b.batch_id, "status": b.status, "reason_code": b.reason_code}
+                                  for b in res.batches], "at": _now()})
+            record_event(cp, run_id, "MAPPING_INCOMPLETE", mapping_version=res.version)
+            raise MappingIncomplete("MAPPING_INCOMPLETE: %s mapping %s (%s) — not installed"
+                                    % (res.version, res.status, ", ".join("%s %d" % kv for kv in sorted(counts.items()))))
         return res.to_dict()
 
     def do_derive_project():
@@ -1169,7 +1207,7 @@ def run_production(case_id, audit_dir, *, engine='v2', max_cost_usd=0.0, through
         meta["report_prefetch"] = prefetch
         replacements = {repo_path: json.dumps(repo, indent=2, ensure_ascii=False).encode("utf-8"),
                         Path(pipeline.meta_path): json.dumps(meta, indent=2, ensure_ascii=False).encode("utf-8")}
-        return atomic_install_bundle(replacements, audit_dir, cp.path("install-journal.json"))
+        return install_attempt(audit_dir, replacements)
 
     def do_cache_proof():
         guard = report_guard()
@@ -1386,6 +1424,9 @@ def main(argv=None, *, transport=None) -> int:
         except ReportNotReady as exc:
             print(json.dumps({"case": args.case, "status": "stopped_in_precheck", "reason": str(exc)}))
             return 4
+        except MappingIncomplete as exc:
+            print(json.dumps({"case": args.case, "status": "mapping_incomplete_not_installed", "reason": str(exc)}))
+            return 5
         except ProviderGuardStop as exc:
             print(json.dumps({"case": args.case, "status": "stopped_by_provider_guard", "reason": str(exc)}))
             return 3

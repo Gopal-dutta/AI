@@ -87,8 +87,8 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_policy_derivation_panel.py` | Policy Intelligence Engine P10 (the Builder derivation panel, VIEW ONLY): `frontend/views/report/derivation.py` over schema-true synthetic derivations, the real fail-closed blob and every golden's real `_policy_derivation`: absent (v1) -> nothing, malformed -> "Derivation data could not be read", fail-closed -> "Policy derivation unavailable" + the error; every stored status verbatim (resolved / conflict_unresolved / resolved_per_subject, limit states, excess selected vs requires_confirmation with every candidate and no winner, add-on dimensions, exclusion potential never "excludes", a warranty never "breached", `mixed` kept), missing information, trigger graph order + policy / claim / mapping ids, events separate, unknown ids verbatim, no currency conversion, the input never mutated; no engine import, stdlib + streamlit only, no widget / session_state / field write, no renderer reads `_policy_derivation`; AppTest of the real Builder (Engineering AND Fire): zero added backend requests, no added button, the stored blob unchanged |
 | `test_policy_hardening.py` | Policy Intelligence Engine P11-A (the META / architectural guard, offline): the rollout state (POLICY_ENGINE defaults to v1, nothing sets v2, every v1 policy path and the P7 migration converter still present); the boundaries (isolation, no frontend engine import, no provider SDK / router / network / pipeline import in the engine — the adapter's local OCR-cache read the one exception — and the P8 read / P9 mapping reached only through INJECTED calls); the hard-coding audit with its literals read from the goldens and stored cases (case / claim numbers, insurer / insured names, golden source files and monetary figures, every money-sized literal a reviewed size bound, 'INR' never SUPPLIED as a value); a contract registry pinning each permanent contract and each OPEN insurance question (C1, C4 – C7, DD/MM) to its live guard in the phase suites; the family-blind probe (an unknown program family leaves every normative golden's definite results unchanged); the integrated v2 failure-mode matrix through `repo_fill._apply_policy_v2` (no policy / claim document, malformed / incomplete / failed native read, legacy-only and partial repos, missing wording, no / ambiguous loss date, projection failure, mapping failure / malformed / truncated / omitted record — fail closed, evidence kept, uncertainty named, no v1 AI stage, a native read never through `convert_v1`); the cache / version identities (P8 reader version, P9 mapping key over policy / claim / grounding / version, stale mappings never read, the v2 derived stamp tied to the reader and mapping versions); serialisation (round trips, older additive JSON, strict unknown keys); determinism under three PYTHONHASHSEED values; P10 view only and no client leak; tracked-file hygiene (no env / key / secret / storage content); ONE current documentation state with P11 in progress, never closed; the real-pilot registry (A76 – A79, H2, H3 each pinned to its live guard) and H4 (`tools/policy_engine_pin.py` runs a comparison step under the requested, asserted engine) |
 | `test_policy_windowing.py` | P11 H5 / A84, offline: proactive FULL requests under 12,000 chars + 12 parts; over-bound P2 parts recursively split at whole blocks / table body rows with table identity and context preserved; indivisible oversized leaves fail before provider; every child exactly once and ordered; bounded recovery per window unchanged; facts / sections / P4 relations survive; `MAX_TOKENS` unchanged; reader p8.7 + v2 suffix `.p9.a85` |
-| `test_policy_structured_output.py` | the post-real-run repairs, offline: `parse_reply` stays strict (fenced / prose-wrapped replies rejected); `mapping.output_schema()` is exactly the reply / record / trigger contract (closed objects, the union of answers, no unsupported constraint); the router's `output_schema` (mocked httpx: Anthropic `output_config.format` json_schema, Haiku classify tier, no beta header, timeout / cached prefix / ledger unchanged; no schema = the old request byte-for-byte; OpenAI / local refuse before transport); the ONE P9 seam passes it and P8 never does; A85 labelled single-figure cells keep their amount (a limit stays a limit, percentages / unproposed figures stay wording, a conflicting figure is quarantined); A87 a sectionless value is never DIFFERENT_SECTION |
-| `test_policy_validation_runner.py` | P11 offline acceptance of the resumable validation runner `tools/policy_validation_runner.py`: P8 raw-reply-first / native reuse, P9 raw + MappingResult checkpoints (any saved attempt of the SAME request is replayed, never re-sent), the outbound guard (case, operation, cost cap, unknown-cost stop, pre-summary stop — refusals are `ProviderGuardStop`, a BaseException, so no semantic `except Exception` turns a refusal into a provider attempt), atomic install, the production-wired fake P8 -> P9 -> derive -> install -> report route + its zero-delta rerun, multi-document resume, the 11-point production-wired crash matrix (crashes are BaseException kills; per-row first / restart P8 / P9 calls, completed-request repeats 0, DOCX / PDF generated vs reused), DOCX / PDF reuse bound to the FULL report snapshot identity (case state, report data, derivation, mapping, engine + suffix, EXTRACT_VERSION, MAPPING_VERSION) AND the artifact SHA, with negative tests per component, the CLI `--run-real` path with an INJECTED provider transport (`--authorized CASE` must equal `--case`, allowed operations, cost cap, unknown cost, every report-stage provider operation refused), SUMMARY_COMPLETE before FIRST_TRANSPORT, `--dry-run`, the REPORT PROFILE (department / sub_type from the saved report-prefetch slot, `--report-type` explicit, never ReportRequest's 'Solar' default; part of the report snapshot identity) and the zero-AI REPORT READINESS gate (`--through-report` with a narrative asset not saved where `_resolve_narrative` reuses it stops in PRECHECK, `REPORT_NOT_DETERMINISTIC_READY`, 0 transport; a semantic run is never blocked and the same audit later resumes `--through-report` with 0 repeated P8 / P9). It stubs `load_project_env` (a later import reloads `.env` with override=True and pointed the synthetic cases at REAL storage) and asserts every run stays inside its temp tree |
+| `test_policy_structured_output.py` | the post-real-run repairs, offline: `parse_reply` stays strict (fenced / prose-wrapped replies rejected); `mapping.output_schema(request)` is REQUEST-SPECIFIC (A88: one `const`-bound branch per requested id, each with its own type's legal answers — validated with jsonschema: every legal answer representable, every cross-type answer, unrequested id, misplaced trigger and other event id impossible; duplicates / omissions left to the parser), closed objects, no unsupported construct; the router's `output_schema` (mocked httpx: Anthropic `output_config.format` json_schema, Haiku classify tier, no beta header, timeout / cached prefix / ledger unchanged; no schema = the old request byte-for-byte; OpenAI / local refuse before transport); the ONE P9 seam builds the schema from the prompt's request (a prompt with no request is refused before the router) and P8 never passes one; A85 labelled single-figure cells keep their amount; A87 a sectionless value is never DIFFERENT_SECTION |
+| `test_policy_validation_runner.py` | P11 offline acceptance of the resumable validation runner `tools/policy_validation_runner.py`: P8 raw-reply-first / native reuse, P9 raw + MappingResult checkpoints (any saved attempt of the SAME request is replayed, never re-sent), the outbound guard (case, operation, cost cap, unknown-cost stop, pre-summary stop — refusals are `ProviderGuardStop`, a BaseException, so no semantic `except Exception` turns a refusal into a provider attempt), atomic install, the production-wired fake P8 -> P9 -> derive -> install -> report route + its zero-delta rerun, multi-document resume, the 11-point production-wired crash matrix (crashes are BaseException kills; per-row first / restart P8 / P9 calls, completed-request repeats 0, DOCX / PDF generated vs reused), DOCX / PDF reuse bound to the FULL report snapshot identity (case state, report data, derivation, mapping, engine + suffix, EXTRACT_VERSION, MAPPING_VERSION) AND the artifact SHA, with negative tests per component, the CLI `--run-real` path with an INJECTED provider transport (`--authorized CASE` must equal `--case`, allowed operations, cost cap, unknown cost, every report-stage provider operation refused), SUMMARY_COMPLETE before FIRST_TRANSPORT, `--dry-run`, the REPORT PROFILE (department / sub_type from the saved report-prefetch slot, `--report-type` explicit, never ReportRequest's 'Solar' default; part of the report snapshot identity) and the zero-AI REPORT READINESS gate (`--through-report` with a narrative asset not saved where `_resolve_narrative` reuses it stops in PRECHECK, `REPORT_NOT_DETERMINISTIC_READY`, 0 transport; a semantic run is never blocked and the same audit later resumes `--through-report` with 0 repeated P8 / P9), the A88 rules (a structurally valid but incomplete mapping stops at P9 with `MAPPING_INCOMPLETE`: case state untouched, no derive / install, evidence kept, a rerun makes no new call; p9.4 then completes with 0 P8 calls and installs into `installs/attempt-001`; two install attempts leave attempt-001 byte-identical). It stubs `load_project_env` (a later import reloads `.env` with override=True and pointed the synthetic cases at REAL storage) and asserts every run stays inside its temp tree |
 | `test_provider_accounting.py` | provider timeout + accounting (P11 H2 / H3), offline (scripted httpx, temp ledger, budget file untouched): the read timeout is REQUEST-AWARE and bounded (`router.read_timeout`: a P8 full read gets its allowance-sized timeout, classify / narrative keep the base, the ceiling holds); EVERY outbound attempt is a ledger row (success observed; timeout / transport / HTTP error with usage unavailable, cost unknown, tokens and cost NULL — never 0; a malformed body keeps its reported usage); attempts numbered, retries bounded, repeated timeouts fail closed; no secret in any row; `get_case_ledger`, the attribution telemetry and `llm_cost_report.py` count unknown attempts apart; historical rows load |
 
 `tools/policy_replay.py [GOLDEN ...] [--synthetic] [--trail] [--json]` is not a test
@@ -704,12 +704,23 @@ make no provider call themselves. The v1 relevance re-judge does not run. v1 is 
 - **A labelled single-figure cell keeps its amount (A85)**: a cell printing its label and exactly ONE number (no
   percentage) whose proposed figure is that number is grounded like a figure-only cell; a failed grounding keeps the
   printed wording; the concept never changes (a limit stays a limit, never a primary insured value).
-- **P9 transport is provider-native structured output (A86)**: `mapping.output_schema()` (owned by the mapping, the
-  transport shape only) reaches the router through ONE generic optional `output_schema` argument, passed only by
-  `report_prefetch._mapping_call` (which the validation runner reuses); Anthropic sends `output_config.format`
-  (`json_schema`); a provider / runtime with no native mechanism raises `StructuredOutputUnsupported` BEFORE
-  transport — never a silently dropped schema. `parse_reply()` stays STRICT: a fenced or prose-wrapped reply is
-  rejected, never stripped, sliced or repaired. A call without a schema is byte-for-byte the old request.
+- **P9 transport is provider-native structured output, REQUEST-SPECIFIC (A86, A88)**: `mapping.output_schema(request)`
+  (owned by the mapping) builds the schema of ONE request: every requested record id is ONE `anyOf` branch binding
+  `id` (`const`) to the answers legal for ITS record type (`enum`) and to the optional fields that type's contract
+  allows; `event_id` is `const`; `$defs` / `$ref` for shared parts. A cross-type answer is not representable. The
+  schema is syntax only — `validate_record()` stays authoritative per type, and `parse_reply()` stays STRICT (fenced /
+  prose-wrapped replies rejected, never stripped, sliced or repaired) and still catches duplicate / omitted / unknown
+  ids, which a schema cannot. It reaches the router through ONE generic optional `output_schema` argument, built from
+  the prompt's own request (`adapter.p9_reply_schema(prompt)`) and passed only by `report_prefetch._mapping_call`
+  (which the validation runner reuses); a prompt carrying no request is refused before the router. Anthropic sends
+  `output_config.format` (`json_schema`); a provider / runtime with no native mechanism raises
+  `StructuredOutputUnsupported` BEFORE transport. A call without a schema is byte-for-byte the old request.
+- **The validation runner never installs an incomplete mapping (A88)**: a P9 MappingResult that is not COMPLETE stops
+  the run at `P9_MAPPING` (`MappingIncomplete`, `MAPPING_INCOMPLETE`, exit 5) — the raw reply, the parsed result and
+  `p9/incomplete-<key>.json` stay as evidence; nothing is derived as accepted or installed; a rerun of the same
+  request replays the same saved reply (no automatic retry). Every semantic install is its own never-reused
+  `installs/attempt-NNN/` (before images, new images, journal, `result.json` with hashes); no attempt's evidence is
+  ever overwritten.
 - **No section is not a different section (A87)**: a sectionless value in an unproven P4 effect relation is
   `SI_CONFLICT` (requires confirmation, both kept, never latest-wins); otherwise `FACT_MISSING`.
 - **A lone header row closing a page (A79)** — one all-label row P2's header shape declines — is the header of the
@@ -1303,46 +1314,29 @@ as `AttributeError: Open.SaveAs`.
 
 *Replace this whole section when the next implementation completes. Do not append.*
 
-**Pass:** Policy Intelligence Engine **P11 — IN PROGRESS.** The authorized real policy-only 03986 run (p8.6 /
-p9.2) was made: **P8 PASSED** every semantic gate (6 calls, 0 truncations, USD 0.465237); **P9** made one complete
-call whose valid object was Markdown-fenced and was correctly rejected by the strict parser (USD 0.029568). The
-**policy-only cloud baseline is NOT frozen.** Three defects were then repaired **OFFLINE** (A85 P8, A86 P9
-transport, A87 derive) — durable rules in §5.12. **No further real call was made**; the changed P8 (p8.7) awaits an
-independent review before one. **`POLICY_ENGINE` defaults to `v1`; every v1 path is retained.** Evidence and
-details: `POLICY_ENGINE_CHANGELOG.md` "P11".
+**Pass:** Policy Intelligence Engine **P11 — IN PROGRESS.** The authorized real policy-only 03986 validation has run
+three times against ONE audit (`D:\P11B_03986_FINAL_POLICY_20261005_180157`): p8.6 P8 PASSED (6 calls, USD 0.465237);
+p9.2 was Markdown-fenced and strictly rejected (USD 0.029568); after A85 – A87 and the reviewed one-time p8.7
+migration (`tools/policy_p8_audit_migration.py`, zero calls), **p9.3 used native structured output and parsed directly
+but was INCOMPLETE** (USD 0.029090): 21 of 64 answers came from another record type's vocabulary and were rightly
+rejected. Repaired OFFLINE as **A88**: a request-specific P9 schema (`MAPPING_VERSION` p9.4) and a runner that never
+installs an incomplete mapping and keeps every install attempt's evidence. The pre-A88 runner had installed the
+incomplete p9.3 state; it was restored offline to the pre-p9.3 state through `installs/attempt-001` of that audit
+(its before image keeps the p9.3 state). **The policy-only cloud baseline is NOT frozen. The next real call (ONE
+p9.4 `policy_mapping`) is NOT RUN — awaiting the user's approval.** `POLICY_ENGINE` defaults to `v1`; every v1 path
+is retained. Evidence: `POLICY_ENGINE_CHANGELOG.md` "P11".
 
-**The next real call (one P9 rerun of 03986) is NOT RUN — awaiting the user's approval after the P8 review.**
+**The next real call (one p9.4 policy_mapping for 03986) is NOT RUN — awaiting the user's approval.**
 
-**Versions:** `EXTRACT_VERSION` p8.7, `MAPPING_VERSION` p9.3, v2 stamp `+policy_engine.v2.p9.a85`; v1
-`DERIVED_VERSION` unchanged.
-
-| File | What |
-|---|---|
-| `backend/llm/router.py` | one optional generic `output_schema`; Anthropic `output_config.format`; `StructuredOutputUnsupported` before transport elsewhere |
-| `backend/policy_engine/mapping.py` | `output_schema()`; `MAPPING_VERSION` p9.3 |
-| `backend/policy_engine/adapter.py` | `p9_reply_schema()` (the prefetch never names the mapping module) |
-| `backend/rag/report_prefetch.py` | `_mapping_call` passes the schema (the ONE P9 seam) |
-| `backend/policy_engine/extract.py` | A85 labelled single-figure cells; `EXTRACT_VERSION` p8.7 |
-| `backend/policy_engine/derive.py` | A87 sectionless roles |
-| `backend/rag/derived_version.py` | v2 stamp `.p9.a85` |
-| `tools/policy_validation_runner.py` | P9 uses `report_prefetch._mapping_call`; report profile + zero-AI report readiness (`--report-type`) |
-| `tools/test_policy_structured_output.py` (new) | S1 – S6 |
-| `tools/test_policy_validation_runner.py` | installed failed p9.2 -> p9.3 through the real runner (P8 0, P9 1, cache 0 / 0) |
-| `tools/policy_isolation.py`, `tools/test_policy_hardening.py`, `tools/test_policy_windowing.py` | approved name; version pins |
+**Versions:** `EXTRACT_VERSION` p8.7, `MAPPING_VERSION` p9.4, v2 stamp `+policy_engine.v2.p9.a86`; v1
+`DERIVED_VERSION` unchanged. Audit spend so far USD 0.523895 (known), 0 unknown-cost attempts; the runner's cost cap
+is CUMULATIVE for the audit.
 
 ### Open work
 
-1. **The p8.7 change was reviewed and accepted.** Normal reuse stays version-bound (no cross-version replay rule).
-   The six paid 03986 p8.6 replies were migrated ONCE, explicitly, by `tools/policy_p8_audit_migration.py` (case- and
-   audit-bound, no provider: every provider-visible request part of the historical reader — loaded from git at
-   `--historical-ref` — equals the current reader's, the saved replies replayed through the production
-   `read_document`, installed atomically with before-images under `<audit>\p87-migration\`). The installed 03986
-   reads are p8.7; the runner dry-run estimates 0 P8 and 1 P9 call. Next: ONE real p9.3 call into the SAME audit
-   (`D:\P11B_03986_FINAL_POLICY_20261005_180157`) — its cost cap is CUMULATIVE for the audit (known spend so far
-   USD 0.494805), so `--max-new-cost-usd` must exceed that (e.g. the original 0.90).
-2. The installed real 03986 state is the fail-closed p9.2 result (before-images in the audit's `install-backup`);
-   the next accepted run replaces it through the normal atomic installer. 03986 has NO saved ILA occurrence:
-   `--through-report` stops in PRECHECK until one is saved.
+1. ONE real p9.4 `policy_mapping` call for 03986 into the same audit (dry-run: 0 P8, 1 P9; use
+   `--max-new-cost-usd 0.90` and `--allowed-operations policy_mapping`). Then the baseline decision.
+2. 03986 has NO saved ILA occurrence: `--through-report` stops in PRECHECK until one is saved.
 3. Before v2 becomes default: real per-stage tokens / USD / latency; the wording-index tier; a case switched between
    engines shares the field cache; rolling back from v2 re-extracts every native-read policy document under v1.
 4. No stored case has a BI / ALOP section (BI validated on synthetic goldens only). Stored cases keep their v1-era
@@ -1358,6 +1352,7 @@ details: `POLICY_ENGINE_CHANGELOG.md` "P11".
    memory; CORS `*` with no auth -- **do not expose the API beyond localhost**; `_external_knowledge` sends the raw
    question to DuckDuckGo; the two rotted legacy drivers; unlisted ad-hoc `tools/test_*.py` scripts are not
    offline-guaranteed (`test_llm_provider` makes HTTP requests); person-name completion wired for the insured only;
-   Sarvam OCR spend is not in the LLM ledger. Synthetic artefacts the old runner suite wrote into real storage are
-   in `storage/_quarantine_synthetic_tests_20261005/` (never deleted).
+   Sarvam OCR spend is not in the LLM ledger; synthetic artefacts the old runner suite wrote into real storage are in
+   `storage/_quarantine_synthetic_tests_20261005/`; D-drive validation folders (`D:\P11B_*`, `D:\New_2.0_*`) are
+   kept until a separate archive pass after P11 closes.
    **Bump `DERIVED_VERSION` whenever a change alters WHAT a versioned derived field contains.**
