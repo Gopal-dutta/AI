@@ -19,6 +19,27 @@ from views.report.schema import LONG_FIELDS, SI_ANCHOR_FIELD, SI_CARRIER_SECTION
 _SI_PREFIXES = ("si_ai_row_", "sum_insured_")
 
 
+def statement_verification_note(raw) -> str:
+    """The Builder's 'Requires statement verification' line for a statement record
+    whose fidelity gate did not pass ('' otherwise). Pure; reads the stored record."""
+    import json
+    try:
+        rec = json.loads(raw) if isinstance(raw, str) and raw.strip() else (raw or {})
+    except ValueError:
+        return ""
+    fid = (rec or {}).get("fidelity") if isinstance(rec, dict) else None
+    if not isinstance(fid, dict) or fid.get("status") != "STATEMENT_REQUIRES_CONFIRMATION":
+        return ""
+    words = [f"{u.get('transcription')} (source reads: {u.get('source') or '—'})"
+             for u in (fid.get("unverified") or [])[:8] if isinstance(u, dict)]
+    return ("Requires statement verification — the draft below could not be verified "
+            "against the source document and will NOT be quoted in the report until you "
+            "correct / confirm it here (your edit becomes the quotation). Coverage: "
+            f"{fid.get('complete_source_coverage')}; transcription: "
+            f"{fid.get('transcription_fidelity')}; translation: {fid.get('translation_fidelity')}."
+            + (" Unverified words: " + "; ".join(words) if words else ""))
+
+
 def _is_si(key: str) -> bool:
     return key.startswith(_SI_PREFIXES)
 
@@ -151,6 +172,10 @@ def render_section(ctx, sec_name: str, field_list: list, title: str | None = Non
                 si_seen += 1
             continue
 
+        if key == "fire_eyewitness":
+            _note = statement_verification_note(ctx.fields.get("fire_statement"))
+            if _note:
+                st.warning(_note)
         badge = '<span class="locked-badge">renamed</span>' if has_rename else ""
         lc, vc, ac = st.columns([3, 6.0, 1.3])
         lc.markdown(f'<div class="field-label">{display_label}{badge}</div>',

@@ -52,7 +52,13 @@ from typing import Any, Dict, Iterable, Tuple
 #   * fire_time_intimated / fire_statement_by (intimated vs noticed time, the
 #     statement's own author)
 # ---------------------------------------------------------------------------
-DERIVED_VERSION = "2026-10-06.f1"
+# 2026-10-07.r1  Fire live-pilot integrity repair:
+#   * policy_particulars: 'Total SI' / 'Total S.I.' / 'Total Sum Insured (INR)'
+#     labels; a single-row schedule anchored on its own total row; the schedule's
+#     printed product title from any page; financiers + Agreed Bank Clause
+#   * POLICY_TYPE_CONFLICT (case record vs contract) in _fact_conflicts
+# ---------------------------------------------------------------------------
+DERIVED_VERSION = "2026-10-07.r1"
 
 # POLICY_ENGINE=v2 (P7) derives the policy fields with a DIFFERENT algorithm (the Policy
 # Intelligence Engine). Its stamp carries this suffix, so a field set derived by one

@@ -170,7 +170,11 @@ NARRATIVE_ASSET_KEY = "narrative_asset"
 #   fire-n3  2026-10-07: the statement is the COMPLETE transcription / English
 #            translation (fire_statement record), never a summary; observations
 #            are no longer cut at 7
-_NARRATIVE_ASSET_VERSION = {"fire_ila": "fire-n3"}
+#   fire-n4  2026-10-07: peril-neutral wording (the department is not the peril),
+#            typed event times, no negative / document-status / physical-condition /
+#            total the documents do not record; the evidence guard
+#            (narrative_guard) and the statement fidelity gate on every read
+_NARRATIVE_ASSET_VERSION = {"fire_ila": "fire-n4"}
 
 
 def _narrative_profile(report_type: str, department: str = "") -> str:
@@ -379,15 +383,48 @@ def _resolve_narrative(req: "ReportRequest", fields: Dict[str, Any],
         # sit behind a generation that holds the lock.
         _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
                                   rtype == "FSR", False)
-        return
-    _key = (req.session_id, rtype)
-    _nl = _acquire_narrative_lock(_key)
+    else:
+        _key = (req.session_id, rtype)
+        _nl = _acquire_narrative_lock(_key)
+        try:
+            with _nl:
+                _resolve_narrative_locked(req, fields, prov, obs, rtype, force,
+                                          keys, rtype == "FSR", generate)
+        finally:
+            _release_narrative_lock(_key)
+    if _is_fire_ila(dept, rtype):
+        _guard_fire_narrative(req.session_id, fields, prov)
+
+
+def _guard_fire_narrative(session_id: str, fields: Dict[str, Any],
+                          prov: Dict[str, Any]) -> None:
+    """The EVIDENCE CONTRACT over the Fire narrative AS READ (saved or new), before
+    the Builder or a renderer sees it: every material claim of a model-written
+    section is checked against the case's claim evidence (narrative_guard) and the
+    statement passes its fidelity gate (statement_fidelity). Deterministic, zero AI,
+    idempotent; a surveyor's own edit is applied after this and is never touched."""
     try:
-        with _nl:
-            _resolve_narrative_locked(req, fields, prov, obs, rtype, force,
-                                      keys, rtype == "FSR", generate)
-    finally:
-        _release_narrative_lock(_key)
+        from backend.rag import narrative_guard as NG
+        from backend.rag import statement_fidelity as SF
+        from backend.rag.doc_repo import load_repo
+        from backend.rag.repo_fill import _schedule_docs
+        repo = load_repo(session_id) or {}
+        if not str(repo.get("_cache_bundle") or "").strip():
+            return
+        contracts = _schedule_docs(repo)
+        passages = NG.passages_from_bundle(repo["_cache_bundle"], contracts)
+        fields[NG.EVENT_TIMES_KEY] = json.dumps(NG.event_times(passages), ensure_ascii=False)
+        NG.apply(fields, prov, NG.evidence_for(repo, fields, contracts))
+        from backend.rag.ingestion import session_upload_dir
+        SF.apply(fields, prov, repo, session_upload_dir(session_id))
+    except Exception as e:
+        # The contract could not be checked: say so to the surveyor, never silently.
+        log.warning("fire narrative evidence guard failed: %s", e)
+        _n = [x.strip() for x in str(fields.get("_coverage_notes") or "").split(";")
+              if x.strip() and not x.strip().startswith("NARRATIVE_GUARD_FAILED")]
+        fields["_coverage_notes"] = "; ".join(_n + [
+            "NARRATIVE_GUARD_FAILED: the narrative could not be checked against the "
+            "evidence (%s) - review every narrative section" % type(e).__name__])
 
 
 def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
@@ -3391,8 +3428,11 @@ _PROJECT_SENT_RE = re.compile(
 
 
 def _about_scrub(v):
-    """Drop whole sentences that describe the plant/project, keep the rest."""
-    s = str(v or "")
+    """Drop whole sentences that describe the plant/project, keep the rest. A
+    model-written section heading ('# ABOUT THE INSURED') is the report's own
+    heading, never the section's text."""
+    s = re.sub(r"^\s*(?:#{1,6}\s*)?(?i:about\s+the\s+insured)\s*[:\-]?\s*(?:\n|(?=[A-Z]))", "",
+               str(v or ""))
     if not s.strip() or not _PROJECT_SENT_RE.search(s):
         return s
     out = []
@@ -4283,7 +4323,9 @@ def compose_fire_ila(report: dict) -> dict:
     insd_lines = [ln.strip() for ln in insd.split("\n") if ln.strip()]
     insd_lines = insd_lines[:1] + [w for ln in insd_lines[1:] for w in _wrap_address_lines(ln)]
     insured_name = insd_lines[0] if insd_lines else FIRE_USER_FILL
-    ptype = _smart_caps(_gc(raw.get("type_of_policy")), True).strip().rstrip(".,")
+    # POLICY content follows the CONTRACT (its own printed product); the case record's
+    # different value is a surveyor-only POLICY_TYPE_CONFLICT, never silently printed.
+    ptype = _smart_caps(_gc(_ppm.report_policy_type(raw, pp)), True).strip().rstrip(".,")
     pno = _gc(hdr.get("policy_no") or raw.get("policy_no")).split("\n")[0].strip()
     policy_tn = "\n".join(x for x in (ptype, pno) if x) or FIRE_USER_FILL
     if hdr.get("ref_no"):
@@ -4623,7 +4665,20 @@ def compose_fire_ila(report: dict) -> dict:
         rec("Statement given by", "", source="not stated",
             doc="the statement does not record its author; the survey contact is not assumed",
             kind="deterministic")
-    if stmt and srec and (prov.get("fire_eyewitness") or {}).get("source") != "manual":
+    # STATEMENT QUALITY GATE (statement_fidelity): a statement whose transcription /
+    # translation could not be verified against its source is a DRAFT -- never quoted.
+    # The surveyor's own confirmed text (manual provenance) is the quotation.
+    from backend.rag.statement_fidelity import requires_confirmation as _stmt_pending
+    _stmt_manual = (prov.get("fire_eyewitness") or {}).get("source") == "manual"
+    if stmt and srec and not _stmt_manual and _stmt_pending(srec):
+        rec("Statement of Eyewitness", FIRE_USER_FILL, source="STATEMENT_REQUIRES_CONFIRMATION",
+            doc=str(srec.get("source_document") or ""), kind="draft_not_quoted",
+            evidence="fidelity: " + ", ".join("%s %s" % (k, (srec.get("fidelity") or {}).get(k))
+                                              for k in ("complete_source_coverage",
+                                                        "transcription_fidelity",
+                                                        "translation_fidelity")))
+        stmt = [FIRE_USER_FILL]
+    elif stmt and srec and not _stmt_manual:
         rec("Statement of Eyewitness", "\n\n".join(stmt), source="CLAIM DOCUMENT",
             doc=str(srec.get("source_document") or ""),
             kind=("verbatim_transcription" if str(srec.get("source_language") or "")
@@ -4645,11 +4700,14 @@ def compose_fire_ila(report: dict) -> dict:
     rec("Observations & Findings (LLM bullets)", "\n".join(obs) or "", "fire_observations" if obs else "")
     stock = {k: _gc(raw.get(f"fire_stock_{k}")).strip() for k in ("total", "damaged", "safe")}
     stock_line = ""
+    # The damage word follows the SOURCED peril: "burnt" only for a fire loss.
+    from backend.rag.narrative_guard import damage_word as _dmg_word
+    _dw = _dmg_word(raw)
     if stock["total"] and (stock["damaged"] or stock["safe"]):
         stock_line = (f"The stock statement indicated total stock of {fmt_money(stock['total'])} "
                       f"prior to the incident"
                       + (f", of which stock valued at {fmt_money(stock['damaged'])} was "
-                         f"reported damaged/burnt" if stock["damaged"] else "")
+                         f"reported {_dw}" if stock["damaged"] else "")
                       + ((" while" if stock["damaged"] else ", of which") + f" stock valued at "
                          f"{fmt_money(stock['safe'])} remained safe/unaffected" if stock["safe"] else "")
                       + ".")
@@ -4657,7 +4715,7 @@ def compose_fire_ila(report: dict) -> dict:
         stock_line = ("The stock statement indicated stock valued at "
                       + " and stock valued at ".join(
                           f"{fmt_money(v)} as {w}" for v, w in (
-                              (stock["damaged"], "damaged/burnt"), (stock["safe"], "safe/unaffected")) if v)
+                              (stock["damaged"], _dw), (stock["safe"], "safe/unaffected")) if v)
                       + ".")
     if stock_line:
         obs.append(stock_line)
@@ -4880,14 +4938,22 @@ def compose_fire_ila(report: dict) -> dict:
     # is never asserted, and property the schedule describes as other people's
     # (customers' goods, goods in trust) is named as still to be confirmed.
     interest_txt = FIRE_USER_FILL
-    if prim and (prim_items or pol_total_txt) and insured_name not in ("", FIRE_USER_FILL):
+    _fins = [str(f).strip() for f in prim.get("financiers") or [] if str(f).strip()]
+    if prim and (prim_items or pol_total_txt or _fins) and insured_name not in ("", FIRE_USER_FILL):
         _others = _ppm.items_held_for_others(prim_items)
-        interest_txt = (f"The policy has been issued in the name of {insured_name}"
-                        + (", covering the interests listed in the policy schedule"
-                           if prim_items else "")
-                        + ". The insured's insurable interest in the affected property is "
-                          "subject to confirmation from the documents to be submitted by the "
-                          "insured (ownership, purchase and stock records).")
+        _ints = [_fire_label(r["description"]) for r in prim_items]
+        interest_txt = (f"The policy stands in the name of {insured_name}"
+                        + ((", and its schedule includes " + " and ".join(f"‘{x}’" for x in _ints)
+                            + (" as insured interests" if len(_ints) > 1 else " as an insured interest"))
+                           if _ints else "")
+                        + "."
+                        + ((" " + " and ".join(_fins) + (" are" if len(_fins) > 1 else " is")
+                            + " named in the policy as the financial institution"
+                            + (", under the Agreed Bank Clause" if prim.get("bank_clause") else "")
+                            + ".") if _fins else "")
+                        + " The insured's insurable interest in the affected property remains "
+                          "subject to verification of the relevant ownership and stock records "
+                          "to be submitted by the insured.")
         if _others:
             interest_txt += (" For " + ", ".join(f"‘{_gc(o)}’" for o in _others)
                              + ", the basis on which the insured holds the property of others "
@@ -5893,6 +5959,31 @@ def _render_photos_pdf(elems, photo_paths, page_width_pts):
         elems.append(Spacer(1, 3*mm))
 
 
+def _no_stretch_paragraph_class():
+    """A justified ReportLab Paragraph whose PAGE-SPLIT fragment never stretches a
+    short last line across the measure. ReportLab justifies the last line of the
+    first part of a split paragraph (_JustifyLast) and re-wraps that part from its
+    own words only, so the line can come out short ("The loss appears to") and be
+    spread over the full width. A last line using less than 70% of the measure is
+    set ragged instead; nothing moves, no space is added, a full line stays justified."""
+    from reportlab.platypus import Paragraph as _P
+
+    class NoStretchParagraph(_P):
+        def wrap(self, availWidth, availHeight):
+            r = _P.wrap(self, availWidth, availHeight)
+            if getattr(self, "_JustifyLast", False):
+                bl = getattr(self, "blPara", None)
+                lines = getattr(bl, "lines", None) or []
+                if lines:
+                    last = lines[-1]
+                    extra = (last[0] if isinstance(last, tuple)
+                             else getattr(last, "extraSpace", 0)) or 0
+                    if extra > 0.3 * availWidth:
+                        self._JustifyLast = False
+            return r
+    return NoStretchParagraph
+
+
 def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths):
     """The Fire ILA as flowables, from compose_fire_ila's model.
 
@@ -5907,6 +5998,7 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths):
     from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_RIGHT
     from reportlab.lib.units import mm
     from reportlab.lib import colors
+    Paragraph = _no_stretch_paragraph_class()        # a split never stretches a short line
 
     brd = colors.HexColor("#94a3b8")
     COL1 = 62 * mm

@@ -246,7 +246,16 @@ FIRE_BUNDLE = "\n".join(
     f"===== DOCUMENT: {fn} (TYPE: {t}) =====\n{txt}" for fn, t, txt in (
         (FIRE_MAIL_FILE, "INTIMATION", "Fire at showroom on 30-09-2026. LOR will be shared."),
         (FIRE_POLICY_FILE, "POLICY", "Bharat Laghu Udyam Suraksha Policy schedule."),
-        (FIRE_JIR_FILE, "JIR", "Joint inspection: spare store burnt, roof collapsed."),
+        (FIRE_JIR_FILE, "JIR",
+         "Joint inspection: spare store burnt, steel racks buckled, spare parts reduced to ash; "
+         "roof sheets above the store collapsed at two locations, purlins with heat distortion "
+         "over about 40 sq.m; soot deposits on the ground-floor workshop walls, showroom display "
+         "area affected by smoke only; electrical distribution board adjoining the store charred, "
+         "source of fire not established. Glass door, hydraulic lift, CCTV cameras, server room "
+         "AC and compressor damaged. Seven new cars in the workshop bay with heat and soot damage "
+         "to paint and interiors, segregated for inspection. No sign of forced entry or malicious "
+         "act. Insured advised to preserve the damaged parts; stock register, purchase invoices "
+         "and fire brigade report requested."),
         (FIRE_STMT_FILE, "STATEMENT", STATEMENT_EN),
         (FIRE_PG_FILE, "POLICY", "Standard Plate Glass Policy."),
     ))
@@ -356,9 +365,16 @@ class ScriptRouter:
         raise AssertionError("unscripted prompt: " + p[:200])
 
 
-def fire_case(statement_answer=None):
+def fire_case(statement_answer=None, statement_source=None):
+    """`statement_source`: the statement document's own stored text (default: the
+    answer's transcription -- a typed statement read exactly). The fidelity gate
+    checks the transcription against it."""
+    repo = copy.deepcopy(FIRE_REPO)
+    ans = statement_answer or STATEMENT_EN_ANSWER
+    src = statement_source if statement_source is not None else ans.get("transcription_original", "")
+    repo["_cache_bundle"] = repo["_cache_bundle"].replace(STATEMENT_EN, src)
     return dict(fields=copy.deepcopy(FIRE_FIELDS), prov=copy.deepcopy(FIRE_PROV),
-                repo=copy.deepcopy(FIRE_REPO), department="Fire", report_type="ILA",
+                repo=repo, department="Fire", report_type="ILA",
                 sub_type="Fire", router=ScriptRouter(statement_answer))
 
 

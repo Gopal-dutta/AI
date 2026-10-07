@@ -514,7 +514,7 @@ for _ in range(50):
     _pf = R.get_prefetch_status(SID, "ILA", "Fire", "Fire")["prefetch"]
 ok(len(GEN) == 1 and _pf.get("narrative_status") == "ready" and tree_hash() == _h1,
    "G6 50 polls after the asset exists: zero generations, the asset served, nothing changed on disk")
-ok(_pf["fields"].get(R.NARRATIVE_ASSET_KEY, "").startswith("fire-n3:"),
+ok(_pf["fields"].get(R.NARRATIVE_ASSET_KEY, "").startswith(R._NARRATIVE_ASSET_VERSION["fire_ila"] + ":"),
    "G7 the served asset carries its completion marker")
 # a Fire case with NO eyewitness statement: a blank key is a finished asset, never a reason to pay again
 SID2 = "ZQX_FIRE_REG_B_NOSTMT"
@@ -630,7 +630,8 @@ ok("PLATE GLASS" in PUR["PROPERTY (ITEM COVERED)"] and "Glass door" in PUR["PROP
    and "covered under the policy" not in PUR["PROPERTY (ITEM COVERED)"],
    "E20 property: affected items related to the schedule's own items, no coverage verdict")
 ok("customer cars" in PUR["INSURABLE INTEREST"] and "to be confirmed" in PUR["INSURABLE INTEREST"]
-   and "subject to confirmation" in PUR["INSURABLE INTEREST"]
+   and "subject to verification" in PUR["INSURABLE INTEREST"]
+   and "AGREED BANK CLAUSE".lower() not in PUR["INSURABLE INTEREST"].lower()  # no financier printed
    and not re.search(r"(?i)\b(?:is|are) the owners?\b|\bowned by\b|\bbelongs? to\b", PUR["INSURABLE INTEREST"]),
    "E21 insurable interest: what the policy establishes, ownership never asserted")
 _bf = R.fire_builder_fields(REP["raw_fields"], REP["field_provenance"])

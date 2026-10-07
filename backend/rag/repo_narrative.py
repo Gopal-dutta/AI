@@ -770,7 +770,9 @@ def _p_about(facts: str, sub_type: str, depth: str = "ila") -> str:
         "- No figures, no amounts, no policy terms, no loss details, no "
         "company history, no marketing language, no web addresses, no e-mail "
         "addresses and no telephone numbers. State the insured's address at "
-        "most ONCE.\n\n"
+        "most ONCE.\n"
+        "- No document-submission status (what was received, requested, "
+        "provided or pending): that is not about the insured. No heading.\n\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn only the description."
         + _ila_budget("about_the_insured", depth)
     )
@@ -1053,11 +1055,34 @@ _FIRE_EVIDENCE_RULE = (
     "- ORIGIN: where fire or smoke was first OBSERVED, or is STATED to have "
     "originated, is reported as such ('was reportedly first observed', 'is stated "
     "to have originated'), never as an established point of origin.\n"
-    "- TIMES: the time the loss was INTIMATED as and the time a witness first "
-    "NOTICED fire or smoke are different facts; state each as recorded and never "
-    "merge them into one event time.\n"
-    "- COUNTS: a total and its subsets stay one population ('20 cartons, of which "
-    "4 totally and 6 partially damaged'); never add the subsets to the total.\n"
+    "- PERIL: the report family (Fire department) is NOT the peril. Describe the "
+    "loss by the ACTUAL peril the documents record (flood, storm, burglary, water "
+    "damage, fire ...). Never use the language of another peril (burnt, charred, "
+    "smoke, soot, heat, fire-fighting, short circuit for a flood; water / flood "
+    "for a fire; physical damage for a theft) unless a claim document records that "
+    "very damage. A form's printed option list ('Wet / Burnt / Smoke') records "
+    "nothing.\n"
+    "- TIMES: when the loss OCCURRED, when it was first NOTICED / discovered, when "
+    "a witness noticed it, when it was INTIMATED to the insurer and when the survey "
+    "was assigned are DIFFERENT events. State each only under its own name, as "
+    "recorded (the EVENT TIMES below); a time recorded as when the loss was noticed "
+    "is never the time it was intimated.\n"
+    "- NEGATIVES: absence of evidence is not evidence of absence. Never write 'no "
+    "evidence / sign of forced entry', 'no malicious act', 'no third-party "
+    "involvement' or any other negative finding unless a document records that "
+    "inspection and finding.\n"
+    "- DOCUMENT STATUS: requested, pending, awaited, received, verified are "
+    "different states. A document a list records as requested or required is never "
+    "'received', 'furnished' or 'provided'; state a receipt only where a document "
+    "records it.\n"
+    "- COUNTS AND QUANTITIES: a total and its subsets stay one population ('20 "
+    "cartons, of which 4 totally and 6 partially damaged'); never add the subsets "
+    "to the total. Never create a total the documents do not print: never add "
+    "quantities of different units (packets, pieces, kg, bags) - state them "
+    "separately.\n"
+    "- PHYSICAL CONDITIONS: never state a storage position (elevated, at height, on "
+    "pallets), moisture penetration, seepage, segregation, salvage, drying or "
+    "deterioration unless a document records it.\n"
     "- PRESENT IS NOT DAMAGED: equipment recorded only as installed or present (fire "
     "extinguishers, hose reels, sprinklers, hydrants) is not damaged property, and "
     "property recorded as possibly affected and requiring testing or inspection "
@@ -1128,7 +1153,7 @@ def _fire_facts_block(fields: Dict[str, str], with_policy: bool = False) -> str:
 
 def _p_fire_circumstances(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
-        "Write the 'CIRCUMSTANCES OF LOSS' section of a FIRE / property "
+        "Write the 'CIRCUMSTANCES OF LOSS' section of a property (Fire-department) "
         "Immediate Loss Advice as EXACTLY TWO short paragraphs (prose, no "
         "bullets), together about 6-7 printed lines (roughly 110-130 words), "
         "separated by a blank line.\n"
@@ -1157,7 +1182,7 @@ def _p_fire_eyewitness(facts: str, sub_type: str, depth: str = "ila") -> str:
         "TRANSCRIBE the written STATEMENT of the insured or of an eyewitness "
         "(security guard, representative, any first-person account of the "
         "occurrence) found among the documents, for the 'STATEMENT OF "
-        "EYEWITNESS' of a FIRE / property Immediate Loss Advice. This is a "
+        "EYEWITNESS' of a property (Fire-department) Immediate Loss Advice. This is a "
         "transcription and translation task, NOT a summary.\n"
         "- transcription_original: the COMPLETE statement exactly as written, "
         "every sentence in its own order, in its own language and script. Do "
@@ -1195,12 +1220,14 @@ def _p_fire_eyewitness(facts: str, sub_type: str, depth: str = "ila") -> str:
 
 def _p_fire_nature(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
-        "Write the 'NATURE & EXTENT OF DAMAGE' section of a FIRE / property "
+        "Write the 'NATURE & EXTENT OF DAMAGE' section of a property (Fire-department) "
         "Immediate Loss Advice as ONE paragraph of at most 3-4 printed lines "
         "(roughly 60-70 words).\n"
-        "- State the NATURE of the damage (burnt, charred, smoke / soot, heat, "
-        "water from fire-fighting), its EXTENT and general severity (total or "
-        "partial, what remained sound), and how the property was affected.\n"
+        "- State the NATURE of the damage AS THE DOCUMENTS RECORD IT FOR THE "
+        "ACTUAL PERIL (e.g. burnt / charred / smoke for a fire; wet / submerged / "
+        "water-damaged for a flood; missing for a theft), its EXTENT and general "
+        "severity (total or partial, what remained sound), and how the property "
+        "was affected.\n"
         "- No item-by-item specification or quantity list, no incident "
         "narrative, no survey findings.\n"
         f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_EVIDENCE_RULE}\n"
@@ -1210,7 +1237,7 @@ def _p_fire_nature(facts: str, sub_type: str, depth: str = "ila") -> str:
 
 def _p_fire_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
-        "Write the 'OBSERVATIONS & FINDINGS' section of a FIRE / property "
+        "Write the 'OBSERVATIONS & FINDINGS' section of a property (Fire-department) "
         "Immediate Loss Advice as a BULLET LIST, each bullet a substantial point "
         "of 1-3 printed lines.\n"
         f"{_OBS_COUNT_RULE}"
@@ -1237,14 +1264,15 @@ def _p_fire_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
 
 def _p_fire_pp_cause(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
-        "Write 'CAUSE OF LOSS' for the POLICY PURVIEW of a FIRE / property "
+        "Write 'CAUSE OF LOSS' for the POLICY PURVIEW of a property (Fire-department) "
         "Immediate Loss Advice: the ACTUAL, evidence-grounded cause, in one or "
         "two paragraphs of about 5-6 printed lines together (roughly 100-120 "
         "words).\n"
         "- Say what the cause is observed to be and WHY: the physical evidence "
         "at the site, the statements, the fire service / police record and the "
-        "other documents, and whether any sign of forced entry, malicious act "
-        "or third-party involvement was found.\n"
+        "other documents. State a finding about forced entry, a malicious act or "
+        "third-party involvement ONLY where a document records it; silence is "
+        "never a negative finding.\n"
         "- You may conclude whether the loss appears accidental in nature; make "
         "the cause only as strong as the evidence makes it, and where the "
         "documents do not establish a cause, say so plainly.\n"
@@ -1756,12 +1784,28 @@ def generate_narrative(
                 continue
         jobs.append((fkey, build_prompt, postproc, dest))
 
+    _event_rule = {}
+
     def _facts_for(fkey):
         if fkey in FIRE_NARRATIVE_KEYS:
+            # Typed event times, each under its OWN event name, read from the claim
+            # documents' labels (narrative_guard.event_times) -- never relabelled.
+            if "r" not in _event_rule:
+                from backend.rag import narrative_guard as _NG
+                _ex = set()
+                try:
+                    from backend.rag.repo_fill import _schedule_docs
+                    _ex = _schedule_docs(repo or {})
+                except Exception:
+                    pass
+                _ln = _NG.event_lines(_NG.event_times(
+                    _NG.passages_from_bundle(cache_bundle or "", _ex)))
+                _event_rule["r"] = ("\nEVENT TIMES (each is a DIFFERENT event):\n"
+                                    + "\n".join(_ln) + "\n") if _ln else ""
             # Policy facts go only to the one call that compares the claim
             # against them; the prose sections get the claim facts alone.
             return (_fire_facts_block(fields, with_policy=(fkey == "fire_semantic"))
-                    + _measured_rule + _ALL_DOCS_RULE + _NO_ANNEX_RULE)
+                    + _event_rule["r"] + _measured_rule + _ALL_DOCS_RULE + _NO_ANNEX_RULE)
         if fkey == "preamble":
             return facts_preamble
         if fkey == "about_the_insured":
@@ -1886,6 +1930,24 @@ def generate_narrative(
             out_fields["fire_eyewitness"] = _rec["translation_english"]
         else:
             out_fields.pop("fire_eyewitness", None)
+
+    # Fire: the EVIDENCE CONTRACT (narrative_guard) on what is about to be stored --
+    # peril language, negative findings, totals / figures, physical conditions,
+    # document status, event times. The read path re-applies it to every saved asset.
+    if any(k in out_fields for k in _FIRE_PROSE_KEYS):
+        try:
+            from backend.rag import narrative_guard as _NG
+            from backend.rag.repo_fill import _schedule_docs as _sd
+            _tmp = dict(fields)
+            _tmp.update(out_fields)
+            _xd = _sd(repo or {})
+            _NG.apply(_tmp, {}, _NG.evidence_for(dict(repo or {}, _cache_bundle=cache_bundle or ""),
+                                                 _tmp, _xd), keys=_FIRE_PROSE_KEYS)
+            for _k in _FIRE_PROSE_KEYS:
+                if _k in out_fields:
+                    out_fields[_k] = _tmp.get(_k, "")
+        except Exception as _e:
+            log.warning("fire narrative evidence guard skipped at generation: %s", _e)
 
     # Fire: no section names a technical cause the claim documents never name
     # (fail closed: the cause section then says the cause is not established).

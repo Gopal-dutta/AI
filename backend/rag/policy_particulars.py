@@ -123,9 +123,19 @@ def _norm_no(v: str) -> str:
 _TOTAL_WORDS_RE = re.compile(
     r"total\s+sum\s+insured\s+in\s+words\s*[:\-]?\s*((?:indian\s+)?rupees?\s+[a-z\s,\-]+?)\s+only",
     re.I)
+# The schedule's own total label: "Total Sum Insured", or its printed short forms
+# "Total SI" / "Total S.I." / "Total S. I." -- optionally with the currency in
+# brackets ("Total Sum Insured (INR)"). A bare "SI" elsewhere, a claim amount, a
+# limit, an estimate or a deductible is never this label.
+_TOTAL_LABEL = (r"total\s+(?:sum\s+insured(?!\s+in\s+words)|s\.?\s?i\.?(?![a-z]))"
+                r"\s*(?:\(\s*(?:rs\.?|inr|₹)\s*\))?")
 _TOTAL_FIG_RE = re.compile(
-    r"total\s+sum\s+insured\s*(?!in\s+words)[:\-]?\s*(?:rs\.?|inr|₹)?\s*"
-    r"(\d{1,3}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?", re.I)
+    _TOTAL_LABEL + r"\s*[:\-|]?\s*(?:rs\.?|inr|₹)?\s*"
+    r"(\d{1,3}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+|\d{4,})(?:\.\d{1,2})?(?![\d,])", re.I)
+_SHORT_TOTAL_RE = re.compile(r"total\s+s\.?\s?i\.?(?![a-z])", re.I)
+# The short form is accepted only on a page that is a policy schedule: it names the
+# sum insured or the schedule / policy in full somewhere.
+_SCHEDULE_CONTEXT_RE = re.compile(r"sum\s+insured|schedule|policy", re.I)
 
 
 def printed_total_si(pages: List[Tuple[int, str]]) -> Optional[Dict[str, Any]]:
@@ -133,7 +143,9 @@ def printed_total_si(pages: List[Tuple[int, str]]) -> Optional[Dict[str, Any]]:
 
     'Total Sum Insured In Words' read to a figure, kept only when the SAME figure
     is also printed in digits in the document (two independent prints agree); else
-    an explicit 'Total Sum Insured <figure>' label."""
+    an explicit total label ('Total Sum Insured', 'Total SI', 'Total S.I.', with or
+    without '(INR)') followed by its figure. Callers pass a CONTRACT document's
+    pages only (a claim document's 'total' is never a policy total)."""
     flat = [(p, _flat(t)) for p, t in pages]
     for p, t in flat:
         m = _TOTAL_WORDS_RE.search(t)
@@ -146,10 +158,14 @@ def printed_total_si(pages: List[Tuple[int, str]]) -> Optional[Dict[str, Any]]:
                     return {"amount": n, "figure": f.group(1), "page": q, "words_page": p,
                             "words": m.group(1).strip(), "method": "words+figure"}
     for p, t in flat:
-        m = _TOTAL_FIG_RE.search(t)
-        if m:
-            return {"amount": int(m.group(1).replace(",", "")), "figure": m.group(1),
-                    "page": p, "method": "labelled_total"}
+        for m in _TOTAL_FIG_RE.finditer(t):
+            if (_SHORT_TOTAL_RE.match(m.group(0))
+                    and not _SCHEDULE_CONTEXT_RE.search(t[:m.start()] + t[m.end():])):
+                continue
+            v = int(m.group(1).replace(",", ""))
+            if v < 1000:
+                continue
+            return {"amount": v, "figure": m.group(1), "page": p, "method": "labelled_total"}
     return None
 
 
@@ -171,10 +187,15 @@ def native_total_si(read: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 
 # ── Item-wise Sum Insured from the schedule table's geometry ───────────────
 def schedule_item_rows(pdf_path: str, total: int,
-                       pages: Optional[Iterable[int]] = None) -> Dict[str, Any]:
+                       pages: Optional[Iterable[int]] = None,
+                       prefer_page: Optional[int] = None) -> Dict[str, Any]:
     """{'rows': [...], 'page': n} — the schedule's label/amount rows whose amounts add
     up EXACTLY to `total`, read from a digital page's word geometry. {} when the page
-    is not digital, no column adds up, or more than one does (ambiguous)."""
+    is not digital, no column adds up, or more than one does (ambiguous).
+
+    `prefer_page` is the page that prints the grounded total: rows found there are
+    THE schedule (a proposal transcript repeating it elsewhere is not a second,
+    competing schedule)."""
     if not (pdf_path and total and os.path.isfile(pdf_path)
             and pdf_path.lower().endswith(".pdf")):
         return {}
@@ -193,10 +214,30 @@ def schedule_item_rows(pdf_path: str, total: int,
                     found.append({"page": pi, "rows": rows})
     except Exception:
         return {}
+    pref = [f for f in found if prefer_page and f["page"] == prefer_page]
+    if pref:
+        return pref[0]
     return found[0] if len(found) == 1 else {}
 
 
+# Any printed figure (a "0.00" row included) starts a new row, never a wrapped label.
+_FIGURE_WORD_RE = re.compile(r"^(?:rs\.?|inr|₹)?\d[\d,]*(?:\.\d{1,2})?(?:/-)?$", re.I)
+_SI_ONLY_LABEL_RE = re.compile(r"^\s*(?:total\s+)?(?:sum\s+insured|s\.?\s?i\.?)\s*"
+                               r"(?:\(\s*(?:rs\.?|inr|₹)\s*\))?\s*[:\-|]?\s*(?:rs\.?|inr|₹)?\s*$",
+                               re.I)
+_TOTAL_ROW_RE = re.compile(r"^\s*(?:grand\s+|sub[\s-]*)?total\b", re.I)
+
+
 def _rows_on_page(words: List[Dict[str, Any]], total: int) -> List[Dict[str, Any]]:
+    """The item rows of ONE schedule table whose amounts add up to `total`.
+
+    ANCHORED first: a column's own total row (a line whose label starts 'Total' and
+    whose figure is `total`) closes the table -- the item rows are the money rows
+    directly above it that add up to it, ONE row included (a schedule may insure a
+    single interest). Rows below the total (add-on covers, premium) are never
+    items. With no total row printed, a run of >= 2 rows that adds up is accepted
+    as before, and a single row only when it is the ONLY row anywhere on the page
+    carrying exactly that figure. Anything ambiguous returns []."""
     lines: List[List[Dict[str, Any]]] = []
     for w in sorted(words, key=lambda w: (w["top"], w["x0"])):
         if lines and abs(lines[-1][0]["top"] - w["top"]) <= 2.0:
@@ -205,27 +246,57 @@ def _rows_on_page(words: List[Dict[str, Any]], total: int) -> List[Dict[str, Any
             lines.append([w])
     money = [(li, w, money_value(w["text"])) for li, ln in enumerate(lines) for w in ln]
     money = [(li, w, v) for li, w, v in money if v and v >= 1000]
+
+    def label_of(li, mw):
+        return " ".join(w["text"] for w in lines[li] if w["x1"] < mw["x0"] - 4)
+
+    def is_total(t):
+        # 'Total ...', and a row labelled only 'Sum Insured' / 'SI' (the policy's
+        # summary line), state the TOTAL -- never an insured item.
+        lab = label_of(t[0], t[1])
+        return bool(_TOTAL_ROW_RE.match(lab) or _SI_ONLY_LABEL_RE.match(lab))
+
     cols: List[List[Tuple[int, Dict[str, Any], int]]] = []
     for item in sorted(money, key=lambda t: t[1]["x1"]):
         if cols and abs(cols[-1][-1][1]["x1"] - item[1]["x1"]) <= 4.0:
             cols[-1].append(item)
         else:
             cols.append([item])
-    hits = []
+    anchored, loose = [], []
     for col in cols:
         col = sorted(col, key=lambda t: t[0])
         if len({li for li, _, _ in col}) != len(col):
             continue                                 # two figures on one line: not a column
-        for i in range(len(col)):                    # contiguous runs only
+        for k, t in enumerate(col):                  # a printed total closes its table
+            if t[2] != total or not is_total(t):
+                continue
+            s, i = 0, k
+            while i > 0 and s < total:
+                i -= 1
+                if is_total(col[i]):
+                    break
+                s += col[i][2]
+            if s == total and i < k:
+                anchored.append(col[i:k])
+        items = [t for t in col if not is_total(t)]
+        for i in range(len(items)):                  # contiguous runs only
             s = 0
-            for j in range(i, len(col)):
-                s += col[j][2]
+            for j in range(i, len(items)):
+                s += items[j][2]
                 if s == total and j > i:
-                    hits.append(col[i:j + 1])
+                    loose.append(items[i:j + 1])
                 if s >= total:
                     break
+    hits = {tuple(id(t[1]) for t in h): h for h in anchored}
+    if not hits:
+        hits = {tuple(id(t[1]) for t in h): h for h in loose}
+    if not hits:
+        single = [t for t in money if t[2] == total and not is_total(t)]
+        if len(single) == 1:
+            hits = {(id(single[0][1]),): [single[0]]}
     if len(hits) != 1:
         return []
+    hits = list(hits.values())
     run = hits[0]
     gaps = [lines[b][0]["top"] - lines[a][0]["top"]
             for a, b in zip(range(len(lines) - 1), range(1, len(lines)))]
@@ -246,7 +317,7 @@ def _rows_on_page(words: List[Dict[str, Any]], total: int) -> List[Dict[str, Any
             lw = [w for w in lines[lj] if w["x1"] < mw["x0"] - 4]
             if (not lw or abs(min(w["x0"] for w in lw) - x_lab) > 3.0
                     or lines[lj][0]["top"] - prev_top > 1.8 * pitch
-                    or any(money_value(w["text"]) for w in lines[lj])):
+                    or any(_FIGURE_WORD_RE.match(w["text"]) for w in lines[lj])):
                 break
             text.append(" ".join(w["text"] for w in lw))
             prev_top = lines[lj][0]["top"]
@@ -343,11 +414,79 @@ def _tokens(s: str) -> set:
 
 
 def schedule_title(pages: List[Tuple[int, str]]) -> str:
-    for _, t in sorted(pages, key=lambda p: p[0])[:1]:
+    """The product title the contract prints on its SCHEDULE ('X POLICY SCHEDULE'),
+    from the first page that prints one -- a proposal transcript or a cover letter
+    in front of the schedule does not hide it."""
+    for _, t in sorted(pages, key=lambda p: p[0]):
         m = _SCHEDULE_TITLE_RE.search(_flat(t))
         if m:
             return re.sub(r"\s+", " ", m.group(1)).strip()
     return ""
+
+
+# A financial institution the policy itself names (hypothecation / financier
+# table), and whether the Agreed Bank Clause is attached. Read from the CONTRACT
+# only; the name ends where the next printed field or clause begins.
+_FINANCIER_RE = re.compile(
+    r"(?i:financ\w*\s+institut\w*\s*(?:name)?)\s*(?:\d{1,2}\s+)?"
+    r"([A-Z][A-Z0-9&.,'/\- ]{2,80}?)(?=\s+(?:\d{1,2}\.\s|[A-Z][a-z]|\[|$))")
+_ACCOUNT_RE = re.compile(r"\s+A/?C\b.*$|\s+(?:ACCOUNT|LOAN)\s+NO\b.*$", re.I)
+_BANK_CLAUSE_RE = re.compile(r"agreed\s+bank\s+clause", re.I)
+
+
+def financiers(pages: List[Tuple[int, str]]) -> List[str]:
+    """Financial institutions the policy names (account numbers dropped)."""
+    out: List[str] = []
+    for _, t in sorted(pages, key=lambda p: p[0]):
+        for m in _FINANCIER_RE.finditer(_flat(t)):
+            nm = _ACCOUNT_RE.sub("", m.group(1)).strip(" ,.-/")
+            if len(nm) >= 3 and nm not in out:
+                out.append(nm)
+    return out
+
+
+_TYPE_GENERIC = {"policy", "insurance", "the", "of", "and", "cover", "schedule", "plan"}
+
+
+def _type_tokens(v: str) -> set:
+    return {w for w in re.findall(r"[a-z0-9]+", str(v or "").lower())
+            if w not in _TYPE_GENERIC and len(w) > 1}
+
+
+def policy_type_conflict(api_value: str, document_value: str) -> bool:
+    """True when the case record (API) and the contract document name DIFFERENT
+    products: neither title's distinctive words contain the other's. Formatting,
+    case and the words 'policy' / 'insurance' never make a conflict."""
+    a, d = _type_tokens(api_value), _type_tokens(document_value)
+    return bool(a and d and not (a <= d or d <= a))
+
+
+_API_SOURCES = ("website_api", "api")
+
+
+def type_conflict_note(fields: Dict[str, Any], prov: Dict[str, Any],
+                       pp: Dict[str, Any]) -> str:
+    """'POLICY_TYPE_CONFLICT: ...' (one '; '-free surveyor note) when the case
+    record names a different product from the one the contract prints; ''
+    otherwise. Both values and the document are stated; requires confirmation."""
+    prim = (pp or {}).get("primary") or {}
+    doc_v = str(prim.get("policy_type") or "").strip()
+    api_v = str((fields or {}).get("type_of_policy") or "").strip()
+    src = str(((prov or {}).get("type_of_policy") or {}).get("source") or "")
+    if not (doc_v and api_v and src in _API_SOURCES and policy_type_conflict(api_v, doc_v)):
+        return ""
+    return ("POLICY_TYPE_CONFLICT: case record (API) '%s' / policy document '%s' (%s) - "
+            "the policy document's printed product is used for the policy particulars, "
+            "requires confirmation" % (api_v, doc_v, prim.get("source_document") or "policy"))
+
+
+def report_policy_type(fields: Dict[str, Any], pp: Dict[str, Any]) -> str:
+    """The policy type the report's POLICY particulars print: the contract's own
+    printed product when the case carries the contract, else the case record."""
+    prim = (pp or {}).get("primary") or {}
+    return (str(prim.get("policy_type") or "").strip()
+            if prim.get("source_document") else "") or str(
+        (fields or {}).get("type_of_policy") or "").strip()
 
 
 def _fact(doc: Dict[str, Any], key: str) -> str:
@@ -431,7 +570,7 @@ def build_policy_particulars(repo: Dict[str, Any],
         ref = next((r for r in refs if _norm_no(r["policy_no"]) == pn), {})
         claim, why = claim_for_policy(refs, pn, n_policies=max(1, len(contracts)))
         rec = {"role": role, "policy_no": _fact(d, "policy_no") or ref.get("policy_no", ""),
-               "policy_type": _fact(d, "type_of_policy") or schedule_title(pgs)
+               "policy_type": schedule_title(pgs) or _fact(d, "type_of_policy")
                or ref.get("policy_type", ""),
                "policy_period": _fact(d, "policy_period"),
                "insurer": str((d.get("fields") or {}).get("insurer") or "").strip(),
@@ -439,11 +578,13 @@ def build_policy_particulars(repo: Dict[str, Any],
                "occupancy": _fact(d, "occupancy"),
                "claim_no": claim, "claim_no_basis": why,
                "source_document": fn,
+               "financiers": financiers(pgs),
+               "bank_clause": any(_BANK_CLAUSE_RE.search(_flat(t)) for _, t in pgs),
                "total_si": None, "items": [], "excess": excess_wording(d)}
         if tot:
             rec["total_si"] = dict(tot, figure=indian_grouping(tot["amount"]), document=fn)
             pdf = os.path.join(upload_dir, fn) if upload_dir and fn else ""
-            geo = schedule_item_rows(pdf, tot["amount"])
+            geo = schedule_item_rows(pdf, tot["amount"], prefer_page=tot.get("page"))
             if geo:
                 rec["items"] = [dict(r, page=geo["page"], document=fn,
                                      amount=indian_grouping(r["value"]))

@@ -148,8 +148,24 @@ def _resolve_case_id(input_str: str) -> Optional[int]:
     if not raw:
         return None
 
-    # Direct numeric caseId
+    # An EXPLICIT caseId ("caseid 1234", "case id: 1234", "#1234") is the raw API id.
+    m = re.match(r"^(?:case\s*-?\s*id\s*[:#=]?|#)\s*(\d+)$", raw, re.I)
+    if m:
+        return int(m.group(1))
+
+    # A bare number is FIRST a job-number suffix ("01234" is the serial of
+    # AKG/XX/YY-YY/01234, never caseId 1234). It is a raw caseId only when no job
+    # number ends in it -- and never when written with a leading zero.
     if re.match(r"^\d+$", raw):
+        cases = _fetch_all_cases(strict=True)
+        serial = raw.lstrip("0") or "0"
+        hits = _serial_hits(cases, serial)
+        if len(hits) == 1:
+            return hits[0].get("caseId")
+        if len(hits) > 1:
+            raise AmbiguousCase(raw, hits)
+        if raw.startswith("0"):
+            return None
         return int(raw)
 
     cases = _fetch_all_cases(strict=True)
@@ -178,16 +194,32 @@ def _resolve_case_id(input_str: str) -> Optional[int]:
     #    repeats every financial year, so a blind first-hit picks a random year)
     sm = re.search(r"(\d{3,5})\s*$", want)
     if sm:
-        serial = sm.group(1).lstrip("0") or "0"
-        hits = [c for c in cases
-                if (lambda m: m and m.group(1).lstrip("0") == serial)(
-                    re.search(r"(\d{1,5})$", _norm_job(c.get("jobNumber", ""))))]
+        hits = _serial_hits(cases, sm.group(1).lstrip("0") or "0")
         if len(hits) == 1:
             return hits[0].get("caseId")
         if hits:
-            log.warning("Ambiguous case input %r — %d job numbers end in %s",
-                        input_str, len(hits), serial)
+            raise AmbiguousCase(input_str, hits)
     return _probe_unlisted_case(want, cases)
+
+
+class AmbiguousCase(Exception):
+    """More than one job number matches the input: the user must choose."""
+
+    def __init__(self, raw: str, hits: list):
+        super().__init__(raw)
+        self.raw = raw
+        self.choices = [{"case_id": c.get("caseId"), "job_no": c.get("jobNumber", "")}
+                        for c in hits]
+
+
+def _serial_hits(cases: list, serial: str) -> list:
+    """Cases whose job number's final serial equals `serial` (leading zeros ignored)."""
+    out = []
+    for c in cases or []:
+        m = re.search(r"(\d{1,5})$", _norm_job(c.get("jobNumber", "")))
+        if m and (m.group(1).lstrip("0") or "0") == serial:
+            out.append(c)
+    return out
 
 
 def _probe_unlisted_case(want: str, cases: list) -> Optional[int]:
@@ -446,6 +478,10 @@ def case_lookup(req: CaseLookupRequest):
     """
     try:
         case_id = _resolve_case_id(req.input)
+    except AmbiguousCase as amb:
+        return {"ok": False, "ambiguous": True, "choices": amb.choices,
+                "detail": "More than one case matches '%s': %s. Enter the full job number."
+                          % (amb.raw, ", ".join(c["job_no"] for c in amb.choices))}
     except http_requests.Timeout:
         raise HTTPException(504, "Website API timed out while fetching the case list")
     except Exception as e:
@@ -464,7 +500,7 @@ def case_lookup(req: CaseLookupRequest):
     fields = _map_api_to_report_fields(summary, dashboard_case=dashboard_case)
 
     # Determine workspace name from job number
-    job_no = summary.get("jobNo", "").strip()
+    job_no = str(summary.get("jobNo") or "").strip()
     workspace_name = req.session_id
     if job_no:
         # "AKG/DL/25-26/00155" → "AKG_DL_25-26_00155"

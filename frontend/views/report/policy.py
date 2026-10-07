@@ -442,11 +442,46 @@ def fire_rows_with_edit(rows: list, i: int, label: str, value: str, key: str) ->
     return out
 
 
+def schedule_rows_view(pp_raw, applicable_raw="") -> dict:
+    """The policy schedule's OWN Sum Insured rows (policy_particulars) as the Builder
+    shows them: {'rows': [(description, amount, applicability)], 'total': str}.
+    A row's existence is a policy fact; whether it is the APPLICABLE Sum Insured is
+    the applicability engine's -- 'applicable' only when that row is in the
+    applicable table, else 'requires confirmation'. Pure."""
+    try:
+        pp = json.loads(pp_raw) if isinstance(pp_raw, str) and pp_raw.strip() else (pp_raw or {})
+    except (TypeError, ValueError):
+        return {"rows": [], "total": ""}
+    prim = (pp or {}).get("primary") if isinstance(pp, dict) else None
+    if not isinstance(prim, dict):
+        return {"rows": [], "total": ""}
+    picked = {re.sub(r"\D", "", str(r.get("amount") or "")) + "|" + str(r.get("description") or "")
+              .strip().lower() for r in json_rows(applicable_raw)}
+    rows = []
+    for it in prim.get("items") or []:
+        if not isinstance(it, dict) or not str(it.get("description") or "").strip():
+            continue
+        k = re.sub(r"\D", "", str(it.get("amount") or "")) + "|" + str(it["description"]).strip().lower()
+        rows.append((str(it["description"]), str(it.get("amount") or ""),
+                     "applicable" if k in picked else "requires confirmation"))
+    tot = prim.get("total_si") if isinstance(prim.get("total_si"), dict) else {}
+    return {"rows": rows, "total": str(tot.get("figure") or "")}
+
+
 def fire_rows_editor(ctx, key: str, label: str, section: str) -> None:
     a, b, ha, hb, cand_list = FIRE_ROW_TABLES[key]
     gen = ctx.gen(section)
     rows = json_rows(ctx.fields.get(key))
     st.markdown(f"**{_e(label)}**")
+    if key == "fire_si_rows":
+        sched = schedule_rows_view(ctx.fields.get("policy_particulars"), ctx.fields.get(key))
+        if sched["rows"] or sched["total"]:
+            st.caption("Policy schedule as printed (a policy fact; printed under Policy "
+                       "Particulars). Total Sum Insured: " + (sched["total"] or "not printed"))
+            for d, amt, app in sched["rows"]:
+                st.markdown(f'<div class="evidence"><b>{_e(d)}</b> — {_e(amt)}<br>'
+                            f'<span class="evidence-why">Applicability: {_e(app)}</span></div>',
+                            unsafe_allow_html=True)
     if not rows:
         st.caption("No applicable row. Add one by hand, or bring one back from "
                    "the held-back list below.")

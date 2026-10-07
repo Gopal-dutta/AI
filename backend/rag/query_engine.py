@@ -1410,10 +1410,10 @@ def _extract_report_fields_internal(session_id: str, selected_docs: Optional[Lis
     # Field-specific document type preference to resolve duplicates (e.g. multiple invoice refs).
     preferred_doc_types: Dict[str, List[str]] = {
         "invoice_no": ["TAX_INVOICE", "COMMERCIAL_INVOICE", "PDI_REPORT", "SURVEY_REPORT", "LR_DOCUMENT"],
-        "policy_no": ["MARINE_POLICY", "SURVEY_REPORT", "CLAIM_FORM", "GENERAL"],
-        "sum_insured": ["MARINE_POLICY", "SURVEY_REPORT", "GENERAL"],
-        "insured_name": ["MARINE_POLICY", "SURVEY_REPORT", "CLAIM_FORM", "GENERAL"],
-        "insurer": ["MARINE_POLICY", "SURVEY_REPORT", "GENERAL"],
+        "policy_no": ["PROPERTY_POLICY", "MARINE_POLICY", "SURVEY_REPORT", "CLAIM_FORM", "GENERAL"],
+        "sum_insured": ["PROPERTY_POLICY", "MARINE_POLICY", "SURVEY_REPORT", "GENERAL"],
+        "insured_name": ["PROPERTY_POLICY", "MARINE_POLICY", "SURVEY_REPORT", "CLAIM_FORM", "GENERAL"],
+        "insurer": ["PROPERTY_POLICY", "MARINE_POLICY", "SURVEY_REPORT", "GENERAL"],
         "g_r_no": ["LR_DOCUMENT", "BILL_OF_LADING", "GENERAL"],
     }
 

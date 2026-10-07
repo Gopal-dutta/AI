@@ -26,7 +26,8 @@ from typing import List, NamedTuple
 # Presentation only. Nothing here changes a calculation, a stored figure or a
 # numeric comparison; it decides how an already-decided number is printed.
 
-_CUR_PREFIX_RE = re.compile(r"^\s*(?:₹\s*|inr\.?\s*|rs\.?\s*)+", re.I)
+# "INR-105723/-" (a form's dash after the currency mark) is the same marked amount.
+_CUR_PREFIX_RE = re.compile(r"^\s*(?:₹\s*|inr\.?\s*|rs\.?\s*)+(?:-\s*(?=\d))?", re.I)
 _BARE_AMT_RE = re.compile(r"^\d[\d,]*(?:\.\d+)?(?:\s*/-)?$")
 
 

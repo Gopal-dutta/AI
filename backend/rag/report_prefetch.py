@@ -6500,6 +6500,19 @@ JSON:"""
                 else:
                     fields.pop(_ppm.PARTICULARS_KEY, None)
                 _pp_notes = list(_pp.get("notes") or [])
+                # Case identity is the API's; the CONTRACT's own printed product
+                # is the policy-content source. A disagreement is surfaced, never
+                # silently resolved either way.
+                _fc = [n.strip() for n in str(fields.get("_fact_conflicts") or "").split(";")
+                       if n.strip() and not n.strip().startswith("POLICY_TYPE_CONFLICT")]
+                _ptc = _ppm.type_conflict_note(fields, prov, _pp)
+                if _ptc:
+                    _fc.append(_ptc)
+                if _fc:
+                    fields["_fact_conflicts"] = "; ".join(_fc)
+                    prov["_fact_conflicts"] = {"source": "repo:multi"}
+                else:
+                    fields.pop("_fact_conflicts", None)
             except Exception as _e:
                 log.warning("policy particulars skipped: %s", _e)
 
