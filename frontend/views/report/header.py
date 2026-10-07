@@ -144,42 +144,46 @@ def report_header(ctx) -> None:
                 value=st.session_state.rb_header.get("date", ""),
                 placeholder="e.g. 29/03/2026", key="hdr_date")
 
-            hdr_policy = st.text_input(
-                "Policy No.",
-                value=st.session_state.rb_header.get("policy_no", "")
-                or fields.get("policy_no", ""),
-                placeholder="AI-extracted policy number", key="hdr_policy_no")
-            st.session_state.rb_header["policy_no"] = hdr_policy
-            if hdr_policy:
-                fields["policy_no"] = hdr_policy
+            if "policy_no" not in ctx.common_rendered:   # one widget per fact
+                hdr_policy = st.text_input(
+                    "Policy No.",
+                    value=st.session_state.rb_header.get("policy_no", "")
+                    or fields.get("policy_no", ""),
+                    placeholder="AI-extracted policy number", key="hdr_policy_no")
+                st.session_state.rb_header["policy_no"] = hdr_policy
+                if hdr_policy:
+                    fields["policy_no"] = hdr_policy
 
             h1, h2 = st.columns(2)
-            ins_claim = h1.text_input(
-                "Insurer Claim No.",
-                value=st.session_state.rb_header.get("insurer_claim_no", "")
-                or fields.get("insurer_claim_no", ""),
-                placeholder="e.g. OC-27-1101-4010-00000005 or Awaited",
-                key="hdr_insurer_claim_no")
-            st.session_state.rb_header["insurer_claim_no"] = ins_claim
-            if ins_claim:
-                fields["insurer_claim_no"] = ins_claim
-            insd_claim = h2.text_input(
-                "Insured Claim No.",
-                value=st.session_state.rb_header.get("insured_claim_no", "")
-                or fields.get("insured_claim_no", "Awaited"),
-                placeholder="Awaited", key="hdr_insured_claim_no")
-            st.session_state.rb_header["insured_claim_no"] = insd_claim
-            if insd_claim:
-                fields["insured_claim_no"] = insd_claim
+            if "insurer_claim_no" not in ctx.common_rendered:   # one widget per fact
+                ins_claim = h1.text_input(
+                    "Insurer Claim No.",
+                    value=st.session_state.rb_header.get("insurer_claim_no", "")
+                    or fields.get("insurer_claim_no", ""),
+                    placeholder="e.g. OC-27-1101-4010-00000005 or Awaited",
+                    key="hdr_insurer_claim_no")
+                st.session_state.rb_header["insurer_claim_no"] = ins_claim
+                if ins_claim:
+                    fields["insurer_claim_no"] = ins_claim
+            if "insured_claim_no" not in ctx.common_rendered:   # one widget per fact
+                insd_claim = h2.text_input(
+                    "Insured Claim No.",
+                    value=st.session_state.rb_header.get("insured_claim_no", "")
+                    or fields.get("insured_claim_no", "Awaited"),
+                    placeholder="Awaited", key="hdr_insured_claim_no")
+                st.session_state.rb_header["insured_claim_no"] = insd_claim
+                if insd_claim:
+                    fields["insured_claim_no"] = insd_claim
 
-            hdr_insurer = st.text_area(
-                "Insurer (Name + Address) — shown in the report header above the title",
-                value=st.session_state.rb_header.get("insurer", "")
-                or fields.get("insurer", ""),
-                height=80, key="hdr_insurer")
-            st.session_state.rb_header["insurer"] = hdr_insurer
-            if hdr_insurer:
-                fields["insurer"] = hdr_insurer
+            if "insurer" not in ctx.common_rendered:   # one widget per fact
+                hdr_insurer = st.text_area(
+                    "Insurer (Name + Address) — shown in the report header above the title",
+                    value=st.session_state.rb_header.get("insurer", "")
+                    or fields.get("insurer", ""),
+                    height=80, key="hdr_insurer")
+                st.session_state.rb_header["insurer"] = hdr_insurer
+                if hdr_insurer:
+                    fields["insurer"] = hdr_insurer
         else:
             st.session_state.rb_header["date"] = st.text_input(
                 "Date (leave blank for today)",
@@ -258,22 +262,32 @@ def fire_report_header(ctx) -> None:
             value=st.session_state.rb_header.get("date", ""),
             placeholder="dd-mm-yyyy", key="fire_hdr_date")
 
+        # ONE widget per fact. A fact the Common information card already shows
+        # is edited THERE (it writes rb_header itself): a second input here kept
+        # its own stale widget state and wrote it back over the card's edit on
+        # the same run -- the edit never reached the report.
         c3, c4 = st.columns(2)
-        st.session_state.rb_header["policy_no"] = c3.text_input(
-            "Policy No.",
-            value=st.session_state.rb_header.get("policy_no", "")
-            or fields.get("policy_no", ""),
-            key="fire_hdr_policy_no")
-        st.session_state.rb_header["insurer_claim_no"] = c4.text_input(
-            "Insurers' Claim No.",
-            value=st.session_state.rb_header.get("insurer_claim_no", "")
-            or fields.get("insurer_claim_no", ""),
-            placeholder="Awaited", key="fire_hdr_insurer_claim_no")
-        st.session_state.rb_header["insurer"] = st.text_area(
-            "Insurer (Name + Address)",
-            value=st.session_state.rb_header.get("insurer", "")
-            or fields.get("insurer", ""),
-            height=80, key="fire_hdr_insurer")
+        if "policy_no" not in ctx.common_rendered:
+            st.session_state.rb_header["policy_no"] = c3.text_input(
+                "Policy No.",
+                value=st.session_state.rb_header.get("policy_no", "")
+                or fields.get("policy_no", ""),
+                key="fire_hdr_policy_no")
+        if "insurer_claim_no" not in ctx.common_rendered:
+            st.session_state.rb_header["insurer_claim_no"] = c4.text_input(
+                "Insurers' Claim No.",
+                value=st.session_state.rb_header.get("insurer_claim_no", "")
+                or fields.get("insurer_claim_no", ""),
+                placeholder="Awaited", key="fire_hdr_insurer_claim_no")
+        if "insurer" not in ctx.common_rendered:
+            st.session_state.rb_header["insurer"] = st.text_area(
+                "Insurer (Name + Address)",
+                value=st.session_state.rb_header.get("insurer", "")
+                or fields.get("insurer", ""),
+                height=80, key="fire_hdr_insurer")
+        if {"policy_no", "insurer_claim_no", "insurer"} & ctx.common_rendered:
+            st.caption("Policy No., Insurers' Claim No. and Insurer are edited in "
+                       "Common information above.")
 
     for key in ("ref_no", "policy_no", "insurer_claim_no", "insurer"):
         v = st.session_state.rb_header.get(key, "")

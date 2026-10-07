@@ -514,7 +514,7 @@ for _ in range(50):
     _pf = R.get_prefetch_status(SID, "ILA", "Fire", "Fire")["prefetch"]
 ok(len(GEN) == 1 and _pf.get("narrative_status") == "ready" and tree_hash() == _h1,
    "G6 50 polls after the asset exists: zero generations, the asset served, nothing changed on disk")
-ok(_pf["fields"].get(R.NARRATIVE_ASSET_KEY, "").startswith("fire-n2:"),
+ok(_pf["fields"].get(R.NARRATIVE_ASSET_KEY, "").startswith("fire-n3:"),
    "G7 the served asset carries its completion marker")
 # a Fire case with NO eyewitness statement: a blank key is a finished asset, never a reason to pay again
 SID2 = "ZQX_FIRE_REG_B_NOSTMT"
@@ -576,7 +576,7 @@ ok(M["page1"]["insurer_lines"] == ["The Qzz General Insurance Co. Ltd"],
 ok(POL["TOTAL SUM INSURED"]["value"] == "Rs. 15,60,00,000", "E3 TOTAL SUM INSURED = the policy's own total")
 _tbl = POL["SUM INSURED"].get("table") or {}
 ok(len(_tbl.get("rows") or []) == 7 and _tbl.get("total") == "Rs. 15,60,00,000"
-   and ["PLATE GLASS", "Rs. 50,00,000", False] in _tbl["rows"],
+   and ["Plate Glass", "Rs. 50,00,000", False] in _tbl["rows"],
    "E4 the schedule's item-wise Sum Insured, with its own total")
 ok(POL["EXCESS"]["value"].startswith("1. 5% of each claim") and "Terrorism" in POL["EXCESS"]["value"]
    and "To Be Filled" not in POL["EXCESS"]["value"], "E5 the policy's deductible clause as printed")

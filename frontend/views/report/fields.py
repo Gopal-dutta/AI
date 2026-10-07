@@ -135,6 +135,10 @@ def render_section(ctx, sec_name: str, field_list: list, title: str | None = Non
         if key == "co_insurance_rows":
             policy.co_insurance_editor(ctx, key, label)
             continue
+        if key in policy.FIRE_ROW_TABLES:
+            # Structured rows: a table of plain values, never the JSON behind it.
+            policy.fire_rows_editor(ctx, key, label, sec_name)
+            continue
 
         override = str(st.session_state.rb_fields.get(f"_label_{key}", "")).strip()
         display_label = override or label

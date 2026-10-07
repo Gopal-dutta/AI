@@ -77,6 +77,7 @@ LONG_FIELDS = {
     "fire_nature_extent", "fire_observations_final", "fire_pp_cause",
     "fire_pp_validity", "fire_pp_place", "fire_pp_property", "fire_pp_occupancy",
     "fire_pp_interest", "fire_insured_claim", "fire_provision_text", "fire_status",
+    "fire_related_policies",
 }
 
 # Fields whose lines are auto-bulleted when the payload is built.
@@ -193,15 +194,16 @@ _FIRE_POLICY = [
     ("fire_policy_occupancy", "Occupancy (as printed in the Policy)"),
     ("fire_type_of_shop", "Type of Shop"),
     ("fire_total_sum_insured", "Total Sum Insured"),
-    ("fire_si_rows", "Applicable Sum Insured Rows"),
+    ("fire_si_rows", "Sum Insured Details"),
     ("fire_excess_rows", "Applicable Excess"),
+    ("fire_related_policies", "Related Policies"),
 ]
 
 _FIRE_NARRATIVE = [
     ("fire_preamble", "Preamble"),
     ("about_the_insured", "About the Insured"),
     ("fire_circumstances", "Circumstances of Loss"),
-    ("fire_eyewitness", "Statement of Eyewitness"),
+    ("fire_eyewitness", "Statement of Eyewitness (the complete statement, printed between Quote and Unquote)"),
     ("fire_nature_extent", "Nature & Extent of Damage"),
     ("fire_observations_final", "Observations & Findings"),
 ]

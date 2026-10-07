@@ -92,6 +92,14 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_policy_validation_runner.py` | P11 offline acceptance of the resumable validation runner `tools/policy_validation_runner.py`: P8 raw-reply-first / native reuse, P9 raw + MappingResult checkpoints (any saved attempt of the SAME request is replayed, never re-sent), the outbound guard (case, operation, cost cap, unknown-cost stop, pre-summary stop — refusals are `ProviderGuardStop`, a BaseException, so no semantic `except Exception` turns a refusal into a provider attempt), atomic install, the production-wired fake P8 -> P9 -> derive -> install -> report route + its zero-delta rerun, multi-document resume, the 11-point production-wired crash matrix (crashes are BaseException kills; per-row first / restart P8 / P9 calls, completed-request repeats 0, DOCX / PDF generated vs reused), DOCX / PDF reuse bound to the FULL report snapshot identity (case state, report data, derivation, mapping, engine + suffix, EXTRACT_VERSION, MAPPING_VERSION) AND the artifact SHA, with negative tests per component, the CLI `--run-real` path with an INJECTED provider transport (`--authorized CASE` must equal `--case`, allowed operations, cost cap, unknown cost, every report-stage provider operation refused), SUMMARY_COMPLETE before FIRST_TRANSPORT, `--dry-run`, the REPORT PROFILE (department / sub_type from the saved report-prefetch slot, `--report-type` explicit, never ReportRequest's 'Solar' default; part of the report snapshot identity) and the zero-AI REPORT READINESS gate (`--through-report` with a narrative asset not saved where `_resolve_narrative` reuses it stops in PRECHECK, `REPORT_NOT_DETERMINISTIC_READY`, 0 transport; a semantic run is never blocked and the same audit later resumes `--through-report` with 0 repeated P8 / P9), the A88 rules (a structurally valid but incomplete mapping stops at P9 with `MAPPING_INCOMPLETE`: case state untouched, no derive / install, evidence kept, a rerun makes no new call; the current mapping version (p9.5) then completes with 0 P8 calls and installs into `installs/attempt-001`; two install attempts leave attempt-001 byte-identical); the historical unknown-cost ACKNOWLEDGEMENT (an unacknowledged unknown attempt blocks; a wrong request id / case / attempt / evidence / operator, a copied audit, an edited fingerprint or ledger row never unblocks; `--acknowledge-unknown` needs `--authorized CASE` and never runs with `--run-real`; the exact one excuses ONE `policy_mapping` transport and is consumed first; the ledger still counts the attempt unknown; a new unknown attempt, `policy_read` and report operations stay blocked). It stubs `load_project_env` (a later import reloads `.env` with override=True and pointed the synthetic cases at REAL storage) and asserts every run stays inside its temp tree |
 | `test_provider_accounting.py` | provider timeout + accounting (P11 H2 / H3), offline (scripted httpx, temp ledger, budget file untouched): the read timeout is REQUEST-AWARE and bounded (`router.read_timeout`: a P8 full read gets its allowance-sized timeout, classify / narrative keep the base, the ceiling holds); EVERY outbound attempt is a ledger row (success observed; timeout / transport / HTTP error with usage unavailable, cost unknown, tokens and cost NULL — never 0; a malformed body keeps its reported usage); attempts numbered, retries bounded, repeated timeouts fail closed; no secret in any row; `get_case_ledger`, the attribution telemetry and `llm_cost_report.py` count unknown attempts apart; historical rows load |
 
+| `test_report_quality_contract.py` | the report-quality pass, Fire ILA + Engineering ILA through the REAL path (`tools/_report_quality_fixture.py`: prepared narrative on a scripted router -> GET hand-over -> Builder edits -> `_generate_report_impl` -> DOCX + PDF): SCREEN == REPORT for ~30 field kinds incl. structure edits, edit 2 replaces edit 1, untouched derived value recomposes / real edit wins; soft wraps, NBSP, tabs, no line break in a justified paragraph; casing (sentence case, Smart Title, protected tokens, idempotent); numeric Annexures (1 first, contiguous, same source same number, DOCX = PDF, no file name); observations (no cap, grouping, varied openers, no fact lost); zero network |
+| `test_builder_structured_policy.py` | Sum Insured / Excess as plain tables in the Builder (Fire + Engineering, no visible JSON anywhere), a cell edit keeps the row's metadata, the payload's SI rebuild, the REAL Builder via AppTest (edits through widgets land in the structured record; the Common-card claim-number edit survives -- one widget per fact) |
+| `test_statement_fidelity.py` | the Fire statement record and its guards (English = its own transcription, summary refused, speaker name only from the statement, [illegible] / [unclear]); English and Hindi synthetic statements end to end: complete, ordered, first person, dates / times / numbers / names / negations / uncertainty kept, Quote -> statement -> Unquote in DOCX and PDF, Builder = model = DOCX = PDF, statement edit 1 / edit 2 round trip, GET x20 and DOCX / PDF make zero provider calls |
+
+`tools/report_quality_offline.py [OUT_DIR]` is not a test -- it writes the offline
+SIMULATED-AI Fire ILA (English + Hindi statement), Engineering ILA and FSR DOCX / PDF
+for visual review (default `D:\REPORT_QUALITY_OFFLINE_<timestamp>`), zero network.
+
 `tools/policy_replay.py [GOLDEN ...] [--synthetic] [--trail] [--json]` is not a test
 — it runs the P6 derivation over the committed policy goldens (synthetic / confirmed
 NORMATIVE, drafts ADVISORY), scores `expected_derivation`, machine-checks every
@@ -841,6 +849,30 @@ cached values (`report.py::_gc`).
   unit ("20MW" -> "20 MW") but never splits an identifier ("3A450975",
   "MH12AB") or an ordinal; `MD_UNDERSCORE_RE` never eats an identifier's
   underscores.
+- **SOURCE SOFT WRAPS.** A PDF's visual line breaks are not structure:
+  `collapse_source_soft_wraps` (phrase mode for one logical item -- a policy row,
+  an excess clause -- every break / tab / NBSP / glued comma is one space; prose
+  mode joins a break inside a paragraph unless the line closes a sentence or the
+  next is a list item / 'Label:' line). A manual line break inside a JUSTIFIED
+  Word paragraph stretches that line to the full measure (the giant gaps), and a
+  glued "a,b,c" run is one unbreakable token that stretches the line before it;
+  the Fire DOCX therefore never puts a line break inside a paragraph (each line
+  its own row). Never applied to an address.
+- **CASING.** Only SHOUTING text (>= 70% upper case) is restyled -- `style_prose`
+  (sentence case, abbreviation-safe sentences) for prose keys, `smart_title`
+  (per item for a comma list) for item / SI labels; protected acronyms
+  (`PROTECTED_TOKENS`), units after a figure (kW, kV, MW, kWh ...), identifiers,
+  initials and the case's own party names are kept; mixed-case text is never
+  lowered; never `.lower()` over a report; idempotent; spelling never corrected.
+  Applied where the Builder is handed fields (`_with_regarding_full` ->
+  `_report_style_fields`) and at generation (`_apply_fmt`), so SCREEN == REPORT;
+  a value the surveyor genuinely edited prints AS TYPED.
+- **ANNEXURES.** A client citation is a NUMBER only -- "(Annexure 3)", no colon,
+  never a file or document-type name. `_AnnexNumberer` numbers in reading order
+  (first cited = 1, contiguous, same source = same number, an upload-order prefix
+  "01-" ignored), per render, both renderers (Fire included) -- DOCX = PDF; the
+  register keeps the real identity internally. A section that forbids citations
+  stays citation-free; numbering never adds one.
 
 ### 6.4 Report-type ownership
 
@@ -863,10 +895,18 @@ This holds in the Report Builder and in both renderers. The other report type's
 narrative stays STORED — hidden, never destroyed. Neither type ever reads the
 other's occurrence content.
 
-ILA occurrence: at most `repo_narrative._ILA_MAX_BULLETS` (7) bullets, aiming at
-6-7 where the evidence supports them, each a self-contained point. It NEVER
-pads: three supported points stay three. It is generated ON DEMAND, so a
-case-level prefetch never pays for a report nobody asked for.
+ILA observation points (the Engineering ILA occurrence AND the Fire Observations &
+Findings, one rule `repo_narrative._OBS_COUNT_RULE`): ordinarily 3-7 substantial
+points; a complex loss 8-10; more than 10 only where distinct material findings
+cannot be combined without losing a fact. It is a GUIDE for the model, never a
+deterministic cap: no code cuts the list (a cap dropped material evidence), and
+it NEVER pads (three supported points stay three). Affected-property detail is
+grouped into one or two substantial points, never one bullet per item
+(`group_micro_bullets` folds a run of >= 3 one-fact bullets into one point, every
+sentence kept); repeated openings ("We observed that ...") are varied
+(`vary_openers`, a neutral connective; what was observed is unchanged). The
+deterministic intimation-delay point is added once, last. Generated ON DEMAND, so
+a case-level prefetch never pays for a report nobody asked for.
 
 **Only an EXPLICIT action generates a report-type narrative** (ILA occurrence, the
 Fire ILA sections): `POST /report/prefetch/{sid}/narrative` (the Report Builder
@@ -881,7 +921,7 @@ generated asset is persisted under the (case, report type) lock the moment it
 exists, case-keyed (`uploads/<case>/reports/<TYPE>.narrative.json`, never the
 ref-keyed field cache), so the second of two concurrent DOCX / PDF jobs reuses it.
 A profile whose narrative RULES changed (`report._NARRATIVE_ASSET_VERSION`, Fire
-`fire-n2`) reuses only an asset carrying that marker; an unmarked or older one is
+`fire-n3`) reuses only an asset carrying that marker; an unmarked or older one is
 not served as current.
 
 **ONE FINAL ASSET.** The section is the model's bullets PLUS deterministic
@@ -1107,6 +1147,30 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
   it hands the Builder (derived keys and narrative sections); a value posted back
   with its own fingerprint is untouched — never an edit in front of a newer
   narrative or a corrected fact. DB-saved field overrides go through the same rule.
+- **STATEMENT = TESTIMONY.** Between Quote and Unquote prints the COMPLETE
+  statement: its own words when it is English (the transcription itself, visual
+  wraps / OCR spaces cleaned only -- never a grammar fix), else its complete,
+  faithful English translation; never a summary, never third person, nothing
+  added or dropped, [illegible] / [unclear] for the unreadable span only. The
+  statement call (`_p_fire_eyewitness`) is a transcription task returning a RECORD
+  (`repo_narrative.statement_record` -> `fire_statement`: source document, pages,
+  speaker role, speaker name ONLY when the statement itself gives it, language,
+  original transcription, English text, unreadable spans); `fire_eyewitness` is
+  its English text, which the Builder shows and the surveyor may edit (the edit
+  prints). A summary-shaped answer is refused (no section rather than a summary in
+  a quote). Testimony is never edited by the cause guard, the measurement
+  reconciliation, casing or money formatting, and other sections never copy it --
+  "the guard reported noticing smoke" is never "the fire started". The record is
+  part of the narrative asset (`fire-n3`): GET polls and both renderers reuse it.
+- **Structured Sum Insured / Excess in the Builder**: `fire_si_rows` /
+  `fire_excess_rows` are edited as tables of plain cells (`policy.fire_rows_editor`:
+  Insured Interest / Section | Sum Insured, Excess Type / Applicability | Applicable
+  Excess; add, remove, restore a held-back `_fire_candidates` row); a cell edit
+  changes THAT record, every other key kept; never JSON on screen.
+- **Builder structure prints** (`_fire_builder_structure`): a renamed field prints
+  under its new label, a removed field / hidden section does not print, an added
+  field prints in its section, an added section at the end of the body.
+  `fire_related_policies` is a derived key like the others.
 
 ## 7. Extraction rules
 
@@ -1363,6 +1427,10 @@ function — **the frontend holds no second extraction or report-data path.**
 - `state/session.clear_case_state()` drops every case-scoped widget key on a
   workspace switch, or a value typed in case A is shown and saved in case B.
 - `views/report/payload.py` is the ONE place editor state becomes a request.
+- **ONE widget per fact.** A fact the Common information card shows (policy no.,
+  claim no., insurer) is never a second input in a header expander: the second
+  widget kept its own stale state and wrote it back over the card's edit on the
+  same run, so the edit never reached the report.
 - The Fire editor (`schema.fire_field_sections`) shows only Fire keys, each the
   value the Fire report prints (§6.7); `_fact_conflicts` is shown in the
   reconciliation panel as "Documents disagree".
@@ -1431,20 +1499,18 @@ as `AttributeError: Open.SaveAs`.
 
 *Replace this whole section when the next implementation completes. Do not append.*
 
-**Pass:** Fire ILA integrity pass (2026-10-06) — implemented and verified OFFLINE; the **controlled REAL Fire pilot
-(AKG/DL/26-27/04555) is NOT RUN — awaiting the operator's confirmation that the exposed API keys were rotated, and
-approval.** Diagnosis (audit, no secrets: `D:\FIRE_04555_REPAIR_AUDIT_20261006_174039`): the pilot was served under
-`POLICY_ENGINE=v2` only because the operator's shell carried the variable (`.env` has none; `load_dotenv(override=True)`
-overrides only keys it has) — stamp `2026-09-24.p1+policy_engine.v2.p9.a87`, 6 `policy_read` + 2 `policy_mapping`
-ledger rows. Generic fixes (§5.10, §6.4, §6.7, §9): party noise guard; claim number paired per policy;
-`policy_particulars`; schedule ranking + S0 route honoured; intimated vs noticed time; the statement's own author;
-fail-closed cause rules + `fire_cause_guard`; every survey day + chronology; estimate label; LOR pending; affected-item
-semantics; PDF row pagination; GET read-only + completion marker + case-keyed asset + explicit `POST
-/report/prefetch/{sid}/narrative`; upload prefetch in the case's own department; Builder seeds; `/api/health` engine
-status; `rebuild_case.py --overrides`. `DERIVED_VERSION` 2026-10-06.f1; `EXTRACT_VERSION` p8.7, `MAPPING_VERSION` p9.5
-and the v2 suffix `+policy_engine.v2.p9.a87` UNCHANGED; `POLICY_ENGINE` default `v1`, v2 opt-in.
-`tools/test_fire_04555_regression.py` 112 / 112; every other suite as at `86c5041` (the five known reds below are
-byte-identical) and `test_report_spec` now green (it crashed on the saved 04555 report's AFFECTED ITEMS LayoutError).
+**Pass:** Report quality, Fire + Engineering (2026-10-07, branch `report-quality-fire-engg-review`, on top of the
+Fire integrity pass `c0a64ce` and the flexible-pagination pass `c183230`) — implemented and verified OFFLINE only
+(simulated provider answers, zero network). SCREEN == REPORT for values AND Builder structure (Fire honours renamed /
+removed / hidden / added fields and sections; one widget per fact in the header); Sum Insured / Excess as plain Builder
+tables; source soft wraps, casing and numeric Annexures (§6.3); the observation count guide replaces the 7-point cap
+(§6.4); the Fire statement is the complete transcription / translation record, never a summary (§6.7, narrative asset
+`fire-n3`). `EXTRACT_VERSION` p8.7, `MAPPING_VERSION` p9.5, the v2 suffix `+policy_engine.v2.p9.a87` and `DERIVED_VERSION`
+2026-10-06.f1 UNCHANGED; `POLICY_ENGINE` default `v1`, v2 opt-in. The **controlled REAL Fire pilot
+(AKG/DL/26-27/04555) is NOT RUN** — it needs the operator's confirmation that the exposed API keys were rotated and the
+explicit live approval; no Engineering live case has been named. Earlier diagnosis of that pilot (audit, no secrets:
+`D:\FIRE_04555_REPAIR_AUDIT_20261006_174039`): it was served under `POLICY_ENGINE=v2` only because the operator's shell
+carried the variable (`.env` has none). The five known reds below are unchanged in count and reason.
 
 The P11 record below is as last committed (`86c5041`); this pass did not touch P8 / P9 or the 03986 audit.
 
@@ -1476,7 +1542,7 @@ generation; no Project 2. `POLICY_ENGINE` defaults to `v1`; every v1 path is ret
    "schedule" (P8 read it as a policy; the Fire layer ranks it below the printed schedule); P8 quarantined the BLUS
    item rows (flattened table text — recovered from geometry outside the engine); the P8 legacy projection read the
    financiers as co-insurers; P9 left the sections uncertain; a JIR "night shift of 30-09" produced a surveyor-only
-   date-of-loss FACT_CONFLICT. Every existing Fire case's saved narrative (no `fire-n2` marker) is regenerated ONCE at
+   date-of-loss FACT_CONFLICT. Every existing Fire case's saved narrative (no `fire-n3` marker) is regenerated ONCE at
    its next explicit narrative request.
 1. Only after the user's explicit authorization: the operator acknowledgement of the p9.4 HTTP 400 attempt
    (`--acknowledge-unknown 0e5b3654…f0 --provider-request-id req_011CfkQ2cH2bTgfWkY1aRQAy --evidence

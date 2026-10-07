@@ -398,6 +398,115 @@ def category_panel(cats=None, title: str = "Policy items", key: str = "pol") -> 
                         st.rerun()
 
 
+# ── Fire Sum Insured / Excess tables ────────────────────────────────────────
+# fire_si_rows / fire_excess_rows are STRUCTURED rows (JSON). The surveyor sees a
+# table of plain values -- never the JSON -- and edits the cells; the row dict is
+# kept whole (section, source_file, source_pages, sl_no, level, value_kind,
+# relevance ...), so an edited cell changes THAT record and the renderer reads
+# the same record. One value, never a UI copy beside a hidden renderer copy.
+FIRE_ROW_TABLES = {
+    # key: (label field, value field, label heading, value heading, candidate list)
+    "fire_si_rows": ("description", "amount", "Insured Interest / Section",
+                     "Sum Insured", "sum_insured"),
+    "fire_excess_rows": ("claim_type", "text", "Excess Type / Applicability",
+                         "Applicable Excess", "excess"),
+}
+_FIRE_ROW_META = (("section", "Section"), ("relevance", "Why it applies"),
+                  ("source_file", "Source document"), ("source_pages", "Pages"),
+                  ("sl_no", "Policy serial"), ("value_kind", "Kind"))
+
+
+def json_rows(raw) -> list:
+    """The row dicts of a structured field; [] for anything else."""
+    try:
+        rows = json.loads(raw) if str(raw or "").strip() else []
+    except (TypeError, ValueError):
+        return []
+    return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+
+
+def fire_row_view(key: str, raw) -> list:
+    """(label, value) pairs a surveyor sees for a structured Fire field --
+    plain values, no JSON. Pure, so the no-JSON contract is testable offline."""
+    a, b = FIRE_ROW_TABLES[key][:2]
+    return [(str(r.get(a) or ""), str(r.get(b) or "")) for r in json_rows(raw)]
+
+
+def fire_rows_with_edit(rows: list, i: int, label: str, value: str, key: str) -> list:
+    """`rows` with row i's two visible cells replaced; every other key of every
+    row kept as it was."""
+    a, b = FIRE_ROW_TABLES[key][:2]
+    out = [dict(r) for r in rows]
+    if 0 <= i < len(out):
+        out[i][a], out[i][b] = label, value
+    return out
+
+
+def fire_rows_editor(ctx, key: str, label: str, section: str) -> None:
+    a, b, ha, hb, cand_list = FIRE_ROW_TABLES[key]
+    gen = ctx.gen(section)
+    rows = json_rows(ctx.fields.get(key))
+    st.markdown(f"**{_e(label)}**")
+    if not rows:
+        st.caption("No applicable row. Add one by hand, or bring one back from "
+                   "the held-back list below.")
+    else:
+        h1, h2, _h3 = st.columns([5.2, 3.6, 1.2])
+        h1.markdown(f"**{ha}**")
+        h2.markdown(f"**{hb}**")
+    new_rows = []
+    for i, row in enumerate(rows):
+        c1, c2, c3 = st.columns([5.2, 3.6, 1.2])
+        va = c1.text_input(ha, value=str(row.get(a) or ""), label_visibility="collapsed",
+                           key=f"_fr_{key}_a_{i}_g{gen}")
+        vb = c2.text_input(hb, value=str(row.get(b) or ""), label_visibility="collapsed",
+                           key=f"_fr_{key}_b_{i}_g{gen}")
+        with c3.popover("Details", use_container_width=True):
+            for mk, ml in _FIRE_ROW_META:
+                if str(row.get(mk) or "").strip():
+                    st.caption(f"{ml}: {row.get(mk)}")
+            if st.button("Remove row", key=f"_fr_{key}_del_{i}_g{gen}",
+                         use_container_width=True):
+                kept = [r for j, r in enumerate(rows) if j != i]
+                st.session_state.rb_fields[key] = json.dumps(kept, ensure_ascii=False)
+                ctx.fields[key] = st.session_state.rb_fields[key]
+                ctx.bump_gen(section)
+                ws.save_overrides()
+                st.rerun()
+        new_rows.append(fire_rows_with_edit([row], 0, va, vb, key)[0])
+    held = [c for c in json_rows(ctx.fields.get("_fire_candidates"))
+            if c.get("list") == cand_list]
+    b1, _ = st.columns([2, 5])
+    if b1.button("Add row", key=f"_fr_{key}_add_g{gen}"):
+        new_rows.append({a: "", b: "", "selected": True})
+        st.session_state.rb_fields[key] = json.dumps(new_rows, ensure_ascii=False)
+        ctx.fields[key] = st.session_state.rb_fields[key]
+        ctx.bump_gen(section)
+        st.rerun()
+    if held:
+        with st.expander(f"Held back ({len(held)}) — not judged applicable", expanded=False):
+            for j, c in enumerate(held):
+                h1, h2 = st.columns([8, 1.6])
+                h1.markdown(f'<div class="evidence"><b>{_e(c.get(a) or c.get("name"))}</b>'
+                            f'{" — " + _e(c.get(b)) if c.get(b) else ""}<br>'
+                            f'<span class="evidence-why">{_e(c.get("reason"))}</span></div>',
+                            unsafe_allow_html=True)
+                if h2.button("Add to table", key=f"_fr_{key}_restore_{j}_g{gen}",
+                             use_container_width=True):
+                    restored = {k: v for k, v in c.items() if k not in ("list", "name", "reason")}
+                    new_rows.append(dict(restored, selected=True,
+                                         relevance="selected by the surveyor"))
+                    st.session_state.rb_fields[key] = json.dumps(new_rows, ensure_ascii=False)
+                    ctx.fields[key] = st.session_state.rb_fields[key]
+                    ctx.bump_gen(section)
+                    ws.save_overrides()
+                    st.rerun()
+    val = json.dumps(new_rows, ensure_ascii=False) if (rows or new_rows) else str(
+        ctx.fields.get(key) or "")
+    ctx.edited[key] = val
+    st.session_state.rb_fields[key] = val
+
+
 # ── Co-insurance table ──────────────────────────────────────────────────────
 def co_insurance_editor(ctx, key: str, label: str) -> None:
     gen = ctx.gen(POLICY_SECTION)

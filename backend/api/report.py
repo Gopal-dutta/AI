@@ -25,6 +25,7 @@ from backend.rag.report_text import (
     fmt_money, money_in_text, normalize_list_text, is_list_text,
     to_english_text, parse_list, BULLET, SUB_BULLET, canonical_party,
     strip_extraction_language, MD_UNDERSCORE_RE, NUM_UNIT_RE,
+    collapse_source_soft_wraps, smart_title, style_prose, is_shouting,
 )
 
 load_project_env()
@@ -133,7 +134,10 @@ _NARRATIVE_KEYS = _FSR_NARRATIVE_KEYS
 # The Fire ILA's report-type narrative (repo_narrative FIRE_NARRATIVE_KEYS).
 _FIRE_ILA_NARRATIVE_KEYS = ("fire_circumstances", "fire_eyewitness",
                             "fire_nature_extent", "fire_observations",
-                            "fire_pp_cause", "fire_semantic")
+                            "fire_pp_cause", "fire_semantic",
+                            # the statement RECORD behind fire_eyewitness: source,
+                            # pages, speaker, language, original transcription
+                            "fire_statement")
 
 
 def _is_fire_ila(department: str, report_type: str) -> bool:
@@ -163,7 +167,10 @@ NARRATIVE_ASSET_KEY = "narrative_asset"
 # a new one. A profile not listed reuses any saved asset, as before.
 #   fire-n2  2026-10-06: fail-closed cause / origin / time / statement-author /
 #            count rules and the cause guard (repo_narrative.fire_cause_guard)
-_NARRATIVE_ASSET_VERSION = {"fire_ila": "fire-n2"}
+#   fire-n3  2026-10-07: the statement is the COMPLETE transcription / English
+#            translation (fire_statement record), never a summary; observations
+#            are no longer cut at 7
+_NARRATIVE_ASSET_VERSION = {"fire_ila": "fire-n3"}
 
 
 def _narrative_profile(report_type: str, department: str = "") -> str:
@@ -1091,13 +1098,16 @@ def _smart_caps(v: str, word_wise: bool = False) -> str:
 # order the reader meets it — so the numbers always ascend down the page.
 # Both renderers walk the report in the same order, so both produce the same
 # numbering. Idempotent: a citation that is already a number is left alone.
-_ANNEX_CITE_RE = re.compile(r"(Annexure\s*[:\-]\s*)([^)\n]+)")
+_ANNEX_CITE_RE = re.compile(r"(Annexure\s*[:\-–—]\s*)([^)\n]+)")
 _ANNEX_EXT_RE = re.compile(r"\.(pdf|docx?|xlsx?|jpe?g|png|tiff?|txt)$", re.I)
 
 
 def _annex_key(label: str) -> str:
     """Normalise a citation label so the variants of one file collapse."""
     s = _ANNEX_EXT_RE.sub("", str(label or "").strip())
+    # an upload-order prefix ("01-Intimation Mail") is not part of the name:
+    # the same document cited with and without it is ONE annexure
+    s = re.sub(r"^\s*\d{1,3}\s*[-_.)\s]\s*(?=[A-Za-z])", "", s)
     return re.sub(r"[^a-z0-9]+", "", s.lower())
 
 
@@ -1149,9 +1159,11 @@ class _AnnexNumberer:
                     nums.append(n)
             if not nums:
                 return m.group(0)
-            # ascending, de-duplicated, inside a single citation
+            # ascending, de-duplicated, inside a single citation. The client
+            # sees the NUMBER only -- "(Annexure 3)", no colon, never a file or
+            # document-type name (the register keeps the identity internally).
             uniq = sorted(dict.fromkeys(nums))
-            return head + ", ".join(str(n) for n in uniq)
+            return "Annexure " + ", ".join(str(n) for n in uniq)
 
         return _ANNEX_CITE_RE.sub(_sub, text)
 
@@ -1994,11 +2006,11 @@ def compose_ila_occurrence(raw: dict) -> str:
             bl.append(extra)
             _have.add(_norm(extra))
 
-    # 2. the section's bullet ceiling, counting the delay point WITHIN it.
-    from backend.rag.repo_narrative import _ILA_MAX_BULLETS
+    # 2. NO deterministic ceiling: a cap here dropped supported material points
+    #    (the model is guided to 3-7 / 8-10, repo_narrative._OBS_COUNT_RULE).
+    #    The delay point is never the model's -- any it wrote is replaced.
     _delay = _intimation_delay_note(raw)
     bl = [b for b in bl if "delay in intimation" not in b.lower()]
-    bl = bl[:_ILA_MAX_BULLETS - (1 if _delay else 0)]
 
     # 3. the deterministic intimation-delay point: > 14 calendar days only,
     #    computed from the recorded dates and never written by the model.
@@ -2953,8 +2965,10 @@ def _normalize_si_rows(raw_f):
                     level = 1
                 rows.append({
                     "sl_no": "",          # generated below, never from the AI
-                    "description": _si_clean_desc(
-                        _si_label_override(raw_f, key, desc)),
+                    # one logical phrase (source wraps / tabs / glued commas
+                    # gone), Smart Title Case per item when the source shouts
+                    "description": smart_title(collapse_source_soft_wraps(_si_clean_desc(
+                        _si_label_override(raw_f, key, desc)), phrase=True), segments=True),
                     "amount": str(item.get("amount", "") or "").strip(),
                     "level": max(0, min(level, 4)),
                     "value_kind": str(item.get("value_kind", "") or "main_si"),
@@ -3427,6 +3441,10 @@ def _vary_we(v):
         if first[0]:      # leave the section's own opening sentence alone
             first[0] = False
             return m.group(0)
+        # after a connective ("Further, we observed that two ...") the clause
+        # continues the sentence: no capital in mid-sentence
+        if m.string[max(0, m.start() - 2):m.start()] == ", ":
+            return m.group(1)
         return m.group(1).upper()
     return _WE_THAT_RE.sub(_sub, s)
 
@@ -3661,6 +3679,7 @@ _JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
                       "fire_si_rows", "fire_excess_rows", "fire_property_definitions",
                       "fire_claimed_contents", "fire_semantic", "_fire_candidates",
                       "fire_covered_items", "fire_spec_conflicts", "_fire_seed",
+                      "fire_statement",
                       "_policy_selection", "_policy_identity",
                       # POLICY_ENGINE=v2: the surveyor-only derivation and the
                       # applicable-limits block data (never money-formatted)
@@ -3669,10 +3688,72 @@ _JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
                       "policy_particulars"}
 
 
-def _apply_fmt(fields):
+# ── Report style: source soft wraps + casing (report_text) ───────────────────
+# PROSE keys: sentence case where a sentence shouts, source visual wraps joined
+# (paragraphs / list items kept). ITEM keys: Smart Title Case of a shouting line.
+# Applied wherever the Builder is handed fields (_with_regarding_full) AND at
+# generation (_apply_fmt, after the manual edits), so SCREEN == REPORT and a
+# manual edit is normalised for spacing / casing only. Idempotent. Never on a
+# name, an address, a date, an amount, an identifier or a JSON payload.
+_STYLE_PROSE_KEYS = frozenset((
+    "preamble", "about_the_insured", "item_description", "page1_survey_brief",
+    "project_description", "incident_in_brief", "cause_of_loss", "our_observations",
+    "nature_extent_of_damage", "observation_and_findings", "ila_occurrence",
+    "pp_cause_of_loss", "pp_policy_validity", "pp_place_risk_location",
+    "pp_property_covered", "pp_risk_occupancy", "pp_insurable_interest",
+    "basis_of_reserve", "fire_circumstances", "fire_nature_extent", "fire_observations",
+    "fire_observations_final", "fire_pp_cause", "fire_preamble", "fire_pp_validity",
+    "fire_pp_place", "fire_pp_property", "fire_pp_occupancy", "fire_pp_interest",
+    "fire_insured_claim", "fire_provision_text", "fire_status")) | _EXCESS_KEYS
+# fire_affected_items is not here: its untouched value is composed from the
+# styled item keys, and an edited one is the surveyor's reading, printed as typed.
+_STYLE_ITEM_KEYS = frozenset(("affected_item_name", "affected_items_specification"))
+# Testimony: only OCR whitespace / visual wraps are touched -- no casing, no
+# money or date rewriting, no list re-marking (repo_narrative._statement_text).
+_VERBATIM_KEYS = frozenset(("fire_eyewitness",))
+
+
+def _style_value(k: str, v):
+    if not isinstance(v, str) or not v.strip():
+        return v
+    if k in _VERBATIM_KEYS:
+        return collapse_source_soft_wraps(v)
+    if k in _STYLE_PROSE_KEYS:
+        return style_prose(collapse_source_soft_wraps(v), keep=_STYLE_KEEP)
+    if k in _STYLE_ITEM_KEYS:
+        return "\n".join(smart_title(ln, keep=_STYLE_KEEP)
+                         for ln in collapse_source_soft_wraps(v).split("\n"))
+    return v
+
+
+# The case's own proper phrases, restored in their own casing inside a shouting
+# sentence (set per call by _report_style_fields from the fields themselves).
+_STYLE_KEEP: Tuple[str, ...] = ()
+
+
+def _report_style_fields(fields: Dict[str, Any], as_typed=()) -> Dict[str, Any]:
+    """`fields` with the report style applied to its prose / item keys (in place)."""
+    global _STYLE_KEEP
+    keep = []
+    for k in ("insured_name", "insurer_name", "insured", "insurer"):
+        nm = str(fields.get(k) or "").split("\n")[0].strip()
+        nm = re.sub(r"^M/s\.?\s*", "", nm, flags=re.I).strip()
+        if nm and not is_shouting(nm):
+            keep.append(nm)
+    _STYLE_KEEP = tuple(keep)
+    for k in list(fields):
+        if k in as_typed:
+            continue          # the surveyor's own text prints as typed
+        if k in _STYLE_PROSE_KEYS or k in _STYLE_ITEM_KEYS or k in _VERBATIM_KEYS:
+            fields[k] = _style_value(k, fields[k])
+    return fields
+
+
+def _apply_fmt(fields, as_typed=()):
+    _report_style_fields(fields, as_typed)
     for k,v in list(fields.items()):
         if not v: continue
-        if k in _JSON_PAYLOAD_KEYS: continue
+        if k in _JSON_PAYLOAD_KEYS or k in _VERBATIM_KEYS: continue
         v = _strip_md(_fix_spacing(str(v)))
         # Fix "Mid-\nnight" in policy period, remove leading "From "
         if k == "policy_period":
@@ -3799,7 +3880,7 @@ FIRE_DERIVED_KEYS = ("fire_affected_items", "fire_type_of_shop", "fire_total_sum
                      "fire_preamble", "fire_observations_final", "fire_pp_validity",
                      "fire_pp_place", "fire_pp_property", "fire_pp_occupancy",
                      "fire_pp_interest", "fire_insured_claim", "fire_provision_text",
-                     "fire_status")
+                     "fire_status", "fire_related_policies")
 # Data keys the editor shows as the report prints them (display form).
 _FIRE_SHOWN_DATA_KEYS = ("fire_loss_location", "fire_survey_location", "fire_risk_location")
 
@@ -3835,7 +3916,6 @@ _FIRE_PREAMBLE_P2_NEUTRAL = ("During the survey, we recorded the statement of th
 _FIRE_PREAMBLE_P3_NONPHYS = ("Based on our survey, preliminary verification, and "
                              "discussions held during the survey, we hereby submit this "
                              "Immediate Loss Advice Report (ILA).")
-_FIRE_OBS_MAX = 7                  # model bullets; the stock line adds one more
 
 # The data-source matrix: every Fire ILA value, where it comes from, and how.
 FIRE_SOURCE_MAP = [
@@ -3867,7 +3947,7 @@ FIRE_SOURCE_MAP = [
     ("Time of loss",             "CLAIM DOCUMENT","statement / survey notes / fire report"),
     ("About the insured",        "LLM",           "common narrative, generated once per case"),
     ("Circumstances of loss",    "LLM",           "fire_circumstances (claim documents only)"),
-    ("Eyewitness statement",     "LLM",           "fire_eyewitness (first-person summary); section omitted when there is none"),
+    ("Eyewitness statement",     "CLAIM DOCUMENT","fire_statement record: the COMPLETE statement (English source verbatim, else its complete English translation), never a summary; section omitted when there is none"),
     ("Nature & extent",          "LLM",           "fire_nature_extent"),
     ("Observations (bullets)",   "LLM",           "fire_observations"),
     ("Purview: cause of loss",   "LLM",           "fire_pp_cause"),
@@ -4012,7 +4092,27 @@ def _fire_duration(t) -> str:
 
 
 def _fire_paras(v) -> List[str]:
-    return [p.strip() for p in re.split(r"\n\s*\n|\n", _gc(v)) if p.strip()]
+    """Paragraphs of a Fire prose value: source visual wraps joined first (a
+    wrap is not a paragraph), shouting sentences in sentence case."""
+    return [p.strip() for p in re.split(r"\n\s*\n|\n", _style_value(
+        "fire_circumstances", _gc(v)) or "") if p.strip()]
+
+
+def _fire_label(v) -> str:
+    """A policy row label (Sum Insured item, excess type): ONE logical phrase --
+    no source line break, tab or glued comma -- in Smart Title Case per item."""
+    return smart_title(collapse_source_soft_wraps(_gc(v), phrase=True).rstrip(" ,;"),
+                       segments=True)
+
+
+def _fire_statement_paras(v) -> List[str]:
+    """The quoted statement's paragraphs: its OWN words, cleaned of OCR
+    whitespace and visual wraps only (no casing, money, date or list rewrite)."""
+    s = collapse_source_soft_wraps(str(v or "").replace("\r", ""))
+    # A line break the collapse kept (after a sentence, before a 'Label:' line)
+    # is the statement's own line: its own paragraph, never a manual break
+    # inside a justified paragraph (Word stretches that line).
+    return [p.strip() for p in re.split(r"\n", s or "") if p.strip()]
 
 
 def _fire_shop(business: str) -> str:
@@ -4351,8 +4451,10 @@ def compose_fire_ila(report: dict) -> dict:
             source="DETERMINISTIC" if total_txt else "",
             doc="sum of the printed sum insured rows", kind="deterministic" if total_txt else "")
     ex_rows = [r for r in (_fire_json(raw, "fire_excess_rows") or []) if isinstance(r, dict)]
-    ex_lines = [money_in_text(f"{r.get('claim_type')}: {r.get('text')}" if len(ex_rows) > 1
-                              and r.get("claim_type") else str(r.get("text") or ""))
+    def _ex_text(v):
+        return money_in_text(style_prose(collapse_source_soft_wraps(_gc(v), phrase=True)))
+    ex_lines = [(f"{_fire_label(r.get('claim_type'))}: {_ex_text(r.get('text'))}"
+                 if len(ex_rows) > 1 and r.get("claim_type") else _ex_text(r.get("text")))
                 for r in ex_rows]
     ex_src = _fire_source(prov, "fire_excess_rows")
     for r in ex_rows:
@@ -4381,14 +4483,14 @@ def compose_fire_ila(report: dict) -> dict:
     si_table = None
     if si_rows:
         si_table = {"header": ["Insured Item", "Sum Insured"],
-                    "rows": [[_gc(r.get("description")), fmt_money(r.get("amount")), not c]
+                    "rows": [[_fire_label(r.get("description")), fmt_money(r.get("amount")), not c]
                              for r, c in zip(si_rows, counted)],
                     "total": sel_total_txt}
     elif prim_items:
         # Nothing judged applicable yet: the schedule as the policy prints it, every
         # item and its own total -- a description of the policy, not a selection.
         si_table = {"header": ["Insured Item (as per policy schedule)", "Sum Insured"],
-                    "rows": [[_gc(r["description"]), fmt_money(r.get("amount")), False]
+                    "rows": [[_fire_label(r["description"]), fmt_money(r.get("amount")), False]
                              for r in prim_items],
                     "total": pol_total_txt}
     # RELATED POLICIES: every other policy supplied with, or named for, this loss --
@@ -4414,6 +4516,14 @@ def compose_fire_ila(report: dict) -> dict:
         rec("Related policy " + str(r["policy_no"]), line, source="POLICY+CLAIM DOCUMENT",
             doc=str(r.get("source_document") or "") or "claim correspondence", kind="deterministic",
             evidence=str(r.get("claim_no_basis") or ""))
+    # The related-policy lines are a derived Builder field like the others: the
+    # composed lines while untouched, the surveyor's lines once edited.
+    rel_edit = edited("fire_related_policies")
+    if rel_edit:
+        rel_lines = [ln.strip() for ln in rel_edit.split("\n") if ln.strip()]
+        rec("Related policies", "\n".join(rel_lines), source="USER", doc="Report Builder edit",
+            kind="user_edit")
+    V["fire_related_policies"] = "\n".join(rel_lines)
     # Keep the applicable excess visibly attached to Policy Particulars before
     # the nested SI table continues onto the following page.
     pol_rows = [
@@ -4490,14 +4600,20 @@ def compose_fire_ila(report: dict) -> dict:
     rec("About the Insured", "\n\n".join(about) or FIRE_USER_FILL, "about_the_insured" if about else "")
     circ = _fire_drop_title(_fire_paras(raw.get("fire_circumstances")), "CIRCUMSTANCES OF LOSS")
     rec("Circumstances of Loss", "\n\n".join(circ) or FIRE_USER_FILL, "fire_circumstances" if circ else "")
-    stmt = _fire_paras(raw.get("fire_eyewitness"))
+    # The statement printed between Quote and Unquote is the COMPLETE statement
+    # (its own words, or their complete English translation -- repo_narrative.
+    # statement_record), never a summary; the record keeps its source.
+    stmt = _fire_statement_paras(raw.get("fire_eyewitness"))
+    srec = _fire_json(raw, "fire_statement")
+    srec = srec if isinstance(srec, dict) else {}
     # WHO gave the statement: its author as the statement ITSELF records them
     # (fire_statement_by, e.g. "Security Guard"). The person in whose presence the
     # survey was held -- or any contact person -- is never taken to be the author
     # unless the statement names that same person; never `intimate_person` either.
     present = re.sub(r"\s*\([^)]*\)\s*$", "", _gc(raw.get("held_in_presence_of"))
                      .split("\n")[0]).strip().rstrip(",;")
-    author = _gc(raw.get("fire_statement_by")).split("\n")[0].strip().rstrip(".,;")
+    author = (_gc(raw.get("fire_statement_by")).split("\n")[0].strip().rstrip(".,;")
+              or str(srec.get("speaker_role") or "").strip().rstrip(".,;"))
     person = present if (author and present and _norm_item_text(present)
                          and _norm_item_text(present) in _norm_item_text(author)) else ""
     is_insured = bool(person) and _norm_item_text(person) in _norm_item_text(insured_name)
@@ -4507,13 +4623,24 @@ def compose_fire_ila(report: dict) -> dict:
         rec("Statement given by", "", source="not stated",
             doc="the statement does not record its author; the survey contact is not assumed",
             kind="deterministic")
-    rec("Statement of Eyewitness", " ".join(stmt), "fire_eyewitness" if stmt else "",
-        source="" if stmt else "omitted", kind="" if stmt else "no statement in the documents")
+    if stmt and srec and (prov.get("fire_eyewitness") or {}).get("source") != "manual":
+        rec("Statement of Eyewitness", "\n\n".join(stmt), source="CLAIM DOCUMENT",
+            doc=str(srec.get("source_document") or ""),
+            kind=("verbatim_transcription" if str(srec.get("source_language") or "")
+                  .lower().startswith("english") else "complete_translation"),
+            evidence="pages %s; language %s; speaker %s%s" % (
+                srec.get("source_pages") or "?", srec.get("source_language") or "?",
+                srec.get("speaker_role") or "not stated",
+                ("; unreadable: " + ", ".join(srec.get("unreadable_spans") or []))
+                if srec.get("unreadable_spans") else ""))
+    else:
+        rec("Statement of Eyewitness", "\n\n".join(stmt), "fire_eyewitness" if stmt else "",
+            source="" if stmt else "omitted", kind="" if stmt else "no statement in the documents")
     nature = _fire_drop_title(_fire_paras(raw.get("fire_nature_extent")), "NATURE & EXTENT OF DAMAGE",
                               "NATURE AND EXTENT OF DAMAGE")
     rec("Nature & Extent of Damage", " ".join(nature) or FIRE_USER_FILL, "fire_nature_extent" if nature else "")
     obs = [re.sub(r"^\s*[•➤◦\-*]\s*", "", ln).strip()
-           for ln in _gc(raw.get("fire_observations")).split("\n") if ln.strip()][:_FIRE_OBS_MAX]
+           for ln in _gc(raw.get("fire_observations")).split("\n") if ln.strip()]
     obs = [o for o in obs if o]
     rec("Observations & Findings (LLM bullets)", "\n".join(obs) or "", "fire_observations" if obs else "")
     stock = {k: _gc(raw.get(f"fire_stock_{k}")).strip() for k in ("total", "damaged", "safe")}
@@ -4662,7 +4789,7 @@ def compose_fire_ila(report: dict) -> dict:
         # loss: state that, with its figure, and leave the definition question
         # open rather than answering it.
         _what = items or affected_names
-        _secs = [f"‘{_gc(r.get('description')).strip()}’ (Sum Insured {fmt_money(r.get('amount'))})"
+        _secs = [f"‘{_fire_label(r.get('description'))}’ (Sum Insured {fmt_money(r.get('amount'))})"
                  for r, c in zip(si_rows, counted) if c and _gc(r.get("description")).strip()]
         prop_txt = (f"The claim has been lodged for {_what}. As per the policy schedule, the "
                     f"cover applicable to this loss is " + " and ".join(_secs) + ". Whether the "
@@ -4817,28 +4944,32 @@ def compose_fire_ila(report: dict) -> dict:
         amount = fmt_money(row.get("amount"))
         if not applies or not amount:
             continue
-        label = re.sub(r"\s*\([^)]*\)", "", str(row.get("description") or "")).strip()
-        if label:
-            applicable_si_parts.append(f"{label} SI of {amount}")
+        # The CATEGORY only: each component's figure is in the Sum Insured
+        # table, and the provision paragraph never repeats the schedule. The
+        # first item of a long policy row names its category.
+        label = _fire_label(re.sub(r"\s*\([^)]*\)", "", str(row.get("description") or ""))
+                            ).split(", ")[0].strip()
+        if label and label not in applicable_si_parts:
+            applicable_si_parts.append(label)
     # The APPLICABLE Sum Insured is what the applicability engine selected; the
     # policy's own total is a different figure and is never called "applicable".
     _app_txt = sel_total_txt if si_rows else ""
     if tsi_edit:
         _app_txt = total_txt
     if _app_txt and applicable_si_parts:
-        total_si_sentence = ("The applicable total Sum Insured under the relevant sections is "
-                              f"{_app_txt}, comprising " + ", ".join(applicable_si_parts[:-1])
-                              + (" and " if len(applicable_si_parts) > 1 else "")
-                              + (applicable_si_parts[-1] if applicable_si_parts else "") + ".")
+        total_si_sentence = ("The applicable Sum Insured under the relevant sections is "
+                             f"{_app_txt}, comprising " + ", ".join(applicable_si_parts[:-1])
+                             + (" and " if len(applicable_si_parts) > 1 else "")
+                             + applicable_si_parts[-1] + ".")
     elif _app_txt:
-        total_si_sentence = (f"The applicable total Sum Insured under the relevant sections is "
+        total_si_sentence = (f"The applicable Sum Insured under the relevant sections is "
                              f"{_app_txt}.")
     elif pol_total_txt:
         total_si_sentence = (f"The total Sum Insured under the policy is {pol_total_txt}; the Sum "
                              f"Insured applicable to the affected property is subject to its "
                              f"allocation against the items of the policy schedule.")
     else:
-        total_si_sentence = (f"The applicable total Sum Insured under the relevant sections is "
+        total_si_sentence = (f"The applicable Sum Insured under the relevant sections is "
                              f"Rs. {_FIRE_SLOT}.")
     # Estimate, applicable SI and reserve are three figures, never substituted.
     _claim_v = _amount_value_of(loss_claimed) if loss_claimed else None
@@ -4846,14 +4977,13 @@ def compose_fire_ila(report: dict) -> dict:
     if _claim_v and _si_v and _claim_v > _si_v:
         total_si_sentence += (" The estimated loss exceeds the applicable Sum Insured." if _app_txt
                               else " The estimated loss exceeds the total Sum Insured under the policy.")
-    prov_txt = (f"The Insured estimated their loss of {loss_claimed or 'Rs. ' + _FIRE_SLOT}. "
+    prov_txt = (f"The Insured estimated their loss at {loss_claimed or 'Rs. ' + _FIRE_SLOT}. "
                 f"{total_si_sentence} "
-                f"Hence, based on our {'physical inspection' if physical else 'survey'} "
-                f"and preliminary verification of the "
-                f"available information, the Underwriters are advised to maintain the "
-                f"precautionary reserve amount of {provision_amt or 'Rs. ' + _FIRE_SLOT} (approx.) "
-                f"at this stage (subject to the terms and conditions of the policy and revision "
-                f"upon receipt of the required documents from the Insured).")
+                f"Based on our {'physical inspection' if physical else 'survey'} and "
+                f"preliminary verification, the underwriters are advised to maintain a "
+                f"precautionary reserve of {provision_amt or 'Rs. ' + _FIRE_SLOT} at this "
+                f"stage, subject to the policy terms and revision on receipt of the required "
+                f"documents.")
     rec("Provision Amount paragraph", prov_txt, source="DETERMINISTIC",
         doc="template: estimatedLoss + total sum insured + user input", kind="deterministic_template")
     # STATUS: the fixed LOR sentence, with the LOR's date (the API's lorDate, or the
@@ -4901,11 +5031,143 @@ def compose_fire_ila(report: dict) -> dict:
         {"key": "status", "title": "STATUS", "kind": "paras",
          "paras": final("fire_status", status, "Status")},
     ]
-    sections = [s for s in sections if s]
+    sections = _fire_builder_structure([s for s in sections if s], raw, report or {})
     V.update(fire_loss_location=place, fire_survey_location=survey_loc, fire_risk_location=risk)
     return {"profile": "fire_ila", "page1": page1, "sections": sections,
             "values": V, "provenance": P, "source_map": [
                 {"value": a, "source_class": b, "rule": c} for a, b, c in FIRE_SOURCE_MAP]}
+
+
+# ── Fire ILA: the Report Builder's structure edits ───────────────────────────
+# SCREEN == REPORT for what the surveyor does to the Builder's STRUCTURE, not
+# only its values: a renamed field prints under its new label, a removed field /
+# a hidden section does not print, a field or section the surveyor added prints
+# where they added it. The Fire composer used to ignore all four (the Engineering
+# renderer honours them), so a Fire report silently dropped the surveyor's own
+# rows. Builder key -> the model element that prints it.
+_FIRE_KEY_ROW = {
+    "date_of_loss": ("claim_details", "DATE OF LOSS"),
+    "date_of_intimation": ("claim_details", "DATE OF INTIMATION TO US"),
+    "date_of_survey": ("claim_details", "DATE OF SURVEY"),
+    "fire_loss_location": ("claim_details", "PLACE OF LOSS"),
+    "cause_of_loss_brief": ("claim_details", "CAUSE OF LOSS"),
+    "fire_affected_items": ("claim_details", "AFFECTED ITEMS"),
+    "md_intimated_loss": ("claim_details", FIRE_EST_LOSS_LABEL),
+    "fire_provision_amount": ("claim_details", "PROVISION AMOUNT"),
+    "policy_no": ("policy_particulars", "POLICY TYPE & NO."),
+    "policy_period": ("policy_particulars", "PERIOD OF INSURANCE"),
+    "fire_type_of_shop": ("policy_particulars", "TYPE OF SHOP"),
+    "fire_total_sum_insured": ("policy_particulars", "TOTAL SUM INSURED"),
+    "fire_si_rows": ("policy_particulars", "SUM INSURED"),
+    "fire_excess_rows": ("policy_particulars", "EXCESS"),
+    "fire_related_policies": ("policy_particulars", "RELATED POLICY"),
+}
+_FIRE_KEY_SECTION = {
+    "fire_preamble": "preamble", "about_the_insured": "about",
+    "fire_circumstances": "circumstances", "fire_eyewitness": "eyewitness",
+    "fire_nature_extent": "nature", "fire_observations_final": "observations",
+    "fire_insured_claim": "insured_claim", "fire_provision_text": "provision",
+    "fire_status": "status",
+}
+_FIRE_KEY_PURVIEW = {"fire_pp_cause": 0, "fire_pp_validity": 1, "fire_pp_place": 2,
+                     "fire_pp_property": 3, "fire_pp_occupancy": 4, "fire_pp_interest": 5}
+# Builder section -> the model sections it edits (hide) and where an added field
+# of it prints (after the last of them).
+_FIRE_BUILDER_SECTIONS = {
+    "1. CLAIM DETAILS": ("claim_details",),
+    "2. POLICY PARTICULARS": ("policy_particulars",),
+    "3. REPORT NARRATIVE": ("preamble", "about", "circumstances", "eyewitness", "nature",
+                            "observations"),
+    "4. POLICY PURVIEW": ("purview",),
+    "5. FINAL DETAILS": ("insured_claim", "provision", "status"),
+}
+_ROMAN = ("i.", "ii.", "iii.", "iv.", "v.", "vi.", "vii.", "viii.", "ix.", "x.", "xi.", "xii.")
+
+
+def _fire_builder_structure(sections: List[Dict[str, Any]], raw: dict,
+                            report: dict) -> List[Dict[str, Any]]:
+    """`sections` with the Builder's renames, removals, hidden sections and added
+    fields / sections applied. Pure; a report with none of them is unchanged."""
+    def lbl(k):
+        return _gc(raw.get(f"_label_{k}")).strip()
+
+    deleted = set()
+    for _sec, keys in ((report or {}).get("deleted_fields") or {}).items():
+        deleted.update(keys or [])
+    hidden = {str(h) for h in ((report or {}).get("hidden_sections") or [])}
+    by_key = {s.get("key"): s for s in sections}
+
+    for k, (skey, label) in _FIRE_KEY_ROW.items():
+        sec = by_key.get(skey)
+        if not sec:
+            continue
+        rows = sec.get("rows") or []
+        if k in deleted:
+            sec["rows"] = [r for r in rows if r.get("label") != label]
+        elif lbl(k):
+            for r in rows:
+                if r.get("label") == label:
+                    r["label"] = lbl(k)
+    for k, skey in _FIRE_KEY_SECTION.items():
+        if skey in by_key and k in deleted:
+            sections = [s for s in sections if s.get("key") != skey]
+        elif skey in by_key and lbl(k):
+            by_key[skey]["title"] = lbl(k)
+    pv = by_key.get("purview")
+    if pv:
+        subs = list(pv.get("subsections") or [])
+        keep = []
+        for k, i in sorted(_FIRE_KEY_PURVIEW.items(), key=lambda kv: kv[1]):
+            if i >= len(subs) or k in deleted:
+                continue
+            if lbl(k):
+                subs[i] = dict(subs[i], title=lbl(k))
+            keep.append(subs[i])
+        pv["subsections"] = [dict(s, num=_ROMAN[n]) for n, s in enumerate(keep)]
+
+    for bsec, skeys in _FIRE_BUILDER_SECTIONS.items():
+        if bsec in hidden:
+            sections = [s for s in sections if s.get("key") not in skeys]
+    # Fields the surveyor added to a Builder section print in that section.
+    for bsec, items in ((report or {}).get("custom_fields") or {}).items():
+        items = [c for c in items or [] if isinstance(c, dict)
+                 and str(c.get("value") or "").strip() and bsec not in hidden]
+        skeys = _FIRE_BUILDER_SECTIONS.get(bsec)
+        if not items or not skeys:
+            continue
+        present = [s for s in sections if s.get("key") in skeys]
+        if not present:
+            continue
+        last = present[-1]
+        if last.get("kind") == "table":
+            last.setdefault("rows", []).extend(
+                {"label": str(c.get("label") or "").strip() or "ADDITIONAL DETAIL",
+                 "value": _gc(c.get("value"))} for c in items)
+        elif last.get("kind") == "subsections":
+            subs = last.setdefault("subsections", [])
+            for c in items:
+                subs.append({"num": _ROMAN[min(len(subs), len(_ROMAN) - 1)],
+                             "title": (str(c.get("label") or "").strip() or "Additional detail").upper(),
+                             "paras": _fire_paras(c.get("value")) or [_gc(c.get("value"))]})
+        else:
+            at = sections.index(last) + 1
+            for j, c in enumerate(items):
+                sections.insert(at + j, {
+                    "key": "custom_" + str(c.get("key") or j), "kind": "paras",
+                    "title": (str(c.get("label") or "").strip() or "Additional detail").upper(),
+                    "paras": _fire_paras(c.get("value")) or [_gc(c.get("value"))]})
+    # Sections the surveyor added print at the end of the report body.
+    for cs in (report or {}).get("custom_sections") or []:
+        if not isinstance(cs, dict) or str(cs.get("name") or "") in hidden:
+            continue
+        rows = [{"label": str(r.get("label") or "").strip(), "value": _gc(r.get("value"))}
+                for r in cs.get("rows") or [] if isinstance(r, dict)
+                and str(r.get("value") or "").strip()]
+        if rows:
+            sections.append({"key": "custom_section_" + str(cs.get("id") or len(sections)),
+                             "kind": "table", "title": str(cs.get("name") or "").strip().upper(),
+                             "rows": rows})
+    return sections
 
 
 def fire_builder_fields(fields: Dict[str, Any],
@@ -4929,7 +5191,8 @@ def fire_builder_fields(fields: Dict[str, Any],
     # newer narrative or a corrected fact; only a real edit does.
     seed = {k: _fire_fp(out[k]) for k in FIRE_DERIVED_KEYS}
     seed.update({k: _fire_fp(out[k]) for k in _FIRE_ILA_NARRATIVE_KEYS
-                 if k != "fire_semantic" and str(out.get(k) or "").strip()})
+                 if k not in ("fire_semantic", "fire_statement")
+                 and str(out.get(k) or "").strip()})
     out["_fire_seed"] = json.dumps(seed)
     return out
 
@@ -5319,7 +5582,10 @@ def _builder_norm(v) -> str:
         ln = re.sub(r"\s+", " ", _BUILDER_MARK_RE.sub("", ln)).strip()
         if ln:
             lines.append(ln)
-    return "\n".join(lines)
+    # where a line breaks is formatting too: the Builder is handed text with
+    # source visual wraps joined (report_text.collapse_source_soft_wraps), and an
+    # autosave carrying the old breaks is not an edit
+    return " ".join(lines)
 
 
 def builder_value_changed(handed, sent) -> bool:
@@ -5425,8 +5691,10 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
         log.debug("Narrative resolution skipped: %s", _e)
 
     if req.manual_fields:
-        _apply_builder_edits(req, fields, prov, req.manual_fields)
-    fields = _apply_fmt(fields)
+        _user_keys = _apply_builder_edits(req, fields, prov, req.manual_fields)
+    else:
+        _user_keys = []
+    fields = _apply_fmt(fields, as_typed=set(_user_keys))
     clean_obs = {k:_strip_md(str(obs.get(k) or fields.get(k,"")))
                  for k in ("incident_in_brief","our_observations","cause_of_loss")}
     # Load user overrides from DB (merge with request overrides)
@@ -5645,8 +5913,9 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths):
 
     def t(s):
         # A value left for the surveyor prints RED wherever it appears.
+        # A citation prints as its NUMBER ("(Annexure 2)"), never a file name.
         return FIRE_USER_FILL_RE.sub(lambda m: f'<font color="{FIRE_USER_FILL_HEX}">{m.group(0)}</font>',
-                                     _dev_font_wrap(_si_esc(s)))
+                                     _dev_font_wrap(_si_esc(_annex_apply(str(s or "")))))
 
     st_title = ParagraphStyle("fz_title", parent=S["body"], fontName=BF,
                               fontSize=REPORT_FONT_PT + 2,
@@ -7528,7 +7797,9 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
     RED = RGBColor.from_string(FIRE_USER_FILL_HEX.lstrip("#"))
 
     def runs(p, text, **fmt):
-        """`text` as runs; a value left for the surveyor prints RED."""
+        """`text` as runs; a value left for the surveyor prints RED; a citation
+        prints as its number (the PDF's twin)."""
+        text = _annex_apply(str(text or ""))
         pos = 0
         for m in FIRE_USER_FILL_RE.finditer(text):
             if m.start() > pos:
@@ -7714,8 +7985,11 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
             return para(row.cells[0], first=True, align=align, after=after)
 
         if s["kind"] == "paras":
+            # A line break is a paragraph of its own -- never a manual break
+            # inside a justified paragraph (Word stretches the line it ends).
             for x in s["paras"]:
-                runs(cp(), x)
+                for ln in [y for y in str(x).split("\n") if y.strip()] or [""]:
+                    runs(cp(), ln.strip())
         elif s["kind"] == "bullets":
             for x in s["items"]:
                 p = cp(after=3)
@@ -7741,9 +8015,10 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
                 pf.keep_with_next = True       # the title row with its FIRST row only
                 _set_font(p.add_run(f"{sub['num']}\t{sub['title']}:"), bold=True)
                 for x in sub["paras"]:
-                    q = cp()
-                    q.paragraph_format.left_indent = Cm(0.9)
-                    runs(q, x)
+                    for ln in [y for y in str(x).split("\n") if y.strip()] or [""]:
+                        q = cp()
+                        q.paragraph_format.left_indent = Cm(0.9)
+                        runs(q, ln.strip())
         box_rows(t)
         widths(t, (W_CM,))
         para(doc, after=2)
@@ -8926,7 +9201,10 @@ def _with_regarding_full(fields: Dict[str, Any]) -> Dict[str, Any]:
     renderers use puts the screen and the report back in agreement; the <b>
     spans are kept because both renderers read them out of override text.
     """
-    out = dict(fields or {})
+    # Every Builder seam passes here (/report/prefetch, /report/fields and the
+    # _builder_handed baseline): the Builder is handed the STYLED text, the same
+    # text _apply_fmt prints, so a casing / soft-wrap fix is never an "edit".
+    out = _report_style_fields(dict(fields or {}))
     try:
         composed = _compose_regarding_v2(out, "")
         if composed and composed.strip():

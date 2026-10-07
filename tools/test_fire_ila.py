@@ -180,7 +180,14 @@ class FireStubRouter:
         if is_narrative and "CIRCUMSTANCES OF LOSS" in prompt:
             return FIRE_NARRATIVE_ANSWERS["fire_circumstances"]
         if is_narrative and "STATEMENT OF EYEWITNESS" in prompt:
-            return FIRE_NARRATIVE_ANSWERS["fire_eyewitness"]
+            # The statement call is a TRANSCRIPTION: it answers with the record
+            # (repo_narrative.statement_record), never a summary.
+            return json.dumps({
+                "found": True, "source_document": "statement", "source_pages": "1",
+                "speaker_role": "", "speaker_name": "", "source_language": "English",
+                "transcription_original": FIRE_NARRATIVE_ANSWERS["fire_eyewitness"],
+                "translation_english": FIRE_NARRATIVE_ANSWERS["fire_eyewitness"],
+                "unreadable_spans": [], "confidence": "high"}, ensure_ascii=False)
         if is_narrative and "NATURE & EXTENT OF DAMAGE" in prompt:
             return FIRE_NARRATIVE_ANSWERS["fire_nature_extent"]
         if is_narrative and "OBSERVATIONS & FINDINGS" in prompt:

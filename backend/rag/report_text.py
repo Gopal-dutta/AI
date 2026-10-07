@@ -552,3 +552,207 @@ def canonical_report_text(s: str) -> str:
     if not s or not isinstance(s, str):
         return s
     return normalize_list_text(money_in_text(strip_extraction_language(to_english_text(s))))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# SOURCE SOFT WRAPS — a PDF's visual line breaks are not report structure
+# ─────────────────────────────────────────────────────────────────────────────
+# A policy schedule printed "Plant &\nMachinery,lift,gen.set,painting\nbooth":
+# the line breaks are where the PDF column ended. Carried into a justified Word
+# paragraph each one is a manual line break, and Word stretches the line that
+# ends in it to the full measure -- the giant word gaps. A comma with no space
+# after it glues a run of words into one unbreakable token, which stretches the
+# line BEFORE it the same way. Deterministic; structure is kept: a blank line
+# (paragraph), a list item, a line that closes a sentence and a "Label:" line
+# are never joined. Never applied to an address (its lines are intended).
+_WRAP_MARKER_RE = re.compile(
+    rf"^\s*(?:[{_BULLET_CLASS}\-*]\s|\(?(?:\d{{1,3}}|[a-zA-Z]|[ivxIVX]{{1,5}})[.)]\s)")
+_WRAP_LABEL_RE = re.compile(r"^\s*[A-Za-z][\w /.&()-]{0,30}:\s")
+_WRAP_CLOSE_RE = re.compile(r"[.!?:;]['\")\]”’]*\s*$")
+_SPACE_RUN_RE = re.compile(r"[ \t   ]+")
+_COMMA_GLUE_RE = re.compile(r"(?<=[A-Za-z)]),(?=[A-Za-z(]|\d)")
+
+
+def _wrap_line(s: str) -> str:
+    return _COMMA_GLUE_RE.sub(", ", _SPACE_RUN_RE.sub(" ", s)).strip()
+
+
+def collapse_source_soft_wraps(text, phrase: bool = False) -> str:
+    """`phrase` -- ONE logical item (a table label, a policy row, an excess
+    clause): every line break, tab, NBSP and run of spaces is one space.
+    Otherwise (prose): a single line break inside a paragraph is a visual wrap
+    unless the line closes a sentence or the next line is a list item / a
+    'Label:' line. Idempotent."""
+    if not text or not isinstance(text, str):
+        return text
+    s = text.replace("\r\n", "\n").replace("\r", "\n")
+    if phrase:
+        return _wrap_line(s.replace("\n", " "))
+    out: List[str] = []
+    for para in re.split(r"\n[ \t ]*\n", s):
+        lines = [_wrap_line(ln) for ln in para.split("\n")]
+        merged: List[str] = []
+        for ln in (x for x in lines if x):
+            if (merged and not _WRAP_MARKER_RE.match(ln) and not _WRAP_LABEL_RE.match(ln)
+                    and not _WRAP_CLOSE_RE.search(merged[-1])):
+                merged[-1] = merged[-1] + " " + ln
+            else:
+                merged.append(ln)
+        if merged:
+            out.append("\n".join(merged))
+    return "\n\n".join(out)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# REPORT CASING — a shouting source never shouts in the report
+# ─────────────────────────────────────────────────────────────────────────────
+# Only SHOUTING text is touched (>= 70% of its letters upper case): a value
+# already written in mixed case keeps every capital it has, so a proper noun
+# typed normally is never lowered. Inside shouting text the deterministic layer
+# cannot tell a proper noun from a word, so it keeps what it CAN recognise --
+# protected acronyms, units after a figure, identifiers (any token glued to a
+# digit), initials (B.M.), vowel-less tokens (SGL) -- and the caller may name
+# the case's own proper phrases (`keep`: insured, insurer, places), restored in
+# their own casing. Never `.lower()` over a whole report.
+PROTECTED_TOKENS = frozenset((
+    "SCADA", "CCTV", "OEM", "IGBT", "WTG", "AC", "DC", "SI", "BI", "MD", "FIR", "JIR",
+    "GST", "PAN", "LOR", "ILA", "FSR", "MOM", "UPS", "VFD", "PLC", "PCB", "LED",
+    "LCD", "CNC", "HVAC", "SMPS", "PV", "HT", "LT", "BLUS", "STFI", "EEI", "CPM",
+    "NOC", "GI", "PVC", "HDPE", "RCC", "LPG", "CNG", "GPS", "ATM", "CPU", "DG",
+    "II", "III", "IV", "VI", "VII", "VIII", "IX", "XI", "XII", "INR", "USA", "UK"))
+_UNIT_CANON = {"MW": "MW", "KW": "kW", "KV": "kV", "KVA": "kVA", "KWH": "kWh",
+               "MWH": "MWh", "TPH": "TPH", "MVA": "MVA", "KWP": "kWp", "MWP": "MWp",
+               "MVAR": "MVAr", "HP": "HP", "RPM": "RPM", "MM": "mm", "KG": "kg",
+               "KM": "km", "MT": "MT", "KL": "kL"}
+_SMALL_WORDS = frozenset(("a", "an", "and", "as", "at", "by", "for", "from", "in",
+                          "into", "of", "on", "or", "the", "to", "with", "per"))
+_LEGAL_CANON = {"M/S": "M/s", "M/S.": "M/s.", "LTD": "Ltd", "LTD.": "Ltd.", "PVT": "Pvt",
+                "PVT.": "Pvt.", "LLP": "LLP", "CO.": "Co.", "RS": "Rs", "RS.": "Rs.",
+                "NO.": "No.", "NOS": "Nos", "NOS.": "Nos."}
+_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z'.&/-]*")
+_SENT_SPLIT_RE = re.compile(r"(?<=[.!?])(\s+)")
+
+
+def is_shouting(s) -> bool:
+    letters = [c for c in str(s or "") if c.isalpha() and c.isascii()]
+    return len(letters) >= 4 and sum(c.isupper() for c in letters) / len(letters) >= 0.7
+
+
+def _keep_upper(w: str) -> bool:
+    core = w.strip(".'&/-")
+    up = core.upper()
+    return (up in PROTECTED_TOKENS
+            or bool(re.fullmatch(r"(?:[A-Za-z]\.)+[A-Za-z]?\.?", w))         # B.M., K.W
+            or (len(core) >= 2 and core.isalpha() and not re.search(r"[AEIOUY]", up)))
+
+
+def _case_token(w: str, after_figure: bool, title: bool, first: bool) -> str:
+    up = w.upper()
+    if after_figure and up.rstrip(".") in _UNIT_CANON:
+        return _UNIT_CANON[up.rstrip(".")] + w[len(up.rstrip(".")):]
+    if up in _LEGAL_CANON:
+        return _LEGAL_CANON[up]
+    if _keep_upper(w):
+        return up
+    if "/" in w.strip("/") and w.replace("/", "").isalpha():
+        return "/".join(_case_token(p, False, title, first and i == 0)
+                        for i, p in enumerate(w.split("/")))
+    if "-" in w.strip("-"):
+        return "-".join(_case_token(p, False, title, first and i == 0) if p else p
+                        for i, p in enumerate(w.split("-")))
+    low = w.lower()
+    if title and not (low in _SMALL_WORDS and not first):
+        return low[:1].upper() + low[1:]
+    return low
+
+
+def _restyle(s: str, title: bool, keep) -> str:
+    out, pos, first = [], 0, True
+    for m in _TOKEN_RE.finditer(s):
+        out.append(s[pos:m.start()])
+        tok = m.group(0)
+        glued = m.start() > 0 and s[m.start() - 1].isdigit()
+        after_fig = bool(re.search(r"\d\s?$", s[max(0, m.start() - 2):m.start()]))
+        if glued and tok.upper().rstrip(".") not in _UNIT_CANON:
+            out.append(tok)                       # part of an identifier: as written
+        elif m.end() < len(s) and s[m.end()].isdigit():
+            out.append(tok)                       # 'ABC123', 'SG-2100X': identifier
+        else:
+            out.append(_case_token(tok, after_fig, title, first))
+        first, pos = False, m.end()
+    out.append(s[pos:])
+    r = "".join(out)
+    for k in keep or ():
+        k = str(k or "").strip()
+        if len(k) >= 3:
+            r = re.sub(re.escape(k), lambda _m, _k=k: _k, r, flags=re.I)
+    return r
+
+
+def _cap_first(s: str) -> str:
+    """Capital first letter -- only when the sentence opens with a word ('5% of
+    claim' stays as it is)."""
+    m = re.search(r"[A-Za-z0-9]", s)
+    if not m or not s[m.start()].isalpha():
+        return s
+    return s[:m.start()] + s[m.start()].upper() + s[m.start() + 1:]
+
+
+def smart_title(text, keep=(), segments: bool = False) -> str:
+    """An ITEM / SPECIFICATION label in Smart Title Case, only when it shouts:
+    'SGL MAKE 2100 KW WIND POWER GENERATOR' -> 'SGL Make 2100 kW Wind Power
+    Generator'. Figures, identifiers and protected acronyms are kept.
+    `segments`: a comma-separated item LIST (a policy row) -- each item that
+    shouts or is all lower case is titled on its own, a mixed-case item is kept.
+    Spelling is never corrected: the words are the source's."""
+    if not text or not isinstance(text, str):
+        return text
+    if segments:
+        # only a list that SHOUTS somewhere is a raw source list; a label already
+        # written in sentence case ("Contents (Stock, furniture ...)") is kept
+        if not any(is_shouting(seg) for seg in text.split(", ")):
+            return text
+        return ", ".join(_restyle(seg, True, keep) if (is_shouting(seg) or (
+            seg.islower() and len(seg.split()) <= 4)) else seg for seg in text.split(", "))
+    if not is_shouting(text):
+        return text
+    return "\n".join(_restyle(ln, True, keep) for ln in text.split("\n"))
+
+
+def style_prose(text, keep=()) -> str:
+    """Professional sentence case for SHOUTING sentences of prose; a sentence
+    already in mixed case is untouched. Per line and per sentence, so one
+    shouting line inside normal prose is fixed alone. Idempotent."""
+    if not text or not isinstance(text, str):
+        return text
+    lines = []
+    for ln in text.split("\n"):
+        raw = _SENT_SPLIT_RE.split(ln)
+        # an abbreviation ('PVT.', 'NO.', 'MR.', 'B.M.') does not end a sentence
+        parts: List[str] = []
+        for i in range(0, len(raw), 2):
+            seg, gap = raw[i], (raw[i + 1] if i + 1 < len(raw) else "")
+            if parts and _ABBREV_END_RE.search(parts[-2] if len(parts) >= 2 else ""):
+                parts[-2] += parts[-1] + seg
+                parts[-1] = gap
+            else:
+                parts += [seg, gap]
+        changed = False
+        for i in range(0, len(parts), 2):
+            if is_shouting(parts[i]):
+                lead = re.match(rf"^\s*(?:[{_BULLET_CLASS}\-*]\s*)?", parts[i]).group(0)
+                parts[i] = lead + _cap_first(_restyle(parts[i][len(lead):], False, ()))
+                changed = True
+        out = "".join(parts)
+        if changed:
+            for k in keep or ():
+                k = str(k or "").strip()
+                if len(k) >= 3:
+                    out = re.sub(re.escape(k), lambda _m, _k=k: _k, out, flags=re.I)
+        lines.append(out)
+    return "\n".join(lines)
+
+
+_ABBREV_END_RE = re.compile(
+    r"(?:\b(?:pvt|ltd|co|no|nos|mr|mrs|ms|dr|shri|smt|sr|jr|st|rs|vs|etc|m/s|inc|corp)\.|"
+    r"\b[A-Za-z]\.)$", re.I)
