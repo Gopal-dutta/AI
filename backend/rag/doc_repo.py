@@ -237,7 +237,14 @@ _DOC_FIELDS: Dict[str, Dict[str, str]] = {
                             "heading the document itself prints above the item, or null when it "
                             "prints none -- never invent a grouping. Do not summarise, do not merge "
                             "two printed lines into one, and do not drop an item because its "
-                            "quantity is unclear."),
+                            "quantity is unclear. A machine and each component the document "
+                            "states was damaged (its blower, control panel, ...) are items even "
+                            "with no quantity printed. An item recorded only as installed or "
+                            "present (fire extinguishers, hose reels, sprinklers) is not an "
+                            "affected item unless the document says it was damaged or affected. "
+                            "A total and its subsets ('20 cartons, of which 4 totally and 6 "
+                            "partially damaged') is ONE entry: the total, with the subsets in "
+                            "its context."),
         "date_of_loss": "Date of loss exactly as written.",
         "date_of_survey": "Date of survey exactly as written.",
         "location_of_loss": "Location of loss / site address.",

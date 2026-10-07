@@ -71,6 +71,7 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_optimization_pass.py` | the O-pass: no call for a field nothing reads, the schedule gate (and that it never skips a case's only policy), the capped narrative bundle vs uncapped extraction, measurements pinned from full text, non-PDF survey detection, bounded lock tables |
 | `test_fire_ila.py` | the Fire ILA end to end on a synthetic case: one policy read, relevance, narrative, composer, both renderers, photo matrix, the SOURCE -> canonical -> Builder -> PDF -> DOCX value chain, zero network |
 | `test_fire_ila_corrections.py` | the Fire rules of §6.7 on arbitrarily named documents: SCREEN == REPORT through `fire_builder_fields` (untouched values follow the facts, edits print verbatim), loss / survey / repair kept apart, human + digital verification of a disputed rating, both renderers (red placeholders, omitted eyewitness), no case literal in the code, plus an offline re-derivation of real case 04118 when it is in storage |
+| `test_fire_04555_regression.py` | the Fire ILA integrity pass on synthetic fixtures of the real pilot's failure SHAPE: an insurer line never absorbs a page marker / policy wording; the claim number the correspondence pairs with THIS policy ('/'-separated), never the related policy's, "Awaited" only as a display fallback; `policy_particulars` (the policy's own printed total in words + digits, schedule items from the PDF table geometry accepted only when they add up to it, the grounded deductible clause, the related policy kept separate and never summed, possible concurrent cover flagged); schedule documents ranked by their own facts (a claim summary never supplies the risk location); the real `generate_narrative` + cause guard (a possible electrical source is never a confirmed short circuit; the policy's exclusion wording is never evidence); every survey day; no "pursuant to" an instruction dated after the survey; the statement's own author, never the survey contact; estimate never LOSS CLAIMED; "LOR will be shared" never "has been shared"; 33-of-which-3+9 never 45; installed extinguishers / hose reels never damaged items; a long AFFECTED ITEMS paginates in the PDF and PDF == DOCX; GET /report/prefetch x50 = zero generations and no disk change, concurrent polls generate nothing, concurrent explicit requests generate once, a blank Fire key never regenerates, an unmarked (older-rules) Fire asset is not served, DOCX + PDF share ONE narrative; v1 default / v2 explicit; /api/health engine mode with no secret; P8 p8.7 / P9 p9.5 / v2 suffix unchanged; zero network; no case literal |
 | `test_applicability.py` | the case-aware applicability pass: the COMMON affected-item path in both departments (policy schedule never the loss source, disputed ratings stripped in both), Fire SI / excess through the common engine, Engineering provisions three-state, SI/excess classification, the relevance stage's three-state parse and loss brief, page provenance on policy rows, `_policy_selection`, case isolation |
 | `test_realtest_fixes.py` | the first real-run findings: section evidence reaches the relevance call (Fire `section_terms`, three states, provenance, no figures, Engineering prompt unchanged), a long structured affected-item line stays a specification, person-name completion through honorifics / S/O / D/O / W/O, Builder provenance (only a changed value is a user edit), Sarvam separator page alignment + uncertainty, ledger attribution (case vs `_system`, reconciled), client-text cleanup (extraction language, empty annexure, identifiers never split) |
 | `test_common_layer.py` | the COMMON rules, both departments: party names (§5.10), the Date of Survey attribution, ISO dates, cross-document reconciliation + OCR verification (§5.4), the material-fact audit (§5.11), `tools/rebuild_case.py` isolation (CASE-A untouched when CASE-B is invalidated, sources untouched, dry run changes nothing), an Engineering value chain source -> canonical -> Builder -> PDF -> DOCX |
@@ -154,7 +155,7 @@ embedding tokens, USD, latency).
 Two legacy driver scripts are rotted against today's APIs and are NOT part of the
 maintained suite: `test_affected_items_delete.py`, `test_si_workflow_end_to_end.py`.
 
-`tools/rebuild_case.py <CASE> [--apply] [--clean | --extraction | --occurrence]`
+`tools/rebuild_case.py <CASE> [--apply] [--clean | --extraction | --occurrence] [--overrides]`
 is how ONE case's derived state is taken out of service (dry run by default;
 everything is moved aside as `*.pre_rebuild`, never deleted). It drops EVERY
 prefetch slot (`report_prefetch` and each `report_prefetches[<department>]` —
@@ -163,7 +164,12 @@ the whole field-cache record, `uploads/<case>/reports/` and the OCR-cache
 entries of this case's files that no other case's file shares. It never touches
 source documents, other cases, user overrides, field memory, the vector index,
 the embedding/table caches or the LLM ledger. After `--clean`, re-upload the
-same files in Chat (fresh OCR + index), then Re-Extract.
+same files in Chat (fresh OCR + index), then Re-Extract. `--overrides` (opt-in
+only) moves aside the Report Builder's saved VALUES (`field_overrides`,
+`header_overrides` in chat.db) after backing the whole record up as
+`storage/user_overrides.<case>.pre_rebuild.json`; photos, custom fields /
+sections, hidden sections and clause selections stay. The Builder autosaves
+every value it SHOWS, so after a rebuild that copy outranks every fix.
 
 The chat suites write rows for SYNTHETIC sessions (`no_such_case_xyz`,
 `zqx_no_such_case_0000`) into `storage/chat.db`; no real case is touched.
@@ -569,7 +575,15 @@ printed a claim form's "X LTD-Unit-II"), at the end of the prefetch
 (`report_prefetch._canonical_parties`, which also writes `insured_name`,
 `insured_address`, `insurer_name`, `insurer_address`), and as a render backstop
 for saved reports. The printed Insured keeps `M/s.`; the split `*_name` keys
-carry the bare legal name.
+carry the bare legal name. Document furniture is NEVER an address
+(`report_text._PARTY_NOISE_RE`): a text layer that reads one page per line runs
+the next page's running header and policy wording into the insurer's name line
+("… Company Limited Page 2 of 4 AGREED BANK CLAUSE Terrorism …"); an address line
+is cut at a page marker or a policy heading (clause, endorsement, exclusion,
+warranty, terrorism, coverage, deductible, premium, sum insured) and dropped when
+nothing precedes it. The legacy regex insurer extractor stops there too
+(`report_prefetch._strict_addr_clean`), so the policy read's issuing-office
+address can fill the API name's missing address.
 
 A PERSON's name is compared on `report_text.person_name_core`: honorifics
 (Mr, Mrs, Ms, Shri, Sri, Smt, Kumari, Dr, …) dropped from the front, and
@@ -854,6 +868,22 @@ ILA occurrence: at most `repo_narrative._ILA_MAX_BULLETS` (7) bullets, aiming at
 pads: three supported points stay three. It is generated ON DEMAND, so a
 case-level prefetch never pays for a report nobody asked for.
 
+**Only an EXPLICIT action generates a report-type narrative** (ILA occurrence, the
+Fire ILA sections): `POST /report/prefetch/{sid}/narrative` (the Report Builder
+calls it ONCE when the read says `narrative_status: "missing"`), `POST
+/report/fields`, or report generation. `GET /report/prefetch/{sid}` is a READ —
+polled every few seconds, it never generates, never writes and never waits on the
+narrative lock. The asset's COMPLETION MARKER (`narrative_asset`, `<rules
+version>:<TYPE>`, a REPORT_SPECIFIC_FIELDS key) — not "every key non-blank" — says
+it exists: a Fire case with no eyewitness statement leaves `fire_eyewitness` blank
+and is still finished (the old rule paid for a new narrative on every poll). A
+generated asset is persisted under the (case, report type) lock the moment it
+exists, case-keyed (`uploads/<case>/reports/<TYPE>.narrative.json`, never the
+ref-keyed field cache), so the second of two concurrent DOCX / PDF jobs reuses it.
+A profile whose narrative RULES changed (`report._NARRATIVE_ASSET_VERSION`, Fire
+`fire-n2`) reuses only an asset carrying that marker; an unmarked or older one is
+not served as current.
+
 **ONE FINAL ASSET.** The section is the model's bullets PLUS deterministic
 composition: the loss narrative that moved out of the Loss Details cell, the
 section's bullet ceiling, and the intimation-delay point. That composition runs
@@ -1006,9 +1036,77 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
   insurable interest, reserve, the LOR date slot. They never stand in for an
   evidence failure: an evidence-dependent section with nothing to say (no
   eyewitness statement) is OMITTED.
-- **STATUS** is `FIRE_LOR_STATUS` with the API `lorDate` only; no lorDate -> the
-  same sentence with a red date slot, never another date.
-- **Insured's Claim** says "estimated loss", never "provisional".
+- **STATUS** is `FIRE_LOR_STATUS` with the LOR's own date (API `lorDate`, or the
+  date the surveyor enters) only; no LOR date -> `FIRE_LOR_PENDING` ("… is yet to be
+  shared"). A mail saying the LOR "will be shared" is never "we have shared".
+- **Insured's Claim** says "estimated loss", never "provisional". The Claim
+  Details row of the API `estimatedLoss` is `ESTIMATED LOSS (AS INTIMATED)`;
+  `LOSS CLAIMED` prints only a figure a claim bill / claim form labels as claimed
+  (`claim_bill_amount`), beside it, neither replacing the other.
+- **Policy particulars** (`backend/rag/policy_particulars.py`, deterministic, zero
+  AI, either engine, `fields["policy_particulars"]`): TOTAL SUM INSURED is the
+  policy's OWN printed total (its "Total Sum Insured In Words" agreeing with the
+  same figure printed in digits, else a grounded native total) — never the sum of
+  the rows the applicability engine selected (that is the APPLICABLE Sum Insured,
+  which only the provision paragraph states). With no applicable row the SUM
+  INSURED table is the schedule as printed: label / amount rows read from a
+  DIGITAL page's word geometry (a text layer flattens such a table column by
+  column, so no quote can pair them and the native read rightly quarantines them),
+  accepted only when the amounts add up EXACTLY to that printed total. EXCESS with
+  no applicable row is the policy's own deductible clause as printed (a grounded
+  native provision; every item, never a figure picked from it). Every OTHER policy
+  supplied with, or named for, the loss is a RELATED POLICY: its own number,
+  claim, period and Sum Insured, printed separately, never added to the primary's;
+  a cover the primary schedule also lists is "possible concurrent cover, subject
+  to confirmation and allocation" (`CONCURRENT_COVER_POSSIBLE`, surveyor note).
+  The claim number is the one the correspondence pairs with THIS policy number
+  ("Claim Number X … Policy No. Y" in one block); a claim paired with another
+  policy is never borrowed; "Awaited" is a display fallback only, never a value
+  in front of a sourced one (a Builder header echoing it included).
+- **Schedule documents** are ranked by the schedule facts they carry
+  (`repo_fill.schedule_order`: insured, insurer, period, risk location, occupancy,
+  policy type); a claim summary S0 read as a "schedule" because it quotes the
+  policy never supplies the risk location or the identity, and a document S0 did
+  not read as a contract (`policy_route.read` false) is claim evidence.
+- **Times and authors**: `fire_time_intimated` (the claim intimation's own time)
+  and `fire_time_of_loss` (when a witness NOTICED fire / smoke) are different
+  facts and the narrative is told so. The eyewitness statement is attributed to
+  the author the statement ITSELF records (`fire_statement_by`, e.g. "Security
+  Guard"); the person present at the survey is named only when the statement names
+  them, the intimating official never.
+- **Cause** is never stronger than the claim evidence: the Fire prompts carry
+  fail-closed CAUSE / ORIGIN / TIMES / COUNTS / PRESENT-IS-NOT-DAMAGED rules, and
+  `repo_narrative.fire_cause_guard` removes every sentence naming a technical
+  cause (short circuit, electrical fault, overheating, arcing, sparking) that no
+  CLAIM document names — the policy's own exclusion wording is never evidence —
+  closing the cause section with `FIRE_CAUSE_OPEN`.
+- **Survey dates and chronology**: every survey day prints
+  ("02-10-2026, 03-10-2026 & 04-10-2026"). A survey dated BEFORE the formal
+  appointment is stated in date order — never "pursuant to the instructions … vide
+  email dated <later date>, we carried out …" — and no earlier instruction is
+  invented.
+- **Affected items** (`repo_fill.fire_affected_semantics`, at compose time): what
+  was harmed or possibly harmed, never what was merely present — fire-protection
+  equipment with no word of harm, and (physical-damage losses only) an item
+  recorded only as installed / present / stacked, is left out and recorded in the
+  provenance; a population and its subsets stay ONE line ("33 Nos. …, of which 3
+  Nos. totally damaged and 9 Nos. partially damaged", never 45); "might have been
+  affected / requires inspection" is printed as written. In a theft the item IS
+  the loss and "kept in …" is never a reason to drop it.
+- **Property (item covered) / insurable interest** with schedule items: affected
+  property is related to a schedule item only through a word of its own name that
+  ONE schedule item prints (`policy_particulars.match_items`); everything else is
+  left for allocation and no coverage verdict is given. Insurable interest states
+  only what the policy establishes (the named insured, the schedule's interests)
+  and never asserts ownership; property the schedule describes as other people's
+  (customers' goods, goods in trust) is named for confirmation.
+- **PDF pagination**: ReportLab breaks a table only between rows, so a long
+  multi-line value is several splittable rows (cut at the source's own group
+  headings, <= 10 lines each) drawn as ONE cell (rules per field, not per row).
+- **Builder autosave**: `fire_builder_fields` seeds the fingerprint of EVERY value
+  it hands the Builder (derived keys and narrative sections); a value posted back
+  with its own fingerprint is untouched — never an edit in front of a newer
+  narrative or a corrected fact. DB-saved field overrides go through the same rule.
 
 ## 7. Extraction rules
 
@@ -1195,7 +1293,17 @@ first window of a document. Nothing multiplies across a case.
 - Report generation is instant and free. `precompute_report_assets` holds a
   per-session non-blocking lock (a second caller gets the in-flight prefetch);
   `POST /report/prefetch/{sid}/refresh` needs `force=true` to re-run a ready
-  prefetch.
+  prefetch. The lock is per (case, DEPARTMENT): the upload-time prefetch therefore
+  runs the department the case's own claim record names (`upload.case_report_profile`:
+  API claim type FIRE -> Fire ILA, else Engineering) — an Engineering prefetch of a
+  Fire case was a whole billed run beside the Builder's own Fire run, each
+  extracting the same documents (every policy document P8-read twice).
+- **A read never pays.** `GET /report/prefetch/{sid}` never generates (§6.4); only
+  an explicit POST does, once, behind the completion marker. `/api/health`
+  (`derived_version.engine_status`) states the policy engine mode THIS process
+  runs, the reader / mapping versions, the v2 suffix, the derived stamp and the
+  cloud provider — never a key; every prefetch slot and generated report records
+  the same (`engine`, `generation_meta`, never printed).
 - Embeddings are cached by content hash (`storage/embed_cache.db`, keyed on model
   ⊕ dimensions ⊕ text), so unchanged content is never re-embedded. Changing
   `OPENAI_EMBEDDING_MODEL` requires re-ingesting every session (Qdrant
@@ -1323,6 +1431,23 @@ as `AttributeError: Open.SaveAs`.
 
 *Replace this whole section when the next implementation completes. Do not append.*
 
+**Pass:** Fire ILA integrity pass (2026-10-06) — implemented and verified OFFLINE; the **controlled REAL Fire pilot
+(AKG/DL/26-27/04555) is NOT RUN — awaiting the operator's confirmation that the exposed API keys were rotated, and
+approval.** Diagnosis (audit, no secrets: `D:\FIRE_04555_REPAIR_AUDIT_20261006_174039`): the pilot was served under
+`POLICY_ENGINE=v2` only because the operator's shell carried the variable (`.env` has none; `load_dotenv(override=True)`
+overrides only keys it has) — stamp `2026-09-24.p1+policy_engine.v2.p9.a87`, 6 `policy_read` + 2 `policy_mapping`
+ledger rows. Generic fixes (§5.10, §6.4, §6.7, §9): party noise guard; claim number paired per policy;
+`policy_particulars`; schedule ranking + S0 route honoured; intimated vs noticed time; the statement's own author;
+fail-closed cause rules + `fire_cause_guard`; every survey day + chronology; estimate label; LOR pending; affected-item
+semantics; PDF row pagination; GET read-only + completion marker + case-keyed asset + explicit `POST
+/report/prefetch/{sid}/narrative`; upload prefetch in the case's own department; Builder seeds; `/api/health` engine
+status; `rebuild_case.py --overrides`. `DERIVED_VERSION` 2026-10-06.f1; `EXTRACT_VERSION` p8.7, `MAPPING_VERSION` p9.5
+and the v2 suffix `+policy_engine.v2.p9.a87` UNCHANGED; `POLICY_ENGINE` default `v1`, v2 opt-in.
+`tools/test_fire_04555_regression.py` 112 / 112; every other suite as at `86c5041` (the five known reds below are
+byte-identical) and `test_report_spec` now green (it crashed on the saved 04555 report's AFFECTED ITEMS LayoutError).
+
+The P11 record below is as last committed (`86c5041`); this pass did not touch P8 / P9 or the 03986 audit.
+
 **Pass:** Policy Intelligence Engine **P11 — IN PROGRESS.** The authorized real policy-only 03986 validation runs
 against ONE audit (`D:\P11B_03986_FINAL_POLICY_20261005_180157`): p8.6 P8 PASSED (6 calls, USD 0.465237); p9.2 was
 Markdown-fenced and strictly rejected (USD 0.029568); p9.3 (native structured output, after A85 – A87 and the p8.7
@@ -1337,10 +1462,22 @@ frozen. **No real p9.5 call is authorized: real p9.5 NOT RUN, awaiting the user'
 generation; no Project 2. `POLICY_ENGINE` defaults to `v1`; every v1 path is retained; v2 stays non-default. Evidence: `POLICY_ENGINE_CHANGELOG.md` "P11".
 
 **Versions:** `EXTRACT_VERSION` p8.7, `MAPPING_VERSION` p9.5, v2 stamp `+policy_engine.v2.p9.a87`; v1
-`DERIVED_VERSION` unchanged. The runner's cost cap is CUMULATIVE for the audit.
+`DERIVED_VERSION` 2026-10-06.f1 (the Fire pass). The runner's cost cap is CUMULATIVE for the audit.
 
 ### Open work
 
+0. Fire pilot 04555, only after key rotation is confirmed and approved: `rebuild_case.py AKG/DL/26-27/04555
+   --occurrence` (dry run first; the doc_repo stays — a forced Fire refresh re-extracts every document anyway, its
+   stored profiles are an Engineering run's, and with the previous repo present the stale-override cleanup runs),
+   backend started with `POLICY_ENGINE=v2` and `/api/health` asserting it, ONE forced Fire refresh, ONE explicit
+   narrative request, one DOCX + one PDF. chat.db still holds that case's full Builder autosave from the failed run
+   (contaminated insurer header, short-circuit cause): back it up / move it aside with `--overrides` only with the
+   operator's consent. Known engine-side observations, not changed here: S0 routed the claim-summary image as a
+   "schedule" (P8 read it as a policy; the Fire layer ranks it below the printed schedule); P8 quarantined the BLUS
+   item rows (flattened table text — recovered from geometry outside the engine); the P8 legacy projection read the
+   financiers as co-insurers; P9 left the sections uncertain; a JIR "night shift of 30-09" produced a surveyor-only
+   date-of-loss FACT_CONFLICT. Every existing Fire case's saved narrative (no `fire-n2` marker) is regenerated ONCE at
+   its next explicit narrative request.
 1. Only after the user's explicit authorization: the operator acknowledgement of the p9.4 HTTP 400 attempt
    (`--acknowledge-unknown 0e5b3654…f0 --provider-request-id req_011CfkQ2cH2bTgfWkY1aRQAy --evidence
    p94-run/real_stderr.txt`), then ONE real p9.5 `policy_mapping` call into the same audit (`--allowed-operations

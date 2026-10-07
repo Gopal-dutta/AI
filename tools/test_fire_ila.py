@@ -610,10 +610,19 @@ def _run():
     ok("took her statement" in _ew("Ms. Priya Sharma") and "Ms. Priya Sharma" in _ew("Ms. Priya Sharma"),
        "eyewitness: Ms. -> her statement")
     ok("took her statement" in _ew("Mrs. Asha Rao"), "eyewitness: Mrs. -> her statement")
-    for nm in ("Priya Sharma", "Demo Kumar", "", "Mrinal Sen", "Msc Traders"):
+    for nm in ("Priya Sharma", "Demo Kumar", "Mrinal Sen", "Msc Traders"):
         t = _ew(nm)
         ok("recorded the statement" in t and not re.search(r"(?<![a-z])(his|her)(?![a-z])", t),
            f"eyewitness: {nm!r} -> neutral, no invented gender")
+    # No person the statement itself names: nobody is named and nobody is "met"
+    # (2026-10-06: a survey contact is never assumed to be the statement's author);
+    # the statement's own record of its author is used as written.
+    _t0 = _ew("")
+    ok("statement" in _t0 and "we met with" not in _t0
+       and not re.search(r"(?<![a-z])(his|her)(?![a-z])", _t0),
+       "eyewitness: no named author -> neutral, nobody named or met")
+    ok("the statement of the security guard" in _ew("", True, "Security Guard"),
+       "eyewitness: the statement's own author (a role) is used as written")
     ok("his/her" not in json.dumps(sections, ensure_ascii=False), "no literal his/her in the report")
     ok("instructions received" in sections["PREAMBLE"]["paras"][0]
        and "intimation received" not in sections["PREAMBLE"]["paras"][0],

@@ -19,7 +19,12 @@ out of service is MOVED ASIDE, next to where it lived, and can be moved back):
                   uploads/<case>/reports/ (ILA.json, FSR.json)   --clean
   OCR CACHE       storage/ocr_cache/<entry> of THIS case's files   --clean,
                   only entries no other case's file shares
-  NEVER           other cases, user overrides (chat.db), field memory (keyed by
+  BUILDER STATE   chat.db user_overrides: field_overrides + header_overrides
+                  (the Report Builder's saved VALUES)        --overrides only;
+                  the whole record is backed up first, and photos, custom
+                  fields / sections, hidden sections and clause selections
+                  are kept
+  NEVER           other cases, user overrides (chat.db) unless --overrides, field memory (keyed by
                   company, shared), the vector index (refreshed by re-uploading
                   the same files), the embedding / table caches, the LLM
                   ledger, generated report snapshots, photos, the venv
@@ -133,8 +138,32 @@ def _move_aside(path: str, apply: bool) -> str:
     return bak
 
 
+def _move_overrides(case: str, apply: bool, say) -> None:
+    """--overrides: the Report Builder's saved VALUES (field_overrides and
+    header_overrides) out of service. The Builder saves every value it shows, so
+    this copy is mostly what an earlier build HANDED it -- it outranks every later
+    fix. Backed up whole, next to the database; photos, custom fields / sections,
+    hidden sections and clause selections stay."""
+    from backend.db import user_overrides_db as UO
+    cur = UO.get_overrides(sanitize_id(case)) or {}
+    if not (cur.get("field_overrides") or cur.get("header_overrides")):
+        say("  KEEP  no saved Builder values  (chat.db user_overrides)")
+        return
+    bak = os.path.join(os.path.dirname(UO._DB_PATH),
+                       "user_overrides.%s%s.json" % (sanitize_id(case), BAK))
+    say("  MOVE  saved Builder values (%d field, %d header) -> %s"
+        % (len(cur.get("field_overrides") or {}), len(cur.get("header_overrides") or {}), bak))
+    if apply:
+        with io.open(bak, "w", encoding="utf-8") as f:
+            json.dump(cur, f, ensure_ascii=False, indent=2)
+        cur["field_overrides"] = {}
+        cur["header_overrides"] = {}
+        UO.save_overrides(sanitize_id(case), cur)
+
+
 def invalidate(case: str, apply: bool, drop_extraction: bool = False,
-               drop_occurrence: bool = False, clean: bool = False) -> list:
+               drop_occurrence: bool = False, clean: bool = False,
+               drop_overrides: bool = False) -> list:
     """Take this case's derived state out of service. Returns the plan lines
     (the same lines it prints). With apply=False nothing changes."""
     st = report(case)
@@ -211,9 +240,14 @@ def invalidate(case: str, apply: bool, drop_extraction: bool = False,
                 os.makedirs(aside, exist_ok=True)
                 os.replace(e, os.path.join(aside, os.path.basename(e)))
 
-    say("  KEEP  %d uploaded document(s), other cases, the user overrides, the "
+    # 5. --overrides: the Builder's saved values (opt-in only)
+    if drop_overrides:
+        _move_overrides(case, apply, say)
+    say("  KEEP  %d uploaded document(s), other cases, %s the "
         "vector index,\n        the field memory, the embedding/table caches, the "
         "LLM ledger%s" % (len(st["documents"]),
+                          "the Builder's photos / custom sections," if drop_overrides
+                          else "the user overrides,",
                           "" if (drop_extraction or clean) else ", the document extraction"))
     if not apply:
         say("  (dry run -- nothing was changed. Re-run with --apply.)")
@@ -258,7 +292,7 @@ def main() -> int:
 
     print("\nPLAN (current algorithm version: %s)" % DV.DERIVED_VERSION)
     invalidate(case, "--apply" in flags, "--extraction" in flags,
-               "--occurrence" in flags, "--clean" in flags)
+               "--occurrence" in flags, "--clean" in flags, "--overrides" in flags)
     return 0
 
 

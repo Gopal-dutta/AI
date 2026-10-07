@@ -1016,7 +1016,30 @@ _FIRE_EVIDENCE_RULE = (
     "- PEOPLE: name each person by the role the documents give them (the "
     "insured, the insured's representative or operator, a police officer, the "
     "insurer's official); never make one person another, and never attribute "
-    "an act to someone the documents do not name for it.\n"
+    "an act to someone the documents do not name for it. A contact person, or "
+    "the person present at our survey, is never the author of a statement unless "
+    "the statement itself names them: a statement is attributed to its author as "
+    "the statement records them (e.g. 'the security guard on night duty').\n"
+    "- CAUSE: make a cause exactly as strong as the documents make it. 'Possible', "
+    "'suspected', 'reportedly', 'stated', 'may require further examination' stay "
+    "possible / suspected / reported. Never name a technical cause (short circuit, "
+    "electrical fault, overheating, arcing, sparking) that no claim document states "
+    "as the cause - damaged electrical fittings near the area of origin are an "
+    "observation, not a cause - and never use the policy wording (an exclusion) as "
+    "evidence of a cause. Where no document establishes the cause, write that the "
+    "exact cause has not been conclusively established and is under investigation.\n"
+    "- ORIGIN: where fire or smoke was first OBSERVED, or is STATED to have "
+    "originated, is reported as such ('was reportedly first observed', 'is stated "
+    "to have originated'), never as an established point of origin.\n"
+    "- TIMES: the time the loss was INTIMATED as and the time a witness first "
+    "NOTICED fire or smoke are different facts; state each as recorded and never "
+    "merge them into one event time.\n"
+    "- COUNTS: a total and its subsets stay one population ('20 cartons, of which "
+    "4 totally and 6 partially damaged'); never add the subsets to the total.\n"
+    "- PRESENT IS NOT DAMAGED: equipment recorded only as installed or present (fire "
+    "extinguishers, hose reels, sprinklers, hydrants) is not damaged property, and "
+    "property recorded as possibly affected and requiring testing or inspection "
+    "stays possibly affected - never call it damaged.\n"
     "- CORROBORATION: a fact several documents record (a bank / account "
     "statement, a cheque, a police report, a statement, an authority letter, "
     "the survey notes) is stated with each document that corroborates it.\n")
@@ -1028,7 +1051,12 @@ def _fire_facts_block(fields: Dict[str, str], with_policy: bool = False) -> str:
     one call that has to compare the claim against them."""
     import json as _j
     rows = [
-        ("Date of loss", "date_of_loss"), ("Time of loss", "fire_time_of_loss"),
+        ("Date of loss", "date_of_loss"),
+        ("Time of loss as intimated (claim intimation)", "fire_time_intimated"),
+        ("Time stated in the statement / survey notes (when fire or smoke was "
+         "NOTICED - not necessarily when it started)", "fire_time_of_loss"),
+        ("Author of the eyewitness statement, as the statement records it",
+         "fire_statement_by"),
         ("Location of loss", "fire_loss_location"), ("Location of loss", "location_of_loss"),
         ("Place of our survey / inspection (NOT the place of loss)", "fire_survey_location"),
         ("Place the property was sent for repair (NOT the place of loss)", "fire_repair_location"),
@@ -1277,6 +1305,71 @@ def _fire_semantic_json(text: str) -> str:
 
 FIRE_NARRATIVE_KEYS = ("fire_circumstances", "fire_eyewitness", "fire_nature_extent",
                        "fire_observations", "fire_pp_cause", "fire_semantic")
+
+# A technical cause the narrative may name only when a CLAIM document names it.
+# Damaged electrical points near the area of origin are an observation; "possible
+# source of fire initiation" is not "short circuit". The policy wording is never
+# evidence of a cause (an exclusion printing "short circuiting" proves nothing).
+_FIRE_CAUSE_TERMS = (
+    re.compile(r"short[\s-]*circuit\w*", re.I),
+    re.compile(r"electrical\s+(?:fault|failure|malfunction|short\w*)", re.I),
+    re.compile(r"\barc(?:ing|ed)\b", re.I),
+    re.compile(r"over[\s-]?heat\w*", re.I),
+    re.compile(r"\bspark(?:s|ing|ed)?\b", re.I),
+)
+FIRE_CAUSE_OPEN = ("The exact cause of the fire has not been conclusively established "
+                   "from the documents available and remains subject to further "
+                   "investigation.")
+_FIRE_PROSE_KEYS = ("fire_circumstances", "fire_eyewitness", "fire_nature_extent",
+                    "fire_observations", "fire_pp_cause")
+
+
+def fire_cause_guard(text: str, evidence: str, close_open: bool = False) -> Tuple[str, List[str]]:
+    """(text, removed sentences). Every sentence naming a technical cause that the
+    claim evidence never names is removed; when that happens and `close_open`, the
+    section closes with FIRE_CAUSE_OPEN. Bullet lines keep their markers; a bullet
+    left empty is dropped. Deterministic; a cause the evidence does name is kept."""
+    absent = [rx for rx in _FIRE_CAUSE_TERMS if not rx.search(evidence or "")]
+    if not text or not absent:
+        return text, []
+    removed: List[str] = []
+    out_lines = []
+    for line in str(text).split("\n"):
+        m = re.match(r"^(\s*(?:[•◦➤*\-]|\d+[.)])\s*)", line)
+        lead, body = (m.group(1), line[m.end():]) if m else ("", line)
+        sents = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9(“\"'])", body)
+        keep = []
+        for s in sents:
+            if any(rx.search(s) for rx in absent):
+                removed.append(s.strip())
+            else:
+                keep.append(s)
+        new = " ".join(x for x in keep if x.strip())
+        if not body.strip():
+            out_lines.append(line)               # a paragraph separator stays
+        elif new.strip():
+            out_lines.append(lead + new)
+        # else: every sentence of the line was removed -> the line goes
+    out = "\n".join(out_lines)
+    out = re.sub(r"\n{3,}", "\n\n", out).strip()
+    if removed and close_open and FIRE_CAUSE_OPEN not in out:
+        out = (out + " " + FIRE_CAUSE_OPEN).strip() if out else FIRE_CAUSE_OPEN
+    return out, removed
+
+
+def _claim_evidence_text(repo: Dict[str, Any], bundle: str) -> str:
+    """The claim documents' text in the narrative bundle: every document block
+    except those read AS the policy (repo_fill._schedule_docs)."""
+    try:
+        from backend.rag.repo_fill import _schedule_docs
+        contracts = _schedule_docs(repo or {})
+    except Exception:
+        contracts = set()
+    parts = re.split(r"(?m)^=====\s*DOCUMENT:\s*(.+?)\s*\(TYPE:[^)]*\)\s*=====\s*$", bundle or "")
+    if len(parts) < 3:
+        return bundle or ""
+    return "\n".join(parts[i + 1] for i in range(1, len(parts) - 1, 2)
+                     if parts[i].strip() not in contracts)
 
 
 _ILA_MAX_BULLETS = 7
@@ -1606,6 +1699,21 @@ def generate_narrative(
                 for _res in ex.map(_one_scoped, jobs):
                     for fkey, dest, val in _res:
                         _collect(fkey, dest, val)
+
+    # Fire: no section names a technical cause the claim documents never name
+    # (fail closed: the cause section then says the cause is not established).
+    if any(k in out_fields for k in _FIRE_PROSE_KEYS):
+        _ev = _claim_evidence_text(repo, cache_bundle or "")
+        for _k in _FIRE_PROSE_KEYS:
+            if out_fields.get(_k):
+                _new, _gone = fire_cause_guard(out_fields[_k], _ev,
+                                               close_open=_k in ("fire_pp_cause",
+                                                                 "fire_circumstances"))
+                if _gone:
+                    log.warning("fire narrative %s: removed %d sentence(s) naming a cause "
+                                "no claim document states: %s", _k, len(_gone),
+                                " | ".join(g[:80] for g in _gone))
+                    out_fields[_k] = _new
 
     # Same measurement, same wording, in every section. Independent calls drift;
     # this pass is deterministic, so the report cannot contradict itself.

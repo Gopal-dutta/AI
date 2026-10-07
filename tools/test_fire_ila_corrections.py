@@ -280,8 +280,10 @@ def test_compose_and_render(f, p):
     ok("an estimated loss of Rs. 41,000" in S["insured_claim"]["paras"][0]
        and "provisional" not in json.dumps(m, ensure_ascii=False), "'estimated', never 'provisional'")
     st = S["status"]["paras"][0]
-    ok(st == R.FIRE_LOR_STATUS.format(date="[To Be Filled By User]"),
-       "no lorDate: the LOR sentence with a slot, never a survey / report / loss date: %r" % st)
+    # 2026-10-06: no LOR date on record -> the LOR is never said to have been shared
+    # (a mail saying it "will be shared" is not a record that it was).
+    ok(st == R.FIRE_LOR_PENDING,
+       "no lorDate: the LOR is not stated as shared, and no survey / report / loss date is borrowed: %r" % st)
     for d in ("05-08-2026", "06-08-2026", "03-08-2026"):
         ok(d not in st, f"status never borrows {d}")
     m2 = R.compose_fire_ila(_report(f, p, lor_date="07 Aug 2026"))
@@ -600,8 +602,8 @@ def test_real_case():
        "04118: RPM discrepancy reported with every source")
     ok("eyewitness" not in S, "04118: no eyewitness section")
     ok("estimated loss of Rs. 70,000" in S["insured_claim"]["paras"][0], "04118: estimated wording")
-    ok(S["status"]["paras"][0].startswith("We have shared our List of preliminary required documents"),
-       "04118: LOR status sentence")
+    ok(S["status"]["paras"][0] == R.FIRE_LOR_PENDING,
+       "04118: no lorDate -> the LOR is not stated as shared")
     ok(claim["DATE OF SURVEY"] == "22-09-2026 (As per Instruction received by the Insured "
        "Representative)", "04118: survey date with the attribution: %r" % claim["DATE OF SURVEY"])
 

@@ -384,8 +384,16 @@ ok("Cash — Rs. 3,40,000 (withdrawn by cheque" in V["fire_affected_items"],
 ok("physical inspection" not in V["fire_preamble"] and "photographs" not in V["fire_preamble"]
    and "survey at" in V["fire_preamble"], "K6 non-physical preamble: no inspection / photographs of damage")
 _stmt = next(s for s in M["sections"] if s["key"] == "eyewitness")
-ok("Qzra Pal Singh" in _stmt["intro"] and "Qzz Official" not in _txt.split('"sections"')[1].split('"values"')[0],
-   "K7 the statement is attributed to the person present at the survey, never the intimating official")
+# 2026-10-06: a statement is attributed to the author it RECORDS (fire_statement_by);
+# the person present at the survey is named only when the statement names them, and
+# the intimating official never.
+ok("Qzra Pal Singh" not in _stmt["intro"] and "Qzz Official" not in _txt.split('"sections"')[1].split('"values"')[0],
+   "K7 a statement that records no author names nobody -- not the survey contact, never the intimating official")
+_f7 = dict(_f, fire_statement_by="Qzra Pal Singh")
+_stmt7 = next(s for s in R.compose_fire_ila({"raw_fields": R._apply_fmt(_f7), "field_provenance": _p})
+              ["sections"] if s["key"] == "eyewitness")
+ok("Qzra Pal Singh" in _stmt7["intro"],
+   "K7 the survey contact is named when the statement itself records them as its author")
 ok("insured's representative" in R.fire_eyewitness_intro("Qzz Rep", False)
    and "insured Qzz Owner" in R.fire_eyewitness_intro("Qzz Owner", True),
    "K7 the role follows the evidence (insured vs representative)")

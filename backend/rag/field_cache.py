@@ -112,6 +112,9 @@ REPORT_SPECIFIC_FIELDS = {
     # the Fire ILA only and is never served to another report as common data.
     "fire_circumstances", "fire_eyewitness", "fire_nature_extent",
     "fire_observations", "fire_pp_cause", "fire_semantic",
+    # The report-type narrative asset's completion marker (api/report.py
+    # NARRATIVE_ASSET_KEY): stored and read WITH that report type's narrative.
+    "narrative_asset",
 }
 
 

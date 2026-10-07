@@ -330,6 +330,106 @@ def dedupe_notes(notes: List[str]) -> List[str]:
     return out
 
 
+_SAFETY_EQUIP_RE = re.compile(
+    r"\b(?:fire\s*)?extinguishers?\b|\bhose\s*reels?\b|\bsprinklers?\b|\bhydrants?\b|"
+    r"\bfire\s*alarms?\b|\bsmoke\s*detectors?\b", re.I)
+# Any word that says the item was harmed, possibly harmed, or is to be tested.
+_ANY_HARM_RE = re.compile(
+    r"damag|burn|scorch|melt|broke|destroy|charr|affect|deform|crack|soot|smoke|heat|"
+    r"water|wet|lost|missing|stolen|theft|fail|defect|inoperat|not\s+working|repair|"
+    r"replac|\bmight\b|\bmay\b|possib|potential|suspect|test|inspect", re.I)
+# Words that say it WAS harmed (a population line "awaiting repair" is not one).
+_HARMED_RE = re.compile(r"damag|burn|scorch|melt|broke|destroy|charr|deform|crack", re.I)
+_PRESENT_RE = re.compile(r"\b(?:installed|provided|present|available|fitted|stacked)\b", re.I)
+_BULLET_LINE_RE = re.compile(r"^(\s*[•◦➤*]\s*)(.*)$")
+
+
+def _aff_parts(body: str) -> Tuple[str, str, str, str]:
+    """(name, qty, unit, context) of one _item_line rendering."""
+    ctx, head = "", body
+    m = re.search(r"\(([^()]*)\)\s*$", body)
+    # the trailing parenthesis is the CONTEXT after a quantity, or when it is the
+    # only one; "Name (spec) (context)" keeps both in the name (harm still read there)
+    if m and (" — " in body[:m.start()] or "(" not in body[:m.start()]):
+        ctx, head = m.group(1).strip(), body[:m.start()].rstrip()
+    q = re.search(r"\s—\s(\d[\d,.]*)\s*([A-Za-z.]*)\s*$", head)
+    if q:
+        return head[:q.start()].strip(), q.group(1), q.group(2), ctx
+    return head.strip(), "", "", ctx
+
+
+def fire_affected_semantics(text: str, physical: bool = True) -> Tuple[str, List[str]]:
+    """(affected items text, lines left out). The AFFECTED ITEMS cell lists what was
+    harmed or possibly harmed -- never what was merely there:
+      * fire-protection equipment (extinguishers, hose reels, sprinklers, hydrants)
+        with no word of harm, and -- in a PHYSICAL-damage loss only -- any item
+        recorded only as installed / present / stacked, is left out (reported back,
+        never printed as damaged). In a theft the item is the loss itself and its
+        context says where it was held ("kept in the storage box"): never dropped;
+      * a population and its subsets ('Cartons — 20 Nos. (stacked)', then 4 Nos.
+        totally damaged, 6 Nos. partially damaged) stay ONE line: '20 Nos. ..., of
+        which 4 Nos. totally damaged and 6 Nos. partially damaged' -- never 30;
+      * 'might have been affected / requires inspection' is kept as written.
+    A heading left with no item goes too. Deterministic and idempotent."""
+    lines = [ln for ln in str(text or "").split("\n")]
+    out: List[str] = []
+    dropped: List[str] = []
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
+        m = _BULLET_LINE_RE.match(ln)
+        if not m:
+            out.append(ln)
+            i += 1
+            continue
+        lead, body = m.group(1), m.group(2)
+        name, qty, unit, ctx = _aff_parts(body)
+        harm = _ANY_HARM_RE.search(ctx or "") or _ANY_HARM_RE.search(name)
+        if (_SAFETY_EQUIP_RE.search(name) and not _ANY_HARM_RE.search(ctx or "")) or \
+                (physical and ctx and _PRESENT_RE.search(ctx) and not harm):
+            dropped.append(body)
+            i += 1
+            continue
+        # a population line followed by its subsets
+        if qty and ctx and not _HARMED_RE.search(ctx) and "of which" not in ctx:
+            key = re.sub(r"s\b", "", name.lower()).strip()
+            subs, j, total = [], i + 1, 0
+            while j < len(lines):
+                mj = _BULLET_LINE_RE.match(lines[j])
+                if not mj:
+                    break
+                n2, q2, u2, c2 = _aff_parts(mj.group(2))
+                if re.sub(r"s\b", "", n2.lower()).strip() != key or not q2 or \
+                        not _HARMED_RE.search(c2 or ""):
+                    break
+                try:
+                    total += int(float(q2.replace(",", "")))
+                except ValueError:
+                    break
+                subs.append(f"{q2} {u2} {c2}".replace("  ", " ").strip())
+                j += 1
+            try:
+                pop = int(float(qty.replace(",", "")))
+            except ValueError:
+                pop = 0
+            if subs and total <= pop:
+                out.append(f"{lead}{body}, of which " + (", ".join(subs[:-1]) + " and "
+                                                        if len(subs) > 1 else "") + subs[-1])
+                i = j
+                continue
+        out.append(ln)
+        i += 1
+    # a heading (a non-bullet line) with no item under it any more
+    final: List[str] = []
+    for k, ln in enumerate(out):
+        if ln.strip() and not _BULLET_LINE_RE.match(ln):
+            nxt = next((x for x in out[k + 1:] if x.strip()), "")
+            if not _BULLET_LINE_RE.match(nxt):
+                continue
+        final.append(ln)
+    return "\n".join(final).strip(), dropped
+
+
 def build_affected_items_spec(value: Any) -> str:
     """The 'Affected Items Name and Specification' cell, from item evidence.
 
@@ -2279,6 +2379,11 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
 _POLICY_DOCS = ("POLICY", "ENDORSEMENT")
 # Where a time of loss is read from, most direct account first.
 _FIRE_TIME_ORDER = ["JIR", "STATEMENT", "POLICE", "GENERAL", "INTIMATION", "INVOICE"]
+# The intimation states the time the loss was REPORTED as; a statement, the time it was noticed.
+_FIRE_INTIMATED_ORDER = ["INTIMATION", "GENERAL", "POLICY", "POLICE", "JIR", "MOM", "STATEMENT"]
+_FIRE_TIME_IN_TEXT = re.compile(
+    r"(?:(?:approx\.?|approximately|about|around|at)\s*)?\b\d{1,2}(?:[:.]\d{2})?\s*"
+    r"(?:a\.?\s?m\b\.?|p\.?\s?m\b\.?|hrs\b\.?|hours\b)", re.I)
 _FIRE_STOCK_KEYS = (("stock_total_value", "fire_stock_total"),
                     ("stock_damaged_value", "fire_stock_damaged"),
                     ("stock_safe_value", "fire_stock_safe"))
@@ -2358,7 +2463,26 @@ def _schedule_docs(repo: Dict[str, Any]) -> set:
     gate (ps_skipped says why) and is a claim document for every policy FACT:
     its machine-location box is not the risk location "printed in the policy"."""
     return {fn for fn, d in (repo.get("documents") or {}).items()
-            if str(d.get("doc_type") or "") in _POLICY_DOCS and not d.get("ps_skipped")}
+            if str(d.get("doc_type") or "") in _POLICY_DOCS and not d.get("ps_skipped")
+            # POLICY_ENGINE=v2: S0 routed the document, and one it did not read as a
+            # contract (a claim form, a mail chain quoting the policy) is claim evidence
+            and not (isinstance(d.get("policy_route"), dict)
+                     and not d["policy_route"].get("read"))}
+
+
+_SCHEDULE_FACTS = ("insured", "insurer", "policy_period", "risk_location", "occupancy",
+                   "fire_occupancy", "type_of_policy")
+
+
+def schedule_order(repo: Dict[str, Any], docs) -> List[str]:
+    """Schedule documents, the one carrying most of a schedule's OWN facts first
+    (insured, insurer, period, risk location, occupancy, policy type). A claim
+    summary that quotes a policy number and period is read after the printed
+    policy, never instead of it; ties keep a stable name order."""
+    d = repo.get("documents") or {}
+    return sorted(docs, key=lambda fn: (-sum(
+        1 for k in _SCHEDULE_FACTS
+        if str(((d.get(fn) or {}).get("fields") or {}).get(k) or "").strip()), fn))
 
 
 def _fire_loc_rank(v: str) -> int:
@@ -2777,7 +2901,7 @@ def apply_policy_identity(repo: Dict[str, Any], fields: Dict[str, str],
     held = str(fields.get("policy_period") or "").strip()
     held_src = str((prov.get("policy_period") or {}).get("source") or "")
     s_fn, s_no, s_per = "", "", []
-    for fn in sorted(sched):
+    for fn in schedule_order(repo or {}, sched):
         f = (docs.get(fn) or {}).get("fields") or {}
         per = period_dates(f.get("policy_period"))
         if len(per) < 2:
@@ -2907,11 +3031,16 @@ def fill_fire_fields(repo: Dict[str, Any], fields: Dict[str, str],
     # schedule, only schedule documents speak for the policy -- a claim form
     # the classifier called POLICY never supplies the risk location.
     schedule = _schedule_docs(repo)
+    _rank = {fn: i for i, fn in enumerate(schedule_order(repo, schedule))}
     for rkey, fkey in (("fire_occupancy", "fire_policy_occupancy"),
                        ("risk_location", "fire_risk_location")):
         cands = _fire_cands(repo, rkey, True)
         if schedule:
             cands = [c for c in cands if c.get("source") in schedule]
+        # The printed schedule speaks for the policy before a document that
+        # only quotes it (an endorsement still leads: it amends the schedule).
+        cands.sort(key=lambda c: (0 if c.get("doc_type") == "ENDORSEMENT" else 1,
+                                  _rank.get(c.get("source"), 99)))
         c = (cands or [None])[0]
         _put(fkey, re.sub(r"[ \t]+", " ", str(c["value"])).strip() if c else "", c)
 
@@ -2984,6 +3113,25 @@ def fill_fire_fields(repo: Dict[str, Any], fields: Dict[str, str],
                                if c.get("doc_type") in _FIRE_TIME_ORDER else 99))
     _put("fire_time_of_loss", str(tl[0]["value"]).strip() if tl else "",
          tl[0] if tl else None)
+    # The time the loss was INTIMATED as (the claim intimation's "date of loss ...
+    # approx 6:15 am") is a different fact from the time a witness NOTICED fire or
+    # smoke: both are kept, neither is merged into one event time.
+    ti = None
+    for c in sorted((c for c in repo_get_all(repo, "date_of_loss")
+                     if c.get("source") not in schedule and _FIRE_TIME_IN_TEXT.search(
+                         str(c.get("value") or ""))),
+                    key=lambda c: (_FIRE_INTIMATED_ORDER.index(c.get("doc_type"))
+                                   if c.get("doc_type") in _FIRE_INTIMATED_ORDER else 99)):
+        ti = c
+        break
+    _put("fire_time_intimated",
+         _FIRE_TIME_IN_TEXT.search(str(ti["value"])).group(0).strip(" .,") if ti else "", ti)
+    # WHO gave the eyewitness statement, as the statement itself records it (a
+    # designation such as "Security Guard"). A contact person, or whoever was
+    # present at the survey, is never taken to be its author.
+    sb = next((c for c in repo_get_all(repo, "statement_by")
+               if str(c.get("value") or "").strip() and c.get("source") not in schedule), None)
+    _put("fire_statement_by", re.sub(r"\s+", " ", str(sb["value"])).strip() if sb else "", sb)
 
     # This writer owns the FIRE_ notes here: replace its own, keep the rest.
     _prev = [p.strip() for p in str(fields.get("_amount_discrepancies") or "").split(";")

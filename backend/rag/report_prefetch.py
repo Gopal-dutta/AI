@@ -2110,6 +2110,12 @@ def _strict_addr_clean(addr: str) -> str:
         r"Date\s*of\s*Birth", r"Nationality", r"Aadhaar",
         r"Authorized\s*Signatory", r"Authorised\s*Signatory",
         r"For\s*&?\s*On\s*Behalf",
+        # Document furniture, never an address: a "next line" that is really the
+        # next PAGE (its running header and policy wording) when the text layer
+        # reads one page per line.
+        r"Page\s*\d+\s*(?:of|/)\s*\d+", r"\bCLAUSES?\b", r"\bEndorsements?\b",
+        r"\bExclusions?\b", r"\bWarrant", r"\bTerrorism\b", r"\bCoverages?\b",
+        r"Attached\s*to\s*and\s*forming",
     )
     for term in _TERMINATORS:
         addr = re.split(rf"\s*[IΙ|,]*\s*{term}", addr, flags=re.I)[0]
@@ -2304,6 +2310,20 @@ def _extract_co_insurance_as_text(policy_text: str) -> str:
 
 def _extract_insurer_claim_no_impl(full_text: str, fields: Dict[str, str]) -> None:
     """Extract actual insurer claim number — private impl called from _extract_insurer_claim_no."""
+    # Priority 0: the claim the correspondence registers under THIS case's policy
+    # ("Claim Number X ... Policy No. Y" in one block). A case with two claims
+    # under two policies gets its own policy's claim, never the other's -- and a
+    # claim number paired with another policy is never borrowed by the patterns
+    # below.
+    from backend.rag.policy_particulars import claim_references, claim_for_policy, _norm_no
+    refs = claim_references({"_case": [(1, full_text)]})
+    n_pol = len({_norm_no(r["policy_no"]) for r in refs if r["policy_no"]}) or 1
+    claim, _why = claim_for_policy(refs, fields.get("policy_no", ""), n_pol)
+    if claim:
+        fields["insurer_claim_no"] = claim
+        return
+    if any(r["policy_no"] for r in refs):
+        return
     # Priority 1: Email Subject line format
     subj_m = re.search(
         r"Subject[:\s]+.*?(?:Claim\s*Number|Claim\s*No\.?)\s+"
@@ -2336,13 +2356,16 @@ def _extract_insurer_claim_no_impl(full_text: str, fields: Dict[str, str]) -> No
         fields["insurer_claim_no"] = m.group(1)
         return
     
-    # Priority 5: Generic claim no — only if >= 12 chars (not email thread refs)
-    m = re.search(r"(?:Claim\s*(?:No|Number|Ref)\.?\s*[:\-]?\s*)([A-Z0-9\-]{12,25})", full_text, re.I)
-    if m:
-        val = m.group(1).strip()
+    # Priority 5: Generic claim no — only if >= 12 chars (not email thread refs).
+    # Public-sector insurers print '/'-separated numbers (e.g. 123456/11/2027/00001234);
+    # the class used to stop at the first '/', so no such claim number was ever read.
+    for m in re.finditer(r"(?:Claim\s*(?:No|Number|Ref)\.?\s*[:\-]?\s*)([A-Z0-9][A-Z0-9/\-]{11,40})",
+                         full_text, re.I):
+        val = m.group(1).strip().rstrip("/-")
         pol_no = fields.get("policy_no", "")
-        if val != pol_no:
+        if len(re.findall(r"\d", val)) >= 6 and _norm_no(val) != _norm_no(pol_no):
             fields["insurer_claim_no"] = val
+            return
 
 
 def _smart_excess_selection(full_text: str, fields: Dict[str, str], router=None) -> str:
@@ -5326,6 +5349,8 @@ def _precompute_report_assets(
         # Extract insurer claim number (not email thread ref)
         if _is_blankish(fields.get("insurer_claim_no")):
             _extract_insurer_claim_no(full_text, fields)
+            if not _is_blankish(fields.get("insurer_claim_no")):
+                prov["insurer_claim_no"] = {"source": "claim_correspondence"}
 
         # S-1/P-3 fallback: the legacy AI excess extraction was deferred above
         # because the repo policy pipeline was expected to supply the value.
@@ -6453,6 +6478,31 @@ JSON:"""
                 log.warning("policy engine v2: later writers touched %s — "
                             "restored to the projection", _pe_fixed)
 
+        # POLICY PARTICULARS (deterministic, zero AI, either engine): what each
+        # policy supplied with the case prints about itself -- its own total Sum
+        # Insured, its schedule items, the claim it was registered under -- and
+        # every related policy kept apart from the primary. Never a selection:
+        # which part of a policy responds to the loss stays with the engine.
+        _pp_notes: List[str] = []
+        if repo:
+            try:
+                from backend.rag import policy_particulars as _ppm
+                from backend.rag.ingestion import session_upload_dir as _sud
+                _pp = _ppm.build_policy_particulars(
+                    repo, all_pages, str(fields.get("policy_no") or ""), _sud(session_id))
+                if _pp.get("primary"):
+                    fields[_ppm.PARTICULARS_KEY] = _ppm.dumps(_pp)
+                    prov[_ppm.PARTICULARS_KEY] = {"source": "repo:policy_particulars"}
+                    _pc = str(_pp["primary"].get("claim_no") or "")
+                    if _pc and _is_blankish(fields.get("insurer_claim_no")):
+                        fields["insurer_claim_no"] = _pc
+                        prov["insurer_claim_no"] = {"source": "claim_correspondence"}
+                else:
+                    fields.pop(_ppm.PARTICULARS_KEY, None)
+                _pp_notes = list(_pp.get("notes") or [])
+            except Exception as _e:
+                log.warning("policy particulars skipped: %s", _e)
+
         # Material-fact completeness: every document fact is mapped, reported
         # as unresolved, or not applicable to this department -- or it is named
         # to the surveyor below. Internal telemetry, never printed.
@@ -6500,6 +6550,7 @@ JSON:"""
             if _audit:
                 from backend.rag.fact_audit import unaccounted_notes
                 _cov += unaccounted_notes(_audit)
+            _cov += _pp_notes
             _obs_missing = (obs or {}).get('_incomplete_units') or []
             if _obs_missing:
                 _cov.append(
@@ -6555,6 +6606,12 @@ JSON:"""
             # internal: the material-fact audit (fact_audit.audit_facts)
             "audit":_audit,
         }
+        try:
+            # which engine produced THIS field set (secret-free; never printed)
+            from backend.rag.derived_version import engine_status as _engine_status
+            payload["engine"] = _engine_status()
+        except Exception as _e:
+            log.debug("engine status skipped: %s", _e)
         pipeline.set_report_prefetch(payload, profile=department)
         log.info("Prefetch done %s %.1fs %d fields sub_type=%s", session_id, payload["elapsed_s"], len(fields), sub_type)
         return payload

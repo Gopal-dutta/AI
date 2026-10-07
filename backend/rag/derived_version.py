@@ -42,7 +42,17 @@ from typing import Any, Dict, Iterable, Tuple
 #     (a differing API period is a FACT_CONFLICT); _policy_identity / validity
 #   * excess rows naming another role are candidates, never the excess
 # ---------------------------------------------------------------------------
-DERIVED_VERSION = "2026-09-24.p1"
+# 2026-10-06.f1  Fire ILA integrity pass:
+#   * policy_particulars: the primary policy's OWN printed total Sum Insured and
+#     schedule items (table geometry, accepted only when they add up to that
+#     total), related policies kept separate, claim numbers paired per policy
+#   * the insurer address never carries a page marker / policy wording
+#   * schedule documents ranked by the schedule facts they carry and an S0
+#     not-a-contract route honoured (Fire risk location / occupancy, identity)
+#   * fire_time_intimated / fire_statement_by (intimated vs noticed time, the
+#     statement's own author)
+# ---------------------------------------------------------------------------
+DERIVED_VERSION = "2026-10-06.f1"
 
 # POLICY_ENGINE=v2 (P7) derives the policy fields with a DIFFERENT algorithm (the Policy
 # Intelligence Engine). Its stamp carries this suffix, so a field set derived by one
@@ -80,6 +90,9 @@ VERSIONED_FIELDS: Tuple[str, ...] = (
     "_policy_selection", "policy_excess",
     # written by POLICY_ENGINE=v2 only (v1 never writes them)
     "policy_applicable_limits", "_policy_derivation",
+    # 2026-10-06.f1: the policy's own particulars; the schedule-ranked Fire facts
+    "policy_particulars", "fire_risk_location", "fire_policy_occupancy",
+    "fire_time_intimated", "fire_statement_by",
 )
 
 STALE_NOTE = ("DERIVED_DATA_STALE: policy particulars were produced by an "
@@ -92,6 +105,29 @@ def current_version() -> str:
     """The stamp of the algorithm now in force (POLICY_ENGINE read at call time)."""
     from backend.policy_engine import engine_version
     return DERIVED_VERSION + (ENGINE_V2_SUFFIX if engine_version() == "v2" else "")
+
+
+# The (P8 reader EXTRACT_VERSION, P9 MAPPING_VERSION) pair ENGINE_V2_SUFFIX was
+# decided for. A literal here (this module may name only `engine_version`); the
+# Fire regression suite asserts it equals the engine's own constants.
+ENGINE_V2_VERSIONS = ("p8.7", "p9.5")
+
+
+def engine_status() -> Dict[str, Any]:
+    """Read-only, secret-free: which policy engine THIS process runs (POLICY_ENGINE
+    read now, never inferred from intention) and the stamp its field sets carry.
+    Served by /api/health and recorded with every generated report."""
+    import os
+    from backend.policy_engine import engine_version
+    mode = engine_version()
+    return {"policy_engine_mode": mode,
+            "policy_engine_env": str(os.getenv("POLICY_ENGINE") or "") or "(unset)",
+            "policy_extract_version": ENGINE_V2_VERSIONS[0],
+            "policy_mapping_version": ENGINE_V2_VERSIONS[1],
+            "policy_engine_suffix": ENGINE_V2_SUFFIX,
+            "derived_version": DERIVED_VERSION,
+            "derived_stamp": current_version(),
+            "cloud_llm_provider": str(os.getenv("CLOUD_LLM_PROVIDER") or "") or "(unset)"}
 
 
 def stamp(fields: Dict[str, Any]) -> Dict[str, Any]:

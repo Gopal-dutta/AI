@@ -349,6 +349,27 @@ def _alnum(s: str) -> str:
     return re.sub(r"[\W_]+", "", str(s or "")).lower()
 
 
+# Document furniture that is never part of a party's address: a running page
+# marker or the policy wording that follows it ("... Company Limited Page 2 of 4
+# AGREED BANK CLAUSE Terrorism ..."). A text layer that reads one page per line
+# runs the next page's header into the insurer's name line; what follows the
+# legal form there is not an address. An address line is cut at the first
+# such marker, and dropped when nothing address-like precedes it.
+_PARTY_NOISE_RE = re.compile(
+    r"\bpage\s*\d+\s*(?:of|/)\s*\d+\b|\b(?:clauses?|endorsements?|exclusions?|"
+    r"warrant(?:y|ies|ed)|terrorism|coverages?|deductibles?|premium|sum\s+insured|"
+    r"attached\s+to\s+and\s+forming)\b", re.I)
+
+
+def _party_address_lines(lines) -> list:
+    out = []
+    for ln in lines:
+        ln = _PARTY_NOISE_RE.split(ln, maxsplit=1)[0].strip(" \t,;:-–—")
+        if ln:
+            out.append(ln)
+    return out
+
+
 def split_party(value) -> tuple:
     """(legal name, address) of an insured / insurer value.
 
@@ -366,7 +387,7 @@ def split_party(value) -> tuple:
             head = head[:runs[-1].end()].rstrip(" ,;:-–—")
             if _alnum(tail) not in _alnum(" ".join(rest)):
                 rest = ([tail + ", " + rest[0]] + rest[1:]) if rest else [tail]
-    return head, "\n".join(rest)
+    return head, "\n".join(_party_address_lines(rest))
 
 
 def canonical_party(value) -> str:
