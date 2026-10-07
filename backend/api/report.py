@@ -5726,20 +5726,64 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths):
                                + pad))
         return tt
 
-    def _band(title, flows, keep_with_next=()):
-        """Navy heading + one row per flowable. A heading row never ends a
-        page alone: NOSPLIT ties it (and every index in keep_with_next) to the
-        row below it."""
-        rows = [[Paragraph(t(title), S["sech"])]] + [[f] for f in flows]
-        tb = Table(rows, colWidths=[W], splitByRow=1, repeatRows=0)
+    from reportlab.platypus import Flowable
+
+    class _KeepPair(Flowable):
+        """Two flowables drawn as one row, split only INSIDE the second: a
+        subsection title / "Quote" never ends a page without the first lines
+        of what it introduces; when none fit, the pair moves on together."""
+
+        def __init__(self, a, b):
+            Flowable.__init__(self)
+            self.a, self.b, self.gap = a, b, 6        # the 3 + 3 pt row padding
+
+        def wrap(self, aw, ah):
+            self._ha = self.a.wrap(aw, ah)[1]
+            self._hb = self.b.wrap(aw, ah)[1]
+            self.width, self.height = aw, self._ha + self.gap + self._hb
+            return self.width, self.height
+
+        def draw(self):
+            self.a.drawOn(self.canv, 0, self._hb + self.gap)
+            self.b.drawOn(self.canv, 0, 0)
+
+        def split(self, aw, ah):
+            self.wrap(aw, ah)
+            parts = self.b.split(aw, ah - self._ha - self.gap)
+            return [_KeepPair(self.a, parts[0])] + parts[1:] if len(parts) > 1 else []
+
+    def _band(title, flows, keep_with_next=(), room=24 * mm):
+        """Navy heading + one row per flowable; a row may split inside itself
+        (splitInRow), so the band starts in whatever space the page has left and
+        one paragraph longer than a page still flows. The heading is never alone
+        at a page foot: the band starts on this page only when there is room
+        for the heading plus the first row's first two lines (and the title
+        of a _KeepPair), at least `room`. A table row index in keep_with_next
+        shares ONE row with the row below it as a _KeepPair -- never a NOSPLIT:
+        ReportLab's in-row split ignores NOSPLIT and cut the row above it
+        instead (an orphaned "Quote"), or moved the whole band to the next page."""
+        rows, j = [[Paragraph(t(title), S["sech"])]], 0
+        while j < len(flows):
+            if j + 1 in keep_with_next and j + 1 < len(flows):
+                rows.append([[_KeepPair(flows[j], flows[j + 1])]])
+                j += 2
+            else:
+                rows.append([flows[j]])
+                j += 1
+        tb = Table(rows, colWidths=[W], splitByRow=1, splitInRow=1, repeatRows=0)
         tb.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (0, 0), SEC), ("VALIGN", (0, 0), (-1, -1), "TOP"),
             ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
             ("LEFTPADDING", (0, 1), (0, -1), 8), ("RIGHTPADDING", (0, 1), (0, -1), 8),
-            ("BOX", (0, 0), (-1, -1), 0.5, brd), ("LINEBELOW", (0, 0), (0, 0), 0.5, brd)]
-            + [("NOSPLIT", (0, i), (0, i + 1)) for i in (0,) + tuple(keep_with_next)
-               if i + 1 < len(rows)]))
-        return tb
+            ("BOX", (0, 0), (-1, -1), 0.5, brd), ("LINEBELOW", (0, 0), (0, 0), 0.5, brd)]))
+        need = rows[0][0].wrap(W - 12, 10000)[1] + 6
+        if len(rows) > 1:
+            f = rows[1][0][0] if isinstance(rows[1][0], list) else rows[1][0]
+            if isinstance(f, _KeepPair):
+                need += f.a.wrap(W - 16, 10000)[1] + f.gap
+                f = f.b
+            need += 2 * getattr(getattr(f, "style", None), "leading", 14) + 6
+        return [CondPageBreak(max(room, need)), tb]
 
     def _value_chunks(v, cap=10):
         """A long multi-line value as several table ROWS (ReportLab breaks a table
@@ -5800,8 +5844,7 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths):
                      + [Paragraph(f"<i>{t(q)}</i>", st_j) for q in sec["quote"]]
                      + [Paragraph("<b><i><u>Unquote</u></i></b>", S["body"])])
             # "Quote" (table row 2) never ends a page without the statement.
-            E += [CondPageBreak(24 * mm),
-                  _band(sec["title"], flows, keep_with_next=(2,)), Spacer(1, 3 * mm)]
+            E += _band(sec["title"], flows, keep_with_next=(2,)) + [Spacer(1, 3 * mm)]
             continue
         else:                                                  # subsections
             flows, heads = [], []
@@ -5810,15 +5853,14 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths):
                 flows.append(Paragraph(f"<b>{t(sub['title'])}:</b>", st_sub,
                                        bulletText=sub["num"]))
                 flows += [Paragraph(t(p), st_sub_j) for p in sub["paras"]]
-            E += [CondPageBreak(24 * mm),
-                  _band(sec["title"], flows, keep_with_next=heads), Spacer(1, 3 * mm)]
+            E += _band(sec["title"], flows, keep_with_next=heads) + [Spacer(1, 3 * mm)]
             continue
-        E += [CondPageBreak(24 * mm), _band(sec["title"], flows), Spacer(1, 3 * mm)]
+        E += _band(sec["title"], flows) + [Spacer(1, 3 * mm)]
 
     # ── Photographs (the shared 2 x 2 grid) and the sign-off ─────────────────
     photos = _valid_photos(photo_paths)
     if photos:
-        E += [CondPageBreak(60 * mm), _band(_PHOTO_TITLE, []), Spacer(1, 3 * mm)]
+        E += _band(_PHOTO_TITLE, [], room=60 * mm) + [Spacer(1, 3 * mm)]
         _render_photos_pdf(E, photos, W)
     E.append(Spacer(1, 5 * mm))
     stamp = _find_image(_STAMP_PATHS)
@@ -7590,6 +7632,26 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
                 ln = _bullet_hang(p, ln, 0.5)
             runs(p, ln, bold=(bold_first and i == 0))
 
+    def allow_row_break(row):
+        """A text row may break across pages: no w:cantSplit, no fixed height."""
+        trPr = row._tr.trPr
+        if trPr is not None:
+            for tag in ("w:cantSplit", "w:trHeight"):
+                for e in trPr.findall(qn(tag)):
+                    trPr.remove(e)
+
+    def box_rows(t):
+        """The body rows below the heading drawn as ONE box: left / right rules
+        on every row, the top rule on the first, the bottom rule on the last."""
+        body = t.rows[1:]
+        for i, row in enumerate(body):
+            c = row.cells[0]
+            _cell_borders(c)
+            b = c._tc.tcPr.findall(qn("w:tcBorders"))[-1]
+            for side, keep in (("top", i == 0), ("bottom", i == len(body) - 1)):
+                if not keep:
+                    b.find(qn(f"w:{side}")).set(qn("w:val"), "nil")
+
     def heading(t, title):
         _section_header_row(t, title)
         for p in t.rows[0].cells[0].paragraphs:
@@ -7637,17 +7699,19 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
             para(doc, after=2)
             continue
 
-        t = doc.add_table(rows=2, cols=1)
+        # One table ROW per paragraph / bullet / subsection title: Word paginates
+        # between rows, so a section starts in whatever space the page has left
+        # and flows on. One body cell holding the whole section was moved to the
+        # next page as a block (the heading's keep-with-next pulled it), leaving
+        # most of a page blank. The rows draw as one box (box_rows).
+        t = doc.add_table(rows=1, cols=1)
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
         heading(t, s["title"])
-        c = t.cell(1, 0)
-        _cell_borders(c)
-        state = {"first": True}
 
         def cp(align=AL.JUSTIFY, after=REPORT_PARA_SPACE_PT):
-            p = para(c, first=state["first"], align=align, after=after)
-            state["first"] = False
-            return p
+            row = t.add_row()
+            allow_row_break(row)
+            return para(row.cells[0], first=True, align=align, after=after)
 
         if s["kind"] == "paras":
             for x in s["paras"]:
@@ -7674,12 +7738,13 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
                 pf = p.paragraph_format
                 pf.left_indent, pf.first_line_indent = Cm(0.9), Cm(-0.9)
                 pf.tab_stops.add_tab_stop(Cm(0.9))
-                pf.keep_with_next = True
+                pf.keep_with_next = True       # the title row with its FIRST row only
                 _set_font(p.add_run(f"{sub['num']}\t{sub['title']}:"), bold=True)
                 for x in sub["paras"]:
                     q = cp()
                     q.paragraph_format.left_indent = Cm(0.9)
                     runs(q, x)
+        box_rows(t)
         widths(t, (W_CM,))
         para(doc, after=2)
 
