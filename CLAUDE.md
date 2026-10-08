@@ -97,6 +97,18 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_fire_04518_regression.py` | the 04518 live-pilot repair: Total SI labels (Total Sum Insured / Total SI / Total S.I. / (INR)), single- / multi-row schedule geometry anchored on the total row, POLICY_TYPE_CONFLICT + the contract's printed product, perils (the department is not the peril), typed event times, document status, unit-aware totals, negative findings, physical conditions, the statement fidelity gate, property vs marine classification, job-suffix case lookup, the PDF split-line rule; plus an offline oracle over the REAL saved 04518 evidence (`POLICY_04518_REAL=0` skips; `FIRE_04518_EXPORT=<dir>` writes the repaired DOCX / PDF) |
 | `test_statement_fidelity.py` | the Fire statement record and its guards (English = its own transcription, summary refused, speaker name only from the statement, [illegible] / [unclear]); English and Hindi synthetic statements end to end: complete, ordered, first person, dates / times / numbers / names / negations / uncertainty kept, Quote -> statement -> Unquote in DOCX and PDF, Builder = model = DOCX = PDF, statement edit 1 / edit 2 round trip, GET x20 and DOCX / PDF make zero provider calls |
 
+| `test_narrative_grounding.py` | the proposition-level narrative guard: atomic claims, SUPPORTED / DERIVED / ATTRIBUTED_TESTIMONY / UNSUPPORTED (never word overlap), event times AND dates (noticed / occurred / intimated / appointed), requested vs received (stemmed; a held file is not furnished), weather / floor / floor material / storage arrangement, the support record, the escaped real-pilot shapes, the REAL saved 04518 narrative (`NARRATIVE_04518_REAL=0` skips) |
+| `test_statement_bridge.py` | verified statement facts outside Quote / Unquote: `statement_fidelity.statement_facts`, attribution required, the semantic lock (approximation, negation, knowledge type, noticed vs occurred, never our observation), only verified / surveyor-confirmed testimony, no verbatim copy, the quotation untouched |
+| `test_human_narrative.py` | the observation guide in both departments' prompts, subject-led opener variation, micro-bullet grouping, cross-section repeat removal (never a section's last sentence, never the cause section's cited evidence) |
+| `test_affected_items_table.py` | the FULL-WIDTH affected-items table: column choice (2-5, chosen once), '—' for a missing cell, conservative legacy conversion, inventory out of observations; the real path for Fire ILA + Engineering ILA / FSR at 1 / 2 / 5 / 10 / 30 rows, first / second edit, add / remove, long cells, acronyms; DOCX top-level table with repeating header rows, a paragraph on each side, full width; PDF header repeated, full width |
+| `test_party_resolution.py` | insured / insurer / address candidates by contractual relationship (`party_resolver`): identity conflict, risk location never the insured's address, issuing vs registered office, conflicting offices, related policy excluded, labels inside an address, a held address never shortened, the insurer's name never its address; the real 04518 evidence and a sweep of every stored prefetch slot |
+| `test_claim_resolution.py` | the claim number for the primary policy (`policy_particulars.claim_resolution`, `report.report_claim_no`): the relationship matrix, CLAIM_NO_CONFLICT, the surveyor's selection, both departments through the real path, the Builder candidate view |
+| `test_dynamic_layout.py` | dynamic content never damages formatting: SI / Excess / items growth, custom field + section, rename / remove / restore, long content, second edits, and measured DOCX / PDF invariants (page size, margins, font, header / footer, section table widths, spacing, band extent, fonts, footer position) |
+
+`tools/report_final_quality_offline.py [OUT_DIR]` is not a test -- it writes the STRESS
+simulated-AI Fire ILA, Engineering ILA and FSR (DOCX + PDF) for the visual gate (default
+`D:\REPORT_FINAL_QUALITY_OFFLINE_<timestamp>`), zero network.
+
 `tools/report_quality_offline.py [OUT_DIR]` is not a test -- it writes the offline
 SIMULATED-AI Fire ILA (English + Hindi statement), Engineering ILA and FSR DOCX / PDF
 for visual review (default `D:\REPORT_QUALITY_OFFLINE_<timestamp>`), zero network.
@@ -548,6 +560,19 @@ values in EVERY department (`repo_fill.strip_contested`, at the data write,
 marked `contested_rating_removed` in provenance); a manual / API value is
 never altered.
 
+**Affected items print as ONE full-width TABLE** (`backend/rag/affected_items.py`, every
+department): row model {item, specification, quantity, condition, location, category} +
+internal provenance; S. No. + Affected Item always, Specification / Particulars and
+Quantity / Extent only when some row has one, a fifth column only for a SOURCED condition
+(or a location-driven table), never more than five, a missing cell '—', nothing invented.
+The renderers end the two-column table there and draw the items table across the content
+width (DOCX: a top-level table with a hairline paragraph on each side -- Word merges
+touching tables and a merged header never repeats). The Builder edits `affected_items_rows`
+as a table of plain cells (Fire: a seeded derived key); the canonical item text stays the
+untouched value's source and the sentence form. An observation sentence that is an item
+inventory belongs to the table (`drop_inventory`); a sentence never re-lists more than six
+names.
+
 ### 5.9 Evidence, never inference
 
 Insured's business, project summary, affected items, incident, cause, nature and
@@ -603,6 +628,20 @@ least two documents agree on the same whole-word completion and none offers
 another; the longest string is never preferred for being longest. An explicit
 Builder edit is applied after it and always wins. Only the insured has a
 multi-document completion site today.
+
+**Candidates by relationship** (`backend/rag/party_resolver.py`, end of every prefetch):
+each party candidate carries its source, the printed label's ADDRESS TYPE (issuing /
+servicing, registered, risk, correspondence) and its RELATIONSHIP to this report's policy.
+The insurer's address is the case record's, else the one policy-handling office tied to the
+primary policy, else one plausible address (a registered office only when alone); two that
+differ are `INSURER_ADDRESS_CONFLICT`, never guessed; a held address of the same place is
+never shortened. A schedule naming a materially different insured is
+`INSURED_IDENTITY_CONFLICT`. A risk location is never the insured's address. A related
+policy never reaches the header. **The claim number** is the one the correspondence pairs
+with the primary policy, else the case record's tied to it, else a one-policy case's sole
+unpaired claim; anything else is `CLAIM_NO_CONFLICT` (the Builder lists the candidates, the
+pick goes into the one claim widget) -- `policy_particulars.claim_resolution`, applied by
+`report.report_claim_no` in every department and both renderers.
 
 ### 5.11 Material-fact completeness
 
@@ -1177,7 +1216,19 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
   clause or its sentence removed; every kept sentence carries its support record in
   `_narrative_support` and every removal is `NARRATIVE_CLAIM_REMOVED` (surveyor-only,
   never printed). It runs at generation AND on every read (`report._guard_fire_narrative`,
-  the one narrative choke point), so a saved asset is re-checked.
+  the one narrative choke point), so a saved asset is re-checked. Support is
+  PROPOSITION-level: a sentence is split into atomic claims, each SUPPORTED (a passage
+  records that very term / figure / event), DERIVED (a same-unit sum), ATTRIBUTED_TESTIMONY
+  or UNSUPPORTED -- word overlap is never support; an unsupported claim goes with the clauses
+  that depend on it. Weather, floor level / material and storage arrangement need the same
+  term recorded; an intimation DATE must be the recorded one; a postal-address line records
+  no loss fact. A sentence repeating an earlier section near word for word is dropped there.
+- **Statement facts outside the quote**: only VERIFIED testimony (fidelity PASS or the
+  surveyor's own statement) supports another section's clause, and only while it stays
+  attributed; the semantic lock (`narrative_guard._testimony_lock` over
+  `statement_fidelity.statement_facts`) keeps its event, time, approximation, negation and
+  kind of knowledge; never "we observed", never a verbatim copy; the quotation is complete.
+- **A surveyor-edited narrative section prints as typed** (the composer never re-cases it).
 - **Statement quality gate** (`backend/rag/statement_fidelity.py`): a statement is
   QUOTED only when source coverage, transcription fidelity (no word the stored source
   text does not carry) and translation fidelity all PASS; a statement read from an
@@ -1528,24 +1579,26 @@ as `AttributeError: Open.SaveAs`.
 
 *Replace this whole section when the next implementation completes. Do not append.*
 
-**Pass:** Fire 04518 live-pilot integrity repair (2026-10-07, branch `fire-04518-integrity-repair`, from
-`d234f81`) -- implemented and verified OFFLINE only (zero provider / network calls). The controlled live 04518 Fire
-ILA (USD 0.865269, audit `D:\FIRE_04518_LIVE_AUDIT_20261007_163043`, untouched) failed 9/32 factual areas; this
-pass repairs them generically: Total SI labels + single-row schedules (policy_particulars), POLICY_TYPE_CONFLICT and
-the contract's printed product, insurable interest from the policy's own facts, the narrative evidence guard
-(peril / negative / figure + total / physical condition / document status / event time), the statement fidelity
-gate, the PDF split-line rule, property-vs-marine classification, job-suffix case lookup (`AmbiguousCase` choices),
-the null-`jobNo` lookup crash. Narrative asset `fire-n4`; `DERIVED_VERSION` 2026-10-07.r1; `EXTRACT_VERSION` p8.7,
-`MAPPING_VERSION` p9.5 and the v2 suffix UNCHANGED; `POLICY_ENGINE` default `v1`. Offline repaired report:
-`D:\FIRE_04518_OFFLINE_REPAIR_20261007_202305` (statement: STATEMENT_FIDELITY_PENDING_LIVE_OR_USER_VERIFICATION).
-**No second live run.** Before one: `rebuild_case.py AKG/DL/26-27/04518 --occurrence` (and `--overrides` with the
-operator's consent -- chat.db holds the live run's Builder autosave, which would outrank every fix), backend with
-`POLICY_ENGINE=v2` asserted by `/api/health`, one forced Fire refresh, one explicit narrative request (fire-n4),
-one DOCX + one PDF. Stocks applicability stays "requires confirmation" (the v2 projection reads it as a component
-of the medium-confidence Total); no image-capable statement verification exists yet, so a handwritten statement
-always needs the surveyor's confirmation.
+**Pass:** Report human-integrity review (`DERIVED_VERSION` 2026-10-08.r1; 2026-10-08, branch `report-human-integrity-review`, from `bdb5a02`) --
+implemented and verified OFFLINE only (zero provider / network calls), on top of the Fire 04518 integrity repair.
+The controlled 04518 rerun (2026-10-08, technical draft only) left five unsupported claims the guard passed (insurer
+intimation on the notice date, lists "furnished", "heavy rainfall", "ground-floor", "stored separately"); this pass
+makes the guard proposition-level (§6.7), adds the verified-statement bridge, the human observation guide, the
+FULL-WIDTH affected-items table (§5.8, both departments, Builder table editor), party and claim-number resolution by
+contractual relationship (§5.10), and the dynamic-layout stress suite. The stored-case sweep and the stress
+artefacts (`D:\REPORT_FINAL_QUALITY_OFFLINE_<timestamp>`) found and fixed: Word merging touching tables (items header
+not repeating), parentheses in a cited file name (malformed annexure), long item lists in sentences, label inside an
+extracted address, a held address shortened, the insurer's name glued to its address, the composer re-casing a
+surveyor-edited narrative. Narrative asset `fire-n5`, guard `ng2`; `EXTRACT_VERSION` p8.7, `MAPPING_VERSION` p9.5,
+the v2 suffix UNCHANGED; `POLICY_ENGINE` default `v1`.
+**No live run in this pass.** Before the one controlled 04518 run: `rebuild_case.py AKG/DL/26-27/04518 --occurrence`
+(and `--overrides` with the operator's consent), backend with `POLICY_ENGINE=v2` asserted by `/api/health`, one forced
+Fire refresh (re-runs party resolution), one explicit narrative request (fire-n5), one DOCX + one PDF. The handwritten
+statement is never auto-verified: until the surveyor confirms it, it is not quoted and supports no other section.
+Known limits: the guard's classes are enumerated (a novel unsupported proposition outside them relies on the prompt
+rules); an Engineering FSR's loss-description half prints as its own row and is not a Builder field.
 
-The P11 record below is as last committed (`86c5041`); this pass did not touch P8 / P9 or the 03986 audit.
+The P11 record below is as last committed (`86c5041`); neither Fire pass touched P8 / P9 or the 03986 audit.
 
 **Pass:** Policy Intelligence Engine **P11 — IN PROGRESS.** The authorized real policy-only 03986 validation runs
 against ONE audit (`D:\P11B_03986_FINAL_POLICY_20261005_180157`): p8.6 P8 PASSED (6 calls, USD 0.465237); p9.2 was

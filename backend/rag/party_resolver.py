@@ -73,8 +73,8 @@ def name_key(name: str) -> set:
 
 
 def same_name(a: str, b: str) -> bool:
-    """One name is the other, or the other completed ('Sudha Devi' / 'Sudha Devi
-    Singh'): every word of the shorter is in the longer."""
+    """One name is the other, or the other completed ('Asha Rani' / 'Asha Rani
+    Verma'): every word of the shorter is in the longer."""
     ka, kb = name_key(a), name_key(b)
     return bool(ka and kb and (ka <= kb or kb <= ka))
 
@@ -171,8 +171,8 @@ def candidates(repo: Dict[str, Any], fields: Dict[str, Any], api_fields: Dict[st
 
 
 def _strip_own_name(address: str, name: str) -> str:
-    """An address whose first words repeat the party's own name ('Oriental
-    Insurance Company CBO 1 ...') without them; nothing else changes."""
+    """An address whose first words repeat the party's own name ('Example
+    General Insurance CBO 1 ...') without them; nothing else changes."""
     nk = name_key(name) | {"insurance", "company", "co", "ltd", "limited", "general"}
     words = str(address or "").split(" ")
     k = 0

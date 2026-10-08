@@ -58,7 +58,11 @@ from typing import Any, Dict, Iterable, Tuple
 #     printed product title from any page; financiers + Agreed Bank Clause
 #   * POLICY_TYPE_CONFLICT (case record vs contract) in _fact_conflicts
 # ---------------------------------------------------------------------------
-DERIVED_VERSION = "2026-10-07.r1"
+# 2026-10-08.r1  Report human-integrity review:
+#   * party_resolver: insurer / insured address by contractual relationship,
+#     INSURER_ADDRESS_CONFLICT / INSURED_IDENTITY_CONFLICT, _party_candidates
+# ---------------------------------------------------------------------------
+DERIVED_VERSION = "2026-10-08.r1"
 
 # POLICY_ENGINE=v2 (P7) derives the policy fields with a DIFFERENT algorithm (the Policy
 # Intelligence Engine). Its stamp carries this suffix, so a field set derived by one
