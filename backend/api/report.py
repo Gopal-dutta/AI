@@ -4199,11 +4199,12 @@ def _fire_duration(t) -> str:
     return ""
 
 
-def _fire_paras(v) -> List[str]:
+def _fire_paras(v, typed: bool = False) -> List[str]:
     """Paragraphs of a Fire prose value: source visual wraps joined first (a
-    wrap is not a paragraph), shouting sentences in sentence case."""
-    return [p.strip() for p in re.split(r"\n\s*\n|\n", _style_value(
-        "fire_circumstances", _gc(v)) or "") if p.strip()]
+    wrap is not a paragraph), shouting sentences in sentence case -- except the
+    surveyor's own text (`typed`), which prints as typed."""
+    return [p.strip() for p in re.split(r"\n\s*\n|\n", (_gc(v) if typed else _style_value(
+        "fire_circumstances", _gc(v))) or "") if p.strip()]
 
 
 def _fire_label(v) -> str:
@@ -4337,6 +4338,11 @@ def compose_fire_ila(report: dict) -> dict:
     seed = _fire_json(raw, "_fire_seed")
     seed = seed if isinstance(seed, dict) else {}
     V: Dict[str, str] = {}          # editor key -> the value this report prints
+
+    def _typed(key):
+        """True when `key` holds the surveyor's own text (a Builder edit): it
+        prints as typed, never re-cased."""
+        return str((prov.get(key) or {}).get("source") or "") in ("manual", "user", "user_saved")
 
     def edited(key):
         """The surveyor's own text for a derived key ("" when the value is the
@@ -4718,7 +4724,8 @@ def compose_fire_ila(report: dict) -> dict:
     about = [p.strip() for p in _vary_we(_about_scrub(_gc(raw.get("about_the_insured")))).split("\n\n")
              if p.strip()]
     rec("About the Insured", "\n\n".join(about) or FIRE_USER_FILL, "about_the_insured" if about else "")
-    circ = _fire_drop_title(_fire_paras(raw.get("fire_circumstances")), "CIRCUMSTANCES OF LOSS")
+    circ = _fire_drop_title(_fire_paras(raw.get("fire_circumstances"), _typed("fire_circumstances")),
+                            "CIRCUMSTANCES OF LOSS")
     rec("Circumstances of Loss", "\n\n".join(circ) or FIRE_USER_FILL, "fire_circumstances" if circ else "")
     # The statement printed between Quote and Unquote is the COMPLETE statement
     # (its own words, or their complete English translation -- repo_narrative.
@@ -4769,7 +4776,8 @@ def compose_fire_ila(report: dict) -> dict:
     else:
         rec("Statement of Eyewitness", "\n\n".join(stmt), "fire_eyewitness" if stmt else "",
             source="" if stmt else "omitted", kind="" if stmt else "no statement in the documents")
-    nature = _fire_drop_title(_fire_paras(raw.get("fire_nature_extent")), "NATURE & EXTENT OF DAMAGE",
+    nature = _fire_drop_title(_fire_paras(raw.get("fire_nature_extent"), _typed("fire_nature_extent")),
+                              "NATURE & EXTENT OF DAMAGE",
                               "NATURE AND EXTENT OF DAMAGE")
     rec("Nature & Extent of Damage", " ".join(nature) or FIRE_USER_FILL, "fire_nature_extent" if nature else "")
     obs = [re.sub(r"^\s*[•➤◦\-*]\s*", "", ln).strip()
@@ -4826,7 +4834,7 @@ def compose_fire_ila(report: dict) -> dict:
     V["fire_observations_final"] = "\n".join(f"• {o}" for o in obs) or FIRE_USER_FILL
 
     # ── Policy purview ───────────────────────────────────────────────────────
-    ppc = _fire_drop_title(_fire_paras(raw.get("fire_pp_cause")), "CAUSE OF LOSS")
+    ppc = _fire_drop_title(_fire_paras(raw.get("fire_pp_cause"), _typed("fire_pp_cause")), "CAUSE OF LOSS")
     rec("Purview: Cause of Loss", "\n\n".join(ppc) or FIRE_USER_FILL, "fire_pp_cause" if ppc else "")
     d_loss, validity = _parse_dmy(raw.get(k_dol)) if k_dol else None, FIRE_USER_FILL
     if d_loss and len(_per) >= 2:
