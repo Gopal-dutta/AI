@@ -8,6 +8,8 @@ show them twice.
 """
 from __future__ import annotations
 
+import json
+
 import streamlit as st
 
 from services.workspace import save_overrides, upload_photo
@@ -33,12 +35,32 @@ _MULTILINE = {"insured", "insurer", "appointed_by", "location_of_loss"}
 _HEADER_LINKED = {"policy_no", "insurer_claim_no", "insured_claim_no", "insurer"}
 
 
+def claim_choices(raw) -> tuple:
+    """(status, [(claim no., associated policy no., source, reason)]) from the
+    backend's `_claim_resolution` -- the candidates the surveyor selects from
+    when claim numbers compete for this policy. Pure."""
+    try:
+        res = json.loads(raw) if str(raw or "").strip() else {}
+    except (TypeError, ValueError):
+        res = {}
+    res = res if isinstance(res, dict) else {}
+    rows = [(str(c.get("claim_no") or ""), str(c.get("policy_no") or "—"), str(c.get("source") or ""),
+             str(c.get("reason") or "")) for c in res.get("candidates") or [] if isinstance(c, dict)]
+    return str(res.get("status") or ""), rows
+
+
+def _claim_conflict() -> bool:
+    return claim_choices(st.session_state.rb_fields.get("_claim_resolution"))[0] == "conflict"
+
+
 def common_information(ctx) -> None:
     api_f = st.session_state.api_fields or {}
     source = {}
     for row in COMMON_GRID:
         for k, _, _ in row:
-            v = st.session_state.rb_fields.get(k, "") or api_f.get(k, "")
+            v = st.session_state.rb_fields.get(k, "")
+            if not v and not (k == "insurer_claim_no" and _claim_conflict()):
+                v = api_f.get(k, "")          # never pre-choose a competing claim number
             if v:
                 source[k] = str(v)
     if not (source or api_f):
@@ -75,6 +97,10 @@ def _common_grid(ctx, source) -> None:
                     continue
                 st.markdown(f'<span class="field-label">{label}</span>',
                             unsafe_allow_html=True)
+                if key == "insurer_claim_no":
+                    pick = st.session_state.pop("_claim_pick", None)
+                    if pick is not None:          # before the widget exists this run
+                        st.session_state[f"cf_{key}"] = val = pick
                 if key in _MULTILINE:
                     new = st.text_area(label, value=val, key=f"cf_{key}",
                                        height=max(68, val.count("\n") * 28 + 40),
@@ -91,6 +117,31 @@ def _common_grid(ctx, source) -> None:
                 if key in _HEADER_LINKED:
                     st.session_state.rb_header[key] = new
     ctx.common_rendered.update({"cause_of_loss_short", "akg_ref"})
+    _claim_candidates()
+
+
+def _claim_candidates() -> None:
+    """Competing claim numbers for this policy: the surveyor picks one; the pick
+    goes into the ONE claim-number widget above (never a second input)."""
+    status, rows = claim_choices(st.session_state.rb_fields.get("_claim_resolution"))
+    if status != "conflict" or not rows:
+        return
+    st.warning("Claim numbers compete for this policy — select the one this report is for.")
+    h = st.columns([2.2, 2.2, 2.4, 3.2, 1.2])
+    for c, t in zip(h, ("Claim No.", "Associated Policy No.", "Source", "Reason / Relationship")):
+        c.markdown(f"**{t}**")
+    for i, (cn, pn, src, why) in enumerate(rows):
+        c = st.columns([2.2, 2.2, 2.4, 3.2, 1.2])
+        c[0].write(cn)
+        c[1].write(pn)
+        c[2].write(src)
+        c[3].write(why)
+        if c[4].button("Use", key=f"_claim_use_{i}"):
+            st.session_state["_claim_pick"] = cn
+            st.session_state.rb_fields["insurer_claim_no"] = cn
+            st.session_state.rb_header["insurer_claim_no"] = cn
+            save_overrides()
+            st.rerun()
 
 
 def _fallback_regarding(fields: dict) -> str:

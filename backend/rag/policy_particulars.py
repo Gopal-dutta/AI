@@ -395,6 +395,74 @@ def claim_for_policy(refs: List[Dict[str, Any]], policy_no: str,
     return "", ""
 
 
+CLAIM_RESOLVED, CLAIM_CONFLICT, CLAIM_MISSING = "resolved", "conflict", "missing"
+CLAIM_CONFLICT_TAG = "CLAIM_NO_CONFLICT"
+
+
+def claim_resolution(refs: List[Dict[str, Any]], primary_policy: str, api_claim: str = "",
+                     api_policy: str = "", n_policies: int = 1) -> Dict[str, Any]:
+    """THE claim number for the PRIMARY policy, by relationship -- never the first,
+    last, latest, largest or a model's preference:
+      1. the one claim number the correspondence pairs with the primary policy;
+      2. the case record's claim number, tied to the primary policy by its own
+         policy number;
+      3. one policy in the case and exactly one claim number paired with none;
+      4. otherwise CLAIM_NO_CONFLICT (the surveyor selects) -- including a
+         correspondence pairing that disagrees with the case record.
+    A claim paired with ANOTHER policy belongs to that policy and is never borrowed.
+    {'claim_no', 'status', 'basis', 'candidates': [{claim_no, policy_no, source,
+    relationship, reason}]}. Pure."""
+    pn = _norm_no(primary_policy)
+    cands: List[Dict[str, Any]] = []
+    seen = set()
+    for r in refs or []:
+        pol = str(r.get("policy_no") or "")
+        rel = "primary" if pn and _norm_no(pol) == pn else ("related" if pol else "unpaired")
+        key = (_norm_no(r.get("claim_no")), rel, _norm_no(pol))
+        if key in seen:
+            continue                                    # a duplicate reference
+        seen.add(key)
+        cands.append({"claim_no": str(r.get("claim_no") or ""), "policy_no": pol,
+                      "source": ", ".join(r.get("documents") or []), "relationship": rel,
+                      "reason": ("paired with policy %s in the claim correspondence" % pol) if pol
+                      else "printed with no policy number"})
+    api_rel = ""
+    if str(api_claim or "").strip():
+        api_rel = ("primary" if pn and _norm_no(api_policy) == pn else
+                   "related" if api_policy and pn else "unpaired")
+        cands.append({"claim_no": str(api_claim).strip(), "policy_no": str(api_policy or ""),
+                      "source": "case record", "relationship": api_rel,
+                      "reason": "the case record's claim number"
+                      + (" for policy %s" % api_policy if api_policy else "")})
+
+    def distinct(rows):
+        return sorted({_norm_no(c["claim_no"]): c["claim_no"] for c in rows}.items())
+
+    paired = distinct(c for c in cands if c["relationship"] == "primary" and c["source"] != "case record")
+    api_tied = [c for c in cands if c["source"] == "case record" and c["relationship"] == "primary"]
+    out = {"claim_no": "", "status": CLAIM_MISSING, "basis": "", "candidates": cands}
+    if len(paired) == 1 and not (api_tied and _norm_no(api_tied[0]["claim_no"]) != paired[0][0]):
+        out.update(claim_no=paired[0][1], status=CLAIM_RESOLVED,
+                   basis="paired with the policy number in the claim correspondence")
+    elif paired:
+        out.update(status=CLAIM_CONFLICT, basis="%s: %s" % (CLAIM_CONFLICT_TAG, " / ".join(
+            c["claim_no"] + " (" + c["source"] + ")" for c in cands if c["relationship"] == "primary")))
+    elif api_tied:
+        out.update(claim_no=api_tied[0]["claim_no"], status=CLAIM_RESOLVED,
+                   basis="the case record's claim number for this policy")
+    else:
+        loose = distinct(c for c in cands if c["relationship"] == "unpaired")
+        related = any(c["relationship"] == "related" for c in cands)
+        if n_policies <= 1 and not related and len(loose) == 1:
+            out.update(claim_no=loose[0][1], status=CLAIM_RESOLVED,
+                       basis="the only claim number in the documents (one policy in the case)")
+        elif loose:
+            out.update(status=CLAIM_CONFLICT, basis="%s: %s" % (CLAIM_CONFLICT_TAG, " / ".join(
+                c["claim_no"] + " (" + c["source"] + ")" for c in cands
+                if c["relationship"] == "unpaired")))
+    return out
+
+
 # ── Policy documents and the primary / related split ───────────────────────
 _SCHEDULE_TITLE_RE = re.compile(
     r"\b((?:[A-Z][A-Z&']+\s+){0,7}?(?:[A-Z][A-Z&']+\s+)?(?:POLICY|INSURANCE(?:\s+POLICY)?))"

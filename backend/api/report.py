@@ -3752,7 +3752,7 @@ _JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
                       "fire_covered_items", "fire_spec_conflicts", "_fire_seed",
                       "fire_statement",
                       # the affected-items TABLE (both departments, affected_items.py)
-                      "affected_items_rows", "_party_candidates",
+                      "affected_items_rows", "_party_candidates", "_claim_resolution",
                       "_policy_selection", "_policy_identity",
                       # POLICY_ENGINE=v2: the surveyor-only derivation and the
                       # applicable-limits block data (never money-formatted)
@@ -4121,6 +4121,41 @@ def _fire_dates(v) -> str:
 _FIRE_HDR_BLANK_RE = re.compile(r"^(?:awaited|n\.?\s?a\.?|nil|none|null|-+|to be filled by user)$", re.I)
 
 
+def report_claim_no(raw: Dict[str, Any], prov: Optional[Dict[str, Any]] = None,
+                    hdr: Optional[dict] = None) -> Tuple[str, Dict[str, Any]]:
+    """(the insurers' claim number this report prints, the resolution) -- ONE rule
+    for every department and both renderers. The surveyor's own value (a header
+    override, or a Builder edit / candidate selection: manual provenance) wins;
+    otherwise policy_particulars.claim_resolution over the claim correspondence's
+    pairings and the case record, for THIS policy. '' = none settled (a conflict
+    leaves the selection to the surveyor)."""
+    from backend.rag import policy_particulars as _ppm
+    prov = prov or {}
+    sel = _fire_hdr(hdr or {}, "insurer_claim_no")
+    if sel:
+        return sel, {"status": "selected", "claim_no": sel, "basis": "header override", "candidates": []}
+    rawv = _gc(raw.get("insurer_claim_no")).strip()
+    rawv = "" if _FIRE_HDR_BLANK_RE.match(rawv) else rawv
+    src = str((prov.get("insurer_claim_no") or {}).get("source") or "")
+    if rawv and src in ("manual", "user", "user_saved"):
+        return rawv, {"status": "selected", "claim_no": rawv, "basis": "selected by the surveyor",
+                      "candidates": []}
+    pp = _ppm.loads(raw.get(_ppm.PARTICULARS_KEY))
+    prim = pp.get("primary") if isinstance(pp.get("primary"), dict) else {}
+    related = [r for r in pp.get("related") or [] if isinstance(r, dict) and r.get("policy_no")]
+    primary = str(prim.get("policy_no") or _gc(raw.get("policy_no")).split("\n")[0]).strip()
+    refs = list(pp.get("claim_references") or [])
+    api = src in ("website_api", "api")
+    if rawv and not api and not any(_ppm._norm_no(r.get("claim_no")) == _ppm._norm_no(rawv)
+                                    for r in refs):
+        refs.append({"claim_no": rawv, "policy_no": "", "documents": ["extracted claim field"]})
+    api_pol = (_gc(raw.get("policy_no")).split("\n")[0].strip()
+               if str((prov.get("policy_no") or {}).get("source") or "") in ("website_api", "api")
+               else "")
+    res = _ppm.claim_resolution(refs, primary, rawv if api else "", api_pol, 1 + len(related))
+    return res["claim_no"], res
+
+
 def _fire_hdr(hdr: dict, key: str) -> str:
     """A Report Builder header value -- or "" when it is a placeholder ("Awaited",
     "NA", blank): a display fallback the Builder echoed back is never a value, and
@@ -4342,16 +4377,14 @@ def compose_fire_ila(report: dict) -> dict:
     ins_lines = ins_lines[:1] + [w for ln in ins_lines[1:] for w in _wrap_address_lines(ln)]
     # "Awaited" is the DISPLAY fallback when no claim number is sourced -- never a
     # value that stands in front of one (a Builder header echoing it back included).
-    _raw_claim = _gc(raw.get("insurer_claim_no")).strip()
-    claim_no = (_fire_hdr(hdr, "insurer_claim_no")
-                or ("" if _FIRE_HDR_BLANK_RE.match(_raw_claim) else _raw_claim) or "Awaited")
+    # The claim number for THIS policy, by relationship (report_claim_no); a conflict
+    # prints the red user slot until the surveyor selects one.
+    claim_no, _cres = report_claim_no(raw, prov, hdr)
+    claim_no = claim_no or (FIRE_USER_FILL if _cres.get("status") == "conflict" else "Awaited")
     from backend.rag import policy_particulars as _ppm
     pp = _ppm.loads(raw.get(_ppm.PARTICULARS_KEY))
     prim = pp.get("primary") if isinstance(pp.get("primary"), dict) else {}
     related = [r for r in pp.get("related") or [] if isinstance(r, dict) and r.get("policy_no")]
-    _pp_claim = str(prim.get("claim_no") or "").strip()
-    if claim_no == "Awaited" and _pp_claim:
-        claim_no = _pp_claim
     insd = _smart_caps(_gc(canonical_party(raw.get("insured"))))
     insd_lines = [ln.strip() for ln in insd.split("\n") if ln.strip()]
     insd_lines = insd_lines[:1] + [w for ln in insd_lines[1:] for w in _wrap_address_lines(ln)]
@@ -4368,19 +4401,22 @@ def compose_fire_ila(report: dict) -> dict:
     rec("Date", date, source="DETERMINISTIC", doc="report date / header override",
         kind="deterministic")
     rec("Insurer", "\n".join(ins_lines) or FIRE_USER_FILL, "insurer")
-    if claim_no == "Awaited":
+    if _cres.get("status") == "conflict":
+        rec("Insurers' Claim No.", claim_no, source="missing",
+            doc="claim numbers compete for this policy - the surveyor selects one",
+            kind="user_fill", evidence=str(_cres.get("basis") or ""))
+    elif claim_no == "Awaited":
         rec("Insurers' Claim No.", claim_no, source="missing",
             doc="no claim number in the API or the claim documents", kind="display_fallback")
-    elif _fire_hdr(hdr, "insurer_claim_no"):
-        rec("Insurers' Claim No.", claim_no, source="USER", doc="header override",
+    elif _cres.get("status") == "selected":
+        rec("Insurers' Claim No.", claim_no, source="USER", doc=str(_cres.get("basis")),
             kind="user_edit")
-    elif not _gc(raw.get("insurer_claim_no")).strip() or _FIRE_HDR_BLANK_RE.match(
-            _gc(raw.get("insurer_claim_no")).strip()):
+    elif "case record" in str(_cres.get("basis")):
+        rec("Insurers' Claim No.", claim_no, "insurer_claim_no")
+    else:
         rec("Insurers' Claim No.", claim_no, source="CLAIM DOCUMENT",
             doc="claim correspondence (policy_particulars)", kind="deterministic",
-            evidence=str(prim.get("claim_no_basis") or ""))
-    else:
-        rec("Insurers' Claim No.", claim_no, "insurer_claim_no")
+            evidence=str(_cres.get("basis") or ""))
     rec("Name of the Insured", insured_name, "insured")
     rec("Policy Type & No.", policy_tn, "policy_no")
     page1 = {"title": FIRE_ILA_TITLE, "subtitle": FIRE_ILA_SUBTITLE,
@@ -5723,7 +5759,7 @@ def _builder_handed(req: "ReportRequest", fields: Dict[str, Any],
     try:
         if rtype != "FSR" and not _is_fire_ila(req.department, rtype):
             finalise_ila_occurrence(handed)
-        handed = _with_regarding_full(handed)
+        handed = _with_regarding_full(handed, prov)
         if _is_fire_ila(req.department, rtype):
             handed = fire_builder_fields(handed, prov)
     except Exception as e:
@@ -6811,14 +6847,17 @@ def _render_pdf(report: Dict, session_id: str) -> str:
     # v2: resolve header numbers up-front so the Insurer Claim No. can sit
     # directly under the Ref line (client format).
     pol_no = _gc(raw.get("policy_no",""))
-    ins_cn = _gc(raw.get("insurer_claim_no",""))
     ins_claim = _gc(raw.get("insured_claim_no","Awaited"))
     hdr = raw.get("_header_overrides", {}) or {}
+    # the insurers' claim number for THIS policy, by relationship (a surveyor's
+    # selection wins; a conflict is never resolved silently)
+    ins_cn, _cres = report_claim_no(raw, report.get("field_provenance") or {}, hdr)
     if hdr.get("policy_no"): pol_no = hdr["policy_no"]
-    if hdr.get("insurer_claim_no"): ins_cn = hdr["insurer_claim_no"]
     if hdr.get("insured_claim_no"): ins_claim = hdr["insured_claim_no"]
     if pol_no: raw["policy_no"] = pol_no
-    if ins_cn: raw["insurer_claim_no"] = ins_cn
+    raw["insurer_claim_no"] = ins_cn or (USER_FILL_PLACEHOLDER if _cres.get("status") == "conflict"
+                                         else "Awaited")
+    ins_cn = raw["insurer_claim_no"]
     if ins_claim: raw["insured_claim_no"] = ins_claim
 
     rt = Table([[Paragraph(f"<b>Ref: {akg_ref}</b>",S["ref"]),
@@ -9111,13 +9150,15 @@ def _render_docx(report: Dict, session_id: str) -> str:
     _cell_text(rt.rows[0].cells[2], f"Date: {date}", size=10, bold=True, align=WD_ALIGN_PARAGRAPH.RIGHT)
     # v2: resolve header numbers up-front; Insurer Claim No. sits under Ref.
     pol_no = _gc(raw.get("policy_no",""))
-    ins_cn = _gc(raw.get("insurer_claim_no",""))
     ins_claim = _gc(raw.get("insured_claim_no","Awaited"))
+    # the PDF's twin: the claim number for THIS policy, by relationship
+    ins_cn, _cres = report_claim_no(raw, report.get("field_provenance") or {}, _hdr_override)
     if _hdr_override.get("policy_no"): pol_no = _hdr_override["policy_no"]
-    if _hdr_override.get("insurer_claim_no"): ins_cn = _hdr_override["insurer_claim_no"]
     if _hdr_override.get("insured_claim_no"): ins_claim = _hdr_override["insured_claim_no"]
     if pol_no: raw["policy_no"] = pol_no
-    if ins_cn: raw["insurer_claim_no"] = ins_cn
+    raw["insurer_claim_no"] = ins_cn or (USER_FILL_PLACEHOLDER if _cres.get("status") == "conflict"
+                                         else "Awaited")
+    ins_cn = raw["insurer_claim_no"]
     if ins_claim: raw["insured_claim_no"] = ins_claim
     _picn = doc.add_paragraph()
     _picn.paragraph_format.space_after = Pt(2)
@@ -9495,7 +9536,8 @@ async def generate_docx_api(req: ReportRequest):
             filename=os.path.basename(dp))
     except Exception as e: raise HTTPException(500, f"DOCX failed: {e}")
 
-def _with_regarding_full(fields: Dict[str, Any]) -> Dict[str, Any]:
+def _with_regarding_full(fields: Dict[str, Any],
+                         prov: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Add `_regarding_full`: the Regarding block exactly as the report prints it.
 
     The Report Builder seeds its "Regarding" box from the fields it gets here,
@@ -9525,6 +9567,15 @@ def _with_regarding_full(fields: Dict[str, Any]) -> Dict[str, Any]:
     except Exception as e:
         log.debug("affected items rows skipped: %s", e)
     try:
+        # the claim number for THIS policy and, when numbers compete, the
+        # candidates the surveyor selects from (surveyor-only, never printed)
+        _cn, _cres = report_claim_no(out, prov or {}, {})
+        out["_claim_resolution"] = json.dumps(_cres, ensure_ascii=False)
+        if _cres.get("status") == "conflict":
+            out["insurer_claim_no"] = ""      # the surveyor selects; nothing pre-chosen
+    except Exception as e:
+        log.debug("claim resolution skipped: %s", e)
+    try:
         composed = _compose_regarding_v2(out, "")
         if composed and composed.strip():
             out["_regarding_full"] = composed
@@ -9547,7 +9598,7 @@ async def get_report_fields(req: ReportFieldsRequest):
             req.session_id, prefetch.get("fields", {}), req.report_type,
             req.sub_type, req.department)
         _prov = prefetch.get("field_provenance", {})
-        _f = _with_regarding_full(_f)
+        _f = _with_regarding_full(_f, _prov)
         if _is_fire_ila(req.department, req.report_type):
             _f = fire_builder_fields(_f, _prov)
         return {"fields":_f,"field_provenance":_prov,"from_cache":True}
@@ -9583,7 +9634,7 @@ def get_prefetch_status(session_id: str, report_type: str = "",
                             or all(str(_f.get(k) or "").strip()
                                    for k in _narrative_keys(report_type, department)))
                 else "missing"))
-        _f = _with_regarding_full(_f)
+        _f = _with_regarding_full(_f, pf.get("field_provenance") or {})
         if pf.get("status") == "ready" and _is_fire_ila(department, report_type):
             # SCREEN == REPORT: the Fire editor shows what the report prints.
             _f = fire_builder_fields(_f, pf.get("field_provenance") or {})
