@@ -207,6 +207,74 @@ def verified_statement(fields: Dict[str, Any], prov: Optional[Dict[str, Any]] = 
     return []
 
 
+# ── Statement FACTS (outside Quote / Unquote) ───────────────────────────────
+# The verified English statement, sentence by sentence, as factual units holding
+# ONLY what the statement says. A property the sentence does not state is absent,
+# never filled. The report may re-word a fact (with attribution); the SEMANTIC
+# LOCK (narrative_guard) keeps its actor, event, time, approximation, negation and
+# kind of knowledge.
+_KNOWLEDGE = (("was_informed", r"\b(?:was|were|been)\s+(?:informed|told)|came\s+to\s+know|"
+                               r"learnt|learned|got\s+(?:a\s+)?(?:call|information)"),
+              ("heard", r"\bheard\b"),
+              ("believed", r"\b(?:believe[ds]?|think|thought|feel|felt)\b"),
+              ("suspected", r"\bsuspect\w*|\bdoubt\w*"),
+              ("saw", r"\b(?:saw|seen|see|noticed|observed|found|discovered|watched)\b"),
+              ("reported", r"\b(?:reported|informed|intimated|told|called)\b"))
+_APPROX_RE = re.compile(r"\b(?:about|around|approximately|approx\.?|nearly|roughly|almost|"
+                        r"some|or\s+so)\b", re.I)
+_UNCERTAIN_RE = re.compile(r"\b(?:perhaps|maybe|may|might|possibly|probably|likely|"
+                           r"not\s+sure|unsure|seems?|appears?)\b", re.I)
+_NEGATION_RE = re.compile(r"\b(?:no|not|never|nothing|none|nobody|neither|nor|without)\b|n't\b",
+                          re.I)
+_S_TIME_RE = re.compile(r"\b\d{1,2}[:.]\d{2}\s*(?:hrs?|hours)?\s*(?:am|pm|a\.m\.|p\.m\.)?|"
+                        r"\b\d{1,2}\s*(?:am|pm|a\.m\.|p\.m\.)|\b\d{1,2}\s+o'?clock", re.I)
+_S_DATE_RE = re.compile(r"\b\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b|\b\d{1,2}(?:st|nd|rd|th)?\s+"
+                        r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+\d{4}",
+                        re.I)
+_S_QTY_RE = re.compile(r"\b\d[\d,]*(?:\.\d+)?\s*(?:feet|foot|ft|inch\w*|metres?|meters?|m|cm|"
+                       r"kg|kgs|litres?|nos?\.?|pieces?|pcs|bags?|packets?|cartons?|boxes|"
+                       r"floors?|rooms?|days?|hours?|minutes?)\b", re.I)
+_S_PLACE_RE = re.compile(r"\b(?:in|inside|at|into|near|from)\s+(?:the|my|our|his|her|their)\s+"
+                         r"([a-z]+(?:\s+[a-z]+){0,2})", re.I)
+
+
+def statement_facts(text: str, speaker: str = "") -> List[Dict[str, Any]]:
+    """[{actor, action, knowledge_type, date, time, location, quantity, uncertainty,
+    negation, source_span, text}] -- one unit per statement sentence that states
+    something (a date, a time, a quantity or an act of knowledge). Pure,
+    deterministic; a property the sentence does not state is not in its unit."""
+    out: List[Dict[str, Any]] = []
+    t = str(text or "")
+    for m in re.finditer(r"[^.!?\n]+[.!?]?", t):
+        s = m.group(0).strip()
+        if len(s.split()) < 3:
+            continue
+        u: Dict[str, Any] = {"text": s, "source_span": [m.start(), m.end()]}
+        if re.match(r"(?i)\s*(?:i|we|my|our)\b", s) or re.search(r"(?i)\b(?:i|we)\b", s):
+            u["actor"] = speaker or "speaker"
+        for kind, rx in _KNOWLEDGE:
+            km = re.search(rx, s, re.I)
+            if km:
+                u["knowledge_type"], u["action"] = kind, km.group(0).lower()
+                break
+        for key, rx in (("date", _S_DATE_RE), ("time", _S_TIME_RE), ("quantity", _S_QTY_RE)):
+            vals = [x.group(0).strip() for x in rx.finditer(s)]
+            if vals:
+                u[key] = vals
+        pm = _S_PLACE_RE.search(s)
+        if pm:
+            u["location"] = pm.group(0)
+        if _APPROX_RE.search(s):
+            u["uncertainty"] = "approximate"
+        if _UNCERTAIN_RE.search(s):
+            u["uncertainty"] = "uncertain"
+        if _NEGATION_RE.search(s):
+            u["negation"] = True
+        if any(k in u for k in ("date", "time", "quantity", "knowledge_type")):
+            out.append(u)
+    return out
+
+
 def requires_confirmation(rec: Any) -> bool:
     """True when the record's fidelity gate did not pass (a draft, not a quotation)."""
     if isinstance(rec, str):

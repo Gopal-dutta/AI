@@ -174,7 +174,11 @@ NARRATIVE_ASSET_KEY = "narrative_asset"
 #            typed event times, no negative / document-status / physical-condition /
 #            total the documents do not record; the evidence guard
 #            (narrative_guard) and the statement fidelity gate on every read
-_NARRATIVE_ASSET_VERSION = {"fire_ila": "fire-n4"}
+#   fire-n5  2026-10-08: one claim one source, weather / floor / storage facts need
+#            a record, verified statement facts only ATTRIBUTED with their meaning
+#            locked, never copied outside the quote; observations are findings,
+#            never an item inventory (the affected-items table carries that)
+_NARRATIVE_ASSET_VERSION = {"fire_ila": "fire-n5"}
 
 
 def _narrative_profile(report_type: str, department: str = "") -> str:

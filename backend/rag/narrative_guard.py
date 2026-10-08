@@ -128,7 +128,7 @@ class Evidence:
                  received: Iterable[str] = (), requested: Iterable[str] = (),
                  times: Iterable[Dict[str, Any]] = (),
                  testimony: Sequence[Tuple[str, Optional[int], str]] = (),
-                 intimation_dates: Iterable[Any] = ()):
+                 intimation_dates: Iterable[Any] = (), statement_text: str = ""):
         times = list(times)
         self.passages = [(d, p, _clean(t)) for d, p, t in passages if str(t or "").strip()]
         # VERIFIED testimony (a statement that passed its fidelity gate or that the
@@ -136,6 +136,15 @@ class Evidence:
         # keeps the fact attributed to its speaker.
         self.testimony = [(d, p, _clean(t)) for d, p, t in testimony if str(t or "").strip()]
         self.testimony_numbers = _numbers("\n".join(t for _, _, t in self.testimony))
+        # every English statement text (verified or draft) -- for repetition only
+        self.statement_sentences = [x.strip() for x in re.split(
+            r"(?<=[.!?])\s+|\n+", "\n".join([str(statement_text or "")]
+                                            + [t for _, _, t in self.testimony]))
+            if x.strip()]
+        self.testimony_facts: List[Dict[str, Any]] = []
+        if self.testimony:
+            from backend.rag.statement_fidelity import statement_facts
+            self.testimony_facts = [f for _, _, t in self.testimony for f in statement_facts(t)]
         # the recorded date(s) the loss was intimated to the insurer
         self.intimation_dates = set()
         for x in list(intimation_dates) + [str(t.get("value") or "") for t in times
@@ -416,7 +425,7 @@ def _excerpt(t: str, n: int = 160) -> str:
     return re.sub(r"\s+", " ", str(t or "")).strip()[:n]
 
 
-def _findings(s: str, ev: "Evidence", perils: set, section: str
+def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: bool = False
               ) -> Tuple[List[str], List[Dict[str, Any]], Optional[str]]:
     """(claim types, support sources, reason) of ONE claim. The reason is the first
     rule the claim fails (None = every material part supported). A material part is
@@ -424,7 +433,7 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str
     word overlap with the sentence."""
     types: List[str] = []
     srcs: List[Dict[str, Any]] = []
-    attributed = bool(_ATTRIB_RE.search(s))
+    attributed = ctx_attrib or bool(_ATTRIB_RE.search(s))
     testimony = [False]
 
     def need(kind: str, rx: "re.Pattern") -> bool:
@@ -558,17 +567,66 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str
     if times and _PRECISE_RE.search(s) and not ev.where(_PRECISE_RE):
         types.append("event:precision")
         return types, srcs, "EVENT_PRECISION_UNSUPPORTED (an approximate time stated as exact)"
+    # an event a witness / the insured recorded is never OUR observation
+    if times and re.search(r"\b(?:we|our)\b", s, re.I) and not attributed:
+        recorded = {x.get("event_type") for x in ev.times if tuple(x.get("hm") or ()) in times}
+        said = any(t in times for f in ev.testimony_facts for t in _times_in(" ".join(f.get("time") or [])))
+        if recorded & {"loss_discovery_time", "witness_notice_time", "loss_occurrence_time"} or said:
+            types.append("event:actor")
+            return types, srcs, ("EVENT_ACTOR_CHANGED (a time the insured / a witness recorded is not "
+                                 "the surveyor's own observation)")
+    why = _testimony_lock(s, ev) if attributed else None
+    if why:
+        types.append("testimony")
+        return types, srcs, why
     if testimony[0]:
         types.append("testimony")
     return types, srcs, None
 
 
-def assess(claim: str, ev: "Evidence", perils: set, section: str) -> Dict[str, Any]:
+_APPROX_WORDS = re.compile(r"\b(?:about|around|approximately|approx\.?|nearly|roughly|"
+                           r"almost|some)\b", re.I)
+_NOT_DIRECT = ("was_informed", "heard", "believed", "suspected")
+
+
+def _testimony_lock(s: str, ev: "Evidence") -> Optional[str]:
+    """THE SEMANTIC LOCK of an attributed statement fact: grammar may change; the
+    event, the approximation, the negation and the kind of knowledge may not. The
+    fact a clause restates is found by its time / quantity."""
+    if not ev.testimony_facts:
+        return None
+    times = set(_times_in(s))
+    nums = {n for n in _numbers(s)}
+    for f in ev.testimony_facts:
+        f_times = set(_times_in(" ".join(f.get("time") or [])))
+        f_nums = _numbers(" ".join(f.get("quantity") or []))
+        if not ((times & f_times) or (nums & f_nums)):
+            continue
+        if f.get("uncertainty") == "approximate" and (not _APPROX_WORDS.search(s) or _PRECISE_RE.search(s)):
+            return "TESTIMONY_MEANING_CHANGED (an approximate statement fact stated as exact)"
+        if f.get("uncertainty") == "uncertain" and not re.search(
+                r"\b(?:may|might|possibly|probably|perhaps|believed|suspected|not\s+sure|appear\w*)\b",
+                s, re.I):
+            return "TESTIMONY_MEANING_CHANGED (an uncertain statement fact stated as certain)"
+        if bool(f.get("negation")) != bool(re.search(r"\b(?:no|not|never|nothing|none|without)\b|n't\b",
+                                                    s, re.I)):
+            return "TESTIMONY_MEANING_CHANGED (the statement's negation changed)"
+        k = f.get("knowledge_type")
+        if k in _NOT_DIRECT and re.search(r"\b(?:saw|seen|noticed|observed|witnessed|found)\b", s, re.I) \
+                and not re.search(r"\b(?:informed|told|heard|believed|suspected|came\s+to\s+know)\b", s, re.I):
+            return "TESTIMONY_MEANING_CHANGED (reported knowledge stated as direct observation)"
+        if k == "saw" and _OCCUR_RE.search(s) and not _DISCOVER_RE.search(s):
+            return "TESTIMONY_MEANING_CHANGED (when it was noticed stated as when it occurred)"
+    return None
+
+
+def assess(claim: str, ev: "Evidence", perils: set, section: str,
+           ctx_attrib: bool = False) -> Dict[str, Any]:
     """The support record of ONE atomic claim (internal, never printed):
     claim_text, claim_type, support_type (SUPPORTED / DERIVED / ATTRIBUTED_TESTIMONY /
     UNSUPPORTED, or NOT_MATERIAL for a clause stating no material fact),
     source_document, source_page, source_excerpt, entailment_status."""
-    types, srcs, why = _findings(claim, ev, perils, section)
+    types, srcs, why = _findings(claim, ev, perils, section, ctx_attrib)
     if why:
         st, ent = "UNSUPPORTED", "not_entailed"
     elif "testimony" in types:
@@ -588,20 +646,30 @@ def assess(claim: str, ev: "Evidence", perils: set, section: str) -> Dict[str, A
     return rec
 
 
-def _check(sentence: str, ev: "Evidence", perils: set, section: str) -> Optional[str]:
+def _check(sentence: str, ev: "Evidence", perils: set, section: str,
+           ctx_attrib: bool = False) -> Optional[str]:
     """The reason this sentence states an unsupported material claim, or None --
     judged on the whole sentence AND on each of its atomic claims (an event verb in
     one clause never lends its meaning to a date in another)."""
-    why = _findings(sentence, ev, perils, section)[2]
+    why = _findings(sentence, ev, perils, section, ctx_attrib)[2]
     if why:
         return why
     parts = clauses(sentence)
     if len(parts) > 1:
+        att = ctx_attrib or _attributed_head(sentence)
         for _, c in parts:
-            why = _findings(c.rstrip(" .") + ".", ev, perils, section)[2]
+            why = _findings(c.rstrip(" .") + ".", ev, perils, section, att)[2]
             if why:
                 return why
     return None
+
+
+def _attributed_head(sentence: str) -> bool:
+    """True when the sentence's OPENING claim attributes it ('According to the
+    insured, ...', 'The insured stated that ...'): its later clauses carry that
+    attribution."""
+    parts = clauses(sentence)
+    return bool(parts and _ATTRIB_RE.search(parts[0][1]))
 
 
 # ATOMIC CLAIMS: a sentence is split where a new claim begins -- a clause
@@ -647,7 +715,8 @@ def _guard_sentence(s: str, ev: "Evidence", perils: set, section: str
         return "", why
     if len(parts) == 1:
         return "", why
-    bad = [bool(_check(c.rstrip(" .") + ".", ev, perils, section)) for _, c in parts]
+    att = _attributed_head(s)
+    bad = [bool(_check(c.rstrip(" .") + ".", ev, perils, section, att)) for _, c in parts]
     sents, cur = [], None
     for i, (sep, c) in enumerate(parts):
         if bad[i]:
@@ -675,6 +744,20 @@ def _guard_sentence(s: str, ev: "Evidence", perils: set, section: str
     return " ".join(kept), why
 
 
+def _verbatim_statement(s: str, ev: "Evidence") -> bool:
+    """True when the sentence reproduces a statement sentence (the verified or the
+    draft English statement) near word for word."""
+    import difflib
+    w = re.findall(r"[a-z0-9]+", s.lower())
+    if len(w) < 8:
+        return False
+    for st in ev.statement_sentences:
+        sw = re.findall(r"[a-z0-9]+", st.lower())
+        if len(sw) >= 6 and difflib.SequenceMatcher(None, w, sw, autojunk=False).ratio() >= 0.85:
+            return True
+    return False
+
+
 def guard_text(text: str, ev: "Evidence", perils: set, section: str
                ) -> Tuple[str, List[Dict[str, Any]]]:
     """(guarded text, sentence records). Bullet markers and paragraphs kept; a
@@ -691,17 +774,23 @@ def guard_text(text: str, ev: "Evidence", perils: set, section: str
         keep = []
         for sent in _sentences(body):
             sent = sent.strip()
-            new, why = _guard_sentence(sent, ev, perils, section)
+            if _verbatim_statement(sent, ev):
+                # the statement is quoted in full in its own section; outside it a
+                # statement fact is re-worded and attributed, never copied
+                new, why = "", "TESTIMONY_VERBATIM_REPEAT (a statement sentence copied outside the quote)"
+            else:
+                new, why = _guard_sentence(sent, ev, perils, section)
             if new:
                 keep.append(new)
-                cl = [assess(c.strip(), ev, perils, section) for _, c in clauses(new)]
+                cl = [assess(c.strip(), ev, perils, section, _attributed_head(new))
+                      for _, c in clauses(new)]
                 rec = {"section": section, "text": new, "status": "kept", "claims": cl,
                        "evidence": [{"document": r["source_document"], "page": r["source_page"],
                                      "support": r["source_excerpt"]}
                                     for r in cl if r["source_document"]]}
                 if why:
                     rec.update(trimmed=sent, reason=why, removed_claims=[
-                        r for r in (assess(c.strip(), ev, perils, section)
+                        r for r in (assess(c.strip(), ev, perils, section, _attributed_head(sent))
                                     for _, c in clauses(sent))
                         if r["support_type"] == "UNSUPPORTED"])
                 recs.append(rec)
@@ -822,7 +911,8 @@ def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
     intim = [str((fields or {}).get(k) or "") for k in INTIMATION_DATE_KEYS]
     from backend.rag.statement_fidelity import verified_statement
     return Evidence(passages, values, qty, received, requested, times,
-                    testimony=verified_statement(fields, prov), intimation_dates=intim)
+                    testimony=verified_statement(fields, prov), intimation_dates=intim,
+                    statement_text=str((fields or {}).get("fire_eyewitness") or ""))
 
 
 # The case-record keys that hold the date the loss was intimated to the insurer.
