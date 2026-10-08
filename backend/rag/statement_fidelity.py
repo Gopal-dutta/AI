@@ -184,6 +184,29 @@ def apply(fields: Dict[str, Any], prov: Dict[str, Any], repo: Dict[str, Any],
     return fid
 
 
+def verified_statement(fields: Dict[str, Any], prov: Optional[Dict[str, Any]] = None
+                       ) -> List[Tuple[str, Optional[int], str]]:
+    """[(source document, page, English text)] of the statement ONLY when it is
+    verified testimony: the surveyor's own statement text (manual provenance on
+    fire_eyewitness) or a record whose fidelity gate passed. A statement that
+    requires confirmation is never testimony for another section."""
+    f = fields or {}
+    src = str(((prov or {}).get("fire_eyewitness") or {}).get("source") or "")
+    raw = f.get("fire_statement")
+    try:
+        rec = json.loads(raw) if isinstance(raw, str) and raw.strip() else (raw or {})
+    except ValueError:
+        rec = {}
+    rec = rec if isinstance(rec, dict) else {}
+    doc = str(rec.get("source_document") or "statement")
+    page = (rec.get("pages") or [None])[0] if isinstance(rec.get("pages"), list) else None
+    if src in ("manual", "user", "user_saved") and str(f.get("fire_eyewitness") or "").strip():
+        return [(doc, page, str(f["fire_eyewitness"]))]
+    if (rec.get("fidelity") or {}).get("status") == VERIFIED and rec.get("translation_english"):
+        return [(doc, page, str(rec["translation_english"]))]
+    return []
+
+
 def requires_confirmation(rec: Any) -> bool:
     """True when the record's fidelity gate did not pass (a draft, not a quotation)."""
     if isinstance(rec, str):

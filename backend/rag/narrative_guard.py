@@ -37,10 +37,22 @@ The material classes, each checked against the evidence (never against the model
   TIME       an event time is never re-labelled: a time recorded as when the loss
              was NOTICED is never the time it was INTIMATED.
 
-A clause can be removed instead of its whole sentence when the unsupported claim
-sits in a trailing clause and what precedes it stands on its own (balanced
-brackets); otherwise the sentence goes. Testimony (the quoted statement) and
-manual edits are never touched by this layer.
+  PHYSICAL   also by CONCEPT: weather (a flood is not "heavy rainfall"), floor level,
+             floor material and storage arrangement need the SAME term recorded
+             ("02 floors" is not a "ground-floor shop"; a postal address line --
+             a letterhead's 'C Block Basement' -- records no loss fact).
+  EVENT      a DATE too: an intimation date must be the recorded date of intimation;
+             "immediately informed" / "exactly" need a record.
+
+PROPOSITIONS, not words. A sentence is split into ATOMIC claims (`clauses`); each
+material claim is SUPPORTED (a passage records that very term / figure / event),
+DERIVED (a same-unit sum), ATTRIBUTED_TESTIMONY (a VERIFIED statement records it
+and the clause keeps it attributed: "the insured stated ...") or UNSUPPORTED --
+word overlap is never support. An unsupported claim is removed with the clauses
+that depend on it; an independent clause after it stands as its own sentence.
+Each claim's record (`assess`: claim_text, claim_type, support_type, source
+document / page / excerpt, entailment_status) is internal, never printed.
+Testimony (the quoted statement) and manual edits are never touched by this layer.
 """
 from __future__ import annotations
 
@@ -114,8 +126,22 @@ class Evidence:
     def __init__(self, passages: Sequence[Tuple[str, Optional[int], str]],
                  values: Iterable[str] = (), quantities: Iterable[Tuple[float, str]] = (),
                  received: Iterable[str] = (), requested: Iterable[str] = (),
-                 times: Iterable[Dict[str, Any]] = ()):
+                 times: Iterable[Dict[str, Any]] = (),
+                 testimony: Sequence[Tuple[str, Optional[int], str]] = (),
+                 intimation_dates: Iterable[Any] = ()):
+        times = list(times)
         self.passages = [(d, p, _clean(t)) for d, p, t in passages if str(t or "").strip()]
+        # VERIFIED testimony (a statement that passed its fidelity gate or that the
+        # surveyor confirmed), in English: it supports a fact only while the report
+        # keeps the fact attributed to its speaker.
+        self.testimony = [(d, p, _clean(t)) for d, p, t in testimony if str(t or "").strip()]
+        self.testimony_numbers = _numbers("\n".join(t for _, _, t in self.testimony))
+        # the recorded date(s) the loss was intimated to the insurer
+        self.intimation_dates = set()
+        for x in list(intimation_dates) + [str(t.get("value") or "") for t in times
+                                           if isinstance(t, dict) and t.get("event_type")
+                                           == "intimation_time_to_insurer"]:
+            self.intimation_dates |= set(dates_in(x) if isinstance(x, str) else [tuple(x)])
         self.text = "\n".join(t for _, _, t in self.passages)
         vals = " \n ".join(str(v) for v in values if v)
         self.all_text = self.text + "\n" + _clean(vals)
@@ -137,8 +163,34 @@ class Evidence:
             tail = self.text[m.end():m.end() + 40]
             if re.match(r"[^\n]{0,25}?(?:</td>\s*<td>|:|\|)\s*(?:n/?a|nil|none|no)\b", tail, re.I):
                 continue
+            ls, le = self.text.rfind("\n", 0, m.start()) + 1, self.text.find("\n", m.end())
+            if _ADDRESS_LINE.search(self.text[ls:le if le >= 0 else len(self.text)]):
+                continue             # a postal address (a letterhead) records no loss fact
             return True
         return False
+
+    def where(self, rx: "re.Pattern") -> Optional[Dict[str, Any]]:
+        """{document, page, excerpt} of the first claim-document passage that RECORDS
+        the term (the `records` rule), or None."""
+        return self._where(rx, self.passages)
+
+    def where_testimony(self, rx: "re.Pattern") -> Optional[Dict[str, Any]]:
+        return self._where(rx, self.testimony)
+
+    @staticmethod
+    def _where(rx: "re.Pattern", passages) -> Optional[Dict[str, Any]]:
+        for d, p, t in passages:
+            if Evidence([(d, p, t)]).records(rx):
+                m = rx.search(t)
+                return {"document": d, "page": p,
+                        "excerpt": re.sub(r"\s+", " ", t[max(0, m.start() - 60):m.end() + 60]).strip()}
+        return None
+
+
+# A postal-address line: a number plus a street word (a letterhead, a risk address).
+# Fail-closed: a loss fact printed inside an address line is not read as a finding.
+_ADDRESS_LINE = re.compile(r"(?=.*\b\d+\b)(?=.*\b(?:road|street|marg|lane|nagar|sector|"
+                           r"plot|near|opp\.?|hospital|colony|enclave|phase)\b)", re.I)
 
 
 def _clean(t: str) -> str:
@@ -224,13 +276,37 @@ _NEG_RE = re.compile(
     r"tamper\w*|third[\s-]?part(?:y|ies)|foul\s+play|sabotage|miscreants?)\b", re.I)
 _NEG_NEAR = re.compile(r"\b(?:no|not|nil|none|without|never|absent)\b", re.I)
 
+# PHYSICAL loss-adjusting conditions, by TERM: the evidence must record the term
+# itself (its stem), never a neighbour that merely sounds plausible for the peril.
 _PHYSICAL_RE = re.compile(
     r"\b(?:elevat\w*|raised\s+(?:platform|level|racks?|shelves|shelf)|pallets?|"
-    r"(?:higher|upper)\s+(?:level|shelf|shelves|racks?|floor)s?|"
+    r"(?:higher|upper)\s+(?:level|shelf|shelves|racks?)s?|"
     r"above\s+the\s+(?:water|flood)\s+level|stored\s+at\s+(?:a\s+)?height|"
     r"moisture(?:\s+penetration)?|seepage|damp(?:ness)?|mou?ld\w*|fung\w*|swell\w*|"
     r"swollen|segregat\w*|salvag\w*|dried|drying|sun[\s-]*dried|rust\w*|"
     r"deteriorat\w*|decompos\w*|rott\w*|spoil\w*)\b", re.I)
+# PHYSICAL facts by CONCEPT: the evidence must record the same concept (any of its
+# words). A building of "02 floors" is not a "ground-floor" shop; a flood is not
+# "heavy rainfall"; stock listed as safe is not stock "stored separately".
+_CONCEPTS = (
+    ("weather", re.compile(r"\b(?:(?:heavy|incessant|torrential|continuous)\s+)?"
+                           r"(?:rain\w*|downpour|cloud[\s-]?burst|monsoon|precipitation|"
+                           r"thunderstorm|showers)\b", re.I)),
+    ("floor_level", re.compile(r"\b(?:ground[\s-]*(?:floor|level)|first[\s-]*floor|"
+                               r"(?:upper|lower|top|second|third)[\s-]+floor|basement|"
+                               r"mezzanine|g\s*\+\s*\d|plinth(?:\s+level)?)\b", re.I)),
+    ("floor_material", re.compile(r"\b(?:grout\w*|tiled|tiles|mosaic|marble|granite|"
+                                  r"concrete|cement(?:ed)?|kota(?:\s+stone)?|vitrified|"
+                                  r"earthen|kutcha|kachcha)\s+(?:floor\w*|surface)\b|"
+                                  r"\bfloor(?:ing)?\s+(?:of|made\s+of|finished\s+with)\s+"
+                                  r"(?:grout|tile|mosaic|marble|granite|concrete|cement|"
+                                  r"kota|earth)\w*", re.I)),
+    ("storage_arrangement", re.compile(r"\b(?:separately|kept\s+apart|isolated|"
+                                       r"separate\s+(?:\w+\s+){0,2}(?:area|room|place|portion|"
+                                       r"location|godown|store\w*)|stacked|on\s+(?:racks?|"
+                                       r"shelves|shelf|pallets?)|in\s+(?:racks?|shelves))\b",
+                                       re.I)),
+)
 
 _RECEIPT_RE = re.compile(
     r"\b(?:received|furnished|provided|submitted|collected|handed\s+over|produced|"
@@ -240,10 +316,56 @@ _DOC_WORD_RE = re.compile(r"\b(?:certificate|copy|copies|document|documents|bill
 
 _TIME_RE = re.compile(r"\b(\d{1,2})[:.](\d{2})\s*(?:hrs?|hours)?\s*(am|pm|a\.m\.|p\.m\.)?|"
                       r"\b(\d{1,2})\s*(am|pm|a\.m\.|p\.m\.)", re.I)
-_INTIMATE_RE = re.compile(r"\bintimat\w*|\breported\s+to\s+(?:the\s+)?(?:insurer|insurance)", re.I)
+# EVENTS: what a clause says HAPPENED at a time / on a date. One event is never
+# another: noticed is not occurred, noticed is not intimated, the insurer's
+# intimation is not the surveyor's appointment.
+_INTIMATE_RE = re.compile(
+    r"\bintimat\w*|\b(?:informed|notified|advised|apprised)\s+(?:the\s+)?(?:insurers?|"
+    r"underwriters?|insurance\s+company)|\breported\s+(?:the\s+(?:loss|claim|incident)\s+)?"
+    r"to\s+(?:the\s+)?(?:insurers?|insurance|underwriters?)|\b(?:lodged|registered)\s+"
+    r"(?:a|the)\s+claim", re.I)
+_TO_SURVEYOR_RE = re.compile(r"\bto\s+(?:us|the\s+surveyors?|our\s+office)\b", re.I)
+_OCCUR_RE = re.compile(r"\b(?:occurred|commenced|started|began|broke\s+out|took\s+place|"
+                       r"happened|erupted|struck)\b", re.I)
+_DISCOVER_RE = re.compile(r"\b(?:noticed|discovered|observed|found|saw|came\s+to\s+know)\b",
+                          re.I)
+_IMMEDIATE_RE = re.compile(r"\b(?:immediately|promptly|forthwith|without\s+(?:any\s+)?delay|"
+                           r"at\s+once|on\s+the\s+same\s+day|same[\s-]day|instantly)\b", re.I)
+_IMMEDIATE_REC = re.compile(r"\b(?:immediately|promptly|forthwith|without\s+(?:any\s+)?delay|"
+                            r"at\s+once|same[\s-]day|instantly)\b[^.\n]{0,80}(?:intimat|inform|"
+                            r"notif|report)|(?:intimat|inform|notif|report)\w*[^.\n]{0,80}"
+                            r"\b(?:immediately|promptly|forthwith|without\s+(?:any\s+)?delay|"
+                            r"at\s+once|same[\s-]day|instantly)\b", re.I)
+_PRECISE_RE = re.compile(r"\b(?:exactly|precisely|sharp)\b", re.I)
 _TOTAL_RE = re.compile(r"\b(?:total(?:l?ing|led|s)?|aggregat\w*|altogether|in\s+all|"
                        r"sum\s+of|combined)\b\s*(?:of\s+|to\s+)?(?:rs\.?\s*|inr\s*)?"
                        r"(\d[\d,]*(?:\.\d+)?)", re.I)
+# ATTRIBUTION: a clause that says whose account it is. Testimony supports a fact
+# only while the report keeps it attributed.
+_ATTRIB_RE = re.compile(r"\b(?:stated|states|according\s+to|as\s+per|reported(?:ly)?|"
+                        r"informed\s+(?:us|that)|told|claimed|mentioned|deposed|"
+                        r"testif\w*|in\s+(?:her|his|their)\s+statement|said|recalled|"
+                        r"explained)\b", re.I)
+
+_MONTHS = {m: i + 1 for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul",
+                                            "aug", "sep", "oct", "nov", "dec"))}
+_DATE_RE = re.compile(r"\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b|"
+                      r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|"
+                      r"nov|dec)[a-z]*\.?,?\s+(\d{4})\b", re.I)
+
+
+def dates_in(s: str) -> List[Tuple[int, int, int]]:
+    """(year, month, day) of every dd-mm-yyyy / dd/mm/yyyy / '05 Oct 2026' date."""
+    out = []
+    for m in _DATE_RE.finditer(str(s or "")):
+        try:
+            if m.group(1):
+                out.append((int(m.group(3)), int(m.group(2)), int(m.group(1))))
+            else:
+                out.append((int(m.group(6)), _MONTHS[m.group(5).lower()[:3]], int(m.group(4))))
+        except (KeyError, ValueError):
+            continue
+    return out
 
 
 def _norm_time(h: str, m: str, ap: str) -> Tuple[int, int]:
@@ -266,88 +388,256 @@ def _times_in(s: str) -> List[Tuple[int, int]]:
     return out
 
 
-def _check(sentence: str, ev: Evidence, perils: set, section: str) -> Optional[str]:
-    """The reason this sentence states an unsupported material claim, or None."""
-    s = sentence
+def _stems(words: Iterable[str]) -> set:
+    return {w[:5] for w in words if w}
+
+
+def _event_kind(s: str) -> str:
+    """The event a clause times: insurer intimation, surveyor appointment, occurrence,
+    discovery -- or '' when it names none."""
+    if _INTIMATE_RE.search(s):
+        return "surveyor" if _TO_SURVEYOR_RE.search(s) else "intimation"
+    if re.search(r"\b(?:deputed|appointed|instructed|assigned)\b", s, re.I):
+        return "surveyor"
+    if _OCCUR_RE.search(s):
+        return "occurrence"
+    if _DISCOVER_RE.search(s):
+        return "discovery"
+    return ""
+
+
+_KIND_TYPES = {"intimation": ("intimation_time_to_insurer",),
+               "surveyor": ("intimation_time_to_surveyor",),
+               "occurrence": ("loss_occurrence_time",),
+               "discovery": ("loss_discovery_time", "witness_notice_time")}
+
+
+def _excerpt(t: str, n: int = 160) -> str:
+    return re.sub(r"\s+", " ", str(t or "")).strip()[:n]
+
+
+def _findings(s: str, ev: "Evidence", perils: set, section: str
+              ) -> Tuple[List[str], List[Dict[str, Any]], Optional[str]]:
+    """(claim types, support sources, reason) of ONE claim. The reason is the first
+    rule the claim fails (None = every material part supported). A material part is
+    supported by the passage recording that very term / figure / event -- never by
+    word overlap with the sentence."""
+    types: List[str] = []
+    srcs: List[Dict[str, Any]] = []
+    attributed = bool(_ATTRIB_RE.search(s))
+    testimony = [False]
+
+    def need(kind: str, rx: "re.Pattern") -> bool:
+        hit = ev.where(rx)
+        if hit:
+            srcs.append(dict(hit, claim=kind))
+            return True
+        hit = ev.where_testimony(rx)
+        if hit and attributed:
+            testimony[0] = True
+            srcs.append(dict(hit, claim=kind, testimony=True))
+            return True
+        return False
+
     # PERIL language of a peril the loss is not
     if perils:
         for p, rx in _PERIL_LANGUAGE.items():
-            if p in perils:
+            if p in perils or (p == "flood" and "water_damage" in perils):
                 continue
-            if p == "flood" and "water_damage" in perils:
-                continue
-            if rx.search(s) and not ev.records(rx):
-                return "PERIL_LANGUAGE_UNSUPPORTED (%s term in a %s loss)" % (
-                    p, "/".join(sorted(perils)))
-        if perils <= {"burglary"} and _PHYSICAL_DAMAGE_RE.search(s) \
-                and not ev.records(_PHYSICAL_DAMAGE_RE):
-            return "PERIL_LANGUAGE_UNSUPPORTED (physical damage in a theft loss)"
+            if rx.search(s):
+                types.append("peril")
+                if not need("peril", rx):
+                    return types, srcs, "PERIL_LANGUAGE_UNSUPPORTED (%s term in a %s loss)" % (
+                        p, "/".join(sorted(perils)))
+        if perils <= {"burglary"} and _PHYSICAL_DAMAGE_RE.search(s):
+            types.append("peril")
+            if not need("peril", _PHYSICAL_DAMAGE_RE):
+                return types, srcs, "PERIL_LANGUAGE_UNSUPPORTED (physical damage in a theft loss)"
     # NEGATIVE finding nobody recorded
     m = _NEG_RE.search(s)
     if m:
+        types.append("negative")
         key = m.group(1).lower()
         obj = re.findall(r"[a-z]{4,}", s[m.end():m.end() + 40].lower())[:2]
         words = [w for w in ([key] if key not in ("evidence", "sign", "signs", "trace",
                                                     "traces", "indication", "indications")
                              else []) + obj if w]
-        supported = False
+        found = None
         for w in words:
-            for hit in re.finditer(re.escape(w[:6]), ev.text, re.I):
-                win = ev.text[max(0, hit.start() - 60):hit.end() + 60]
-                if _NEG_NEAR.search(win):
-                    supported = True
+            for d, p, t in ev.passages:
+                for hit in re.finditer(re.escape(w[:6]), t, re.I):
+                    win = t[max(0, hit.start() - 60):hit.end() + 60]
+                    if _NEG_NEAR.search(win):
+                        found = {"document": d, "page": p, "excerpt": _excerpt(win)}
+                        break
+                if found:
                     break
-            if supported:
+            if found:
                 break
-        if not supported:
-            return "NEGATIVE_FINDING_UNSUPPORTED"
+        if not found:
+            return types, srcs, "NEGATIVE_FINDING_UNSUPPORTED"
+        srcs.append(dict(found, claim="negative"))
     # NUMBERS: every figure in the evidence; a TOTAL a total the evidence prints
-    # or a same-unit sum of its own quantities
+    # or a same-unit sum of its own quantities (DERIVED)
     for tm in _TOTAL_RE.finditer(s):
         n = _num(tm.group(1))
         if n is None:
             continue
+        types.append("total")
         printed = any(_num(x.group(1)) == n for x in re.finditer(
             r"\btotal\b[^\n\d]{0,40}?(\d[\d,]*(?:\.\d+)?)", ev.all_text, re.I))
         summed = n in set(sum_quantities(ev.quantities).values())
         if not (printed or summed):
-            return "TOTAL_UNSUPPORTED (%s is not a total the documents print or a same-unit sum)" \
-                % tm.group(1)
+            return types, srcs, ("TOTAL_UNSUPPORTED (%s is not a total the documents print or a "
+                                 "same-unit sum)" % tm.group(1))
+        if summed and not printed:
+            srcs.append({"claim": "total", "derived": "same-unit sum of the item quantities"})
     for nm in _NUM_RE.finditer(s):
         v = _num(nm.group(0).rstrip(",."))
-        if v is None or v in ev.numbers:
+        if v is None:
             continue
-        return "NUMBER_UNSUPPORTED (%s)" % nm.group(0)
-    # PHYSICAL conditions nobody recorded
+        if "number" not in types:
+            types.append("number")
+        if v in ev.numbers:
+            continue
+        if v in ev.testimony_numbers and attributed:
+            testimony[0] = True
+            continue
+        return types, srcs, "NUMBER_UNSUPPORTED (%s)" % nm.group(0)
+    # PHYSICAL conditions nobody recorded -- by term, then by concept
     for pm in _PHYSICAL_RE.finditer(s):
-        if not ev.records(re.compile(re.escape(pm.group(0)[:6]), re.I)):
-            return "PHYSICAL_CONDITION_UNSUPPORTED (%s)" % pm.group(0)
-    # DOCUMENT STATUS
-    if _RECEIPT_RE.search(s):
-        if section == "about_the_insured" and _DOC_WORD_RE.search(s):
-            return "DOCUMENT_STATUS_OUT_OF_SECTION (About the Insured describes the insured)"
-        low = set(re.findall(r"[a-z]+", s.lower()))
+        types.append("physical")
+        if not need("physical", re.compile(re.escape(pm.group(0)[:6]), re.I)):
+            return types, srcs, "PHYSICAL_CONDITION_UNSUPPORTED (%s)" % pm.group(0)
+    for name, rx in _CONCEPTS:
+        pm = rx.search(s)
+        if pm:
+            types.append("physical:" + name)
+            # weather is one concept (rain / downpour / monsoon); a floor, a floor
+            # material or a storage arrangement is the SAME term (an address's
+            # 'C Block Basement' never makes a shop a basement shop)
+            if name != "weather":
+                rx = re.compile(r"\b" + r"[\s-]*".join(
+                    re.escape(w) for w in re.split(r"[\s-]+", pm.group(0).strip())) + r"\b", re.I)
+            if not need(name, rx):
+                return types, srcs, "PHYSICAL_CONDITION_UNSUPPORTED (%s: %s)" % (name, pm.group(0))
+    # DOCUMENT STATUS: requested / pending is never received / furnished
+    if _RECEIPT_RE.search(s) and _DOC_WORD_RE.search(s):
+        types.append("document_status")
+        if section == "about_the_insured":
+            return types, srcs, ("DOCUMENT_STATUS_OUT_OF_SECTION (About the Insured describes "
+                                 "the insured)")
+        low = _stems(re.findall(r"[a-z]+", s.lower()))
         for req in ev.requested:
-            if req and req <= low and not any(req <= r or r <= req for r in ev.received if r):
-                return "DOCUMENT_STATUS_UNSUPPORTED (%s is recorded as requested, not received)" \
-                    % " ".join(sorted(req))
-    # TIME re-labelled as intimation
-    if _INTIMATE_RE.search(s) and ev.times:
-        for t in _times_in(s):
+            rq = _stems(req)
+            if rq and rq <= low and not any(rq <= _stems(r) or _stems(r) <= rq
+                                            for r in ev.received if r):
+                return types, srcs, ("DOCUMENT_STATUS_UNSUPPORTED (%s is recorded as requested, "
+                                     "not received)" % " ".join(sorted(req)))
+    # EVENTS: a time / date is stated only as the event it was recorded for
+    kind = _event_kind(s)
+    times, dates = _times_in(s), dates_in(s)
+    if kind and (times or dates or _IMMEDIATE_RE.search(s)):
+        types.append("event:" + kind)
+    if kind and ev.times:
+        for t in times:
             kinds = {x.get("event_type") for x in ev.times if tuple(x.get("hm") or ()) == t}
-            if kinds and not any(str(k).startswith("intimation") for k in kinds):
-                return "EVENT_TIME_RELABELLED (%02d:%02d is recorded as %s, not intimation)" % (
-                    t[0], t[1], "/".join(sorted(str(k) for k in kinds)))
+            if kinds and not kinds & set(_KIND_TYPES[kind]):
+                return types, srcs, "EVENT_TIME_RELABELLED (%02d:%02d is recorded as %s, not %s)" % (
+                    t[0], t[1], "/".join(sorted(str(k) for k in kinds)), kind)
+    if kind == "intimation" and dates:
+        for d in dates:
+            if d not in ev.intimation_dates:
+                return types, srcs, ("EVENT_DATE_RELABELLED (%02d-%02d-%04d is not a recorded date "
+                                     "of intimation to the insurer)" % (d[2], d[1], d[0]))
+        srcs.append({"claim": "event:intimation", "document": "case record",
+                     "excerpt": "date of intimation"})
+    if kind in ("intimation", "surveyor") and _IMMEDIATE_RE.search(s) \
+            and not ev.where(_IMMEDIATE_REC):
+        return types, srcs, "EVENT_TIMING_UNSUPPORTED (no document records when it was intimated)"
+    if times and _PRECISE_RE.search(s) and not ev.where(_PRECISE_RE):
+        types.append("event:precision")
+        return types, srcs, "EVENT_PRECISION_UNSUPPORTED (an approximate time stated as exact)"
+    if testimony[0]:
+        types.append("testimony")
+    return types, srcs, None
+
+
+def assess(claim: str, ev: "Evidence", perils: set, section: str) -> Dict[str, Any]:
+    """The support record of ONE atomic claim (internal, never printed):
+    claim_text, claim_type, support_type (SUPPORTED / DERIVED / ATTRIBUTED_TESTIMONY /
+    UNSUPPORTED, or NOT_MATERIAL for a clause stating no material fact),
+    source_document, source_page, source_excerpt, entailment_status."""
+    types, srcs, why = _findings(claim, ev, perils, section)
+    if why:
+        st, ent = "UNSUPPORTED", "not_entailed"
+    elif "testimony" in types:
+        st, ent = "ATTRIBUTED_TESTIMONY", "attributed"
+    elif any(x.get("derived") for x in srcs):
+        st, ent = "DERIVED", "derived"
+    elif types:
+        st, ent = "SUPPORTED", "entailed"
+    else:
+        st, ent = "NOT_MATERIAL", "not_assessed"
+    first = next((x for x in srcs if x.get("document")), {})
+    rec = {"claim_text": claim, "claim_type": types or ["descriptive"], "support_type": st,
+           "source_document": first.get("document"), "source_page": first.get("page"),
+           "source_excerpt": first.get("excerpt"), "entailment_status": ent}
+    if why:
+        rec["reason"] = why
+    return rec
+
+
+def _check(sentence: str, ev: "Evidence", perils: set, section: str) -> Optional[str]:
+    """The reason this sentence states an unsupported material claim, or None --
+    judged on the whole sentence AND on each of its atomic claims (an event verb in
+    one clause never lends its meaning to a date in another)."""
+    why = _findings(sentence, ev, perils, section)[2]
+    if why:
+        return why
+    parts = clauses(sentence)
+    if len(parts) > 1:
+        for _, c in parts:
+            why = _findings(c.rstrip(" .") + ".", ev, perils, section)[2]
+            if why:
+                return why
     return None
 
 
-def _guard_sentence(s: str, ev: Evidence, perils: set, section: str) -> Tuple[str, Optional[str]]:
-    """(kept text, reason) -- the whole sentence, a trimmed sentence, or '' with
-    the reason it went."""
+# ATOMIC CLAIMS: a sentence is split where a new claim begins -- a clause
+# introduced by a conjunction / participle after a comma or semicolon, or an
+# 'and' that opens a new action ('... at 06:00 AM and immediately informed the
+# insurer'). Evidence for one claim never carries the next.
+_CLAUSE_SPLIT = re.compile(
+    r"(?:,\s+|;\s+)(?=(?:and|but|while|whereas|with|which|resulting|where|including|stored|"
+    r"kept|corroborating|detailing|as|after|before|then|thereby|leading|causing)\b)|"
+    r"\s+(?=and\s+(?:immediately|then|subsequently|later|promptly|thereafter|also|was|were|"
+    r"had|has|is|are|informed|intimated|reported|notified|our|we)\b)", re.I)
+_INDEPENDENT = re.compile(r"(?:and|but|while|whereas)\s+((?:our|the|we|it|this|they|he|she|"
+                          r"his|her|their)\b.*)", re.I | re.S)
+
+
+def clauses(sentence: str) -> List[Tuple[str, str]]:
+    """[(separator, clause)] -- the first separator is ''. Joining them back is the
+    sentence."""
+    out, pos, sep = [], 0, ""
+    for m in _CLAUSE_SPLIT.finditer(sentence):
+        out.append((sep, sentence[pos:m.start()]))
+        sep, pos = m.group(0), m.end()
+    out.append((sep, sentence[pos:]))
+    return [(a, b) for a, b in out if b.strip()]
+
+
+def _guard_sentence(s: str, ev: "Evidence", perils: set, section: str
+                    ) -> Tuple[str, Optional[str]]:
+    """(kept text, reason) -- the whole sentence, the sentence without its
+    unsupported claims, or '' with the reason it went. A removed claim takes the
+    clauses that depend on it; an independent clause after it stands alone."""
     why = _check(s, ev, perils, section)
     if not why:
         return s, None
-    if why.startswith("EVENT_TIME_RELABELLED"):
+    parts = clauses(s)
+    if why.startswith("EVENT_TIME_RELABELLED") and len(parts) == 1:
         # the recorded event, under its own name, in place of the relabelled one
         t = _times_in(s)
         hit = next((x for x in ev.times if tuple(x.get("hm") or ()) in t
@@ -355,39 +645,41 @@ def _guard_sentence(s: str, ev: Evidence, perils: set, section: str) -> Tuple[st
         if hit:
             return "The loss was reportedly first noticed on %s." % hit.get("value"), why
         return "", why
-    parts = re.split(r",\s+(?=(?:with|which|while|and|as|where|whereas|including|"
-                     r"all\s+of\s+which|but)\b)", s)
-    for k in range(len(parts) - 1, 0, -1):
-        head = ", ".join(parts[:k]).rstrip(" ,;:")
-        if len(head.split()) >= 5 and _balanced(head) and not _check(head + ".", ev, perils, section):
-            if re.match(r"and\b", parts[k]) and ", " in head:
-                # 'A, B, and <cut>' -> 'A and B': the list keeps its conjunction
-                head = " and ".join(head.rsplit(", ", 1))
-            return head + ".", why
-    return "", why
+    if len(parts) == 1:
+        return "", why
+    bad = [bool(_check(c.rstrip(" .") + ".", ev, perils, section)) for _, c in parts]
+    sents, cur = [], None
+    for i, (sep, c) in enumerate(parts):
+        if bad[i]:
+            if cur is not None:
+                sents.append(cur)
+            cur = None
+            continue
+        if i == 0:
+            cur = c
+        elif cur is None:
+            # after a removed claim: an independent clause starts a new sentence,
+            # a dependent one goes with the claim it depended on
+            m = _INDEPENDENT.match(c.strip())
+            if m:
+                cur = m.group(1)[:1].upper() + m.group(1)[1:]
+        else:
+            cur += sep + c
+    if cur is not None:
+        sents.append(cur)
+    kept = []
+    for x in sents:
+        x = x.strip().rstrip(" ,;:.") + "."
+        if len(x.split()) >= 4 and _balanced(x) and not _check(x, ev, perils, section):
+            kept.append(x)
+    return " ".join(kept), why
 
 
-def _support(s: str, ev: Evidence) -> List[Dict[str, Any]]:
-    words = {w for w in re.findall(r"[a-z]{4,}", s.lower())} - _STOP
-    best = []
-    for d, p, t in ev.passages:
-        tl = t.lower()
-        hit = sorted(w for w in words if w in tl)
-        if hit:
-            best.append((len(hit), d, p, hit))
-    best.sort(key=lambda x: -x[0])
-    return [{"document": d, "page": p, "support": ", ".join(h[:8])} for _, d, p, h in best[:1]]
-
-
-_STOP = {"that", "with", "this", "were", "which", "from", "have", "been", "there", "their",
-         "during", "into", "also", "being", "said", "such", "these", "those", "where", "while",
-         "about", "approximately", "survey", "insured", "premises", "stated", "reportedly"}
-
-
-def guard_text(text: str, ev: Evidence, perils: set, section: str
+def guard_text(text: str, ev: "Evidence", perils: set, section: str
                ) -> Tuple[str, List[Dict[str, Any]]]:
     """(guarded text, sentence records). Bullet markers and paragraphs kept; a
-    bullet whose every sentence went is dropped."""
+    bullet whose every sentence went is dropped. Every record carries the support
+    record of each atomic claim it holds (`claims`); `evidence` lists their sources."""
     recs: List[Dict[str, Any]] = []
     out_lines = []
     for line in str(text or "").split("\n"):
@@ -398,15 +690,24 @@ def guard_text(text: str, ev: Evidence, perils: set, section: str
             continue
         keep = []
         for sent in _sentences(body):
-            new, why = _guard_sentence(sent.strip(), ev, perils, section)
+            sent = sent.strip()
+            new, why = _guard_sentence(sent, ev, perils, section)
             if new:
                 keep.append(new)
-                recs.append({"section": section, "text": new, "status": "kept",
-                             "evidence": _support(new, ev),
-                             **({"trimmed": sent.strip(), "reason": why} if why else {})})
+                cl = [assess(c.strip(), ev, perils, section) for _, c in clauses(new)]
+                rec = {"section": section, "text": new, "status": "kept", "claims": cl,
+                       "evidence": [{"document": r["source_document"], "page": r["source_page"],
+                                     "support": r["source_excerpt"]}
+                                    for r in cl if r["source_document"]]}
+                if why:
+                    rec.update(trimmed=sent, reason=why, removed_claims=[
+                        r for r in (assess(c.strip(), ev, perils, section)
+                                    for _, c in clauses(sent))
+                        if r["support_type"] == "UNSUPPORTED"])
+                recs.append(rec)
             else:
-                recs.append({"section": section, "text": sent.strip(), "status": "removed",
-                             "reason": why})
+                recs.append({"section": section, "text": sent, "status": "removed",
+                             "reason": why, "claims": [assess(sent, ev, perils, section)]})
         if keep:
             out_lines.append(lead + " ".join(keep))
     out = re.sub(r"\n{3,}", "\n\n", "\n".join(out_lines)).strip()
@@ -491,10 +792,12 @@ _QTY_LINE = re.compile(r"[—–-]\s*(\d[\d,]*(?:\.\d+)?)\s*([A-Za-z.]+)\s*$")
 
 
 def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
-                 exclude_docs: Iterable[str] = ()) -> Evidence:
+                 exclude_docs: Iterable[str] = (), prov: Optional[Dict[str, Any]] = None) -> Evidence:
     """The case's evidence for the guard: claim-document passages, the authoritative
-    case values, the affected-item quantities, received / requested documents and
-    the typed event times (event_times)."""
+    case values, the affected-item quantities, the documents' RECORDED status (a
+    document the case holds is not thereby 'furnished': only a collected / received
+    list says so), the typed event times, the recorded date of intimation and the
+    VERIFIED statement (testimony, attributed use only)."""
     passages = passages_from_bundle(str((repo or {}).get("_cache_bundle") or ""), exclude_docs)
     narrative = set(GUARDED_KEYS) | {"fire_eyewitness", "fire_statement", SUPPORT_KEY,
                                      "_coverage_notes", "fire_observations_final",
@@ -514,10 +817,16 @@ def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
         if m and _num(m.group(1)) is not None:
             qty.append((_num(m.group(1)), m.group(2)))
     received = [str(x) for x in _json_list((fields or {}).get("documents_collected"))]
-    received += [re.sub(r"\.\w+$", "", str(d)) for d in ((repo or {}).get("documents") or {})]
     requested = [str(x) for x in _json_list((fields or {}).get("documents_requested"))]
     times = _json_list((fields or {}).get(EVENT_TIMES_KEY)) or event_times(passages)
-    return Evidence(passages, values, qty, received, requested, times)
+    intim = [str((fields or {}).get(k) or "") for k in INTIMATION_DATE_KEYS]
+    from backend.rag.statement_fidelity import verified_statement
+    return Evidence(passages, values, qty, received, requested, times,
+                    testimony=verified_statement(fields, prov), intimation_dates=intim)
+
+
+# The case-record keys that hold the date the loss was intimated to the insurer.
+INTIMATION_DATE_KEYS = ("date_of_intimation", "intimation_date")
 
 
 # ── Typed event times ───────────────────────────────────────────────────────

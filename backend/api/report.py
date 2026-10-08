@@ -414,9 +414,11 @@ def _guard_fire_narrative(session_id: str, fields: Dict[str, Any],
         contracts = _schedule_docs(repo)
         passages = NG.passages_from_bundle(repo["_cache_bundle"], contracts)
         fields[NG.EVENT_TIMES_KEY] = json.dumps(NG.event_times(passages), ensure_ascii=False)
-        NG.apply(fields, prov, NG.evidence_for(repo, fields, contracts))
+        # the statement's gate first: only VERIFIED testimony may support a fact
+        # elsewhere (attributed), so the guard reads the gated record
         from backend.rag.ingestion import session_upload_dir
         SF.apply(fields, prov, repo, session_upload_dir(session_id))
+        NG.apply(fields, prov, NG.evidence_for(repo, fields, contracts, prov))
     except Exception as e:
         # The contract could not be checked: say so to the surveyor, never silently.
         log.warning("fire narrative evidence guard failed: %s", e)
