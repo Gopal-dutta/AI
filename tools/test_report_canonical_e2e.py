@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import importlib
 import io
+import json
 import os
 import re
 import sys
@@ -74,6 +75,14 @@ BASE = {
         f"{BULLET} Beta Induction X {DASH} 1 No.\n"
         "<b>Computer equipment</b>\n"
         f"{BULLET} Gamma Notebook (Model G7) {DASH} 1 Pc."),
+    # The Builder's affected-items TABLE (the editor's key for the items above)
+    "affected_items_rows": json.dumps([
+        {"item": "Alpha Grill 2000", "specification": "Sandwich Griller", "quantity": "2 Nos.",
+         "condition": "", "location": "", "category": "Cooking appliances"},
+        {"item": "Beta Induction X", "specification": "", "quantity": "1 No.", "condition": "",
+         "location": "", "category": "Cooking appliances"},
+        {"item": "Gamma Notebook", "specification": "Model G7", "quantity": "1 Pc.", "condition": "",
+         "location": "", "category": "Computer equipment"}]),
     # Survey particulars, security and project summary: the fields reported as
     # not reaching the editor / the report.
     "place_held_at": "Example Works, Plot 9, Example Industrial Area",

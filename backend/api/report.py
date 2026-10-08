@@ -1080,7 +1080,7 @@ _PHOTO_TITLE = "PHOTOGRAPHS"
 # paren "(Annexure: FIR)" OR without one "attached as Annexure: PO)". Only the
 # citation text itself is captured (parentheses excluded), so surrounding
 # "(attached as ...)" parens stay unbolded and no trailing ')' is swept in.
-_ANNEX_RE = re.compile(r"Annexure:\s*[^)\n]*[^)\s\n]")
+_ANNEX_RE = re.compile(r"Annexure:\s*(?:[^()\n]|\([^()\n]*\))*(?:[^()\s\n]|\([^()\n]*\))")
 _ANNEX_TAG_RE = re.compile(r"\s*\[[A-Z_ ]{2,}\]\s*(?=\))")
 # figures worth bolding: Rs/INR amounts, bare big numbers with separators,
 # percentages, dd.mm.yyyy / dd-mm-yyyy / dd/mm/yyyy dates, invoice-style nos.
@@ -1141,7 +1141,7 @@ def _smart_caps(v: str, word_wise: bool = False) -> str:
 # order the reader meets it — so the numbers always ascend down the page.
 # Both renderers walk the report in the same order, so both produce the same
 # numbering. Idempotent: a citation that is already a number is left alone.
-_ANNEX_CITE_RE = re.compile(r"(Annexure\s*[:\-–—]\s*)([^)\n]+)")
+_ANNEX_CITE_RE = re.compile(r"(Annexure\s*[:\-–—]\s*)((?:[^()\n]|\([^()\n]*\))+)")
 _ANNEX_EXT_RE = re.compile(r"\.(pdf|docx?|xlsx?|jpe?g|png|tiff?|txt)$", re.I)
 
 
@@ -3630,7 +3630,7 @@ def _vide(v):
 _ANNEX_CITE_STRIP_RE = re.compile(
     r"\s*(?:,\s*)?(?:as\s+)?(?:attached|recorded|referred\s+to|marked|"
     r"enclosed)?\s*(?:as|in|vide)?\s*"
-    r"\(\s*(?:</?b>\s*)*Annexure\s*[:\-][^)]*\)", re.I)
+    r"\(\s*(?:</?b>\s*)*Annexure\s*[:\-](?:[^()]|\([^()]*\))*\)", re.I)
 _ANNEX_BARE_RE = re.compile(r"\s*(?:</?b>\s*)*\bAnnexure\s*[:\-]\s*[^\n).]*\)?", re.I)
 
 
@@ -4306,6 +4306,9 @@ def _fire_conflict_line(conflicts) -> str:
             + "; ".join(parts) + ". The correct value is subject to verification.")
 
 
+_AFFECTED_NAMES_MAX = 6      # ponytail: names in a sentence; more points to the table
+
+
 def compose_fire_ila(report: dict) -> dict:
     """The complete Fire ILA model + provenance. Pure; zero AI."""
     from backend.rag.repo_fill import fire_si_counted, fire_si_total
@@ -4479,9 +4482,12 @@ def compose_fire_ila(report: dict) -> dict:
     # The affected property's NAMES (no figures, no context), for sentences.
     _alines = [ln for ln in (affected or "").split("\n") if ln.strip()]
     _blines = [ln for ln in _alines if re.match(r"^\s*[•◦➤*]", ln)] or _alines  # items, not headings
-    affected_names = ", ".join(dict.fromkeys(
+    _anames = list(dict.fromkeys(
         n for n in (re.split(r"\s+[—-]\s+|\s*\(", re.sub(r"^\s*[•◦➤\-*]\s*", "", ln))[0].strip()
                     for ln in _blines) if n))
+    # a long inventory is the table's job: a sentence names it, never re-lists it
+    affected_names = (", ".join(_anames) if len(_anames) <= _AFFECTED_NAMES_MAX else
+                      "the %d affected items listed under %s" % (len(_anames), _AI.TITLE.title()))
     covered = [r for r in (_fire_json(raw, "fire_covered_items") or [])
                if isinstance(r, dict) and str(r.get("description") or r.get("identifier") or "").strip()]
     covered_lbl = [" – ".join(x for x in (
@@ -8054,11 +8060,27 @@ def _items_table_docx(doc, tbl: Dict[str, Any], width_cm: float, cell_text, cell
     from docx.oxml import OxmlElement
     from backend.rag.affected_items import align_of
     al = {"left": AL.LEFT, "center": AL.CENTER, "right": AL.RIGHT}
+    from docx.shared import Pt
+    from docx.enum.text import WD_LINE_SPACING
     cols = tbl["columns"]
     cw = [width_cm * f for f in tbl["widths"]]
+
+    def sep():
+        # Word MERGES body tables that touch: the items table would become rows of
+        # the table above it and its header rows would never repeat. A hairline
+        # paragraph keeps the tables apart without a visible gap.
+        p = doc.add_paragraph()
+        pf = p.paragraph_format
+        pf.space_before = pf.space_after = Pt(0)
+        pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+        pf.line_spacing = Pt(1)
+        p.add_run("").font.size = Pt(1)
+    sep()
     t = doc.add_table(rows=0, cols=len(cols))
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
     t.autofit = False
+    for c, w in zip(t.columns, cw):
+        c.width = Cm(w)                # the grid itself (a fixed layout reads it)
 
     def add(cells_text, bold=False, aligns=None, bg=None, span=False, header=False):
         row = t.add_row()
@@ -8095,6 +8117,7 @@ def _items_table_docx(doc, tbl: Dict[str, Any], width_cm: float, cell_text, cell
             add([b["group"]], bold=True, bg="F8FAFC", span=True)
         else:
             add(b["cells"], aligns=[align_of(c, v) for c, v in zip(cols, b["cells"])])
+    sep()                              # and apart from the table that resumes below
     return t
 
 

@@ -174,6 +174,11 @@ for dept, case, sid in (("Fire ILA", FX.fire_case(), "zqx_ait_fire"),
             ok(not any(r._tr.trPr is not None and (r._tr.trPr.find(qn("w:trHeight")) is not None or
                                                    r._tr.trPr.find(qn("w:cantSplit")) is not None)
                        for r in t.rows), "T6 %s DOCX: no fixed row height, rows may break" % dept)
+            prev_el, next_el = t._tbl.getprevious(), t._tbl.getnext()
+            ok(prev_el is not None and prev_el.tag == qn("w:p") and next_el is not None
+               and next_el.tag == qn("w:p"),
+               "T6 %s DOCX: a paragraph on each side (Word merges touching tables, and a "
+               "merged header never repeats)" % dept)
             wsum = sum(c.width.cm for c in t.rows[1].cells)
             ok(abs(wsum - 18.6) < 0.1, "T6 %s DOCX: full content width (%.2f cm)" % (dept, wsum))
             with fitz.open(pf) as d:
