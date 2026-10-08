@@ -936,16 +936,22 @@ _OBS_COUNT_RULE = (
     "material findings that cannot be combined without losing an important "
     "fact. NEVER pad: three supported points stay three. Never invent a "
     "fact to reach a count. NEVER drop a material fact to meet a count.\n"
-    "- GROUP, do not inventory: never one bullet per damaged item ('Glass door "
-    "damaged.', 'Lift damaged.'). Combine the affected property into one or two "
-    "substantial points of several sentences, grouped logically (by area, "
-    "system or kind of damage); the item-by-item detail belongs to the "
-    "affected-items / nature-and-extent sections.\n"
+    "- FINDINGS, not inventory: never one bullet per damaged item ('Glass door "
+    "damaged.', 'Lift damaged.') and never a list of items with their "
+    "specifications or quantities - the report prints them in the AFFECTED ITEMS "
+    "table. Describe the pattern and kind of damage in one or two substantial "
+    "points, grouped logically (by area, system or kind of damage).\n"
+    "- DENSITY: each point is ONE coherent finding of about 2-3 printed lines; "
+    "never stretch one fact and never pack unrelated facts into one point.\n"
     "- VARY the openings: never begin consecutive points with the same words "
     "('We observed ...', 'We noted ...', 'During our survey ...'). Open with "
-    "the subject instead, e.g. 'At the first-floor store, ...', 'The roof "
-    "area contained ...', 'Electrical installations adjoining ...', 'Physical "
-    "inspection further revealed ...'. Professional, never conversational.\n")
+    "the FACTUAL SUBJECT instead, e.g. 'The affected stock comprised ...', 'At "
+    "the rear storage portion, ...', 'With regard to the damaged fixtures, ...', "
+    "'Physical inspection further revealed ...', 'The policy schedule records "
+    "...' - variety from sentence structure and subject, never from swapping "
+    "synonyms. Professional, never conversational.\n"
+    "- EACH SECTION ITS OWN JOB: do not retell the loss story already told in "
+    "the circumstances; a point states what was found, not what happened.\n")
 
 
 def _p_ila_occurrence(facts: str, sub_type: str, depth: str = "ila") -> str:
@@ -1259,11 +1265,11 @@ def _p_fire_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
         "of 1-3 printed lines.\n"
         f"{_OBS_COUNT_RULE}"
         "- SURVEY-FOCUSED: what WE physically observed at the premises, the "
-        "damaged items with their specifications and quantities where the "
-        "documents state them, their condition, the physical evidence, how the "
-        "damage manifested, what we did during the survey (lists prepared, "
-        "measurements, segregation advised) and the documents we verified or "
-        "collected.\n"
+        "pattern and condition of the damage to the affected property (grouped, "
+        "never item by item: the item list with specifications and quantities is "
+        "the AFFECTED ITEMS table), the physical evidence, how the damage "
+        "manifested, what we did during the survey as the documents record it, "
+        "and each document's recorded status (requested / collected).\n"
         "- Do NOT restate the Circumstances of Loss, the Nature & Extent of "
         "Damage or the claim details, and write no summary bullet.\n"
         "- Do NOT write the stock valuation comparison: it is added from the "
@@ -1462,9 +1468,19 @@ _OPENER_RE = re.compile(r"^(we\s+(?:observed|noted|found|noticed|saw|verified)|"
 _CONNECTIVES = ("Further, ", "In addition, ", "Moreover, ", "Additionally, ")
 
 
+# A repeated "We observed THAT <clause>" / "During our survey, <clause>" opens with
+# the clause's own subject instead (the section is our findings either way, so the
+# evidential status is unchanged); only an opener with no separable clause gets a
+# connective.
+_LEAD_IN_RE = re.compile(r"^(?:during\s+(?:our|the)\s+(?:survey|inspection|visit)\s*,\s*)?"
+                         r"(?:(?:we\s+(?:observed|noted|found|noticed|saw|verified)|"
+                         r"it\s+was\s+(?:observed|noted|found))\s+that\s+)?", re.I)
+
+
 def vary_openers(items: List[str]) -> List[str]:
     seen: Dict[str, int] = {}
     out = []
+    n_conn = 0
     for it in items:
         m = _OPENER_RE.match(it or "")
         if not m:
@@ -1473,8 +1489,17 @@ def vary_openers(items: List[str]) -> List[str]:
         k = re.sub(r"\s+", " ", m.group(1).lower())
         n = seen.get(k, 0)
         seen[k] = n + 1
-        out.append(it if n == 0 else
-                   _CONNECTIVES[(n - 1) % len(_CONNECTIVES)] + it[:1].lower() + it[1:])
+        if n == 0:
+            out.append(it)
+            continue
+        lead = _LEAD_IN_RE.match(it)
+        rest = it[lead.end():] if lead else ""
+        if lead and lead.end() and rest[:1].isalpha() and len(rest.split()) >= 4 \
+                and not _OPENER_RE.match(rest):
+            out.append(rest[:1].upper() + rest[1:])
+        else:
+            out.append(_CONNECTIVES[n_conn % len(_CONNECTIVES)] + it[:1].lower() + it[1:])
+            n_conn += 1
     return out
 
 

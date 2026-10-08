@@ -63,7 +63,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 SUPPORT_KEY = "_narrative_support"
 EVENT_TIMES_KEY = "_event_times"
 NOTE_TAG = "NARRATIVE_CLAIM_REMOVED"
-VERSION = "ng1"
+VERSION = "ng2"
 
 # ── Perils ──────────────────────────────────────────────────────────────────
 _PERIL_CAUSE = {
@@ -807,25 +807,76 @@ GUARDED_KEYS = ("fire_circumstances", "fire_nature_extent", "fire_observations",
                 "fire_pp_cause", "about_the_insured")
 
 
+def _norm_words(s: str) -> List[str]:
+    return re.findall(r"[a-z0-9]+", str(s or "").lower())
+
+
+def drop_repeats(text: str, seen: List[List[str]], section: str
+                 ) -> Tuple[str, List[Dict[str, Any]]]:
+    """Each section has its own job: a sentence that repeats, near word for word, a
+    sentence an EARLIER section already prints is removed here (the fact still
+    prints once). A section never loses its last sentence this way. `seen` grows."""
+    import difflib
+    recs: List[Dict[str, Any]] = []
+    lines = str(text or "").split("\n")
+    total = sum(len(_sentences(ln)) for ln in lines if ln.strip())
+    out_lines, mine = [], []
+    for line in lines:
+        m = _LEAD_RE.match(line)
+        lead, body = (m.group(1), line[m.end():]) if m else ("", line)
+        if not body.strip():
+            out_lines.append(line)
+            continue
+        keep = []
+        for sent in _sentences(body):
+            w = _norm_words(sent)
+            dup = len(w) >= 10 and any(
+                difflib.SequenceMatcher(None, w, x, autojunk=False).ratio() >= 0.85 for x in seen)
+            if dup and total - len(recs) > 1:
+                recs.append({"section": section, "text": sent.strip(), "status": "removed",
+                             "reason": REPEAT_TAG + " (already stated in an earlier section)"})
+                continue
+            keep.append(sent.strip())
+            mine.append(w)
+        if keep:
+            out_lines.append(lead + " ".join(keep))
+    seen.extend(mine)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out_lines)).strip(), recs
+
+
+REPEAT_TAG = "SECTION_REPEAT"
+_CITES_EVIDENCE = {"fire_pp_cause"}
+
+
 def apply(fields: Dict[str, Any], prov: Dict[str, Any], ev: Evidence,
           keys: Sequence[str] = GUARDED_KEYS) -> List[Dict[str, Any]]:
     """Guard every model-written section in `keys` in place. A value the surveyor
-    typed (manual provenance) is never touched. Writes SUPPORT_KEY (JSON, surveyor
-    only) and the NARRATIVE_CLAIM_REMOVED notes into _coverage_notes; returns the
-    sentence records."""
+    typed (manual provenance) is never touched. A sentence repeating an earlier
+    section near word for word is dropped (`drop_repeats`). Writes SUPPORT_KEY
+    (JSON, surveyor only) and the NARRATIVE_CLAIM_REMOVED notes into
+    _coverage_notes; returns the sentence records."""
     perils = perils_of(fields)
     recs: List[Dict[str, Any]] = []
+    seen: List[List[str]] = []
     for k in keys:
         v = fields.get(k)
         if not isinstance(v, str) or not v.strip():
             continue
         if str(((prov or {}).get(k) or {}).get("source") or "") in ("manual", "user", "user_saved"):
+            seen.extend(_norm_words(s) for ln in v.split("\n") for s in _sentences(ln))
             continue
         new, r = guard_text(v, ev, perils, k)
-        recs += r
+        if k in _CITES_EVIDENCE:
+            # the cause is reasoned FROM the observations: citing one is its job
+            rr = []
+            seen.extend(_norm_words(s) for ln in new.split("\n") for s in _sentences(ln))
+        else:
+            new, rr = drop_repeats(new, seen, k)
+        recs += r + rr
         if new != v:
             fields[k] = new
-    removed = [r for r in recs if r["status"] == "removed" or r.get("trimmed")]
+    removed = [r for r in recs if (r["status"] == "removed" or r.get("trimmed"))
+               and not str(r.get("reason") or "").startswith(REPEAT_TAG)]
     fields[SUPPORT_KEY] = json.dumps({"version": VERSION, "perils": sorted(perils),
                                       "sentences": recs}, ensure_ascii=False)
     prev = [n.strip() for n in str(fields.get("_coverage_notes") or "").split(";")
