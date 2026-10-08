@@ -180,7 +180,14 @@ class FireStubRouter:
         if is_narrative and "CIRCUMSTANCES OF LOSS" in prompt:
             return FIRE_NARRATIVE_ANSWERS["fire_circumstances"]
         if is_narrative and "STATEMENT OF EYEWITNESS" in prompt:
-            return FIRE_NARRATIVE_ANSWERS["fire_eyewitness"]
+            # The statement call is a TRANSCRIPTION: it answers with the record
+            # (repo_narrative.statement_record), never a summary.
+            return json.dumps({
+                "found": True, "source_document": "statement", "source_pages": "1",
+                "speaker_role": "", "speaker_name": "", "source_language": "English",
+                "transcription_original": FIRE_NARRATIVE_ANSWERS["fire_eyewitness"],
+                "translation_english": FIRE_NARRATIVE_ANSWERS["fire_eyewitness"],
+                "unreadable_spans": [], "confidence": "high"}, ensure_ascii=False)
         if is_narrative and "NATURE & EXTENT OF DAMAGE" in prompt:
             return FIRE_NARRATIVE_ANSWERS["fire_nature_extent"]
         if is_narrative and "OBSERVATIONS & FINDINGS" in prompt:
@@ -251,6 +258,7 @@ def _build_fire_report():
 
     router = FireStubRouter()
     fields, prov = _api_fields()
+    _api = dict(fields)                 # the website API's own values
     repo = DR.build_repo(_pages(), router, session_id=FIRE_CASE, persist=False,
                          incremental=False, profile="fire")
     RF.fill_exact_fields(repo, fields, prov)
@@ -261,6 +269,10 @@ def _build_fire_report():
                                           session_id="", context_key="fire-demo")
     ok(changed, "Fire policy relevance was judged once after loss context")
     RF.fill_exact_fields(repo, fields, prov)
+    # the prefetch's last word on API-owned values and the party names
+    from backend.rag import report_prefetch as PF
+    PF._restore_api_authoritative(fields, prov, _api)
+    PF._canonical_parties(fields, prov, _api)
 
     narr = RN.generate_narrative(
         repo, fields, router, sub_type="Fire", cache_bundle=repo.get("_cache_bundle", ""),
@@ -292,6 +304,55 @@ def _build_fire_report():
 
 def _row_text(rows):
     return "\n".join(json.dumps(r, ensure_ascii=False) for r in rows)
+
+
+def _value_chain(fields, prov, report, pdf, docx):
+    """SOURCE -> CANONICAL -> API / FRONTEND -> PDF -> DOCX for the values a
+    Fire ILA must never lose or change on the way."""
+    from backend.api import report as R
+    import fitz
+    import docx as _dx
+    n = lambda s: re.sub(r"\s+", " ", str(s or "")).strip()
+    with fitz.open(pdf) as d:
+        ptxt = n(" ".join(p.get_text() for p in d))
+    D, paras = _dx.Document(docx), []
+
+    def walk(ts):
+        for t in ts:
+            for row in t.rows:
+                for c in row.cells:
+                    paras.extend(c.paragraphs)
+                    walk(c.tables)
+    walk(D.tables)
+    dtxt = n(" ".join(p.text for p in paras + list(D.paragraphs)))
+    shown = R.fire_builder_fields(fields, prov)          # what the Builder loads
+    chain = [  # (value, source, canonical key, printed form)
+        ("policy no", FIRE_API_SUMMARY["policyNo"], "policy_no", FIRE_API_SUMMARY["policyNo"]),
+        ("insured", FIRE_API_SUMMARY["insuredName"], "insured", FIRE_API_SUMMARY["insuredName"]),
+        ("loss claimed", FIRE_API_SUMMARY["estimatedLoss"], "md_intimated_loss", "Rs. 14,50,000"),
+        ("survey date", FIRE_API_SUMMARY["surveyDate"], "date_of_survey",
+         "10-09-2026 (As per Instruction received by the Insured Representative)"),
+        ("total sum insured", "policy rows", "fire_total_sum_insured", shown.get("fire_total_sum_insured")),
+        ("type of shop", "policy / business evidence", "fire_type_of_shop", shown.get("fire_type_of_shop")),
+        ("place of loss", FIRE_API_SUMMARY["lossAddress"], "fire_loss_location",
+         shown.get("fire_loss_location")),
+    ]
+    for label, src, key, printed in chain:
+        ok(_digits_or_text(src) and _digits_or_text(fields.get(key) or shown.get(key)),
+           f"chain {label}: source and canonical value present")
+        ok(n(shown.get(key)) == n(fields.get(key)) or key in R.FIRE_DERIVED_KEYS
+           or key in ("fire_loss_location",),
+           f"chain {label}: the Builder shows the canonical value")
+        ok(n(printed) in ptxt, f"chain {label}: PDF prints {printed!r}")
+        ok(n(printed) in dtxt, f"chain {label}: DOCX prints {printed!r}")
+    ok(shown.get("fire_total_sum_insured"), "chain: Total Sum Insured is on screen (was blank)")
+    model = R.compose_fire_ila(dict(report, raw_fields=R._apply_fmt(dict(shown))))
+    ok(all(n(model["values"][k]) == n(shown[k]) for k in R.FIRE_DERIVED_KEYS),
+       "chain: every derived value on screen is the value the report prints")
+
+
+def _digits_or_text(v):
+    return bool(str(v or "").strip())
 
 
 def _frontend_schema_module():
@@ -447,6 +508,7 @@ def _run():
     COUNTS["web"] = 0
     COUNTS["web_events"].clear()
     router, repo, fields, prov, report, model, pdf, docx, prov_json = _build_fire_report()
+    _value_chain(fields, prov, report, pdf, docx)
 
     from backend.rag.repo_fill import fire_si_total
     field_sections = _frontend_schema_module().field_sections
@@ -496,10 +558,12 @@ def _run():
     ok(claim_rows["DATE OF LOSS"] == "08-09-2026", "Claim Details date of loss formatted")
     ok(claim_rows["DATE OF INTIMATION TO US"] == "10-09-2026",
        "Claim Details intimation date formatted")
-    ok(claim_rows["DATE OF SURVEY"] == "10-09-2026", "Claim Details survey date formatted")
+    # A valid Date of Survey prints with the fixed attribution (common rule).
+    ok(claim_rows["DATE OF SURVEY"] == "10-09-2026 (As per Instruction received by the "
+       "Insured Representative)", "Claim Details survey date formatted, with the attribution")
     ok(claim_rows["CAUSE OF LOSS"] == "Fire", "Claim Details cause is one-line API value")
     ok(claim_rows["LOSS CLAIMED"] == "Rs. 14,50,000", "Claim Details loss claimed from API")
-    ok(claim_rows["PROVISION AMOUNT"] == "To be Filled by User",
+    ok(claim_rows["PROVISION AMOUNT"] == "To Be Filled By User",
        "Claim Details provision placeholder")
 
     pol = {r["label"]: r for r in sections["POLICY PARTICULARS"]["rows"]}
@@ -536,8 +600,16 @@ def _run():
        "Circumstances are exactly two paragraphs")
     ok("main electrical switch board" in " ".join(sections["CIRCUMSTANCES OF LOSS"]["paras"]),
        "Circumstances include actual cause")
-    ok("Demo Kumar" in sections["STATEMENT OF EYEWITNESS"]["intro"],
-       "Eyewitness intro uses API person name")
+    # WHO gave the statement is held_in_presence_of (the insured or the
+    # insured's representative present at the survey) -- never intematePerson,
+    # the official who intimated the claim.
+    _ew_intro = sections["STATEMENT OF EYEWITNESS"]["intro"]
+    _presence = re.sub(r"\s*\([^)]*\)\s*$", "", str(raw.get("held_in_presence_of") or "")
+                       .split("\n")[0]).strip().rstrip(",;")
+    ok(_presence and _presence in _ew_intro,
+       "Eyewitness intro names the held_in_presence_of person")
+    ok(FIRE_API_SUMMARY["intematePerson"] not in _ew_intro,
+       "Eyewitness intro never names the intimating person")
     from backend.api.report import fire_eyewitness_intro as _ew
     ok(_ew("Mr. Kalp Modi") == "During our Survey, we met with the insured Mr. Kalp Modi "
        "and took his statement, as per which the sequence of loss is quoted as under:-",
@@ -545,10 +617,19 @@ def _run():
     ok("took her statement" in _ew("Ms. Priya Sharma") and "Ms. Priya Sharma" in _ew("Ms. Priya Sharma"),
        "eyewitness: Ms. -> her statement")
     ok("took her statement" in _ew("Mrs. Asha Rao"), "eyewitness: Mrs. -> her statement")
-    for nm in ("Priya Sharma", "Demo Kumar", "", "Mrinal Sen", "Msc Traders"):
+    for nm in ("Priya Sharma", "Demo Kumar", "Mrinal Sen", "Msc Traders"):
         t = _ew(nm)
         ok("recorded the statement" in t and not re.search(r"(?<![a-z])(his|her)(?![a-z])", t),
            f"eyewitness: {nm!r} -> neutral, no invented gender")
+    # No person the statement itself names: nobody is named and nobody is "met"
+    # (2026-10-06: a survey contact is never assumed to be the statement's author);
+    # the statement's own record of its author is used as written.
+    _t0 = _ew("")
+    ok("statement" in _t0 and "we met with" not in _t0
+       and not re.search(r"(?<![a-z])(his|her)(?![a-z])", _t0),
+       "eyewitness: no named author -> neutral, nobody named or met")
+    ok("the statement of the security guard" in _ew("", True, "Security Guard"),
+       "eyewitness: the statement's own author (a role) is used as written")
     ok("his/her" not in json.dumps(sections, ensure_ascii=False), "no literal his/her in the report")
     ok("instructions received" in sections["PREAMBLE"]["paras"][0]
        and "intimation received" not in sections["PREAMBLE"]["paras"][0],
@@ -579,15 +660,15 @@ def _run():
        "Property semantic result uses policy definition")
     ok("readymade garments" in " ".join(purview["RISK OCCUPANCY"]["paras"]).lower(),
        "Risk occupancy comparison rendered")
-    ok(purview["INSURABLE INTEREST"]["paras"] == ["To be Filled by User"],
+    ok(purview["INSURABLE INTEREST"]["paras"] == ["To Be Filled By User"],
        "Insurable Interest placeholder")
 
-    ok("provisional loss of Rs. 14,50,000" in sections_by_key["insured_claim"]["paras"][0],
+    ok("estimated loss of Rs. 14,50,000" in sections_by_key["insured_claim"]["paras"][0],
        "Insured's Claim uses API estimate")
     ok("Rs. 14,50,000" in sections_by_key["insured_claim"]["paras"][0]
        and "Rs. 7,50,000" not in sections_by_key["insured_claim"]["paras"][0],
        "Insured's Claim does not use policy SI as claimed-content total")
-    ok("To be Filled by User" in sections_by_key["provision"]["paras"][0],
+    ok("To Be Filled By User" in sections_by_key["provision"]["paras"][0],
        "Provision reserve placeholder")
     ok("12-09-2026" in sections_by_key["status"]["paras"][0], "Status uses API LOR date")
 
@@ -684,8 +765,31 @@ def _run():
     ok(len(s2["OBSERVATIONS & FINDINGS"]["items"]) <= 7,
        "no stock evidence: at most 7 observation bullets")
     p2 = {p["title"]: p for p in s2["POLICY PURVIEW"]["subsections"]}
-    ok(p2["RISK OCCUPANCY"]["paras"] == ["Not found in the document."],
-       "no policy occupancy: Risk Occupancy = Not found in the document.")
+    # No policy occupancy: the insured's business as the documents establish
+    # it; "Not found" only when no document establishes one either.
+    ok("readymade garments" in p2["RISK OCCUPANCY"]["paras"][0].lower()
+       and "Not found" not in p2["RISK OCCUPANCY"]["paras"][0],
+       "no policy occupancy: Risk Occupancy from the insured's business evidence")
+    _sem = json.loads(raw["fire_semantic"])
+    _sem["insured_business_short"] = ""
+    # The structured phrase empty but About the Insured states the business:
+    # that evidence is used (report._fire_business).
+    bare_ab = dict(bare, raw_fields=dict(
+        bare["raw_fields"], fire_semantic=json.dumps(_sem),
+        about_the_insured="M/s. Qzz Traders Ltd. is a company engaged in "
+                          "readymade garments trading at Qzzpur."))
+    m_ab = R.compose_fire_ila(bare_ab)
+    p_ab = {p["title"]: p for s in m_ab["sections"] if s["key"] == "purview"
+            for p in s["subsections"]}
+    ok("readymade garments" in p_ab["RISK OCCUPANCY"]["paras"][0].lower(),
+       "blank business phrase: Risk Occupancy from About the Insured's stated business")
+    bare3 = dict(bare, raw_fields=dict(bare["raw_fields"], fire_semantic=json.dumps(_sem),
+                                       about_the_insured=""))
+    m3 = R.compose_fire_ila(bare3)
+    p3 = {p["title"]: p for s in m3["sections"] if s["key"] == "purview"
+          for p in s["subsections"]}
+    ok(p3["RISK OCCUPANCY"]["paras"] == ["Not found in the document."],
+       "no occupancy and no business evidence: Risk Occupancy = Not found in the document.")
     ok("12-09-2026" not in json.dumps(m2, ensure_ascii=False),
        "no lorDate: no status date fabricated")
 

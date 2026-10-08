@@ -98,7 +98,9 @@ async def query(req: QueryRequest):
 
     # STRICTLY LOCAL LLM QUERY
     try:
-        result = query_documents(req.session_id, req.question, req.selected_documents)
+        from backend.llm.router import case_scope
+        with case_scope(req.session_id, "chat"):
+            result = query_documents(req.session_id, req.question, req.selected_documents)
         save_message(req.session_id, "assistant", result["answer"], model="local-qwen")
         result["session_id"] = req.session_id
         return result

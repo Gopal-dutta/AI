@@ -289,6 +289,31 @@ def get_prefetch(rtype: str = "", sub: str = "Solar",
     return pf.get("prefetch", {}) if isinstance(pf, dict) else {}
 
 
+def prepare_narrative(rtype: str, sub: str, dept: str) -> dict:
+    """EXPLICIT: the report-type narrative (ILA occurrence / the Fire ILA sections)
+    is generated once when nothing reusable is saved -- the only billed step of
+    opening a report. Called once per report opened, never from a poll; the
+    backend reuses a saved asset, so a repeat costs nothing. Returns the same
+    prefetch the GET returns."""
+    pf = api_post(f"/report/prefetch/{sid()}/narrative",
+                  params={"report_type": rtype, "sub_type": sub, "department": dept},
+                  timeout=300)
+    return pf.get("prefetch", {}) if isinstance(pf, dict) else {}
+
+
+def ready_prefetch(rtype: str, sub: str, dept: str, prefetch: dict) -> dict:
+    """A ready prefetch with its narrative: when the read says the narrative is
+    MISSING, ask for it once for this case + report (explicit, never a poll)."""
+    if prefetch.get("status") != "ready" or prefetch.get("narrative_status") != "missing":
+        return prefetch
+    key = (sid(), rtype, sub, dept)
+    done = st.session_state.setdefault("_narrative_prepared", set())
+    if key in done:
+        return prefetch
+    done.add(key)
+    return prepare_narrative(rtype, sub, dept) or prefetch
+
+
 def start_prefetch(dept: str, rtype: str, sub: str, force: bool = False) -> dict:
     """`force=True` is what the Re-Extract buttons send. Without it a prefetch
     that is already ready is returned as-is instead of being billed again."""

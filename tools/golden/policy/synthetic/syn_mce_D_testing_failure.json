@@ -1,0 +1,107 @@
+{
+  "id": "syn_mce_D_testing_failure",
+  "kind": "synthetic",
+  "description": "MCE scenario D: failure during testing (testing commencement evidenced). Testing-period excess.",
+  "scenario": "pump seizes during the testing run",
+  "review": {
+    "status": "draft"
+  },
+  "uncertainty": false,
+  "policy_truth_ref": "policy_mce_synthetic.json",
+  "claim_truth": {
+    "loss_date": "2026-11-05",
+    "reported_cause": "pump seized during the testing run",
+    "normalized_peril": "mechanical_electrical_breakdown",
+    "affected": [
+      {
+        "item": "pump set",
+        "subject_matter": "contract_works"
+      }
+    ],
+    "risk_stage": "testing",
+    "third_party_damage": "false",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S1",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "prima_facie_admissible",
+    "operative_value": {
+      "status": "resolved",
+      "vids": [
+        "v4"
+      ],
+      "reason_code": "MEASURES_DAMAGED_INTEREST"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v4",
+        "role": "operative_primary",
+        "reason_code": "MEASURES_DAMAGED_INTEREST"
+      },
+      {
+        "vid": "v1",
+        "role": "component",
+        "reason_code": "SI_COMPONENT"
+      },
+      {
+        "vid": "v7",
+        "role": "competitor",
+        "reason_code": "LIABILITY_NOT_MD"
+      },
+      {
+        "vid": "v13",
+        "role": "competitor",
+        "reason_code": "BI_NOT_MD"
+      },
+      {
+        "vid": "v8",
+        "role": "competitor",
+        "reason_code": "ADDON_NOT_PRIMARY_SI"
+      }
+    ],
+    "excess": {
+      "status": "selected",
+      "vid": "v10",
+      "candidates": [
+        "v9",
+        "v10"
+      ],
+      "reason_code": "TRIGGER_MET"
+    },
+    "exclusions": [
+      {
+        "pid": "x3",
+        "present": true,
+        "engagement": "insufficient_facts",
+        "effect": "unknown_pending_facts"
+      }
+    ],
+    "missing_information": [
+      {
+        "fact": "whether the seizure is wear and tear",
+        "resolves": "failure analysis report"
+      }
+    ]
+  },
+  "must_extract": [
+    "Testing period claims"
+  ],
+  "must_not_infer": [
+    "wear and tear established"
+  ],
+  "must_never_be_primary_si": [
+    "Third Party Liability any one accident",
+    "Removal of debris",
+    "Limit by Rail / Road any one conveyance",
+    "Limit as per Location Clause",
+    "Plant to be erected",
+    "ALOP sum insured (gross profit)"
+  ]
+}

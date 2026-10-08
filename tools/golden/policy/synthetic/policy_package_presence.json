@@ -1,0 +1,192 @@
+{
+  "program_family": "office_shop_business_package",
+  "recognition_level": "known_family",
+  "documents": [
+    {
+      "doc": "synthetic_schedule.pdf",
+      "role": "schedule"
+    }
+  ],
+  "sections": [
+    {
+      "sid": "S1",
+      "title": "Section I - Fire",
+      "family": "property_damage",
+      "interest": "material_damage",
+      "insuring_status": "zero_si",
+      "heading_present": true
+    },
+    {
+      "sid": "S2",
+      "title": "Section II - Burglary",
+      "family": "burglary_housebreaking",
+      "interest": "material_damage",
+      "insuring_status": "granted",
+      "heading_present": true,
+      "subject_matters": [
+        "stock"
+      ]
+    },
+    {
+      "sid": "S3",
+      "title": "Section III - Money",
+      "family": "money",
+      "interest": "money",
+      "insuring_status": "optional_not_selected",
+      "heading_present": true
+    },
+    {
+      "sid": "S4",
+      "title": "Section IV - Fidelity Guarantee",
+      "family": "fidelity_guarantee",
+      "interest": "fidelity",
+      "insuring_status": "not_applicable_to_policy",
+      "heading_present": true
+    },
+    {
+      "sid": "S5",
+      "title": "Section V - Electronic Equipment",
+      "family": "electronic_equipment",
+      "interest": "material_damage",
+      "insuring_status": "optional_not_selected",
+      "heading_present": true
+    }
+  ],
+  "values": [
+    {
+      "vid": "v1",
+      "sid": "S1",
+      "label": "Fire - Stock",
+      "raw": "NIL",
+      "amount": null,
+      "currency": {
+        "code": null,
+        "status": "unknown",
+        "evidence": null
+      },
+      "value_concept": "policy_si",
+      "value_state": "nil",
+      "limit_type": "monetary",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      }
+    },
+    {
+      "vid": "v2",
+      "sid": "S2",
+      "label": "Burglary - Stock",
+      "raw": "2000000",
+      "amount": 2000000,
+      "currency": {
+        "code": "INR",
+        "status": "explicit",
+        "evidence": {
+          "quote": "Sum Insured (Rs.)",
+          "page": 2
+        }
+      },
+      "value_concept": "policy_si",
+      "value_state": "figure",
+      "limit_type": "monetary",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      },
+      "subject_matter": "stock"
+    },
+    {
+      "vid": "v3",
+      "sid": "S2",
+      "label": "Burglary cover",
+      "raw": "YES",
+      "amount": null,
+      "currency": {
+        "code": null,
+        "status": "unknown",
+        "evidence": null
+      },
+      "value_concept": "cover_indicator",
+      "value_state": "yes",
+      "limit_type": "wording",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      }
+    },
+    {
+      "vid": "v4",
+      "sid": "S3",
+      "label": "Money",
+      "raw": "Not Selected",
+      "amount": null,
+      "currency": {
+        "code": null,
+        "status": "unknown",
+        "evidence": null
+      },
+      "value_concept": "policy_si",
+      "value_state": "wording",
+      "limit_type": "monetary",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      }
+    },
+    {
+      "vid": "v5",
+      "sid": "S2",
+      "label": "Burglary excess",
+      "raw": "5% of claim amount subject to minimum Rs. 5,000",
+      "amount": null,
+      "currency": {
+        "code": "INR",
+        "status": "explicit",
+        "evidence": {
+          "quote": "5% of claim amount subject to minimum Rs. 5,000",
+          "page": 3
+        }
+      },
+      "value_concept": "deductible",
+      "value_state": "wording",
+      "limit_type": "percentage",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 3
+      },
+      "percentage": 5
+    }
+  ],
+  "state": {
+    "period": [
+      "2026-01-01",
+      "2026-12-31"
+    ],
+    "status_at_loss": "in_period"
+  },
+  "provisions": [
+    {
+      "pid": "x1",
+      "title": "Section II insuring clause",
+      "provision_type": "insuring_clause",
+      "wording_status": "present",
+      "sid": "S2",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 1
+      },
+      "wording": "Section II insures the stock against loss or damage by burglary or housebreaking.",
+      "scopes": {
+        "peril_scope": [
+          "theft_burglary"
+        ]
+      }
+    }
+  ]
+}

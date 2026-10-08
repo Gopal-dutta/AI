@@ -1,0 +1,545 @@
+{
+  "program_family": "marine_cum_erection",
+  "recognition_level": "known_family",
+  "documents": [
+    {
+      "doc": "synthetic_schedule.pdf",
+      "role": "schedule"
+    }
+  ],
+  "sections": [
+    {
+      "sid": "S1",
+      "title": "Section I - Material Damage",
+      "family": "erection_material_damage",
+      "interest": "material_damage",
+      "insuring_status": "granted",
+      "heading_present": true,
+      "subject_matters": [
+        "contract_works"
+      ]
+    },
+    {
+      "sid": "S2",
+      "title": "Section II - Third Party Liability",
+      "family": "third_party_liability",
+      "interest": "liability",
+      "insuring_status": "granted",
+      "heading_present": true
+    },
+    {
+      "sid": "S3",
+      "title": "Marine transit",
+      "family": "marine_transit",
+      "interest": "marine_transit",
+      "insuring_status": "granted",
+      "heading_present": true,
+      "subject_matters": [
+        "cargo"
+      ]
+    },
+    {
+      "sid": "S4",
+      "title": "Advance Loss of Profit",
+      "family": "alop_dsu",
+      "interest": "business_interruption",
+      "insuring_status": "granted",
+      "heading_present": true,
+      "subject_matters": [
+        "gross_profit"
+      ]
+    }
+  ],
+  "values": [
+    {
+      "vid": "v1",
+      "sid": "S1",
+      "label": "Plant to be erected",
+      "raw": "600000000",
+      "amount": 600000000,
+      "currency": {
+        "code": "INR",
+        "status": "explicit",
+        "evidence": {
+          "quote": "Sum Insured (Rs.)",
+          "page": 2
+        }
+      },
+      "value_concept": "si_component",
+      "value_state": "figure",
+      "limit_type": "monetary",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      }
+    },
+    {
+      "vid": "v2",
+      "sid": "S1",
+      "label": "Cost of erection",
+      "raw": "200000000",
+      "amount": 200000000,
+      "currency": {
+        "code": "INR",
+        "status": "explicit",
+        "evidence": {
+          "quote": "Sum Insured (Rs.)",
+          "page": 2
+        }
+      },
+      "value_concept": "si_component",
+      "value_state": "figure",
+      "limit_type": "monetary",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      }
+    },
+    {
+      "vid": "v3",
+      "sid": "S1",
+      "label": "Permanent civil works",
+      "raw": "200000000",
+      "amount": 200000000,
+      "currency": {
+        "code": "INR",
+        "status": "explicit",
+        "evidence": {
+          "quote": "Sum Insured (Rs.)",
+          "page": 2
+        }
+      },
+      "value_concept": "si_component",
+      "value_state": "figure",
+      "limit_type": "monetary",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      }
+    },
+    {
+      "vid": "v4",
+      "sid": "S1",
+      "label": "Completely erected value",
+      "raw": "1000000000",
+      "amount": 1000000000,
+      "currency": {
+        "code": "INR",
+        "status": "explicit",
+        "evidence": {
+          "quote": "Sum Insured (Rs.)",
+          "page": 2
+        }
+      },
+      "value_concept": "policy_si",
+      "value_state": "figure",
+      "limit_type": "monetary",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      },
+      "subject_matter": "contract_works"
+    },
+    {
+      "vid": "v5",
+      "sid": "S3",
+      "label": "Limit by Rail / Road any one conveyance",
+      "raw": "50000000",
+      "amount": 50000000,
+      "currency": {
+        "code": "INR",
+        "status": "explicit",
+        "evidence": {
+          "quote": "Sum Insured (Rs.)",
+          "page": 2
+        }
+      },
+      "value_concept": "sublimit",
+      "value_state": "figure",
+      "limit_type": "monetary",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      },
+      "aggregation_basis": "any_one_conveyance"
+    },
+    {
+      "vid": "v6",
+      "sid": null,
+      "label": "Limit as per Location Clause",
+      "raw": "50000000",
+      "amount": 50000000,
+      "currency": {
+        "code": "INR",
+        "status": "explicit",
+        "evidence": {
+          "quote": "Sum Insured (Rs.)",
+          "page": 2
+        }
+      },
+      "value_concept": "sublimit",
+      "value_state": "figure",
+      "limit_type": "monetary",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      },
+      "aggregation_basis": "any_one_location"
+    },
+    {
+      "vid": "v7",
+      "sid": "S2",
+      "label": "Third Party Liability any one accident",
+      "raw": "100000000",
+      "amount": 100000000,
+      "currency": {
+        "code": "INR",
+        "status": "explicit",
+        "evidence": {
+          "quote": "Sum Insured (Rs.)",
+          "page": 2
+        }
+      },
+      "value_concept": "liability_limit",
+      "value_state": "figure",
+      "limit_type": "monetary",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      },
+      "aggregation_basis": "any_one_accident"
+    },
+    {
+      "vid": "v8",
+      "sid": "S1",
+      "label": "Removal of debris",
+      "raw": "5000000",
+      "amount": 5000000,
+      "currency": {
+        "code": "INR",
+        "status": "explicit",
+        "evidence": {
+          "quote": "Sum Insured (Rs.)",
+          "page": 2
+        }
+      },
+      "value_concept": "addon_limit",
+      "value_state": "figure",
+      "limit_type": "monetary",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      }
+    },
+    {
+      "vid": "v9",
+      "sid": "S1",
+      "label": "Storage & erection claims",
+      "raw": "5% of claim amount subject to minimum Rs. 50,000",
+      "amount": null,
+      "currency": {
+        "code": "INR",
+        "status": "explicit",
+        "evidence": {
+          "quote": "5% of claim amount subject to minimum Rs. 50,000",
+          "page": 3
+        }
+      },
+      "value_concept": "deductible",
+      "value_state": "wording",
+      "limit_type": "percentage",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 3
+      },
+      "percentage": 5
+    },
+    {
+      "vid": "v10",
+      "sid": "S1",
+      "label": "Testing period claims",
+      "raw": "5% of claim amount subject to minimum Rs. 1,00,000",
+      "amount": null,
+      "currency": {
+        "code": "INR",
+        "status": "explicit",
+        "evidence": {
+          "quote": "5% of claim amount subject to minimum Rs. 1,00,000",
+          "page": 3
+        }
+      },
+      "value_concept": "deductible",
+      "value_state": "wording",
+      "limit_type": "percentage",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 3
+      },
+      "percentage": 5
+    },
+    {
+      "vid": "v11",
+      "sid": "S1",
+      "label": "Acts of God claims",
+      "raw": "10% of claim amount subject to minimum of testing period excess",
+      "amount": null,
+      "currency": {
+        "code": "INR",
+        "status": "explicit",
+        "evidence": {
+          "quote": "10% of claim amount subject to minimum of testing period excess",
+          "page": 3
+        }
+      },
+      "value_concept": "deductible",
+      "value_state": "wording",
+      "limit_type": "percentage",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 3
+      },
+      "percentage": 10
+    },
+    {
+      "vid": "v12",
+      "sid": "S3",
+      "label": "Cargo excess",
+      "raw": "0.5% of consignment value subject to minimum Rs. 25,000",
+      "amount": null,
+      "currency": {
+        "code": "INR",
+        "status": "explicit",
+        "evidence": {
+          "quote": "0.5% of consignment value subject to minimum Rs. 25,000",
+          "page": 3
+        }
+      },
+      "value_concept": "deductible",
+      "value_state": "wording",
+      "limit_type": "percentage",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 3
+      },
+      "percentage": 0.5
+    },
+    {
+      "vid": "v13",
+      "sid": "S4",
+      "label": "ALOP sum insured (gross profit)",
+      "raw": "150000000",
+      "amount": 150000000,
+      "currency": {
+        "code": "INR",
+        "status": "explicit",
+        "evidence": {
+          "quote": "Sum Insured (Rs.)",
+          "page": 2
+        }
+      },
+      "value_concept": "policy_si",
+      "value_state": "figure",
+      "limit_type": "monetary",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      },
+      "subject_matter": "gross_profit"
+    },
+    {
+      "vid": "v14",
+      "sid": "S4",
+      "label": "ALOP time excess",
+      "raw": "14 days",
+      "amount": null,
+      "currency": {
+        "code": null,
+        "status": "unknown",
+        "evidence": null
+      },
+      "value_concept": "deductible",
+      "value_state": "wording",
+      "limit_type": "time",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      }
+    },
+    {
+      "vid": "v15",
+      "sid": "S1",
+      "label": "STFI cover",
+      "raw": "YES",
+      "amount": null,
+      "currency": {
+        "code": null,
+        "status": "unknown",
+        "evidence": null
+      },
+      "value_concept": "cover_indicator",
+      "value_state": "yes",
+      "limit_type": "wording",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      }
+    }
+  ],
+  "provisions": [
+    {
+      "pid": "x1",
+      "title": "Location Clause",
+      "provision_type": "limit_clause",
+      "wording_status": "present",
+      "sid": null,
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 1
+      },
+      "wording": "The liability of the insurers in respect of any one accumulation of the insured property at any one location before shipment or after discharge shall not exceed the limit stated in the schedule. This clause does not apply to property erected or installed at the project site.",
+      "scopes": {
+        "stage_scope": [
+          "pre_despatch",
+          "port_warehouse"
+        ],
+        "stage_boundary": [
+          "storage",
+          "site_storage",
+          "offsite_storage_fabrication",
+          "loading",
+          "unloading"
+        ]
+      }
+    },
+    {
+      "pid": "x2",
+      "title": "Storage warranty - materials stored on raised platforms",
+      "provision_type": "warranty",
+      "wording_status": "present",
+      "sid": "S1",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 4
+      }
+    },
+    {
+      "pid": "x3",
+      "title": "Exclusion of wear and tear",
+      "provision_type": "exclusion",
+      "wording_status": "present",
+      "sid": "S1",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 4
+      }
+    },
+    {
+      "pid": "x4",
+      "title": "Section I insuring clause",
+      "provision_type": "insuring_clause",
+      "wording_status": "present",
+      "sid": "S1",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 2
+      },
+      "wording": "The insurers will indemnify the insured against all risks of physical loss or damage to the contract works from any cause, other than as excluded."
+    },
+    {
+      "pid": "x5",
+      "title": "Section II insuring clause",
+      "provision_type": "insuring_clause",
+      "wording_status": "present",
+      "sid": "S2",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 3
+      },
+      "wording": "The insurers will indemnify the insured against legal liability for accidental loss of or damage to property of third parties, or bodily injury to third parties, arising in connection with the erection of the contract works."
+    },
+    {
+      "pid": "x6",
+      "title": "Marine transit insuring clause",
+      "provision_type": "insuring_clause",
+      "wording_status": "present",
+      "sid": "S3",
+      "origin": {
+        "source_type": "policy_document",
+        "document_id": "synthetic_schedule.pdf",
+        "page": 1
+      },
+      "wording": "The insurers will indemnify the insured against all risks of physical loss or damage to the insured property whilst in transit by rail, road, sea or air."
+    }
+  ],
+  "relations": [
+    {
+      "type": "component_of",
+      "source": "v1",
+      "target": "v4",
+      "strength": "strong",
+      "evidence": [
+        "same_section",
+        "total_like_label",
+        "exact_arithmetic"
+      ]
+    },
+    {
+      "type": "component_of",
+      "source": "v2",
+      "target": "v4",
+      "strength": "strong",
+      "evidence": [
+        "same_section",
+        "total_like_label",
+        "exact_arithmetic"
+      ]
+    },
+    {
+      "type": "component_of",
+      "source": "v3",
+      "target": "v4",
+      "strength": "strong",
+      "evidence": [
+        "same_section",
+        "total_like_label",
+        "exact_arithmetic"
+      ]
+    }
+  ],
+  "references": [
+    {
+      "text": "minimum of testing period excess",
+      "from": "v11",
+      "target_type": "value",
+      "target_id": "v10",
+      "resolution_status": "resolved"
+    }
+  ],
+  "state": {
+    "period": [
+      "2026-01-01",
+      "2026-12-31"
+    ],
+    "status_at_loss": "in_period"
+  }
+}

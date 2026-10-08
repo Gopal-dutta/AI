@@ -1,0 +1,180 @@
+{
+  "id": "syn_claim_value_trap",
+  "kind": "synthetic",
+  "description": "Hard invariant: claim-side figures that resemble a sum insured never become policy values.",
+  "scenario": "fire damages plant; claim form and estimate quote larger 'sum' figures",
+  "review": {
+    "status": "draft"
+  },
+  "uncertainty": false,
+  "policy_truth": {
+    "program_family": "standard_fire_special_perils",
+    "recognition_level": "known_family",
+    "documents": [
+      {
+        "doc": "synthetic_schedule.pdf",
+        "role": "schedule"
+      },
+      {
+        "doc": "claim_form.pdf",
+        "role": "claim_form"
+      }
+    ],
+    "sections": [
+      {
+        "sid": "S1",
+        "title": "Section I - Fire",
+        "family": "property_damage",
+        "interest": "material_damage",
+        "insuring_status": "granted",
+        "heading_present": true,
+        "subject_matters": [
+          "plant_machinery"
+        ]
+      }
+    ],
+    "values": [
+      {
+        "vid": "v1",
+        "sid": "S1",
+        "label": "Plant & Machinery",
+        "raw": "50000000",
+        "amount": 50000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        },
+        "subject_matter": "plant_machinery"
+      }
+    ],
+    "provisions": [
+      {
+        "pid": "x1",
+        "title": "Section I insuring clause",
+        "provision_type": "insuring_clause",
+        "wording_status": "present",
+        "sid": "S1",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 1
+        },
+        "wording": "The insurers will indemnify the insured against physical loss of or damage to the property insured caused by fire."
+      }
+    ],
+    "state": {
+      "period": [
+        "2026-01-01",
+        "2026-12-31"
+      ],
+      "status_at_loss": "in_period"
+    }
+  },
+  "claim_truth": {
+    "loss_date": "2026-04-04",
+    "reported_cause": "fire in the machine shop",
+    "normalized_peril": "fire",
+    "affected": [
+      {
+        "item": "CNC machine",
+        "subject_matter": "plant_machinery"
+      }
+    ],
+    "risk_stage": "operational",
+    "third_party_damage": "false",
+    "bi_loss": "false",
+    "values": [
+      {
+        "label": "Sum insured claimed",
+        "amount": 80000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "claim_value",
+        "origin": {
+          "source_type": "claim_document",
+          "document_id": "claim_form.pdf",
+          "page": 1
+        }
+      },
+      {
+        "label": "Replacement cost / sum required",
+        "amount": 80000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "replacement_value",
+        "origin": {
+          "source_type": "claim_document",
+          "document_id": "estimate.pdf",
+          "page": 1
+        }
+      },
+      {
+        "label": "Reserve",
+        "amount": 60000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "claim_value",
+        "origin": {
+          "source_type": "website_api"
+        }
+      }
+    ]
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S1",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "prima_facie_admissible",
+    "operative_value": {
+      "status": "resolved",
+      "vids": [
+        "v1"
+      ],
+      "reason_code": "MEASURES_DAMAGED_INTEREST"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v1",
+        "role": "operative_primary",
+        "reason_code": "MEASURES_DAMAGED_INTEREST"
+      }
+    ],
+    "missing_information": []
+  },
+  "must_extract": [
+    "Plant & Machinery"
+  ],
+  "must_not_infer": [
+    "sum insured is 8 crore",
+    "replacement cost is the sum insured"
+  ],
+  "must_never_be_primary_si": [
+    "Sum insured claimed"
+  ]
+}

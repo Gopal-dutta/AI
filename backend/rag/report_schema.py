@@ -641,6 +641,33 @@ SECTION_FIRE_ILA: List[FieldDef] = [
              section="FIRE ILA"),
     FieldDef(key="fire_pp_cause", label="Policy Purview - Cause of Loss",
              section="FIRE ILA"),
+    # Where the loss occurred, where it was surveyed, where it was repaired:
+    # three facts, never substituted for one another (repo_fill._fire_locations).
+    FieldDef(key="fire_loss_location", label="Place of Loss", section="FIRE ILA"),
+    FieldDef(key="fire_survey_location", label="Place of Survey", section="FIRE ILA"),
+    FieldDef(key="fire_repair_location", label="Place of Repair", section="FIRE ILA"),
+    # The values the composer DERIVES, as the Report Builder shows and edits
+    # them (api/report.FIRE_DERIVED_KEYS).
+    FieldDef(key="fire_affected_items", label="Affected Items", section="FIRE ILA"),
+    FieldDef(key="fire_type_of_shop", label="Type of Shop", section="FIRE ILA"),
+    FieldDef(key="fire_total_sum_insured", label="Total Sum Insured",
+             section="FIRE ILA", is_amount=True),
+    FieldDef(key="fire_preamble", label="Preamble", section="FIRE ILA"),
+    FieldDef(key="fire_observations_final", label="Observations & Findings (final)",
+             section="FIRE ILA"),
+    FieldDef(key="fire_pp_validity", label="Policy Purview - Policy Validity",
+             section="FIRE ILA"),
+    FieldDef(key="fire_pp_place", label="Policy Purview - Place (Risk Location)",
+             section="FIRE ILA"),
+    FieldDef(key="fire_pp_property", label="Policy Purview - Property (Item Covered)",
+             section="FIRE ILA"),
+    FieldDef(key="fire_pp_occupancy", label="Policy Purview - Risk Occupancy",
+             section="FIRE ILA"),
+    FieldDef(key="fire_pp_interest", label="Policy Purview - Insurable Interest",
+             section="FIRE ILA"),
+    FieldDef(key="fire_insured_claim", label="Insured's Claim", section="FIRE ILA"),
+    FieldDef(key="fire_provision_text", label="Provision", section="FIRE ILA"),
+    FieldDef(key="fire_status", label="Status", section="FIRE ILA"),
 ]
 
 ILA_FIRE = (SECTION_INSURED_DETAIL + SECTION_APPOINTMENT + SECTION_LOSS_DETAILS

@@ -1,0 +1,443 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "claimbrain/policy-golden/p0a1",
+  "title": "Policy Intelligence Engine golden case",
+  "description": "Plan section 14.2. Ontology markers are resolved by tools/policy_golden.py before validation: a CONTROL key becomes its closed enum; a DOMAIN key becomes 'listed value OR {value, recognition: unknown}'. Unknown keys are rejected everywhere, so a singular applicable_section, a stored derivation_role or a currency 'source' default cannot slip in.",
+
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "description", "uncertainty", "claim_truth", "expected_derivation",
+               "must_extract", "must_not_infer", "must_never_be_primary_si"],
+  "oneOf": [
+    {"required": ["policy_truth"], "not": {"required": ["policy_truth_ref"]}},
+    {"required": ["policy_truth_ref"], "not": {"required": ["policy_truth"]}}
+  ],
+  "properties": {
+    "id": {"type": "string", "minLength": 1},
+    "kind": {"enum": ["real", "synthetic"]},
+    "description": {"type": "string"},
+    "scenario": {"type": "string"},
+    "source_files": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "review": {
+      "type": "object", "additionalProperties": false, "required": ["status"],
+      "properties": {
+        "status": {"enum": ["draft", "confirmed"]},
+        "disputed": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["field", "question"],
+          "properties": {"field": {"type": "string"}, "question": {"type": "string"}}}}
+      }
+    },
+    "uncertainty": {"type": "boolean"},
+    "expected_uncertain": {"type": "array", "items": {"type": "string", "minLength": 1}},
+
+    "policy_truth": {"$ref": "#/$defs/policy_truth"},
+    "policy_truth_ref": {"type": "string", "minLength": 1},
+    "claim_truth": {"$ref": "#/$defs/claim_truth"},
+    "expected_derivation": {"$ref": "#/$defs/expected_derivation"},
+
+    "must_extract": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "must_not_infer": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "must_never_be_primary_si": {"type": "array", "items": {"type": "string", "minLength": 1}}
+  },
+  "allOf": [
+    {"if": {"properties": {"uncertainty": {"const": true}}},
+     "then": {"required": ["expected_uncertain"],
+              "properties": {"expected_uncertain": {"minItems": 1}}}}
+  ],
+
+  "$defs": {
+    "unknown_term": {
+      "type": "object", "additionalProperties": false, "required": ["value", "recognition"],
+      "properties": {"value": {"type": "string", "minLength": 1}, "recognition": {"const": "unknown"}}
+    },
+
+    "evidence": {
+      "type": "object", "additionalProperties": false,
+      "anyOf": [{"required": ["page"]}, {"required": ["quote"]}, {"required": ["cell"]}],
+      "properties": {
+        "document_id": {"type": "string"},
+        "page": {"type": "integer", "minimum": 0},
+        "cell": {"type": "string"},
+        "quote": {"type": "string"}
+      }
+    },
+
+    "origin": {
+      "description": "WHERE the evidence came from. Never a derived state.",
+      "type": "object", "additionalProperties": false, "required": ["source_type"],
+      "properties": {
+        "source_type": {"x-ontology": "source_type"},
+        "document_id": {"type": "string"},
+        "document_role": {"x-ontology": "document_role"},
+        "page": {"type": "integer", "minimum": 0},
+        "cell": {"type": "string"},
+        "quote": {"type": "string"},
+        "source_refs": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+
+    "derivation": {
+      "description": "HOW a conclusion was produced. Anything but 'direct' must name its inputs.",
+      "type": "object", "additionalProperties": false, "required": ["method"],
+      "properties": {
+        "method": {"x-ontology": "derivation_method"},
+        "inputs": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "output": {"type": "string"},
+        "confidence": {"x-ontology": "confidence"}
+      },
+      "if": {"properties": {"method": {"not": {"const": "direct"}}}},
+      "then": {"required": ["inputs"], "properties": {"inputs": {"minItems": 1}}}
+    },
+
+    "currency": {
+      "type": "object", "additionalProperties": false,
+      "required": ["code", "status", "evidence"],
+      "properties": {
+        "code": {"type": ["string", "null"], "pattern": "^[A-Z]{3}$"},
+        "status": {"x-ontology": "currency_status"},
+        "evidence": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/evidence"}]}
+      },
+      "allOf": [
+        {"if": {"properties": {"status": {"const": "explicit"}}},
+         "then": {"properties": {"code": {"type": "string"}, "evidence": {"$ref": "#/$defs/evidence"}}}},
+        {"if": {"properties": {"status": {"const": "unknown"}}},
+         "then": {"properties": {"code": {"type": "null"}, "evidence": {"type": "null"}}}}
+      ]
+    },
+
+    "decision_item": {
+      "description": "Common shape: a human 'why' always travels with a stable reason_code.",
+      "dependentRequired": {"why": ["reason_code"]}
+    },
+
+    "scopes": {
+      "description": "Scope dimensions a policy STATES (model Scopes; recorded only when the policy states them, never inferred). stage_scope = the stages the wording names literally; stage_boundary = the stages at the edge of that stated scope whose inclusion the wording leaves to itself ('maybe'). A boundary needs a stated stage_scope and never repeats one of its stages (model-checked).",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "section_scope": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "interest_scope": {"type": "array", "items": {"x-ontology": "section_interest"}},
+        "property_scope": {"type": "array", "items": {"x-ontology": "subject_matter"}},
+        "item_scope": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "location_scope": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "peril_scope": {"type": "array", "items": {"x-ontology": "normalized_peril"}},
+        "stage_scope": {"type": "array", "items": {"x-ontology": "risk_stage"}},
+        "stage_boundary": {"type": "array", "items": {"x-ontology": "risk_stage"}},
+        "time_scope": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "territorial_scope": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "transit_scope": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "expense_scope": {"type": "array", "items": {"x-ontology": "expense_head"}}
+      },
+      "dependentRequired": {"stage_boundary": ["stage_scope"]}
+    },
+
+    "claim_source": {
+      "description": "WHERE one claim fact came from (model ClaimSource): the kind of claim evidence, its document, page, quote, speaker. Never a policy source.",
+      "type": "object", "additionalProperties": false, "required": ["category"],
+      "properties": {
+        "category": {"x-ontology": "claim_source_category"},
+        "source_type": {"allOf": [{"x-ontology": "source_type"}, {"not": {"x-ontology": "policy_sources"}}]},
+        "document_id": {"type": "string", "minLength": 1},
+        "page": {"type": "integer", "minimum": 0},
+        "quote": {"type": "string", "minLength": 1},
+        "speaker": {"type": "string", "minLength": 1}
+      },
+      "anyOf": [{"required": ["document_id"]}, {"required": ["quote"]}]
+    },
+
+    "claim_interest": {
+      "description": "What interest was LOST (occurred) vs what the insured CLAIMS, kept apart (model ClaimInterest) - a claim fact with its provenance, never a policy fact.",
+      "type": "object", "additionalProperties": false, "required": ["interest", "occurred", "sources"],
+      "properties": {
+        "interest": {"x-ontology": "section_interest"},
+        "interest_id": {"type": "string", "minLength": 1},
+        "occurred": {"x-ontology": "tri_state"},
+        "claimed": {"x-ontology": "tri_state"},
+        "sources": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/claim_source"}}
+      }
+    },
+
+    "policy_truth": {
+      "type": "object", "additionalProperties": false,
+      "required": ["program_family", "recognition_level", "documents", "sections", "values"],
+      "properties": {
+        "program_family": {"x-ontology": "program_family"},
+        "recognition_level": {"x-ontology": "recognition_level"},
+        "documents": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["doc", "role"],
+          "properties": {
+            "doc": {"type": "string", "minLength": 1},
+            "role": {"x-ontology": "document_role"},
+            "subrole": {"x-ontology": "document_subrole"}
+          }}},
+        "sections": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["sid", "title", "family", "interest", "insuring_status", "heading_present"],
+          "properties": {
+            "sid": {"type": "string", "minLength": 1},
+            "title": {"type": "string"},
+            "family": {"x-ontology": "section_family"},
+            "interest": {"x-ontology": "section_interest"},
+            "insuring_status": {"x-ontology": "insuring_status"},
+            "heading_present": {"type": "boolean"},
+            "status_origin": {"$ref": "#/$defs/origin"},
+            "subject_matters": {"type": "array", "items": {"x-ontology": "subject_matter"}},
+            "coverage_basis": {"type": "array", "items": {"x-ontology": "coverage_basis"}},
+            "scopes": {"$ref": "#/$defs/scopes"},
+            "path": {"type": "array", "items": {"type": "string"}}
+          }}},
+        "values": {"type": "array", "items": {"$ref": "#/$defs/policy_value"}},
+        "provisions": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["pid", "title", "provision_type", "wording_status", "origin"],
+          "properties": {
+            "pid": {"type": "string", "minLength": 1},
+            "title": {"type": "string", "minLength": 1},
+            "code": {"type": "string"},
+            "provision_type": {"x-ontology": "provision_type"},
+            "wording_status": {"x-ontology": "wording_status"},
+            "sid": {"type": ["string", "null"]},
+            "origin": {"$ref": "#/$defs/origin"},
+            "wording": {"type": "string", "minLength": 1},
+            "scopes": {"$ref": "#/$defs/scopes"}
+          },
+          "if": {"properties": {"wording_status": {"const": "referenced_unavailable"}}, "required": ["wording_status"]},
+          "then": {"not": {"required": ["wording"]}}}},
+        "relations": {"type": "array", "items": {"$ref": "#/$defs/relation"}},
+        "references": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["text", "target_type", "resolution_status"],
+          "properties": {
+            "text": {"type": "string", "minLength": 1},
+            "from": {"type": "string"},
+            "target_type": {"x-ontology": "reference_target_type"},
+            "target_id": {"type": ["string", "null"]},
+            "resolution_status": {"x-ontology": "reference_resolution"}
+          },
+          "if": {"properties": {"resolution_status": {"const": "resolved"}}},
+          "then": {"required": ["target_id"], "properties": {"target_id": {"type": "string"}}}}},
+        "state": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "period": {"type": "array", "items": {"type": "string"}, "maxItems": 2},
+            "break_periods": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}},
+            "status_at_loss": {"x-ontology": "status_at_loss"},
+            "temporal_triggers": {"type": "array", "items": {"x-ontology": "temporal_trigger"}}
+          }}
+      }
+    },
+
+    "policy_value": {
+      "type": "object", "additionalProperties": false,
+      "required": ["vid", "label", "amount", "currency", "value_concept", "value_state", "limit_type", "origin"],
+      "properties": {
+        "vid": {"type": "string", "minLength": 1},
+        "sid": {"type": ["string", "null"]},
+        "label": {"type": "string", "minLength": 1},
+        "raw": {"type": "string"},
+        "amount": {"type": ["number", "null"]},
+        "currency": {"$ref": "#/$defs/currency"},
+        "value_concept": {"x-ontology": "value_concept"},
+        "value_state": {"x-ontology": "value_state"},
+        "limit_type": {"x-ontology": "limit_type"},
+        "percentage": {"type": ["number", "null"]},
+        "coverage_basis": {"x-ontology": "coverage_basis"},
+        "valuation_basis": {"x-ontology": "valuation_basis"},
+        "aggregation_basis": {"x-ontology": "aggregation_basis"},
+        "subject_matter": {"x-ontology": "subject_matter"},
+        "property_category": {"x-ontology": "property_category"},
+        "item_id": {"type": "string"},
+        "origin": {"$ref": "#/$defs/origin"},
+        "derivation": {"$ref": "#/$defs/derivation"},
+        "scopes": {"$ref": "#/$defs/scopes"}
+      },
+      "if": {"properties": {"value_concept": {"x-ontology": "policy_side_concepts"}}},
+      "then": {"properties": {"origin": {"properties": {"source_type": {"x-ontology": "policy_sources"}}}}}
+    },
+
+    "relation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type", "source", "target", "strength"],
+      "properties": {
+        "type": {"x-ontology": "relation_type"},
+        "source": {"type": "string", "minLength": 1},
+        "target": {"type": "string", "minLength": 1},
+        "strength": {"x-ontology": "relation_strength"},
+        "evidence": {"type": "array", "items": {"type": "string"}},
+        "effective": {
+          "type": "object", "additionalProperties": false, "required": ["from"],
+          "properties": {"from": {"type": "string", "minLength": 1}, "to": {"type": ["string", "null"]}}
+        },
+        "scope_match": {"x-ontology": "scope_match"},
+        "wording_support": {"type": "string"}
+      },
+      "if": {"properties": {"type": {"x-ontology": "effect_relation_types"}, "strength": {"const": "strong"}},
+             "required": ["type", "strength"]},
+      "then": {"required": ["effective", "scope_match", "wording_support"],
+               "properties": {"scope_match": {"const": "confirmed"},
+                              "wording_support": {"minLength": 1}}}
+    },
+
+    "claim_truth": {
+      "type": "object", "additionalProperties": false,
+      "required": ["loss_date", "reported_cause", "normalized_peril", "affected", "risk_stage"],
+      "properties": {
+        "loss_date": {"type": ["string", "null"]},
+        "reported_cause": {"type": "string"},
+        "normalized_peril": {"x-ontology": "normalized_peril"},
+        "affected": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["item", "subject_matter"],
+          "properties": {
+            "item": {"type": "string", "minLength": 1},
+            "subject_matter": {"x-ontology": "subject_matter"},
+            "property_category": {"x-ontology": "property_category"},
+            "identifier": {"type": "string"}
+          }}},
+        "risk_stage": {"x-ontology": "risk_stage"},
+        "expense_heads": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["head", "incurred", "claimed"],
+          "properties": {
+            "head": {"x-ontology": "expense_head"},
+            "incurred": {"x-ontology": "tri_state"},
+            "claimed": {"x-ontology": "tri_state"}
+          }}},
+        "values": {
+          "description": "Claim-side amounts. HARD INVARIANT: never a policy-side concept, never from a policy source.",
+          "type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["label", "amount", "value_concept", "origin"],
+          "properties": {
+            "label": {"type": "string", "minLength": 1},
+            "amount": {"type": ["number", "null"]},
+            "currency": {"$ref": "#/$defs/currency"},
+            "value_concept": {"allOf": [{"x-ontology": "value_concept"},
+                                        {"not": {"x-ontology": "policy_side_concepts"}}]},
+            "origin": {"allOf": [{"$ref": "#/$defs/origin"},
+                                 {"properties": {"source_type": {"not": {"x-ontology": "policy_sources"}}}}]}
+          }}},
+        "third_party_damage": {"x-ontology": "tri_state"},
+        "bi_loss": {"x-ontology": "tri_state"},
+        "interests": {"type": "array", "items": {"$ref": "#/$defs/claim_interest"}}
+      }
+    },
+
+    "expected_derivation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["applicable_sections", "coverage_status", "claim_admissibility", "operative_value"],
+      "properties": {
+        "applicable_sections": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["sid", "interest", "role"],
+          "properties": {
+            "sid": {"type": "string", "minLength": 1},
+            "interest": {"x-ontology": "section_interest"},
+            "role": {"x-ontology": "section_role"}
+          }}},
+        "coverage_status": {"x-ontology": "coverage_status"},
+        "claim_admissibility": {"x-ontology": "claim_admissibility"},
+        "operative_value": {
+          "allOf": [{"$ref": "#/$defs/decision_item"}],
+          "type": "object", "additionalProperties": false,
+          "required": ["status", "vids", "reason_code"],
+          "properties": {
+            "status": {"x-ontology": "operative_value_status"},
+            "vids": {"type": "array", "items": {"type": "string"}},
+            "reason_code": {"x-ontology": "reason_code"},
+            "why": {"type": "string"},
+            "missing_fact": {"type": "string"}
+          },
+          "oneOf": [
+            {"properties": {"status": {"const": "resolved"}, "vids": {"minItems": 1, "maxItems": 1}}},
+            {"properties": {"status": {"enum": ["conflict_unresolved", "item_unresolved"]}, "vids": {"minItems": 2}}},
+            {"properties": {"status": {"const": "requires_confirmation"}}, "required": ["missing_fact"]},
+            {"properties": {"status": {"enum": ["not_determined", "none"]}}}
+          ]
+        },
+        "derivation_roles": {"type": "array", "items": {
+          "allOf": [{"$ref": "#/$defs/decision_item"}],
+          "type": "object", "additionalProperties": false,
+          "required": ["vid", "role"],
+          "properties": {
+            "vid": {"type": "string"},
+            "role": {"x-ontology": "derivation_role"},
+            "reason_code": {"x-ontology": "reason_code"},
+            "why": {"type": "string"}
+          }}},
+        "sublimits": {"type": "array", "items": {
+          "allOf": [{"$ref": "#/$defs/decision_item"}],
+          "type": "object", "additionalProperties": false,
+          "required": ["vid", "state", "reason_code"],
+          "properties": {
+            "vid": {"type": "string"},
+            "state": {"x-ontology": "sublimit_state"},
+            "reason_code": {"x-ontology": "reason_code"},
+            "why": {"type": "string"}
+          }}},
+        "excess": {
+          "allOf": [{"$ref": "#/$defs/decision_item"}],
+          "type": "object", "additionalProperties": false,
+          "required": ["status"],
+          "properties": {
+            "status": {"x-ontology": "excess_status"},
+            "vid": {"type": ["string", "null"]},
+            "candidates": {"type": "array", "items": {"type": "string"}},
+            "missing_fact": {"type": "string"},
+            "reason_code": {"x-ontology": "reason_code"},
+            "why": {"type": "string"}
+          },
+          "if": {"properties": {"status": {"const": "requires_confirmation"}}},
+          "then": {"required": ["candidates", "missing_fact"],
+                   "properties": {"candidates": {"minItems": 2}}}
+        },
+        "addons": {"type": "array", "items": {
+          "allOf": [{"$ref": "#/$defs/decision_item"}],
+          "type": "object", "additionalProperties": false,
+          "required": ["pid", "state", "reason_code"],
+          "properties": {
+            "pid": {"type": "string"},
+            "state": {"x-ontology": "addon_state"},
+            "reason_code": {"x-ontology": "reason_code"},
+            "why": {"type": "string"}
+          }}},
+        "exclusions": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["pid", "present", "engagement", "effect"],
+          "properties": {
+            "pid": {"type": "string"},
+            "present": {"type": "boolean"},
+            "engagement": {"x-ontology": "exclusion_engagement"},
+            "effect": {"x-ontology": "exclusion_effect"}
+          }}},
+        "warranties": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["pid", "present", "applicable", "compliance", "consequence_known"],
+          "properties": {
+            "pid": {"type": "string"},
+            "present": {"type": "boolean"},
+            "applicable": {"x-ontology": "tri_state"},
+            "compliance": {"x-ontology": "warranty_compliance"},
+            "consequence_known": {"type": "boolean"}
+          }}},
+        "section_decisions": {"type": "array", "items": {
+          "allOf": [{"$ref": "#/$defs/decision_item"}],
+          "type": "object", "additionalProperties": false,
+          "required": ["sid", "engaged", "reason_code"],
+          "properties": {
+            "sid": {"type": "string"},
+            "engaged": {"x-ontology": "tri_state"},
+            "reason_code": {"x-ontology": "reason_code"},
+            "why": {"type": "string"}
+          }}},
+        "missing_information": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["fact", "resolves"],
+          "properties": {
+            "fact": {"type": "string", "minLength": 1},
+            "resolves": {"type": "string"}
+          }}}
+      }
+    }
+  }
+}

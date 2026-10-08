@@ -1,0 +1,11 @@
+{
+  "_doc": [
+    "Review registry for NORMATIVE golden expectations the derivation does not support from the golden's OWN policy_truth / claim_truth (tools/policy_replay.py: a flagged mismatch is REVIEW, never PASS, never FAIL).",
+    "Each flag names one golden, the scored field keys it concerns (policy_replay field keys), the rule (A25 / A26 / A35 ...) that makes the expectation unsupported, the reason, and how the user can resolve it.",
+    "A must_not_infer statement, an uncertainty path, check_links, must_extract or a banned primary value can never be flagged. A flag whose field no longer mismatches is STALE and fails the suite, so this file can only describe the current state.",
+    "Resolution is the user's decision: add the missing policy / claim evidence to the golden (normal model fields only - insuring wording, a stated scope, a cover indicator, a claim fact with its source), or change the expectation to the conservative result. Never weaken a rule and never edit a golden merely to make it pass.",
+    "P6 normalisation (2026-09-27): all 15 flags of the reopened audit were resolved by explicit synthetic evidence (the goldens' expected results are unchanged); the registry is EMPTY. tools/policy_golden.py now also refuses a normative golden that asserts a definite contractual result without the evidence kind it needs (the golden-sufficiency guard)."
+  ],
+  "version": "p6-normalised-2026-09-27",
+  "flags": []
+}

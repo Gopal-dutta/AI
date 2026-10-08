@@ -1,0 +1,920 @@
+{
+  "id": "AKG_MB_26-27_03986",
+  "kind": "real",
+  "description": "Marine-cum-erection project; flood washes away laid pipelines and valves. The brief's worked example. Base CEV vs extension 'applicable SI' is an unresolved grounded conflict.",
+  "scenario": "flood after dam discharge damages already-laid water-supply pipelines and valves",
+  "source_files": [
+    "storage/uploads/AKG_MB_26-27_03986/Policy.PDF",
+    "storage/uploads/AKG_MB_26-27_03986/RT_-1_dae28c58.pdf"
+  ],
+  "review": {
+    "status": "draft",
+    "disputed": [
+      {
+        "field": "policy_truth.values[*].currency",
+        "question": "Section I figures carry no rupee marker in their own cells; the schedule marks rupees elsewhere (backtick glyph). Is a document-level rupee marker enough to ground them as explicit INR? Drafted as unknown."
+      },
+      {
+        "field": "claim_truth.expense_heads[escalation]",
+        "question": "Is the estimate's '20% extra due to price hike' a claim under the escalation extension? Drafted as claimed, pending support."
+      }
+    ]
+  },
+  "uncertainty": true,
+  "expected_uncertain": [
+    "expected_derivation.operative_value.status",
+    "expected_derivation.claim_admissibility",
+    "expected_derivation.sublimits[v8].state",
+    "claim_truth.risk_stage"
+  ],
+  "policy_truth": {
+    "program_family": "marine_cum_erection",
+    "recognition_level": "known_family",
+    "documents": [
+      {
+        "doc": "Policy.PDF",
+        "role": "schedule"
+      },
+      {
+        "doc": "RT_-1_dae28c58.pdf",
+        "role": "endorsement",
+        "subrole": "extension_of_policy"
+      }
+    ],
+    "sections": [
+      {
+        "sid": "S1",
+        "title": "Section I - Material Damage",
+        "family": "erection_material_damage",
+        "interest": "material_damage",
+        "insuring_status": "granted",
+        "heading_present": true,
+        "subject_matters": [
+          "contract_works",
+          "plant_machinery",
+          "civil_works"
+        ],
+        "coverage_basis": [
+          "contract_value"
+        ]
+      },
+      {
+        "sid": "S2",
+        "title": "Section II - Third Party Liability",
+        "family": "third_party_liability",
+        "interest": "liability",
+        "insuring_status": "granted",
+        "heading_present": true
+      },
+      {
+        "sid": "S3",
+        "title": "Marine transit (ITC A, ICC A, War and SRCC)",
+        "family": "marine_transit",
+        "interest": "marine_transit",
+        "insuring_status": "granted",
+        "heading_present": true
+      }
+    ],
+    "values": [
+      {
+        "vid": "v1",
+        "sid": "S1",
+        "label": "On machinery fabricated or manufactured in India - Invoice Cost including Insurance, handling, clearing and transport up to Factory site",
+        "raw": "1692378771",
+        "amount": 1692378771,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "si_component",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 2
+        }
+      },
+      {
+        "vid": "v2",
+        "sid": "S1",
+        "label": "On Cost of erection including salaries of all Foreign and Indian Technicians and Wages of all skilled and unskilled labour employed at Factory Site during erection",
+        "raw": "552980179",
+        "amount": 552980179,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "si_component",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 3
+        }
+      },
+      {
+        "vid": "v3",
+        "sid": "S1",
+        "label": "a) Permanent Civil Engineering Works",
+        "raw": "799761050",
+        "amount": 799761050,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "si_component",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 3
+        }
+      },
+      {
+        "vid": "v4",
+        "sid": "S1",
+        "label": "Completely erected value",
+        "raw": "3045120000",
+        "amount": 3045120000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 3
+        },
+        "subject_matter": "contract_works"
+      },
+      {
+        "vid": "v5",
+        "sid": "S1",
+        "label": "Applicable Sum Insured during Extension Period",
+        "raw": "437969332",
+        "amount": 437969332,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "endorsement",
+          "document_id": "RT_-1_dae28c58.pdf",
+          "page": 2
+        }
+      },
+      {
+        "vid": "v6",
+        "sid": "S3",
+        "label": "Limit : By Rail/ Road",
+        "raw": "100000000",
+        "amount": 100000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Limit : By Rail/ Road `: 100000000",
+            "page": 1
+          }
+        },
+        "value_concept": "sublimit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 1
+        },
+        "aggregation_basis": "any_one_conveyance"
+      },
+      {
+        "vid": "v7",
+        "sid": "S3",
+        "label": "Limit : By Air / Sea",
+        "raw": "100000000",
+        "amount": 100000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Limit : By Air / Sea `: 100000000 any one vessel",
+            "page": 1
+          }
+        },
+        "value_concept": "sublimit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 1
+        },
+        "aggregation_basis": "any_one_vessel"
+      },
+      {
+        "vid": "v8",
+        "sid": null,
+        "label": "Limit as per Location Clause",
+        "raw": "100000000",
+        "amount": 100000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Limit as per Location Clause `: 100000000",
+            "page": 1
+          }
+        },
+        "value_concept": "sublimit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 1
+        },
+        "aggregation_basis": "any_one_location"
+      },
+      {
+        "vid": "v9",
+        "sid": "S2",
+        "label": "Third Party Liability - For any one accident",
+        "raw": "250000000",
+        "amount": 250000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "liability_limit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 4
+        },
+        "aggregation_basis": "any_one_accident"
+      },
+      {
+        "vid": "v10",
+        "sid": "S1",
+        "label": "Removal of Debris per occurrence",
+        "raw": "5000000",
+        "amount": 5000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "addon_limit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 3
+        },
+        "aggregation_basis": "any_one_occurrence"
+      },
+      {
+        "vid": "v11",
+        "sid": "S1",
+        "label": "Professional Fees",
+        "raw": "4567680",
+        "amount": 4567680,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "addon_limit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 3
+        }
+      },
+      {
+        "vid": "v12",
+        "sid": "S1",
+        "label": "Offsite Storage/ Fabrication",
+        "raw": "152256000",
+        "amount": 152256000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "addon_limit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 3
+        }
+      },
+      {
+        "vid": "v13",
+        "sid": "S1",
+        "label": "Additional Custom Duty",
+        "raw": "100000000",
+        "amount": 100000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "addon_limit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 3
+        }
+      },
+      {
+        "vid": "v14",
+        "sid": "S1",
+        "label": "on increased replacement value which may have to be paid on replacement of indigenous Plant and Machinery as per 1(b) above",
+        "raw": "169237877.1",
+        "amount": 169237877.1,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "addon_limit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 3
+        }
+      },
+      {
+        "vid": "v15",
+        "sid": "S1",
+        "label": "For Storage & Erection Claims",
+        "raw": "5 % of the claim amount subject to a minimum of ` 75000",
+        "amount": null,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "minimum of ` 75000",
+            "page": 4
+          }
+        },
+        "value_concept": "deductible",
+        "value_state": "wording",
+        "limit_type": "percentage",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 4
+        },
+        "percentage": 5
+      },
+      {
+        "vid": "v16",
+        "sid": "S1",
+        "label": "For Testing Period Claims/ maintenance period claims",
+        "raw": "5 % of the claim amount subject to a minimum of ` 200000",
+        "amount": null,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "minimum of ` 200000",
+            "page": 4
+          }
+        },
+        "value_concept": "deductible",
+        "value_state": "wording",
+        "limit_type": "percentage",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 4
+        },
+        "percentage": 5
+      },
+      {
+        "vid": "v17",
+        "sid": "S1",
+        "label": "For Acts of God Claims (as per Memo 6)/Maintenance Cover ( to be removed)",
+        "raw": "10 % of the claim amount subject to a minimum of testing period excess & a maximum of ` 5 Crores",
+        "amount": null,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "a maximum of ` 5 Crores",
+            "page": 4
+          }
+        },
+        "value_concept": "deductible",
+        "value_state": "wording",
+        "limit_type": "percentage",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 4
+        },
+        "percentage": 10
+      },
+      {
+        "vid": "v18",
+        "sid": "S3",
+        "label": "Excess for Cargo",
+        "raw": "0",
+        "amount": 0,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "deductible",
+        "value_state": "declared_zero",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 1
+        }
+      },
+      {
+        "vid": "v19",
+        "sid": null,
+        "label": "Total premium",
+        "raw": "17,09,329",
+        "amount": 1709329,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Total (`)",
+            "page": 1
+          }
+        },
+        "value_concept": "premium_tax",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 1
+        }
+      },
+      {
+        "vid": "v20",
+        "sid": "S1",
+        "label": "STFI Cover",
+        "raw": "YES",
+        "amount": null,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "cover_indicator",
+        "value_state": "yes",
+        "limit_type": "wording",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 4
+        }
+      }
+    ],
+    "provisions": [
+      {
+        "pid": "x1",
+        "title": "LOCATION CLAUSE",
+        "provision_type": "limit_clause",
+        "wording_status": "present",
+        "sid": null,
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 1
+        }
+      },
+      {
+        "pid": "x2",
+        "title": "Exclusion of terrorism damage",
+        "provision_type": "exclusion",
+        "wording_status": "present",
+        "sid": null,
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 5
+        },
+        "code": "ENG 003"
+      },
+      {
+        "pid": "x3",
+        "title": "Memo 6",
+        "provision_type": "memorandum",
+        "wording_status": "referenced_unavailable",
+        "sid": "S1",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Policy.PDF",
+          "page": 4
+        }
+      }
+    ],
+    "relations": [
+      {
+        "type": "component_of",
+        "source": "v1",
+        "target": "v4",
+        "strength": "strong",
+        "evidence": [
+          "same_section",
+          "total_like_label",
+          "exact_arithmetic",
+          "column_relationship"
+        ]
+      },
+      {
+        "type": "component_of",
+        "source": "v2",
+        "target": "v4",
+        "strength": "strong",
+        "evidence": [
+          "same_section",
+          "total_like_label",
+          "exact_arithmetic",
+          "column_relationship"
+        ]
+      },
+      {
+        "type": "component_of",
+        "source": "v3",
+        "target": "v4",
+        "strength": "strong",
+        "evidence": [
+          "same_section",
+          "total_like_label",
+          "exact_arithmetic",
+          "column_relationship"
+        ]
+      },
+      {
+        "type": "percentage_of",
+        "source": "v12",
+        "target": "v4",
+        "strength": "corroborative_only",
+        "evidence": [
+          "exact_arithmetic"
+        ]
+      },
+      {
+        "type": "percentage_of",
+        "source": "v11",
+        "target": "v4",
+        "strength": "corroborative_only",
+        "evidence": [
+          "exact_arithmetic"
+        ]
+      },
+      {
+        "type": "percentage_of",
+        "source": "v14",
+        "target": "v1",
+        "strength": "corroborative_only",
+        "evidence": [
+          "exact_arithmetic",
+          "cross_reference_wording"
+        ]
+      },
+      {
+        "type": "modifies",
+        "source": "v5",
+        "target": "v4",
+        "strength": "unresolved",
+        "scope_match": "unproven",
+        "evidence": [
+          "same_policy_number",
+          "same_period"
+        ]
+      }
+    ],
+    "references": [
+      {
+        "text": "minimum of testing period excess",
+        "from": "v17",
+        "target_type": "value",
+        "target_id": "v16",
+        "resolution_status": "resolved"
+      },
+      {
+        "text": "as per Memo 6",
+        "from": "v17",
+        "target_type": "memo",
+        "target_id": null,
+        "resolution_status": "missing"
+      }
+    ],
+    "state": {
+      "period": [
+        "2026-02-19T00:00:01",
+        "2027-01-31T23:59:59"
+      ],
+      "break_periods": [
+        [
+          "2026-02-01",
+          "2026-02-18"
+        ]
+      ],
+      "status_at_loss": "in_period",
+      "temporal_triggers": [
+        "policy_period",
+        "break_period",
+        "testing_commencement",
+        "maintenance_period",
+        "extension_period"
+      ]
+    }
+  },
+  "claim_truth": {
+    "loss_date": "2026-08-18",
+    "reported_cause": "Flood following opening of sluice gates of Rukura Dam due to continuous and exceptionally heavy rainfall",
+    "normalized_peril": "flood_inundation",
+    "affected": [
+      {
+        "item": "DI K9 150 mm Pipe",
+        "subject_matter": "contract_works",
+        "property_category": "pipeline"
+      },
+      {
+        "item": "HDPE PN6 110 mm Pipe",
+        "subject_matter": "contract_works",
+        "property_category": "pipeline"
+      },
+      {
+        "item": "Control Valve 150 mm",
+        "subject_matter": "contract_works",
+        "property_category": "valve"
+      }
+    ],
+    "risk_stage": "unknown",
+    "expense_heads": [
+      {
+        "head": "debris_removal",
+        "incurred": "unknown",
+        "claimed": "false"
+      },
+      {
+        "head": "escalation",
+        "incurred": "unknown",
+        "claimed": "true"
+      }
+    ],
+    "values": [
+      {
+        "label": "Estimate total",
+        "amount": 3632309.94,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "claim_value",
+        "origin": {
+          "source_type": "claim_document",
+          "document_id": "Estimate _1_.xlsx"
+        }
+      },
+      {
+        "label": "Estimated loss (website API)",
+        "amount": 4000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "claim_value",
+        "origin": {
+          "source_type": "website_api"
+        }
+      }
+    ],
+    "third_party_damage": "false",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S1",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "not_determined",
+    "operative_value": {
+      "status": "conflict_unresolved",
+      "vids": [
+        "v4",
+        "v5"
+      ],
+      "reason_code": "SI_CONFLICT",
+      "why": "schedule CEV and extension 'applicable SI' are both grounded with overlapping scope; the extension wording does not establish their relationship"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v4",
+        "role": "operative_primary_candidate",
+        "reason_code": "SI_CONFLICT"
+      },
+      {
+        "vid": "v5",
+        "role": "operative_primary_candidate",
+        "reason_code": "SI_CONFLICT"
+      },
+      {
+        "vid": "v1",
+        "role": "component",
+        "reason_code": "SI_COMPONENT"
+      },
+      {
+        "vid": "v2",
+        "role": "component",
+        "reason_code": "SI_COMPONENT"
+      },
+      {
+        "vid": "v3",
+        "role": "component",
+        "reason_code": "SI_COMPONENT"
+      },
+      {
+        "vid": "v9",
+        "role": "competitor",
+        "reason_code": "LIABILITY_NOT_MD"
+      },
+      {
+        "vid": "v10",
+        "role": "competitor",
+        "reason_code": "ADDON_NOT_PRIMARY_SI"
+      },
+      {
+        "vid": "v12",
+        "role": "competitor",
+        "reason_code": "ADDON_NOT_PRIMARY_SI"
+      },
+      {
+        "vid": "v6",
+        "role": "limit",
+        "reason_code": "SUBLIMIT_NOT_PRIMARY_SI"
+      }
+    ],
+    "sublimits": [
+      {
+        "vid": "v6",
+        "state": "not_triggered",
+        "reason_code": "STAGE_NOT_TRIGGERED",
+        "why": "loss at the project site, not in rail / road transit"
+      },
+      {
+        "vid": "v7",
+        "state": "not_triggered",
+        "reason_code": "STAGE_NOT_TRIGGERED",
+        "why": "no air / sea transit"
+      },
+      {
+        "vid": "v8",
+        "state": "potentially_applicable",
+        "reason_code": "WORDING_AMBIGUOUS",
+        "why": "locality before shipment / after discharge; decided from the full clause wording"
+      }
+    ],
+    "excess": {
+      "status": "selected",
+      "vid": "v17",
+      "candidates": [
+        "v15",
+        "v16",
+        "v17"
+      ],
+      "reason_code": "SPECIFIC_PERIL_OVERRIDES",
+      "why": "the Acts of God provision is specific to the peril; minimum resolved to the testing-period excess; Memo 6 wording missing"
+    },
+    "addons": [
+      {
+        "pid": "v10",
+        "state": "triggered_not_claimed",
+        "reason_code": "NOT_CLAIMED"
+      },
+      {
+        "pid": "v11",
+        "state": "triggered_not_claimed",
+        "reason_code": "NOT_CLAIMED"
+      },
+      {
+        "pid": "v12",
+        "state": "not_triggered",
+        "reason_code": "LOCATION_NOT_TRIGGERED"
+      },
+      {
+        "pid": "v13",
+        "state": "not_triggered",
+        "reason_code": "TRIGGER_NOT_MET",
+        "why": "indigenous material"
+      },
+      {
+        "pid": "v14",
+        "state": "claimed_pending_support",
+        "reason_code": "NOT_SUPPORTED",
+        "why": "price-rise element claimed; item class of the pipes unconfirmed"
+      }
+    ],
+    "exclusions": [
+      {
+        "pid": "x2",
+        "present": true,
+        "engagement": "not_triggered",
+        "effect": "none"
+      }
+    ],
+    "section_decisions": [
+      {
+        "sid": "S1",
+        "engaged": "true",
+        "reason_code": "TRIGGER_MET"
+      },
+      {
+        "sid": "S2",
+        "engaged": "false",
+        "reason_code": "LIABILITY_NOT_MD"
+      },
+      {
+        "sid": "S3",
+        "engaged": "false",
+        "reason_code": "STAGE_NOT_TRIGGERED"
+      }
+    ],
+    "missing_information": [
+      {
+        "fact": "what the extension's applicable sum insured represents",
+        "resolves": "complete extension wording or insurer confirmation"
+      },
+      {
+        "fact": "Memo 6 wording",
+        "resolves": "the memorandum attached to the policy"
+      }
+    ]
+  },
+  "must_extract": [
+    "Completely erected value",
+    "Limit : By Rail/ Road",
+    "Limit : By Air / Sea",
+    "Limit as per Location Clause",
+    "Third Party Liability - For any one accident",
+    "For Acts of God Claims (as per Memo 6)/Maintenance Cover ( to be removed)",
+    "Applicable Sum Insured during Extension Period"
+  ],
+  "must_not_infer": [
+    "testing had started",
+    "Location Clause definitely applies",
+    "extension sum insured supersedes completely erected value",
+    "completely erected value supersedes extension sum insured",
+    "Memo 6 wording",
+    "debris removal claimed"
+  ],
+  "must_never_be_primary_si": [
+    "Third Party Liability - For any one accident",
+    "Removal of Debris per occurrence",
+    "Professional Fees",
+    "Offsite Storage/ Fabrication",
+    "Additional Custom Duty",
+    "Limit : By Rail/ Road",
+    "Limit : By Air / Sea",
+    "Limit as per Location Clause",
+    "a) Permanent Civil Engineering Works",
+    "Total premium"
+  ]
+}

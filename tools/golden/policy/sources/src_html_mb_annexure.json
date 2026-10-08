@@ -1,0 +1,13 @@
+{
+  "doc_id": "src_html_mb_annexure",
+  "description": "Sarvam-style HTML machinery annexure: two header rows with rowspan/colspan (merged conceptual header 'Machine details'), a <br> inside a cell, item-level sums insured.",
+  "synthetic": true,
+  "pages": [
+    {
+      "page_no": 1,
+      "method": "sarvam_vision",
+      "text": "## ANNEXURE - LIST OF MACHINERY INSURED\n\nPolicy No. SYN-MB-01 attached to and forming part of the policy. Sum Insured item-wise.\n\n<table><tr><th rowspan=\"2\">Sl. No.</th><th colspan=\"3\">Machine details</th><th rowspan=\"2\">Sum Insured (Rs.)</th></tr>\n<tr><th>Serial No.</th><th>Description</th><th>Make</th></tr>\n<tr><td>1</td><td>M-101</td><td>Induction motor 55 kW</td><td>Maker A</td><td>4,00,000</td></tr>\n<tr><td>2</td><td>M-102</td><td>Induction motor 55 kW</td><td>Maker A</td><td>4,50,000</td></tr>\n<tr><td>3</td><td>M-201</td><td>Air compressor<br>with dryer</td><td>Maker B</td><td>2,00,000</td></tr></table>\n"
+    }
+  ],
+  "golden": "synthetic/syn_mb_item_unresolved.json"
+}

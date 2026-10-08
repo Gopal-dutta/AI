@@ -1,0 +1,207 @@
+{
+  "_doc": [
+    "Policy Intelligence Engine - S5 / S6 relation signals (P4). REFERENCE DATA ONLY.",
+    "Generic English phrases that RECOGNISE structure: a total-like label, a limit's printed scope, a deductible's printed scope,",
+    "modifying (endorsement) wording, contract identifiers, co-insurance / floater / location tables.",
+    "They never decide which sum insured, limit or excess applies to a claim, and never make arithmetic a relation on its own.",
+    "No insurer, insured, case, family or asset name may ever appear here. Regexes are case-insensitive.",
+    "Plan: POLICY_ENGINE_PLAN.md section 9 S5 / S6."
+  ],
+  "version": "p4-2026-09-26",
+  "total_label": [
+    "\\b(?:grand\\s+|sum\\s+)?total\\b",
+    "\\bcompletely\\s+erected\\s+value\\b"
+  ],
+  "explicit_total_wording": [
+    "\\btotal\\s+of\\b",
+    "\\bcompris(?:ing|es|ed)\\b",
+    "\\bconsist(?:ing|s)\\s+of\\b",
+    "\\bmade\\s+up\\s+of\\b"
+  ],
+  "not_component_label": [
+    "\\b(?:s[il]|sr|serial|item|risk\\s+serial|installment|instalment|sl\\s*no)\\b\\.?\\s*(?:no\\b\\.?|number|#)?",
+    "\\bquantity\\b|\\bqty\\b",
+    "\\byear\\b",
+    "\\brate\\b",
+    "\\bpin\\b",
+    "\\bcode\\b",
+    "\\b(?:days?|months?|weeks?)\\b",
+    "\\bpercent|%",
+    "\\b(?:policy|client|customer|receipt|invoice|account|proposal|registration)\\s*(?:no\\b\\.?|number|id)|\\bgstin\\b|\\bpan\\b|\\baddress\\b|place\\s+of\\s+supply|\\bphone\\b|\\bmobile\\b|\\bid\\b"
+  ],
+  "section_heading": "^\\W*(?:section|part)\\s*[-:.]?\\s*([ivxlc]+|\\d+|[a-z])\\b",
+  "abbreviations": {
+    "aog": [
+      "acts?\\s+of\\s+god"
+    ],
+    "si": [
+      "sums?\\s+insured"
+    ],
+    "tpl": [
+      "third\\s+party\\s+liability"
+    ],
+    "excess": [
+      "deductibles?"
+    ]
+  },
+  "claim_side_ref": [
+    "\\bclaim(?:ed|s)?\\b",
+    "\\bloss\\s+amount\\b",
+    "\\bamount\\s+of\\s+(?:the\\s+)?loss\\b",
+    "\\bassessed\\b",
+    "\\bconsignment\\s+value\\b",
+    "\\bvalue\\s+of\\s+(?:the\\s+)?consignment\\b",
+    "\\bnet\\s+loss\\b"
+  ],
+  "deductible_label": "\\bexcess\\b|\\bdeductible\\b|\\bfranchise\\b",
+  "limit_scope": [
+    [
+      "\\bany\\s+one\\s+(?:location|locality|premises|site)\\b|\\blimit\\s+(?:per|any\\s+one)\\s+location\\b|(?<!as\\s)\\bper\\s+location\\b",
+      "scope:location"
+    ],
+    [
+      "\\bany\\s+one\\s+(?:vessel|conveyance|consignment|sending|transit|voyage)\\b|(?<!as\\s)\\bper\\s+(?:conveyance|consignment|sending|transit|vessel)\\b|\\bby\\s+(?:rail|road|air|sea|inland\\s+transit)\\b",
+      "scope:conveyance"
+    ],
+    [
+      "\\bany\\s+one\\s+accident\\b|(?<!as\\s)\\bper\\s+accident\\b",
+      "scope:accident"
+    ],
+    [
+      "\\bany\\s+one\\s+(?:occurrence|event|loss)\\b|(?<!as\\s)\\bper\\s+(?:occurrence|event)\\b",
+      "scope:occurrence"
+    ],
+    [
+      "\\bany\\s+one\\s+person\\b|(?<!as\\s)\\bper\\s+person\\b",
+      "scope:person"
+    ],
+    [
+      "\\bany\\s+one\\s+(?:item|machine|article)\\b|(?<!as\\s)\\bper\\s+item\\b",
+      "scope:item"
+    ],
+    [
+      "\\b(?:annual\\s+)?aggregate\\b|\\ball\\s+(?:accidents|occurrences|claims|losses|events)\\s+during\\s+the\\s+(?:policy\\s+)?period\\b",
+      "scope:aggregate"
+    ]
+  ],
+  "deductible_scope": [
+    [
+      "\\btesting\\b|\\btest\\s+period\\b",
+      "stage:testing"
+    ],
+    [
+      "\\bmaintenance\\b",
+      "stage:maintenance"
+    ],
+    [
+      "\\bstorage\\b",
+      "stage:storage"
+    ],
+    [
+      "\\berection\\b",
+      "stage:erection"
+    ],
+    [
+      "\\bcommissioning\\b",
+      "stage:commissioning"
+    ],
+    [
+      "\\baog\\b",
+      "peril:acts_of_god"
+    ],
+    [
+      "\\bfire\\b",
+      "peril:fire"
+    ],
+    [
+      "\\bexplosion\\b",
+      "peril:explosion"
+    ],
+    [
+      "\\bterroris[mt]\\b",
+      "peril:terrorism"
+    ],
+    [
+      "\\b(?:machinery|mechanical|electrical)\\s+breakdown\\b",
+      "peril:machinery_breakdown"
+    ],
+    [
+      "\\bearthquake\\b",
+      "peril:earthquake"
+    ],
+    [
+      "\\bburglary\\b|\\btheft\\b",
+      "peril:theft"
+    ],
+    [
+      "\\btransit\\b|\\bconsignment\\b|\\bvoyage\\b|\\bcargo\\b",
+      "scope:conveyance"
+    ],
+    [
+      "\\beach\\s+and\\s+every\\s+(?:loss|claim|occurrence)\\b",
+      "scope:each_and_every_loss"
+    ],
+    [
+      "\\bthird\\s+party\\b|\\btpl\\b",
+      "scope:third_party"
+    ]
+  ],
+  "effect_verbs": [
+    [
+      "\\b(?:in\\s+lieu\\s+of|(?:is|are|stands?|shall\\s+be)\\s+(?:hereby\\s+)?(?:replaced|substituted|superseded)\\s+by|shall\\s+(?:now\\s+)?read\\s+as|hereby\\s+supersedes?)\\b",
+      "supersedes"
+    ],
+    [
+      "\\b(?:stands?|is|are|shall\\s+be|has\\s+been|have\\s+been)\\s+(?:hereby\\s+)?(?:revised|amended|altered|modified|changed|increased|enhanced|reduced|decreased)\\s+(?:to|from|as)\\b",
+      "modifies"
+    ],
+    [
+      "\\b(?:is|are|stands?|shall\\s+be)\\s+(?:hereby\\s+)?(?:extended\\s+to\\s+(?:cover|include)|added|included)\\b",
+      "extends"
+    ],
+    [
+      "\\b(?:is|are|stands?|shall\\s+be)\\s+(?:hereby\\s+)?(?:excluded|deleted|withdrawn|restricted)\\b",
+      "restricts"
+    ],
+    [
+      "\\bit\\s+is\\s+(?:hereby\\s+)?clarified\\b|\\bfor\\s+the\\s+removal\\s+of\\s+doubt\\b",
+      "clarifies"
+    ]
+  ],
+  "identifier_label": [
+    [
+      "base_policy_no",
+      "base\\s+policy\\s*(?:no\\b\\.?|number|#)"
+    ],
+    [
+      "extended_from",
+      "(?:policy\\s+)?extended\\s+from"
+    ],
+    [
+      "renewal_of",
+      "renewal\\s+of(?:\\s+policy)?(?:\\s*(?:no\\b\\.?|number))?|(?:previous|prev\\b\\.?|expiring|old)\\s*policy\\s*(?:no\\b\\.?|number)"
+    ],
+    [
+      "endorsement_no",
+      "endorsement\\s*(?:no\\b\\.?|number|#)"
+    ],
+    [
+      "policy_no",
+      "(?<!base\\s)(?<!previous\\s)(?<!expiring\\s)(?<!prev\\.\\s)(?<!prev\\s)(?<!old\\s)policy\\s*(?:no\\b\\.?|number|#)"
+    ]
+  ],
+  "identifier_token": "[A-Z0-9](?:[A-Z0-9]|[/\\-.](?=[A-Z0-9])){4,}",
+  "co_insurance_table": "co-?\\s*insurance|\\bco-?\\s*insurer",
+  "co_insurance_share": "co-?\\s*insurance\\s*(?:%|share|percentage)|\\bshare\\s*(?:%|percentage|\\(\\s*%\\s*\\))?|\\bparticipation\\b|\\b%\\s*share\\b",
+  "floater": "\\bfloater\\b",
+  "location_header": "\\b(?:risk\\s+)?locations?\\b|\\bpremises\\b|\\bsites?\\b|\\bgodowns?\\b|\\bwarehouses?\\b|\\brisk\\s+address(?:es)?\\b",
+  "effective_label": "with\\s+effect\\s+from|w\\.?\\s?e\\.?\\s?f\\.?|effective\\s+(?:from|date|on)|commencing\\s+(?:from|on)",
+  "window_start_label": "\\b(?:valid\\s+from|cover\\s+valid\\s+from|effective\\s+from|from|commenc\\w*|inception|start\\w*)\\b",
+  "window_end_label": "\\b(?:valid\\s+(?:upto|up\\s+to|till|until)|upto|up\\s+to|to|till|until|expir\\w*|end\\w*)\\b",
+  "extension_label": "\\bextension\\b|\\bextended\\s+period\\b",
+  "schedule_item_ref": "\\bas\\s+per\\s+(?:item\\s+)?(\\d{1,2})\\s*\\(\\s*([a-z])\\s*\\)(?:\\s*\\(?\\s*([a-z])\\s*\\))?",
+  "named_clause_ref": "\\bas\\s+per\\s+(?:the\\s+)?([A-Za-z][A-Za-z/&\\- ]{1,40}?)\\s+clause\\b",
+  "titled_target": "^\\W*(memo(?:randum)?|annexure|annex|appendix|attachment|schedule|endorsement|clause|list)\\b\\s*(?:no\\b\\.?\\s*)?([A-Za-z]{0,5}[\\s-]?\\d{1,4}[A-Za-z]?|[IVX]{1,4}|[A-Z])?\\b",
+  "party_header": "\\b(?:name|company|insurers?|contractors?|principals?|financiers?|broker|agent|leader)\\b",
+  "premium_extra": "\\btax(?:es|able)?\\b|\\bcess\\b|\\blevy\\b|\\bstamp\\s+duty\\b|\\bgst\\b"
+}

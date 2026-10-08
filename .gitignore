@@ -36,6 +36,9 @@ API KEYS.txt
 # project instructions are missing (CLAUDE.md), and every ad-hoc test script
 # in tools/ lives outside version control.
 !requirements.txt
+!requirements-dev.txt
+!POLICY_ENGINE_PLAN.md
+!POLICY_ENGINE_CHANGELOG.md
 !tools/
 !tools/**
 !tools/**/__pycache__/
@@ -48,3 +51,6 @@ tools/**/__pycache__/
 !Clauses.txt
 
 !README.md
+.venv/
+
+venv/

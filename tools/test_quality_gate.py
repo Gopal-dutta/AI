@@ -312,17 +312,18 @@ _si = json.loads(fields.get("si_ai_rows") or "[]")
 ok(any("Plant and Machinery" in r["description"] for r in _si),
    "D  the SI row for the affected property is in the table")
 _stock = [r for r in _si if "Stock in trade" in r["description"]]
-# NEW CONTRACT: a DECLARED MONETARY SCHEDULE VALUE in a section this claim
-# engages is mandatory structured policy data, not an optional provision. It is
-# preserved on its TYPE and its SECTION, so a false or missing per-row verdict
-# can never cost the report a real sum insured. The provision lists stay
-# fail-closed; this applies to Sum Insured only.
+# CONTRACT (common applicability engine, repo_fill.si_decision): the loss is
+# understood first, then the section that responds, then the row. An EXPLICIT
+# false verdict on a schedule row whose section-mate was tied to this loss is
+# NOT printed -- it stays in the data with its reason and is one click away.
+# (An UNDECIDED row in an engaged section with no row tied is still preserved
+# on the section's evidence; see test_policy_report_data G.)
 ok(bool(_stock),
-   "D  a declared schedule value in an applicable section stays in the table")
-ok(_stock and _stock[0].get("applies_to_loss") is True
+   "D  the unrelated schedule value is kept in the DATA (evidence fails open)")
+ok(_stock and _stock[0].get("applies_to_loss") is False
    and "no stock was affected" in str(_stock[0].get("relevance", "")),
-   "D  the relevance pass's own reason is kept beside it, never erased")
-ok(bool(_stock) and R._si_row_relevant(_stock[0]),
+   "D  ... held back with the relevance pass's own reason, never erased")
+ok(bool(_stock) and not R._si_row_relevant(_stock[0]),
    "E  Builder and renderer read the SAME verdict for that row")
 ok(all(str(r.get("amount") or "").strip() or RF._si_level(r) <= 0
        for r in _si),
@@ -457,8 +458,10 @@ ok("Qgx Communicable Disease" not in PDF_TXT
    "B  no irrelevant exclusion reaches the printed report")
 ok("theft by employees" in PDF_TXT.lower(),
    "C  the relevant exclusion does reach it")
-ok("Stock in trade" in PDF_TXT,
-   "E  a valid schedule value is not lost from the PDF over a per-row verdict")
+ok("Stock in trade" not in PDF_TXT,
+   "E  a schedule value the loss does not engage is not printed in the PDF")
+ok("Stock in trade" in str(fields.get("_clause_candidates") or ""),
+   "E  ... and is a Sum Insured candidate, one click away")
 ok("Plant and Machinery" in PDF_TXT,
    "D  the relevant Sum Insured row is printed")
 
@@ -684,9 +687,14 @@ _si_none = json.loads(_f_none.get("si_ai_rows") or "[]")
 ok(any(r.get("applies_to_loss") is True for r in _si_true)
    and R._si_keep_relevant(_si_true),
    "A  a TRUE Sum Insured row prints")
-ok(all(r.get("applies_to_loss") is True for r in _si_none
-       if RF._si_level(r) > 0 and RF.is_si_amount(r.get("amount"))),
-   "C  an unjudged MONETARY schedule value is preserved (type + section rule)")
+_si_none_m = [r for r in _si_none
+             if RF._si_level(r) > 0 and RF.is_si_amount(r.get("amount"))]
+ok(_si_none_m and all(r.get("applies_to_loss") is False
+                      and r.get("applicability") == RF.UNCERTAIN for r in _si_none_m),
+   "C  an unjudged MONETARY schedule value with no section tied to the loss is "
+   "UNCERTAIN: kept in the data, not printed")
+ok(not R._si_keep_relevant(_si_none_m),
+   "C  ... and the renderer prints none of them")
 ok(RF._build_si_rows({"sum_insured_rows": [
        {"description": "Qgx Caption With No Figure", "amount": "",
         "level": 1, "value_kind": "main_si"}]})[0] == [],

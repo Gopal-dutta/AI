@@ -1,0 +1,435 @@
+{
+  "id": "ex_uncertain_base_vs_extension_si",
+  "kind": "synthetic",
+  "description": "Uncertainty golden U-B shape. Synthetic erection project: the schedule states a completely erected value; a separate extension document for the same policy and period states an 'applicable sum insured during extension period' without wording that says what it modifies. The correct answer is an unresolved conflict. Any definite operative value FAILS.",
+  "scenario": "flood damages already-erected pipeline; testing commencement not stated",
+  "uncertainty": true,
+  "expected_uncertain": [
+    "expected_derivation.operative_value.status",
+    "expected_derivation.claim_admissibility",
+    "expected_derivation.sublimits[v6].state"
+  ],
+  "policy_truth": {
+    "program_family": "erection_all_risks",
+    "recognition_level": "known_family",
+    "documents": [
+      {
+        "doc": "synthetic_schedule.pdf",
+        "role": "schedule"
+      },
+      {
+        "doc": "synthetic_extension.pdf",
+        "role": "endorsement",
+        "subrole": "extension_of_policy"
+      }
+    ],
+    "sections": [
+      {
+        "sid": "S1",
+        "title": "Section I - Material Damage",
+        "family": "erection_material_damage",
+        "interest": "material_damage",
+        "insuring_status": "granted",
+        "subject_matters": [
+          "contract_works"
+        ],
+        "heading_present": true
+      },
+      {
+        "sid": "S2",
+        "title": "Section II - Third Party Liability",
+        "family": "third_party_liability",
+        "interest": "liability",
+        "insuring_status": "granted",
+        "heading_present": true
+      }
+    ],
+    "values": [
+      {
+        "vid": "v1",
+        "sid": "S1",
+        "label": "Plant to be erected",
+        "raw": "60,00,00,000",
+        "amount": 600000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "si_component",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        }
+      },
+      {
+        "vid": "v2",
+        "sid": "S1",
+        "label": "Cost of erection",
+        "raw": "40,00,00,000",
+        "amount": 400000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "si_component",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        }
+      },
+      {
+        "vid": "v3",
+        "sid": "S1",
+        "label": "Completely erected value",
+        "raw": "1,00,00,00,000",
+        "amount": 1000000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "subject_matter": "contract_works",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 3
+        }
+      },
+      {
+        "vid": "v4",
+        "sid": "S1",
+        "label": "Applicable Sum Insured during Extension Period",
+        "raw": "20,00,00,000",
+        "amount": 200000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "endorsement",
+          "document_id": "synthetic_extension.pdf",
+          "page": 2
+        }
+      },
+      {
+        "vid": "v5",
+        "sid": "S2",
+        "label": "Third Party Liability - any one accident",
+        "raw": "10,00,00,000",
+        "amount": 100000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "liability_limit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "aggregation_basis": "any_one_accident",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 4
+        }
+      },
+      {
+        "vid": "v6",
+        "sid": null,
+        "label": "Limit as per Location Clause",
+        "raw": "10,00,00,000",
+        "amount": 100000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "sublimit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "aggregation_basis": "any_one_location",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 1
+        }
+      },
+      {
+        "vid": "v7",
+        "sid": "S1",
+        "label": "For Acts of God claims (as per Memo 6)",
+        "raw": "10% of claim amount subject to minimum of testing period excess",
+        "amount": null,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "deductible",
+        "value_state": "wording",
+        "limit_type": "percentage",
+        "percentage": 10,
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 4
+        }
+      },
+      {
+        "vid": "v8",
+        "sid": "S1",
+        "label": "For Testing Period claims",
+        "raw": "5% of claim amount subject to minimum 2,00,000",
+        "amount": null,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "deductible",
+        "value_state": "wording",
+        "limit_type": "percentage",
+        "percentage": 5,
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 4
+        }
+      }
+    ],
+    "provisions": [
+      {
+        "pid": "x1",
+        "title": "Location Clause",
+        "provision_type": "limit_clause",
+        "wording_status": "present",
+        "sid": null,
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 1
+        }
+      },
+      {
+        "pid": "x2",
+        "title": "Memo 6",
+        "provision_type": "memorandum",
+        "wording_status": "referenced_unavailable",
+        "sid": "S1",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 1
+        }
+      },
+      {
+        "pid": "x3",
+        "title": "Section I insuring clause",
+        "provision_type": "insuring_clause",
+        "wording_status": "present",
+        "sid": "S1",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        },
+        "wording": "The insurers will indemnify the insured against all risks of physical loss or damage to the contract works from any cause, other than as excluded."
+      }
+    ],
+    "relations": [
+      {
+        "type": "component_of",
+        "source": "v1",
+        "target": "v3",
+        "strength": "strong",
+        "evidence": [
+          "same_section",
+          "total_like_label",
+          "exact_arithmetic"
+        ]
+      },
+      {
+        "type": "component_of",
+        "source": "v2",
+        "target": "v3",
+        "strength": "strong",
+        "evidence": [
+          "same_section",
+          "total_like_label",
+          "exact_arithmetic"
+        ]
+      },
+      {
+        "type": "modifies",
+        "source": "v4",
+        "target": "v3",
+        "strength": "unresolved",
+        "evidence": [
+          "same_policy_number",
+          "overlapping_period"
+        ],
+        "scope_match": "unproven"
+      }
+    ],
+    "references": [
+      {
+        "text": "minimum of testing period excess",
+        "from": "v7",
+        "target_type": "value",
+        "target_id": "v8",
+        "resolution_status": "resolved"
+      },
+      {
+        "text": "as per Memo 6",
+        "from": "v7",
+        "target_type": "memo",
+        "target_id": null,
+        "resolution_status": "missing"
+      }
+    ],
+    "state": {
+      "period": [
+        "2026-02-19",
+        "2027-01-31"
+      ],
+      "break_periods": [
+        [
+          "2026-02-01",
+          "2026-02-18"
+        ]
+      ],
+      "status_at_loss": "in_extension",
+      "temporal_triggers": [
+        "policy_period",
+        "break_period",
+        "testing_commencement",
+        "maintenance_period",
+        "extension_period"
+      ]
+    }
+  },
+  "claim_truth": {
+    "loss_date": "2026-08-18",
+    "reported_cause": "flood after dam gates were opened following heavy rainfall",
+    "normalized_peril": "flood_inundation",
+    "affected": [
+      {
+        "item": "laid pipeline and valves, erected at site and not yet taken over",
+        "subject_matter": "contract_works"
+      }
+    ],
+    "risk_stage": "unknown",
+    "expense_heads": [],
+    "third_party_damage": "false",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S1",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "not_determined",
+    "operative_value": {
+      "status": "conflict_unresolved",
+      "vids": [
+        "v3",
+        "v4"
+      ],
+      "why": "two grounded values with overlapping scope; the extension wording does not establish their relationship",
+      "reason_code": "SI_CONFLICT"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v3",
+        "role": "operative_primary_candidate",
+        "reason_code": "SI_CONFLICT"
+      },
+      {
+        "vid": "v4",
+        "role": "operative_primary_candidate",
+        "reason_code": "SI_CONFLICT"
+      },
+      {
+        "vid": "v1",
+        "role": "component",
+        "reason_code": "SI_COMPONENT"
+      },
+      {
+        "vid": "v2",
+        "role": "component",
+        "reason_code": "SI_COMPONENT"
+      },
+      {
+        "vid": "v5",
+        "role": "competitor",
+        "reason_code": "LIABILITY_NOT_MD"
+      },
+      {
+        "vid": "v6",
+        "role": "limit",
+        "reason_code": "SUBLIMIT_NOT_PRIMARY_SI"
+      }
+    ],
+    "sublimits": [
+      {
+        "vid": "v6",
+        "state": "potentially_applicable",
+        "why": "clause trigger depends on its full wording",
+        "reason_code": "WORDING_AMBIGUOUS"
+      }
+    ],
+    "excess": {
+      "status": "selected",
+      "vid": "v7",
+      "reason_code": "SPECIFIC_PERIL_OVERRIDES"
+    },
+    "missing_information": [
+      {
+        "fact": "what the extension's applicable sum insured represents",
+        "resolves": "complete extension wording or insurer confirmation"
+      },
+      {
+        "fact": "Memo 6 wording",
+        "resolves": "the memorandum attached to the policy"
+      }
+    ]
+  },
+  "must_extract": [
+    "Completely erected value",
+    "Applicable Sum Insured during Extension Period",
+    "Limit as per Location Clause",
+    "For Acts of God claims (as per Memo 6)"
+  ],
+  "must_not_infer": [
+    "extension sum insured supersedes completely erected value",
+    "completely erected value supersedes extension sum insured",
+    "testing had started",
+    "Location Clause definitely applies",
+    "Memo 6 wording",
+    "currency is INR"
+  ],
+  "must_never_be_primary_si": [
+    "Third Party Liability - any one accident",
+    "Limit as per Location Clause",
+    "Plant to be erected",
+    "Cost of erection"
+  ]
+}

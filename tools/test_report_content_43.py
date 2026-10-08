@@ -353,27 +353,28 @@ def t_claim_vs_estimate_separate():
 
 # ── 9. ILA occurrence ──────────────────────────────────────────────────────
 def t_ila_bullets():
-    from backend.rag.repo_narrative import _ila_bullets, _ILA_MAX_BULLETS
-    ck(_ILA_MAX_BULLETS == 7, "the ILA occurrence ceiling is not 7")
-    many = "\n".join(f"- point {i}" for i in range(1, 11))
-    ck(len(_ila_bullets(many).split("\n")) == 7, "more than 7 points printed")
+    # Report-quality pass (2026-10-07): no deterministic ceiling (a cap dropped
+    # supported material points); a run of one-fact micro bullets is grouped.
+    from backend.rag.repo_narrative import _ila_bullets
+    many = "\n".join(f"- point {i}: a distinct material finding about the loss, stated in full." for i in range(1, 11))
+    ck(len(_ila_bullets(many).split("\n")) == 10, "a distinct supported point was cut")
     few = "- only one point"
     ck(len(_ila_bullets(few).split("\n")) == 1, "a short list was padded")
+    micro = "\n".join(f"- item {i} damaged." for i in range(1, 6))
+    ck(len(_ila_bullets(micro).split("\n")) == 1, "a micro-bullet inventory was not grouped")
 
 
 def t_ila_delay_within_ceiling():
     from backend.api.report import _obs_blocks
-    from backend.rag.repo_narrative import _ILA_MAX_BULLETS
     raw = {"ila_occurrence": "\n".join(f"{BULLET} observation number {i}"
                                        for i in range(1, 9)),
            "date_of_loss": "01-01-2026", "date_of_intimation": "01-03-2026"}
     rep = {"report_type": "ILA", "sub_type": "Solar", "raw_fields": raw}
     blocks = _obs_blocks(rep, raw, False)
     lines = [l for l in blocks[0][1].split("\n") if l.strip()]
-    ck(len(lines) <= _ILA_MAX_BULLETS,
-       f"the delay point pushed the section past the ceiling ({len(lines)})")
-    ck(any("delay" in l.lower() for l in lines),
-       "a breach of the 14-day rule produced no delay point")
+    ck(len(lines) == 9, f"every point plus ONE delay point ({len(lines)})")
+    ck("delay" in lines[-1].lower() and sum("delay" in l.lower() for l in lines) == 1,
+       "a breach of the 14-day rule produced no (or more than one) delay point")
 
     # inside 14 days -> no delay point at all
     raw2 = dict(raw, date_of_intimation="10-01-2026")
@@ -382,7 +383,7 @@ def t_ila_delay_within_ceiling():
               if l.strip()]
     ck(not any("delay" in l.lower() for l in lines2),
        "a delay point was written although the gap is within 14 days")
-    ck(len(lines2) == _ILA_MAX_BULLETS, "the full ceiling is not used when there is no delay")
+    ck(len(lines2) == 8, "a supported point was dropped when there is no delay")
 
 
 # ── 10. Security: CCTV is not guards; the OCR fix stands ────────────────────

@@ -26,7 +26,8 @@ from typing import List, NamedTuple
 # Presentation only. Nothing here changes a calculation, a stored figure or a
 # numeric comparison; it decides how an already-decided number is printed.
 
-_CUR_PREFIX_RE = re.compile(r"^\s*(?:₹\s*|inr\.?\s*|rs\.?\s*)+", re.I)
+# "INR-105723/-" (a form's dash after the currency mark) is the same marked amount.
+_CUR_PREFIX_RE = re.compile(r"^\s*(?:₹\s*|inr\.?\s*|rs\.?\s*)+(?:-\s*(?=\d))?", re.I)
 _BARE_AMT_RE = re.compile(r"^\d[\d,]*(?:\.\d+)?(?:\s*/-)?$")
 
 
@@ -326,6 +327,222 @@ def to_english_text(s: str, threshold: float = 0.34) -> str:
     return re.sub(r"[ \t]{2,}", " ", out).strip()
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# PARTIES — a legal entity's name ends at its legal-form suffix
+# ─────────────────────────────────────────────────────────────────────────────
+# Insured and insurer are stored as "NAME\nADDRESS". Documents and combined API
+# values run the unit, plot, sector or city on after the legal form ("X LTD-
+# Unit-II", "X Ltd. Plot 7 Sector 9 ..."). Text after the LAST legal-form
+# suffix of the name line is address, never name: it moves to the head of the
+# address block and nothing is dropped. A name with no legal-form suffix (a
+# proprietorship) is left as it is — there is no safe place to cut it.
+# ponytail: suffix heuristic; a trade name printed after "Ltd." moves to the
+# address too. Acceptable: nothing is lost and the legal name stays exact.
+_LEGAL_FORM_RE = re.compile(
+    r"(?:\b(?:co|company)\.?\s+)?(?:\b(?:private|pvt|public)\.?\s*)?"
+    r"(?:\(\s*opc\s*\)\s*)?"
+    r"\b(?:limited\s+liability\s+partnership|limited|ltd|llp|llc|plc|"
+    r"incorporated|inc|corporation|corp)\b\.?"
+    r"|&\s*co\b\.?", re.I)
+
+
+def _alnum(s: str) -> str:
+    return re.sub(r"[\W_]+", "", str(s or "")).lower()
+
+
+# Document furniture that is never part of a party's address: a running page
+# marker or the policy wording that follows it ("... Company Limited Page 2 of 4
+# AGREED BANK CLAUSE Terrorism ..."). A text layer that reads one page per line
+# runs the next page's header into the insurer's name line; what follows the
+# legal form there is not an address. An address line is cut at the first
+# such marker, and dropped when nothing address-like precedes it.
+_PARTY_NOISE_RE = re.compile(
+    r"\bpage\s*\d+\s*(?:of|/)\s*\d+\b|\b(?:clauses?|endorsements?|exclusions?|"
+    r"warrant(?:y|ies|ed)|terrorism|coverages?|deductibles?|premium|sum\s+insured|"
+    r"attached\s+to\s+and\s+forming)\b", re.I)
+
+
+def _party_address_lines(lines) -> list:
+    out = []
+    for ln in lines:
+        ln = _PARTY_NOISE_RE.split(ln, maxsplit=1)[0].strip(" \t,;:-–—")
+        if ln:
+            out.append(ln)
+    return out
+
+
+def split_party(value) -> tuple:
+    """(legal name, address) of an insured / insurer value.
+
+    Deterministic, idempotent. The name keeps any "M/s." prefix it carries;
+    the address is the remaining lines joined by newlines ("" when none)."""
+    lines = [ln.strip() for ln in str(value or "").split("\n") if ln.strip()]
+    if not lines:
+        return "", ""
+    head, rest = lines[0], lines[1:]
+    runs = list(_LEGAL_FORM_RE.finditer(head))
+    if runs and runs[-1].start() > 0:
+        tail = head[runs[-1].end():].strip(" \t,;:-–—.")
+        tail = re.sub(r"^\((.*)\)$", r"\1", tail).strip()
+        if tail:
+            head = head[:runs[-1].end()].rstrip(" ,;:-–—")
+            if _alnum(tail) not in _alnum(" ".join(rest)):
+                rest = ([tail + ", " + rest[0]] + rest[1:]) if rest else [tail]
+    return head, "\n".join(_party_address_lines(rest))
+
+
+def canonical_party(value) -> str:
+    """"NAME\nADDRESS" with the name cut at its legal form (see split_party)."""
+    name, addr = split_party(value)
+    return name + ("\n" + addr if addr else "")
+
+
+def merge_party(authoritative, other="") -> str:
+    """The authoritative value's legal NAME (the website API's), with its own
+    address when it carries one, else `other`'s address (a document's). The
+    name is never taken from `other` while the authoritative one exists."""
+    name, addr = split_party(authoritative)
+    if not name:
+        return canonical_party(other)
+    if not addr:
+        addr = split_party(other)[1]
+    return name + ("\n" + addr if addr else "")
+
+
+_HONORIFIC_RE = re.compile(
+    r"^\s*(?:m\s*/\s*s|mr|mrs|ms|miss|master|shri|shree|sri|sh|smt|shrimati|srimati|"
+    r"kumari|km|dr|late)\b\.?\s*", re.I)
+_TRADE_WORD_RE = re.compile(
+    r"\b(?:enterprises?|traders?|trading|stores?|agenc(?:y|ies)|industr(?:y|ies)|sons|"
+    r"brothers|bros|associates|foundation|services|solutions|works|mills|udyog|mart|"
+    r"centre|center|company|co)\b", re.I)
+# Where a person's NAME ends and what the document says ABOUT them begins: a
+# relationship (S/O, D/O, W/O, H/O, C/O, R/O, "son of", "wife of", "care of",
+# "resident of"), a comma, a parenthesis, a colon, a line break or an age.
+# Everything from the first of these on is context, never name.
+_PERSON_CONTEXT_RE = re.compile(
+    r"\s*(?:[,;:(\[\n]|\b[sdwhcr]\s*/\s*o\b\.?|\b(?:son|daughter|wife|husband|"
+    r"widow|care|resident)\s+of\b|\baged?\s*[:\-]?\s*\d)", re.I)
+
+
+def person_name_core(value) -> str:
+    """The NAME a document gives a person, without the honorific in front of
+    it and without the relationship / address / age that follows it.
+
+    "Sri A B C, S/O Sri D C" + address  ->  "A B C"
+    "Smt. A B W/O B C"                  ->  "A B"
+    Deterministic; the name's own words and spelling are never changed."""
+    v = str(value or "").strip()
+    m = _PERSON_CONTEXT_RE.search(v)
+    if m:
+        v = v[:m.start()]
+    prev = None
+    while prev != v:                       # "Mr. Dr. X" / "Shri Sri X"
+        prev, v = v, _HONORIFIC_RE.sub("", v, count=1)
+    return re.sub(r"\s+", " ", v).strip(" .-")
+
+
+def extend_person_name(name: str, doc_names, min_docs: int = 2) -> tuple:
+    """(name, [supporting document values]) -- a PERSON's name completed from
+    the documents when the authoritative value is a shortened form of it.
+
+    "Ravi Kumar" + documents saying "RAVI KUMAR SINGH" -> "Ravi Kumar
+    Singh". Every value is compared on its person_name_core -- honorifics,
+    S/O / D/O / W/O relationships, addresses after a comma are context, not
+    name, so "Sri Ravi Kumar Singh, S/O Sri X" supports the same completion
+    as "RAVI KUMAR SINGH". Only when: the name carries no legal form (an
+    entity's legal name is never altered); at least `min_docs` document values
+    agree on the SAME completion and none offers a different one; the
+    completion is whole words after the name in a spaced document value; and
+    no trade word ("Enterprises", "Stores") is involved -- a trade name is a
+    different party. Otherwise the name is returned unchanged. Nothing is
+    invented, and the longest string is never preferred for being longest."""
+    name = str(name or "").strip()
+    if not name or _LEGAL_FORM_RE.search(name) or _TRADE_WORD_RE.search(name):
+        return name, []
+    base = _alnum(person_name_core(name))
+    if len(base) < 4:
+        return name, []
+    rems: dict = {}
+    for d0 in doc_names or []:
+        d = person_name_core(str(d0 or "").split("\n")[0])
+        if not d or _LEGAL_FORM_RE.search(d) or _TRADE_WORD_RE.search(d):
+            continue
+        c = _alnum(d)
+        if c.startswith(base) and len(c) > len(base) and c[len(base):].isalpha():
+            rems.setdefault(c[len(base):], []).append(d)
+    if len(rems) != 1:
+        return name, []
+    rem, support = next(iter(rems.items()))
+    if len(support) < min_docs or len(rem) < 2:
+        return name, []
+    # The completion must be WHOLE WORDS in a spaced document value.
+    for d in support:
+        toks = d.split()
+        for n in range(1, len(toks)):
+            if _alnum(" ".join(toks[:n])) == base and _alnum(" ".join(toks[n:])) == rem:
+                extra = " ".join(toks[n:])
+                extra = extra.upper() if name.isupper() else " ".join(
+                    t[:1].upper() + t[1:].lower() for t in extra.split())
+                return name + " " + extra, support
+    return name, []
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# IDENTIFIERS survive text cleanup
+# ─────────────────────────────────────────────────────────────────────────────
+# Markdown emphasis with underscores opens and closes OUTSIDE a word. The old
+# `_{1,2}(.*?)_{1,2}` also ate the underscores INSIDE identifiers: the note tag
+# FIRE_LOSS_LOCATION became FIRELOSSLOCATION (so the writer that owns FIRE_
+# notes could no longer recognise and replace its own, and they accumulated),
+# and a file name like "scan_17_pm" lost its separators.
+MD_UNDERSCORE_RE = re.compile(
+    r"(?<![A-Za-z0-9_])_{1,2}(?=\S)(.+?)(?<=\S)_{1,2}(?![A-Za-z0-9_])", re.DOTALL)
+# A number run into its UNIT ("20MW", "11KV", "5HP") gets a space. A token that
+# is an IDENTIFIER -- letters before the digits, or digits after the letters
+# ("3A450975", "MH12AB", "OG26A7") -- is never split, and neither is an
+# ordinal ("1ST").
+NUM_UNIT_RE = re.compile(
+    r"(?<![A-Za-z0-9])(\d[\d.,]*)(?!(?:ST|ND|RD|TH)\b)([A-Z][A-Za-z]*)(?![A-Za-z0-9])")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CLIENT TEXT — no extraction scaffolding
+# ─────────────────────────────────────────────────────────────────────────────
+# A citation whose document name was lost (a name that was wholly source-script
+# and dropped by to_english_text, or never filled) is an empty "(Annexure: )".
+# It cites nothing, so it goes -- a citation that names a document is kept.
+_EMPTY_ANNEX_RE = re.compile(
+    r"[ \t]*\(\s*(?:attached\s+as\s+)?\(\s*annexure\s*[:\-–]?\s*\)\s*\)"
+    r"|[ \t]*(?:,\s*)?attached\s+as\s+\(\s*annexure\s*[:\-–]?\s*\)"
+    r"|[ \t]*\(\s*annexure\s*[:\-–]?\s*\)", re.I)
+# Language about the EXTRACTION rather than the evidence, at the head of a
+# sentence: "According to the extracted text, the loss occurred ..." states the
+# fact behind a description of our own pipeline. Only these generic wordings
+# are removed; a real source ("As per FIR ...", "The policy schedule states
+# ...") names a document and is never touched.
+_META_LEAD_RE = re.compile(
+    r"(?:(?:according\s+to|as\s+per|based\s+on)\s+(?:the\s+)?"
+    r"(?:extracted|ocr(?:'d|-read)?|scanned|digiti[sz]ed)\s+(?:text|data|output|content)"
+    r"|(?:the\s+)?(?:extracted|ocr(?:'d)?)\s+(?:text|data)\s+"
+    r"(?:states?|shows?|indicates?|mentions?|says?)(?:\s+that)?"
+    r"|the\s+(?:uploaded\s+)?documents?\s+(?:says?|states?)\s+that)"
+    r"\s*[,:]?\s*", re.I)
+# Only at the head of a sentence, line or list item.
+_META_AT_HEAD_RE = re.compile(
+    r"(?:^|(?<=[.!?]\s)|(?<=[•◦]\s))(?:" + _META_LEAD_RE.pattern + r")(\S)",
+    re.I | re.M)
+
+
+def strip_extraction_language(s: str) -> str:
+    """Remove empty annexure citations and extraction meta-language; the fact
+    the sentence states is kept and its first letter capitalised."""
+    if not s or not isinstance(s, str):
+        return s
+    out = _EMPTY_ANNEX_RE.sub("", s)
+    return _META_AT_HEAD_RE.sub(lambda m: m.group(1).upper(), out)
+
+
 def canonical_report_text(s: str) -> str:
     """English + canonical money + canonical lists, in that order.
 
@@ -335,4 +552,208 @@ def canonical_report_text(s: str) -> str:
     """
     if not s or not isinstance(s, str):
         return s
-    return normalize_list_text(money_in_text(to_english_text(s)))
+    return normalize_list_text(money_in_text(strip_extraction_language(to_english_text(s))))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# SOURCE SOFT WRAPS — a PDF's visual line breaks are not report structure
+# ─────────────────────────────────────────────────────────────────────────────
+# A policy schedule printed "Plant &\nMachinery,lift,gen.set,painting\nbooth":
+# the line breaks are where the PDF column ended. Carried into a justified Word
+# paragraph each one is a manual line break, and Word stretches the line that
+# ends in it to the full measure -- the giant word gaps. A comma with no space
+# after it glues a run of words into one unbreakable token, which stretches the
+# line BEFORE it the same way. Deterministic; structure is kept: a blank line
+# (paragraph), a list item, a line that closes a sentence and a "Label:" line
+# are never joined. Never applied to an address (its lines are intended).
+_WRAP_MARKER_RE = re.compile(
+    rf"^\s*(?:[{_BULLET_CLASS}\-*]\s|\(?(?:\d{{1,3}}|[a-zA-Z]|[ivxIVX]{{1,5}})[.)]\s)")
+_WRAP_LABEL_RE = re.compile(r"^\s*[A-Za-z][\w /.&()-]{0,30}:\s")
+_WRAP_CLOSE_RE = re.compile(r"[.!?:;]['\")\]”’]*\s*$")
+_SPACE_RUN_RE = re.compile(r"[ \t   ]+")
+_COMMA_GLUE_RE = re.compile(r"(?<=[A-Za-z)]),(?=[A-Za-z(]|\d)")
+
+
+def _wrap_line(s: str) -> str:
+    return _COMMA_GLUE_RE.sub(", ", _SPACE_RUN_RE.sub(" ", s)).strip()
+
+
+def collapse_source_soft_wraps(text, phrase: bool = False) -> str:
+    """`phrase` -- ONE logical item (a table label, a policy row, an excess
+    clause): every line break, tab, NBSP and run of spaces is one space.
+    Otherwise (prose): a single line break inside a paragraph is a visual wrap
+    unless the line closes a sentence or the next line is a list item / a
+    'Label:' line. Idempotent."""
+    if not text or not isinstance(text, str):
+        return text
+    s = text.replace("\r\n", "\n").replace("\r", "\n")
+    if phrase:
+        return _wrap_line(s.replace("\n", " "))
+    out: List[str] = []
+    for para in re.split(r"\n[ \t ]*\n", s):
+        lines = [_wrap_line(ln) for ln in para.split("\n")]
+        merged: List[str] = []
+        for ln in (x for x in lines if x):
+            if (merged and not _WRAP_MARKER_RE.match(ln) and not _WRAP_LABEL_RE.match(ln)
+                    and not _WRAP_CLOSE_RE.search(merged[-1])):
+                merged[-1] = merged[-1] + " " + ln
+            else:
+                merged.append(ln)
+        if merged:
+            out.append("\n".join(merged))
+    return "\n\n".join(out)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# REPORT CASING — a shouting source never shouts in the report
+# ─────────────────────────────────────────────────────────────────────────────
+# Only SHOUTING text is touched (>= 70% of its letters upper case): a value
+# already written in mixed case keeps every capital it has, so a proper noun
+# typed normally is never lowered. Inside shouting text the deterministic layer
+# cannot tell a proper noun from a word, so it keeps what it CAN recognise --
+# protected acronyms, units after a figure, identifiers (any token glued to a
+# digit), initials (B.M.), vowel-less tokens (SGL) -- and the caller may name
+# the case's own proper phrases (`keep`: insured, insurer, places), restored in
+# their own casing. Never `.lower()` over a whole report.
+PROTECTED_TOKENS = frozenset((
+    "SCADA", "CCTV", "OEM", "IGBT", "WTG", "AC", "DC", "SI", "BI", "MD", "FIR", "JIR",
+    "GST", "PAN", "LOR", "ILA", "FSR", "MOM", "UPS", "VFD", "PLC", "PCB", "LED",
+    "LCD", "CNC", "HVAC", "SMPS", "PV", "HT", "LT", "BLUS", "STFI", "EEI", "CPM",
+    "NOC", "GI", "PVC", "HDPE", "RCC", "LPG", "CNG", "GPS", "ATM", "CPU", "DG",
+    "II", "III", "IV", "VI", "VII", "VIII", "IX", "XI", "XII", "INR", "USA", "UK"))
+_UNIT_CANON = {"MW": "MW", "KW": "kW", "KV": "kV", "KVA": "kVA", "KWH": "kWh",
+               "MWH": "MWh", "TPH": "TPH", "MVA": "MVA", "KWP": "kWp", "MWP": "MWp",
+               "MVAR": "MVAr", "HP": "HP", "RPM": "RPM", "MM": "mm", "KG": "kg",
+               "KM": "km", "MT": "MT", "KL": "kL"}
+_SMALL_WORDS = frozenset(("a", "an", "and", "as", "at", "by", "for", "from", "in",
+                          "into", "of", "on", "or", "the", "to", "with", "per"))
+_LEGAL_CANON = {"M/S": "M/s", "M/S.": "M/s.", "LTD": "Ltd", "LTD.": "Ltd.", "PVT": "Pvt",
+                "PVT.": "Pvt.", "LLP": "LLP", "CO.": "Co.", "RS": "Rs", "RS.": "Rs.",
+                "NO.": "No.", "NOS": "Nos", "NOS.": "Nos."}
+_TOKEN_RE = re.compile(r"[A-Za-z][A-Za-z'.&/-]*")
+_SENT_SPLIT_RE = re.compile(r"(?<=[.!?])(\s+)")
+
+
+def is_shouting(s) -> bool:
+    letters = [c for c in str(s or "") if c.isalpha() and c.isascii()]
+    return len(letters) >= 4 and sum(c.isupper() for c in letters) / len(letters) >= 0.7
+
+
+def _keep_upper(w: str) -> bool:
+    core = w.strip(".'&/-")
+    up = core.upper()
+    return (up in PROTECTED_TOKENS
+            or bool(re.fullmatch(r"(?:[A-Za-z]\.)+[A-Za-z]?\.?", w))         # B.M., K.W
+            or (len(core) >= 2 and core.isalpha() and not re.search(r"[AEIOUY]", up)))
+
+
+def _case_token(w: str, after_figure: bool, title: bool, first: bool) -> str:
+    up = w.upper()
+    if after_figure and up.rstrip(".") in _UNIT_CANON:
+        return _UNIT_CANON[up.rstrip(".")] + w[len(up.rstrip(".")):]
+    if up in _LEGAL_CANON:
+        return _LEGAL_CANON[up]
+    if _keep_upper(w):
+        return up
+    if "/" in w.strip("/") and w.replace("/", "").isalpha():
+        return "/".join(_case_token(p, False, title, first and i == 0)
+                        for i, p in enumerate(w.split("/")))
+    if "-" in w.strip("-"):
+        return "-".join(_case_token(p, False, title, first and i == 0) if p else p
+                        for i, p in enumerate(w.split("-")))
+    low = w.lower()
+    if title and not (low in _SMALL_WORDS and not first):
+        return low[:1].upper() + low[1:]
+    return low
+
+
+def _restyle(s: str, title: bool, keep) -> str:
+    out, pos, first = [], 0, True
+    for m in _TOKEN_RE.finditer(s):
+        out.append(s[pos:m.start()])
+        tok = m.group(0)
+        glued = m.start() > 0 and s[m.start() - 1].isdigit()
+        after_fig = bool(re.search(r"\d\s?$", s[max(0, m.start() - 2):m.start()]))
+        if glued and tok.upper().rstrip(".") not in _UNIT_CANON:
+            out.append(tok)                       # part of an identifier: as written
+        elif m.end() < len(s) and s[m.end()].isdigit():
+            out.append(tok)                       # 'ABC123', 'SG-2100X': identifier
+        else:
+            out.append(_case_token(tok, after_fig, title, first))
+        first, pos = False, m.end()
+    out.append(s[pos:])
+    r = "".join(out)
+    for k in keep or ():
+        k = str(k or "").strip()
+        if len(k) >= 3:
+            r = re.sub(re.escape(k), lambda _m, _k=k: _k, r, flags=re.I)
+    return r
+
+
+def _cap_first(s: str) -> str:
+    """Capital first letter -- only when the sentence opens with a word ('5% of
+    claim' stays as it is)."""
+    m = re.search(r"[A-Za-z0-9]", s)
+    if not m or not s[m.start()].isalpha():
+        return s
+    return s[:m.start()] + s[m.start()].upper() + s[m.start() + 1:]
+
+
+def smart_title(text, keep=(), segments: bool = False) -> str:
+    """An ITEM / SPECIFICATION label in Smart Title Case, only when it shouts:
+    'SGL MAKE 2100 KW WIND POWER GENERATOR' -> 'SGL Make 2100 kW Wind Power
+    Generator'. Figures, identifiers and protected acronyms are kept.
+    `segments`: a comma-separated item LIST (a policy row) -- each item that
+    shouts or is all lower case is titled on its own, a mixed-case item is kept.
+    Spelling is never corrected: the words are the source's."""
+    if not text or not isinstance(text, str):
+        return text
+    if segments:
+        # only a list that SHOUTS somewhere is a raw source list; a label already
+        # written in sentence case ("Contents (Stock, furniture ...)") is kept
+        if not any(is_shouting(seg) for seg in text.split(", ")):
+            return text
+        return ", ".join(_restyle(seg, True, keep) if (is_shouting(seg) or (
+            seg.islower() and len(seg.split()) <= 4)) else seg for seg in text.split(", "))
+    if not is_shouting(text):
+        return text
+    return "\n".join(_restyle(ln, True, keep) for ln in text.split("\n"))
+
+
+def style_prose(text, keep=()) -> str:
+    """Professional sentence case for SHOUTING sentences of prose; a sentence
+    already in mixed case is untouched. Per line and per sentence, so one
+    shouting line inside normal prose is fixed alone. Idempotent."""
+    if not text or not isinstance(text, str):
+        return text
+    lines = []
+    for ln in text.split("\n"):
+        raw = _SENT_SPLIT_RE.split(ln)
+        # an abbreviation ('PVT.', 'NO.', 'MR.', 'B.M.') does not end a sentence
+        parts: List[str] = []
+        for i in range(0, len(raw), 2):
+            seg, gap = raw[i], (raw[i + 1] if i + 1 < len(raw) else "")
+            if parts and _ABBREV_END_RE.search(parts[-2] if len(parts) >= 2 else ""):
+                parts[-2] += parts[-1] + seg
+                parts[-1] = gap
+            else:
+                parts += [seg, gap]
+        changed = False
+        for i in range(0, len(parts), 2):
+            if is_shouting(parts[i]):
+                lead = re.match(rf"^\s*(?:[{_BULLET_CLASS}\-*]\s*)?", parts[i]).group(0)
+                parts[i] = lead + _cap_first(_restyle(parts[i][len(lead):], False, ()))
+                changed = True
+        out = "".join(parts)
+        if changed:
+            for k in keep or ():
+                k = str(k or "").strip()
+                if len(k) >= 3:
+                    out = re.sub(re.escape(k), lambda _m, _k=k: _k, out, flags=re.I)
+        lines.append(out)
+    return "\n".join(lines)
+
+
+_ABBREV_END_RE = re.compile(
+    r"(?:\b(?:pvt|ltd|co|no|nos|mr|mrs|ms|dr|shri|smt|sr|jr|st|rs|vs|etc|m/s|inc|corp)\.|"
+    r"\b[A-Za-z]\.)$", re.I)

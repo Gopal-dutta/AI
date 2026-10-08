@@ -1,0 +1,3 @@
+# Development / test-only dependencies (never imported at runtime).
+# Install: venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+jsonschema>=4.20,<5   # tools/policy_golden.py, tools/test_policy_golden_spec.py

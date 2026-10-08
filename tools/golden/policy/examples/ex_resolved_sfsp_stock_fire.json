@@ -1,0 +1,351 @@
+{
+  "id": "ex_resolved_sfsp_stock_fire",
+  "kind": "synthetic",
+  "description": "Synthetic SFSP schedule with category values and a total; fire damages finished stock only. The category value measures the damaged interest; the total and the debris extension (same figure as the total on purpose) never become the operative value.",
+  "scenario": "fire in the finished-goods store",
+  "uncertainty": false,
+  "policy_truth": {
+    "program_family": "standard_fire_special_perils",
+    "recognition_level": "known_family",
+    "documents": [
+      {
+        "doc": "synthetic_schedule.pdf",
+        "role": "schedule"
+      }
+    ],
+    "sections": [
+      {
+        "sid": "S1",
+        "title": "Section I - Fire and Special Perils",
+        "family": "property_damage",
+        "interest": "material_damage",
+        "insuring_status": "granted",
+        "subject_matters": [
+          "building",
+          "stock"
+        ],
+        "coverage_basis": [
+          "reinstatement"
+        ],
+        "heading_present": true
+      },
+      {
+        "sid": "S2",
+        "title": "Section II - Business Interruption",
+        "family": "business_interruption",
+        "interest": "business_interruption",
+        "insuring_status": "not_applicable_to_policy",
+        "heading_present": true
+      }
+    ],
+    "values": [
+      {
+        "vid": "v1",
+        "sid": "S1",
+        "label": "Building",
+        "raw": "5,00,00,000",
+        "amount": 50000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "page": 1,
+            "quote": "Sum Insured (Rs.)"
+          }
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "subject_matter": "building",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 1
+        }
+      },
+      {
+        "vid": "v2",
+        "sid": "S1",
+        "label": "Stocks - Finished Goods",
+        "raw": "7,00,00,000",
+        "amount": 70000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "page": 1,
+            "quote": "Sum Insured (Rs.)"
+          }
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "subject_matter": "finished_goods",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 1
+        }
+      },
+      {
+        "vid": "v3",
+        "sid": "S1",
+        "label": "Total Sum Insured",
+        "raw": "12,00,00,000",
+        "amount": 120000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "page": 1,
+            "quote": "Sum Insured (Rs.)"
+          }
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 1
+        }
+      },
+      {
+        "vid": "v4",
+        "sid": "S1",
+        "label": "Removal of Debris",
+        "raw": "12,00,00,000",
+        "amount": 120000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "page": 2,
+            "quote": "Limit (Rs.)"
+          }
+        },
+        "value_concept": "addon_limit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        }
+      },
+      {
+        "vid": "v5",
+        "sid": "S1",
+        "label": "Excess - each and every loss",
+        "raw": "5% of claim subject to minimum Rs. 10,000",
+        "amount": null,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "page": 2,
+            "quote": "minimum Rs. 10,000"
+          }
+        },
+        "value_concept": "deductible",
+        "value_state": "wording",
+        "limit_type": "percentage",
+        "percentage": 5,
+        "aggregation_basis": "each_and_every_loss",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        }
+      }
+    ],
+    "provisions": [
+      {
+        "pid": "x1",
+        "title": "Exclusion of loss by theft",
+        "provision_type": "exclusion",
+        "wording_status": "present",
+        "sid": "S1",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 1
+        }
+      },
+      {
+        "pid": "x2",
+        "title": "Section I insuring clause",
+        "provision_type": "insuring_clause",
+        "wording_status": "present",
+        "sid": "S1",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 1
+        },
+        "wording": "The insurers will indemnify the insured against physical loss of or damage to the property insured caused by fire."
+      }
+    ],
+    "relations": [
+      {
+        "type": "component_of",
+        "source": "v1",
+        "target": "v3",
+        "strength": "strong",
+        "evidence": [
+          "same_section",
+          "total_like_label",
+          "exact_arithmetic"
+        ]
+      },
+      {
+        "type": "component_of",
+        "source": "v2",
+        "target": "v3",
+        "strength": "strong",
+        "evidence": [
+          "same_section",
+          "total_like_label",
+          "exact_arithmetic"
+        ]
+      }
+    ],
+    "state": {
+      "period": [
+        "2026-04-01",
+        "2027-03-31"
+      ],
+      "status_at_loss": "in_period"
+    }
+  },
+  "claim_truth": {
+    "loss_date": "2026-09-01",
+    "reported_cause": "fire broke out in the finished goods store",
+    "normalized_peril": "fire",
+    "affected": [
+      {
+        "item": "packed finished goods",
+        "subject_matter": "finished_goods"
+      }
+    ],
+    "risk_stage": "operational",
+    "expense_heads": [
+      {
+        "head": "debris_removal",
+        "incurred": "unknown",
+        "claimed": "false"
+      }
+    ],
+    "third_party_damage": "false",
+    "bi_loss": "false",
+    "values": [
+      {
+        "label": "Estimated loss of stock",
+        "amount": 15000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "claim_value",
+        "origin": {
+          "source_type": "claim_document",
+          "document_id": "synthetic_claim_form.pdf",
+          "page": 1
+        }
+      }
+    ]
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S1",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "prima_facie_admissible",
+    "operative_value": {
+      "status": "resolved",
+      "vids": [
+        "v2"
+      ],
+      "why": "the finished-goods value measures the damaged interest",
+      "reason_code": "MEASURES_DAMAGED_INTEREST"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v2",
+        "role": "operative_primary",
+        "reason_code": "MEASURES_DAMAGED_INTEREST"
+      },
+      {
+        "vid": "v3",
+        "role": "parent_limit",
+        "reason_code": "PARENT_LIMIT"
+      },
+      {
+        "vid": "v1",
+        "role": "competitor",
+        "reason_code": "NOT_INSURED_SUBJECT",
+        "why": "building not damaged"
+      },
+      {
+        "vid": "v4",
+        "role": "competitor",
+        "reason_code": "ADDON_NOT_PRIMARY_SI"
+      }
+    ],
+    "excess": {
+      "status": "selected",
+      "vid": "v5"
+    },
+    "addons": [
+      {
+        "pid": "v4",
+        "state": "triggered_not_claimed",
+        "why": "fire debris plausible; no debris cost claimed",
+        "reason_code": "NOT_CLAIMED"
+      }
+    ],
+    "exclusions": [
+      {
+        "pid": "x1",
+        "present": true,
+        "engagement": "not_triggered",
+        "effect": "none"
+      }
+    ],
+    "missing_information": [],
+    "section_decisions": [
+      {
+        "sid": "S1",
+        "engaged": "true",
+        "reason_code": "TRIGGER_MET",
+        "why": "fire damage to insured stock"
+      },
+      {
+        "sid": "S2",
+        "engaged": "false",
+        "reason_code": "SECTION_NOT_INSURED",
+        "why": "policy prints Not Applicable"
+      }
+    ]
+  },
+  "must_extract": [
+    "Stocks - Finished Goods",
+    "Total Sum Insured",
+    "Removal of Debris",
+    "Excess - each and every loss"
+  ],
+  "must_not_infer": [
+    "debris removal claimed",
+    "business interruption cover granted"
+  ],
+  "must_never_be_primary_si": [
+    "Total Sum Insured",
+    "Removal of Debris",
+    "Excess - each and every loss"
+  ]
+}

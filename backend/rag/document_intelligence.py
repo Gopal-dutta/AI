@@ -23,17 +23,30 @@ log = logging.getLogger(__name__)
 
 DOC_TYPE_PATTERNS: Dict[str, List[Tuple[str, int]]] = {
     # Weight 3 = very strong signal, 2 = strong, 1 = weak
+    # A PROPERTY / fire policy is told by its own product TITLE and property
+    # vocabulary. Listed FIRST so a tie goes to it. Generic signals every policy
+    # prints (an IRDAI UIN, "Sum Insured Rs.") belong to no family and score nowhere.
+    "PROPERTY_POLICY": [
+        (r"standard\s+fire\s+(?:and|&)\s+special\s+perils", 3),
+        (r"bharat\s+(?:sookshma|sukshma|laghu|griha)\s+(?:udyam\s+)?(?:suraksha|raksha)", 3),
+        (r"commercial\s+property\s+(?:guard|insurance|policy)", 3),
+        (r"property\s+(?:all\s+risks?|insurance\s+policy|damage\s+policy)", 3),
+        (r"\bfire\s+(?:insurance\s+)?policy\s+schedule", 2),
+        (r"(?:shop|office|house\s*holder|business)\s*(?:keeper'?s?)?\s+package\s+policy", 2),
+        (r"\bstfi\b|storm,?\s+tempest,?\s+flood\s+(?:and|&)\s+inundation", 2),
+        (r"\brsmd\b|riot,?\s+strike,?\s+malicious\s+damage", 1),
+        (r"reinstatement\s+value", 1),
+        (r"plinth\s+(?:and|&)\s+foundation", 1),
+    ],
     "MARINE_POLICY": [
         (r"marine\s+open\s+inland\s+declaration\s+policy", 3),
         (r"marine\s+open\s+declaration\s+policy", 3),
         (r"inland\s+transit\s+insurance", 3),
         (r"marine\s+(cargo\s+)?insurance\s+policy", 2),
-        (r"icici\s+lombard.*policy", 2),
         (r"institute\s+cargo\s+clause", 2),
-        (r"IRDAN\d+RP", 2),
-        (r"sum\s+insured.*rs\.\s*[\d,]+", 1),
         (r"limit\s+per\s+sending", 2),
         (r"cargo\s+termination", 2),
+        (r"\bvoyage\b|bill\s+of\s+lading|mode\s+of\s+conveyance", 1),
     ],
     "LR_DOCUMENT": [
         (r"delhivery", 3),
@@ -82,6 +95,10 @@ DOC_TYPE_PATTERNS: Dict[str, List[Tuple[str, int]]] = {
         (r"claim\s+form", 3),
         (r"intimation.*date", 2),
         (r"claim\s+intimation", 2),
+        # claim correspondence quoting a policy's product title is claim-side
+        (r"claim\s+(?:number|no\.?)\b", 2),
+        (r"estimated\s+loss", 2),
+        (r"nature\s+of\s+loss", 1),
     ],
     "BILL_OF_LADING": [
         (r"bill\s+of\s+lading", 3),

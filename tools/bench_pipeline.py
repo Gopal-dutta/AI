@@ -22,6 +22,7 @@ field cache and generated reports are never written to.
 """
 from __future__ import annotations
 
+import glob
 import io
 import json
 import os
@@ -55,6 +56,17 @@ def _forbid_provider():
     EF._OpenAIEmbedding._call = _boom
 
 
+def _stage() -> str:
+    """The pipeline function that asked for this call: the innermost backend
+    frame outside the router (so a stage is named, not just an operation)."""
+    import inspect
+    for fr in inspect.stack()[3:]:
+        mod = fr.frame.f_globals.get("__name__", "")
+        if mod.startswith("backend.") and mod != "backend.llm.router":
+            return "%s.%s" % (mod.rsplit(".", 1)[-1], fr.function)
+    return "?"
+
+
 class Counter:
     """Every provider call the run would have made."""
 
@@ -62,12 +74,13 @@ class Counter:
         self.calls = []
 
     def add(self, method, task, prompt, cache_context, system, max_tokens,
-            op, document):
+            op, document, out=""):
         self.calls.append({
-            "method": method, "task": task, "op": op or "?",
+            "method": method, "task": task, "op": op or "?", "stage": _stage(),
             "document": document or "",
             "prompt": len(prompt or ""),
             "prefix": len(cache_context or "") + len(system or ""),
+            "out": len(out or ""),                 # the stub's answer (fixture bytes, not provider output)
             "max_tokens": int(max_tokens or 0),
         })
 
@@ -87,7 +100,7 @@ class Counter:
             seen[key] = n + 1
         return int(total)
 
-    def report(self, label):
+    def report(self, label, doc_types=None, routes=None):
         print("\n" + "=" * 74)
         print(f"{label}  —  MOCKED MEASUREMENT (estimated tokens)")
         print("=" * 74)
@@ -115,8 +128,57 @@ class Counter:
         print(f"\nbilled chars (prefix cached after first use): {billed:,}")
         print(f"ESTIMATED input tokens (~{CHARS_PER_TOKEN:g} chars/token): "
               f"{int(billed / CHARS_PER_TOKEN):,}")
+        by_stage, by_class = {}, {}
+        for c in self.calls:
+            c["cls"] = call_class(c, doc_types or {}, routes or {})
+            for key, bucket in ((c["stage"], by_stage), (c["cls"], by_class)):
+                b = bucket.setdefault(key, {"n": 0, "prompt": 0, "prefix": 0, "out": 0})
+                b["n"] += 1
+                b["prompt"] += c["prompt"]
+                b["prefix"] += c["prefix"]
+                b["out"] += c["out"]
+        print("\n%-34s%7s%15s%15s%12s" % ("call class", "calls", "prompt chars", "prefix chars", "out chars"))
+        for k in sorted(by_class):
+            b = by_class[k]
+            print("%-34s%7d%15s%15s%12s" % (k, b["n"], format(b["prompt"], ","), format(b["prefix"], ","),
+                                             format(b["out"], ",")))
         return {"calls": len(self.calls), "billed_chars": billed,
-                "by_op": by_op}
+                "by_op": by_op, "by_stage": by_stage, "by_class": by_class,
+                # every call (op, stage, class, document, sizes) — a per-document before / after diff
+                "call_list": [{k: c[k] for k in ("op", "stage", "cls", "document", "prompt", "prefix", "out",
+                                                 "max_tokens")} for c in self.calls]}
+
+
+POLICY_TYPES = ("POLICY", "ENDORSEMENT")
+
+
+def call_class(c, doc_types, routes):
+    """What a call IS, for a v1 / v2 before / after diff: a legacy v1 policy read (the flat menu on a
+    policy document, the structured / Fire policy pass, the relevance re-judge, the legacy excess / SI
+    calls), the native P8 policy read, the P9 claim-to-policy mapping, a claim-side extraction (incl. a policy-TYPED document S0 routes
+    as claim evidence under v2), narrative, or other."""
+    op, st, doc = c["op"], c["stage"], c["document"]
+    if op == "policy_read":
+        return "p8_policy_read"
+    if op == "policy_mapping":
+        return "p9_policy_mapping"
+    if op == "policy_structure":
+        return "v1_policy_structure_read"
+    if op == "rejudge" or st.endswith("rejudge_policy_relevance"):
+        return "v1_policy_relevance"
+    if st.endswith("_ai_policy_excess"):
+        return "v1_policy_excess"
+    if st.endswith("_ai_extract_sum_insured"):
+        return "v1_policy_si"
+    if op == "extract":
+        if str(doc_types.get(doc, "")).upper() in POLICY_TYPES:
+            rt = routes.get(doc)
+            return ("claim_extraction_policy_typed_doc" if isinstance(rt, dict) and not rt.get("read")
+                    else "v1_policy_flat_menu")
+        return "claim_extraction"
+    if op in ("narrative", "report_narrative"):
+        return "narrative"
+    return "other:" + op
 
 
 _EXTRACT_JSON = json.dumps({
@@ -152,6 +214,19 @@ class StubRouter:
 
     def _answer(self, prompt):
         p = prompt or ""
+        if "UNITS in this request" in p:
+            # P8 policy read (POLICY_ENGINE=v2): the ECHO reader (tools/p8_echo.py) — a complete read
+            # citing only the request's own printed text, so the native path runs end to end on the real
+            # document and the field set is real; it never invents policy content
+            import p8_echo
+            return p8_echo.reply(p)
+        if "===== POLICY RECORDS (event" in p:
+            # P9 mapping (POLICY_ENGINE=v2): a COMPLETE reply giving every requested record its type's OPEN
+            # answer — a literal test double (no judgement), so the stage runs end to end and nothing is decided
+            from backend.policy_engine import mapping as MP, model as PM
+            req = MP.parse_request(p) or {}
+            return json.dumps({"event_id": req.get("event_id"), "records": [
+                {"id": r["id"], "answer": PM.open_answer(r["type"])} for r in req.get("records") or []]})
         if "sum_insured_rows" in p or "policy structure" in p.lower():
             # One DISTINCT row per document. A stub that answered identically
             # for every policy made the merge produce duplicate rows, so the
@@ -171,10 +246,11 @@ class StubRouter:
     def _record(self, method, prompt, cache_context, system, task, max_tokens):
         from backend.llm import router as RT
         RT._set_truncated(False)
+        ans = self._answer(prompt)
         self.c.add(method, task, prompt, cache_context, system, max_tokens,
                    getattr(RT._call_state, "op", ""),
-                   (getattr(RT._call_state, "detail", {}) or {}).get("document"))
-        return self._answer(prompt)
+                   (getattr(RT._call_state, "detail", {}) or {}).get("document"), ans)
+        return ans
 
     def complete(self, prompt, task="deep", max_tokens=2048, system=""):
         return self._record("complete", prompt, "", system, task, max_tokens)
@@ -237,13 +313,24 @@ def run(case: str):
     from backend.rag.report_prefetch import precompute_report_assets
     t0 = time.time()
     out = precompute_report_assets(case, None, include_observation=True,
-                                   department="Engineering", report_type="ILA",
+                                   department=os.environ.get("BENCH_DEPARTMENT", "Engineering"),
+                                   report_type="ILA",
                                    sub_type="auto")
     elapsed = time.time() - t0
     print(f"\ncase {case}: status={out.get('status')} "
           f"fields={len(out.get('fields') or {})} wall={elapsed:.1f}s "
           f"(no provider latency — answers are instant stubs)")
-    res = counter.report(f"PREFETCH · {case}")
+    # the run's own repo (the temp copy): document types and the v2 routes classify every call
+    doc_types, routes = {}, {}
+    for _rp in glob.glob(os.path.join(tmp, "doc_repo", "*.json")):
+        try:
+            _repo = json.load(io.open(_rp, encoding="utf-8"))
+        except Exception:
+            continue
+        doc_types.update(_repo.get("doc_types") or {})
+        routes.update({k: (d or {}).get("policy_route") for k, d in (_repo.get("documents") or {}).items()})
+    res = counter.report(f"PREFETCH · {case}", doc_types, routes)
+    res["doc_types"], res["routes"] = doc_types, {k: v for k, v in routes.items() if v}
     # The quality gate: WHICH fields the run produced. An optimisation that
     # drops a key is a coverage regression however many tokens it saved, so the
     # key set is dumped for a straight before/after diff.
@@ -253,6 +340,14 @@ def run(case: str):
         io.open(dump, "w", encoding="utf-8").write("\n".join(keys) + "\n")
         print(f"field keys ({len(keys)}) written to {dump}")
     res["field_keys"] = keys
+    res["wall_s"] = round(elapsed, 2)
+    vals = os.environ.get("BENCH_VALUES")
+    if vals:        # the whole field set, for a before / after VALUE diff
+        io.open(vals, "w", encoding="utf-8").write(
+            json.dumps(out.get("fields") or {}, indent=1, sort_keys=True, default=str))
+    out_json = os.environ.get("BENCH_JSON")
+    if out_json:
+        io.open(out_json, "w", encoding="utf-8").write(json.dumps(res, indent=1, sort_keys=True))
     # Put the real extraction audit trail back exactly as it was.
     shutil.rmtree(rc_dir, ignore_errors=True)
     if rc_backup and os.path.isdir(rc_backup):

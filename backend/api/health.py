@@ -119,6 +119,11 @@ def health():
     # degraded run looks identical to a clean one. Say so here.
     fails  = get_llm_failures()
 
+    # Which policy engine THIS process runs and the derived stamp its field sets
+    # carry -- read now, secret-free (derived_version.engine_status).
+    from backend.rag.derived_version import engine_status
+    engine = engine_status()
+
     if mode == "cloud":
         # Cloud mode: report API key status instead of Ollama models
         claude_k = "set" if os.getenv("ANTHROPIC_API_KEY","") else "MISSING"
@@ -148,6 +153,7 @@ def health():
             "llm_failures":  fails["count"],
             "last_llm_error":fails["last_error"],
             "degraded":      fails["count"] > 0,
+            **engine,
         }
 
     # Local mode: original response (unchanged)
@@ -162,6 +168,7 @@ def health():
         "llm_failures":   fails["count"],
         "last_llm_error": fails["last_error"],
         "degraded":       fails["count"] > 0,
+        **engine,
     }
 
 @router.get("/credits")

@@ -1,0 +1,22 @@
+{
+  "doc_id": "src_p3_same_number",
+  "description": "P3 adversarial: the IDENTICAL figure 10,00,00,000 printed as a sum insured, an SI component, a location limit, a TPL limit, a debris limit, an excess minimum and a premium, in two neighbouring tables on one page plus an excess / premium table on the next. Page 1 is a covering note, so the printed 'Page 1 of 2' sits on structural page 2 (page reconciliation). No figure's meaning is decided by P3.",
+  "synthetic": true,
+  "pages": [
+    {
+      "page_no": 1,
+      "method": "sarvam_vision",
+      "text": "## COVERING NOTE\n\nDear Sir, please find enclosed the policy schedule issued to Synthetic Industries Ltd. The schedule follows on the next pages."
+    },
+    {
+      "page_no": 2,
+      "method": "sarvam_vision",
+      "text": "## POLICY SCHEDULE\n\nPolicy No: SYN-P3-01 Period of Insurance: 13/02/2026 to 12/02/2027 Insured: Synthetic Industries Ltd\n\n### SECTION I - MATERIAL DAMAGE\n\n| Item | Sum Insured (₹) |\n|---|---|\n| Plant & Machinery | 10,00,00,000 |\n| Building | 10,00,00,000 |\n| Total Sum Insured | 10,00,00,000 |\n\n### SECTION II - LIMITS\n\n| Description | Limit (₹) |\n|---|---|\n| Limit any one location | 10,00,00,000 |\n| Third party liability any one accident | 10,00,00,000 |\n| Removal of debris | 10,00,00,000 |\n| Machinery value | 7,50,00,000 |\n\nPage 1 of 2"
+    },
+    {
+      "page_no": 3,
+      "method": "sarvam_vision",
+      "text": "### SECTION III - EXCESS AND PREMIUM\n\n| Description | Amount |\n|---|---|\n| Excess | 5% of claim amount subject to minimum Rs 10,00,00,000 |\n| Premium | Rs. 10,00,00,000 |\n| Terrorism cover | NOT SELECTED |\n| Earthquake cover | NIL |\n| Money | NOT COVERED |\n| Floater | |\n\nPage 2 of 2"
+    }
+  ]
+}

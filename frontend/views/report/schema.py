@@ -71,6 +71,13 @@ LONG_FIELDS = {
     "fsr_claim_excess", "fsr_uw_damage_section", "fsr_breach_warranty",
     "policy_clauses", "policy_warranties", "policy_conditions",
     "policy_exclusions", "policy_addon_covers",
+    # Fire ILA prose and addresses
+    "fire_loss_location", "fire_survey_location", "fire_risk_location",
+    "fire_affected_items", "fire_preamble", "fire_circumstances", "fire_eyewitness",
+    "fire_nature_extent", "fire_observations_final", "fire_pp_cause",
+    "fire_pp_validity", "fire_pp_place", "fire_pp_property", "fire_pp_occupancy",
+    "fire_pp_interest", "fire_insured_claim", "fire_provision_text", "fire_status",
+    "fire_related_policies",
 }
 
 # Fields whose lines are auto-bulleted when the payload is built.
@@ -104,8 +111,8 @@ _SHARED = {
         ("date_of_loss",      "Date of Loss"),
         ("location_of_loss",  "Location of Loss"),
         ("affected_item_name", "Affected Item Name"),
-        ("affected_items_specification",
-         "Description / Specification (this exact text appears in the report)"),
+        # the affected items TABLE (printed full width, exactly as shown here)
+        ("affected_items_rows", "Affected Items / Specification"),
     ],
     "8. DETAIL ABOUT THE SECURITY": [
         ("security_arrangement_name", "Security Arrangement Name (if any)"),
@@ -162,14 +169,19 @@ _POLICY_FSR = [
 _POLICY_ILA = list(_POLICY_FSR)
 
 
+# The Fire ILA editor shows exactly what the Fire report prints, key for key
+# (backend api/report.fire_builder_fields hands over those values). The
+# fire_* derived keys are recomposed from the facts while untouched and print
+# verbatim once edited. No Engineering key (pp_*, preamble, status) is edited
+# here: the Fire report never printed them.
 _FIRE_CLAIM = [
     ("date_of_loss", "Date of Loss"),
     ("date_of_intimation", "Date of Intimation to Us"),
     ("date_of_survey", "Date of Survey"),
-    ("location_of_loss", "Place of Loss"),
+    ("fire_loss_location", "Place of Loss"),
+    ("fire_survey_location", "Place of Survey / Inspection (when not the place of loss)"),
     ("cause_of_loss_brief", "Cause of Loss"),
-    ("affected_item_name", "Affected Items"),
-    ("affected_items_specification", "Affected Items Specification"),
+    ("affected_items_rows", "Affected Items / Specification"),
     ("md_intimated_loss", "Loss Claimed"),
     ("fire_provision_amount", "Provision Amount"),
 ]
@@ -178,35 +190,38 @@ _FIRE_POLICY = [
     ("policy_no", "Policy No."),
     ("type_of_policy", "Policy Type"),
     ("policy_period", "Period of Insurance"),
-    ("fire_policy_occupancy", "Type of Shop"),
+    ("fire_risk_location", "Risk Location (as per Policy)"),
+    ("fire_policy_occupancy", "Occupancy (as printed in the Policy)"),
+    ("fire_type_of_shop", "Type of Shop"),
     ("fire_total_sum_insured", "Total Sum Insured"),
-    ("fire_si_rows", "Applicable Sum Insured Rows"),
+    ("fire_si_rows", "Sum Insured Details"),
     ("fire_excess_rows", "Applicable Excess"),
+    ("fire_related_policies", "Related Policies"),
 ]
 
 _FIRE_NARRATIVE = [
-    ("preamble", "Preamble"),
+    ("fire_preamble", "Preamble"),
     ("about_the_insured", "About the Insured"),
     ("fire_circumstances", "Circumstances of Loss"),
-    ("fire_eyewitness", "Statement of Eyewitness"),
+    ("fire_eyewitness", "Statement of Eyewitness (the complete statement, printed between Quote and Unquote)"),
     ("fire_nature_extent", "Nature & Extent of Damage"),
-    ("fire_observations", "Observations & Findings"),
+    ("fire_observations_final", "Observations & Findings"),
 ]
 
 _FIRE_PURVIEW = [
     ("fire_pp_cause", "Policy Purview - Cause of Loss"),
-    ("pp_policy_validity", "Policy Purview - Policy Validity"),
-    ("pp_place_risk_location", "Policy Purview - Place (Risk Location)"),
-    ("pp_property_covered", "Policy Purview - Property (Item Covered)"),
-    ("pp_risk_occupancy", "Policy Purview - Risk Occupancy"),
-    ("pp_insurable_interest", "Policy Purview - Insurable Interest"),
+    ("fire_pp_validity", "Policy Purview - Policy Validity"),
+    ("fire_pp_place", "Policy Purview - Place (Risk Location)"),
+    ("fire_pp_property", "Policy Purview - Property (Item Covered)"),
+    ("fire_pp_occupancy", "Policy Purview - Risk Occupancy"),
+    ("fire_pp_interest", "Policy Purview - Insurable Interest"),
 ]
 
 _FIRE_FINAL = [
-    ("insured_claim", "Insured's Claim"),
-    ("provision_amount", "Provision"),
-    ("status", "Status"),
-    ("documents_collected", "Documents Collected"),
+    ("fire_insured_claim", "Insured's Claim"),
+    ("fire_provision_text", "Provision"),
+    ("lor_date", "LOR Date"),
+    ("fire_status", "Status"),
 ]
 
 

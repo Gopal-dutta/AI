@@ -1,0 +1,17 @@
+{
+  "doc_id": "src_plumber_continuation",
+  "description": "A table that continues on the next page without repeating its header.",
+  "synthetic": true,
+  "pages": [
+    {
+      "page_no": 1,
+      "method": "plumber(conf=0.9)",
+      "text": "Policy No. : SYN-CONT-01 Policy Schedule Period of Insurance Premium Sum Insured Page 1 of 2\n\n[TABLE]\nSl. No. | Description | Sum Insured\n1 | Item A | 100000\n2 | Item B | 200000\n[/TABLE]"
+    },
+    {
+      "page_no": 2,
+      "method": "plumber(conf=0.9)",
+      "text": "Policy No. : SYN-CONT-01 Policy Schedule Period of Insurance Premium Sum Insured Page 2 of 2\n\n[TABLE]\n3 | Item C | 300000\n4 | Item D | 400000\n[/TABLE]"
+    }
+  ]
+}

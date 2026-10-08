@@ -1,0 +1,12 @@
+{
+  "doc_id": "src_plumber_malformed",
+  "description": "A [TABLE] block whose separators admit no credible grid (2, 1, 0 separators): must fall back to raw text with STRUCTURE_LOSS, never be guessed. A sound table follows on the same page.",
+  "synthetic": true,
+  "pages": [
+    {
+      "page_no": 1,
+      "method": "plumber(conf=0.9)",
+      "text": "Policy No. : SYN-BAD-01 Policy Schedule Sum Insured Period of Insurance Premium 100\n\n[TABLE]\nA | B | C\nD | E\nF\n[/TABLE]\n\n[TABLE]\nSl. No. | Item | Sum Insured\n1 | Stock | 100000\n[/TABLE]"
+    }
+  ]
+}

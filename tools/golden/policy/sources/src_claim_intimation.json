@@ -1,0 +1,12 @@
+{
+  "doc_id": "src_claim_intimation",
+  "description": "A claim intimation e-mail quoting policy number, period, sum insured and premium: claim_form, never a schedule.",
+  "synthetic": true,
+  "pages": [
+    {
+      "page_no": 1,
+      "method": "plumber(conf=0.9)",
+      "text": "From: Claims Desk Sent: Monday, 01 June 2026 10:00 To: Surveyor Subject: Claim intimation - SYN-FL-01\nDear Sir, we wish to intimate a loss under Policy No SYN-FL-01, Period of Insurance 01-01-2026 to 31-12-2026, Sum Insured Rs 5,00,000.\nDate of loss 30-05-2026. Cause of loss: fire. Estimated loss Rs 2,00,000. Premium paid."
+    }
+  ]
+}

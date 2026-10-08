@@ -104,12 +104,13 @@ def _sha1_of(data: bytes) -> str:
     return hashlib.sha1(data).hexdigest()
 
 
-def _cache_get(key: str) -> Optional[List[str]]:
+def _cache_get(key: str) -> Optional[dict]:
     try:
         fp = os.path.join(_CACHE_DIR, f"{key}.json")
         if os.path.exists(fp):
             with open(fp, encoding="utf-8") as f:
-                return json.load(f).get("pages")
+                d = json.load(f)
+                return d if isinstance(d.get("pages"), list) else None
     except Exception:
         pass
     return None
@@ -235,8 +236,26 @@ def _pdf_page_count(file_path: str) -> int:
         return 0
 
 
-def _align_to_pages(pages: List[str], expected: int, label: str = "") -> List[str]:
-    """Force one slot per source page, in order.
+# Sarvam's md output for a multi-page job is ONE text whose pages are joined
+# by a markdown thematic break -- a line holding only "---" between blank
+# lines. Measured on the real OCR cache: a 4-page FIR came back as one text
+# with 3 breaks, a 3-page account statement with 2. A page that itself prints
+# a horizontal rule adds a break, which is why the count must MATCH before the
+# text is split (see _align_to_pages).
+_PAGE_SEP_RE = re.compile(r"\n[ \t]*\n[ \t]*-{3,}[ \t]*\n[ \t]*\n")
+
+
+def _split_on_separators(pages: List[str]) -> List[str]:
+    """Every text split at the page separators, in order (blank parts kept:
+    a blank page is a real page slot)."""
+    out: List[str] = []
+    for p in pages:
+        out.extend(x.strip() for x in _PAGE_SEP_RE.split("\n\n" + (p or "") + "\n\n"))
+    return out
+
+
+def _align_to_pages(pages: List[str], expected: int, label: str = ""):
+    """(texts, uncertain) -- exactly one text slot per source page, in order.
 
     A long PDF is OCR'd as several <=10-page jobs and the results are
     CONCATENATED, so position i of the joined list is taken to be source page i.
@@ -245,28 +264,49 @@ def _align_to_pages(pages: List[str], expected: int, label: str = "") -> List[st
     of the document, silently. Callers then attribute a value to the wrong page
     (citations, extraction windows, `sarvam_prepass`'s index mapping).
 
-    Padding a short answer with blanks keeps every other page on its own index:
-    a missing page reads as a blank page, which is visible, instead of
-    corrupting the pages after it. A longer-than-expected answer keeps its
-    extra text on the LAST slot rather than discarding it.
+    1. As many texts as pages: taken as they are.
+    2. Otherwise, when splitting at Sarvam's page separators yields EXACTLY one
+       part per page, that split is the page alignment (deterministic).
+    3. Otherwise the alignment is AMBIGUOUS: nothing is dropped (a short answer
+       is padded with blank slots, a long one folds its surplus into the last
+       slot) and `uncertain` is True, so the caller marks those pages instead
+       of presenting a guessed page number as a fact.
     """
     if expected <= 0:
-        return pages
+        return list(pages), False
     n = len(pages)
     if n == expected:
-        return pages
+        return list(pages), False
+    if n and any((p or "").strip() for p in pages):
+        parts = _split_on_separators(pages)
+        if len(parts) == expected:
+            return parts, False
+    where = f" of {label}" if label else ""
     if n < expected:
-        log.warning("sarvam OCR returned %d text(s) for %d page(s)%s — the "
-                    "missing page(s) are recorded BLANK so the remaining pages "
-                    "keep their own page numbers", n, expected,
-                    f" of {label}" if label else "")
-        return list(pages) + [""] * (expected - n)
-    log.warning("sarvam OCR returned %d text(s) for %d page(s)%s — the surplus "
-                "is appended to the last page rather than dropped", n, expected,
-                f" of {label}" if label else "")
+        log.warning("sarvam OCR returned %d text(s) for %d page(s)%s and its page "
+                    "separators do not match -- page ALIGNMENT UNCERTAIN; the text "
+                    "is kept and the missing slot(s) recorded blank", n, expected, where)
+        return list(pages) + [""] * (expected - n), True
+    log.warning("sarvam OCR returned %d text(s) for %d page(s)%s -- page ALIGNMENT "
+                "UNCERTAIN; the surplus is appended to the last page rather than "
+                "dropped", n, expected, where)
     head = list(pages[:expected - 1])
     tail = "\n\n".join(p for p in pages[expected - 1:] if p and p.strip())
-    return head + [tail]
+    return head + [tail], True
+
+
+def _repair_cached(pages: List[str]):
+    """(pages, uncertain) for a cache entry written before separator splitting:
+    [whole text, "", "", ...] is re-split for free when its separators match
+    the slot count. Idempotent on an already aligned entry."""
+    if len(pages) > 1 and (pages[0] or "").strip() \
+            and not any((p or "").strip() for p in pages[1:]):
+        parts = _split_on_separators(pages[:1])
+        if len(parts) == len(pages):
+            return parts, False
+        if len(parts) > 1:              # a multi-page text that cannot be placed
+            return pages, True
+    return pages, False
 
 
 def _run_one_job(file_path: str, language: str, timeout: int) -> List[str]:
@@ -323,10 +363,14 @@ def _run_one_job(file_path: str, language: str, timeout: int) -> List[str]:
 
 
 # ── public API ────────────────────────────────────────────────────────────────
-def sarvam_ocr_pdf(pdf_path: str, language: Optional[str] = None) -> List[str]:
+def sarvam_ocr_pdf(pdf_path: str, language: Optional[str] = None,
+                   unaligned: Optional[set] = None) -> List[str]:
     """OCR a whole PDF via Sarvam Vision. Auto-splits into <=10-page jobs,
     preserves order, caches by file hash, auto language by default.
-    Returns page texts in the ORIGINAL language of the document."""
+    Returns page texts in the ORIGINAL language of the document, one per
+    source page. `unaligned`, when given, receives the 0-based indices of the
+    pages whose placement could not be established (_align_to_pages)."""
+    _unal = unaligned if unaligned is not None else set()
     if not _api_key():
         log.warning("SARVAM_API_KEY not set — sarvam OCR skipped")
         return []
@@ -339,8 +383,12 @@ def sarvam_ocr_pdf(pdf_path: str, language: Optional[str] = None) -> List[str]:
     ck = _sha1_of(raw + language.encode() + _CACHE_V)
     cached = _cache_get(ck)
     if cached is not None:
-        log.info("sarvam OCR cache hit: %s (%d pages)", os.path.basename(pdf_path), len(cached))
-        return cached
+        pages, bad = _repair_cached(cached["pages"])
+        _unal.update(int(i) for i in (cached.get("meta") or {}).get("unaligned") or [])
+        if bad:
+            _unal.update(range(len(pages)))
+        log.info("sarvam OCR cache hit: %s (%d pages)", os.path.basename(pdf_path), len(pages))
+        return pages
 
     try:
         from pypdf import PdfReader, PdfWriter
@@ -354,8 +402,10 @@ def sarvam_ocr_pdf(pdf_path: str, language: Optional[str] = None) -> List[str]:
     _base = os.path.basename(pdf_path)
     try:
         if reader is None or n <= limit:
-            all_pages = _align_to_pages(
+            all_pages, bad = _align_to_pages(
                 _run_one_job(pdf_path, language, timeout), n, _base)
+            if bad:
+                _unal.update(range(len(all_pages)))
         else:
             for start in range(0, n, limit):
                 stop = min(start + limit, n)
@@ -369,9 +419,12 @@ def sarvam_ocr_pdf(pdf_path: str, language: Optional[str] = None) -> List[str]:
                     # Each chunk is aligned to ITS OWN page count before being
                     # appended, so a short answer cannot shift the chunks after
                     # it (see _align_to_pages).
-                    all_pages.extend(_align_to_pages(
+                    part, bad = _align_to_pages(
                         _run_one_job(chunk, language, timeout), stop - start,
-                        "%s pages %d-%d" % (_base, start + 1, stop)))
+                        "%s pages %d-%d" % (_base, start + 1, stop))
+                    if bad:
+                        _unal.update(range(start, stop))
+                    all_pages.extend(part)
                 finally:
                     try: os.unlink(chunk)
                     except Exception: pass
@@ -383,11 +436,13 @@ def sarvam_ocr_pdf(pdf_path: str, language: Optional[str] = None) -> List[str]:
         script = detect_script("\n".join(all_pages))
         log.info("sarvam OCR done: %s — %d pages — detected script: %s",
                  os.path.basename(pdf_path), len(all_pages), script)
-        _cache_put(ck, all_pages, meta={"detected_script": script, "language_hint": language})
+        _cache_put(ck, all_pages, meta={"detected_script": script, "language_hint": language,
+                                        "unaligned": sorted(_unal)})
     return all_pages
 
 
-def sarvam_prepass(pdf_path: str, include_empty: bool = False) -> Dict[int, str]:
+def sarvam_prepass(pdf_path: str, include_empty: bool = False,
+                   unaligned: Optional[set] = None) -> Dict[int, str]:
     """SMART PRE-PASS for engine.extract_pdf_text (cloud+sarvam mode).
 
     1. pdfplumber finds which pages already have usable digital text (free).
@@ -397,6 +452,8 @@ def sarvam_prepass(pdf_path: str, include_empty: bool = False) -> Dict[int, str]
        are left for the normal pdfplumber path.  With ``include_empty=True``,
        a completed-but-empty OCR result is retained as ``""`` so the caller
        can record the attempt and avoid buying the identical page OCR again.
+       `unaligned`, when given, receives the ORIGINAL page indices whose OCR
+       page placement is uncertain (sarvam_ocr_pdf).
 
     Any failure returns {} — the engine then falls back to its existing
     per-page Google/local pipeline, so indexing never dies.
@@ -452,14 +509,17 @@ def sarvam_prepass(pdf_path: str, include_empty: bool = False) -> Dict[int, str]
         log.warning("sarvam prepass mini-pdf failed: %s", e)
         return {}
 
+    _mini_unal: set = set()
     try:
-        texts = sarvam_ocr_pdf(mini)
+        texts = sarvam_ocr_pdf(mini, unaligned=_mini_unal)
     finally:
         try: os.unlink(mini)
         except Exception: pass
 
     if not texts:
         return {}
+    if unaligned is not None:
+        unaligned.update(scanned_idx[i] for i in _mini_unal if i < len(scanned_idx))
     out: Dict[int, str] = {}
     for pos, orig_idx in enumerate(scanned_idx):
         if pos < len(texts):

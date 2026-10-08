@@ -1,0 +1,262 @@
+{
+  "id": "AKG_DL_26-27_04118",
+  "kind": "real",
+  "description": "Machinery breakdown; one scheduled motor (SU-12) fails. The annexure's item value measures the damaged machine; the aggregate MB value is a parent; the per-machine excess needs the machine's value as base.",
+  "scenario": "winding-to-body earth fault on the SU-12 132 kW motor",
+  "source_files": [
+    "storage/uploads/AKG_DL_26-27_04118/2.1-Policy.pdf",
+    "storage/uploads/AKG_DL_26-27_04118/2.2-Policy Annexure.pdf"
+  ],
+  "review": {
+    "status": "draft"
+  },
+  "uncertainty": false,
+  "policy_truth": {
+    "program_family": "machinery_breakdown",
+    "recognition_level": "known_family",
+    "documents": [
+      {
+        "doc": "2.1-Policy.pdf",
+        "role": "schedule"
+      },
+      {
+        "doc": "2.2-Policy Annexure.pdf",
+        "role": "annexure",
+        "subrole": "insured_item_list"
+      },
+      {
+        "doc": "Claim Form.pdf",
+        "role": "claim_form"
+      }
+    ],
+    "sections": [
+      {
+        "sid": "S1",
+        "title": "Machinery Breakdown Insurance Policy Schedule",
+        "family": "machinery_breakdown",
+        "interest": "material_damage",
+        "insuring_status": "granted",
+        "heading_present": true,
+        "subject_matters": [
+          "plant_machinery"
+        ]
+      }
+    ],
+    "values": [
+      {
+        "vid": "v1",
+        "sid": "S1",
+        "label": "MACHINERY BREAKDOWN",
+        "raw": "6736601",
+        "amount": 6736601,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "2.1-Policy.pdf"
+        }
+      },
+      {
+        "vid": "v2",
+        "sid": "S1",
+        "label": "SU-12 132 KW, 3 Phase, Induction Motor",
+        "raw": "250000",
+        "amount": 250000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "2.2-Policy Annexure.pdf"
+        },
+        "subject_matter": "plant_machinery",
+        "property_category": "induction_motor",
+        "item_id": "SU-12"
+      },
+      {
+        "vid": "v3",
+        "sid": "S1",
+        "label": "SU-13 2.5 Ton Hammer with Accessories",
+        "raw": "250000",
+        "amount": 250000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "2.2-Policy Annexure.pdf"
+        },
+        "subject_matter": "plant_machinery",
+        "item_id": "SU-13"
+      },
+      {
+        "vid": "v4",
+        "sid": "S1",
+        "label": "For all equipments/ machineries except given below",
+        "raw": "1.0% of Sum Insured for each machine subject to a minimum of Rs. 2,500/-",
+        "amount": null,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "minimum of Rs. 2,500/-"
+          }
+        },
+        "value_concept": "deductible",
+        "value_state": "wording",
+        "limit_type": "percentage",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "2.1-Policy.pdf"
+        },
+        "percentage": 1,
+        "aggregation_basis": "each_machine"
+      },
+      {
+        "vid": "v5",
+        "sid": "S1",
+        "label": "Furnace Transformers",
+        "raw": "Excess shall be 2% of Sum Insured subject to minimum of Rs. 250/-",
+        "amount": null,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "minimum of Rs. 250/-"
+          }
+        },
+        "value_concept": "deductible",
+        "value_state": "wording",
+        "limit_type": "percentage",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "2.1-Policy.pdf"
+        },
+        "percentage": 2
+      }
+    ],
+    "relations": [
+      {
+        "type": "component_of",
+        "source": "v2",
+        "target": "v1",
+        "strength": "candidate",
+        "evidence": [
+          "same_section"
+        ]
+      }
+    ],
+    "state": {
+      "period": [
+        "2025-10-01T20:00",
+        "2026-09-30T23:59"
+      ],
+      "status_at_loss": "in_period"
+    }
+  },
+  "claim_truth": {
+    "loss_date": "2026-09-21",
+    "reported_cause": "Short circuit (winding-to-body earth fault)",
+    "normalized_peril": "mechanical_electrical_breakdown",
+    "affected": [
+      {
+        "item": "SU-12 132 kW (180 HP) motor",
+        "subject_matter": "plant_machinery",
+        "property_category": "induction_motor",
+        "identifier": "SU-12"
+      }
+    ],
+    "risk_stage": "operational",
+    "values": [
+      {
+        "label": "Intimated loss (website API)",
+        "amount": 70000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "claim_value",
+        "origin": {
+          "source_type": "website_api"
+        }
+      }
+    ],
+    "third_party_damage": "false",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S1",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "prima_facie_admissible",
+    "operative_value": {
+      "status": "resolved",
+      "vids": [
+        "v2"
+      ],
+      "reason_code": "MEASURES_DAMAGED_INTEREST",
+      "why": "the scheduled item value of SU-12 measures the damaged machine"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v2",
+        "role": "operative_primary",
+        "reason_code": "MEASURES_DAMAGED_INTEREST"
+      },
+      {
+        "vid": "v1",
+        "role": "parent_limit",
+        "reason_code": "PARENT_LIMIT"
+      },
+      {
+        "vid": "v3",
+        "role": "competitor",
+        "reason_code": "NOT_INSURED_SUBJECT"
+      }
+    ],
+    "excess": {
+      "status": "selected",
+      "vid": "v4",
+      "candidates": [
+        "v4",
+        "v5"
+      ],
+      "reason_code": "TRIGGER_MET"
+    },
+    "missing_information": []
+  },
+  "must_extract": [
+    "MACHINERY BREAKDOWN",
+    "SU-12 132 KW, 3 Phase, Induction Motor",
+    "For all equipments/ machineries except given below"
+  ],
+  "must_not_infer": [
+    "the aggregate MB value is the damaged machine's value"
+  ],
+  "must_never_be_primary_si": [
+    "MACHINERY BREAKDOWN",
+    "For all equipments/ machineries except given below"
+  ]
+}

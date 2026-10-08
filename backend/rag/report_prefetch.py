@@ -15,7 +15,9 @@ from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 # Canonical report text: English, one money format, one list model. Applied at
 # the field write choke point (_clean) so the report DATA is canonical, not
 # only its rendering.
-from backend.rag.report_text import canonical_report_text, fmt_money
+from backend.rag.report_text import (canonical_report_text, fmt_money,
+                                     MD_UNDERSCORE_RE as _MD_UNDERSCORE_RE,
+                                     NUM_UNIT_RE as _NUM_UNIT_RE)
 
 # One in-flight precompute per case/profile (see precompute_report_assets).
 _PREFETCH_LOCKS: Dict[Tuple[str, str], threading.Lock] = {}
@@ -164,13 +166,13 @@ def _fmt_name(v: str) -> str:
 def _strip_md(text: str) -> str:
     if not text: return ""
     text = re.sub(r"\*{1,3}(.*?)\*{1,3}", r"\1", text, flags=re.DOTALL)
-    text = re.sub(r"_{1,2}(.*?)_{1,2}", r"\1", text, flags=re.DOTALL)
+    text = _MD_UNDERSCORE_RE.sub(r"\1", text)
     text = re.sub(r"^\s*[-*#>]+\s*", "", text, flags=re.MULTILINE)
     return _gc(text).strip()
 
 def _fix_spacing(text: str) -> str:
     if not text: return ""
-    text = re.sub(r"(\d)([A-Z])", r"\1 \2", text)
+    text = _NUM_UNIT_RE.sub(r"\1 \2", text)
     for old, new in [("GROUNDMOUNTED","GROUND MOUNTED"),("SOLARPOWERPLANT","SOLAR POWER PLANT"),
                      ("WINDPOWERPLANT","WIND POWER PLANT"),("INDUSTRIALALLRISK","INDUSTRIAL ALL RISK")]:
         text = text.replace(old, new)
@@ -249,6 +251,82 @@ _API_AUTHORITATIVE = {
 }
 
 
+def _prime_policy_v2(repo: Dict[str, Any], session_id: str,
+                     all_pages: List[Tuple[str, int, str]], router=None) -> None:
+    """POLICY_ENGINE=v2 only: this run's inputs for the policy engine, placed on the
+    repo (run-local, `_v2_*`, never persisted) — the policy documents' page text and
+    the CLAIM documents' page text (the OCR engine's own cache, never a new OCR), the
+    website API claim record, and the injected P9 mapping call (the classify tier).
+    Only the P9 mapping cache is ever re-saved (`_save_policy_mapping`)."""
+    from backend.policy_engine.adapter import claim_documents, stored_pages
+    from backend.rag.ingestion import session_upload_dir
+    folder = session_upload_dir(session_id)
+    # ONE split (the adapter's, the same one its claim model reads): a policy-class
+    # document P8's S0 did not read as a contract is claim evidence, never both
+    claim_names = sorted(claim_documents(repo))
+    names = [n for n in (repo.get("doc_types") or {}) if n not in claim_names]
+    fallback: Dict[str, List[dict]] = {}
+    for fn, pno, text in all_pages or []:
+        fallback.setdefault(fn, []).append({"page_no": pno, "text": text or "", "method": ""})
+    repo["_v2_pages"] = stored_pages(folder, names, fallback)
+    # P9: claim facts are grounded against the CLAIM documents' own stored text only
+    repo["_v2_claim_pages"] = stored_pages(folder, claim_names, fallback)
+    if router is not None:
+        repo["_v2_mapping_call"] = _mapping_call(router, session_id)
+    api: Dict[str, Any] = {}
+    try:
+        with open(os.path.join(folder, "_api_fields.json"), encoding="utf-8") as fh:
+            api = (json.load(fh) or {}).get("raw_summary") or {}
+    except Exception:
+        api = {}
+    repo["_v2_api_record"] = api
+
+
+def _mapping_call(router, session_id: str):
+    """POLICY_ENGINE=v2 (P9): the ONE claim-to-policy mapping call, injected into the
+    engine's mapping stage — the classify tier, its own ledger operation, the event's
+    claim facts as the cached prefix (rule 1 of the mapping prompt reads them), the
+    completion contract carried back as (text, complete). A86: the reply's transport shape is requested
+    through the provider's native structured output; the engine still parses it strictly."""
+    def call(prompt: str, prefix: str, max_tokens: int):
+        from backend.llm.router import call_with_completion, case_scope
+        from backend.policy_engine.adapter import p9_reply_schema
+        with case_scope(session_id, "policy_mapping"):
+            oc = call_with_completion(router, "cached_complete", prompt, cache_context=prefix,
+                                      task="classify", max_tokens=max_tokens,
+                                      output_schema=p9_reply_schema(prompt))
+        return oc.text, oc.complete
+    return call
+
+
+def _save_policy_mapping(repo: Dict[str, Any], session_id: str) -> None:
+    """POLICY_ENGINE=v2 (P9): persist a NEW mapping result (the cache the next run
+    reuses for identical inputs) — the repo as built, without this run's `_v2_*`
+    inputs; nothing else of the repo changes here."""
+    if not repo.pop("_v2_mapping_dirty", False):
+        return
+    from backend.rag.doc_repo import _save_repo
+    _save_repo(session_id, {k: v for k, v in repo.items()
+                            if not k.startswith("_v2_") and k != "_page_kinds"})
+
+
+def _api_locks(key: str, v: Any) -> bool:
+    """Whether an API value locks `key`. Blankish never does; under POLICY_ENGINE=v2 a
+    PLACEHOLDER ('Other', 'NA', 'Unknown' ...) of a policy-core key does not either
+    (plan 17 Q7: it ranks below the policy document). v1 is unchanged."""
+    if _is_blankish(v):
+        return False
+    if key in _POLICY_CORE_KEYS:
+        from backend.policy_engine import engine_version as _pe_version
+        if _pe_version() == "v2":
+            from backend.policy_engine.adapter import is_api_placeholder
+            return not is_api_placeholder(v)
+    return True
+
+
+_POLICY_CORE_KEYS = {"policy_no", "policy_period", "insured", "insurer"}
+
+
 def _restore_api_authoritative(fields: Dict[str, str], prov: Dict[str, Any],
                                api_fields: Dict[str, str]) -> None:
     """Re-assert every non-blank API-authoritative value. Mutates in place.
@@ -258,13 +336,59 @@ def _restore_api_authoritative(fields: Dict[str, str], prov: Dict[str, Any],
     """
     for k in _API_AUTHORITATIVE:
         v = (api_fields or {}).get(k)
-        if _is_blankish(v):
+        if not _api_locks(k, v):
             continue
         v = str(v).strip()
         if str(fields.get(k, "")).strip() != v:
             log.info("API precedence: restoring %s from website API", k)
             fields[k] = v
         prov[k] = {"source": "website_api"}
+
+
+def _canonical_parties(fields: Dict[str, str], prov: Dict[str, Any],
+                       api_fields: Dict[str, str],
+                       repo: Optional[Dict[str, Any]] = None) -> None:
+    """insured / insurer, the last word. Mutates in place.
+
+    The website API's legal NAME always wins; its own address when it gives
+    one, else the address the documents supplied. The name ends at its legal
+    form ("X LTD-Unit-II" -> name "X LTD", "Unit-II" joins the address).
+    Several writers above (regex rebuilds, the AI key-field pass, the repo
+    filler) replace these values, so the rule is asserted once, here. The
+    split halves are written too, so no consumer re-derives them."""
+    from backend.rag.report_text import (canonical_party, merge_party, split_party,
+                                         extend_person_name)
+    for k in ("insured", "insurer"):
+        api, cur = (api_fields or {}).get(k), fields.get(k, "")
+        if not _api_locks(k, api):
+            v = canonical_party(cur)
+        else:
+            v = merge_party(api, cur)
+            prov[k] = dict(prov.get(k) or {}, source="website_api")
+            # A PERSON's name the API shortened ("A B" where every document
+            # says "A B C") is completed from the documents -- only when
+            # several documents agree; never an entity's legal name.
+            if k == "insured" and repo:
+                from backend.rag.doc_repo import repo_get_all
+                _nm, _ad = split_party(v)
+                _docs = [str(c.get("value") or "").split("\n")[0]
+                         for c in repo_get_all(repo, "insured")]
+                _docs += [str(vv) for c in repo_get_all(repo, "key_values")
+                          if isinstance(c.get("value"), dict)
+                          for kk, vv in c["value"].items()
+                          if re.search(r"insured|account\s*holder", str(kk), re.I)]
+                _full, _srcs = extend_person_name(_nm, _docs)
+                if _full != _nm:
+                    v = _full + ("\n" + _ad if _ad else "")
+                    prov[k] = dict(prov[k], name_completed_from_documents=_srcs,
+                                   api_name=_nm)
+        if not v:
+            continue
+        fields[k] = _fmt_name(v)
+        name, addr = split_party(fields[k])
+        fields[k + "_name"] = re.sub(r"^\s*M\s*/\s*s\.?\s+", "", name, flags=re.I)
+        fields[k + "_address"] = addr
+        prov[k + "_name"] = prov[k + "_address"] = {"source": "derived:" + k}
 
 
 class JSONParseResult(NamedTuple):
@@ -731,6 +855,12 @@ _COVERAGE_NOTES: Dict[str, List[str]] = {}
 # and mtime, so a re-uploaded or re-OCR'd document invalidates it immediately.
 _PAGES_MEMO: Dict[Any, List[Tuple[str, int, str]]] = {}
 _PAGES_COV_MEMO: Dict[Any, List[str]] = {}
+# How each page was READ -- 'digital' (the document's own text layer on a page
+# that is not a raster scan) or 'ocr' -- per case: {file: {page: kind}}. The
+# reconciliation uses it to tell a document's exact text from an OCR reading
+# (repo_fill.spec_conflicts). Same key and lifetime as the page memo.
+_PAGE_KINDS: Dict[str, Dict[str, Dict[str, str]]] = {}
+_PAGES_KIND_MEMO: Dict[Any, Dict[str, Dict[str, str]]] = {}
 _pages_memo_lock = threading.Lock()
 
 
@@ -738,6 +868,7 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
     import glob as _glob
     pages: List[Tuple[str,int,str]] = []
     _cov: List[str] = []
+    kinds: Dict[str, Dict[str, str]] = {}
     # P0-5: session_id arrives from a path parameter
     # (/api/report/prefetch/{session_id}). Joined raw it is a directory
     # traversal. session_upload_dir() is the one resolver (sanitize + project
@@ -778,6 +909,7 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
         _hit = _PAGES_MEMO.get(_sig)
         if _hit is not None:
             _cached_cov = _PAGES_COV_MEMO.get(_sig) or []
+            _PAGE_KINDS[session_id] = _PAGES_KIND_MEMO.get(_sig) or {}
             if _cached_cov:
                 _COVERAGE_NOTES[session_id] = list(_cached_cov)
             return list(_hit)
@@ -799,9 +931,29 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
                         "remaining %s page(s) is NOT in this report."
                         % (fn, res.get("page_count") or "?",
                            res.get("page_count_total") or "?", _tp))
+                try:
+                    from backend.ocr.engine import _scanned_page_set
+                    _scans = _scanned_page_set(p)
+                except Exception:
+                    _scans = None          # unknown -> nothing counts as digital
+                _unal = [str(pg.get("page")) for pg in res.get("pages", [])
+                         if pg.get("method") == "sarvam_unaligned"]
+                if _unal:
+                    _cov.append(
+                        "OCR_PAGE_ALIGNMENT_UNCERTAIN: %s - the OCR text of page(s) %s "
+                        "could not be placed on its source page with certainty; "
+                        "page citations there may be off. Nothing was dropped."
+                        % (fn, ", ".join(_unal)))
                 for pg in res.get("pages", []):
                     t = str(pg.get("text") or "").strip()
-                    if t: pages.append((fn, int(pg.get("page") or 0), t))
+                    _pn = int(pg.get("page") or 0)
+                    if t: pages.append((fn, _pn, t))
+                    # digital = the engine took the page's own text layer on a
+                    # page that is not a raster scan (engine._process_page).
+                    kinds.setdefault(fn, {})[str(_pn)] = (
+                        "digital" if _scans is not None and (_pn - 1) not in _scans
+                        and str(pg.get("method") or "").startswith("plumber(")
+                        else "ocr")
             except Exception as e:
                 log.warning("OCR read failed for %s (%s) — raw text fallback", fn, e)
                 try:
@@ -819,10 +971,13 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
             # engine.extract_image_text). No second implementation.
             try:
                 from backend.rag.ingestion import _extract_text_from_file
+                _kind = "digital" if _ext in (".docx", ".xlsx", ".txt") else "ocr"
                 for _i, _d in enumerate(_extract_text_from_file(p) or [], 1):
                     t = str(getattr(_d, "text", "") or "").strip()
                     if t:
-                        pages.append((fn, int((_d.metadata or {}).get("page", _i)), t))
+                        _pn = int((_d.metadata or {}).get("page", _i))
+                        pages.append((fn, _pn, t))
+                        kinds.setdefault(fn, {})[str(_pn)] = _kind
             except Exception as e:
                 log.warning("text read failed for %s: %s", fn, e)
     if not pages:
@@ -843,8 +998,11 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
         if len(_PAGES_MEMO) > 8:
             _PAGES_MEMO.clear()
             _PAGES_COV_MEMO.clear()
+            _PAGES_KIND_MEMO.clear()
         _PAGES_MEMO[_sig] = list(pages)
         _PAGES_COV_MEMO[_sig] = list(_cov)
+        _PAGES_KIND_MEMO[_sig] = kinds
+        _PAGE_KINDS[session_id] = kinds
     return pages
 
 
@@ -1952,6 +2110,12 @@ def _strict_addr_clean(addr: str) -> str:
         r"Date\s*of\s*Birth", r"Nationality", r"Aadhaar",
         r"Authorized\s*Signatory", r"Authorised\s*Signatory",
         r"For\s*&?\s*On\s*Behalf",
+        # Document furniture, never an address: a "next line" that is really the
+        # next PAGE (its running header and policy wording) when the text layer
+        # reads one page per line.
+        r"Page\s*\d+\s*(?:of|/)\s*\d+", r"\bCLAUSES?\b", r"\bEndorsements?\b",
+        r"\bExclusions?\b", r"\bWarrant", r"\bTerrorism\b", r"\bCoverages?\b",
+        r"Attached\s*to\s*and\s*forming",
     )
     for term in _TERMINATORS:
         addr = re.split(rf"\s*[IΙ|,]*\s*{term}", addr, flags=re.I)[0]
@@ -2146,6 +2310,20 @@ def _extract_co_insurance_as_text(policy_text: str) -> str:
 
 def _extract_insurer_claim_no_impl(full_text: str, fields: Dict[str, str]) -> None:
     """Extract actual insurer claim number — private impl called from _extract_insurer_claim_no."""
+    # Priority 0: the claim the correspondence registers under THIS case's policy
+    # ("Claim Number X ... Policy No. Y" in one block). A case with two claims
+    # under two policies gets its own policy's claim, never the other's -- and a
+    # claim number paired with another policy is never borrowed by the patterns
+    # below.
+    from backend.rag.policy_particulars import claim_references, claim_for_policy, _norm_no
+    refs = claim_references({"_case": [(1, full_text)]})
+    n_pol = len({_norm_no(r["policy_no"]) for r in refs if r["policy_no"]}) or 1
+    claim, _why = claim_for_policy(refs, fields.get("policy_no", ""), n_pol)
+    if claim:
+        fields["insurer_claim_no"] = claim
+        return
+    if any(r["policy_no"] for r in refs):
+        return
     # Priority 1: Email Subject line format
     subj_m = re.search(
         r"Subject[:\s]+.*?(?:Claim\s*Number|Claim\s*No\.?)\s+"
@@ -2178,13 +2356,16 @@ def _extract_insurer_claim_no_impl(full_text: str, fields: Dict[str, str]) -> No
         fields["insurer_claim_no"] = m.group(1)
         return
     
-    # Priority 5: Generic claim no — only if >= 12 chars (not email thread refs)
-    m = re.search(r"(?:Claim\s*(?:No|Number|Ref)\.?\s*[:\-]?\s*)([A-Z0-9\-]{12,25})", full_text, re.I)
-    if m:
-        val = m.group(1).strip()
+    # Priority 5: Generic claim no — only if >= 12 chars (not email thread refs).
+    # Public-sector insurers print '/'-separated numbers (e.g. 123456/11/2027/00001234);
+    # the class used to stop at the first '/', so no such claim number was ever read.
+    for m in re.finditer(r"(?:Claim\s*(?:No|Number|Ref)\.?\s*[:\-]?\s*)([A-Z0-9][A-Z0-9/\-]{11,40})",
+                         full_text, re.I):
+        val = m.group(1).strip().rstrip("/-")
         pol_no = fields.get("policy_no", "")
-        if val != pol_no:
+        if len(re.findall(r"\d", val)) >= 6 and _norm_no(val) != _norm_no(pol_no):
             fields["insurer_claim_no"] = val
+            return
 
 
 def _smart_excess_selection(full_text: str, fields: Dict[str, str], router=None) -> str:
@@ -4700,8 +4881,12 @@ def _precompute_report_assets(
         # rather than pay for it twice; it runs after the repo stage only if
         # the value is still missing.
         # (Fire: deferred, and the deferred call is then never made.)
-        _defer_excess = ((os.getenv("USE_REPO_PIPELINE", "false").lower() == "true"
-                          or _fire) and bool(all_pages))
+        # POLICY_ENGINE=v2 (read once per run): the policy engine's projection is
+        # the ONE policy writer; every v1 policy AI / regex fallback below is off.
+        from backend.policy_engine import engine_version as _pe_version
+        _pe_v2 = _pe_version() == "v2"
+        _defer_excess = (((os.getenv("USE_REPO_PIPELINE", "false").lower() == "true"
+                           or _fire) and bool(all_pages)) or _pe_v2)
         fields = _post_process_fields(fields, all_pages, _api_fields,
                                       defer_policy_excess=_defer_excess)
         log.info("⏱ [%.1fs] post-process done: %d fields", time.time()-start, len(fields))
@@ -4959,6 +5144,13 @@ def _precompute_report_assets(
                                   persist=True,
                                   loss_context=build_loss_context(fields),
                                   profile="fire" if _fire else "")
+                # How each page was read (digital text vs OCR), for the
+                # reconciliation's verification rule. Not persisted: it is a
+                # property of this run's page reads.
+                from backend.rag.ingestion import sanitize_id as _sid_pk
+                repo["_page_kinds"] = _PAGE_KINDS.get(_sid_pk(session_id)) or {}
+                if _pe_v2:
+                    _prime_policy_v2(repo, session_id, all_pages, router)
                 log.info("⏱ [%.1fs] repo built (%d docs)", time.time()-start,
                          len(repo.get("documents", {})))
 
@@ -5009,7 +5201,33 @@ def _precompute_report_assets(
         # verdict on every row. It no longer does (there is ONE judgement, not
         # two), so a case that never reaches this stage has no verdicts at all
         # and fail-closed inclusion empties every provision section.
-        if _use_repo and repo:
+        _pe_holder = repo          # where the v2 projection's snapshot lives
+        if _pe_v2 and not (_use_repo and repo):
+            # v2 reads the case's structured policy extraction; without the repo
+            # there is nothing to convert. Fail CLOSED — never a v1 policy call.
+            from backend.policy_engine import adapter as _pe_ad
+            _pe_nr: Dict[str, Any] = {}
+            _pe_ad.fail_closed(_pe_nr, fields, prov, RuntimeError(
+                "no structured policy extraction (repo pipeline off or not built)"),
+                department="Fire" if _fire else "Engineering",
+                protected=("website_api", "api", "manual"))
+            _pe_holder = _pe_nr
+        elif _use_repo and repo and _pe_v2:
+            # ── POLICY_ENGINE=v2: THE ONE AUTHORITATIVE POLICY STAGE ────────
+            # The policy engine (model -> P9 mapping -> derive -> adapter)
+            # REPLACES the v1 relevance classify call below: its P9 mapping is
+            # the ONE relevance judgement (one classify-tier call, none when a
+            # valid persisted mapping matches the inputs); derivation and the
+            # projection make no call; the v1 re-judge never runs beside it.
+            try:
+                from backend.rag.repo_fill import _apply_policy_structure
+                fields.pop("_policy_lists_extracted", None)
+                _apply_policy_structure(repo, fields, prov)
+                _save_policy_mapping(repo, session_id)
+                log.info("⏱ [%.1fs] policy engine v2 applied", time.time()-start)
+            except Exception as _e:
+                log.warning("policy engine v2 stage failed: %s", _e)
+        elif _use_repo and repo:
             # ── POLICY RELEVANCE — THE ONE AUTHORITATIVE STAGE ──────────────
             # The policy structure is extracted without any verdict at all
             # (doc_repo rule 13). This is where, and the only place where, a
@@ -5131,20 +5349,24 @@ def _precompute_report_assets(
         # Extract insurer claim number (not email thread ref)
         if _is_blankish(fields.get("insurer_claim_no")):
             _extract_insurer_claim_no(full_text, fields)
+            if not _is_blankish(fields.get("insurer_claim_no")):
+                prov["insurer_claim_no"] = {"source": "claim_correspondence"}
 
         # S-1/P-3 fallback: the legacy AI excess extraction was deferred above
         # because the repo policy pipeline was expected to supply the value.
         # Run it now ONLY if that value is genuinely absent — a repo run that
         # produced the excess never pays for this, and a repo failure elsewhere
         # in the case does not trigger it either.
-        if _defer_excess and not _fire and _is_blankish(fields.get("policy_excess")):
+        # POLICY_ENGINE=v2: none of the v1 excess writers below runs — a blank
+        # excess from the engine is "requires confirmation", never a hole.
+        if _defer_excess and not _fire and not _pe_v2 and _is_blankish(fields.get("policy_excess")):
             log.info("policy_excess not supplied by the repo pipeline — "
                      "running the legacy excess extraction as a fallback")
             _ai_policy_excess(fields, all_pages)
             _derive_deductible_excess(fields)
 
         # Smart policy excess selection (handles multi-tier excess tables)
-        if not _fire and _is_blankish(fields.get("policy_excess")):
+        if not _fire and not _pe_v2 and _is_blankish(fields.get("policy_excess")):
             from backend.llm.router import get_router
             smart_excess = _smart_excess_selection(full_text, fields, get_router())
             if smart_excess:
@@ -5162,7 +5384,7 @@ def _precompute_report_assets(
             log.debug("date_of_appointment validation skipped: %s", e)
 
         # Liability mapping: when deductible is blank but policy excess exists, pick the applicable one
-        if _is_blankish(fields.get("deductible_excess")) and not _is_blankish(fields.get("policy_excess")):
+        if not _pe_v2 and _is_blankish(fields.get("deductible_excess")) and not _is_blankish(fields.get("policy_excess")):
             pe = fields.get("policy_excess", "")
             if "•" in pe or "➤" in pe:
                 # Multiple bullets — pick first material damage / general one
@@ -6051,7 +6273,7 @@ JSON:"""
         # as a recovery path. This is a cost optimisation, not an evidence cap.
         # Never for Fire: its sum insured is fire_si_rows, from the ONE policy
         # read, and this fallback is a second full read of the policy text.
-        _need_legacy_si = not _fire and _is_blankish(fields.get("si_ai_rows"))
+        _need_legacy_si = not _fire and not _pe_v2 and _is_blankish(fields.get("si_ai_rows"))
         if _need_legacy_si and policy_text_repo and router:
             _repo_si_complete = False
             if _use_repo and repo:
@@ -6111,7 +6333,8 @@ JSON:"""
         # repo_fill) always wins and this only fills what AI could not.
         # Extracted strictly from the policy text; left empty if nothing
         # matches. Empty is acceptable, NOT fabricated.
-        if policy_text_repo:
+        # POLICY_ENGINE=v2: the engine owns co-insurance and the five lists.
+        if policy_text_repo and not _pe_v2:
             try:
                 # Co-Insurance: stored as JSON list of {sno, insurer, percent}
                 # rendered as a table in the report. Only set if blank.
@@ -6234,6 +6457,88 @@ JSON:"""
         # API precedence (last word): no document-derived cleanup above may
         # overwrite a value the website API supplied.
         _restore_api_authoritative(fields, prov, _api_fields)
+        _canonical_parties(fields, prov, _api_fields, repo)
+        # Insured / insurer ADDRESS by contractual relationship: the office tied to
+        # THIS policy, never a related policy's, never a risk location as the
+        # insured's address; disagreements named, never guessed (party_resolver).
+        if repo:
+            try:
+                from backend.rag import party_resolver as _PR
+                _dt: Dict[str, str] = {}
+                for _fn, _pn, _tx in all_pages or []:
+                    _dt[_fn] = _dt.get(_fn, "") + "\n" + str(_tx or "")
+                _PR.apply(fields, prov, repo, _api_fields, _dt)
+            except Exception as _e:
+                log.warning("party resolution skipped: %s", _e)
+        # Which policy the report speaks for, its period (the schedule's own,
+        # a differing API value reported) and its validity on the date of
+        # loss. After the API re-assertion, so the conflict is decided once,
+        # here, and never silently undone.
+        if repo:
+            try:
+                from backend.rag.repo_fill import apply_policy_identity
+                apply_policy_identity(repo, fields, prov)
+            except Exception as _e:
+                log.warning("policy identity skipped: %s", _e)
+        # POLICY_ENGINE=v2 (last word on the policy keys, the twin of the API
+        # re-assertion above): no later writer may change the projection. A
+        # key restored here is a writer the gates above missed.
+        if _pe_v2:
+            from backend.policy_engine.adapter import reassert as _pe_reassert
+            _pe_fixed = _pe_reassert(_pe_holder, fields, prov)
+            if _pe_fixed:
+                log.warning("policy engine v2: later writers touched %s — "
+                            "restored to the projection", _pe_fixed)
+
+        # POLICY PARTICULARS (deterministic, zero AI, either engine): what each
+        # policy supplied with the case prints about itself -- its own total Sum
+        # Insured, its schedule items, the claim it was registered under -- and
+        # every related policy kept apart from the primary. Never a selection:
+        # which part of a policy responds to the loss stays with the engine.
+        _pp_notes: List[str] = []
+        if repo:
+            try:
+                from backend.rag import policy_particulars as _ppm
+                from backend.rag.ingestion import session_upload_dir as _sud
+                _pp = _ppm.build_policy_particulars(
+                    repo, all_pages, str(fields.get("policy_no") or ""), _sud(session_id))
+                if _pp.get("primary"):
+                    fields[_ppm.PARTICULARS_KEY] = _ppm.dumps(_pp)
+                    prov[_ppm.PARTICULARS_KEY] = {"source": "repo:policy_particulars"}
+                    _pc = str(_pp["primary"].get("claim_no") or "")
+                    if _pc and _is_blankish(fields.get("insurer_claim_no")):
+                        fields["insurer_claim_no"] = _pc
+                        prov["insurer_claim_no"] = {"source": "claim_correspondence"}
+                else:
+                    fields.pop(_ppm.PARTICULARS_KEY, None)
+                _pp_notes = list(_pp.get("notes") or [])
+                # Case identity is the API's; the CONTRACT's own printed product
+                # is the policy-content source. A disagreement is surfaced, never
+                # silently resolved either way.
+                _fc = [n.strip() for n in str(fields.get("_fact_conflicts") or "").split(";")
+                       if n.strip() and not n.strip().startswith("POLICY_TYPE_CONFLICT")]
+                _ptc = _ppm.type_conflict_note(fields, prov, _pp)
+                if _ptc:
+                    _fc.append(_ptc)
+                if _fc:
+                    fields["_fact_conflicts"] = "; ".join(_fc)
+                    prov["_fact_conflicts"] = {"source": "repo:multi"}
+                else:
+                    fields.pop("_fact_conflicts", None)
+            except Exception as _e:
+                log.warning("policy particulars skipped: %s", _e)
+
+        # Material-fact completeness: every document fact is mapped, reported
+        # as unresolved, or not applicable to this department -- or it is named
+        # to the surveyor below. Internal telemetry, never printed.
+        _audit: Dict[str, Any] = {}
+        if repo:
+            try:
+                from backend.rag.fact_audit import audit_facts
+                _audit = audit_facts(repo, fields, prov, department,
+                                     [f.key for f in schema])
+            except Exception as _e:
+                log.warning("material-fact audit skipped: %s", _e)
 
         # -- Surveyor-visible notes (never printed in the client's report) ----
         # 1. Coverage: pages this run did NOT read. Silent loss is the one
@@ -6267,6 +6572,10 @@ JSON:"""
                             % (_fn, len(_ri)))
             except Exception:
                 pass
+            if _audit:
+                from backend.rag.fact_audit import unaccounted_notes
+                _cov += unaccounted_notes(_audit)
+            _cov += _pp_notes
             _obs_missing = (obs or {}).get('_incomplete_units') or []
             if _obs_missing:
                 _cov.append(
@@ -6319,7 +6628,15 @@ JSON:"""
             "department":department,"report_type":report_type,"sub_type":sub_type,
             "fields":fields,"field_provenance":prov,
             "detailed_observations":obs,"schema_keys":[f.key for f in schema],
+            # internal: the material-fact audit (fact_audit.audit_facts)
+            "audit":_audit,
         }
+        try:
+            # which engine produced THIS field set (secret-free; never printed)
+            from backend.rag.derived_version import engine_status as _engine_status
+            payload["engine"] = _engine_status()
+        except Exception as _e:
+            log.debug("engine status skipped: %s", _e)
         pipeline.set_report_prefetch(payload, profile=department)
         log.info("Prefetch done %s %.1fs %d fields sub_type=%s", session_id, payload["elapsed_s"], len(fields), sub_type)
         return payload

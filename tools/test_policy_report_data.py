@@ -381,28 +381,69 @@ ok(not RF.applicable_sections(_no_verdict)[1],
    "F  gating with no evidence to act on does nothing, it never empties a case")
 
 
-# ═══ G — a valid applicable Sum Insured is never lost ════════════════════════
-print("\nG. No loss of valid applicable policy data")
+# ═══ G — Sum Insured: the loss first, then the section, then the row ════════
+# CONTRACT (repo_fill.si_decision, common to Fire and Engineering). A value the
+# loss engages prints; an explicit false, or an undecided row whose
+# section-mate was tied to the loss, is held back WITH its reason (evidence
+# fails open, report inclusion does not); an undecided row in an engaged
+# section with no row tied is preserved on the section's evidence.
+print("\nG. Sum Insured applicability")
 
 _desc = [r["description"] for r in SI]
 for _want in ("Qzz Stocks", "Qzz Contents", "Qzz Plant and Machinery"):
-    ok(_want in _desc, f"G  {_want}: the declared schedule value survives")
-ok(next(r for r in SI if r["description"] == "Qzz Contents")
-   .get("applies_to_loss") is True,
-   "G  a FALSE per-row verdict cannot delete a real sum insured")
-ok(next(r for r in SI if r["description"] == "Qzz Plant and Machinery")
-   .get("applies_to_loss") is True,
-   "G  neither can a MISSING one")
-ok("model said contents" in str(next(
-       r for r in SI if r["description"] == "Qzz Contents").get("relevance")),
+    ok(_want in _desc, f"G  {_want}: the declared schedule value stays in the DATA")
+_row = {r["description"]: r for r in SI}
+ok(_row["Qzz Stocks"].get("applies_to_loss") is True
+   and _row["Qzz Stocks"].get("applicability") == RF.APPLICABLE,
+   "G  the value the loss engages is APPLICABLE")
+ok(_row["Qzz Contents"].get("applies_to_loss") is False
+   and _row["Qzz Contents"].get("applicability") == RF.NOT_APPLICABLE,
+   "G  an explicit FALSE beside a tied section-mate is NOT APPLICABLE")
+ok(_row["Qzz Plant and Machinery"].get("applies_to_loss") is False
+   and _row["Qzz Plant and Machinery"].get("applicability") == RF.UNCERTAIN,
+   "G  an UNDECIDED row beside a tied section-mate is UNCERTAIN, not promoted")
+ok("model said contents" in str(_row["Qzz Contents"].get("relevance")),
    "G  the pass's own reason is preserved beside the row")
+ok({"Qzz Contents", "Qzz Plant and Machinery"}
+   <= {str(c.get("name")) for c in CANDS if c.get("list") == "sum_insured"},
+   "G  both are Sum Insured candidates, one click away")
 ok([r["description"] for r in R._si_keep_relevant(SI)]
    == [r["description"] for r in SI if r.get("applies_to_loss") is True],
    "G  the renderer keeps exactly what the pipeline marked, no more, no less")
-_printed = R._normalize_si_rows(FIELDS)
-for _want in ("Qzz Stocks", "Qzz Contents", "Qzz Plant and Machinery"):
-    ok(any(_want == r["description"] for r in _printed),
-       f"G  {_want} reaches the rendered table")
+_printed = [r["description"] for r in R._normalize_si_rows(FIELDS)]
+ok("Qzz Stocks" in _printed and "Qzz Contents" not in _printed
+   and "Qzz Plant and Machinery" not in _printed,
+   "G  only the applicable value reaches the rendered table")
+
+# Section engaged by its EXCESS, no schedule row tied: the undecided value is
+# preserved on the section's evidence, an explicit false is not.
+_ps_eng = {"sum_insured_rows": [
+    {"description": "Qzz Machinery", "amount": "4,00,000", "level": 1,
+     "section": SEC_A, "value_kind": "main_si"},
+    {"description": "Qzz Building", "amount": "9,00,000", "level": 1,
+     "section": SEC_A, "value_kind": "main_si", "applies_to_loss": False},
+    {"description": "Qzz Marine Stock", "amount": "5,00,000", "level": 1,
+     "section": SEC_B, "value_kind": "main_si"}],
+    "excess": [{"claim_type": "Qzz Breakdown", "text": "Rs 25,000 each claim",
+                "section": SEC_A, "applies_to_loss": True},
+               {"claim_type": "Qzz Transit", "text": "Rs 5,000 each claim",
+                "section": SEC_B, "applies_to_loss": False}]}
+_d = {r["description"]: RF.si_decision(r, RF.si_context(_ps_eng))[0]
+      for r in _ps_eng["sum_insured_rows"]}
+ok(_d == {"Qzz Machinery": RF.APPLICABLE, "Qzz Building": RF.NOT_APPLICABLE,
+          "Qzz Marine Stock": RF.NOT_APPLICABLE},
+   "G  engaged section: undecided preserved, explicit false held, other section out: %r" % _d)
+# Multi-section policy, NO coverage row tied: no section is established, so
+# nothing is guessed -- every schedule value is UNCERTAIN.
+_ps_none = json.loads(json.dumps(_ps_eng))
+_ps_none["excess"][0]["applies_to_loss"] = False
+_d2 = {RF.si_decision(r, RF.si_context(_ps_none))[0]
+       for r in _ps_none["sum_insured_rows"] if "applies_to_loss" not in r}
+ok(_d2 == {RF.UNCERTAIN},
+   "G  no section established: undecided schedule values are UNCERTAIN, not dumped")
+ok(RF.si_decision({"description": "x", "amount": "1,00,000", "selected": True,
+                   "applies_to_loss": False}, RF.si_context(_ps_eng))[0] == RF.APPLICABLE,
+   "G  a surveyor selection always prints")
 
 
 # ═══ H — the Sum Insured table is typed ══════════════════════════════════════
@@ -505,8 +546,10 @@ def _both(frag):
 
 ok(rep["raw_fields"].get("policy_exclusions") == _builder.get("policy_exclusions"),
    "I  the Builder's policy data IS the report's policy data")
-for _want in ("Qzz Stocks", "Qzz Contents", "Qzz Plant and Machinery"):
-    ok(_both(_want), f"I  {_want} reaches BOTH renderers")
+ok(_both("Qzz Stocks"), "I  the applicable sum insured reaches BOTH renderers")
+for _want in ("Qzz Contents", "Qzz Plant and Machinery"):
+    ok(_want not in PDF_TXT and _want not in DOCX_TXT,
+       f"I  {_want} (not tied to this loss) reaches NEITHER renderer")
 ok(not _both("Qzz Rejected Exclusion")
    and "Qzz Rejected Exclusion" not in PDF_TXT
    and "Qzz Rejected Exclusion" not in DOCX_TXT,

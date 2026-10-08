@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from backend.env_loader import load_project_env
+from backend.rag.report_text import canonical_party, split_party
 
 load_project_env()
 router = APIRouter()
@@ -85,8 +86,13 @@ def _cases_ttl() -> int:
         return 120
 
 
-def _fetch_all_cases(force: bool = False) -> list:
-    """GET /api/dashboard/cases — returns list of all case summaries."""
+def _fetch_all_cases(force: bool = False, strict: bool = False) -> list:
+    """GET /api/dashboard/cases — returns list of all case summaries.
+
+    strict=True re-raises an upstream failure (network, non-2xx, malformed or
+    non-list JSON) so a caller can tell "website unreachable" from "no such
+    case"; otherwise a failure is logged and returns [].
+    """
     with _cases_lock:
         if (not force and _cases_cache["rows"]
                 and time.time() - _cases_cache["ts"] < _cases_ttl()):
@@ -95,8 +101,12 @@ def _fetch_all_cases(force: bool = False) -> list:
         r = http_requests.get(f"{_api_base()}/api/dashboard/cases", timeout=_api_timeout())
         r.raise_for_status()
         rows = r.json()
+        if not isinstance(rows, list):
+            raise ValueError(f"expected a JSON list, got {type(rows).__name__}")
     except Exception as e:
         log.warning("Failed to fetch cases list: %s", e)
+        if strict:
+            raise
         return []
     if isinstance(rows, list) and rows:
         with _cases_lock:
@@ -138,11 +148,27 @@ def _resolve_case_id(input_str: str) -> Optional[int]:
     if not raw:
         return None
 
-    # Direct numeric caseId
+    # An EXPLICIT caseId ("caseid 1234", "case id: 1234", "#1234") is the raw API id.
+    m = re.match(r"^(?:case\s*-?\s*id\s*[:#=]?|#)\s*(\d+)$", raw, re.I)
+    if m:
+        return int(m.group(1))
+
+    # A bare number is FIRST a job-number suffix ("01234" is the serial of
+    # AKG/XX/YY-YY/01234, never caseId 1234). It is a raw caseId only when no job
+    # number ends in it -- and never when written with a leading zero.
     if re.match(r"^\d+$", raw):
+        cases = _fetch_all_cases(strict=True)
+        serial = raw.lstrip("0") or "0"
+        hits = _serial_hits(cases, serial)
+        if len(hits) == 1:
+            return hits[0].get("caseId")
+        if len(hits) > 1:
+            raise AmbiguousCase(raw, hits)
+        if raw.startswith("0"):
+            return None
         return int(raw)
 
-    cases = _fetch_all_cases()
+    cases = _fetch_all_cases(strict=True)
     if not cases:
         return None
 
@@ -168,15 +194,57 @@ def _resolve_case_id(input_str: str) -> Optional[int]:
     #    repeats every financial year, so a blind first-hit picks a random year)
     sm = re.search(r"(\d{3,5})\s*$", want)
     if sm:
-        serial = sm.group(1).lstrip("0") or "0"
-        hits = [c for c in cases
-                if (lambda m: m and m.group(1).lstrip("0") == serial)(
-                    re.search(r"(\d{1,5})$", _norm_job(c.get("jobNumber", ""))))]
+        hits = _serial_hits(cases, sm.group(1).lstrip("0") or "0")
         if len(hits) == 1:
             return hits[0].get("caseId")
         if hits:
-            log.warning("Ambiguous case input %r — %d job numbers end in %s",
-                        input_str, len(hits), serial)
+            raise AmbiguousCase(input_str, hits)
+    return _probe_unlisted_case(want, cases)
+
+
+class AmbiguousCase(Exception):
+    """More than one job number matches the input: the user must choose."""
+
+    def __init__(self, raw: str, hits: list):
+        super().__init__(raw)
+        self.raw = raw
+        self.choices = [{"case_id": c.get("caseId"), "job_no": c.get("jobNumber", "")}
+                        for c in hits]
+
+
+def _serial_hits(cases: list, serial: str) -> list:
+    """Cases whose job number's final serial equals `serial` (leading zeros ignored)."""
+    out = []
+    for c in cases or []:
+        m = re.search(r"(\d{1,5})$", _norm_job(c.get("jobNumber", "")))
+        if m and (m.group(1).lstrip("0") or "0") == serial:
+            out.append(c)
+    return out
+
+
+def _probe_unlisted_case(want: str, cases: list) -> Optional[int]:
+    """The dashboard list omits some cases (e.g. caseId 6530 / AKG/MB/26-27/03986
+    while its neighbours are listed). Serials and caseIds advance together, so
+    estimate the caseId from the nearest listed serial of the same year and probe
+    /case/summary. Accepted ONLY on an exact job-number match — never a guess."""
+    m = re.search(r"(\d{2}-\d{2})/(\d{1,5})$", want)
+    if not m:
+        return None
+    year, serial = m.group(1), int(m.group(2))
+    best = None
+    for c in cases:
+        cm = re.search(r"(\d{2}-\d{2})/(\d{1,5})$", _norm_job(c.get("jobNumber", "")))
+        if cm and cm.group(1) == year and isinstance(c.get("caseId"), int):
+            d = abs(int(cm.group(2)) - serial)
+            if best is None or d < best[0]:
+                best = (d, c["caseId"] + serial - int(cm.group(2)))
+    if best is None or best[0] > 50:
+        return None
+    guess = best[1]
+    for cid in (guess, guess - 1, guess + 1, guess - 2, guess + 2):  # ponytail: +-2 window, widen if ids drift
+        if cid > 0 and _norm_job(_fetch_case_summary(cid).get("jobNo") or "") == want:
+            log.info("Case %s not in dashboard list; resolved by probe to caseId %s", want, cid)
+            return cid
     return None
 
 
@@ -216,18 +284,16 @@ def _map_api_to_report_fields(summary: dict, dashboard_case: Optional[dict] = No
             mapped[key] = v
 
     # ── Insured Name + Address (combined, one above another) ──
-    # v23: Priority chain: API name+addr > API name+lossAddr > API name only
+    # The legal name ends at its legal form: a combined insuredName ("X Ltd.
+    # Plot 4, ...") is split there and the rest joins the address. The address
+    # is insuredAddress and nothing else -- never the loss address, which is
+    # wherever the loss happened or was surveyed (a repairer's workshop, a
+    # warehouse). With no insuredAddress, the documents supply the address.
     insured_name = (summary.get("insuredName") or "").strip()
     insured_addr = (summary.get("insuredAddress") or "").strip()
-    loss_addr = (summary.get("lossAddress") or "").strip()
-    
-    if insured_name and insured_addr:
-        _set("insured", insured_name + "\n" + insured_addr)
-    elif insured_name and loss_addr:
-        # Loss address ≈ insured premises in most cases
-        _set("insured", insured_name + "\n" + loss_addr)
-    elif insured_name:
-        _set("insured", insured_name)
+    if insured_name:
+        _set("insured", canonical_party(
+            insured_name + ("\n" + insured_addr if insured_addr else "")))
 
     # ── Insurer Name (NAME ONLY) ──
     # Per requirement: source the insurer NAME from /api/dashboard/cases entry
@@ -252,11 +318,10 @@ def _map_api_to_report_fields(summary: dict, dashboard_case: Optional[dict] = No
             insurer_name = max(parts_slash, key=len).strip()
         # Remove branch/office suffix
         insurer_name = re.sub(r"\s*[–-]\s*\w[\w\s]*(?:Branch|Office|Division).*$", "", insurer_name, flags=re.I).strip()
-        # v23: Cut at "Limited" or "Ltd" — drop anything after (city, state, branch info)
-        ltd_m = re.match(r"(.+?(?:Limited|Ltd\.?))\b", insurer_name, re.I)
-        if ltd_m:
-            insurer_name = ltd_m.group(1).strip()
-        
+        # Cut at the legal form -- what follows it here is city / state /
+        # branch information, not the address (insAdd or the documents give that).
+        insurer_name = split_party(insurer_name)[0]
+
         # v23: Try insAdd from summary API for insurer address
         ins_add = (summary.get("insAdd") or "").strip()
         if ins_add and len(ins_add) > 10:
@@ -411,7 +476,16 @@ def case_lookup(req: CaseLookupRequest):
     Resolve job number or caseId → fetch case summary → save to workspace.
     Returns the mapped fields + suggested workspace name.
     """
-    case_id = _resolve_case_id(req.input)
+    try:
+        case_id = _resolve_case_id(req.input)
+    except AmbiguousCase as amb:
+        return {"ok": False, "ambiguous": True, "choices": amb.choices,
+                "detail": "More than one case matches '%s': %s. Enter the full job number."
+                          % (amb.raw, ", ".join(c["job_no"] for c in amb.choices))}
+    except http_requests.Timeout:
+        raise HTTPException(504, "Website API timed out while fetching the case list")
+    except Exception as e:
+        raise HTTPException(502, f"Website API unavailable while fetching the case list: {type(e).__name__}")
     if case_id is None:
         raise HTTPException(404, f"Could not find case for input: {req.input}")
 
@@ -426,7 +500,7 @@ def case_lookup(req: CaseLookupRequest):
     fields = _map_api_to_report_fields(summary, dashboard_case=dashboard_case)
 
     # Determine workspace name from job number
-    job_no = summary.get("jobNo", "").strip()
+    job_no = str(summary.get("jobNo") or "").strip()
     workspace_name = req.session_id
     if job_no:
         # "AKG/DL/25-26/00155" → "AKG_DL_25-26_00155"

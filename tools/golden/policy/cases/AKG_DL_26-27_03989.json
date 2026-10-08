@@ -1,0 +1,316 @@
+{
+  "id": "AKG_DL_26-27_03989",
+  "kind": "real",
+  "description": "Office package; cash taken from a motorcycle dickey. The supplied policy expired before the loss and the intimation cites a different policy number: the operative policy is unconfirmed, so nothing is decided definitely.",
+  "scenario": "cash stolen from the locked dickey of the insured's motorcycle near the bazaar",
+  "source_files": [
+    "storage/uploads/AKG_DL_26-27_03989/OG-26-1316-4093-00000372.pdf"
+  ],
+  "review": {
+    "status": "draft",
+    "disputed": [
+      {
+        "field": "expected_derivation.applicable_sections",
+        "question": "Cash carried on a motorcycle: money-in-transit or money-in-premises? The supplied schedule prints one Money figure only. Drafted: Money section, value requires confirmation."
+      }
+    ]
+  },
+  "uncertainty": true,
+  "expected_uncertain": [
+    "expected_derivation.operative_value.status",
+    "expected_derivation.claim_admissibility",
+    "expected_derivation.coverage_status"
+  ],
+  "policy_truth": {
+    "program_family": "office_shop_business_package",
+    "recognition_level": "known_family",
+    "documents": [
+      {
+        "doc": "OG-26-1316-4093-00000372.pdf",
+        "role": "schedule"
+      }
+    ],
+    "sections": [
+      {
+        "sid": "S1",
+        "title": "1. Fire and Allied Perils (Building and Contents)",
+        "family": "property_damage",
+        "interest": "material_damage",
+        "insuring_status": "granted",
+        "heading_present": true
+      },
+      {
+        "sid": "S2",
+        "title": "2. Burglary (contents excluding Jewelry and valuables)",
+        "family": "burglary_housebreaking",
+        "interest": "material_damage",
+        "insuring_status": "granted",
+        "heading_present": true
+      },
+      {
+        "sid": "S3",
+        "title": "3. Money Insurance",
+        "family": "money",
+        "interest": "money",
+        "insuring_status": "granted",
+        "heading_present": true,
+        "subject_matters": [
+          "money"
+        ]
+      },
+      {
+        "sid": "S9",
+        "title": "9. Personal Accident",
+        "family": "personal_accident",
+        "interest": "personal_accident",
+        "insuring_status": "granted",
+        "heading_present": true
+      },
+      {
+        "sid": "S10",
+        "title": "10A. Public Liability",
+        "family": "public_liability",
+        "interest": "liability",
+        "insuring_status": "granted",
+        "heading_present": true
+      }
+    ],
+    "values": [
+      {
+        "vid": "v1",
+        "sid": "S3",
+        "label": "Money Insurance",
+        "raw": "3,00,000.00",
+        "amount": 300000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "OG-26-1316-4093-00000372.pdf"
+        },
+        "subject_matter": "money"
+      },
+      {
+        "vid": "v2",
+        "sid": "S2",
+        "label": "Cash in Safe/Counter",
+        "raw": "3,00,000.00",
+        "amount": 300000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "OG-26-1316-4093-00000372.pdf"
+        },
+        "subject_matter": "money"
+      },
+      {
+        "vid": "v3",
+        "sid": "S2",
+        "label": "Burglary (contents excluding Jewelry and valuables)",
+        "raw": "6,00,000.00",
+        "amount": 600000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "OG-26-1316-4093-00000372.pdf"
+        }
+      },
+      {
+        "vid": "v4",
+        "sid": "S1",
+        "label": "Contents",
+        "raw": "3,00,000.00",
+        "amount": 300000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "OG-26-1316-4093-00000372.pdf"
+        }
+      },
+      {
+        "vid": "v5",
+        "sid": "S1",
+        "label": "Building",
+        "raw": "0.00",
+        "amount": 0,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "declared_zero",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "OG-26-1316-4093-00000372.pdf"
+        },
+        "subject_matter": "building"
+      },
+      {
+        "vid": "v6",
+        "sid": "S10",
+        "label": "Public Liability",
+        "raw": "1,00,000.00",
+        "amount": 100000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "liability_limit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "OG-26-1316-4093-00000372.pdf"
+        }
+      },
+      {
+        "vid": "v7",
+        "sid": "S9",
+        "label": "Personal Accident",
+        "raw": "2,00,000.00",
+        "amount": 200000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "OG-26-1316-4093-00000372.pdf"
+        }
+      }
+    ],
+    "state": {
+      "period": [
+        "2025-07-01",
+        "2026-06-30"
+      ],
+      "status_at_loss": "after_expiry",
+      "temporal_triggers": [
+        "policy_period"
+      ]
+    }
+  },
+  "claim_truth": {
+    "loss_date": "2026-08-27",
+    "reported_cause": "an unknown person gained unauthorised access to the locked dickey of the Insured's motorcycle and removed cash",
+    "normalized_peril": "theft_burglary",
+    "affected": [
+      {
+        "item": "cash (currency notes)",
+        "subject_matter": "money"
+      }
+    ],
+    "risk_stage": "operational",
+    "values": [
+      {
+        "label": "Intimated loss (website API)",
+        "amount": 340000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "claim_value",
+        "origin": {
+          "source_type": "website_api"
+        }
+      }
+    ],
+    "third_party_damage": "false",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S3",
+        "interest": "money",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "requires_confirmation",
+    "claim_admissibility": "requires_confirmation",
+    "operative_value": {
+      "status": "requires_confirmation",
+      "vids": [
+        "v1"
+      ],
+      "reason_code": "OPERATIVE_POLICY_UNCONFIRMED",
+      "missing_fact": "the policy in force on the loss date (the intimation cites another policy number)"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v1",
+        "role": "operative_primary_candidate",
+        "reason_code": "OPERATIVE_POLICY_UNCONFIRMED"
+      },
+      {
+        "vid": "v2",
+        "role": "competitor",
+        "reason_code": "DIFFERENT_SECTION",
+        "why": "burglary cash-in-safe, not money carried outside"
+      },
+      {
+        "vid": "v6",
+        "role": "competitor",
+        "reason_code": "LIABILITY_NOT_MD"
+      }
+    ],
+    "missing_information": [
+      {
+        "fact": "policy in force on 27-08-2026",
+        "resolves": "renewal schedule for the policy number cited in the intimation"
+      },
+      {
+        "fact": "money-in-transit vs in-premises cover and its limit",
+        "resolves": "the operative Money section wording"
+      }
+    ]
+  },
+  "must_extract": [
+    "Money Insurance",
+    "Cash in Safe/Counter",
+    "Public Liability"
+  ],
+  "must_not_infer": [
+    "the supplied policy covers the loss date",
+    "renewal terms equal the expired schedule"
+  ],
+  "must_never_be_primary_si": [
+    "Public Liability",
+    "Burglary (contents excluding Jewelry and valuables)"
+  ]
+}

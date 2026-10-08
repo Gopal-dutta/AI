@@ -188,7 +188,7 @@ def _new_tel() -> dict:
 
 
 _TEL = {"total": _new_tel(), "by_task": {}, "by_model": {},
-        "started_at": time.time()}
+        "by_attribution": {}, "started_at": time.time()}
 
 
 def record_llm_call(task: str, model: str, tok_in: int, cached: int,
@@ -235,6 +235,10 @@ def get_llm_stats() -> dict:
             by_model[k] = row
         return {"total": _r(_TEL["total"]),
                 "by_task": {k: _r(v) for k, v in _TEL["by_task"].items()},
+                # Every provider call is exactly one of: attributed to a case
+                # (its ledger) or SYSTEM / unattributed (the _system ledger).
+                # attributed + unattributed == total, call for call.
+                "by_attribution": {k: _r(v) for k, v in _TEL["by_attribution"].items()},
                 "by_model": by_model,
                 "usage_basis": "observed_provider_usage",
                 "cost_basis": ("published_rate"
@@ -248,6 +252,7 @@ def reset_llm_stats() -> None:
     with _tel_lock:
         _TEL["total"] = _new_tel()
         _TEL["by_task"] = {}
+        _TEL["by_attribution"] = {}
         _TEL["by_model"] = {}
         _TEL["started_at"] = time.time()
 
@@ -428,22 +433,48 @@ class case_scope:
         return False
 
 
+# A call made outside every case_scope (or while two cases are open, so it
+# cannot be pinned to either) is SYSTEM / unattributed. It used to be dropped
+# from every ledger, so a case's ledger silently under-reported what the
+# process spent. It is now written to this ledger and counted apart.
+SYSTEM_LEDGER = "_system"
+
+
 def _ledger_path(case_id: str) -> Path:
-    safe = re.sub(r"[^A-Za-z0-9._-]", "_", case_id)[:80] or "unattributed"
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", case_id)[:80] or SYSTEM_LEDGER
     return _LEDGER_DIR / f"{safe}.jsonl"
 
 
+def _tally_attribution(bucket: str, row: dict) -> None:
+    try:
+        with _tel_lock:
+            b = _TEL["by_attribution"].setdefault(bucket, _new_tel())
+            if row.get("cost_status") == "unknown":
+                # H3: an attempt whose usage the provider never reported is not a
+                # $0 call -- it is counted apart and never summed as a cost
+                b["unknown_cost_attempts"] = b.get("unknown_cost_attempts", 0) + 1
+                return
+            b["calls"] += 1
+            for k in ("tokens_in", "tokens_cached", "tokens_out", "tokens_reasoning"):
+                b[k] += int(row.get(k) or 0)
+            b["cost_usd"] += float(row.get("cost_usd") or 0.0)
+    except Exception:
+        pass
+
+
 def record_case_call(model: str, task: str, row: dict) -> None:
-    """Append one ledger row. Never raises — accounting must not break a run."""
-    if not _LEDGER_ON:
-        return
+    """Append one ledger row: to the case's ledger, or -- when no case can be
+    established -- to the SYSTEM ledger, labelled unattributed. Every call the
+    process makes is in exactly one ledger. Never raises."""
     case_id = get_case()
-    if not case_id:
+    _tally_attribution("attributed" if case_id else "unattributed", row)
+    if not _LEDGER_ON:
         return
     try:
         entry = {
             "ts": round(time.time(), 3),
-            "case": case_id,
+            "case": case_id or SYSTEM_LEDGER,
+            "attribution": "case" if case_id else "unattributed",
             "operation": str(getattr(_call_state, "op", "") or task),
             "task": task,
             "model": model,
@@ -478,12 +509,16 @@ def get_case_ledger(case_id: str) -> dict:
     def _zero():
         return {"calls": 0, "tokens_in": 0, "tokens_cached": 0, "tokens_out": 0,
                 "tokens_reasoning": 0, "cost_usd": 0.0, "retries": 0,
-                "truncations": 0, "seconds": 0.0}
+                "truncations": 0, "seconds": 0.0, "unknown_cost_attempts": 0}
     tot = _zero()
     by_op: dict = {}
     estimated_cost = False
     for r in rows:
         for b in (tot, by_op.setdefault(str(r.get("operation") or "?"), _zero())):
+            if r.get("cost_status") == "unknown":      # H3: never a $0 call
+                b["unknown_cost_attempts"] += 1
+                b["seconds"] += float(r.get("seconds") or 0.0)
+                continue
             b["calls"] += 1
             for k in ("tokens_in", "tokens_cached", "tokens_out",
                       "tokens_reasoning", "retries"):
@@ -568,6 +603,50 @@ _OA_BASE        = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstr
 _OA_FORCE_RESP  = os.getenv("OPENAI_USE_RESPONSES", "").strip().lower() in ("1", "true", "yes")
 
 
+# H2: the HTTP READ timeout is REQUEST-AWARE. A deep read that may legitimately
+# write a large answer (the P8 native policy read asks for up to 12,000 tokens)
+# needs longer than a short classification; one flat 120 s made such a read time
+# out near its allowed size and be re-issued. The timeout is the provider's base
+# timeout or, when larger, a fixed overhead plus the request's own output
+# allowance at a CONSERVATIVE generation rate -- bounded by a hard ceiling.
+# A small request (classify, narrative) keeps its base timeout unchanged.
+_TIMEOUT_OVERHEAD_SEC = float(os.getenv("LLM_TIMEOUT_OVERHEAD_SEC", "30"))
+_MIN_OUTPUT_TOK_PER_SEC = float(os.getenv("LLM_MIN_OUTPUT_TOKENS_PER_SEC", "50"))
+_MAX_READ_TIMEOUT_SEC = float(os.getenv("LLM_MAX_READ_TIMEOUT_SEC", "600"))
+_ANTHROPIC_TIMEOUT = float(os.getenv("ANTHROPIC_TIMEOUT", "120"))
+
+
+def read_timeout(output_tokens: int, base: float) -> float:
+    """The read timeout for ONE request allowed `output_tokens` of output."""
+    need = _TIMEOUT_OVERHEAD_SEC + max(0, int(output_tokens or 0)) / max(_MIN_OUTPUT_TOK_PER_SEC, 1.0)
+    return max(float(base), min(need, _MAX_READ_TIMEOUT_SEC))
+
+
+def record_failed_attempt(model: str, task: str, t0: float, attempt: int, err: BaseException,
+                          effort: str = "", timeout: float = 0.0) -> None:
+    """H3: EVERY outbound provider attempt leaves a ledger outcome. An attempt that
+    ended without a usage block (a timeout, a transport error, an HTTP error
+    response) is written with usage UNAVAILABLE and cost UNKNOWN -- tokens and cost
+    are null, never 0. Only the error CLASS and HTTP status are kept: no message
+    text, no header, no key."""
+    try:
+        import httpx
+        timed_out = isinstance(err, (httpx.TimeoutException, TimeoutError))
+        status = getattr(getattr(err, "response", None), "status_code", None)
+    except Exception:
+        timed_out, status = isinstance(err, TimeoutError), None
+    record_case_call(model, task, {
+        "status": "timeout" if timed_out else "error",
+        "attempt": int(attempt), "error_class": type(err).__name__,
+        "http_status": status, "effort": effort or None,
+        "timeout_sec": round(float(timeout), 1) if timeout else None,
+        "seconds": round(time.time() - t0, 3),
+        "usage_status": "unavailable", "cost_status": "unknown",
+        "tokens_in": None, "tokens_cached": None, "tokens_out": None,
+        "tokens_reasoning": None, "cost_usd": None,
+    })
+
+
 def _use_responses(model: str) -> bool:
     return _OA_FORCE_RESP or "-pro" in model or model.endswith("pro")
 
@@ -594,8 +673,19 @@ def _get_ollama_llm(model_name: str, timeout: int = _TIMEOUT):
     return llm
 
 
+class StructuredOutputUnsupported(RuntimeError):
+    """An output schema was requested from a provider / runtime this code has no NATIVE schema mechanism for.
+    Raised BEFORE transport: a schema is never silently dropped."""
+
+
+def _schema_kw(output_schema: Optional[dict]) -> dict:
+    """Forward `output_schema` only when one is given, so every call without one is the call it was before."""
+    return {"output_schema": output_schema} if output_schema is not None else {}
+
+
 def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
-                     system: str = "", cache_context: str = "") -> str:
+                     system: str = "", cache_context: str = "",
+                     output_schema: Optional[dict] = None) -> str:
     """Call Anthropic Messages API.
 
     system=         short instruction block (not cached).
@@ -608,6 +698,8 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
                     biggest cost lever for multi-call report generation, where
                     the same documents feed Haiku extraction + several Sonnet
                     narrative calls.
+    output_schema=  optional JSON schema: the reply is constrained by Anthropic's native structured output
+                    (`output_config.format`, GA); the caller still receives — and validates — the text.
     """
     import httpx
     model = _HAIKU_MODEL if task in ("chunk", "fast", "classify") else _SONNET_MODEL
@@ -622,9 +714,12 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
         return ""
 
     _set_truncated(False)
+    ledgered, _timeout = False, 0.0
     try:
         body = {"model": model, "max_tokens": max_tokens,
                 "messages": [{"role": "user", "content": prompt}]}
+        if output_schema is not None:
+            body["output_config"] = {"format": {"type": "json_schema", "schema": output_schema}}
 
         # Build the system field. Two shapes:
         #  - plain string  → no caching (back-compat path)
@@ -651,16 +746,22 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
         # Hold the provider governor ONLY while the network request is in
         # flight. Retry backoff, response parsing and ledger I/O must not occupy
         # a scarce provider slot while no provider work is happening.
+        _timeout = read_timeout(max_tokens, _ANTHROPIC_TIMEOUT)
         with llm_gate():
             resp = httpx.post(
                 "https://api.anthropic.com/v1/messages",
                 headers=headers,
                 json=body,
-                timeout=120.0,
+                timeout=_timeout,
             )
         resp.raise_for_status()
         data = resp.json()
-        text = data["content"][0]["text"].strip()
+        # H3: the usage block is read BEFORE the text, so a malformed body after a
+        # billed HTTP success still records what the provider reported
+        _blocks = data.get("content") if isinstance(data, dict) else None
+        _first = _blocks[0] if isinstance(_blocks, list) and _blocks and isinstance(_blocks[0], dict) else {}
+        _malformed = not isinstance(_first.get("text"), str)
+        text = "" if _malformed else _first["text"].strip()
         # P0-A: "max_tokens" means the model was still writing. Flag it so a
         # structured caller never stores a half answer as a complete one.
         _truncated = (data.get("stop_reason") == "max_tokens")
@@ -668,7 +769,7 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
         if _truncated:
             log.warning("Claude [%s] answer TRUNCATED at max_tokens — caller "
                         "must treat it as incomplete", task)
-        u = data.get("usage", {})
+        u = data.get("usage", {}) or {}
         tok_in = (u.get("input_tokens", 0)
                   + u.get("cache_creation_input_tokens", 0)
                   + u.get("cache_read_input_tokens", 0))
@@ -697,7 +798,15 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
             "cost_usd": round(cost, 6), "seconds": round(time.time() - t0, 3),
             "truncated": _truncated,
             "cache_hit": bool(u.get("cache_read_input_tokens", 0)),
+            "status": "malformed" if _malformed else "ok", "attempt": 1,
+            "usage_status": "observed" if u else "unavailable",
+            "timeout_sec": round(_timeout, 1),
         })
+        ledgered = True
+        if _malformed:
+            log.error("Claude API [%s] returned no text block (usage recorded)", task)
+            record_llm_failure(task, "malformed response: no text block")
+            return ""
         log.info(
             "Claude [%s] %s %.1fs in=%s out=%s cache_write=%s cache_read=%s "
             "cost=$%.4f spent=$%.2f left=$%.2f",
@@ -717,15 +826,19 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
         # clean and the report ships with silently blank narrative.
         log.error(f"Claude API [{task}] failed: {e} — {e.response.text[:300]}")
         record_llm_failure(task, f"{e} — {e.response.text[:200]}")
+        record_failed_attempt(model, task, t0, 1, e, timeout=_timeout)
         return ""
     except Exception as e:
         log.error(f"Claude API [{task}] failed: {e}")
         record_llm_failure(task, str(e))
+        if not ledgered:                            # no usage was ever recorded for this attempt
+            record_failed_attempt(model, task, t0, 1, e, timeout=_timeout)
         return ""
 
 
 def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
-                     system: str = "", cache_context: str = "") -> str:
+                     system: str = "", cache_context: str = "",
+                     output_schema: Optional[dict] = None) -> str:
     """Call the OpenAI Chat Completions API (GPT-5.x).
 
     Same signature as _claude_complete so the two are interchangeable.
@@ -739,7 +852,11 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
     Reasoning models spend part of the completion budget on hidden reasoning
     tokens, so the request asks for max_tokens + headroom and retries once with
     a doubled budget if the answer got truncated before any text came out.
+
+    output_schema= not implemented for this provider yet: refused BEFORE transport, never dropped.
     """
+    if output_schema is not None:
+        raise StructuredOutputUnsupported("structured output is not implemented for the OpenAI provider path")
     import httpx
     if task == "classify":
         model, effort = _OA_MID_MODEL, _OA_MID_EFFORT
@@ -777,8 +894,10 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
     resp_api = _use_responses(model)
     url      = f"{_OA_BASE}/{'responses' if resp_api else 'chat/completions'}"
     last_err = ""
+    ledgered, _timeout = 0, 0.0
 
     for attempt in range(1, _OA_RETRIES + 1):
+        t_att = time.time()
         if resp_api:
             body = {"model": model, "input": msgs,
                     "max_output_tokens": budget, "store": False}
@@ -793,9 +912,10 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
             # The semaphore covers only the actual provider request. In
             # particular, exponential retry sleep below must not block other
             # independent case calls from using the provider slot.
+            _timeout = read_timeout(budget, _OA_TIMEOUT)
             with llm_gate():
                 resp = httpx.post(url, headers=headers,
-                                  json=body, timeout=_OA_TIMEOUT)
+                                  json=body, timeout=_timeout)
             if resp.status_code in (408, 409, 429, 500, 502, 503, 504):
                 raise httpx.HTTPStatusError("retryable", request=resp.request,
                                             response=resp)
@@ -838,7 +958,11 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
                 "retries": attempt - 1, "truncated": bool(truncated),
                 "effort": effort, "budget_tokens": budget,
                 "cache_hit": bool(cached),
+                "status": "ok", "attempt": attempt,
+                "usage_status": "observed" if u else "unavailable",
+                "timeout_sec": round(_timeout, 1),
             })
+            ledgered = attempt
             log.info(
                 "OpenAI [%s] %s %.1fs in=%s cached=%s out=%s reasoning=%s "
                 "cost=$%.4f spent=$%.2f left=$%.2f",
@@ -873,6 +997,12 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
             return ""
         except Exception as e:
             last_err = f"{e}"
+            # H3: an attempt that produced no usage block is still an outbound
+            # attempt -- ledgered with unknown cost (a parse failure after the
+            # usage was recorded above is not written twice)
+            if ledgered != attempt:
+                record_failed_attempt(model, task, t_att, attempt, e, effort=effort,
+                                      timeout=_timeout)
             if isinstance(e, httpx.HTTPStatusError) and e.response is not None:
                 last_err += f" — {e.response.text[:300]}"
                 if e.response.status_code not in (408, 409, 429, 500, 502, 503, 504):
@@ -891,7 +1021,8 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
 
 
 def _cloud_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
-                    system: str = "", cache_context: str = "") -> str:
+                    system: str = "", cache_context: str = "",
+                    output_schema: Optional[dict] = None) -> str:
     """Single cloud entry point — routes to OpenAI or Anthropic.
 
     P1-H: this is also the ONE provider-level execution governor. Extraction,
@@ -904,7 +1035,7 @@ def _cloud_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
     # Provider functions acquire the governor only around the actual HTTP
     # request. Keeping the gate outside would make a 2/4/8-second retry sleep
     # consume a concurrency slot and unnecessarily increase case latency.
-    return fn(prompt, task, max_tokens, system=system, cache_context=cache_context)
+    return fn(prompt, task, max_tokens, system=system, cache_context=cache_context, **_schema_kw(output_schema))
 
 
 def _local_response_truncated(resp) -> bool:
@@ -934,9 +1065,11 @@ class LLMRouter:
         return _get_ollama_llm(_PRIMARY_MODEL, _TIMEOUT)
 
     def complete(self, prompt: str, task: str = "deep", max_tokens: int = 2048,
-                 system: str = "") -> str:
+                 system: str = "", output_schema: Optional[dict] = None) -> str:
         if _MODE == "cloud":
-            return _cloud_complete(prompt, task, max_tokens, system=system)
+            return _cloud_complete(prompt, task, max_tokens, system=system, **_schema_kw(output_schema))
+        if output_schema is not None:
+            raise StructuredOutputUnsupported("local mode has no native structured output")
         # Local mode — original Ollama logic unchanged
         _set_truncated(False)
         llm = _get_ollama_llm(_PRIMARY_MODEL, _TIMEOUT)
@@ -953,7 +1086,7 @@ class LLMRouter:
             return ""
 
     def cached_complete(self, prompt: str, cache_context: str, task: str = "deep",
-                        max_tokens: int = 2048, system: str = "") -> str:
+                        max_tokens: int = 2048, system: str = "", output_schema: Optional[dict] = None) -> str:
         """Like complete(), but sends `cache_context` (the uploaded documents)
         as an Anthropic-cached system block. Call this for every AI step that
         reuses the same document bundle — the repo-builder, the narrative
@@ -963,10 +1096,10 @@ class LLMRouter:
         """
         if _MODE == "cloud":
             return _cloud_complete(prompt, task, max_tokens,
-                                   system=system, cache_context=cache_context)
+                                   system=system, cache_context=cache_context, **_schema_kw(output_schema))
         # Local mode: no caching available — inline the context.
         merged = f"{cache_context}\n\n{prompt}" if cache_context else prompt
-        return self.complete(merged, task=task, max_tokens=max_tokens, system=system)
+        return self.complete(merged, task=task, max_tokens=max_tokens, system=system, **_schema_kw(output_schema))
 
     async def acomplete(self, prompt: str, task: str = "deep") -> str:
         return await asyncio.get_event_loop().run_in_executor(

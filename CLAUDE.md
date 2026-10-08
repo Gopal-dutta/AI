@@ -69,6 +69,64 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_policy_report_data.py` | the P-pass: the report-facing policy dataset — the 6-item cap (ceiling, never a target, configurable), claim-aware section gating, dedupe before the cap, fail-closed relevance intact, a valid applicable Sum Insured never lost to a per-row verdict, SI typing (0 / blank / Not Applicable / Market Value / percentage / provision wording), Builder = PDF = DOCX, idempotent prefetch, diagnostics never printed |
 | `test_cost_pass.py` | the C-pass: relevance is judged ONCE (the deep extraction pass carries no rule 13, no claim brief and no verdict field; the one stage runs outside the narrative try and cannot skip an unjudged policy), the relevance call sends no document bundle and no figures and runs on the classify tier, no list is pre-filtered out of the judgement, ZERO verdicts still keeps the Sum Insured and still withholds every provision, the stage is idempotent over an unchanged loss context, the classify tier is a real third tier, the gpt-5.6 tiers are priced apart, a pool worker's call is still attributed to its case (and never to the wrong one), cached input is never billed as uncached and reasoning is never billed twice |
 | `test_optimization_pass.py` | the O-pass: no call for a field nothing reads, the schedule gate (and that it never skips a case's only policy), the capped narrative bundle vs uncapped extraction, measurements pinned from full text, non-PDF survey detection, bounded lock tables |
+| `test_fire_ila.py` | the Fire ILA end to end on a synthetic case: one policy read, relevance, narrative, composer, both renderers, photo matrix, the SOURCE -> canonical -> Builder -> PDF -> DOCX value chain, zero network |
+| `test_fire_ila_corrections.py` | the Fire rules of §6.7 on arbitrarily named documents: SCREEN == REPORT through `fire_builder_fields` (untouched values follow the facts, edits print verbatim), loss / survey / repair kept apart, human + digital verification of a disputed rating, both renderers (red placeholders, omitted eyewitness), no case literal in the code, plus an offline re-derivation of real case 04118 when it is in storage |
+| `test_fire_04555_regression.py` | the Fire ILA integrity pass on synthetic fixtures of the real pilot's failure SHAPE: an insurer line never absorbs a page marker / policy wording; the claim number the correspondence pairs with THIS policy ('/'-separated), never the related policy's, "Awaited" only as a display fallback; `policy_particulars` (the policy's own printed total in words + digits, schedule items from the PDF table geometry accepted only when they add up to it, the grounded deductible clause, the related policy kept separate and never summed, possible concurrent cover flagged); schedule documents ranked by their own facts (a claim summary never supplies the risk location); the real `generate_narrative` + cause guard (a possible electrical source is never a confirmed short circuit; the policy's exclusion wording is never evidence); every survey day; no "pursuant to" an instruction dated after the survey; the statement's own author, never the survey contact; estimate never LOSS CLAIMED; "LOR will be shared" never "has been shared"; 33-of-which-3+9 never 45; installed extinguishers / hose reels never damaged items; a long AFFECTED ITEMS paginates in the PDF and PDF == DOCX; GET /report/prefetch x50 = zero generations and no disk change, concurrent polls generate nothing, concurrent explicit requests generate once, a blank Fire key never regenerates, an unmarked (older-rules) Fire asset is not served, DOCX + PDF share ONE narrative; v1 default / v2 explicit; /api/health engine mode with no secret; P8 p8.7 / P9 p9.5 / v2 suffix unchanged; zero network; no case literal |
+| `test_applicability.py` | the case-aware applicability pass: the COMMON affected-item path in both departments (policy schedule never the loss source, disputed ratings stripped in both), Fire SI / excess through the common engine, Engineering provisions three-state, SI/excess classification, the relevance stage's three-state parse and loss brief, page provenance on policy rows, `_policy_selection`, case isolation |
+| `test_realtest_fixes.py` | the first real-run findings: section evidence reaches the relevance call (Fire `section_terms`, three states, provenance, no figures, Engineering prompt unchanged), a long structured affected-item line stays a specification, person-name completion through honorifics / S/O / D/O / W/O, Builder provenance (only a changed value is a user edit), Sarvam separator page alignment + uncertainty, ledger attribution (case vs `_system`, reconciled), client-text cleanup (extraction language, empty annexure, identifiers never split) |
+| `test_common_layer.py` | the COMMON rules, both departments: party names (§5.10), the Date of Survey attribution, ISO dates, cross-document reconciliation + OCR verification (§5.4), the material-fact audit (§5.11), `tools/rebuild_case.py` isolation (CASE-A untouched when CASE-B is invalidated, sources untouched, dry run changes nothing), an Engineering value chain source -> canonical -> Builder -> PDF -> DOCX |
+| `test_policy_golden_spec.py` | Policy Intelligence Engine P0A/P0B (`POLICY_ENGINE_PLAN.md`): `backend/data/policy_ontology.json` is the one enum source (control vocabulary closed, domain vocabulary open with `recognition: unknown`); `golden.schema.json` resolves against it via `tools/policy_golden.py`; every golden in `tools/golden/policy/{examples,synthetic,cases}` validates; every promised violation is rejected (defaulted currency, derived state as origin, claim-side amount as policy value, unevidenced endorsement effect, printed heading as cover, singular applicable_section, stored derivation_role, forbidden operative primary); scenario variance and the `tools/policy_scorecard.py` v1 baseline are checked (every scorecard result carries its golden's `review_status`; a DRAFT real golden is advisory, never normative); the GOLDEN-SUFFICIENCY GUARD (`policy_golden.sufficiency_errors`, P6): a NORMATIVE golden (synthetic, or real + confirmed) states a definite contractual result only with evidence of the kind it needs in its OWN truth — grant evidence for THIS loss's peril (indicator / insuring wording / extension naming it, an all-risks or legal-liability grant, a stated peril scope of its kind), the loss stage inside a stage regime, the policy period for admissibility, a stated third-party loss / interruption, an exclusion's own wording, observed warranty facts (never an expected breach), a named clause's own wording + stated scope, a stated negating fact behind every negative result — a program / section family name is NEVER evidence; the guard checks the DIRECTION of that evidence, never its presence (A44 – A47: a negative needs the claim fact definitively OUTSIDE the stated scope — inside / possible / boundary / unknown never negate; a denying indicator counts only for the loss's own peril; an interest is never a cause; the loss date must lie where the expected admissibility says; a positive never stands against a stated negating fact); the schema's evidence fields (`scopes` incl. `stage_boundary` only beside `stage_scope`, provision `wording`, sourced `claim_truth.interests`); imports nothing from backend. jsonschema is in `requirements-dev.txt` |
+| `test_policy_model.py` | Policy Intelligence Engine P1: `backend/policy_engine` data model — every golden loads into PolicyModel / ClaimModel / Derivation and round-trips through JSON; unknown domain terms round-trip verbatim (no nearest-match coercion); control vocabularies closed; origin vs derivation, value_concept vs derivation_role, grounded-or-unknown currency, claim-side amounts never policy values, evidenced endorsement effects, heading presence vs insuring status, plural applicable_sections, a stated stage boundary only beside its stated stage scope (never repeating one of its stages), `mixed` a carried internal result; POLICY_ENGINE defaults to v1 and only the approved P7 integration points name the engine; no case / insurer literal |
+| `test_policy_layout.py` | Policy Intelligence Engine P2 (S0 structure only): `backend/policy_engine/layout.py` + `roles.py` over synthetic sources (`tools/golden/policy/sources/`), every stored OCR-cache document and the Cases/ policy PDFs (`POLICY_LAYOUT_CASES=0` skips those): raw text untouched, blocks tile every page, units partition the blocks, header/caption/key:value binding, cross-page tables, noise, duplicates, STRUCTURE_LOSS fallbacks, heading parent_relation (confirmed / candidate / ambiguous — never nested from numbers), conservative roles (`policy_candidate`, `unknown`; `not_policy` only on affirmative evidence — incl. a non-policy TITLE (survey / loss-assessment report, JIR, police record, minutes, challan, quotation, purchase order) at the head of page 1 before any policy title, however many policy particulars the document quotes); `best_schedule_candidate` returns a policy-capable document or None — never a not_policy / certificate / claim_form / unknown one; no interpretation vocabulary and no case literal in the layout code |
+| `test_policy_numbers.py` | Policy Intelligence Engine P3 (S3 / S4, parsing + grounding only): `backend/policy_engine/numbers.py` (Indian / Western grouping, lakh / crore, zero vs NIL vs blank vs dash vs NOT COVERED vs NOT SELECTED, explicit vs ambiguous currency markers, percentages, multipliers, formulas + the grounded-binding gate, dates incl. day/month ambiguity, periods, references kept unresolved, stated exchange rates) and `grounding.py` (every fact grounded to its P2 cell / block with an exact raw slice, STRUCTURE_LOSS read in quote mode, quarantine with reason codes, `ground_proposal` against hallucinated / mis-cited / claim-side proposals, per-currency totals, stated-rate conversion only); the same-number, multi-currency and claim-side fixtures (`tools/golden/policy/sources/src_p3_*`); OCR-cache + Cases/ corpus sweeps (`POLICY_LAYOUT_CASES=0` skips Cases/); no decision identifier, no case literal, engine named only at the approved P7 integration points |
+| `test_policy_reconcile.py` | Policy Intelligence Engine P4 (S5 / S6, relations and policy state only): `backend/policy_engine/reconcile.py` (`reconcile(docs) -> PolicyGraph` over the P3 facts, never modifying them) and `state.py` (`policy_state(graph, docs, facts, loss_date)`); reference data `backend/data/policy_relation_signals.json`. A component / total relation needs >= 2 STRUCTURAL signals and the total's whole row / column / section scope (addends are never searched for; exact arithmetic only corroborates); a printed total that does not add up is TOTAL_MISMATCH / PREMIUM_MISMATCH, never repaired; an exact percentage is corroborative_only unless wording states the base; references resolved / ambiguous (every candidate) / missing / claim-side unresolved; limit and deductible scopes as printed; co-insurance never reduces the 100% value; a floater is never allocated; duplicates linked, never collapsed, equal numbers never duplicates; lineage from grounded identifiers only (`same_policy` = same printed number); an endorsement effect is strong only with same contract + one named target + effective date + modifying wording, else unresolved with both values kept (SI_CONFLICT); state decided only where every date reading agrees, no loss date -> LOSS_DATE_MISSING, allowed durations never become actual dates; 30+ synthetic fixtures, the 03986 replay, the stored-upload / OCR-cache / Cases/ corpus sweep (`POLICY_LAYOUT_CASES=0` skips Cases/); no claim decision identifier, no case / insurer / family literal, engine named only at the approved P7 integration points |
+| `test_policy_claim.py` | Policy Intelligence Engine P5 (S7, claim facts only): `backend/policy_engine/claim.py` (`build_claim_model(statements)` — NO policy input; `statements_from_fields` refuses policy / endorsement / schedule / wording documents; `statements_from_api`), `backend/data/perils.json` (peril alias CANDIDATES + negations only — no policy family, cover or insurer meaning), `backend/data/claim_signals.json`. Several events + relations never flattened; cause statements verbatim per level (reported / observed / technical / RCA / loss category) with peril candidates, unmatched wording kept as an unknown term; `confirmed` only for an OEM / RCA technical conclusion; dates per role never substituted, ambiguity kept, conflicts only for singular roles with incompatible readings; locations per role; subjects + identifiers (partial -> item_unresolved); occurred vs claimed interest (MD / BI); claim amount kinds never policy-side; expense incurred / claimed / supported; salvage offer / approved / realised / deduction apart; quantities + tallies never forced; physical arithmetic (payload, excess load, %, elapsed days) with no contractual effect; photos never causal; the P1 brief filled only where the facts leave one answer; the 30 required fixtures, the real-corpus regressions and the stored claim-side corpus; no coverage / admissibility vocabulary, no case literal, engine named only at the approved P7 integration points |
+| `test_policy_derive.py` | Policy Intelligence Engine P6 (S9, derivation, deterministic): `backend/policy_engine/derive.py` (`derive(policy, claim) -> Derivation`, validated + `check_links` clean) over `backend/data/policy_taxonomy.json` (ADVISORY peril groups / section-family response / regimes / stages / limit kinds / add-on, exclusion, warranty concepts / formula bases — candidates only, every term an ontology value, never cover). The 40-scenario matrix; the 14 `must_not_infer` guarantees; sections plural (a heading is not cover; peril / stage / interest; occurred vs claimed — physical damage never implies an MD claim); subjects mapped by identifier / category / location, NEVER by amount (a prefix -> item_unresolved); the most specific operative node with parents / components / caps kept apart; endorsement effects only when P4 proved them and in force on the loss date (never latest-wins); limits characterised (kind, scope, trigger, relationship, engaged); add-on lifecycle granted / triggered / incurred / claimed / supported apart; exclusion presence != engagement; a warranty breach never inferred; the excess engine (peril / stage scope, a formula computed only when every base is uniquely grounded in one explicit currency, stated rates only) with every rejected excess named; co-insurance 100% basis; floater never allocated; the confidence gate; the 12-step trigger graph with ids, method, status, confidence, reason codes. The permanent evidence rule: REFERENCE TAXONOMY MAY PROPOSE A CANDIDATE. IT MUST NOT CREATE A CONTRACTUAL GRANT, EXCLUSION, CONDITION OR BREACH — a definite coverage result needs a cover indicator, a grounded peril / stage scope, present insuring wording or a granted peril extension; family support is requires_confirmation, a catalogue non-response leaves the section OPEN, a family's usual condition (forcible entry) is imposed only from policy wording. Absence is never a negative: an unknown / conflicting stage or fact is unknown / requires_confirmation unless an independent grounded fact rules it out, a stated damaged-item list is not exhaustive, a model with no material-damage section is never "no MD cover", a site regime with the stage unknown is routed but requires confirmation. Scopes are conjunctive (peril AND stage AND item, the item across EVERY damaged item; '/' alternatives disjunctive; a literally named stage vs a boundary stage left to the wording). One derivation per claim EVENT (`Derivation.events`): facts cross only through an explicit relation a rule reads. The claim-level result is a conjunction over the claim's parts — sections, interests, events — combined by ONE lattice (`derive.combine`, C10): an open part keeps the whole open (not_determined, then requires_confirmation); equal definite parts keep their result; DIFFERENT definite parts (covered + excluded / not_granted, admissible + not admissible) are the INTERNAL known mixture `mixed` (P7 words it), never requires_confirmation merely because they differ; every part keeps its own result, the split is a SEVERAL_SECTIONS / SEVERAL_EVENTS finding, and one part never stands for, or fails, another. Admissibility is never concluded past an open input, `not_supplied` included. Policy words are read no wider than they speak: a stated peril scope reaches a loss peril only of its own kind (never a sibling under an acts-of-god / STFI umbrella), a specific phrase names its specific group ('flood' is not 'storm', 'collision' is not 'derailment'); a stated stage scope may carry a BOUNDARY (`Scopes.stage_boundary`) left to its wording ('maybe', never 'yes' or 'no'); a limit 'as per' a named clause takes the clause's stated scope before any catalogue regime; a P4 scope node is read through the same tables as its label (one no table reads is a question); placing facts (installed, not yet taken over) intersect; an exclusion no concept reads whose own words name the loss peril is potential, never silently not engaged. `DerivationInfo.missing` holds only declared missing facts, explanations are `notes`. An open insurance question (the plan's §17 / changelog C-list) is named, never answered by default. Golden replay (synthetic normative, drafts advisory; 17 / 17 normative PASS with an EMPTY review registry — a normative golden carries the evidence its expectation needs, and an unsupported one would be REVIEW via `derivation_review.json`, never a weakened rule or an expectation edited to pass); 03986 regression; every fixture derivation identical under three hash seeds; no family / case / insurer literal, offline, engine named only at the approved P7 integration points |
+| `test_policy_adapter.py` | Policy Intelligence Engine P7 (S10, report adapter + v2 integration): `backend/policy_engine/adapter.py` (`convert_v1` the stored v1 structured policy extraction -> PolicyModel, every v1 figure re-located on the stored page text — grounded, or QUARANTINED with its reason code, a table cell before its duplicate flowing text, a strong P4 component relation before any si_component, incomplete input named and left uncertain; `claim_from_repo`; `to_report_fields` PROJECTION ONLY: the resolved HIGH-confidence operative value prints, a conflict / unresolved item prints no winner, MEDIUM is a confirmable candidate (CONFIDENCE_GATE); triggered sub-limits in the separate Applicable Limits / Sub-limits row (an add-on's own limit only when the add-on is applicable), never Sum Insured; ONE excess decision drives policy_excess AND deductible_excess, blank when it requires confirmation; add-on / exclusion / warranty printable states only; `mixed` and per-event results kept, never a binary; an explicit non-INR currency travels with its figure; display cleanup at the write boundary, the fixed point of the prefetch's global display passes so `reassert` never undoes it (`■` removed, never INR); a memo / clause cited in text v1 never extracted named `UNLINKED_REFERENCE`, never filled; `_policy_derivation` surveyor-only; `_policy_selection` additive), v1 unchanged (unset / v1 / unknown identical, the adapter never imported), v2 only behind the flag, the owned-key set (`OWNED_KEYS`) incl. the legacy flat SI keys, protected sources, the narrow API-placeholder exception, the report-time field cache never refilling an owned key, `reassert`, fail closed, Fire / Engineering composers and both renderers (surveyor-only data never printed), the stored-case replay and the 03986 regression, and two REAL prefetch runs under a counting stub (every v1 policy AI call incl. the relevance re-judge, and cloud OCR, poisoned for the whole v2 run; every deterministic v1 policy writer, OCR page work and any socket poisoned after the projection; no call class added except the native policy read (P8) and the P9 mapping (no v1 relevance call), every non-policy class identical; `POLICY_ADAPTER_PREFETCH=0` skips them); isolation via `tools/policy_isolation.py`; P8 + P9 present (the mapping reached only through the adapter); the P10 panel reads `_policy_derivation` only |
+| `test_policy_extract.py` | Policy Intelligence Engine P8 (S1 / S2, the native policy read): `backend/policy_engine/extract.py` over the recorded synthetic replies (`tools/golden/policy/p8/`) and the ECHO reader (`tools/p8_echo.py`, a literal test double of the request's own text — tools only, never a model): the reader has ZERO claim context (every request line is the document's own text or fixed markup; no file name); S0 routes the read (claim form / certificate / not_policy / unknown never read; a policy_candidate's figures stay POLICY_SOURCE_UNCONFIRMED; the model never changes a role); deterministic unit windows with cell ids; strict JSON (any other key, a truncated or incomplete reply -> nothing enters); per-UNIT admission (a record from a unit the reply did not complete never enters; outside its request -> quarantined); bounded recovery (decompose, only missing units re-read, a lone unit split by blocks / rows, a completed child survives a failed sibling, holes named); the CODE reads every figure (cell / quote / anchors; wrong cell / page / label / figure / currency -> quarantine; TABLE CELL > DUPLICATE FLOWING TEXT incl. the cell the quote itself restates); anchors slice the source (not printed / printed twice / spanning another provision / truncated -> ANCHOR_UNGROUNDED); value concepts / states / currency never normalised or defaulted; program / section / interest separate; scopes only where stated; core, subjects, co-insurance, durations, references (resolved / ambiguous / missing, never a catalogue), the wording index (per-unit gaps re-read), endorsement evidence (candidates only; P4 decides); the native model round-trips and derives link-clean; SECTION IDENTITY (A62: a printed title is never a section's identity — title + the grounded P2 heading path above it (`Section.path`; the reader's proposed path only selects among prints, never stored) + interest + subject matter; a continuation / another window's re-mention is the same section; ambiguity keeps both, within and across documents; no endorsement supersession through identity); the ONE-WAY legacy projection; routing native / partial / P7 legacy fallback (never native -> legacy -> convert_v1); incomplete input fails closed in the projection; isolation, the P9 boundary, no literal; the real-pilot rules (A76: an ungrounded / conflicting currency keeps the grounded amount, currency unknown, `CURRENCY_UNGROUNDED` named, no default INR, a recovered currency never makes a primary; A77: `normalize_scope` — a scalar scope is one entry in every dimension; A78: an uncertain concept keeps the amount with concept unknown, a percentage figure is never an amount; A79: a lone header row closing a page binds the next page's figure row) and the project-schedule CEV regression; the local corpus sweep and the 03986 structural regression (`POLICY_EXTRACT_CORPUS=0` skips the corpus) |
+| `test_policy_mapping.py` | Policy Intelligence Engine P9 (S8, the grounded claim-to-policy mapping): `backend/policy_engine/mapping.py` with an INJECTED fake call (recorded / scripted replies, never a model). CLAIM-EVIDENCE GROUNDING against the stored claim-document page text (exact -> verified, representation-only -> fuzzy, absent / no quote -> ungrounded, cited on the wrong page -> ungrounded `GROUNDING_PAGE_MISMATCH` never repaired, several pages with none cited -> `QUOTE_AMBIGUOUS`, no stored text -> `CLAIM_TEXT_UNAVAILABLE`; an API / manual record supports with NO page status; the fact stays in the ClaimModel); THE GROUNDING GATE (a definite answer resting only on ungrounded support -> its type's open answer, `MAPPING_UNGROUNDED_SUPPORT` — the hallucinated-quote regression); ids (invented policy / claim / event ids, duplicate mapping ids); strict reply (empty / malformed / truncated / omitted / duplicate / unknown / illegal / wrong vocabulary / extra key / a figure in a reason); per-batch completion (a failed batch leaves only its records missing, never a valid prefix); sections, A62 (same title, different path -> separate by sid), `maps_affected_subject` (never a selection), exclusions (presence != engagement, never an effect, `potential` never demotes cover), warranties (applicability only, never a breach), trigger characterisation (never 'triggered', evaluated by derive; a limit "as per" one clause reads that clause), add-on lifecycle kept apart — each through `derive(policy, claim, mapping)`; no figures, compactness, event isolation, unknown family, provider contract, cache key + staleness, derive without a mapping unchanged, 03986 / BI-only / transit, the local corpus, `adapter.apply_v2` with an injected call (runs once per run, persisted, reused, fails closed, no v1 re-judge); isolation; the ONE claim-side / policy-side split `adapter.claim_documents` (P8's S0 route over the coarse doc_type, old repos unchanged — U) and a definite `maps_affected_subject` resting on its named, supported subjects (V) (`POLICY_MAPPING_CORPUS=0` skips the stored cases) |
+| `test_policy_derivation_panel.py` | Policy Intelligence Engine P10 (the Builder derivation panel, VIEW ONLY): `frontend/views/report/derivation.py` over schema-true synthetic derivations, the real fail-closed blob and every golden's real `_policy_derivation`: absent (v1) -> nothing, malformed -> "Derivation data could not be read", fail-closed -> "Policy derivation unavailable" + the error; every stored status verbatim (resolved / conflict_unresolved / resolved_per_subject, limit states, excess selected vs requires_confirmation with every candidate and no winner, add-on dimensions, exclusion potential never "excludes", a warranty never "breached", `mixed` kept), missing information, trigger graph order + policy / claim / mapping ids, events separate, unknown ids verbatim, no currency conversion, the input never mutated; no engine import, stdlib + streamlit only, no widget / session_state / field write, no renderer reads `_policy_derivation`; AppTest of the real Builder (Engineering AND Fire): zero added backend requests, no added button, the stored blob unchanged |
+| `test_policy_hardening.py` | Policy Intelligence Engine P11-A (the META / architectural guard, offline): the rollout state (POLICY_ENGINE defaults to v1, nothing sets v2, every v1 policy path and the P7 migration converter still present); the boundaries (isolation, no frontend engine import, no provider SDK / router / network / pipeline import in the engine — the adapter's local OCR-cache read the one exception — and the P8 read / P9 mapping reached only through INJECTED calls); the hard-coding audit with its literals read from the goldens and stored cases (case / claim numbers, insurer / insured names, golden source files and monetary figures, every money-sized literal a reviewed size bound, 'INR' never SUPPLIED as a value); a contract registry pinning each permanent contract and each OPEN insurance question (C1, C4 – C7, DD/MM) to its live guard in the phase suites; the family-blind probe (an unknown program family leaves every normative golden's definite results unchanged); the integrated v2 failure-mode matrix through `repo_fill._apply_policy_v2` (no policy / claim document, malformed / incomplete / failed native read, legacy-only and partial repos, missing wording, no / ambiguous loss date, projection failure, mapping failure / malformed / truncated / omitted record — fail closed, evidence kept, uncertainty named, no v1 AI stage, a native read never through `convert_v1`); the cache / version identities (P8 reader version, P9 mapping key over policy / claim / grounding / version, stale mappings never read, the v2 derived stamp tied to the reader and mapping versions); serialisation (round trips, older additive JSON, strict unknown keys); determinism under three PYTHONHASHSEED values; P10 view only and no client leak; tracked-file hygiene (no env / key / secret / storage content); ONE current documentation state with P11 in progress, never closed; the real-pilot registry (A76 – A79, H2, H3 each pinned to its live guard) and H4 (`tools/policy_engine_pin.py` runs a comparison step under the requested, asserted engine) |
+| `test_policy_windowing.py` | P11 H5 / A84, offline: proactive FULL requests under 12,000 chars + 12 parts; over-bound P2 parts recursively split at whole blocks / table body rows with table identity and context preserved; indivisible oversized leaves fail before provider; every child exactly once and ordered; bounded recovery per window unchanged; facts / sections / P4 relations survive; `MAX_TOKENS` unchanged; reader p8.7 + v2 suffix `.p9.a85` |
+| `test_policy_structured_output.py` | the post-real-run repairs, offline: `parse_reply` stays strict (fenced / prose-wrapped replies rejected); `mapping.output_schema(request)` is REQUEST-SPECIFIC and grouped by record TYPE (A89: one branch per type present, `id` an `enum` of that type's requested ids, the type's legal answers — validated with jsonschema: every legal answer representable, every cross-type answer, unrequested id, misplaced trigger / subject field and other event id impossible; duplicates / omissions schema-representable and rejected by `map_policy`; optional properties <= 24 and union locations <= 16 on the maximal eight-type schema; no nullable / type-array union; the REAL 03986 request rebuilt offline from the audit, `P9_SCHEMA_03986=0` skips), closed objects, no unsupported construct; the router's `output_schema` (mocked httpx: Anthropic `output_config.format` json_schema, Haiku classify tier, no beta header, timeout / cached prefix / ledger unchanged; no schema = the old request byte-for-byte; OpenAI / local refuse before transport); the ONE P9 seam builds the schema from the prompt's request (a prompt with no request is refused before the router) and P8 never passes one; A85 labelled single-figure cells keep their amount; A87 a sectionless value is never DIFFERENT_SECTION |
+| `test_policy_validation_runner.py` | P11 offline acceptance of the resumable validation runner `tools/policy_validation_runner.py`: P8 raw-reply-first / native reuse, P9 raw + MappingResult checkpoints (any saved attempt of the SAME request is replayed, never re-sent), the outbound guard (case, operation, cost cap, unknown-cost stop, pre-summary stop — refusals are `ProviderGuardStop`, a BaseException, so no semantic `except Exception` turns a refusal into a provider attempt), atomic install, the production-wired fake P8 -> P9 -> derive -> install -> report route + its zero-delta rerun, multi-document resume, the 11-point production-wired crash matrix (crashes are BaseException kills; per-row first / restart P8 / P9 calls, completed-request repeats 0, DOCX / PDF generated vs reused), DOCX / PDF reuse bound to the FULL report snapshot identity (case state, report data, derivation, mapping, engine + suffix, EXTRACT_VERSION, MAPPING_VERSION) AND the artifact SHA, with negative tests per component, the CLI `--run-real` path with an INJECTED provider transport (`--authorized CASE` must equal `--case`, allowed operations, cost cap, unknown cost, every report-stage provider operation refused), SUMMARY_COMPLETE before FIRST_TRANSPORT, `--dry-run`, the REPORT PROFILE (department / sub_type from the saved report-prefetch slot, `--report-type` explicit, never ReportRequest's 'Solar' default; part of the report snapshot identity) and the zero-AI REPORT READINESS gate (`--through-report` with a narrative asset not saved where `_resolve_narrative` reuses it stops in PRECHECK, `REPORT_NOT_DETERMINISTIC_READY`, 0 transport; a semantic run is never blocked and the same audit later resumes `--through-report` with 0 repeated P8 / P9), the A88 rules (a structurally valid but incomplete mapping stops at P9 with `MAPPING_INCOMPLETE`: case state untouched, no derive / install, evidence kept, a rerun makes no new call; the current mapping version (p9.5) then completes with 0 P8 calls and installs into `installs/attempt-001`; two install attempts leave attempt-001 byte-identical); the historical unknown-cost ACKNOWLEDGEMENT (an unacknowledged unknown attempt blocks; a wrong request id / case / attempt / evidence / operator, a copied audit, an edited fingerprint or ledger row never unblocks; `--acknowledge-unknown` needs `--authorized CASE` and never runs with `--run-real`; the exact one excuses ONE `policy_mapping` transport and is consumed first; the ledger still counts the attempt unknown; a new unknown attempt, `policy_read` and report operations stay blocked). It stubs `load_project_env` (a later import reloads `.env` with override=True and pointed the synthetic cases at REAL storage) and asserts every run stays inside its temp tree |
+| `test_provider_accounting.py` | provider timeout + accounting (P11 H2 / H3), offline (scripted httpx, temp ledger, budget file untouched): the read timeout is REQUEST-AWARE and bounded (`router.read_timeout`: a P8 full read gets its allowance-sized timeout, classify / narrative keep the base, the ceiling holds); EVERY outbound attempt is a ledger row (success observed; timeout / transport / HTTP error with usage unavailable, cost unknown, tokens and cost NULL — never 0; a malformed body keeps its reported usage); attempts numbered, retries bounded, repeated timeouts fail closed; no secret in any row; `get_case_ledger`, the attribution telemetry and `llm_cost_report.py` count unknown attempts apart; historical rows load |
+
+| `test_report_quality_contract.py` | the report-quality pass, Fire ILA + Engineering ILA through the REAL path (`tools/_report_quality_fixture.py`: prepared narrative on a scripted router -> GET hand-over -> Builder edits -> `_generate_report_impl` -> DOCX + PDF): SCREEN == REPORT for ~30 field kinds incl. structure edits, edit 2 replaces edit 1, untouched derived value recomposes / real edit wins; soft wraps, NBSP, tabs, no line break in a justified paragraph; casing (sentence case, Smart Title, protected tokens, idempotent); numeric Annexures (1 first, contiguous, same source same number, DOCX = PDF, no file name); observations (no cap, grouping, varied openers, no fact lost); zero network |
+| `test_builder_structured_policy.py` | Sum Insured / Excess as plain tables in the Builder (Fire + Engineering, no visible JSON anywhere), a cell edit keeps the row's metadata, the payload's SI rebuild, the REAL Builder via AppTest (edits through widgets land in the structured record; the Common-card claim-number edit survives -- one widget per fact) |
+| `test_fire_04518_regression.py` | the 04518 live-pilot repair: Total SI labels (Total Sum Insured / Total SI / Total S.I. / (INR)), single- / multi-row schedule geometry anchored on the total row, POLICY_TYPE_CONFLICT + the contract's printed product, perils (the department is not the peril), typed event times, document status, unit-aware totals, negative findings, physical conditions, the statement fidelity gate, property vs marine classification, job-suffix case lookup, the PDF split-line rule; plus an offline oracle over the REAL saved 04518 evidence (`POLICY_04518_REAL=0` skips; `FIRE_04518_EXPORT=<dir>` writes the repaired DOCX / PDF) |
+| `test_statement_fidelity.py` | the Fire statement record and its guards (English = its own transcription, summary refused, speaker name only from the statement, [illegible] / [unclear]); English and Hindi synthetic statements end to end: complete, ordered, first person, dates / times / numbers / names / negations / uncertainty kept, Quote -> statement -> Unquote in DOCX and PDF, Builder = model = DOCX = PDF, statement edit 1 / edit 2 round trip, GET x20 and DOCX / PDF make zero provider calls |
+
+| `test_narrative_grounding.py` | the proposition-level narrative guard: atomic claims, SUPPORTED / DERIVED / ATTRIBUTED_TESTIMONY / UNSUPPORTED (never word overlap), event times AND dates (noticed / occurred / intimated / appointed), requested vs received (stemmed; a held file is not furnished), weather / floor / floor material / storage arrangement, the support record, the escaped real-pilot shapes, the REAL saved 04518 narrative (`NARRATIVE_04518_REAL=0` skips) |
+| `test_statement_bridge.py` | verified statement facts outside Quote / Unquote: `statement_fidelity.statement_facts`, attribution required, the semantic lock (approximation, negation, knowledge type, noticed vs occurred, never our observation), only verified / surveyor-confirmed testimony, no verbatim copy, the quotation untouched |
+| `test_human_narrative.py` | the observation guide in both departments' prompts, subject-led opener variation, micro-bullet grouping, cross-section repeat removal (never a section's last sentence, never the cause section's cited evidence) |
+| `test_affected_items_table.py` | the FULL-WIDTH affected-items table: column choice (2-5, chosen once), '—' for a missing cell, conservative legacy conversion, inventory out of observations; the real path for Fire ILA + Engineering ILA / FSR at 1 / 2 / 5 / 10 / 30 rows, first / second edit, add / remove, long cells, acronyms; DOCX top-level table with repeating header rows, a paragraph on each side, full width; PDF header repeated, full width |
+| `test_party_resolution.py` | insured / insurer / address candidates by contractual relationship (`party_resolver`): identity conflict, risk location never the insured's address, issuing vs registered office, conflicting offices, related policy excluded, labels inside an address, a held address never shortened, the insurer's name never its address; the real 04518 evidence and a sweep of every stored prefetch slot |
+| `test_claim_resolution.py` | the claim number for the primary policy (`policy_particulars.claim_resolution`, `report.report_claim_no`): the relationship matrix, CLAIM_NO_CONFLICT, the surveyor's selection, both departments through the real path, the Builder candidate view |
+| `test_dynamic_layout.py` | dynamic content never damages formatting: SI / Excess / items growth, custom field + section, rename / remove / restore, long content, second edits, and measured DOCX / PDF invariants (page size, margins, font, header / footer, section table widths, spacing, band extent, fonts, footer position) |
+
+`tools/report_final_quality_offline.py [OUT_DIR]` is not a test -- it writes the STRESS
+simulated-AI Fire ILA, Engineering ILA and FSR (DOCX + PDF) for the visual gate (default
+`D:\REPORT_FINAL_QUALITY_OFFLINE_<timestamp>`), zero network.
+
+`tools/report_quality_offline.py [OUT_DIR]` is not a test -- it writes the offline
+SIMULATED-AI Fire ILA (English + Hindi statement), Engineering ILA and FSR DOCX / PDF
+for visual review (default `D:\REPORT_QUALITY_OFFLINE_<timestamp>`), zero network.
+
+`tools/policy_replay.py [GOLDEN ...] [--synthetic] [--trail] [--json]` is not a test
+— it runs the P6 derivation over the committed policy goldens (synthetic / confirmed
+NORMATIVE, drafts ADVISORY), scores `expected_derivation`, machine-checks every
+`must_not_infer`, and compares with `baseline_v1.json`. It never writes a golden. A
+normative mismatch listed in `tools/golden/policy/derivation_review.json` (an expectation
+the golden's own policy / claim truth does not support, with its rule and how to resolve
+it) is REVIEW — not PASS, not FAIL; a gate (`must_not_infer`, uncertainty path, links,
+`must_extract`, banned primary) is never flaggable and a stale flag fails the suite. The
+registry is empty: a golden is repaired with explicit evidence in its own truth, never by
+restoring a catalogue / family assumption. It also REPLAYS every stored case offline
+(`--stored [CASE]` for that part only): stored v1 extraction -> `adapter.convert_v1` ->
+derive -> the report adapter, reported per case (conversion ok / failed, grounding and
+quarantine counts, missing evidence, derivation result, projection) — regression data,
+never normative; SKIP when `storage/` is absent.
 
 `tools/llm_cost_report.py` is not a test either — it reads the REAL per-case
 ledger (`storage/llm_ledger/*.jsonl`, written by real runs, no provider call of
@@ -77,7 +135,9 @@ effort, UNCACHED input, CACHED input, output, of-which-reasoning, the cost the
 ledger recorded, the same tokens RE-PRICED at today's configured rate, cache
 hit/miss, operation, case and the reason (document + window). Cached input is
 billed at 10% and reasoning is never added to output twice — it is a subset of
-it. It is how a cost claim is supported after a real run:
+it. A row with `cost_status: unknown` (a provider attempt that timed out or failed
+before reporting usage) is never priced: the report prints `KNOWN LEDGERED COST`
+and `UNPRICED / UNKNOWN ATTEMPTS` apart. It is how a cost claim is supported after a real run:
 `venv\Scripts\python.exe tools\llm_cost_report.py <CASE> [--calls]`.
 
 `tools/bench_pipeline.py` is not a test — it runs the REAL prefetch over a REAL
@@ -94,8 +154,46 @@ instruction deliberately replaced, UPDATE the guard to the new contract — neve
 loosen it, never delete it, and never re-introduce removed behaviour to make a
 stale guard pass.
 
+**Passing tests do not close a phase.** (Policy Intelligence Engine, and any phased
+plan.) A phase is complete only when its known defects are resolved or explicitly
+classified as intentional later-phase work AND its exit criteria hold. No next phase
+starts while an earlier phase has a known defect, contradiction, incomplete patch,
+missing required test or stale status. Phase state lives in
+`POLICY_ENGINE_CHANGELOG.md` (CURRENT PROJECT STATE).
+
+**Policy Intelligence Engine isolation and cost contract (permanent,
+`POLICY_ENGINE_PLAN.md` §15.1).** `POLICY_ENGINE=v1` keeps production behaviour and
+adds ZERO provider calls; the engine is wired ONLY behind `POLICY_ENGINE=v2`, through the
+approved integration points (`tools/policy_isolation.py`: `repo_fill`, `report_prefetch`,
+`derived_version`, `api/report`, each with its approved names); engine work never alters chat / RAG,
+OCR, embeddings, claim-document extraction, narrative, rendering, uploads, photos,
+frontend or unrelated routes; at integration the v2 policy processing REPLACES the v1
+policy calls (never both in parallel without approval); deterministic phases (layout,
+numbers, grounding, reconciliation, derivation) make no provider call; before v2
+becomes default, v1 vs v2 is benchmarked per stage (calls, input / cached / output /
+embedding tokens, USD, latency).
+
 Two legacy driver scripts are rotted against today's APIs and are NOT part of the
 maintained suite: `test_affected_items_delete.py`, `test_si_workflow_end_to_end.py`.
+
+`tools/rebuild_case.py <CASE> [--apply] [--clean | --extraction | --occurrence] [--overrides]`
+is how ONE case's derived state is taken out of service (dry run by default;
+everything is moved aside as `*.pre_rebuild`, never deleted). It drops EVERY
+prefetch slot (`report_prefetch` and each `report_prefetches[<department>]` —
+readers use the per-department slot); `--clean` also moves aside the doc_repo,
+the whole field-cache record, `uploads/<case>/reports/` and the OCR-cache
+entries of this case's files that no other case's file shares. It never touches
+source documents, other cases, user overrides, field memory, the vector index,
+the embedding/table caches or the LLM ledger. After `--clean`, re-upload the
+same files in Chat (fresh OCR + index), then Re-Extract. `--overrides` (opt-in
+only) moves aside the Report Builder's saved VALUES (`field_overrides`,
+`header_overrides` in chat.db) after backing the whole record up as
+`storage/user_overrides.<case>.pre_rebuild.json`; photos, custom fields /
+sections, hidden sections and clause selections stay. The Builder autosaves
+every value it SHOWS, so after a rebuild that copy outranks every fix.
+
+The chat suites write rows for SYNTHETIC sessions (`no_such_case_xyz`,
+`zqx_no_such_case_0000`) into `storage/chat.db`; no real case is touched.
 
 ## 4. Architecture
 
@@ -142,7 +240,9 @@ report, health, overrides, photos, case_api.
 | `backend/rag/query_engine.py` + `hybrid_retrieval.py` | chat QnA: hybrid regex+vector retrieval |
 | `backend/rag/report_prefetch.py` | the orchestrator; both pipelines; `_clean` is the field write choke point |
 | `backend/rag/doc_repo.py` | per-document structured AI extraction + `extract_policy_structure` |
-| `backend/rag/repo_fill.py` | exact fields, no AI; policy structure -> report fields; validators |
+| `backend/rag/repo_fill.py` | exact fields, no AI; policy structure -> report fields; validators; the COMMON cross-document reconciliation (`reconcile_facts`) |
+| `backend/rag/fact_audit.py` | the material-fact completeness audit (§5.11); internal telemetry, never printed |
+| `backend/policy_engine/` | Policy Intelligence Engine (`POLICY_ENGINE_PLAN.md`), behind `POLICY_ENGINE` (v1 default; wired behind v2 since P7): `ontology.py` over `backend/data/policy_ontology.json` (control closed / domain open), `model.py` the policy-facts / claim-facts / derivation data model, `layout.py` + `roles.py` the S0 page / table / cell / heading / unit / role structure (signals in `backend/data/policy_layout_signals.json`), `numbers.py` + `grounding.py` the P3 parse of every printed figure / date / period / formula / reference into grounded facts (never a meaning: no SI, excess or cover decision), `reconcile.py` + `state.py` the P4 policy graph (relations, references, checks, conflicts, lineage) and policy state at a loss date (never a claim selection), `claim.py` the P5 claim model over claim evidence only (signals in `backend/data/perils.json` + `claim_signals.json`; claim facts never policy facts, no coverage decision), `derive.py` the P6 derivation PolicyModel x ClaimModel -> Derivation, one per claim event aggregated conservatively (sections, operative insured value, limits, add-ons, exclusions, warranties, excess, confidence, trigger graph; advisory reference data in `backend/data/policy_taxonomy.json`, candidates only — never a contractual conclusion), `adapter.py` the P7 v1 -> model converter (the legacy fallback) + report projection (reference data `backend/data/policy_v1_conversion.json`), `extract.py` the P8 native policy read (S1 / S2: role routing, unit windows, strict JSON, per-unit completion and bounded recovery, deterministic grounding, the native PolicyModel, the one-way legacy projection, the case merge `build_conversion`), `mapping.py` the P9 claim-to-policy mapping (S8: claim-evidence grounding, one classify request per claim event through an INJECTED call, strict validation, the grounding gate, cache) |
 | `backend/rag/repo_narrative.py` | the narrative prompts (`_NARRATIVE_SPEC`) |
 | `backend/rag/report_text.py` | **the canonical report-text layer**: ONE money formatter, ONE list model, ONE English backstop |
 | `backend/rag/report_schema.py` | FieldDefs and sections; `SCHEMA_REGISTRY` |
@@ -154,7 +254,7 @@ report, health, overrides, photos, case_api.
 | `backend/api/report.py` | report assembly + BOTH renderers |
 | `frontend/app.py` | ~46 lines: page config, state, theme, sidebar, router |
 | `frontend/services/` | `api.py` is the ONLY place the UI talks to the backend; `workspace.py` case-scoped calls |
-| `frontend/views/report/` | `schema` (field map) · `context` · `header` · `fields` · `policy` · `photos` · `payload` · `downloads` · `preview` |
+| `frontend/views/report/` | `schema` (field map) · `context` · `header` · `fields` · `policy` · `derivation` (P10, view only) · `photos` · `payload` · `downloads` · `preview` |
 
 Deeper forensic map: `docs/Insurance FSR-ILA System Architecture.md`.
 
@@ -198,7 +298,8 @@ chat.db:user_overrides > _api_fields.json > storage/field_cache/<ref>.json
 Fixing OCR alone changes nothing until the layers above are invalidated
 (`build_repo` does this automatically on a `src_hash` change).
 `DELETE /api/workspace/{sid}` clears all six plus the vector index and the BM25
-corpus.
+corpus — AND the uploaded source documents. To rebuild a case's DERIVED state
+only, use `tools/rebuild_case.py` (§3).
 
 ### 5.3 Case isolation
 
@@ -219,14 +320,38 @@ claim's case/project/policy specifics into the next claim for the same company.
 ### 5.4 Conflicts are flagged, never silently resolved
 
 `fields["_amount_discrepancies"]`, `fields["_policy_discrepancies"]`,
-`fields["_coverage_notes"]` and `ENDORSEMENT_SUPERSEDES` report BOTH values. An
-endorsement supersedes the schedule but never destroys it. Validators flag, never
-repair: co-insurance shares of 75% + 20% stay 75/20 with a note.
+`fields["_coverage_notes"]`, `fields["_fact_conflicts"]` and
+`ENDORSEMENT_SUPERSEDES` report BOTH values. An endorsement supersedes the
+schedule but never destroys it. Validators flag, never repair: co-insurance
+shares of 75% + 20% stay 75/20 with a note.
 
 Surveyor-only notes (`_coverage_notes`, `_policy_discrepancies`,
-`_clause_candidates`, `si_ai_rows`, `PAGES_NOT_READ`, `DOMAIN_CHECK`,
-`EXTRACTION_INCOMPLETE`, `OBSERVATION_INCOMPLETE`) render in the Report Builder's
-reconciliation panel and are **NEVER printed in the client's report**.
+`_fact_conflicts`, `_clause_candidates`, `si_ai_rows`, `PAGES_NOT_READ`,
+`DOMAIN_CHECK`, `EXTRACTION_INCOMPLETE`, `OBSERVATION_INCOMPLETE`,
+`MATERIAL_FACT_UNACCOUNTED`) render in the Report Builder's reconciliation panel
+and are **NEVER printed in the client's report**. `_amount_discrepancies` is fed
+to the Engineering narrative as a LOSS AMOUNT line, so nothing that is not an
+amount belongs in it (the Fire place-of-loss note, `FIRE_LOSS_LOCATION`, is a
+`_coverage_notes` entry). Notes are joined through `repo_fill.dedupe_notes`
+(same source + same figure = one entry). A writer that owns tagged notes
+replaces its own on every run; `_strip_md` must never eat the underscores of a
+tag (`report_text.MD_UNDERSCORE_RE`: emphasis opens and closes outside a word)
+or the writer stops recognising its notes and they accumulate.
+
+**Cross-document reconciliation is COMMON** (`repo_fill.reconcile_facts`, every
+profile, into `_fact_conflicts`): an item rating stated differently
+(`SPEC_CONFLICT`), a date of loss / policy number stated differently by two
+sources incl. the API (`FACT_CONFLICT`; a renewal-suffixed policy number is the
+same policy). **OCR is never authoritative against verified evidence**: when ONE
+document states the same item's rating twice and only one reading sits on a page
+read from the document's own DIGITAL text (`repo["_page_kinds"]`, from the OCR
+engine's own scan decision — a raster page is never digital, whatever text layer
+it carries), that is the document's value; the OCR reading is
+`OCR_VARIANT_SUPERSEDED` and is replaced in the item values taken from that same
+document (`apply_verified_readings`). OCR never outranks OCR: two OCR readings
+stay disputed. A human reading (the surveyor typing the item in the Fire
+Builder) settles the rating for the documents that carry that value
+(`verified_conflicts`); documents stating another value are still reported.
 
 ### 5.5 Evidence fails open, AUTOMATIC INCLUSION fails closed
 
@@ -241,10 +366,23 @@ verdict, on every PROVISION list — excess, add-on covers, clauses, warranties,
 conditions, exclusions (Sum Insured is not a provision list; see §5.7):
 
 ```
-verdict TRUE   -> printed automatically
-verdict FALSE  -> not printed (candidate)
-NO VERDICT     -> not printed (candidate)
+verdict TRUE         -> printed automatically       (APPLICABLE)
+verdict FALSE        -> not printed (candidate)     (NOT_APPLICABLE)
+verdict "uncertain"  -> not printed (candidate)     (UNCERTAIN)
+NO VERDICT           -> not printed (candidate)     (UNCERTAIN)
 ```
+
+The relevance stage answers THREE ways — true / false / `"uncertain"` — and
+never "true when unsure" (that default was fail-open at the source). Parse it
+explicitly: `bool("false")` is True. `repo_fill.policy_decision` is the ONE
+provision decision (Engineering lists and excess, Fire excess), returning
+`(decision, reason)`; `_relevant` / `_judged` remain the underlying
+predicates. Every decision is recorded, with document, pages, section and
+reason, in `fields["_policy_selection"]` (surveyor-only, never printed).
+The loss brief the stage reads (`doc_repo.build_loss_context`) carries LOSS
+evidence only — no extracted policy sum insured or excess — and labels the
+cause as reported; a row that applies only if an unconfirmed cause is true is
+"uncertain".
 
 A missing verdict is absent information, not a judgement that the row applies.
 Fail-open printed the policy's whole provision inventory whenever the relevance
@@ -266,6 +404,22 @@ it would leave a case with no verdicts at all. The conservative exclusion rule
 independent judgements is what the report must never depend on: extraction used
 to decide every verdict against a pre-narrative loss context and the re-judge
 then overwrote all of it — a deep-model verdict per row, always discarded.
+
+**The judgement sees the SECTION's own terms.** A row label alone cannot say
+whether a section responds (in transit / in safe / per-transit limit / a
+condition written for it), and a classifier never shown them can only answer
+"uncertain". The Fire policy read therefore also returns `section_terms`
+(`_FIRE_POLICY_QUESTION` rule 15: per SI section, its cover wording, limits and
+the conditions / warranties / clauses / exclusions written FOR that section —
+never general policy boilerplate, so Fire is still not a policy dump) and a
+section's own monetary sub-limits as `sub_limit` SI rows. `rejudge_policy_relevance`
+sends, per batch, the terms of the sections that batch's rows belong to, as
+EVIDENCE (not rows, no answer, no amounts), and stamps each judged row's
+`section_evidence` (term id, kind, document, pages) — which reaches
+`_policy_selection` as `evidence`. A policy with no `section_terms`
+(Engineering, whose clauses/warranties are rows judged themselves) sends the
+prompt byte-for-byte unchanged. A stored Fire policy read from before this rule
+has no `section_terms` until it is re-read (`tools/rebuild_case.py --extraction`).
 
 `repo_fill._relevant(row, list_key)` is the one predicate; `_judged(row)` is
 how "false" is told apart from "never judged". A row the surveyor SELECTED
@@ -323,17 +477,33 @@ figure of **at least 4 digits** and must not be a percentage, `covered upto`,
 `Not Covered`, a day/hour/week/month limit, `whichever`, `subject to`, a
 minimum/maximum, or `AOA`/`AOY`.
 
-**A declared schedule value is mandatory structured policy data, not an
-optional provision.** It is what the claim is measured against, so a Sum
-Insured row is preserved on its TYPE and its SECTION — never on a per-row LLM
-verdict. A genuine monetary row in an APPLICABLE section prints even when the
-relevance pass answered false or answered nothing (the pass's own reason is
-kept beside it); a monetary row in a section this claim does not engage is
-withheld and offered as a candidate. Everything else is unchanged: a
-figure-less row still needs an explicit true verdict, the type checks below
-still decide what is a Sum Insured at all, and the provision lists stay
-fail-closed. Sum Insured is never capped, and its Section → subsection → main
-SI → sub-limit hierarchy is preserved.
+**Sum Insured is selected LOSS FIRST, then SECTION, then ROW** —
+`repo_fill.si_decision` (with `si_context`, computed once per policy), ONE
+implementation for Fire AND Engineering:
+
+```
+surveyor-selected                                   -> APPLICABLE
+its section is not engaged by this loss             -> NOT_APPLICABLE
+explicit true                                       -> APPLICABLE
+explicit false                                      -> NOT_APPLICABLE
+undecided (uncertain / never judged), and another
+  row of its section was tied to this loss          -> UNCERTAIN
+undecided, section engaged, no row of it tied       -> APPLICABLE (section evidence)
+undecided, no section established                   -> UNCERTAIN
+```
+
+A section is ENGAGED when a coverage row of it (sum insured / excess /
+add-on) carries an explicit true verdict; a single-section or sectionless
+policy is one section. Only APPLICABLE prints; everything else stays in the
+data with its reason and `applicability`, and is a Sum Insured candidate. The
+old rule (a monetary row in an applicable section prints whatever its
+verdict) printed every row of a package section — it is gone. A figure-less
+row still needs an explicit true verdict, the type checks below still decide
+what is a Sum Insured at all. Sum Insured is never capped, and its Section →
+subsection → main SI → sub-limit hierarchy is preserved. A heading prints only
+while a surviving row sits UNDER it (before the next heading at the same or a
+shallower depth: `repo_fill.si_heading_has_children`, build time AND render
+time) — "any later row" printed an unengaged section's heading.
 
 The SI table is TYPED. Each of these is a different thing and is handled as
 what it is, at the build choke point and again at render:
@@ -372,7 +542,36 @@ carry an item list — no model call for that cell at all. Fields are optional;
 missing quantity is NEVER fabricated. Document grouping is preserved. Detailed
 items are never collapsed into a generic category sentence when structured
 evidence exists. The narrative half and the specification half are split
-(`_split_desc_narrative`) so the same paragraph is never printed twice.
+(`_split_desc_narrative`) so the same paragraph is never printed twice — but
+only for model-written text: a value `build_affected_items_spec` wrote carries
+`repo_fill.AFFECTED_ITEMS_STRUCTURED_KEY` and `report._affected_items_split`
+keeps it whole as specification, however long its context (cheque, serial,
+location, amount). The long-bullet heuristic once demoted such a line to
+narrative and the cell printed "To Be Filled By User".
+
+The path is COMMON to every department (`pick_loss_item_list` ->
+`build_affected_items_spec` -> `report._compose_affected_items`); Fire and
+Engineering only word the cell differently. A document read AS the policy
+schedule (`_schedule_docs`) is never the source of what was damaged -- it
+answers "was it insured?" (`_fire_covered_items`); a claim form the
+classifier called POLICY but that failed the schedule gate is claim evidence.
+A rating the documents dispute (§5.4) is stripped from the affected-item
+values in EVERY department (`repo_fill.strip_contested`, at the data write,
+marked `contested_rating_removed` in provenance); a manual / API value is
+never altered.
+
+**Affected items print as ONE full-width TABLE** (`backend/rag/affected_items.py`, every
+department): row model {item, specification, quantity, condition, location, category} +
+internal provenance; S. No. + Affected Item always, Specification / Particulars and
+Quantity / Extent only when some row has one, a fifth column only for a SOURCED condition
+(or a location-driven table), never more than five, a missing cell '—', nothing invented.
+The renderers end the two-column table there and draw the items table across the content
+width (DOCX: a top-level table with a hairline paragraph on each side -- Word merges
+touching tables and a merged header never repeats). The Builder edits `affected_items_rows`
+as a table of plain cells (Fire: a seeded derived key); the canonical item text stays the
+untouched value's source and the sentence form. An observation sentence that is an item
+inventory belongs to the table (`drop_inventory`); a sentence never re-lists more than six
+names.
 
 ### 5.9 Evidence, never inference
 
@@ -394,6 +593,222 @@ flag-only verification questions; it can never populate a field, assert that a
 cover exists, or override a policy wording or endorsement. `detect_profile()` can
 never change a chosen `sub_type`.
 
+### 5.10 Party names — insured and insurer
+
+`report_text.split_party` / `canonical_party` / `merge_party`, one
+implementation: a legal entity's name ENDS at its last legal-form suffix (Ltd.,
+Limited, Pvt. Ltd., Private Limited, LLP, Limited Liability Partnership, Inc.,
+Corporation, & Co. …); what follows ("-Unit-II", "Plot 7", a sector, road, PIN)
+moves to the head of the address — never dropped, never name. A name with no
+legal form is never cut. The website API's legal NAME always wins; its address
+wins when it gives one, else the documents supply the address only. The loss
+address is NEVER the insured's address (it is wherever the loss happened or was
+surveyed). Enforced at the API mapping (`case_api`), in the repo filler (a
+protected value's name is never replaced by a "richer" document block — that
+printed a claim form's "X LTD-Unit-II"), at the end of the prefetch
+(`report_prefetch._canonical_parties`, which also writes `insured_name`,
+`insured_address`, `insurer_name`, `insurer_address`), and as a render backstop
+for saved reports. The printed Insured keeps `M/s.`; the split `*_name` keys
+carry the bare legal name. Document furniture is NEVER an address
+(`report_text._PARTY_NOISE_RE`): a text layer that reads one page per line runs
+the next page's running header and policy wording into the insurer's name line
+("… Company Limited Page 2 of 4 AGREED BANK CLAUSE Terrorism …"); an address line
+is cut at a page marker or a policy heading (clause, endorsement, exclusion,
+warranty, terrorism, coverage, deductible, premium, sum insured) and dropped when
+nothing precedes it. The legacy regex insurer extractor stops there too
+(`report_prefetch._strict_addr_clean`), so the policy read's issuing-office
+address can fill the API name's missing address.
+
+A PERSON's name is compared on `report_text.person_name_core`: honorifics
+(Mr, Mrs, Ms, Shri, Sri, Smt, Kumari, Dr, …) dropped from the front, and
+everything from a relationship (S/O, D/O, W/O, C/O, "son of" …), a comma, a
+parenthesis, a line break or an age on is context, never name.
+`extend_person_name` completes a shortened authoritative name only when at
+least two documents agree on the same whole-word completion and none offers
+another; the longest string is never preferred for being longest. An explicit
+Builder edit is applied after it and always wins. Only the insured has a
+multi-document completion site today.
+
+**Candidates by relationship** (`backend/rag/party_resolver.py`, end of every prefetch):
+each party candidate carries its source, the printed label's ADDRESS TYPE (issuing /
+servicing, registered, risk, correspondence) and its RELATIONSHIP to this report's policy.
+The insurer's address is the case record's, else the one policy-handling office tied to the
+primary policy, else one plausible address (a registered office only when alone); two that
+differ are `INSURER_ADDRESS_CONFLICT`, never guessed; a held address of the same place is
+never shortened. A schedule naming a materially different insured is
+`INSURED_IDENTITY_CONFLICT`. A risk location is never the insured's address. A related
+policy never reaches the header. **The claim number** is the one the correspondence pairs
+with the primary policy, else the case record's tied to it, else a one-policy case's sole
+unpaired claim; anything else is `CLAIM_NO_CONFLICT` (the Builder lists the candidates, the
+pick goes into the one claim widget) -- `policy_particulars.claim_resolution`, applied by
+`report.report_claim_no` in every department and both renderers.
+
+### 5.11 Material-fact completeness
+
+`fact_audit.audit_facts` runs at the end of every prefetch that built a repo,
+department-aware (the report's own schema decides what it can print): every
+fact a document supplied is exactly one of **mapped** (it reached its field, or
+a source that outranks it did; narrative evidence is mapped when its document is
+in the narrative bundle), **unresolved** (in a reported conflict), **not
+applicable** (no field in THIS department's report, or policy content judged not
+to apply) or **unaccounted** — named to the surveyor as
+`MATERIAL_FACT_UNACCOUNTED` in `_coverage_notes`. The audit (documents, pages,
+counts, policy rows selected vs excluded with the reason) is stored beside the
+prefetch as `payload["audit"]`, never in the fields and never printed.
+
+### 5.12 POLICY_ENGINE=v2 — one policy projection
+
+Under `POLICY_ENGINE=v2` (read at call time; unset / `v1` / anything else is v1, which is
+unchanged) `repo_fill._apply_policy_structure` delegates to `adapter.apply_v2`: the case's policy
+model -> build the claim model -> the P9 mapping -> derive -> project. The P8 policy read is a
+provider read only when a native extraction is built or rebuilt (`doc_repo`); the P9 mapping is ONE
+injected classify-stage judgement, made only when no valid persisted mapping matches the inputs (a
+cached one makes that stage zero-call); derivation (P6) and the projection (P7) are deterministic and
+make no provider call themselves. The v1 relevance re-judge does not run. v1 is unchanged.
+
+- **The policy model is the NATIVE read (P8)** wherever a case carries it: `doc_repo` reads a
+  policy-class document S0 routes as a contract ONCE with `extract.read_document` — it REPLACES
+  the flat menu, the structured policy pass and the Fire policy read of that document (a
+  policy-typed document S0 does not read keeps only its claim-side menu call). The stored
+  `policy_read` IS the model (`extract.build_conversion`); the flat facts / `policy_structure`
+  beside it are a ONE-WAY back-compat projection (`extract.legacy_fields`) and are never
+  converted back. A case with no v2 record goes through the P7 converter (`convert_v1`, the
+  migration fallback); a partly re-read case converts only its v1-era documents, merged. A
+  v1-era record is reused under v2 (re-reading it is the billed `rebuild_case --extraction`
+  decision); a native record is re-extracted under v1.
+- **The reader never sees a claim** (no loss fact, no digest, no file name — the document's own
+  rendered units and its S0 role only) and **the model never supplies a number**: the code reads
+  the figure from the cited cell / quote, slices wording between anchors, and quarantines what it
+  cannot find. A record from a unit the reply did not complete never enters; recovery is bounded
+  and holes are named. **Incomplete input fails closed**: a policy model with
+  `incomplete_units` (a P8 unit, or a v1 `_incomplete_windows` via P7) auto-prints nothing
+  (`POLICY_READ_INCOMPLETE`), every row a candidate.
+
+- **A printed section title is NOT a section's identity** (A62). Identity is the title plus every
+  structural signal both records state: the grounded P2 heading path above the title
+  (`Section.path`, `[]` = unknown, legacy / P7 sections), the interest, the subject matters
+  (`extract.same_section`); never an amount or a claim fact. The reader's `path` only selects among
+  printed positions of the title; one it does not match is `SECTION_PATH_UNGROUNDED`, never stored.
+  Across documents (`_cross_doc_section`) the same printed path decides, else the title must name
+  one compatible section in each document; otherwise both are kept (`SECTION_IDENTITY_AMBIGUOUS`).
+  Identity never performs endorsement supersession (P4 owns effects).
+- **The projection is the ONE writer of every key in `adapter.OWNED_KEYS`** (SI rows, excess,
+  `deductible_excess`, the five lists, co-insurance, the Fire keys, the applicable limits,
+  `_policy_selection`, `_policy_derivation`, AND the legacy flat SI keys, which it clears — the
+  SI table prints them whenever `si_ai_rows` is empty). **A v2 blank is a decision** (excess
+  requires confirmation, no operative value), never a hole: under v2 the prefetch never runs
+  `_ai_policy_excess`, `_smart_excess_selection`, `_derive_deductible_excess` after the
+  projection, the deductible-from-excess mapping, `_ai_extract_sum_insured`, the co-insurance /
+  list regex fallback or the "As per Policy" fill; `adapter.reassert` re-asserts the projection
+  after the API re-assertion (a restored key is a missed writer: logged, and a test failure);
+  the report-time field cache never fills an owned key of a v2 field set. A protected source
+  (API / manual) is never touched. A v2 failure fails CLOSED (`POLICY_ENGINE_V2_FAILED`,
+  nothing auto-printed, every row a candidate) — never a v1 call in its place.
+- **Printability is the confidence gate** (plan §17 Q9): only a HIGH-confidence resolved result
+  prints; everything else is a candidate with its state and a surveyor note. `mixed` and each
+  event's own result stay in `_policy_derivation`; the client report never states an overall
+  result the derivation does not have.
+- **API placeholders** ('Other', 'NA', 'Unknown' …, `policy_v1_conversion.json`) of a
+  policy-core key (policy no / period / insured / insurer, and the type of policy against the
+  schedule's GROUNDED wording) rank below the policy document under v2 only (§17 Q7) — an
+  extension of the blankish rule, never of any other key.
+- **Surveyor notes** carry one '; '-free line per note (a ';' inside a note would split it into
+  an untagged fragment that accumulates).
+- **Display cleanup happens at the WRITE boundary** (`adapter.display`, in `apply_v2` /
+  `fail_closed`): the projection is already the fixed point of the prefetch's global display
+  passes (`₹` -> `INR `, doubled arrows), because those passes run BEFORE `reassert` and a
+  snapshot holding the raw text would undo them. `■` is an OCR artefact P3 reads as NO
+  currency: it is removed, never turned into INR; an explicit non-INR code stays; no FX.
+- **P9 — the claim-to-policy mapping is the ONE relevance judgement under v2** (`mapping.py`,
+  reached only through `adapter.policy_mapping`; the prefetch injects the classify call as a plain
+  callable, `case_scope(..., "policy_mapping")`, and places the CLAIM documents' stored page text on
+  the repo as `_v2_claim_pages`; which documents are claim-side is ONE split, `adapter.claim_documents`, read by the claim model too: a POLICY-classified document P8's S0 did not read as a contract is claim evidence (CLAIM_FORM / GENERAL), a read one or one with no route stays policy-side). A definite `maps_affected_subject` needs non-empty `subject_ids`, each this event's subject AND supported — a grounded cause / event never stands in for the subject. The v1 re-judge never runs under v2, and a mapping failure never
+  falls back to it. Claim facts are GROUNDED first against the claim documents' stored text (never
+  OCR, never a policy page); a definite answer resting only on ungrounded support is downgraded
+  (`MAPPING_UNGROUNDED_SUPPORT`); an API / manual record supports without a page status. One request
+  per claim event (ids never cross events; only an explicit `bi_results_from_md` relation carries
+  facts), records by id (a section by its sid), no figure, no bundle, no narrative. The result is a
+  GATE in `derive` (precedence: policy truth / P4 > grounded claim facts > mapping > taxonomy): it
+  holds back or opens a conclusion, never manufactures one — never cover, an exclusion effect, a
+  breach, an operative value or an excess; a trigger characterisation is evaluated by derive. A run
+  maps once for identical inputs (`_policy_mapping` in the repo, keyed by mapping version + rules +
+  policy + claim + grounding; only a complete result is reused, a stale one never read); no injected
+  call (offline replay, tests) = the P6 rules alone.
+- **P10 — the Builder derivation panel READS the derivation, never creates it**
+  (`frontend/views/report/derivation.py`, "Policy derivation — surveyor only", in the Policy tab of
+  Engineering AND Fire — one implementation). `fields["_policy_derivation"]` is its ONLY source; the
+  frontend never imports the engine and never re-runs derivation, mapping, selection, coverage,
+  admissibility, limit, excess, exclusion-effect or breach logic. Pure `parse_policy_derivation` /
+  `label_for` / `build_derivation_view` / `view_lines` + a thin `render`: every status printed as
+  stored, the id index gives display labels only (an unknown id prints as itself), events never
+  flattened, the trigger graph in stored order with its ids; no widget, no field write, no request.
+  Absent (v1) shows nothing; fail-closed / malformed show a surveyor-only warning. Never printed in
+  the client report.
+- **Incomplete input is named, never filled**: a memo / clause / document the policy cites in
+  text v1 never extracted is `UNLINKED_REFERENCE`, a P4 relation to a figure v1 never read is
+  counted (`V1_UNREAD_RELATIONS`); neither enters the model.
+- **An uncertain attribute never removes a grounded amount (A76, A78)**: the P8 reader's proposed currency is
+  never a claim to verify — a value's currency is the one its EVIDENCE prints (P3: the figure's own marker or its
+  bound header / label / caption) or unknown, a disagreeing proposal is named `CURRENCY_UNGROUNDED`, the value is
+  kept; a figure P3 refuses only for `CURRENCY_CONFLICT` or `VALUE_CONCEPT_DISAGREEMENT` is kept with that attribute
+  unknown (concept `unknown`, never the proposed meaning, never a primary SI). No currency from geography, insurer,
+  family, formatting or the claim; no conversion. A percentage figure is never a monetary amount (`_figure_key`).
+- **Proactive structure-aware P8 windowing (H5 / A83)**: two limits, never one. `extract.PART_MAX_CHARS` protects
+  STRUCTURE (a larger unit is split only at P2 split points — whole blocks, whole table rows, the table id / caption /
+  path / header re-rendered on each subset); `extract.WINDOW_CHARS` (full 18,000, index 40,000) bounds the INITIAL
+  request: complete parts packed in document order, every part in exactly one window, deterministic, never a
+  relevance filter (P8 stays exhaustive, never retrieval). Bounded decomposition stays the fallback; never a
+  same-request retry, a larger `MAX_TOKENS` or a continuation. Cross-window relations / totals / section identity /
+  core facts come from the merge and P4 over the whole document, never from the model. Window construction is
+  provider-agnostic. A full limit change moves `EXTRACT_VERSION` (the model sees different requests).
+- **One scope normaliser (A77)**: every scope dimension is read through `extract.normalize_scope` — a scalar string
+  is ONE entry, never its characters; a dict / number / nested entry is refused and named.
+- **A labelled single-figure cell keeps its amount (A85)**: a cell printing its label and exactly ONE number (no
+  percentage) whose proposed figure is that number is grounded like a figure-only cell; a failed grounding keeps the
+  printed wording; the concept never changes (a limit stays a limit, never a primary insured value).
+- **P9 transport is provider-native structured output, REQUEST-SPECIFIC, grouped by record TYPE (A86, A88, A89)**:
+  `mapping.output_schema(request)` (owned by the mapping) builds the schema of ONE request: ONE `anyOf` branch per
+  record type PRESENT, binding `id` (an `enum` of that type's requested ids) to the answers legal for that type
+  (`enum`) and to the optional fields that type's contract allows; `event_id` is `const`; `$defs` / `$ref` for shared
+  parts. A cross-type answer is not representable. Never one branch per id: the provider limits a schema to 24
+  optional parameters and 16 union parameters (p9.4's per-id branches were refused with 47); the optional count must
+  stay bounded by the TYPES, and no nullable / type-array / presence-flag workaround is used. The
+  schema is syntax only — `validate_record()` stays authoritative per type, and `parse_reply()` stays STRICT (fenced /
+  prose-wrapped replies rejected, never stripped, sliced or repaired) and still catches duplicate / omitted / unknown
+  ids, which a schema cannot. It reaches the router through ONE generic optional `output_schema` argument, built from
+  the prompt's own request (`adapter.p9_reply_schema(prompt)`) and passed only by `report_prefetch._mapping_call`
+  (which the validation runner reuses); a prompt carrying no request is refused before the router. Anthropic sends
+  `output_config.format` (`json_schema`); a provider / runtime with no native mechanism raises
+  `StructuredOutputUnsupported` BEFORE transport. A call without a schema is byte-for-byte the old request.
+- **A historical unknown-cost attempt is never relabelled (H3)**: the validation runner's guard stops every
+  transport while an audit holds an unknown-cost attempt. The ONE exception is an operator-written, audit-bound
+  acknowledgement (`policy_validation_runner.write_unknown_ack`, `--acknowledge-unknown`) of a pre-generation HTTP 400
+  `policy_mapping` refusal, re-verified from the audit's immutable facts on every read and consumed (exclusive create)
+  before the ONE `policy_mapping` transport it excuses; the ledger still counts the attempt unknown; it never excuses
+  `policy_read`, a report operation, another audit / case or a new unknown attempt.
+- **The validation runner never installs an incomplete mapping (A88)**: a P9 MappingResult that is not COMPLETE stops
+  the run at `P9_MAPPING` (`MappingIncomplete`, `MAPPING_INCOMPLETE`, exit 5) — the raw reply, the parsed result and
+  `p9/incomplete-<key>.json` stay as evidence; nothing is derived as accepted or installed; a rerun of the same
+  request replays the same saved reply (no automatic retry). Every semantic install is its own never-reused
+  `installs/attempt-NNN/` (before images, new images, journal, `result.json` with hashes); no attempt's evidence is
+  ever overwritten.
+- **No section is not a different section (A87)**: a sectionless value in an unproven P4 effect relation is
+  `SI_CONFLICT` (requires confirmation, both kept, never latest-wins); otherwise `FACT_MISSING`.
+- **A lone header row closing a page (A79)** — one all-label row P2's header shape declines — is the header of the
+  same-width headerless figure row that opens the next page (`HEADER_FROM_PREVIOUS_PAGE`); a text row never binds.
+- **Engine output identity (P11-A)**: a stored P8 native read is reused only while its source text hash, its
+  extraction profile (`+p8`) AND its reader version (`extract.EXTRACT_VERSION`, `extract.read_current`) match —
+  an old-version read is read again by `doc_repo` and refused by `build_conversion` (fails closed), never merged as
+  current; the read record's own incomplete units fail the case closed even where its stored model omits them.
+  **A native record is never legacy** (A75): legacy means NO `policy_read` at all (the P7 fallback, never re-read
+  or re-billed automatically). A stored `policy_read` whose PolicyModel payload is missing / None / empty /
+  unloadable (`extract.native_valid`) is not current (re-read under v2), is `doc_state` `native` and is REFUSED by
+  `build_conversion` — its one-way flat projection never reaches `convert_v1`. The
+  v2 derived stamp (`derived_version.ENGINE_V2_SUFFIX`) moves whenever the engine's output changes (reader or
+  mapping version, a new stage, a fail-closed rule that changes what a v2 field set may hold) —
+  `test_policy_hardening.py` pins it to (`EXTRACT_VERSION`, `MAPPING_VERSION`); a stamp move is not a reason to
+  move `EXTRACT_VERSION` (that re-bills every valid native read).
+
 ## 6. Report rules
 
 ### 6.1 SCREEN == REPORT
@@ -407,7 +822,13 @@ deliberate no-ops.
 ### 6.2 One report object
 
 `prefetch["fields"]` → `report["raw_fields"]` → both renderers.
-`_generate_report_impl` runs **zero AI**. PDF/DOCX parity is structural, not
+`_generate_report_impl` runs **zero AI**. The Builder posts EVERY field it
+holds; `_apply_builder_edits` records `manual` provenance only where the value
+differs from what the Builder was HANDED (`_builder_handed`: finalised ILA
+occurrence, `_regarding_full`, Fire `fire_builder_fields`), compared after
+formatting-only differences (whitespace, line endings, list markers, `<b>`,
+JSON spacing, empty vs missing). Words, digits and punctuation inside a line
+are business content. `_`-prefixed keys are Builder metadata, never an edit. PDF/DOCX parity is structural, not
 maintained by hand: both call the same shared builders (`_v2_regroup`,
 `_obs_blocks`, `_normalize_si_rows`, `_compose_preamble_paras`,
 `_compose_regarding_v2`, `_compose_page1_brief`, `_valid_photos`,
@@ -456,6 +877,42 @@ cached values (`report.py::_gc`).
   number, e-mail, official company name) is kept verbatim; malformed and
   undisplayable characters are removed. Nothing is translated here and nothing is
   invented.
+- **NO EXTRACTION SCAFFOLDING.** `strip_extraction_language` (in
+  `canonical_report_text` and `_gc`) drops an empty `(Annexure: )` citation and
+  a sentence-head lead-in about our own pipeline ("According to the extracted
+  text, …", "The OCR text states that …"), keeping the fact. A named source
+  ("As per FIR …", "The policy schedule states …") is untouched. Deterministic
+  client sentences name a document by its classified TYPE
+  (`report._client_doc_refers`), never by its uploaded file name; the file
+  name stays in the internal provenance.
+- **IDENTIFIERS survive cleanup.** `NUM_UNIT_RE` spaces a number run into its
+  unit ("20MW" -> "20 MW") but never splits an identifier ("3A450975",
+  "MH12AB") or an ordinal; `MD_UNDERSCORE_RE` never eats an identifier's
+  underscores.
+- **SOURCE SOFT WRAPS.** A PDF's visual line breaks are not structure:
+  `collapse_source_soft_wraps` (phrase mode for one logical item -- a policy row,
+  an excess clause -- every break / tab / NBSP / glued comma is one space; prose
+  mode joins a break inside a paragraph unless the line closes a sentence or the
+  next is a list item / 'Label:' line). A manual line break inside a JUSTIFIED
+  Word paragraph stretches that line to the full measure (the giant gaps), and a
+  glued "a,b,c" run is one unbreakable token that stretches the line before it;
+  the Fire DOCX therefore never puts a line break inside a paragraph (each line
+  its own row). Never applied to an address.
+- **CASING.** Only SHOUTING text (>= 70% upper case) is restyled -- `style_prose`
+  (sentence case, abbreviation-safe sentences) for prose keys, `smart_title`
+  (per item for a comma list) for item / SI labels; protected acronyms
+  (`PROTECTED_TOKENS`), units after a figure (kW, kV, MW, kWh ...), identifiers,
+  initials and the case's own party names are kept; mixed-case text is never
+  lowered; never `.lower()` over a report; idempotent; spelling never corrected.
+  Applied where the Builder is handed fields (`_with_regarding_full` ->
+  `_report_style_fields`) and at generation (`_apply_fmt`), so SCREEN == REPORT;
+  a value the surveyor genuinely edited prints AS TYPED.
+- **ANNEXURES.** A client citation is a NUMBER only -- "(Annexure 3)", no colon,
+  never a file or document-type name. `_AnnexNumberer` numbers in reading order
+  (first cited = 1, contiguous, same source = same number, an upload-order prefix
+  "01-" ignored), per render, both renderers (Fire included) -- DOCX = PDF; the
+  register keeps the real identity internally. A section that forbids citations
+  stays citation-free; numbering never adds one.
 
 ### 6.4 Report-type ownership
 
@@ -478,10 +935,34 @@ This holds in the Report Builder and in both renderers. The other report type's
 narrative stays STORED — hidden, never destroyed. Neither type ever reads the
 other's occurrence content.
 
-ILA occurrence: at most `repo_narrative._ILA_MAX_BULLETS` (7) bullets, aiming at
-6-7 where the evidence supports them, each a self-contained point. It NEVER
-pads: three supported points stay three. It is generated ON DEMAND, so a
-case-level prefetch never pays for a report nobody asked for.
+ILA observation points (the Engineering ILA occurrence AND the Fire Observations &
+Findings, one rule `repo_narrative._OBS_COUNT_RULE`): ordinarily 3-7 substantial
+points; a complex loss 8-10; more than 10 only where distinct material findings
+cannot be combined without losing a fact. It is a GUIDE for the model, never a
+deterministic cap: no code cuts the list (a cap dropped material evidence), and
+it NEVER pads (three supported points stay three). Affected-property detail is
+grouped into one or two substantial points, never one bullet per item
+(`group_micro_bullets` folds a run of >= 3 one-fact bullets into one point, every
+sentence kept); repeated openings ("We observed that ...") are varied
+(`vary_openers`, a neutral connective; what was observed is unchanged). The
+deterministic intimation-delay point is added once, last. Generated ON DEMAND, so
+a case-level prefetch never pays for a report nobody asked for.
+
+**Only an EXPLICIT action generates a report-type narrative** (ILA occurrence, the
+Fire ILA sections): `POST /report/prefetch/{sid}/narrative` (the Report Builder
+calls it ONCE when the read says `narrative_status: "missing"`), `POST
+/report/fields`, or report generation. `GET /report/prefetch/{sid}` is a READ —
+polled every few seconds, it never generates, never writes and never waits on the
+narrative lock. The asset's COMPLETION MARKER (`narrative_asset`, `<rules
+version>:<TYPE>`, a REPORT_SPECIFIC_FIELDS key) — not "every key non-blank" — says
+it exists: a Fire case with no eyewitness statement leaves `fire_eyewitness` blank
+and is still finished (the old rule paid for a new narrative on every poll). A
+generated asset is persisted under the (case, report type) lock the moment it
+exists, case-keyed (`uploads/<case>/reports/<TYPE>.narrative.json`, never the
+ref-keyed field cache), so the second of two concurrent DOCX / PDF jobs reuses it.
+A profile whose narrative RULES changed (`report._NARRATIVE_ASSET_VERSION`, Fire
+`fire-n3`) reuses only an asset carrying that marker; an unmarked or older one is
+not served as current.
 
 **ONE FINAL ASSET.** The section is the model's bullets PLUS deterministic
 composition: the loss narrative that moved out of the Loss Details cell, the
@@ -530,6 +1011,13 @@ report.
   labels, phone, fax, e-mail, URL, toll-free stripped; a PIN or building number
   survives). The Insured keeps `M/s.`.
 - Every date prints `dd-mm-yyyy`.
+- **Date of Survey** — the FIELD prints as `<dd-mm-yyyy> (As per Instruction
+  received by the Insured Representative)` in every department
+  (`report.survey_date_display`, applied in `_v2_regroup._fix_rows` and in the
+  Fire Claim Details row). Only a real date gets it — never a blank, a
+  placeholder or an unparseable value; never twice; the misspelling
+  "recieved" is normalised away. The stored field stays a plain date, and a
+  sentence quoting the date (a preamble) carries no attribution.
 - The page-1 cover photograph is FSR-only, decided from the report type and never
   inferred from document content.
 
@@ -559,6 +1047,210 @@ the band is suppressed when no photo path exists on disk.
 
 `Cases/ILA FORMAT FOR SOFTWARE.docx` is the layout reference. Output lands in
 `storage/generated_reports/`.
+
+### 6.7 Fire ILA
+
+Department Fire, report type ILA. `report.compose_fire_ila` is the ONE
+deterministic composer (zero AI); both renderers print its model. A Fire
+policy is read ONCE (`doc_repo._FIRE_POLICY_QUESTION`); the Fire narrative
+reads claim documents only (`doc_repo.fire_narrative_groups`), and
+`repo_fill.fill_fire_fields` turns the extraction into Fire fields.
+
+- **Policy facts come from the document read AS the schedule.** A claim form or
+  annexure the classifier called POLICY fails the schedule gate (`ps_skipped`)
+  and never supplies the risk location or occupancy
+  (`repo_fill._schedule_docs`). With no schedule read at all, any policy
+  document still speaks. Such a document that carries loss evidence IS read by
+  the narrative.
+- **SCREEN == REPORT.** The Fire editor edits Fire keys only, each the value the
+  report PRINTS: `fire_builder_fields` (called where the Builder is handed the
+  fields: `/report/prefetch/{sid}`, `/report/fields`) composes the report and
+  fills `FIRE_DERIVED_KEYS` (affected items, type of shop, total sum insured,
+  preamble, final observations, purview ii-vi, insured's claim, provision,
+  status) plus the shown locations, with `_fire_seed` = a formatting-proof
+  fingerprint of each. At generation an UNTOUCHED derived value is recomposed
+  from the current facts (a corrected date, a deleted Sum Insured row, a typed
+  LOR date still flow through); an EDITED one prints verbatim with USER
+  provenance, and a deleted observation bullet never comes back. `_fire_seed`
+  is a `_JSON_PAYLOAD_KEYS` member (money formatting would corrupt it). Never
+  seed a Fire value into a COMMON key (`preamble` is in the field cache's
+  COMMON_FIELDS and would reach an Engineering report of the same case).
+- **Place of loss ≠ survey location ≠ repair location** — three facts, never
+  substituted (`repo_fill._fire_locations`; the claim menu asks
+  `repair_location`). A recorded loss address that is really where the survey
+  was held OR where the property was sent for repair, while a claim document
+  records a different place of loss, is replaced: `fire_loss_location` carries
+  the document's value, `fire_survey_location` / `fire_repair_location` the
+  others; a document giving the repairer as the "location of loss" ranks below
+  one that does not. The API field itself is never overwritten and the surveyor
+  gets a `FIRE_LOSS_LOCATION` note. The preamble names the survey site; PLACE OF
+  LOSS and the risk-location comparison use the place of loss; the narrative is
+  told all three.
+- **Type of Shop / Risk Occupancy**: the policy's occupancy (any label; a
+  placeholder like "Others" is none), else the insured's business as the
+  documents establish it (`fire_semantic.insured_business_short`, else what
+  the evidence-driven About the Insured says the insured is "engaged in" --
+  `report._fire_business`), shortened to 1-3 words by `_fire_shop`. "Not
+  found in the document." only when none of them exists.
+- **Sum Insured and excess** use the COMMON engine (§5.5 `policy_decision`,
+  §5.7 `si_decision`) incl. section gating; only the Fire relevance prompt is
+  stricter (a row the loss does not connect to the damaged property is false).
+- **Property (item covered)**: an insured item the policy LISTS
+  (`insured_items`, from the schedule read or an annexure's menu read) that the
+  claim documents name by the same IDENTIFIER (`repo_fill._fire_covered_items`,
+  boundary-safe: `X-1` never matches `X-12`; never on a description alone).
+  Otherwise the semantic property match; otherwise the manual placeholder.
+- **Disputed ratings are reported, never resolved.** The common
+  `repo_fill.spec_conflicts` (§5.4) collects RPM / kW / HP / kVA / kWp / MW /
+  MVA values of the affected item from each claim document's item evidence (plus
+  a different reading next to the same item in that document's own text, e.g. an
+  OCR misread on one page), after the verification rule. More than one value ->
+  `fire_spec_conflicts`: the value is stripped from AFFECTED ITEMS and from the
+  narrative facts, one deterministic Observations bullet lists every value with
+  its document, and the narrative is told the documents disagree. A document
+  whose own item list states two values describes two items; that unit is not
+  compared. An AFFECTED ITEMS text the surveyor typed is a human reading: printed
+  as typed, and it settles its rating for the documents that carry it.
+- **Manual placeholders** are `FIRE_USER_FILL` ("To Be Filled By User") and
+  print RED in both renderers (`FIRE_USER_FILL_RE`): provision amount,
+  insurable interest, reserve, the LOR date slot. They never stand in for an
+  evidence failure: an evidence-dependent section with nothing to say (no
+  eyewitness statement) is OMITTED.
+- **STATUS** is `FIRE_LOR_STATUS` with the LOR's own date (API `lorDate`, or the
+  date the surveyor enters) only; no LOR date -> `FIRE_LOR_PENDING` ("… is yet to be
+  shared"). A mail saying the LOR "will be shared" is never "we have shared".
+- **Insured's Claim** says "estimated loss", never "provisional". The Claim
+  Details row of the API `estimatedLoss` is `ESTIMATED LOSS (AS INTIMATED)`;
+  `LOSS CLAIMED` prints only a figure a claim bill / claim form labels as claimed
+  (`claim_bill_amount`), beside it, neither replacing the other.
+- **Policy particulars** (`backend/rag/policy_particulars.py`, deterministic, zero
+  AI, either engine, `fields["policy_particulars"]`): TOTAL SUM INSURED is the
+  policy's OWN printed total (its "Total Sum Insured In Words" agreeing with the
+  same figure printed in digits, else a grounded native total) — never the sum of
+  the rows the applicability engine selected (that is the APPLICABLE Sum Insured,
+  which only the provision paragraph states). With no applicable row the SUM
+  INSURED table is the schedule as printed: label / amount rows read from a
+  DIGITAL page's word geometry (a text layer flattens such a table column by
+  column, so no quote can pair them and the native read rightly quarantines them),
+  accepted only when the amounts add up EXACTLY to that printed total. EXCESS with
+  no applicable row is the policy's own deductible clause as printed (a grounded
+  native provision; every item, never a figure picked from it). Every OTHER policy
+  supplied with, or named for, the loss is a RELATED POLICY: its own number,
+  claim, period and Sum Insured, printed separately, never added to the primary's;
+  a cover the primary schedule also lists is "possible concurrent cover, subject
+  to confirmation and allocation" (`CONCURRENT_COVER_POSSIBLE`, surveyor note).
+  The claim number is the one the correspondence pairs with THIS policy number
+  ("Claim Number X … Policy No. Y" in one block); a claim paired with another
+  policy is never borrowed; "Awaited" is a display fallback only, never a value
+  in front of a sourced one (a Builder header echoing it included).
+- **Schedule documents** are ranked by the schedule facts they carry
+  (`repo_fill.schedule_order`: insured, insurer, period, risk location, occupancy,
+  policy type); a claim summary S0 read as a "schedule" because it quotes the
+  policy never supplies the risk location or the identity, and a document S0 did
+  not read as a contract (`policy_route.read` false) is claim evidence.
+- **Times and authors**: `fire_time_intimated` (the claim intimation's own time)
+  and `fire_time_of_loss` (when a witness NOTICED fire / smoke) are different
+  facts and the narrative is told so. The eyewitness statement is attributed to
+  the author the statement ITSELF records (`fire_statement_by`, e.g. "Security
+  Guard"); the person present at the survey is named only when the statement names
+  them, the intimating official never.
+- **Cause** is never stronger than the claim evidence: the Fire prompts carry
+  fail-closed CAUSE / ORIGIN / TIMES / COUNTS / PRESENT-IS-NOT-DAMAGED rules, and
+  `repo_narrative.fire_cause_guard` removes every sentence naming a technical
+  cause (short circuit, electrical fault, overheating, arcing, sparking) that no
+  CLAIM document names — the policy's own exclusion wording is never evidence —
+  closing the cause section with `FIRE_CAUSE_OPEN`.
+- **Survey dates and chronology**: every survey day prints
+  ("02-10-2026, 03-10-2026 & 04-10-2026"). A survey dated BEFORE the formal
+  appointment is stated in date order — never "pursuant to the instructions … vide
+  email dated <later date>, we carried out …" — and no earlier instruction is
+  invented.
+- **Affected items** (`repo_fill.fire_affected_semantics`, at compose time): what
+  was harmed or possibly harmed, never what was merely present — fire-protection
+  equipment with no word of harm, and (physical-damage losses only) an item
+  recorded only as installed / present / stacked, is left out and recorded in the
+  provenance; a population and its subsets stay ONE line ("33 Nos. …, of which 3
+  Nos. totally damaged and 9 Nos. partially damaged", never 45); "might have been
+  affected / requires inspection" is printed as written. In a theft the item IS
+  the loss and "kept in …" is never a reason to drop it.
+- **Property (item covered) / insurable interest** with schedule items: affected
+  property is related to a schedule item only through a word of its own name that
+  ONE schedule item prints (`policy_particulars.match_items`); everything else is
+  left for allocation and no coverage verdict is given. Insurable interest states
+  only what the policy establishes (the named insured, the schedule's interests)
+  and never asserts ownership; property the schedule describes as other people's
+  (customers' goods, goods in trust) is named for confirmation.
+- **PDF pagination**: ReportLab breaks a table only between rows, so a long
+  multi-line value is several splittable rows (cut at the source's own group
+  headings, <= 10 lines each) drawn as ONE cell (rules per field, not per row).
+- **Builder autosave**: `fire_builder_fields` seeds the fingerprint of EVERY value
+  it hands the Builder (derived keys and narrative sections); a value posted back
+  with its own fingerprint is untouched — never an edit in front of a newer
+  narrative or a corrected fact. DB-saved field overrides go through the same rule.
+- **STATEMENT = TESTIMONY.** Between Quote and Unquote prints the COMPLETE
+  statement: its own words when it is English (the transcription itself, visual
+  wraps / OCR spaces cleaned only -- never a grammar fix), else its complete,
+  faithful English translation; never a summary, never third person, nothing
+  added or dropped, [illegible] / [unclear] for the unreadable span only. The
+  statement call (`_p_fire_eyewitness`) is a transcription task returning a RECORD
+  (`repo_narrative.statement_record` -> `fire_statement`: source document, pages,
+  speaker role, speaker name ONLY when the statement itself gives it, language,
+  original transcription, English text, unreadable spans); `fire_eyewitness` is
+  its English text, which the Builder shows and the surveyor may edit (the edit
+  prints). A summary-shaped answer is refused (no section rather than a summary in
+  a quote). Testimony is never edited by the cause guard, the measurement
+  reconciliation, casing or money formatting, and other sections never copy it --
+  "the guard reported noticing smoke" is never "the fire started". The record is
+  part of the narrative asset (`fire-n3`): GET polls and both renderers reuse it.
+- **The department is not the peril; the narrative is evidence-bound.**
+  `backend/rag/narrative_guard.py` (zero AI, idempotent) checks every sentence of
+  the model-written Fire sections (circumstances, nature, observations, purview cause)
+  and About the Insured against the claim evidence: language of another PERIL (burnt /
+  smoke for a flood -- a form's option list records nothing), an unrecorded NEGATIVE
+  finding (no forced entry ...), a FIGURE not in the evidence or a TOTAL that is neither
+  printed nor a same-unit sum (`sum_quantities`: unlike units never add), an unrecorded
+  PHYSICAL condition (elevated, moisture penetration, segregated ...), a requested
+  document stated as received (About the Insured carries no document status at all), an
+  event time relabelled (typed `event_times`: occurrence / discovery / witness /
+  intimation to insurer / to surveyor). An unsupported claim is cut at a trailing
+  clause or its sentence removed; every kept sentence carries its support record in
+  `_narrative_support` and every removal is `NARRATIVE_CLAIM_REMOVED` (surveyor-only,
+  never printed). It runs at generation AND on every read (`report._guard_fire_narrative`,
+  the one narrative choke point), so a saved asset is re-checked. Support is
+  PROPOSITION-level: a sentence is split into atomic claims, each SUPPORTED (a passage
+  records that very term / figure / event), DERIVED (a same-unit sum), ATTRIBUTED_TESTIMONY
+  or UNSUPPORTED -- word overlap is never support; an unsupported claim goes with the clauses
+  that depend on it. Weather, floor level / material and storage arrangement need the same
+  term recorded; an intimation DATE must be the recorded one; a postal-address line records
+  no loss fact. A sentence repeating an earlier section near word for word is dropped there.
+- **Statement facts outside the quote**: only VERIFIED testimony (fidelity PASS or the
+  surveyor's own statement) supports another section's clause, and only while it stays
+  attributed; the semantic lock (`narrative_guard._testimony_lock` over
+  `statement_fidelity.statement_facts`) keeps its event, time, approximation, negation and
+  kind of knowledge; never "we observed", never a verbatim copy; the quotation is complete.
+- **A surveyor-edited narrative section prints as typed** (the composer never re-cases it).
+- **Statement quality gate** (`backend/rag/statement_fidelity.py`): a statement is
+  QUOTED only when source coverage, transcription fidelity (no word the stored source
+  text does not carry) and translation fidelity all PASS; a statement read from an
+  IMAGE (scan / photo / handwriting) never passes automatically. Otherwise the record
+  is `STATEMENT_REQUIRES_CONFIRMATION`: the Builder shows the draft as "Requires
+  statement verification" with the unverified words, the report prints the red user
+  slot, and the surveyor's edit becomes the quotation.
+- **Policy content follows the contract** (`policy_particulars`): the printed total
+  ('Total Sum Insured' / 'Total SI' / 'Total S.I.' with or without '(INR)', on a
+  contract page only), a schedule of ONE row anchored on its own total row, the
+  schedule's printed product title (`report_policy_type`), financiers + Agreed Bank
+  Clause for the insurable-interest wording. A case-record (API) product that differs is
+  `POLICY_TYPE_CONFLICT` in `_fact_conflicts`; case identity stays the API's.
+- **Structured Sum Insured / Excess in the Builder**: `fire_si_rows` /
+  `fire_excess_rows` are edited as tables of plain cells (`policy.fire_rows_editor`:
+  Insured Interest / Section | Sum Insured, Excess Type / Applicability | Applicable
+  Excess; add, remove, restore a held-back `_fire_candidates` row); a cell edit
+  changes THAT record, every other key kept; never JSON on screen.
+- **Builder structure prints** (`_fire_builder_structure`): a renamed field prints
+  under its new label, a removed field / hidden section does not print, an added
+  field prints in its section, an added section at the end of the body.
+  `fire_related_policies` is a derived key like the others.
 
 ## 7. Extraction rules
 
@@ -601,7 +1293,12 @@ the band is suppressed when no photo path exists on disk.
   their own OCR of handwriting as an invisible layer. A page whose largest image
   covers ≥ `OCR_SCAN_IMG_COVERAGE` of its area is a SCAN: it never takes the
   plumber fast path and is forced into the cloud OCR prepass. Both the report
-  pipeline and the chat pipeline make this decision the same way.
+  pipeline and the chat pipeline make this decision the same way. The prefetch
+  records, per page, how it was READ (`report_prefetch._PAGE_KINDS` ->
+  `repo["_page_kinds"]`): `digital` only for a non-scan page the engine took from
+  its own text layer (`plumber(`), and for DOCX / XLSX / TXT; everything else
+  `ocr`. The verification rule of §5.4 reads it; it belongs to the run and is
+  not persisted.
 - **The OCR cache is keyed by CONTENT**, not by path, so re-uploading a corrected
   document under the same name cannot serve the old text.
 - **A page index is a promise.** Cloud OCR reads a long PDF as several ≤10-page
@@ -610,8 +1307,13 @@ the band is suppressed when no photo path exists on disk.
   was given shifts every page after it, for the rest of the document, silently —
   wrong page citations, wrong page attribution in extraction windows, one page's
   OCR filed under another. `sarvam_ocr._align_to_pages` forces one slot per
-  source page per chunk: a short answer is padded with a blank page (visible), a
-  long one folds its surplus into the last slot (nothing dropped).
+  source page per chunk. Sarvam's md output returns a multi-page job as ONE
+  text with a `---` thematic-break line between pages; when splitting there
+  yields EXACTLY one part per page, that is the alignment. Otherwise it is
+  AMBIGUOUS: nothing dropped (padded / surplus folded into the last slot) and
+  the pages are marked — engine method `sarvam_unaligned`, surveyor note
+  `OCR_PAGE_ALIGNMENT_UNCERTAIN` — never presented as a known page number. An
+  old padded Sarvam cache entry is re-split on read, free.
 - **pdfplumber is opened once per document**, not once per page
   (`_plumber_all_pages`), and `_auto_rotate` runs only on the pages that are
   actually OCR'd — it costs five Tesseract invocations, and a digital page
@@ -694,6 +1396,17 @@ first window of a document. Nothing multiplies across a case.
   reason per row; the only ones anything renders are a TRUE verdict's and every
   Sum Insured row's (§5.7 keeps the pass's own reason beside a preserved
   schedule value). A rejected exclusion's explanation is output nobody sees.
+- **The read timeout is request-aware and bounded (H2)**: `router.read_timeout(output_tokens, base)` — the
+  provider's base (`ANTHROPIC_TIMEOUT` 120, `OPENAI_TIMEOUT` 180) or, when larger, `LLM_TIMEOUT_OVERHEAD_SEC` + the
+  request's own output allowance at `LLM_MIN_OUTPUT_TOKENS_PER_SEC`, capped at `LLM_MAX_READ_TIMEOUT_SEC`. A flat
+  120 s timed out a legitimate P8 deep read near its 12,000-token allowance and had it re-issued. Retry counts are
+  unchanged: never raise a timeout or a retry count blindly.
+- **Every outbound provider attempt leaves a ledger outcome (H3)**: a failed attempt without a usage block is a
+  row with `usage_status: unavailable`, `cost_status: unknown` and NULL tokens / cost — never 0 — plus status,
+  attempt, error class, HTTP status, elapsed and timeout; never a message text, header or key. A malformed body
+  after an HTTP success records the usage the provider reported. Readers count unknown attempts APART.
+- **A comparison runs under an explicit engine (H4)**: `tools/policy_engine_pin.py` `pinned_engine(version)`;
+  never rely on the `POLICY_ENGINE` default in a v1 / v2 comparison.
 - **Every provider call must be attributable to its case.** `case_scope` rides a
   thread-local, and a POOL WORKER starts with an empty one: the policy-structure
   window calls and every OCR-cleanup call were recorded against no case at all,
@@ -701,7 +1414,14 @@ first window of a document. Nothing multiplies across a case.
   `router.get_case()` now falls back to the single open case when the
   thread-local is empty — and to NOTHING when two cases are open, so
   attribution can never cross cases. A fan-out that wants its own operation
-  name still re-enters `case_scope` (the policy-structure pool does).
+  name still re-enters `case_scope` (the policy-structure pool does). Every
+  case-scoped ENTRY POINT opens a scope: the prefetch, ingestion
+  (`ingest`, `ingest_background`), the on-demand report narrative
+  (`report_narrative`, in `_ensure_report_type_narrative` and
+  `_generate_report_impl`) and chat (`chat`). A call with no establishable
+  case is NOT dropped: it is written to the `_system` ledger with
+  `attribution: "unattributed"`, and `/api/llm/stats.by_attribution` splits
+  the process total into `attributed` + `unattributed`, call for call.
 - **The gpt-5.6 tiers are priced apart** (`_PRICING`, ESTIMATED, overridable
   with `OPENAI_PRICE_*`). One shared family rate made a sol -> terra routing
   change show a $0.00 saving, which is how a cheap-tier move becomes
@@ -717,7 +1437,17 @@ first window of a document. Nothing multiplies across a case.
 - Report generation is instant and free. `precompute_report_assets` holds a
   per-session non-blocking lock (a second caller gets the in-flight prefetch);
   `POST /report/prefetch/{sid}/refresh` needs `force=true` to re-run a ready
-  prefetch.
+  prefetch. The lock is per (case, DEPARTMENT): the upload-time prefetch therefore
+  runs the department the case's own claim record names (`upload.case_report_profile`:
+  API claim type FIRE -> Fire ILA, else Engineering) — an Engineering prefetch of a
+  Fire case was a whole billed run beside the Builder's own Fire run, each
+  extracting the same documents (every policy document P8-read twice).
+- **A read never pays.** `GET /report/prefetch/{sid}` never generates (§6.4); only
+  an explicit POST does, once, behind the completion marker. `/api/health`
+  (`derived_version.engine_status`) states the policy engine mode THIS process
+  runs, the reader / mapping versions, the v2 suffix, the derived stamp and the
+  cloud provider — never a key; every prefetch slot and generated report records
+  the same (`engine`, `generation_meta`, never printed).
 - Embeddings are cached by content hash (`storage/embed_cache.db`, keyed on model
   ⊕ dimensions ⊕ text), so unchanged content is never re-embedded. Changing
   `OPENAI_EMBEDDING_MODEL` requires re-ingesting every session (Qdrant
@@ -777,6 +1507,13 @@ function — **the frontend holds no second extraction or report-data path.**
 - `state/session.clear_case_state()` drops every case-scoped widget key on a
   workspace switch, or a value typed in case A is shown and saved in case B.
 - `views/report/payload.py` is the ONE place editor state becomes a request.
+- **ONE widget per fact.** A fact the Common information card shows (policy no.,
+  claim no., insurer) is never a second input in a header expander: the second
+  widget kept its own stale state and wrote it back over the card's edit on the
+  same run, so the edit never reached the report.
+- The Fire editor (`schema.fire_field_sections`) shows only Fire keys, each the
+  value the Fire report prints (§6.7); `_fact_conflicts` is shown in the
+  reconciliation panel as "Documents disagree".
 - **Never delete the session_state entry of a widget that is on screen.** Bump the
   section's render generation instead (`ctx.bump_gen`) — that re-keys every widget
   and is what stops a removed row's value bleeding into the row that moves up.
@@ -842,237 +1579,79 @@ as `AttributeError: Open.SaveAs`.
 
 *Replace this whole section when the next implementation completes. Do not append.*
 
-**Pass:** C-pass — the GLOBAL LLM COST + TOKEN pass, in two parts. Part one
-found the leaks by reading the REAL per-case ledger of a real run. Part two
-removed the duplicated work those leaks were hiding. Cost came down by doing
-LESS WORK; no evidence, no contract and no quality rule was traded for it.
+**Pass:** Report human-integrity review (`DERIVED_VERSION` 2026-10-08.r1; 2026-10-08, branch `report-human-integrity-review`, from `bdb5a02`) --
+implemented and verified OFFLINE only (zero provider / network calls), on top of the Fire 04518 integrity repair.
+The controlled 04518 rerun (2026-10-08, technical draft only) left five unsupported claims the guard passed (insurer
+intimation on the notice date, lists "furnished", "heavy rainfall", "ground-floor", "stored separately"); this pass
+makes the guard proposition-level (§6.7), adds the verified-statement bridge, the human observation guide, the
+FULL-WIDTH affected-items table (§5.8, both departments, Builder table editor), party and claim-number resolution by
+contractual relationship (§5.10), and the dynamic-layout stress suite. The stored-case sweep and the stress
+artefacts (`D:\REPORT_FINAL_QUALITY_OFFLINE_<timestamp>`) found and fixed: Word merging touching tables (items header
+not repeating), parentheses in a cited file name (malformed annexure), long item lists in sentences, label inside an
+extracted address, a held address shortened, the insurer's name glued to its address, the composer re-casing a
+surveyor-edited narrative. Narrative asset `fire-n5`, guard `ng2`; `EXTRACT_VERSION` p8.7, `MAPPING_VERSION` p9.5,
+the v2 suffix UNCHANGED; `POLICY_ENGINE` default `v1`.
+**No live run in this pass.** Before the one controlled 04518 run: `rebuild_case.py AKG/DL/26-27/04518 --occurrence`
+(and `--overrides` with the operator's consent), backend with `POLICY_ENGINE=v2` asserted by `/api/health`, one forced
+Fire refresh (re-runs party resolution), one explicit narrative request (fire-n5), one DOCX + one PDF. The handwritten
+statement is never auto-verified: until the surveyor confirms it, it is not quoted and supports no other section.
+Known limits: the guard's classes are enumerated (a novel unsupported proposition outside them relies on the prompt
+rules); an Engineering FSR's loss-description half prints as its own row and is not a Builder field.
 
-**Cost of this pass: zero.** No provider, embedding, OCR or network call was
-made. `tools/test_cost_pass.py` poisons `_cloud_complete` / `_openai_complete` /
-`_claude_complete`, the embedding `_call`, the three Sarvam entry points AND
-`socket.connect` / `socket.create_connection` / `urlopen` at import. No real
-03887 / 03888 run was performed.
+The P11 record below is as last committed (`86c5041`); neither Fire pass touched P8 / P9 or the 03986 audit.
 
-### The measured call graph (real run, case 03887, one prefetch)
+**Pass:** Policy Intelligence Engine **P11 — IN PROGRESS.** The authorized real policy-only 03986 validation runs
+against ONE audit (`D:\P11B_03986_FINAL_POLICY_20261005_180157`): p8.6 P8 PASSED (6 calls, USD 0.465237); p9.2 was
+Markdown-fenced and strictly rejected (USD 0.029568); p9.3 (native structured output, after A85 – A87 and the p8.7
+migration) was INCOMPLETE — 21 cross-type answers (USD 0.029090) — repaired as A88 (p9.4, a const branch per id).
+**The real p9.4 attempt WAS made once (after `6b26ea2`)**: Anthropic refused it with HTTP 400 BEFORE generation —
+47 optional schema parameters, limit 24 — request `req_011CfkQ2cH2bTgfWkY1aRQAy`; 0 P8 calls, 0 records, no mapping
+installed, no derive / report. Its cost is UNKNOWN (H3), never $0: **audit known spend USD 0.523895, unknown-cost
+attempts 1**. Repaired OFFLINE as **A89** (P9 schema grouped by record type, `MAPPING_VERSION` p9.5) plus an
+audit-bound, one-transport acknowledgement mechanism for that one historical unknown attempt — implemented and
+tested offline; **no live acknowledgement has been created or consumed**. `POLICY_ONLY_CLOUD_BASELINE` = FAIL / NOT
+frozen. **No real p9.5 call is authorized: real p9.5 NOT RUN, awaiting the user's approval.** No report
+generation; no Project 2. `POLICY_ENGINE` defaults to `v1`; every v1 path is retained; v2 stays non-default. Evidence: `POLICY_ENGINE_CHANGELOG.md` "P11".
 
-22 ledger calls, $1.10, 604 provider-seconds, EVERY ONE on `gpt-5.6-sol`
-`effort=medium`. Input split as the provider bills it:
-
-| stage | calls | uncached in | cached in | output | of which reasoning | cost | sec |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| extract | 9 | 100,270 | 60,208 | 25,778 | 8,994 | $0.547 | 321 |
-| prefetch (the re-judge + primes) | 5 | 118,784 | 137,517 | 13,944 | 3,706 | $0.427 | 208 |
-| narrative | 8 | 12,172 | 369,680 | 3,177 | 2,167 | $0.131 | 76 |
-
-### FIXED
-
-**F1 — the ledger was under-reporting by about half.** `case_scope` rides a
-thread-local and a POOL WORKER inherits nothing, so the policy-structure calls
-(4 on this case) and every OCR-cleanup call were attributed to no case at all.
-The evidence is in the ledger itself: a 151-second gap with nothing recorded
-inside it; `storage/credit_spend.json` says $6.39 against $3.24 of case
-ledgers. `router.get_case()` now falls back to the single OPEN case when the
-thread-local is empty — and to NOTHING when two are open, so attribution can
-never cross cases. The policy-structure pool, the re-judge and ingestion each
-re-enter `case_scope` with their own operation name.
-
-**F2 — a 46k-token document bundle was sent to a classification call.** The
-relevance pass passed `repo["_cache_bundle"]` as the cached prefix of every
-batch, to decide verdicts on a list of `id :: label` lines its prompt already
-carried in full — and its prompt never tells the model to read that prefix. On
-03887: 159,526 input tokens, $0.317, 185 seconds, to classify 371 labels that
-fit in ~4,000. Now `cache_context=""`.
-
-**F3 — every call ran on the deep reasoning tier.** 85 of 85 ledger rows across
-four cases are `gpt-5.6-sol` / `medium`. `task="classify"` existed but was an
-ALIAS of the fast tier and nothing used it. There are now three real tiers —
-FAST (`chunk`/`fast`), CLASSIFY (`OPENAI_CLASSIFY_MODEL`, defaulting to FAST),
-DEEP — and grouped relevance is the one thing moved, onto terra/low. Extraction,
-policy structure and narrative stay on sol/medium.
-
-**F4 — the tiers were priced as one.** A single `gpt-5.6` rate made a sol→terra
-move show a $0.00 saving. `_PRICING` now carries `gpt-5.6-sol` / `-terra` /
-`-luna` as three ESTIMATED rates (`OPENAI_PRICE_*` overrides any of them).
-
-**F5 — relevance was judged TWICE, and the first judgement was always thrown
-away.** `extract_policy_structure` decided `applies_to_loss` + a reason for
-every row, on the DEEP tier, against a loss context built before the narrative
-existed; `refresh_policy_relevance` then re-decided all of it against the
-finished one and overwrote it. Rule 13 / 13a / 13b and the claim brief are gone
-from the extraction prompt, which is now a structure-preserving extraction and
-says so. There is ONE authoritative judgement. Two structural details make that
-safe rather than merely cheaper:
-
-* a freshly extracted policy is stamped `ps_ctx == ""` — NEVER JUDGED — so the
-  one stage cannot skip a document nobody has judged. Stamping the extraction's
-  context hash there would have silently left a case with no verdicts;
-* the stage was moved OUT of the narrative `try` in `report_prefetch`. It used
-  to be the last statement inside it, so a narrative failure skipped it — which
-  only ever mattered because extraction had already written a verdict on every
-  row. It no longer does.
-
-Rule 13a's extra conservatism about exclusions was not dropped; it already
-lives, in the same words, in the relevance prompt — which is now the only place
-a verdict is decided.
-
-**F6 — `build_repo`'s own relevance pass is gone.** It re-judged reused
-documents against the PRE-narrative loss context, which the prefetch stage then
-re-judged again. Three judgements, one survivor. Now zero here.
-
-**F7 — the cost report told a misleading story.** It printed total input as
-though none of it were cached, and added reasoning tokens to output — reasoning
-is a SUBSET of `output_tokens` (the provider reports it under
-`output_tokens_details`), so that billed hidden reasoning twice.
-`tools/llm_cost_report.py` now prints UNCACHED and CACHED apart, output with
-of-which-reasoning beside it, cache hit/miss, model, effort, operation, case and
-the reason (document + window) — with `--calls` per call — plus two cost
-columns: what the ledger charged, and the same tokens re-priced at today's
-configured rate for that model, so a routing change is visible. Re-pricing the
-existing 03887 ledger reproduces the router's own figures to the cent, which is
-the check that the formula is the provider's.
-
-### ALREADY CORRECT — verified, not changed
-
-- **Batching.** Relevance was never one call per item: `_REJUDGE_BATCH` is 120
-  and 127 rows cost 2 calls. Proven, not assumed (`test_cost_pass` H).
-- **Prefetch idempotency.** A second run over an unchanged loss context makes
-  ZERO further classify calls (`ps_ctx` comparison); a document with no policy
-  structure and a non-POLICY document cost nothing at all.
-- **Bounded recovery.** `_RECOVERY_MAX_DEPTH` / `_RECOVERY_MAX_CALLS` per
-  original window, one larger-budget retry only on a document's first window,
-  decomposition never re-running a sibling. Untouched.
-- **Prompt-prefix caching and the serial primes.** Untouched — and deliberately
-  not used as a substitute for removing a call.
-- **Extraction, policy structure and narrative tiers.** Still sol/medium. The
-  only tier that moved is grouped classification.
-
-### REMAINING RISK
-
-1. **Terra's verdict quality has not been compared with sol's.** This is the
-   one quality-bearing change. Fail-closed inclusion means a cautious terra
-   error withholds a provision into the candidate list rather than printing a
-   wrong one, and §5.7 keeps a monetary Sum Insured in an applicable section
-   regardless — but no real verdict from it has been seen.
-2. **One judgement means one point of failure.** If the classify stage fails
-   outright there is no longer an extraction-time verdict underneath it: every
-   provision section is EMPTY and every row is a candidate. That is the
-   documented fail-closed trade (§5.5) and the reconciliation panel says how
-   many rows were held back — but the surveyor has to act on it. Proven by
-   `test_cost_pass` K: with ZERO verdicts the Sum Insured table and its
-   hierarchy survive intact and every withheld provision is offered.
-3. **Ingestion's OCR-cleanup spend is now attributable but not reduced.**
-   `OCR_LLM_CLEAN_ENABLED=true` runs a per-page FAST-tier call on every
-   low-confidence page. How many pages that is on a real case is unknown.
-4. **Every gpt-5.6 rate is an ESTIMATE.** Token counts are the provider's; the
-   dollars beside them are this repo's arithmetic.
-
-### NOT VERIFIED
-
-- **The real run on 03887 / 03888.** Deliberately not performed. It is the only
-  thing that turns the projections below into measurements.
-- **The output-token saving from F5.** The counting-stub bench models input,
-  not the model's answer, so the deep-tier output that rule 13 used to produce
-  (a verdict plus up to 12 words for each of 371 rows, across 4 windows) cannot
-  be measured offline. On 03887 the extract stage emitted 25,778 output tokens
-  for $0.36 of its $0.55; how much of that was rule 13 is unknown until a real
-  run.
-- **The policy-structure stage's real cost.** It now has a name in the ledger
-  and has never been recorded. The bench says 4 calls, 233,732 prompt chars.
-- **Latency.** No wall-clock comparison is possible offline; the stub answers
-  instantly. The re-judge's 185 real seconds should fall with a 86% smaller
-  input on a faster tier, but that is a projection.
-
-### Measured, before vs after (counting-stub bench, real case 03887)
-
-Same documents, same OCR cache, same 60 field keys throughout.
-
-| | before C-pass | after part 1 | after part 2 |
-|---|---:|---:|---:|
-| calls | 24 | 24 | 24 |
-| billed chars (prefix cached after first use) | 1,128,308 | 989,418 | 977,678 |
-| ESTIMATED input tokens | 282,077 | 247,354 | 244,419 |
-| field keys | 60 | 60 | 60 (**byte-identical set**) |
-
-−13.4% billed input overall. The bench UNDERSTATES both parts: its stub returns
-no verdicts, so the relevance stage runs ONE batch instead of the three a real
-371-row structure produces, and it models no output at all.
-
-Arithmetic on the REAL 03887 ledger for the one stage whose input changed:
-159,526 input tokens (45,839 of them re-sent as a cached prefix twice) becomes
-~22,000 — what is left is exactly the prompt each batch always carried. The
-dollars that follow depend on an ESTIMATED rate, so both figures:
-
-- holding the sol rate: $0.317 → ~$0.17 on that stage
-- at the estimated terra rate now configured: → ~$0.03
-
-### Files and functions changed
-
-| File | What |
-|---|---|
-| `backend/llm/router.py` | three ESTIMATED `gpt-5.6-*` tier rates; NEW middle tier `_OA_MID_MODEL` / `_OA_MID_EFFORT` (`OPENAI_CLASSIFY_MODEL` / `_EFFORT`, defaulting to FAST) with its own dispatch branch; `get_case()` falls back to the single open case via `_open_cases`, kept by `case_scope.__enter__/__exit__` |
-| `backend/rag/doc_repo.py` | `_POLICY_STRUCTURE_QUESTION`: rules 13 / 13a / 13b replaced by an explicit "NO RELEVANCE JUDGEMENT HERE"; `extract_policy_structure` no longer appends `loss_context`; the two window blurbs no longer point at rule 13; `"ps_ctx": ""` on a freshly extracted policy; `build_repo`'s own relevance pass removed with its dead `ctx_hash`; `rejudge_policy_relevance` sends `cache_context=""`, `task="classify"`, budget `1200 + 24*len(batch)`; `_REJUDGE_PROMPT` asks for a reason only where one is read; `_rejudge_rows_block` sends label/list/section/kind/limit and deliberately NOT the amount; `extract_policy_structure_all` re-enters `case_scope` as `policy_structure` on both paths |
-| `backend/rag/report_prefetch.py` | the relevance stage moved OUT of the narrative try, into `if _use_repo and repo:`, inside `case_scope(session_id, "rejudge")` |
-| `backend/rag/ingestion.py` | `ingest_files` is a `case_scope(session_id, "ingest")` wrapper over `_ingest_files_inner` |
-| `.env` | `OPENAI_CLASSIFY_MODEL=gpt-5.6-terra`, `OPENAI_CLASSIFY_EFFORT=low` |
-| `tools/llm_cost_report.py` | NEW — per-stage and per-call report from the real ledger; uncached/cached split, reasoning as a subset, ledger cost vs re-priced cost, reason per row |
-| `tools/test_cost_pass.py` | NEW — the C-pass suite, 74 checks |
-| `tools/test_plan_guards.py`, `tools/test_quality_gate.py`, `tools/test_report_spec.py` | five guards UPDATED to the new contract, none loosened: V-7 inspects `_ingest_files_inner`; the re-judge budget guard is behavioural (it must grow with the batch and keep per-row headroom) instead of a literal formula; the conservative-exclusion guard now reads the relevance prompt, which is where the judging moved; the three "the selection call is given the loss brief / judges semantically / copies no figures" guards now assert the same requirements against the relevance stage, plus that the extraction pass is given NO brief |
-
-### Verified offline
-
-`compileall backend frontend tools` exit 0. Suites, all 0 failed: plan guards
-(all pass) · report spec 131 (1 pre-existing failure, below) · report text 123 ·
-canonical e2e 269 · reuse 19 · content 61 + 132 · builder rows 77 · builder
-selection 118 · final validation 88 · claim/business 47 · field matrix 980 ·
-document agnostic 360 · XLSX 195 · frontend render 10 · frontend chat index 29 ·
-efficiency 49 · optimization 27 · integrity gate 36 · quality gate 142 · policy
-report data 83 · chat query 64 · chat regression 105 · **cost pass 74**. The
-qdrant-touching suites must still be run SEQUENTIALLY.
-
-`test_report_spec.py` keeps ONE failure that predates this work: *"an ILA is
-held to its page target by content, not by typography"*. An uncommitted
-working-tree edit set `REPORT_FONT_PT = 10` and `REPORT_LINE_SPACING = 1.25` in
-`backend/api/report.py`, against §6.6 (11 pt / 1.5). Either the constants or the
-guard is wrong; nobody in this pass touched them.
+**Versions:** `EXTRACT_VERSION` p8.7, `MAPPING_VERSION` p9.5, v2 stamp `+policy_engine.v2.p9.a87`; v1
+`DERIVED_VERSION` 2026-10-06.f1 (the Fire pass). The runner's cost cap is CUMULATIVE for the audit.
 
 ### Open work
 
-1. The real run, then `tools/llm_cost_report.py <CASE> --calls` and
-   `tools/rebuild_case.py --verify`. Compare terra's verdicts against the
-   sol-era ones stored in `storage/doc_repo/`.
-2. Measure the policy-structure stage now that it is attributable, and decide
-   whether its window count can be reduced without losing schedule rows.
-3. Decide whether OCR cleanup belongs on the cheapest tier, once a real run
-   says how many pages trigger it.
-4. `ps_skipped` and `POLICY_ITEMS_CAPPED` are recorded but not displayed beside
-   `POLICY_ITEMS_NOT_RELEVANT` in the reconciliation panel.
-5. Carried over: `storage/generated_reports/` and `storage/report_count/` grow
-   without bound; the proven-dead modules (`pretrain_intelligence.py`,
-   `insurer_overrides.py`, the nested `_build_doc_repo_from_pages`, the NYAAI
-   path, `clause_catalogue.json.bak`); `_smart_excess_selection`'s docstring;
-   three session-id sanitizers; `DELETE /api/workspace/{sid}` does not clear
-   `chat.db:field_memory`; CORS `allow_origins=["*"]` with no auth — **do not
-   expose the API beyond localhost as it stands**; `_external_knowledge` sends
-   the raw question to DuckDuckGo (`CHAT_EXTERNAL_LOOKUP=false` disables it);
-   `_normalize_lengths_to_km` rewrites "5970 metres" as "5.97 km" against the
-   verbatim rule; `clause_catalogue.json` holds 103 of ~352 clauses; ~2,000
-   lines of JIR/survey/loss regex; the two rotted legacy drivers.
-
-### Earlier in the same session
-
-**P-pass** (report-facing policy data): the selection pipeline in one place
-(`repo_fill._apply_policy_structure`) — full extraction, dedupe within a list,
-claim-aware section gating, fail-closed item relevance, materiality ranking,
-the `POLICY_REPORT_ITEM_CAP` ceiling; a valid applicable Sum Insured preserved
-on TYPE and SECTION rather than on a per-row verdict; the SI table typed;
-the `_policy_lists_extracted` marker cleared BEFORE the rebuild; three regexes
-carrying a literal backspace where a word boundary was meant.
-**Q-pass**: fail-closed automatic inclusion on every provision list, the ONE
-ILA occurrence asset, the affected-item name, `pick_loss_item_list`,
-`derived_version.DERIVED_VERSION` + `tools/rebuild_case.py`. **Bump
-`DERIVED_VERSION` whenever a change alters WHAT a derived field contains.**
-**G-pass**: the schedule gate could leave a case with no policy structure; two
-lock races. **O-pass**: 26 → 23 calls, 722,754 → 555,267 billed chars, identical
-field key sets. **E-pass**: 18 correctness fixes. **One accidental provider
-spend, $0.0785**, during the O-pass — which is why any suite that touches the
-pipeline poisons the provider entry points AND the socket layer at import.
+0. Fire pilot 04555, only after key rotation is confirmed and approved: `rebuild_case.py AKG/DL/26-27/04555
+   --occurrence` (dry run first; the doc_repo stays — a forced Fire refresh re-extracts every document anyway, its
+   stored profiles are an Engineering run's, and with the previous repo present the stale-override cleanup runs),
+   backend started with `POLICY_ENGINE=v2` and `/api/health` asserting it, ONE forced Fire refresh, ONE explicit
+   narrative request, one DOCX + one PDF. chat.db still holds that case's full Builder autosave from the failed run
+   (contaminated insurer header, short-circuit cause): back it up / move it aside with `--overrides` only with the
+   operator's consent. Known engine-side observations, not changed here: S0 routed the claim-summary image as a
+   "schedule" (P8 read it as a policy; the Fire layer ranks it below the printed schedule); P8 quarantined the BLUS
+   item rows (flattened table text — recovered from geometry outside the engine); the P8 legacy projection read the
+   financiers as co-insurers; P9 left the sections uncertain; a JIR "night shift of 30-09" produced a surveyor-only
+   date-of-loss FACT_CONFLICT. Every existing Fire case's saved narrative (no `fire-n3` marker) is regenerated ONCE at
+   its next explicit narrative request.
+1. Only after the user's explicit authorization: the operator acknowledgement of the p9.4 HTTP 400 attempt
+   (`--acknowledge-unknown 0e5b3654…f0 --provider-request-id req_011CfkQ2cH2bTgfWkY1aRQAy --evidence
+   p94-run/real_stderr.txt`), then ONE real p9.5 `policy_mapping` call into the same audit (`--allowed-operations
+   policy_mapping`, cumulative cap); provider acceptance of the p9.5 schema is not yet proven. Then the baseline
+   decision.
+2. 03986 has NO saved ILA occurrence: `--through-report` stops in PRECHECK until one is saved.
+3. Before v2 becomes default: real per-stage tokens / USD / latency; the wording-index tier; a case switched between
+   engines shares the field cache; rolling back from v2 re-extracts every native-read policy document under v1.
+4. No stored case has a BI / ALOP section (BI validated on synthetic goldens only). Stored cases keep their v1-era
+   policy extraction under v2 until re-read (`tools/rebuild_case.py <CASE> --extraction`, billed); stored Fire
+   policy reads have no `section_terms` until re-read.
+5. Pre-existing reds, unrelated to the engine: `test_integrity_gate` (a completed document's fields),
+   `test_plan_guards` U-9 / X-13, `test_fire_ila_corrections` (04118 eyewitness section),
+   `test_claim_amount_business` (5) and `test_report_content_43` (6) (the insured-business web lookup is opt-in
+   since `a034758`). `test_frontend_contract` SKIPs with no saved case state on disk.
+6. Carried over: `doc_repo.py:106` endorsement regex holds literal BACKSPACE characters; the Engineering narrative
+   can still state a disputed rating; field cache / `ILA.json` keyed by report type only; unbounded
+   `storage/generated_reports/`; three session-id sanitizers; `DELETE /api/workspace/{sid}` does not clear field
+   memory; CORS `*` with no auth -- **do not expose the API beyond localhost**; `_external_knowledge` sends the raw
+   question to DuckDuckGo; the two rotted legacy drivers; unlisted ad-hoc `tools/test_*.py` scripts are not
+   offline-guaranteed (`test_llm_provider` makes HTTP requests); person-name completion wired for the insured only;
+   Sarvam OCR spend is not in the LLM ledger; synthetic artefacts the old runner suite wrote into real storage are in
+   `storage/_quarantine_synthetic_tests_20261005/`; D-drive validation folders (`D:\P11B_*`, `D:\New_2.0_*`) are
+   kept until a separate archive pass after P11 closes.
+   **Bump `DERIVED_VERSION` whenever a change alters WHAT a versioned derived field contains.**

@@ -1,0 +1,380 @@
+{
+  "_doc": [
+    "Policy Intelligence Engine - policy taxonomy (P6, S9). ADVISORY REFERENCE DATA ONLY.",
+    "Maps CLAIM-side facts (normalized perils, risk stages, subject matters, claim wording) to POLICY-side concept CANDIDATES (peril groups, section regimes, limit kinds, provision concepts) for backend/policy_engine/derive.py.",
+    "It NEVER declares coverage, admissibility, a breach or an amount: every mapping is a candidate the derivation evaluates against the policy's OWN structure and wording; the policy always outranks this file.",
+    "Mappings may be one-to-many ('direct' vs 'possible'); a 'possible' mapping never produces a definite result on its own.",
+    "An unseen family / peril / label degrades to the generic rules and 'unknown' - never to the nearest known entry.",
+    "Generic, insurer-agnostic, policy-family-agnostic where possible: no insurer, insured, case, place or asset literal; no claim outcome.",
+    "Phrases are plain lower-case words matched on word boundaries after '&' is read as 'and' and punctuation as spaces; no regexes.",
+    "EVIDENCE RULE (P6 reopened audit, A26): a definite contractual conclusion (covered, not granted, excluded, a condition imposed, a breach) rests on POLICY EVIDENCE present in the model - a cover indicator, a grounded scope, insuring / condition wording - read literally with the phrase tables below. A family's typical response, regime or condition is a CANDIDATE: it may route and explain, it never grants, denies, excludes or conditions on its own.",
+    "LITERAL vs BOUNDARY (A23): a scope phrase establishes only the stages it literally names ('stages'); stages whose inclusion depends on the wording are 'boundary' - they make a match 'maybe' (requires confirmation), never 'yes'.",
+    "Plan: POLICY_ENGINE_PLAN.md sections 8.2, 8.13, 9 S9, 10."
+  ],
+  "version": "p6-2026-09-27",
+
+  "peril_groups": {
+    "_doc": "claim normalized_peril -> policy-side peril groups. direct = every group the peril IS a member of, from its most specific group to the umbrellas containing it (stfi, acts_of_god, transit_accident, accidental_damage); possible = the group may or may not include it (the wording decides). A policy statement naming a GROUP reaches the perils belonging to it; a STATED peril scope (claim-peril terms) reaches a loss peril only when that peril belongs to every group the stated peril belongs to - a shared umbrella never makes a narrower stated peril cover its siblings (A39)",
+    "flood_inundation": {"direct": ["flood", "stfi", "acts_of_god"]},
+    "storm": {"direct": ["storm", "stfi", "acts_of_god"]},
+    "cyclone": {"direct": ["storm", "stfi", "acts_of_god"]},
+    "rain": {"possible": ["stfi", "acts_of_god", "accidental_damage"]},
+    "water_ingress": {"possible": ["stfi", "accidental_damage"]},
+    "earthquake": {"direct": ["earthquake", "acts_of_god"]},
+    "landslide_subsidence": {"direct": ["subsidence_landslide", "acts_of_god"]},
+    "lightning": {"direct": ["lightning", "acts_of_god"]},
+    "fire": {"direct": ["fire"]},
+    "explosion": {"direct": ["explosion"]},
+    "theft_burglary": {"direct": ["theft_burglary"]},
+    "riot_strike_malicious_damage": {"direct": ["rsmd"]},
+    "terrorism": {"direct": ["terrorism"]},
+    "mechanical_electrical_breakdown": {"direct": ["breakdown"]},
+    "short_circuit": {"direct": ["breakdown"]},
+    "impact": {"direct": ["impact", "accidental_damage"]},
+    "collision": {"direct": ["collision", "transit_accident", "impact", "accidental_damage"]},
+    "overturning": {"direct": ["overturning", "transit_accident", "accidental_damage"]},
+    "derailment": {"direct": ["derailment", "transit_accident"]},
+    "transit_accident": {"direct": ["transit_accident"]},
+    "accidental_damage": {"direct": ["accidental_damage"]},
+    "bursting_overflowing": {"direct": ["bursting_overflowing"]},
+    "leakage": {"possible": ["bursting_overflowing", "accidental_damage"]},
+    "contamination": {"possible": ["accidental_damage"]}
+  },
+
+  "section_families": {
+    "_doc": "how a section FAMILY typically responds - CANDIDATES only (A26): named = the peril groups such a section usually lists; all_risks = usually accidental physical loss unless excluded; liability / consequential / extension / other as named. regime = the risk stages such a section's cover usually runs in. A candidate may route a loss and explain a decision; coverage, a denial or a condition needs policy evidence (indicator, grounded scope, wording)",
+    "property_damage": {"response": "named", "groups": ["fire", "lightning", "explosion", "rsmd", "stfi", "flood", "storm", "impact", "subsidence_landslide", "bursting_overflowing"]},
+    "project_material_damage": {"response": "all_risks", "regime": "site"},
+    "contract_works": {"response": "all_risks", "regime": "site"},
+    "erection_material_damage": {"response": "all_risks", "regime": "site"},
+    "marine_transit": {"response": "all_risks", "regime": "transit"},
+    "third_party_liability": {"response": "liability"},
+    "public_liability": {"response": "liability"},
+    "employees_compensation": {"response": "liability"},
+    "business_interruption": {"response": "consequential"},
+    "machinery_loss_of_profit": {"response": "consequential"},
+    "alop_dsu": {"response": "consequential"},
+    "increased_cost_of_working": {"response": "consequential"},
+    "machinery_breakdown": {"response": "named", "groups": ["breakdown"]},
+    "boiler_pressure_plant": {"response": "named", "groups": ["explosion", "breakdown"]},
+    "deterioration_of_stock": {"response": "named", "groups": ["breakdown"]},
+    "contractors_plant_machinery": {"response": "all_risks"},
+    "electronic_equipment": {"response": "all_risks"},
+    "external_data_media": {"response": "all_risks"},
+    "burglary_housebreaking": {"response": "named", "groups": ["theft_burglary"], "condition": "forcible_entry"},
+    "money": {"response": "all_risks"},
+    "fidelity_guarantee": {"response": "named", "groups": ["fidelity"]},
+    "plate_glass": {"response": "all_risks"},
+    "neon_sign_signage": {"response": "all_risks"},
+    "portable_equipment": {"response": "all_risks"},
+    "personal_accident": {"response": "other"},
+    "terrorism": {"response": "named", "groups": ["terrorism"]},
+    "earthquake": {"response": "named", "groups": ["earthquake"]},
+    "stfi": {"response": "named", "groups": ["stfi", "flood", "storm"]},
+    "add_on_covers": {"response": "extension"}
+  },
+  "all_risks_programs": {
+    "_doc": "program families (values) whose listed section families are usually written on an all-risks basis - a CANDIDATE basis only (A26); all-risks insuring wording in the model is what establishes it",
+    "section_families": ["property_damage"],
+    "values": ["industrial_all_risks", "property_all_risks", "mega_risk_operational_all_risks", "operational_all_risks_engineering",
+               "contractors_all_risks", "erection_all_risks", "marine_cum_erection", "project_insurance", "engineering_package"]
+  },
+
+  "interest_kinds": {
+    "_doc": "section_interest -> what kind of claim interest engages it",
+    "physical": ["material_damage", "marine_transit", "money", "deterioration_of_stock", "electronic_data"],
+    "consequential": ["business_interruption", "increased_cost_of_working"],
+    "liability": ["liability"]
+  },
+  "subject_interest": {
+    "_doc": "claim subject_matter -> the interest its loss engages (default material_damage)",
+    "gross_profit": "business_interruption",
+    "revenue": "business_interruption",
+    "third_party_property": "liability",
+    "third_party_bodily_injury": "liability",
+    "money": "money"
+  },
+  "subject_parents": {
+    "_doc": "a subject matter that the listed broader subject matters contain (the broader value may measure it)",
+    "plant_machinery": ["contract_works"],
+    "civil_works": ["contract_works"],
+    "temporary_works": ["contract_works"],
+    "electrical_installation": ["contract_works", "plant_machinery"],
+    "boiler_pressure_plant": ["plant_machinery"],
+    "electronic_equipment": ["plant_machinery"],
+    "finished_goods": ["stock"],
+    "raw_material": ["stock"],
+    "wip": ["stock"]
+  },
+  "transit_subject_matters": {
+    "_doc": "a transit section insuring these subject matters insures any physical property while carried",
+    "values": ["cargo"]
+  },
+
+  "regimes": {
+    "_doc": "risk stages each regime's cover usually runs in - CANDIDATES (A25 / A26): a family's regime routes a loss, but a stage outside a CANDIDATE regime leaves the section OPEN (only a policy-stated stage scope decides it). site = the project site after arrival; transit = carriage incl. loading / unloading and ordinary-course port storage; marine_accumulation = stationary accumulations before shipment / after discharge (location-type marine limits)",
+    "site": ["site_storage", "storage", "construction_erection", "installed_not_tested", "testing", "commissioning", "awaiting_integrated_testing", "maintenance", "loading", "unloading"],
+    "transit": ["marine_transit", "inland_transit", "transit", "loading", "unloading", "port_warehouse"],
+    "marine_accumulation": ["pre_despatch", "port_warehouse", "storage", "site_storage", "offsite_storage_fabrication", "loading", "unloading"]
+  },
+  "conveyance_regimes": {"_doc": "regimes whose cover runs only while the property is carried (engaged only on evidence of carriage)", "values": ["transit"]},
+  "conveyance_stages": {"_doc": "the loss is IN a conveyance", "values": ["marine_transit", "inland_transit", "transit"]},
+  "boundary_stages": {"_doc": "loading / unloading: in or out of the conveyance is a question of fact", "values": ["loading", "unloading"]},
+  "neutral_stages": {"_doc": "stages that say nothing about the insurance regime", "values": ["unknown", "shutdown", "repair", "post_accident"]},
+  "transit_perils": {"_doc": "perils that only occur to property in a conveyance", "values": ["transit_accident", "derailment"]},
+  "floater_bases": {"_doc": "coverage bases under which ONE value is shared by several locations (never allocated per location)", "values": ["floater", "floater_declaration"]},
+  "person_subjects": {"_doc": "claim subject matters that engage a per-person limit", "values": ["third_party_bodily_injury"]},
+
+  "conveyance_modes": {
+    "_doc": "claim / label wording -> conveyance mode (read only in a transit context)",
+    "road": ["road", "roadways", "truck", "lorry", "trailer", "highway", "tempo", "tanker", "container truck", "vehicle"],
+    "rail": ["rail", "railway", "railways", "train", "wagon", "rake"],
+    "sea": ["sea", "vessel", "ship", "ocean", "voyage", "steamer"],
+    "air": ["air", "aircraft", "airway", "airways", "flight"],
+    "inland_waterway": ["inland waterway", "barge", "river craft"]
+  },
+  "stage_modes": {
+    "_doc": "conveyance mode CANDIDATES a transit stage allows when the wording names none",
+    "inland_transit": ["road", "rail", "inland_waterway"],
+    "marine_transit": ["sea", "air"],
+    "transit": []
+  },
+
+  "total_labels": {"_doc": "labels of a value that states a total / aggregate of its section", "values": ["total", "grand total", "sum total", "aggregate", "total sum insured", "tsi", "completely erected value", "contract value", "project value"]},
+
+  "limit_kind_by_aggregation": {
+    "any_one_conveyance": "conveyance", "any_one_vessel": "conveyance", "any_one_bottom": "conveyance", "any_one_sending": "conveyance",
+    "any_one_location": "location", "each_location": "location", "all_locations": "location",
+    "any_one_event": "event", "any_one_occurrence": "event", "any_one_accident": "event", "each_and_every_loss": "event",
+    "each_item": "item", "each_machine": "item",
+    "annual_aggregate": "aggregate", "policy_aggregate": "aggregate", "section_aggregate": "aggregate", "shared_floater": "aggregate",
+    "any_one_person": "person"
+  },
+  "limit_kind_signals": {
+    "conveyance": ["any one conveyance", "per conveyance", "per sending", "any one sending", "any one vessel", "per vessel", "any one bottom", "by rail", "by road", "by air", "by sea", "per consignment", "any one consignment"],
+    "location": ["any one location", "per location", "each location", "location clause", "limit per location", "any one locality"],
+    "event": ["any one accident", "any one occurrence", "any one event", "each and every loss", "per occurrence", "per event", "per accident"],
+    "item": ["each item", "each machine", "per item", "per machine", "any one item", "any one machine"],
+    "aggregate": ["annual aggregate", "in the aggregate", "aggregate limit", "any one year", "per annum"],
+    "person": ["any one person", "per person"]
+  },
+  "clause_regimes": [
+    {"_doc": "a sectionless limit that points at a named clause takes that clause's regime as a CANDIDATE only (wording-dependent, never a trigger by itself)",
+     "signals": ["location clause"], "regime": "marine_accumulation"}
+  ],
+
+  "indicator_states": {
+    "_doc": "value_state of a cover indicator -> grants / denies / neutral",
+    "grants": ["yes", "included", "covered"],
+    "denies": ["no", "not_covered", "not_selected", "nil", "declared_zero", "na"]
+  },
+  "cover_indicator_signals": [
+    {"signals": ["stfi", "storm tempest flood"], "groups": ["stfi", "flood", "storm"]},
+    {"signals": ["flood", "inundation"], "groups": ["flood"]},
+    {"signals": ["storm"], "groups": ["storm"]},
+    {"signals": ["earthquake"], "groups": ["earthquake"]},
+    {"signals": ["terrorism"], "groups": ["terrorism"]},
+    {"signals": ["burglary", "theft", "housebreaking"], "groups": ["theft_burglary"]},
+    {"signals": ["rsmd", "srcc", "riot", "malicious damage"], "groups": ["rsmd"]},
+    {"signals": ["acts of god", "act of god", "aog"], "groups": ["acts_of_god"]},
+    {"signals": ["breakdown"], "groups": ["breakdown"]}
+  ],
+
+  "excess_condition_markers": {
+    "_doc": "a peril word in an excess label is a CONDITION only beside one of these (else it names the section, e.g. 'Fire & Allied Perils excess')",
+    "after": ["claim", "claims", "loss", "losses", "damage", "damages"],
+    "before": ["for", "in respect of", "due to", "caused by", "arising out of", "arising from", "on account of"]
+  },
+  "excess_peril_signals": [
+    {"signals": ["acts of god", "act of god", "aog", "natural calamity", "natural calamities"], "groups": ["acts_of_god"]},
+    {"signals": ["stfi", "storm tempest flood"], "groups": ["stfi"]},
+    {"signals": ["flood", "inundation"], "groups": ["flood"]},
+    {"signals": ["earthquake"], "groups": ["earthquake"]},
+    {"signals": ["terrorism"], "groups": ["terrorism"]},
+    {"signals": ["fire"], "groups": ["fire"]},
+    {"signals": ["explosion"], "groups": ["explosion"]},
+    {"signals": ["burglary", "theft"], "groups": ["theft_burglary"]},
+    {"signals": ["breakdown"], "groups": ["breakdown"]}
+  ],
+  "excess_stage_signals": {
+    "_doc": "excess label wording -> the stages it LITERALLY names ('stages') and the stages whose inclusion its wording decides ('boundary'); a boundary stage makes the scope 'maybe', never 'yes'. Whether a storage-and-erection excess extends to testing / commissioning is an OPEN insurance question (C5) - it is boundary, never literal",
+    "values": [
+      {"signals": ["storage", "stored"], "stages": ["storage", "site_storage"],
+       "boundary": ["offsite_storage_fabrication", "port_warehouse", "loading", "unloading"]},
+      {"signals": ["erection", "erecting"], "stages": ["construction_erection"],
+       "boundary": ["installed_not_tested", "awaiting_integrated_testing", "testing", "commissioning", "loading", "unloading"]},
+      {"signals": ["testing", "test run", "trial run", "test period"], "stages": ["testing"],
+       "boundary": ["commissioning", "awaiting_integrated_testing"]},
+      {"signals": ["commissioning"], "stages": ["commissioning"], "boundary": ["testing", "awaiting_integrated_testing"]},
+      {"signals": ["maintenance"], "stages": ["maintenance"], "boundary": []},
+      {"signals": ["cargo", "transit", "consignment", "per sending"], "stages": ["marine_transit", "inland_transit", "transit"],
+       "boundary": ["loading", "unloading", "port_warehouse"]}
+    ]
+  },
+  "scope_alternative_separators": {"_doc": "a label split on these reads as ALTERNATIVE scopes ('AOG claims / maintenance claims'): its dimensions are conjunctive within one alternative, the alternatives disjunctive", "values": ["/", " or "]},
+  "property_category_signals": {
+    "transformer": ["transformer", "transformers"],
+    "induction_motor": ["motor", "motors"],
+    "generator": ["generator", "generators"],
+    "pv_module": ["pv module", "pv modules", "solar module", "solar modules", "solar panel", "solar panels"],
+    "inverter": ["inverter", "inverters"],
+    "dc_cable": ["dc cable", "dc cables"],
+    "ac_cable": ["ac cable", "ac cables"],
+    "wind_turbine_generator": ["wtg", "wind turbine", "wind turbines"],
+    "boiler": ["boiler", "boilers"],
+    "pipeline": ["pipe", "pipes", "pipeline", "pipelines"],
+    "valve": ["valve", "valves"],
+    "switchgear": ["switchgear"],
+    "crane": ["crane", "cranes"],
+    "excavator": ["excavator", "excavators"],
+    "computer_hardware": ["computer", "computers", "laptop", "laptops", "server", "servers"]
+  },
+
+  "formula_bases": {
+    "_doc": "what a formula's printed base refers to. claim / consignment bases are claim-side (never computed in P6); sum_insured / total_sum_insured bind to grounded policy values only",
+    "claim": ["claim amount", "amount of claim", "claim", "loss amount", "amount of loss", "loss", "adjusted loss", "assessed loss", "each and every loss"],
+    "sum_insured": ["sum insured of the machine", "sum insured of each machine", "sum insured for each machine", "sum insured of the item", "sum insured of machine", "sum insured", "si"],
+    "total_sum_insured": ["total sum insured", "tsi", "total si"],
+    "consignment": ["consignment value", "value of consignment", "consignment", "sending"]
+  },
+
+  "addons": [
+    {"addon": "debris_removal", "signals": ["debris"], "expense_head": "debris_removal", "trigger": "insured_md_damage"},
+    {"addon": "professional_fees", "signals": ["professional fee", "professional fees", "architect", "architects", "consulting engineer", "consulting engineers", "surveyors fee"], "expense_head": "professional_fees", "trigger": "insured_md_damage"},
+    {"addon": "escalation", "signals": ["escalation", "increased replacement value", "increase in replacement value", "price escalation"], "expense_head": "escalation", "trigger": "insured_md_damage"},
+    {"addon": "expediting", "signals": ["express freight", "expediting", "overtime", "night work", "holiday work", "work on public holidays"], "expense_head": "expediting", "trigger": "expense_evidenced"},
+    {"addon": "air_freight", "signals": ["air freight"], "expense_head": "air_freight", "trigger": "expense_evidenced"},
+    {"addon": "dewatering", "signals": ["dewatering", "de watering"], "expense_head": "dewatering", "trigger": "expense_evidenced"},
+    {"addon": "loss_minimisation", "signals": ["loss minimisation", "loss minimization", "sue and labour", "sue and labor"], "expense_head": "loss_minimisation", "trigger": "expense_evidenced"},
+    {"addon": "temporary_repair", "signals": ["temporary repair", "temporary repairs"], "expense_head": "temporary_repair", "trigger": "expense_evidenced"},
+    {"addon": "offsite_storage", "signals": ["offsite storage", "off site storage", "offsite fabrication", "off site fabrication"], "trigger": "stage", "stages": ["offsite_storage_fabrication"], "extends_scope": true, "reason": "LOCATION_NOT_TRIGGERED", "question": "whether the property was stored or fabricated off site"},
+    {"addon": "customs_duty", "signals": ["custom duty", "customs duty"], "expense_head": "customs_duty", "trigger": "claim_phrases", "phrases": ["import", "imported", "importation", "customs", "bill of entry", "foreign supplier", "overseas supplier", "country of origin"], "negative_phrases": ["indigenous", "domestic", "locally manufactured", "local manufacture", "made in india", "local supplier"], "question": "whether the damaged property was imported"},
+    {"addon": "surrounding_property", "signals": ["surrounding property", "existing property"], "trigger": "subject", "subjects": ["surrounding_property", "existing_property"]}
+  ],
+
+  "exclusions": [
+    {"concept": "wear_and_tear", "phrase": "wear and tear", "signals": ["wear and tear", "gradual deterioration", "gradually developing", "rust", "corrosion", "oxidation"],
+     "engaging_perils": ["mechanical_electrical_breakdown", "short_circuit", "leakage"],
+     "cause_phrases": ["wear", "worn", "rust", "rusted", "rusting", "corrosion", "corroded", "deterioration", "deteriorated", "ageing", "aging", "fatigue", "gradual"]},
+    {"concept": "faulty_design_material_workmanship", "phrase": "faulty design, material or workmanship", "signals": ["faulty design", "defective design", "faulty material", "defective material", "faulty workmanship", "defective workmanship", "inherent defect", "latent defect"],
+     "engaging_perils": ["mechanical_electrical_breakdown", "short_circuit"],
+     "cause_phrases": ["design", "defect", "defective", "faulty", "workmanship", "manufacturing defect"]},
+    {"concept": "mechanical_electrical_breakdown", "phrase": "mechanical or electrical breakdown", "signals": ["mechanical breakdown", "electrical breakdown", "mechanical or electrical breakdown", "electrical or mechanical breakdown", "internal breakdown", "derangement"],
+     "engaging_perils": ["mechanical_electrical_breakdown", "short_circuit"]},
+    {"concept": "theft", "phrase": "theft", "signals": ["theft", "burglary", "housebreaking", "pilferage"], "engaging_perils": ["theft_burglary"]},
+    {"concept": "terrorism", "phrase": "terrorism", "signals": ["terrorism", "terrorist"], "engaging_perils": ["terrorism"]},
+    {"concept": "stfi", "phrase": "storm, tempest, flood or inundation", "signals": ["stfi", "storm tempest flood"], "engaging_perils": ["flood_inundation", "storm", "cyclone"]},
+    {"concept": "flood", "phrase": "flood / inundation", "signals": ["flood", "inundation"], "engaging_perils": ["flood_inundation"]},
+    {"concept": "storm", "phrase": "storm / tempest / cyclone", "signals": ["storm", "tempest", "cyclone", "hurricane", "typhoon", "tornado"], "engaging_perils": ["storm", "cyclone"]},
+    {"concept": "earthquake", "phrase": "earthquake", "signals": ["earthquake", "seismic"], "engaging_perils": ["earthquake"]},
+    {"concept": "riot", "phrase": "riot, strike or malicious damage", "signals": ["riot", "strike", "malicious damage", "srcc", "rsmd"], "engaging_perils": ["riot_strike_malicious_damage"]},
+    {"concept": "war", "phrase": "war", "signals": ["war", "hostilities", "invasion", "civil war"], "engaging_perils": []},
+    {"concept": "nuclear", "phrase": "nuclear / radioactive contamination", "signals": ["nuclear", "radioactive", "ionising radiation", "ionizing radiation"], "engaging_perils": []},
+    {"concept": "pollution", "phrase": "pollution / contamination", "signals": ["pollution", "contamination"], "engaging_perils": ["contamination"]},
+    {"concept": "consequential_loss", "phrase": "consequential loss", "signals": ["consequential loss", "loss of profit", "loss of market"], "engaging_perils": [], "engaging_interests": ["business_interruption"]}
+  ],
+
+  "warranty_provision_types": {"_doc": "provision types evaluated as warranties / conditions", "values": ["warranty", "condition_precedent", "condition_subsequent", "special_condition", "notification_condition", "claims_condition"]},
+  "material_provision_types": {"_doc": "warranty / condition types whose unknown compliance keeps admissibility open", "values": ["warranty", "condition_precedent"]},
+  "warranties": [
+    {"concept": "storage", "phrase": "storage warranty", "signals": ["storage", "stored", "raised platform", "raised platforms", "plinth", "stacked", "stacking"],
+     "stages": ["site_storage", "storage", "offsite_storage_fabrication", "port_warehouse"], "scope_basis": "literal",
+     "compliance_phrases": ["stored on raised platform", "stored on raised platforms", "kept on raised platform", "kept on raised platforms", "stored on plinth", "on raised platform", "on raised platforms"],
+     "noncompliance_phrases": ["stored on the ground", "kept on the ground", "directly on the ground", "on bare ground", "on open ground"]},
+    {"concept": "tarpaulin", "phrase": "tarpaulin warranty", "signals": ["tarpaulin", "tarpaulins"],
+     "stages": ["inland_transit", "transit", "site_storage", "storage", "loading", "unloading"], "scope_basis": "candidate", "evidence_kinds": ["tarpaulin_condition"],
+     "compliance_phrases": ["covered with tarpaulin", "tarpaulin intact", "properly covered", "duly covered", "tarpaulin in good condition"],
+     "noncompliance_phrases": ["torn", "tear", "not covered", "uncovered", "without tarpaulin", "tarpaulin damaged", "damaged tarpaulin", "no tarpaulin"]},
+    {"concept": "hot_work", "phrase": "hot work warranty", "signals": ["hot work", "welding", "gas cutting"], "stages": ["construction_erection"], "scope_basis": "candidate",
+     "compliance_phrases": ["hot work permit", "fire watch"], "noncompliance_phrases": ["without permit", "no fire watch"]},
+    {"concept": "watch_and_ward", "phrase": "watch and ward warranty", "signals": ["watch and ward", "watchman", "security guard", "night watchman"], "stages": [],
+     "compliance_phrases": ["watchman on duty", "security guard on duty", "guard was on duty", "guard on duty"],
+     "noncompliance_phrases": ["no watchman", "no security", "unguarded", "guard absent", "guard was absent"]}
+  ],
+  "observation_source_categories": {"_doc": "claim source categories that OBSERVE a condition (only these can verify compliance; a statement is a candidate)", "values": ["survey_observation", "joint_inspection", "photograph", "oem_report", "rca"]},
+  "consequence_phrases": {"_doc": "wording that states the consequence of a breach (consequence_known)", "values": ["void", "shall not be liable", "not be liable", "no liability", "shall not be payable", "not be payable", "shall not be admissible", "forfeit", "forfeited", "shall cease"]},
+
+  "section_conditions": {
+    "_doc": "section family -> the trigger condition such a section USUALLY carries - a CANDIDATE only (A26): it is imposed only when policy wording in the model states it ('policy_phrases'); otherwise it is a surveyor note, never an admissibility input",
+    "burglary_housebreaking": "forcible_entry"
+  },
+  "conditions": {
+    "forcible_entry": {"phrase": "evidence of forcible and violent entry", "resolves": "police report / survey findings",
+                       "policy_phrases": ["forcible and violent", "forcible entry", "forcible", "forcibly", "violent entry", "forced entry", "use of force"],
+                       "evidence_phrases": ["forcible", "forcibly", "forced", "broken", "broke", "breaking", "break open", "broke open", "cut open", "prised", "pried", "violent entry", "break in", "broke into", "breaking into", "housebreaking", "robbery", "dacoity"]}
+  },
+  "condition_provision_types": {"_doc": "provision types whose wording can STATE a trigger condition of a section (A26)", "values": ["insuring_clause", "cover_wording", "condition_precedent", "special_condition", "definition", "warranty"]},
+
+  "insuring_provision_types": {"_doc": "provision types whose PRESENT wording states what a section grants (A26 policy evidence)", "values": ["insuring_clause", "cover_wording"]},
+  "peril_extension_provision_types": {"_doc": "provision types that, when present, extend a section to the peril their title / wording names (A26 policy evidence)", "values": ["extension", "addon_cover"]},
+  "stated_peril_signals": {
+    "_doc": "policy wording / labels -> the peril groups they NAME (read literally; a clause carrying an exclusion marker is never read as a grant). Each phrase names the MOST SPECIFIC group it literally means; only an umbrella word (STFI, acts of god, accidental damage, accident to the conveyance) names an umbrella - a specific word is never read as its siblings ('flood' is not 'storm', 'collision' is not 'derailment'; A40)",
+    "values": [
+      {"signals": ["fire"], "groups": ["fire"]},
+      {"signals": ["lightning"], "groups": ["lightning"]},
+      {"signals": ["explosion", "implosion"], "groups": ["explosion"]},
+      {"signals": ["riot", "strike", "malicious damage", "rsmd", "srcc"], "groups": ["rsmd"]},
+      {"signals": ["stfi", "storm tempest flood"], "groups": ["stfi", "flood", "storm"]},
+      {"signals": ["flood", "inundation"], "groups": ["flood"]},
+      {"signals": ["storm", "tempest", "cyclone", "hurricane", "typhoon", "tornado"], "groups": ["storm"]},
+      {"signals": ["impact"], "groups": ["impact"]},
+      {"signals": ["subsidence", "landslide", "rockslide"], "groups": ["subsidence_landslide"]},
+      {"signals": ["bursting", "overflowing"], "groups": ["bursting_overflowing"]},
+      {"signals": ["earthquake"], "groups": ["earthquake"]},
+      {"signals": ["burglary", "theft", "housebreaking"], "groups": ["theft_burglary"]},
+      {"signals": ["breakdown", "mechanical breakdown", "electrical breakdown"], "groups": ["breakdown"]},
+      {"signals": ["terrorism", "terrorist"], "groups": ["terrorism"]},
+      {"signals": ["acts of god", "act of god", "natural calamity", "natural calamities"], "groups": ["acts_of_god"]},
+      {"signals": ["collision"], "groups": ["collision"]},
+      {"signals": ["overturning", "overturned"], "groups": ["overturning"]},
+      {"signals": ["derailment"], "groups": ["derailment"]},
+      {"signals": ["accident to the conveyance", "accidents to the conveyance", "transit accident"], "groups": ["transit_accident"]},
+      {"signals": ["accidental damage", "accidental physical loss", "accidental physical damage"], "groups": ["accidental_damage"]}
+    ]
+  },
+  "all_risks_signals": {"_doc": "insuring wording stating an all-risks basis (read literally, A26)", "values": ["all risks", "all risk", "physical loss or damage from any cause", "any accidental physical loss", "accidental physical loss or damage", "sudden and unforeseen physical loss or damage"]},
+  "liability_signals": {"_doc": "insuring wording stating a legal-liability grant (read literally, A26)", "values": ["legal liability", "legally liable", "third party liability", "third parties", "third party"]},
+  "wording_exclusion_markers": {"_doc": "a wording clause carrying one of these is never read as a grant (A26)", "values": ["exclud", "excluding", "except", "other than", "not covered", "shall not", "not liable", "no liability"]},
+  "position_signals": {
+    "_doc": "claim wording that PLACES the damaged property (A25 independent grounded fact): installed / erected in position = at the site, not in a conveyance; not taken over = the works had not been taken over / handed over on the loss date (every project stage before taking over - never maintenance or operation). Each kind lists the stages its fact allows; SEVERAL placing facts narrow each other (their stage sets INTERSECT, in any order), and an empty intersection is conflicting placing evidence that decides nothing. A phrase preceded by a guard ('to be installed', 'awaiting installation') proves nothing",
+    "installed": {"phrases": ["installed", "erected", "commissioned", "in position", "fixed in position", "grouted", "mounted"],
+                  "stages": ["construction_erection", "installed_not_tested", "testing", "commissioning", "awaiting_integrated_testing", "maintenance", "operational"]},
+    "not_taken_over": {"phrases": ["not yet taken over", "not taken over", "not been taken over", "not yet been taken over", "yet to be taken over",
+                                   "prior to taking over", "before taking over", "pending taking over", "awaiting taking over",
+                                   "not yet handed over", "not handed over", "not been handed over", "not yet been handed over", "yet to be handed over",
+                                   "prior to handover", "before handover", "pending handover", "awaiting handover", "prior to handing over", "before handing over",
+                                   "taking over certificate not issued", "taking over certificate not yet issued", "no taking over certificate"],
+                       "stages": ["manufacturing", "pre_despatch", "marine_transit", "port_warehouse", "inland_transit", "offsite_storage_fabrication",
+                                  "site_storage", "storage", "transit", "loading", "unloading", "construction_erection", "installed_not_tested", "testing",
+                                  "commissioning", "awaiting_integrated_testing"]}
+  },
+  "position_guards": {"_doc": "words right before a position phrase that make it prove nothing", "values": ["to be", "yet to be", "awaiting", "before", "prior to", "pending", "not yet", "being"]},
+  "stage_questions": {
+    "_doc": "the fact that settles a stage-dependent choice (used for missing information)",
+    "testing": "testing commencement date (whether testing had commenced on the loss date)",
+    "commissioning": "commissioning date (whether commissioning had commenced on the loss date)",
+    "awaiting_integrated_testing": "testing commencement date (whether testing had commenced on the loss date)",
+    "maintenance": "start of the maintenance period (whether the maintenance period had begun on the loss date)",
+    "site_storage": "whether the property was in storage at site on the loss date",
+    "storage": "whether the property was in storage on the loss date",
+    "construction_erection": "whether erection had commenced on the loss date",
+    "installed_not_tested": "whether the property was installed on the loss date",
+    "marine_transit": "whether the loss occurred in transit",
+    "inland_transit": "whether the loss occurred in transit",
+    "transit": "whether the loss occurred in transit",
+    "offsite_storage_fabrication": "whether the property was stored or fabricated off site"
+  },
+
+  "valuation_signals": {
+    "_doc": "provision / label wording -> valuation_basis term (ontology)",
+    "reinstatement": ["reinstatement", "reinstatement value"],
+    "market": ["market value", "indemnity value", "indemnity basis"],
+    "replacement": ["replacement value", "new replacement value", "replacement cost"],
+    "invoice": ["invoice value", "invoice cost", "invoice"],
+    "agreed": ["agreed value"],
+    "book": ["book value", "written down value"],
+    "cif": ["cif"],
+    "landed_cost": ["landed cost"]
+  },
+  "valuation_provision_types": {"_doc": "provision types that state the settlement / valuation basis", "values": ["basis_of_settlement", "valuation_clause", "reinstatement", "average_clause"]}
+}

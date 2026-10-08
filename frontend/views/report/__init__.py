@@ -23,8 +23,8 @@ from components.status import esc, pill
 from services import workspace as ws
 from styles.assets import welcome_bg_uri
 from styles.theme import room_backdrop
-from views.report import (downloads, fields as fields_view, header as header_view,
-                          photos, policy, preview)
+from views.report import (derivation, downloads, fields as fields_view,
+                          header as header_view, photos, policy, preview)
 from views.report.context import RB
 from views.report.schema import FSR_DEFAULTS, TAB_GROUPS, field_sections
 
@@ -131,7 +131,7 @@ def _setup() -> None:
         # Sub-type only selects WHICH project fields are shown — the repo and
         # the exact-fill are sub-type independent, so a ready prefetch is
         # reusable and must not trigger a billed re-extraction.
-        prefetch = ws.get_prefetch(rtype, sub, dept)
+        prefetch = ws.ready_prefetch(rtype, sub, dept, ws.get_prefetch(rtype, sub, dept))
         if prefetch.get("status") == "ready":
             st.session_state.rb_fields = prefetch.get("fields", {})
             st.session_state.rb_prefetch_status = "ready"
@@ -153,6 +153,8 @@ def _await_prefetch(dept: str, rtype: str, sub: str) -> None:
     """
     prefetch = ws.get_prefetch(rtype, sub, dept)
     if prefetch.get("status") == "ready":
+        # The poll only READS; the narrative is asked for once, explicitly.
+        prefetch = ws.ready_prefetch(rtype, sub, dept, prefetch)
         st.session_state.rb_fields = prefetch.get("fields", {})
         st.session_state.rb_prefetch_status = "ready"
         st.rerun(scope="app")
@@ -182,6 +184,7 @@ def _reconciliation(ctx) -> None:
     # Neither is a finding and neither changes a field.
     for key, label in (("_policy_discrepancies", "Policy"),
                        ("_amount_discrepancies", "Amounts"),
+                       ("_fact_conflicts", "Documents disagree"),
                        ("_coverage_notes", "Coverage / domain")):
         val = str(ctx.fields.get(key, "") or "").strip()
         for part in [p.strip() for p in val.split(";") if p.strip()]:
@@ -271,6 +274,8 @@ def _workspace() -> None:
             for tab, sec in zip(tabs[:5], fire_tab_sections):
                 with tab:
                     fields_view.render_section(ctx, sec, sections.get(sec, []))
+            with tabs[1]:                               # Policy: surveyor-only, view only
+                derivation.render(ctx.fields)
             with tabs[-3]:
                 photos.gallery()
                 st.divider()
@@ -297,6 +302,7 @@ def _workspace() -> None:
                 fields_view.render_section(ctx, POLICY_SECTION,
                                            sections[POLICY_SECTION],
                                            si_mode="skip")
+            derivation.render(ctx.fields)       # surveyor-only, view only
             if dept != "Fire":
                 policy.category_panel(policy.POLICY_CATEGORIES,
                                       "Clauses, warranties, conditions, exclusions, "

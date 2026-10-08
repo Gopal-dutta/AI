@@ -1334,11 +1334,16 @@ def extract_pdf_text(
     if os.getenv("LLM_MODE", "local").lower() == "cloud":
         try:
             from backend.ocr.sarvam_ocr import sarvam_prepass
-            _pre = sarvam_prepass(pdf_path, include_empty=True)
+            _unal: set = set()
+            _pre = sarvam_prepass(pdf_path, include_empty=True, unaligned=_unal)
             for _pi, _pt in _pre.items():
                 if _pi < page_count:
                     all_results[_pi] = _pt.strip()
-                    all_methods[_pi] = ("sarvam_vision" if _pt.strip()
+                    # "sarvam_unaligned": the text is Sarvam's, but WHICH page
+                    # it sits on could not be established -- reported to the
+                    # surveyor (report_prefetch._get_all_pages), never hidden.
+                    all_methods[_pi] = ("sarvam_unaligned" if _pi in _unal
+                                        else "sarvam_vision" if _pt.strip()
                                         else "sarvam_empty")
             if _pre:
                 _empty_pre = sum(1 for _v in _pre.values() if not _v.strip())

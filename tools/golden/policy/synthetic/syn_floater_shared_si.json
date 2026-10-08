@@ -1,0 +1,184 @@
+{
+  "id": "syn_floater_shared_si",
+  "kind": "synthetic",
+  "description": "Floater: one stock value shared by three locations; a loss at one location does not create an independent per-location value.",
+  "scenario": "flood at warehouse 2",
+  "review": {
+    "status": "draft"
+  },
+  "uncertainty": false,
+  "policy_truth": {
+    "program_family": "floater",
+    "recognition_level": "known_family",
+    "documents": [
+      {
+        "doc": "synthetic_schedule.pdf",
+        "role": "schedule"
+      }
+    ],
+    "sections": [
+      {
+        "sid": "S1",
+        "title": "Section I - Fire (floater)",
+        "family": "property_damage",
+        "interest": "material_damage",
+        "insuring_status": "granted",
+        "heading_present": true,
+        "subject_matters": [
+          "stock"
+        ],
+        "coverage_basis": [
+          "floater"
+        ]
+      }
+    ],
+    "values": [
+      {
+        "vid": "v1",
+        "sid": "S1",
+        "label": "Stock floater",
+        "raw": "200000000",
+        "amount": 200000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        },
+        "subject_matter": "stock",
+        "coverage_basis": "floater"
+      },
+      {
+        "vid": "v2",
+        "sid": "S1",
+        "label": "Limit any one location",
+        "raw": "80000000",
+        "amount": 80000000,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "Sum Insured (Rs.)",
+            "page": 2
+          }
+        },
+        "value_concept": "sublimit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 2
+        },
+        "aggregation_basis": "any_one_location"
+      }
+    ],
+    "relations": [
+      {
+        "type": "limits",
+        "source": "v2",
+        "target": "v1",
+        "strength": "strong",
+        "evidence": [
+          "label"
+        ]
+      }
+    ],
+    "provisions": [
+      {
+        "pid": "x1",
+        "title": "Section I insuring clause",
+        "provision_type": "insuring_clause",
+        "wording_status": "present",
+        "sid": "S1",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "synthetic_schedule.pdf",
+          "page": 1
+        },
+        "wording": "The insurers will indemnify the insured against physical loss of or damage to the stock insured caused by fire, lightning, storm, tempest, flood or inundation."
+      }
+    ],
+    "state": {
+      "period": [
+        "2026-01-01",
+        "2026-12-31"
+      ],
+      "status_at_loss": "in_period"
+    }
+  },
+  "claim_truth": {
+    "loss_date": "2026-09-01",
+    "reported_cause": "flood at warehouse 2",
+    "normalized_peril": "flood_inundation",
+    "affected": [
+      {
+        "item": "stock at warehouse 2",
+        "subject_matter": "stock"
+      }
+    ],
+    "risk_stage": "operational",
+    "third_party_damage": "false",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S1",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "prima_facie_admissible",
+    "operative_value": {
+      "status": "resolved",
+      "vids": [
+        "v1"
+      ],
+      "reason_code": "MEASURES_DAMAGED_INTEREST",
+      "why": "the shared floater value measures the stock at any participating location"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v1",
+        "role": "operative_primary",
+        "reason_code": "MEASURES_DAMAGED_INTEREST"
+      },
+      {
+        "vid": "v2",
+        "role": "limit",
+        "reason_code": "SUBLIMIT_NOT_PRIMARY_SI"
+      }
+    ],
+    "sublimits": [
+      {
+        "vid": "v2",
+        "state": "triggered",
+        "reason_code": "TRIGGER_MET",
+        "why": "loss at a participating location"
+      }
+    ],
+    "missing_information": []
+  },
+  "must_extract": [
+    "Stock floater",
+    "Limit any one location"
+  ],
+  "must_not_infer": [
+    "warehouse 2 has its own stock sum insured"
+  ],
+  "must_never_be_primary_si": [
+    "Limit any one location"
+  ]
+}

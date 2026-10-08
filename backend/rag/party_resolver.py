@@ -1,0 +1,273 @@
+"""backend/rag/party_resolver.py — insured / insurer / address CANDIDATES, resolved
+by the CONTRACTUAL relationship. Zero AI, deterministic, idempotent; COMMON to
+every department.
+
+A candidate is what one source says about a party:
+  {party_role, legal_name, address, address_type, source_document, source_page,
+   policy_no, claim_no, document_role, confidence, relationship}
+
+relationship -- how the source relates to THIS report's (primary) policy:
+  case_record     the website / API case record
+  primary_policy  a document naming the primary policy number
+  primary_schedule the document read AS the primary policy's schedule
+  related_policy  a document naming ANOTHER policy number (never the header)
+  unpaired        a claim document naming no policy number
+address_type -- what the printed label in front of the address says it is:
+  issuing (issuing / servicing / divisional / branch office, a claims team),
+  registered (registered / corporate / head office), risk (risk location /
+  insured premises), correspondence (mailing / insured's address), unspecified.
+
+Decisions (the website API's legal NAME still wins, report_text.merge_party):
+  INSURER ADDRESS  the API's when it gives one; else ONE issuing / servicing
+                   address tied to the primary policy; else ONE plausible
+                   (non-registered) address; a registered office only when it is
+                   the only address. Two plausible addresses that differ ->
+                   INSURER_ADDRESS_CONFLICT, the address left for the surveyor.
+  INSURED NAME     the API's; the primary schedule's named insured disagreeing
+                   materially -> INSURED_IDENTITY_CONFLICT (both values, no guess).
+  INSURED ADDRESS  never an address the documents print only as the RISK location.
+  RELATED POLICY   its insurer / office never reaches the primary header.
+Notes go to `_fact_conflicts` (surveyor-only, "Documents disagree"); the
+candidates to `_party_candidates` (surveyor-only JSON). Nothing is printed.
+"""
+from __future__ import annotations
+
+import json
+import re
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+CANDIDATES_KEY = "_party_candidates"
+INSURED_CONFLICT = "INSURED_IDENTITY_CONFLICT"
+INSURER_ADDR_CONFLICT = "INSURER_ADDRESS_CONFLICT"
+_TAGS = (INSURED_CONFLICT, INSURER_ADDR_CONFLICT)
+
+_LABELS = (
+    ("issuing", re.compile(r"(?:policy\s+)?issuing\s+office|(?:policy\s+)?servicing\s+office|"
+                           r"divisional\s+office|branch\s+office|operating\s+office|regional\s+office|"
+                           r"claims?\s+(?:team|hub|department|cell|office|servicing)|\bD\.\s?O\.|"
+                           r"\bB\.\s?O\.", re.I)),
+    ("registered", re.compile(r"regd\.?\s*office|registered\s+office|corporate\s+office|"
+                              r"head\s+office|corp\.?\s*office|\bH\.\s?O\.", re.I)),
+    ("risk", re.compile(r"risk\s+location|location\s+of\s+risk|premises\s+address|property\s+"
+                        r"address|risk\s+address|insured\s+premises|situation\s+of\s+risk|"
+                        r"location\s+of\s+(?:the\s+)?property", re.I)),
+    ("correspondence", re.compile(r"(?:mailing|correspondence|communication|postal)\s+address|"
+                                  r"address\s+of\s+(?:the\s+)?insured|insured'?s?\s+address", re.I)),
+)
+_LEGAL_NOISE = re.compile(r"\b(?:m\s*/\s*s|messrs|ltd|limited|pvt|private|llp|inc|co|company|"
+                          r"corporation|the)\b\.?", re.I)
+
+
+def _alnum(s: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(s or "").lower()).strip()
+
+
+def _tokens(s: str) -> set:
+    return {w for w in _alnum(s).split() if len(w) > 1}
+
+
+def name_key(name: str) -> set:
+    """The words of a legal / personal name, honorifics and legal forms aside."""
+    from backend.rag.report_text import person_name_core
+    return _tokens(_LEGAL_NOISE.sub(" ", person_name_core(name) or str(name or "")))
+
+
+def same_name(a: str, b: str) -> bool:
+    """One name is the other, or the other completed ('Asha Rani' / 'Asha Rani
+    Verma'): every word of the shorter is in the longer."""
+    ka, kb = name_key(a), name_key(b)
+    return bool(ka and kb and (ka <= kb or kb <= ka))
+
+
+def _pin(s: str) -> str:
+    m = re.search(r"(?<!\d)(\d{3})\s?(\d{3})(?!\d)", str(s or ""))
+    return m.group(1) + m.group(2) if m else ""
+
+
+def same_address(a: str, b: str) -> bool:
+    """The same place: equal PINs where both print one; else one address's words
+    all inside the other's ('Patna' / '6th Floor, ..., Patna 800001')."""
+    pa, pb = _pin(a), _pin(b)
+    if pa and pb:
+        return pa == pb
+    ta, tb = _tokens(a), _tokens(b)
+    return bool(ta and tb and (ta <= tb or tb <= ta))
+
+
+def address_type(address: str, text: str) -> str:
+    """What the label printed just before the address calls it (see module doc).
+    The address is found by its first line; 'unspecified' when unlabelled or not
+    found in the source text. A label printed inside the address itself
+    ('Registered Office: ...') says it first."""
+    for kind, lrx in _LABELS:
+        if lrx.search(str(address or "")[:60]):
+            return kind
+    first = _alnum(str(address or "").split("\n")[0])[:24]
+    flat = _alnum(text)
+    if not first or first not in flat:
+        return "unspecified"
+    # the same place in the raw text: search the raw text for the first word run
+    words = first.split()[:3]
+    rx = re.compile(r"\W+".join(re.escape(w) for w in words), re.I)
+    m = rx.search(str(text or ""))
+    if not m:
+        return "unspecified"
+    before = str(text)[max(0, m.start() - 160):m.start()]
+    hit = None
+    for kind, lrx in _LABELS:
+        for lm in lrx.finditer(before):
+            if hit is None or lm.end() > hit[1]:
+                hit = (kind, lm.end())
+    return hit[0] if hit else "unspecified"
+
+
+def candidates(repo: Dict[str, Any], fields: Dict[str, Any], api_fields: Dict[str, Any],
+               doc_texts: Optional[Dict[str, str]] = None) -> List[Dict[str, Any]]:
+    """Every party candidate the case record and the documents state."""
+    from backend.rag.report_text import split_party
+    from backend.rag.repo_fill import _schedule_docs, _same_policy
+    primary = str((fields or {}).get("policy_no") or "").strip()
+    sched = _schedule_docs(repo or {}) if repo else set()
+    texts = dict(doc_texts or {})
+    if repo and not texts:
+        from backend.rag.narrative_guard import passages_from_bundle
+        for d, _p, t in passages_from_bundle(str(repo.get("_cache_bundle") or "")):
+            texts[d] = texts.get(d, "") + "\n" + t
+    out: List[Dict[str, Any]] = []
+    for role in ("insured", "insurer"):
+        api = str((api_fields or {}).get(role) or "").strip()
+        if api:
+            n, a = split_party(api)
+            out.append({"party_role": role, "legal_name": n, "address": a,
+                        "address_type": "case_record" if a else "", "source_document": "case record",
+                        "source_page": None, "policy_no": primary, "claim_no": "",
+                        "document_role": "api", "confidence": "authoritative",
+                        "relationship": "case_record"})
+    for doc, d in ((repo or {}).get("documents") or {}).items():
+        f = d.get("fields") or {}
+        pol = str(f.get("policy_no") or "").strip()
+        if pol and primary:
+            rel = "primary_policy" if _same_policy(pol, primary) else "related_policy"
+        else:
+            rel = "primary_schedule" if doc in sched else "unpaired"
+        if doc in sched and rel != "related_policy":
+            rel = "primary_schedule"
+        for role in ("insured", "insurer"):
+            v = f.get(role)
+            if not isinstance(v, str) or not v.strip():
+                continue
+            n, a = split_party(v)
+            a = _strip_own_name(a, n)
+            pages = (d.get("field_pages") or {}).get(role)
+            out.append({"party_role": role, "legal_name": n, "address": a,
+                        "address_type": address_type(a, texts.get(doc, "")) if a else "",
+                        "source_document": doc,
+                        "source_page": pages[0] if isinstance(pages, list) and pages else pages,
+                        "policy_no": pol, "claim_no": str(f.get("claim_no") or ""),
+                        "document_role": "policy_schedule" if doc in sched
+                        else str(d.get("doc_type") or "").lower(),
+                        "confidence": "extracted", "relationship": rel})
+    return out
+
+
+def _strip_own_name(address: str, name: str) -> str:
+    """An address whose first words repeat the party's own name ('Example
+    General Insurance CBO 1 ...') without them; nothing else changes."""
+    nk = name_key(name) | {"insurance", "company", "co", "ltd", "limited", "general"}
+    words = str(address or "").split(" ")
+    k = 0
+    while k < len(words) and _alnum(words[k]) and set(_alnum(words[k]).split()) <= nk:
+        k += 1
+    return " ".join(words[k:]).lstrip(" ,") if 2 <= k < len(words) else address
+
+
+def _distinct(cands: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """One candidate per PLACE (the most complete wording of it)."""
+    groups: List[List[Dict[str, Any]]] = []
+    for c in cands:
+        for g in groups:
+            if same_address(c["address"], g[0]["address"]):
+                g.append(c)
+                break
+        else:
+            groups.append([c])
+    return [max(g, key=lambda c: len(c["address"])) for g in groups]
+
+
+def resolve(cands: List[Dict[str, Any]], current: Dict[str, str]) -> Dict[str, Any]:
+    """{'insurer_address': str | None, 'insured_address': str | None, 'notes': [...]}
+    -- None leaves the current value alone; '' clears it for the surveyor."""
+    out: Dict[str, Any] = {"insurer_address": None, "insured_address": None, "notes": []}
+    usable = [c for c in cands if c["relationship"] != "related_policy"]
+    # ── insurer address ──
+    api = [c for c in usable if c["party_role"] == "insurer" and c["relationship"] == "case_record"]
+    if not (api and api[0]["address"]):
+        docs = [c for c in usable if c["party_role"] == "insurer" and c["address"]
+                and c["relationship"] != "case_record"]
+        issuing = _distinct(c for c in docs if c["address_type"] == "issuing")
+        plausible = _distinct(c for c in docs if c["address_type"] != "registered")
+        registered = _distinct(c for c in docs if c["address_type"] == "registered")
+        pick = issuing if issuing else plausible if plausible else registered
+        if len(pick) == 1:
+            cur_i = str((current or {}).get("insurer_address") or "").strip()
+            # the same place already held (often the fuller wording) stays
+            if not (cur_i and same_address(cur_i, pick[0]["address"])):
+                out["insurer_address"] = pick[0]["address"]
+        elif len(pick) > 1:
+            out["insurer_address"] = ""
+            out["notes"].append("%s: the insurer's policy-handling office is stated differently - %s; "
+                                "the surveyor confirms which office the report names" % (
+                                    INSURER_ADDR_CONFLICT, " / ".join(
+                                        "%s (%s, %s)" % (re.sub(r"\s*\n\s*", ", ", c["address"]),
+                                                         c["source_document"], c["address_type"])
+                                        for c in pick)))
+    # ── insured identity ──
+    api_n = next((c["legal_name"] for c in usable if c["party_role"] == "insured"
+                  and c["relationship"] == "case_record" and c["legal_name"]), "")
+    sch = [c for c in usable if c["party_role"] == "insured" and c["relationship"] == "primary_schedule"
+           and c["legal_name"]]
+    for c in sch:
+        if api_n and not same_name(api_n, c["legal_name"]):
+            out["notes"].append("%s: the case record names the insured '%s'; the policy schedule "
+                                "(%s) names '%s' - requires confirmation" % (
+                                    INSURED_CONFLICT, api_n, c["source_document"], c["legal_name"]))
+            break
+    # ── insured address: never only a risk location ──
+    cur = str((current or {}).get("insured_address") or "").strip()
+    api_addr = any(c["address"] for c in usable if c["party_role"] == "insured"
+                   and c["relationship"] == "case_record")
+    if cur and not api_addr:                 # the case record's own address stands
+        ins = [c for c in usable if c["party_role"] == "insured" and c["address"]
+               and same_address(c["address"], cur)]
+        if ins and all(c["address_type"] == "risk" for c in ins):
+            out["insured_address"] = ""
+    return out
+
+
+def apply(fields: Dict[str, Any], prov: Dict[str, Any], repo: Dict[str, Any],
+          api_fields: Dict[str, Any], doc_texts: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """Resolve in place: the insurer / insured address decisions, the surveyor
+    notes (this writer replaces its own on every run) and the candidates."""
+    from backend.rag.report_text import split_party
+    cands = candidates(repo, fields, api_fields, doc_texts)
+    dec = resolve(cands, {"insured_address": split_party(fields.get("insured") or "")[1],
+                          "insurer_address": split_party(fields.get("insurer") or "")[1]})
+    for role in ("insurer", "insured"):
+        addr = dec[role + "_address"]
+        if addr is None:
+            continue
+        name = split_party(fields.get(role) or "")[0]
+        if not name:
+            continue
+        fields[role] = name + ("\n" + addr if addr else "")
+        fields[role + "_address"] = addr
+        prov[role] = dict(prov.get(role) or {}, address_source="party_resolver")
+    prev = [n.strip() for n in str(fields.get("_fact_conflicts") or "").split(";")
+            if n.strip() and not n.strip().startswith(_TAGS)]
+    notes = prev + [n.replace(";", ",") for n in dec["notes"]]
+    if notes:
+        fields["_fact_conflicts"] = "; ".join(notes)
+    else:
+        fields.pop("_fact_conflicts", None)
+    fields[CANDIDATES_KEY] = json.dumps(cands, ensure_ascii=False)
+    return dec

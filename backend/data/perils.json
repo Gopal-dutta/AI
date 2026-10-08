@@ -1,0 +1,39 @@
+{
+  "_doc": [
+    "Policy Intelligence Engine - claim-side peril normalisation (P5, S7). ADVISORY REFERENCE DATA ONLY.",
+    "Maps generic English cause wording to CANDIDATE peril terms of the ontology's normalized_peril vocabulary.",
+    "A match is a candidate beside the verbatim wording, never a replacement for it; several candidates may match one statement.",
+    "Wording that matches no alias stays verbatim as {value, recognition: unknown} - never forced to the nearest peril.",
+    "It encodes NO cover, exclusion, admissibility, policy section, peril family of any policy, insurer meaning or case alias.",
+    "Aliases are plain lower-case phrases matched on word boundaries after hyphens are read as spaces; no regexes.",
+    "Plan: POLICY_ENGINE_PLAN.md section 8.13."
+  ],
+  "version": "p5-2026-09-27",
+  "negations": ["no", "not", "without", "nil", "never", "neither", "nor", "denied", "ruled out", "no sign of", "no signs of", "no evidence of"],
+  "perils": [
+    {"peril": "fire", "aliases": ["fire", "caught fire", "blaze", "flames", "gutted", "burnt down", "burned down"]},
+    {"peril": "lightning", "aliases": ["lightning", "thunderbolt", "lightning strike"]},
+    {"peril": "explosion", "aliases": ["explosion", "exploded", "blast"]},
+    {"peril": "flood_inundation", "aliases": ["flood", "floods", "flooding", "flooded", "flood water", "inundation", "inundated", "submerged"]},
+    {"peril": "storm", "aliases": ["storm", "windstorm", "gale", "hurricane", "tornado", "typhoon", "high wind", "high winds", "hailstorm"]},
+    {"peril": "cyclone", "aliases": ["cyclone", "cyclonic"]},
+    {"peril": "rain", "aliases": ["rain", "rains", "rainfall", "rainwater", "rain water", "downpour", "heavy rain"]},
+    {"peril": "water_ingress", "aliases": ["water ingress", "ingress of water", "ingress", "water entered", "rain entered", "rainwater entered", "seeped", "seepage"]},
+    {"peril": "earthquake", "aliases": ["earthquake", "tremor", "seismic"]},
+    {"peril": "landslide_subsidence", "aliases": ["landslide", "landslip", "subsidence", "land slide"]},
+    {"peril": "theft_burglary", "aliases": ["theft", "stolen", "stole", "burglary", "burgled", "house breaking", "housebreaking", "robbery", "robbed", "took away", "taken away", "decamped", "break in", "broke into", "broken into"]},
+    {"peril": "riot_strike_malicious_damage", "aliases": ["riot", "malicious damage", "malicious", "vandalism", "vandalised", "vandalized", "sabotage", "arson"]},
+    {"peril": "terrorism", "aliases": ["terrorism", "terrorist"]},
+    {"peril": "mechanical_electrical_breakdown", "aliases": ["breakdown", "break down", "mechanical failure", "electrical failure", "machinery breakdown", "mechanical breakdown", "electrical breakdown", "bearing failure", "winding failure", "winding burnt", "burnt winding", "winding burnt out", "insulation failure", "gearbox failure", "flashover", "flash over", "earth fault", "seized", "seizure"]},
+    {"peril": "short_circuit", "aliases": ["short circuit", "short circuiting", "shorting"]},
+    {"peril": "impact", "aliases": ["impact", "struck", "hit", "was hit", "hit by"]},
+    {"peril": "collision", "aliases": ["collision", "collided", "head on", "rammed", "dashed"]},
+    {"peril": "overturning", "aliases": ["overturned", "overturning", "overturn", "toppled", "turned turtle", "capsized", "rolled over"]},
+    {"peril": "derailment", "aliases": ["derailment", "derailed"]},
+    {"peril": "transit_accident", "aliases": ["transit accident", "accident in transit", "accident during transit", "road accident", "met with an accident", "vehicle accident", "truck accident"]},
+    {"peril": "accidental_damage", "aliases": ["accidental damage", "accidentally damaged", "dropped", "fell", "fall", "fallen"]},
+    {"peril": "bursting_overflowing", "aliases": ["burst", "bursting", "overflow", "overflowing", "overflowed"]},
+    {"peril": "leakage", "aliases": ["leak", "leakage", "leaked", "leaking"]},
+    {"peril": "contamination", "aliases": ["contamination", "contaminated"]}
+  ]
+}

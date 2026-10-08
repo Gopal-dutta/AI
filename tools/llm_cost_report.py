@@ -117,6 +117,13 @@ def load(cases):
 _H = ("%-17s %5s %10s %9s %9s %9s %10s %10s %5s %5s  %-15s %s")
 
 
+def unknown_cost(r):
+    """H3: a provider ATTEMPT whose usage was never reported (a timeout, a
+    transport / HTTP error). Its cost is UNKNOWN -- never summed as $0. A row
+    written before this field existed is an observed call, as it always was."""
+    return r.get("cost_status") == "unknown"
+
+
 def report(rows, title, per_call=False):
     if not rows:
         print("  (no ledger rows)")
@@ -124,6 +131,7 @@ def report(rows, title, per_call=False):
     print("=" * 150)
     print(title)
     print("=" * 150)
+    unknown = [r for r in rows if unknown_cost(r)]
     if per_call:
         print(
             "%-16s %4s %9s %9s %9s %9s %9s %10s %10s %4s %5s %-16s %s"
@@ -133,6 +141,14 @@ def report(rows, title, per_call=False):
         )
         print("-" * 150)
         for n, r in enumerate(rows, 1):
+            if unknown_cost(r):
+                print("%-16s %4d %-60s %-5s %-16s %s"
+                      % (str(r.get("operation") or "?")[:16], n,
+                         "UNKNOWN-COST ATTEMPT: %s %s after %.1fs" % (r.get("status") or "?",
+                                                                    r.get("error_class") or "",
+                                                                    float(r.get("seconds") or 0.0)),
+                         str(r.get("effort") or "-")[:5], str(r.get("model") or "?")[:16], reason_of(r)))
+                continue
             tin = int(r.get("tokens_in") or 0)
             cached = int(r.get("tokens_cached") or 0)
             write = int(r.get("tokens_cache_write") or 0)
@@ -155,6 +171,8 @@ def report(rows, title, per_call=False):
                  "sec": 0.0, "hit": 0, "retry": 0, "trunc": 0,
                  "model": set(), "effort": set(), "basis": set()})
     for r in rows:
+        if unknown_cost(r):
+            continue
         a = agg[str(r.get("operation") or "?")]
         tin = int(r.get("tokens_in") or 0)
         cached = int(r.get("tokens_cached") or 0)
@@ -195,6 +213,12 @@ def report(rows, title, per_call=False):
           % ("TOTAL", tot["n"], tot["unc"], tot["cached"], tot["cache_write"],
              tot["out"], tot["rsn"], tot["led"], tot["now"]))
 
+    print("KNOWN LEDGERED COST: $%.4f   (observed provider usage only)" % tot["led"])
+    print("UNPRICED / UNKNOWN ATTEMPTS: %d" % len(unknown))
+    if unknown:
+        per = collections.Counter((str(r.get("operation") or "?"), str(r.get("status") or "?")) for r in unknown)
+        print("  cost UNKNOWN (the provider reported no usage; never counted as $0): %s"
+              % ", ".join("%s %s x%d" % (op, st, n) for (op, st), n in sorted(per.items())))
     bad = [op for op, a in agg.items() if a["retry"] or a["trunc"]]
     if bad:
         print("retries / truncations recorded in: %s" % ", ".join(sorted(bad)))

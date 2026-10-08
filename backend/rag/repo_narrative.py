@@ -443,8 +443,11 @@ def _para_block(text: str) -> str:
     """Incident/Observations (spec): SHORT PARAGRAPHS, not bullets. One line
     per paragraph (renderers treat each line as its own justified paragraph);
     stray bullet markers stripped."""
+    from backend.rag.report_text import collapse_source_soft_wraps
     text = _clean_out(text)
     text = re.sub(r"^[➤•\-\*]+\s*", "", text, flags=re.M)
+    # a visual wrap inside a paragraph is a space, never a new paragraph
+    text = collapse_source_soft_wraps(text) or ""
     text = re.sub(r"\n{2,}", "\n", text)
     return text.strip()
 
@@ -767,7 +770,9 @@ def _p_about(facts: str, sub_type: str, depth: str = "ila") -> str:
         "- No figures, no amounts, no policy terms, no loss details, no "
         "company history, no marketing language, no web addresses, no e-mail "
         "addresses and no telephone numbers. State the insured's address at "
-        "most ONCE.\n\n"
+        "most ONCE.\n"
+        "- No document-submission status (what was received, requested, "
+        "provided or pending): that is not about the insured. No heading.\n\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn only the description."
         + _ila_budget("about_the_insured", depth)
     )
@@ -922,6 +927,33 @@ def _p_affected_spec(facts: str, sub_type: str, depth: str = "ila") -> str:
 # NEVER copied from an FSR (and never copied into one): the two reports say
 # different things from the same evidence.
 # ─────────────────────────────────────────────────────────────────────────────
+# How many observation points an ILA carries. A GUIDE for the model, never a
+# deterministic cap: a cap that cuts the list drops material evidence. Shared by
+# the Engineering ILA occurrence and the Fire observations.
+_OBS_COUNT_RULE = (
+    "- HOW MANY POINTS: ordinarily 3 to 7 substantial points; a complex loss "
+    "may use 8 to 10. More than 10 ONLY where there are genuinely distinct "
+    "material findings that cannot be combined without losing an important "
+    "fact. NEVER pad: three supported points stay three. Never invent a "
+    "fact to reach a count. NEVER drop a material fact to meet a count.\n"
+    "- FINDINGS, not inventory: never one bullet per damaged item ('Glass door "
+    "damaged.', 'Lift damaged.') and never a list of items with their "
+    "specifications or quantities - the report prints them in the AFFECTED ITEMS "
+    "table. Describe the pattern and kind of damage in one or two substantial "
+    "points, grouped logically (by area, system or kind of damage).\n"
+    "- DENSITY: each point is ONE coherent finding of about 2-3 printed lines; "
+    "never stretch one fact and never pack unrelated facts into one point.\n"
+    "- VARY the openings: never begin consecutive points with the same words "
+    "('We observed ...', 'We noted ...', 'During our survey ...'). Open with "
+    "the FACTUAL SUBJECT instead, e.g. 'The affected stock comprised ...', 'At "
+    "the rear storage portion, ...', 'With regard to the damaged fixtures, ...', "
+    "'Physical inspection further revealed ...', 'The policy schedule records "
+    "...' - variety from sentence structure and subject, never from swapping "
+    "synonyms. Professional, never conversational.\n"
+    "- EACH SECTION ITS OWN JOB: do not retell the loss story already told in "
+    "the circumstances; a point states what was found, not what happened.\n")
+
+
 def _p_ila_occurrence(facts: str, sub_type: str, depth: str = "ila") -> str:
     """The ILA's one occurrence section.
 
@@ -933,9 +965,7 @@ def _p_ila_occurrence(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
         "Write the 'Occurrence of Loss & Observation' section of an INTERIM "
         "LOSS ADVICE as a BULLET LIST.\n"
-        "- AT MOST 7 bullets. Aim for 6 to 7 when the evidence genuinely "
-        "supports that many. NEVER pad: if only 4 points are supported, write "
-        "4. Never invent a fact to reach a count.\n"
+        f"{_OBS_COUNT_RULE}"
         "- Each bullet is a self-contained point of about 3 to 4 printed lines "
         "(roughly 45 to 65 words). Say what happened, how it happened, what "
         "was observed or verified and what supports it. Information-dense, "
@@ -990,6 +1020,99 @@ _FIRE_NO_POLICY = (
     "- Never state policy particulars (policy number, sum insured, period, "
     "excess) and never state whether the loss is covered: coverage is dealt "
     "with elsewhere in the report.\n")
+# Every Fire section that writes from the documents. Document names and types
+# are never named here on purpose: any supplied document is evidence.
+_FIRE_EVIDENCE_RULE = (
+    "- EVIDENCE: treat EVERY supplied document as evidence, whatever it is "
+    "called. A material fact any document records - the affected property's "
+    "identification (make, model, serial / tag number, capacity, year), the "
+    "incident sequence, the repairer and the repairer's findings, the "
+    "inspection / cleaning / repair steps and their expected duration, a "
+    "quotation's date and scope of work, the dispatch or transfer of the "
+    "property, a warranty - belongs in the section that owns it, even when "
+    "only one document records it. Leave out contact details, tax "
+    "registrations and other administrative noise.\n"
+    "- CONFLICTS: where documents state DIFFERENT values for the same fact (a "
+    "rating, a date, a quantity, an identifier), never choose, average or "
+    "correct one and never state a value no document gives: either leave the "
+    "value out or state each value with the document that records it.\n"
+    "- PLACES: where the loss OCCURRED, where WE inspected the property and "
+    "where it was SENT FOR REPAIR are different facts; never describe one as "
+    "another.\n"
+    "- KIND OF LOSS: when the documents record a theft, a robbery, missing "
+    "property or a loss of cash / money rather than physical damage, describe "
+    "what is missing, how, where and from whom, and never describe damage, "
+    "burning or an inspection of damaged property that no document records.\n"
+    "- PEOPLE: name each person by the role the documents give them (the "
+    "insured, the insured's representative or operator, a police officer, the "
+    "insurer's official); never make one person another, and never attribute "
+    "an act to someone the documents do not name for it. A contact person, or "
+    "the person present at our survey, is never the author of a statement unless "
+    "the statement itself names them: a statement is attributed to its author as "
+    "the statement records them (e.g. 'the security guard on night duty').\n"
+    "- CAUSE: make a cause exactly as strong as the documents make it. 'Possible', "
+    "'suspected', 'reportedly', 'stated', 'may require further examination' stay "
+    "possible / suspected / reported. Never name a technical cause (short circuit, "
+    "electrical fault, overheating, arcing, sparking) that no claim document states "
+    "as the cause - damaged electrical fittings near the area of origin are an "
+    "observation, not a cause - and never use the policy wording (an exclusion) as "
+    "evidence of a cause. Where no document establishes the cause, write that the "
+    "exact cause has not been conclusively established and is under investigation.\n"
+    "- ORIGIN: where fire or smoke was first OBSERVED, or is STATED to have "
+    "originated, is reported as such ('was reportedly first observed', 'is stated "
+    "to have originated'), never as an established point of origin.\n"
+    "- PERIL: the report family (Fire department) is NOT the peril. Describe the "
+    "loss by the ACTUAL peril the documents record (flood, storm, burglary, water "
+    "damage, fire ...). Never use the language of another peril (burnt, charred, "
+    "smoke, soot, heat, fire-fighting, short circuit for a flood; water / flood "
+    "for a fire; physical damage for a theft) unless a claim document records that "
+    "very damage. A form's printed option list ('Wet / Burnt / Smoke') records "
+    "nothing.\n"
+    "- TIMES: when the loss OCCURRED, when it was first NOTICED / discovered, when "
+    "a witness noticed it, when it was INTIMATED to the insurer and when the survey "
+    "was assigned are DIFFERENT events. State each only under its own name, as "
+    "recorded (the EVENT TIMES below); a time recorded as when the loss was noticed "
+    "is never the time it was intimated.\n"
+    "- NEGATIVES: absence of evidence is not evidence of absence. Never write 'no "
+    "evidence / sign of forced entry', 'no malicious act', 'no third-party "
+    "involvement' or any other negative finding unless a document records that "
+    "inspection and finding.\n"
+    "- DOCUMENT STATUS: requested, pending, awaited, received, verified are "
+    "different states. A document a list records as requested or required is never "
+    "'received', 'furnished' or 'provided'; state a receipt only where a document "
+    "records it.\n"
+    "- COUNTS AND QUANTITIES: a total and its subsets stay one population ('20 "
+    "cartons, of which 4 totally and 6 partially damaged'); never add the subsets "
+    "to the total. Never create a total the documents do not print: never add "
+    "quantities of different units (packets, pieces, kg, bags) - state them "
+    "separately.\n"
+    "- PHYSICAL CONDITIONS: never state a storage position (elevated, at height, on "
+    "pallets, stored separately), a floor (ground floor, first floor, basement) or "
+    "floor material, the weather (rain, heavy rainfall), moisture penetration, "
+    "seepage, segregation, salvage, drying or deterioration unless a document "
+    "records it. A flood is not rainfall; a building of two floors does not say on "
+    "which floor the shop is.\n"
+    "- ONE CLAIM, ONE SOURCE: every clause of a sentence needs its own evidence; "
+    "never attach an unrecorded clause ('... and immediately informed the "
+    "insurer') to a recorded one.\n"
+    "- STATEMENT FACTS: outside the quoted statement, a fact only the insured's / "
+    "a witness's statement gives stays ATTRIBUTED ('The insured stated that ...', "
+    "'According to the insured, ...', 'The security guard reported ...' - vary the "
+    "opener). Keep its event, time, approximation ('about 6:00 AM' never becomes "
+    "'6:00 AM' or 'exactly'), negation and kind of knowledge ('I noticed' is never "
+    "'the flood commenced'; 'I was informed' is never 'I saw'); never turn it into "
+    "our own observation ('we observed'). Never copy a statement sentence word for "
+    "word - the full statement is quoted in its own section. Circumstances may use "
+    "statement facts for the chronology; Observations keep them attributed; Nature "
+    "& Extent rests on the physical / documentary evidence; a cause the statement "
+    "gives is a REPORTED cause, never a technical one.\n"
+    "- PRESENT IS NOT DAMAGED: equipment recorded only as installed or present (fire "
+    "extinguishers, hose reels, sprinklers, hydrants) is not damaged property, and "
+    "property recorded as possibly affected and requiring testing or inspection "
+    "stays possibly affected - never call it damaged.\n"
+    "- CORROBORATION: a fact several documents record (a bank / account "
+    "statement, a cheque, a police report, a statement, an authority letter, "
+    "the survey notes) is stated with each document that corroborates it.\n")
 
 
 def _fire_facts_block(fields: Dict[str, str], with_policy: bool = False) -> str:
@@ -998,23 +1121,41 @@ def _fire_facts_block(fields: Dict[str, str], with_policy: bool = False) -> str:
     one call that has to compare the claim against them."""
     import json as _j
     rows = [
-        ("Date of loss", "date_of_loss"), ("Time of loss", "fire_time_of_loss"),
-        ("Location of loss", "location_of_loss"), ("Date of survey", "date_of_survey"),
+        ("Date of loss", "date_of_loss"),
+        ("Time of loss as intimated (claim intimation)", "fire_time_intimated"),
+        ("Time stated in the statement / survey notes (when fire or smoke was "
+         "NOTICED - not necessarily when it started)", "fire_time_of_loss"),
+        ("Author of the eyewitness statement, as the statement records it",
+         "fire_statement_by"),
+        ("Location of loss", "fire_loss_location"), ("Location of loss", "location_of_loss"),
+        ("Place of our survey / inspection (NOT the place of loss)", "fire_survey_location"),
+        ("Place the property was sent for repair (NOT the place of loss)", "fire_repair_location"),
+        ("Date of survey", "date_of_survey"),
         ("Cause of loss as intimated", "cause_of_loss_brief"),
         ("Affected items", "affected_item_name"),
         ("Affected items and specification", "affected_items_specification"),
         ("Survey held in presence of", "held_in_presence_of"),
         ("Police document type", "_police_doc_type"),
     ]
-    lines = [f"- {lbl}: {str(fields.get(k)).strip()}" for lbl, k in rows
-             if str(fields.get(k) or "").strip()]
-
     def _rows(key):
         try:
             v = _j.loads(fields.get(key) or "[]")
             return v if isinstance(v, list) else []
         except (ValueError, TypeError):
             return []
+
+    from backend.rag.repo_fill import fire_strip_contested
+    conflicts = _rows("fire_spec_conflicts")
+    lines, seen = [], set()
+    for lbl, k in rows:
+        v = fire_strip_contested(str(fields.get(k) or ""), conflicts)
+        if v and lbl not in seen:          # the resolved place of loss wins
+            seen.add(lbl)
+            lines.append(f"- {lbl}: {v}")
+    for c in conflicts:
+        lines.append(f"- DOCUMENTS DISAGREE on the {c.get('unit')} rating: " + "; ".join(
+            f"{r.get('value')} {c.get('unit')} in {', '.join(r.get('docs') or [])}"
+            for r in c.get("readings") or []))
 
     claimed = [str(r.get("description") or "").strip() for r in _rows("fire_claimed_contents")]
     if any(claimed):
@@ -1035,7 +1176,7 @@ def _fire_facts_block(fields: Dict[str, str], with_policy: bool = False) -> str:
 
 def _p_fire_circumstances(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
-        "Write the 'CIRCUMSTANCES OF LOSS' section of a FIRE / property "
+        "Write the 'CIRCUMSTANCES OF LOSS' section of a property (Fire-department) "
         "Immediate Loss Advice as EXACTLY TWO short paragraphs (prose, no "
         "bullets), together about 6-7 printed lines (roughly 110-130 words), "
         "separated by a blank line.\n"
@@ -1052,63 +1193,93 @@ def _p_fire_circumstances(facts: str, sub_type: str, depth: str = "ila") -> str:
         "and do NOT describe our survey (that is 'Observations & Findings').\n"
         "- Where the cause is not established by the documents, say so plainly "
         "instead of asserting one.\n"
-        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}\n"
+        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_EVIDENCE_RULE}\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn only the two paragraphs."
     )
 
 
 def _p_fire_eyewitness(facts: str, sub_type: str, depth: str = "ila") -> str:
+    # A TRANSCRIPTION / TRANSLATION task, never narrative: the report prints the
+    # statement between Quote and Unquote, and a quotation is testimony.
     return (
-        "For the 'STATEMENT OF EYEWITNESS' of a FIRE / property Immediate Loss "
-        "Advice: find the written STATEMENT of the insured or an eyewitness "
-        "among the documents and write a faithful summary of it in the "
-        "FIRST PERSON, as its author would say it ('I', 'my shop').\n"
-        "- At most 6-7 printed lines (roughly 110 words). Keep the statement's "
-        "own sequence of events.\n"
-        "- Use ONLY what the statement itself says. Add nothing from any other "
-        "document, draw no conclusion the statement does not draw, and do not "
-        "correct or improve it.\n"
-        "- Leave out the author's name, parentage, address and telephone "
-        "number; start from the substance.\n"
-        "- No quotation marks and no 'Quote' / 'Unquote' - those are printed "
-        "around your text.\n"
-        "- If the documents contain no statement of the insured or of an "
-        "eyewitness, return exactly: NONE\n\n"
-        f"VERIFIED FACTS:\n{facts}\n\nReturn only the summary, or NONE."
+        "TRANSCRIBE the written STATEMENT of the insured or of an eyewitness "
+        "(security guard, representative, any first-person account of the "
+        "occurrence) found among the documents, for the 'STATEMENT OF "
+        "EYEWITNESS' of a property (Fire-department) Immediate Loss Advice. This is a "
+        "transcription and translation task, NOT a summary.\n"
+        "- transcription_original: the COMPLETE statement exactly as written, "
+        "every sentence in its own order, in its own language and script. Do "
+        "not select, shorten, reorder, correct grammar or improve wording. Keep "
+        "repetitions, uncertainty ('approximately', 'I think'), negations, and "
+        "the difference between what the author saw and what they were told. "
+        "Drop only the header block (name / parentage / address / telephone) "
+        "and the signature line.\n"
+        "- translation_english: if the statement is in English, repeat "
+        "transcription_original EXACTLY. Otherwise a COMPLETE, faithful English "
+        "translation of every meaning-bearing part, sentence by sentence, in "
+        "the author's FIRST PERSON ('I', 'my'), dates / times / numbers / names "
+        "/ places exactly as written. Add no fact, remove no fact, infer no "
+        "cause or motive. Readable English, but what the witness said.\n"
+        "- A word or passage you cannot read: write [illegible] (nothing "
+        "legible) or [unclear] (partly legible) for THAT span only - never guess "
+        "it and never drop the rest of the sentence.\n"
+        "- speaker_role: who gave the statement as the statement itself "
+        "records it (e.g. 'Security Guard', 'Proprietor'). speaker_name: ONLY a "
+        "name the statement itself gives as its author - never a contact "
+        "person, surveyor or official named in another document; else \"\".\n"
+        "- No quotation marks and no 'Quote' / 'Unquote'.\n"
+        "Answer STRICT JSON only:\n"
+        "{\"found\": true, \"source_document\": \"<document name>\", "
+        "\"source_pages\": \"<page numbers>\", \"speaker_role\": \"\", "
+        "\"speaker_name\": \"\", \"source_language\": \"<e.g. English, Hindi>\", "
+        "\"transcription_original\": \"\", \"translation_english\": \"\", "
+        "\"unreadable_spans\": [\"\"], \"confidence\": \"high|medium|low\"}\n"
+        "Paragraph breaks of the statement are written as a blank line (\\n\\n).\n"
+        "If the documents contain no statement of the insured or of an "
+        "eyewitness, answer {\"found\": false}.\n\n"
+        f"VERIFIED FACTS:\n{facts}\n\nReturn ONLY the JSON object."
     )
 
 
 def _p_fire_nature(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
-        "Write the 'NATURE & EXTENT OF DAMAGE' section of a FIRE / property "
+        "Write the 'NATURE & EXTENT OF DAMAGE' section of a property (Fire-department) "
         "Immediate Loss Advice as ONE paragraph of at most 3-4 printed lines "
         "(roughly 60-70 words).\n"
-        "- State the NATURE of the damage (burnt, charred, smoke / soot, heat, "
-        "water from fire-fighting), its EXTENT and general severity (total or "
-        "partial, what remained sound), and how the property was affected.\n"
+        "- State the NATURE of the damage AS THE DOCUMENTS RECORD IT FOR THE "
+        "ACTUAL PERIL (e.g. burnt / charred / smoke for a fire; wet / submerged / "
+        "water-damaged for a flood; missing for a theft), its EXTENT and general "
+        "severity (total or partial, what remained sound), and how the property "
+        "was affected.\n"
         "- No item-by-item specification or quantity list, no incident "
         "narrative, no survey findings.\n"
-        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}\n"
+        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_EVIDENCE_RULE}\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn only the paragraph."
     )
 
 
 def _p_fire_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
-        "Write the 'OBSERVATIONS & FINDINGS' section of a FIRE / property "
-        "Immediate Loss Advice as a BULLET LIST of AT MOST 7 bullets, each 1-3 "
-        "printed lines. Never pad: if the evidence supports 4 points, write 4.\n"
+        "Write the 'OBSERVATIONS & FINDINGS' section of a property (Fire-department) "
+        "Immediate Loss Advice as a BULLET LIST, each bullet a substantial point "
+        "of 1-3 printed lines.\n"
+        f"{_OBS_COUNT_RULE}"
         "- SURVEY-FOCUSED: what WE physically observed at the premises, the "
-        "damaged items with their specifications and quantities where the "
-        "documents state them, their condition, the physical evidence, how the "
-        "damage manifested, what we did during the survey (lists prepared, "
-        "measurements, segregation advised) and the documents we verified or "
-        "collected.\n"
+        "pattern and condition of the damage to the affected property (grouped, "
+        "never item by item: the item list with specifications and quantities is "
+        "the AFFECTED ITEMS table), the physical evidence, how the damage "
+        "manifested, what we did during the survey as the documents record it, "
+        "and each document's recorded status (requested / collected).\n"
         "- Do NOT restate the Circumstances of Loss, the Nature & Extent of "
         "Damage or the claim details, and write no summary bullet.\n"
         "- Do NOT write the stock valuation comparison: it is added from the "
         "stock statement's own figures.\n"
-        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}\n"
+        "- Do NOT write a bullet on the ratings listed under DOCUMENTS DISAGREE: "
+        "that discrepancy is added from the documents' own values.\n"
+        "- The one exception to the amount rule below: a repair quotation's or "
+        "estimate's own figures may be stated in ONE bullet, exactly as printed "
+        "and tied to that quotation's date and scope of work.\n"
+        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_EVIDENCE_RULE}\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn ONLY the bullet lines, one per "
         "line, each starting with '- '."
     )
@@ -1116,19 +1287,20 @@ def _p_fire_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
 
 def _p_fire_pp_cause(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
-        "Write 'CAUSE OF LOSS' for the POLICY PURVIEW of a FIRE / property "
+        "Write 'CAUSE OF LOSS' for the POLICY PURVIEW of a property (Fire-department) "
         "Immediate Loss Advice: the ACTUAL, evidence-grounded cause, in one or "
         "two paragraphs of about 5-6 printed lines together (roughly 100-120 "
         "words).\n"
         "- Say what the cause is observed to be and WHY: the physical evidence "
         "at the site, the statements, the fire service / police record and the "
-        "other documents, and whether any sign of forced entry, malicious act "
-        "or third-party involvement was found.\n"
+        "other documents. State a finding about forced entry, a malicious act or "
+        "third-party involvement ONLY where a document records it; silence is "
+        "never a negative finding.\n"
         "- You may conclude whether the loss appears accidental in nature; make "
         "the cause only as strong as the evidence makes it, and where the "
         "documents do not establish a cause, say so plainly.\n"
         "- Do not merely repeat the one-word cause as intimated.\n"
-        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}\n"
+        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_EVIDENCE_RULE}\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn only the paragraph(s)."
     )
 
@@ -1140,13 +1312,17 @@ def _p_fire_semantic(facts: str, sub_type: str, depth: str = "ila") -> str:
         "evidence, or \"\" when the evidence does not support one. Never "
         "guess.\n"
         "{\n"
-        '  "affected_premises": "<noun phrase for the premises we inspected, e.g. '
-        "'affected shop premises', 'affected godown'>\",\n"
+        '  "affected_premises": "<noun phrase for the INSURED\'s premises where the '
+        "loss occurred, e.g. 'affected shop premises', 'affected godown' - never a "
+        "repairer's workshop or another place the property was later taken to>\",\n"
         '  "actual_premises_use": "<phrase completing \'the affected premises is '
-        "...', e.g. 'being used for selling readymade garments' - from the survey "
-        'and claim documents, NOT from the policy>",\n'
-        '  "insured_business_short": "<2-4 word business type, e.g. \'readymade '
-        "garments shop'>\",\n"
+        "...', e.g. 'being used for selling readymade garments' - the INSURED's "
+        "premises where the loss occurred, from the survey and claim documents, NOT "
+        'from the policy and never a repair or inspection site>",\n'
+        '  "insured_business_short": "<2-4 word business / activity of the INSURED, '
+        "e.g. 'readymade garments shop', 'textile dyeing business' - from any document "
+        "that establishes it (nature of business, occupation, industry, "
+        "manufacturing activity, about the insured)>\",\n"
         '  "loss_nature": "<one of: fire damage | theft | burglary | water damage '
         '| smoke damage | lightning damage | storm damage | damage>",\n'
         '  "occupancy_conforms": "<yes | no | undetermined - does the actual use '
@@ -1169,32 +1345,176 @@ def _p_fire_semantic(facts: str, sub_type: str, depth: str = "ila") -> str:
     )
 
 
-_FIRE_OBS_MAX = 7          # model bullets; the stock comparison adds at most one
 
 
 def _fire_two_paras(text: str) -> str:
     """At most TWO paragraphs. A third is folded into the second, never cut."""
-    paras = [p.strip() for p in re.split(r"\n\s*\n|\n", _para_block(text)) if p.strip()]
+    from backend.rag.report_text import collapse_source_soft_wraps
+    # a visual wrap is not a paragraph: joined before the paragraphs are counted
+    paras = [p.strip() for p in re.split(r"\n\s*\n|\n", collapse_source_soft_wraps(
+        _para_block(text)) or "") if p.strip()]
     if len(paras) > 2:
         paras = paras[:1] + [" ".join(paras[1:])]
     return "\n\n".join(paras)
 
 
+FIRE_STATEMENT_KEY = "fire_statement"
+# A quotation is testimony; a model summary is not. Rejected wherever it opens.
+_STATEMENT_SUMMARY_RE = re.compile(
+    r"^\s*(?:(?:a\s+)?summary\b|in\s+(?:brief|summary)\b|the\s+substance\b|"
+    r"(?:the\s+)?(?:witness|insured|guard|deponent|author)\s+(?:has\s+)?"
+    r"(?:stated|states|said|reported)\b|briefly\b)", re.I)
+_UNREADABLE_RE = re.compile(r"\[\s*(illegible|unclear|unreadable|not\s+legible)\s*\]", re.I)
+
+
+def _statement_text(t: str) -> str:
+    """The statement's own text, cleaned of OCR whitespace and visual wraps
+    only (report_text.collapse_source_soft_wraps); paragraphs kept; the
+    unreadable markers canonical. No word is changed."""
+    from backend.rag.report_text import collapse_source_soft_wraps
+    t = re.sub(r"^\s*(?:quote|unquote)\s*[:\-]?\s*|\s*unquote\s*[:\-]?\s*$", "",
+               str(t or "").strip(), flags=re.I).strip().strip('"“”').strip()
+    t = _UNREADABLE_RE.sub(lambda m: "[illegible]" if m.group(1).lower() != "unclear"
+                           else "[unclear]", t)
+    return collapse_source_soft_wraps(t)
+
+
+def statement_record(text: str) -> Dict[str, Any]:
+    """The structured statement record from the model's JSON answer, or {}.
+
+    Deterministic guards, none of which a model can talk its way past:
+      * an English source prints its OWN transcription, never a rewrite of it;
+      * a speaker NAME is kept only when the transcription itself contains it
+        (a contact person named elsewhere is never the author);
+      * a summary is not a quotation: an English text that opens like one is
+        refused (fail closed: no Quote section rather than a summary in it);
+      * [illegible] / [unclear] are kept as written, canonical."""
+    import json as _j
+    t = _clean_out(text) if text else ""
+    m = re.search(r"\{.*\}", t, re.S)
+    try:
+        d = _j.loads(m.group(0)) if m else None
+    except ValueError:
+        d = None
+    if not isinstance(d, dict) or not d.get("found"):
+        return {}
+    s = lambda v: re.sub(r"[ \t]+", " ", str(v or "")).strip()
+    orig = _statement_text(d.get("transcription_original"))
+    lang = s(d.get("source_language")) or "unknown"
+    english = lang.lower().startswith("english")
+    eng = orig if english else _statement_text(d.get("translation_english"))
+    if not eng or (english and not orig):
+        return {}
+    if _STATEMENT_SUMMARY_RE.match(eng):
+        log.warning("fire statement refused: the answer is a summary, not the statement")
+        return {}
+    name = s(d.get("speaker_name"))
+    if name and name.lower() not in orig.lower() and name.lower() not in eng.lower():
+        name = ""
+    spans = [s(x) for x in (d.get("unreadable_spans") or []) if s(x)] \
+        if isinstance(d.get("unreadable_spans"), list) else []
+    return {"source_document": s(d.get("source_document")),
+            "source_pages": s(d.get("source_pages")),
+            "speaker_role": s(d.get("speaker_role")), "speaker_name": name,
+            "source_language": lang, "transcription_original": orig,
+            "translation_english": eng,
+            "unreadable_spans": spans + sorted(set(_UNREADABLE_RE.findall(eng)) - set(spans)),
+            "confidence": s(d.get("confidence")).lower() or "unknown",
+            "provenance": {"method": "transcription" if english else "translation",
+                           "rule": "complete statement; never a summary"}}
+
+
 def _fire_statement(text: str) -> str:
-    t = _flatten_para(text)
-    t = re.sub(r"^\s*(?:quote|unquote)\s*[:\-]?\s*|\s*(?:unquote)\s*$", "", t, flags=re.I)
-    t = t.strip().strip('"“”').strip()
-    return "" if re.fullmatch(r"none\.?", t, re.I) else t
+    """The post-processor of the statement call: the record as JSON, or "".
+    generate_narrative splits it into FIRE_STATEMENT_KEY (the record) and
+    fire_eyewitness (the English statement the report quotes)."""
+    import json as _j
+    rec = statement_record(text)
+    return _j.dumps(rec, ensure_ascii=False) if rec else ""
+
+
+def group_micro_bullets(items: List[str], max_words: int = 7, min_run: int = 3) -> List[str]:
+    """A run of >= `min_run` consecutive one-fact bullets (each <= `max_words`
+    words: 'Glass door damaged.') is ONE grouped point, its sentences kept in
+    order -- an inventory never becomes a bullet explosion, and no fact is lost.
+    Longer bullets and shorter runs are untouched. Deterministic, idempotent."""
+    out: List[str] = []
+    run: List[str] = []
+
+    def flush():
+        if len(run) >= min_run:
+            out.append(" ".join(x if x.rstrip()[-1:] in ".!?" else x.rstrip() + "." for x in run))
+        else:
+            out.extend(run)
+        run.clear()
+
+    for it in items:
+        if it and len(it.split()) <= max_words:
+            run.append(it.strip())
+        else:
+            flush()
+            out.append(it)
+    flush()
+    return out
+
+
+# Repeated openings ("We observed that ... / We observed that ...") read as a
+# form, not a surveyor's report. From the second repeat on, the opening gets a
+# neutral connective -- the clause itself (and what it says was observed) is
+# unchanged, so no evidential status moves. The model is asked for varied
+# openings first (_OBS_COUNT_RULE); this is the deterministic backstop.
+_OPENER_RE = re.compile(r"^(we\s+(?:observed|noted|found|noticed|saw|verified)|"
+                        r"during\s+(?:our|the)\s+survey|it\s+was\s+observed)\b", re.I)
+_CONNECTIVES = ("Further, ", "In addition, ", "Moreover, ", "Additionally, ")
+
+
+# A repeated "We observed THAT <clause>" / "During our survey, <clause>" opens with
+# the clause's own subject instead (the section is our findings either way, so the
+# evidential status is unchanged); only an opener with no separable clause gets a
+# connective.
+_LEAD_IN_RE = re.compile(r"^(?:during\s+(?:our|the)\s+(?:survey|inspection|visit)\s*,\s*)?"
+                         r"(?:(?:we\s+(?:observed|noted|found|noticed|saw|verified)|"
+                         r"it\s+was\s+(?:observed|noted|found))\s+that\s+)?", re.I)
+
+
+def vary_openers(items: List[str]) -> List[str]:
+    seen: Dict[str, int] = {}
+    out = []
+    n_conn = 0
+    for it in items:
+        m = _OPENER_RE.match(it or "")
+        if not m:
+            out.append(it)
+            continue
+        k = re.sub(r"\s+", " ", m.group(1).lower())
+        n = seen.get(k, 0)
+        seen[k] = n + 1
+        if n == 0:
+            out.append(it)
+            continue
+        lead = _LEAD_IN_RE.match(it)
+        rest = it[lead.end():] if lead else ""
+        if lead and lead.end() and rest[:1].isalpha() and len(rest.split()) >= 4 \
+                and not _OPENER_RE.match(rest):
+            out.append(rest[:1].upper() + rest[1:])
+        else:
+            out.append(_CONNECTIVES[n_conn % len(_CONNECTIVES)] + it[:1].lower() + it[1:])
+            n_conn += 1
+    return out
+
+
+def _obs_bullets(text: str) -> str:
+    """Model observation lines -> canonical bullets. NO count cap (a cap drops
+    material evidence; _OBS_COUNT_RULE guides the model); micro-bullet runs
+    grouped; repeated openings varied."""
+    text = _clean_out(text)
+    items = [re.sub(r"^\s*(?:[-*•➤◦]|\d+[.)])\s*", "", ln).strip() for ln in text.split("\n")]
+    return "\n".join(f"{BULLET} " + ln
+                     for ln in vary_openers(group_micro_bullets([i for i in items if i])))
 
 
 def _fire_bullets(text: str) -> str:
-    text = _clean_out(text)
-    out = []
-    for ln in text.split("\n"):
-        ln = re.sub(r"^\s*(?:[-*•➤◦]|\d+[.)])\s*", "", ln).strip()
-        if ln:
-            out.append(f"{BULLET} " + ln)
-    return "\n".join(out[:_FIRE_OBS_MAX])
+    return _obs_bullets(text)
 
 
 def _fire_semantic_json(text: str) -> str:
@@ -1226,22 +1546,82 @@ def _fire_semantic_json(text: str) -> str:
 FIRE_NARRATIVE_KEYS = ("fire_circumstances", "fire_eyewitness", "fire_nature_extent",
                        "fire_observations", "fire_pp_cause", "fire_semantic")
 
+# A technical cause the narrative may name only when a CLAIM document names it.
+# Damaged electrical points near the area of origin are an observation; "possible
+# source of fire initiation" is not "short circuit". The policy wording is never
+# evidence of a cause (an exclusion printing "short circuiting" proves nothing).
+_FIRE_CAUSE_TERMS = (
+    re.compile(r"short[\s-]*circuit\w*", re.I),
+    re.compile(r"electrical\s+(?:fault|failure|malfunction|short\w*)", re.I),
+    re.compile(r"\barc(?:ing|ed)\b", re.I),
+    re.compile(r"over[\s-]?heat\w*", re.I),
+    re.compile(r"\bspark(?:s|ing|ed)?\b", re.I),
+)
+FIRE_CAUSE_OPEN = ("The exact cause of the fire has not been conclusively established "
+                   "from the documents available and remains subject to further "
+                   "investigation.")
+# The statement (fire_eyewitness) is NOT here: it is testimony, quoted as given,
+# and is never edited by the cause guard or the measurement reconciliation --
+# what the witness said is reported as said; the report's OWN sections are the
+# ones held to the evidence.
+_FIRE_PROSE_KEYS = ("fire_circumstances", "fire_nature_extent",
+                    "fire_observations", "fire_pp_cause")
 
-_ILA_MAX_BULLETS = 7
+
+def fire_cause_guard(text: str, evidence: str, close_open: bool = False) -> Tuple[str, List[str]]:
+    """(text, removed sentences). Every sentence naming a technical cause that the
+    claim evidence never names is removed; when that happens and `close_open`, the
+    section closes with FIRE_CAUSE_OPEN. Bullet lines keep their markers; a bullet
+    left empty is dropped. Deterministic; a cause the evidence does name is kept."""
+    absent = [rx for rx in _FIRE_CAUSE_TERMS if not rx.search(evidence or "")]
+    if not text or not absent:
+        return text, []
+    removed: List[str] = []
+    out_lines = []
+    for line in str(text).split("\n"):
+        m = re.match(r"^(\s*(?:[•◦➤*\-]|\d+[.)])\s*)", line)
+        lead, body = (m.group(1), line[m.end():]) if m else ("", line)
+        sents = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9(“\"'])", body)
+        keep = []
+        for s in sents:
+            if any(rx.search(s) for rx in absent):
+                removed.append(s.strip())
+            else:
+                keep.append(s)
+        new = " ".join(x for x in keep if x.strip())
+        if not body.strip():
+            out_lines.append(line)               # a paragraph separator stays
+        elif new.strip():
+            out_lines.append(lead + new)
+        # else: every sentence of the line was removed -> the line goes
+    out = "\n".join(out_lines)
+    out = re.sub(r"\n{3,}", "\n\n", out).strip()
+    if removed and close_open and FIRE_CAUSE_OPEN not in out:
+        out = (out + " " + FIRE_CAUSE_OPEN).strip() if out else FIRE_CAUSE_OPEN
+    return out, removed
+
+
+def _claim_evidence_text(repo: Dict[str, Any], bundle: str) -> str:
+    """The claim documents' text in the narrative bundle: every document block
+    except those read AS the policy (repo_fill._schedule_docs)."""
+    try:
+        from backend.rag.repo_fill import _schedule_docs
+        contracts = _schedule_docs(repo or {})
+    except Exception:
+        contracts = set()
+    parts = re.split(r"(?m)^=====\s*DOCUMENT:\s*(.+?)\s*\(TYPE:[^)]*\)\s*=====\s*$", bundle or "")
+    if len(parts) < 3:
+        return bundle or ""
+    return "\n".join(parts[i + 1] for i in range(1, len(parts) - 1, 2)
+                     if parts[i].strip() not in contracts)
 
 
 def _ila_bullets(text: str) -> str:
-    """ILA occurrence output -> at most _ILA_MAX_BULLETS '➤' lines.
-
-    Deterministic cap only. Never pads: three supported points stay three.
-    """
-    text = _clean_out(text)
-    out = []
-    for ln in text.split("\n"):
-        ln = re.sub(r"^\s*(?:[-*•➤◦]|\d+[.)])\s*", "", ln).strip()
-        if ln:
-            out.append(f"{BULLET} " + ln)
-    return "\n".join(out[:_ILA_MAX_BULLETS])
+    """ILA occurrence output -> bullet lines. No deterministic count cap: the
+    model is guided (_OBS_COUNT_RULE: ordinarily 3-7, complex 8-10, more only
+    for distinct material findings) and nothing it supported is cut. Never
+    pads: three supported points stay three."""
+    return _obs_bullets(text)
 
 
 _NARRATIVE_SPEC = [
@@ -1446,12 +1826,28 @@ def generate_narrative(
                 continue
         jobs.append((fkey, build_prompt, postproc, dest))
 
+    _event_rule = {}
+
     def _facts_for(fkey):
         if fkey in FIRE_NARRATIVE_KEYS:
+            # Typed event times, each under its OWN event name, read from the claim
+            # documents' labels (narrative_guard.event_times) -- never relabelled.
+            if "r" not in _event_rule:
+                from backend.rag import narrative_guard as _NG
+                _ex = set()
+                try:
+                    from backend.rag.repo_fill import _schedule_docs
+                    _ex = _schedule_docs(repo or {})
+                except Exception:
+                    pass
+                _ln = _NG.event_lines(_NG.event_times(
+                    _NG.passages_from_bundle(cache_bundle or "", _ex)))
+                _event_rule["r"] = ("\nEVENT TIMES (each is a DIFFERENT event):\n"
+                                    + "\n".join(_ln) + "\n") if _ln else ""
             # Policy facts go only to the one call that compares the claim
             # against them; the prose sections get the claim facts alone.
             return (_fire_facts_block(fields, with_policy=(fkey == "fire_semantic"))
-                    + _measured_rule + _ALL_DOCS_RULE + _NO_ANNEX_RULE)
+                    + _event_rule["r"] + _measured_rule + _ALL_DOCS_RULE + _NO_ANNEX_RULE)
         if fkey == "preamble":
             return facts_preamble
         if fkey == "about_the_insured":
@@ -1480,11 +1876,18 @@ def generate_narrative(
     def _one(item):
         prompt, group = item
         _names = ", ".join(g[0] for g in group)
+        # The statement is a COMPLETE transcription (+ translation): it gets
+        # room for the whole text, and its one retry never asks for brevity --
+        # a shortened statement is a summary.
+        _stmt = any(g[0] == "fire_eyewitness" for g in group)
+        _budget = max(_max_tokens, 6000) if _stmt else _max_tokens
+        _again_tail = ("" if _stmt else
+                       "\n\nBe concise enough to finish this section completely.")
         try:
             from backend.llm.router import call_with_completion
             _outcome = call_with_completion(
                 router, "cached_complete", prompt, cache_context=cache_bundle,
-                task="deep", max_tokens=_max_tokens,
+                task="deep", max_tokens=_budget,
                 system=_global_rules(depth))
             raw = _outcome.text
             # P0-A: prose stopped by the token budget ends mid-sentence and
@@ -1498,13 +1901,13 @@ def generate_narrative(
                 # the log claimed otherwise, so a section that genuinely needed
                 # more room truncated identically the second time: billed
                 # twice, nothing written.
-                _retry_tokens = int(_max_tokens * 1.75)
+                _retry_tokens = int(_budget * 1.75)
                 log.warning("narrative for %s was TRUNCATED — one retry at %d "
                             "completion tokens (was %d)", _names,
-                            _retry_tokens, _max_tokens)
+                            _retry_tokens, _budget)
                 _again = call_with_completion(
                     router, "cached_complete",
-                    prompt + "\n\nBe concise enough to finish this section completely.",
+                    prompt + _again_tail,
                     cache_context=cache_bundle, task="deep",
                     max_tokens=_retry_tokens, system=_global_rules(depth))
                 raw = _again.text if _again.complete else ""
@@ -1555,6 +1958,54 @@ def generate_narrative(
                     for fkey, dest, val in _res:
                         _collect(fkey, dest, val)
 
+    # Fire statement: the call returns the RECORD; the report quotes its English
+    # text (fire_eyewitness) and keeps the record (source, pages, speaker,
+    # language, original transcription) as FIRE_STATEMENT_KEY.
+    if "fire_eyewitness" in out_fields:
+        import json as _j
+        try:
+            _rec = _j.loads(out_fields["fire_eyewitness"])
+        except (TypeError, ValueError):
+            _rec = None
+        if isinstance(_rec, dict) and _rec.get("translation_english"):
+            out_fields[FIRE_STATEMENT_KEY] = out_fields["fire_eyewitness"]
+            out_fields["fire_eyewitness"] = _rec["translation_english"]
+        else:
+            out_fields.pop("fire_eyewitness", None)
+
+    # Fire: the EVIDENCE CONTRACT (narrative_guard) on what is about to be stored --
+    # peril language, negative findings, totals / figures, physical conditions,
+    # document status, event times. The read path re-applies it to every saved asset.
+    if any(k in out_fields for k in _FIRE_PROSE_KEYS):
+        try:
+            from backend.rag import narrative_guard as _NG
+            from backend.rag.repo_fill import _schedule_docs as _sd
+            _tmp = dict(fields)
+            _tmp.update(out_fields)
+            _xd = _sd(repo or {})
+            _NG.apply(_tmp, {}, _NG.evidence_for(dict(repo or {}, _cache_bundle=cache_bundle or ""),
+                                                 _tmp, _xd), keys=_FIRE_PROSE_KEYS)
+            for _k in _FIRE_PROSE_KEYS:
+                if _k in out_fields:
+                    out_fields[_k] = _tmp.get(_k, "")
+        except Exception as _e:
+            log.warning("fire narrative evidence guard skipped at generation: %s", _e)
+
+    # Fire: no section names a technical cause the claim documents never name
+    # (fail closed: the cause section then says the cause is not established).
+    if any(k in out_fields for k in _FIRE_PROSE_KEYS):
+        _ev = _claim_evidence_text(repo, cache_bundle or "")
+        for _k in _FIRE_PROSE_KEYS:
+            if out_fields.get(_k):
+                _new, _gone = fire_cause_guard(out_fields[_k], _ev,
+                                               close_open=_k in ("fire_pp_cause",
+                                                                 "fire_circumstances"))
+                if _gone:
+                    log.warning("fire narrative %s: removed %d sentence(s) naming a cause "
+                                "no claim document states: %s", _k, len(_gone),
+                                " | ".join(g[:80] for g in _gone))
+                    out_fields[_k] = _new
+
     # Same measurement, same wording, in every section. Independent calls drift;
     # this pass is deterministic, so the report cannot contradict itself.
     # Sections reused from an earlier run are included, so a regenerated field
@@ -1563,6 +2014,8 @@ def generate_narrative(
              if isinstance(v, str) and k in {f[0] for f in _NARRATIVE_SPEC}}
     _pool.update(out_fields)
     _pool.pop("fire_semantic", None)       # a JSON answer, not prose
+    _pool.pop("fire_eyewitness", None)     # testimony: quoted as given, never reconciled
+    _pool.pop(FIRE_STATEMENT_KEY, None)
     _before = dict(_pool)
     _pool, _notes = reconcile_measurements(_pool, _measured)
     # Write back EVERY field the pass touched, not only the freshly generated

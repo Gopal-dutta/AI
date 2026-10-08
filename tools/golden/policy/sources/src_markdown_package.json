@@ -1,0 +1,13 @@
+{
+  "doc_id": "src_markdown_package",
+  "description": "Package schedule printing five section headings: NIL, granted, not selected, not applicable. Heading presence must never read as cover.",
+  "synthetic": true,
+  "pages": [
+    {
+      "page_no": 1,
+      "method": "sarvam_vision",
+      "text": "## SHOP PACKAGE POLICY SCHEDULE\n\nPolicy No: SYN-PKG-01 Period of Insurance: 01-01-2026 to 31-12-2026 Premium: Rs. 12,000\n\n| Section | Cover opted | Sum Insured |\n|---|---|---|\n| Section I - Fire | YES | NIL |\n| Section II - Burglary | YES | 20,00,000 |\n| Section III - Money | Not Selected | |\n| Section IV - Fidelity Guarantee | Not Applicable | |\n| Section V - Electronic Equipment | Not Selected | |\n"
+    }
+  ],
+  "golden": "synthetic/policy_package_presence.json"
+}

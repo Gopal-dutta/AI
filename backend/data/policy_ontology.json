@@ -1,0 +1,1679 @@
+{
+  "_doc": [
+    "Policy Intelligence Engine - ontology (production reference data since P1; read by backend/policy_engine/ontology.py and tools/policy_golden.py).",
+    "Single source of truth for every enum the golden schema and, later, the engine use.",
+    "REFERENCE ONLY: nothing here is a fact about any policy or claim.",
+    "RULE: close the CONTROL vocabulary, keep the DOMAIN vocabulary extensible.",
+    "kind=control -> closed; code branches on these exact values; an unlisted value is a validation error.",
+    "kind=domain  -> open; an unlisted value is legal as {\"value\": \"<verbatim>\", \"recognition\": \"unknown\"}.",
+    "Resolution vocabulary: requires_confirmation = a KNOWN missing fact decides it;",
+    "  not_determined = the supplied contract / evidence does not establish a determinate answer or rule;",
+    "  conflict_unresolved = two or more grounded answers with overlapping scope and no established relationship.",
+    "Plan: POLICY_ENGINE_PLAN.md section 8."
+  ],
+  "version": "p6-2026-09-27",
+  "recognition": {
+    "kind": "control",
+    "doc": "per-term recognition of a domain value (plan 8.1)",
+    "values": [
+      "known",
+      "unknown"
+    ]
+  },
+  "recognition_level": {
+    "kind": "control",
+    "doc": "whole-policy recognition level (plan 8.1)",
+    "values": [
+      "known_family",
+      "known_family_unknown_section",
+      "unknown_family_known_interest",
+      "fully_unknown"
+    ]
+  },
+  "program_family": {
+    "kind": "domain",
+    "doc": "program family (plan 8.2)",
+    "values": [
+      "standard_fire_special_perils",
+      "bharat_griha_raksha",
+      "bharat_sookshma_udyam_suraksha",
+      "bharat_laghu_udyam_suraksha",
+      "property_all_risks",
+      "industrial_all_risks",
+      "mega_risk_operational_all_risks",
+      "floater",
+      "declaration",
+      "floater_declaration",
+      "consequential_loss_fire_lop",
+      "business_interruption",
+      "machinery_loss_of_profit",
+      "burglary_housebreaking",
+      "money",
+      "fidelity_guarantee",
+      "plate_glass",
+      "neon_sign_signage",
+      "portable_equipment",
+      "office_shop_business_package",
+      "contractors_all_risks",
+      "erection_all_risks",
+      "marine_cum_erection",
+      "machinery_breakdown",
+      "boiler_pressure_plant",
+      "contractors_plant_machinery",
+      "electronic_equipment",
+      "deterioration_of_stock",
+      "civil_engineering_completed_risks",
+      "alop_dsu",
+      "engineering_package",
+      "project_insurance",
+      "operational_all_risks_engineering",
+      "specific_voyage",
+      "marine_cargo",
+      "marine_open_policy",
+      "open_cover",
+      "sales_turnover_policy",
+      "inland_transit",
+      "import",
+      "export",
+      "stock_throughput"
+    ]
+  },
+  "section_family": {
+    "kind": "domain",
+    "doc": "family of one section / cover inside a program (plan 8.2)",
+    "values": [
+      "property_damage",
+      "project_material_damage",
+      "contract_works",
+      "erection_material_damage",
+      "marine_transit",
+      "third_party_liability",
+      "public_liability",
+      "business_interruption",
+      "machinery_loss_of_profit",
+      "alop_dsu",
+      "machinery_breakdown",
+      "boiler_pressure_plant",
+      "contractors_plant_machinery",
+      "electronic_equipment",
+      "external_data_media",
+      "increased_cost_of_working",
+      "deterioration_of_stock",
+      "burglary_housebreaking",
+      "money",
+      "fidelity_guarantee",
+      "plate_glass",
+      "neon_sign_signage",
+      "portable_equipment",
+      "personal_accident",
+      "employees_compensation",
+      "terrorism",
+      "earthquake",
+      "stfi",
+      "add_on_covers"
+    ]
+  },
+  "section_interest": {
+    "kind": "control",
+    "doc": "what a section protects (plan 8.3); never add values across interests",
+    "values": [
+      "material_damage",
+      "business_interruption",
+      "liability",
+      "marine_transit",
+      "money",
+      "fidelity",
+      "personal_accident",
+      "electronic_data",
+      "increased_cost_of_working",
+      "deterioration_of_stock",
+      "other"
+    ]
+  },
+  "section_role": {
+    "kind": "control",
+    "doc": "role of an engaged section in one derivation",
+    "values": [
+      "primary",
+      "consequential",
+      "liability",
+      "extension"
+    ]
+  },
+  "insuring_status": {
+    "kind": "control",
+    "doc": "plan 8.4; a printed heading is never proof of cover",
+    "values": [
+      "granted",
+      "not_granted",
+      "optional_not_selected",
+      "zero_si",
+      "not_applicable_to_policy",
+      "unknown"
+    ]
+  },
+  "subject_matter": {
+    "kind": "domain",
+    "doc": "insured subject matter (plan 8.5)",
+    "values": [
+      "building",
+      "plant_machinery",
+      "stock",
+      "raw_material",
+      "wip",
+      "finished_goods",
+      "furniture_fixture",
+      "electrical_installation",
+      "electronic_equipment",
+      "civil_works",
+      "contract_works",
+      "temporary_works",
+      "existing_property",
+      "surrounding_property",
+      "cpm",
+      "boiler_pressure_plant",
+      "money",
+      "cargo",
+      "data_media",
+      "gross_profit",
+      "revenue",
+      "third_party_property",
+      "third_party_bodily_injury",
+      "professional_fee",
+      "expense_interest",
+      "other"
+    ]
+  },
+  "property_category": {
+    "kind": "domain",
+    "doc": "finer asset / property type under a subject matter (plan 8.5)",
+    "values": [
+      "pv_module",
+      "inverter",
+      "transformer",
+      "dc_cable",
+      "ac_cable",
+      "wind_turbine_generator",
+      "induction_motor",
+      "generator",
+      "boiler",
+      "pipeline",
+      "valve",
+      "switchgear",
+      "crane",
+      "excavator",
+      "computer_hardware",
+      "finished_goods_stock",
+      "raw_material_stock"
+    ]
+  },
+  "location_type": {
+    "kind": "domain",
+    "doc": "plan 7.7",
+    "values": [
+      "location",
+      "sub_location",
+      "building",
+      "block",
+      "warehouse",
+      "site",
+      "unit",
+      "plant"
+    ]
+  },
+  "coverage_basis": {
+    "kind": "domain",
+    "doc": "how the insured amount operates (plan 8.6)",
+    "values": [
+      "full_value",
+      "first_loss",
+      "agreed_value",
+      "declaration",
+      "floater",
+      "floater_declaration",
+      "reinstatement",
+      "market_value",
+      "replacement_value",
+      "new_replacement_value",
+      "book_value",
+      "indemnity",
+      "turnover",
+      "gross_profit",
+      "contract_value"
+    ]
+  },
+  "valuation_basis": {
+    "kind": "domain",
+    "doc": "how value is measured (plan 8.6); never an amount",
+    "values": [
+      "reinstatement",
+      "replacement",
+      "market",
+      "invoice",
+      "invoice_plus_pct",
+      "cif",
+      "cif_plus_pct",
+      "landed_cost",
+      "agreed",
+      "book"
+    ]
+  },
+  "aggregation_basis": {
+    "kind": "domain",
+    "doc": "how limits combine (plan 8.6)",
+    "values": [
+      "each_item",
+      "each_machine",
+      "each_location",
+      "any_one_location",
+      "any_one_event",
+      "any_one_occurrence",
+      "any_one_accident",
+      "any_one_person",
+      "each_and_every_loss",
+      "any_one_conveyance",
+      "any_one_vessel",
+      "any_one_bottom",
+      "any_one_sending",
+      "annual_aggregate",
+      "policy_aggregate",
+      "section_aggregate",
+      "all_locations",
+      "shared_floater"
+    ]
+  },
+  "value_concept": {
+    "kind": "control",
+    "doc": "THE canonical name for what an amount represents (plan 8.7). Not a derivation role.",
+    "values": [
+      "policy_si",
+      "si_component",
+      "declared_value",
+      "sublimit",
+      "addon_limit",
+      "liability_limit",
+      "deductible",
+      "premium_tax",
+      "invoice_value",
+      "replacement_value",
+      "market_value",
+      "claim_value",
+      "assessed_value",
+      "cover_indicator",
+      "unknown"
+    ]
+  },
+  "never_operative_primary": {
+    "kind": "control",
+    "doc": "value_concepts that can never take the derivation role operative_primary",
+    "values": [
+      "si_component",
+      "sublimit",
+      "addon_limit",
+      "liability_limit",
+      "deductible",
+      "premium_tax",
+      "invoice_value",
+      "replacement_value",
+      "market_value",
+      "claim_value",
+      "assessed_value",
+      "cover_indicator",
+      "unknown"
+    ]
+  },
+  "policy_side_concepts": {
+    "kind": "control",
+    "doc": "value_concepts only a policy / endorsement source can establish (invariant: claim-side amounts never become these)",
+    "values": [
+      "policy_si",
+      "si_component",
+      "sublimit",
+      "addon_limit",
+      "liability_limit",
+      "deductible"
+    ]
+  },
+  "limit_type": {
+    "kind": "control",
+    "doc": "plan 8.7",
+    "values": [
+      "monetary",
+      "percentage",
+      "time",
+      "multiple_of_excess",
+      "wording"
+    ]
+  },
+  "value_state": {
+    "kind": "control",
+    "doc": "plan 8.11; each state means something different. not_selected (an optional cover the insured did not take: 'not selected' / 'not opted') is not not_covered (the policy does not cover it); unknown = a printed value P3 cannot read as any state (symbols / noise) - never collapsed into blank",
+    "values": [
+      "figure",
+      "declared_zero",
+      "blank",
+      "nil",
+      "na",
+      "not_covered",
+      "included",
+      "covered",
+      "yes",
+      "no",
+      "dash",
+      "as_per_annexure",
+      "as_per_reference",
+      "wording",
+      "not_selected",
+      "unknown"
+    ]
+  },
+  "currency_status": {
+    "kind": "control",
+    "doc": "plan 7.0; explicit needs a code AND evidence, unknown has neither",
+    "values": [
+      "explicit",
+      "unknown"
+    ]
+  },
+  "provision_type": {
+    "kind": "control",
+    "doc": "plan 8.8; titles and codes are free text, the TYPE is control",
+    "values": [
+      "insuring_clause",
+      "definition",
+      "basis_of_settlement",
+      "valuation_clause",
+      "average_clause",
+      "condition_precedent",
+      "condition_subsequent",
+      "warranty",
+      "exclusion",
+      "extension",
+      "addon_cover",
+      "memorandum",
+      "special_condition",
+      "endorsement",
+      "deductible_clause",
+      "limit_clause",
+      "notification_condition",
+      "claims_condition",
+      "subrogation",
+      "contribution",
+      "salvage",
+      "reinstatement",
+      "cancellation",
+      "jurisdiction",
+      "cover_wording",
+      "other"
+    ]
+  },
+  "wording_status": {
+    "kind": "control",
+    "doc": "plan 7.6; referenced but absent wording is never filled from the catalogue",
+    "values": [
+      "present",
+      "referenced_unavailable"
+    ]
+  },
+  "addon_state": {
+    "kind": "control",
+    "doc": "plan 8.9; only 'applicable' prints in the client report",
+    "values": [
+      "not_granted",
+      "not_triggered",
+      "triggered_not_claimed",
+      "claimed_pending_support",
+      "applicable",
+      "requires_confirmation",
+      "not_determined"
+    ]
+  },
+  "addon_dimension": {
+    "kind": "control",
+    "doc": "plan 8.9; each true / false / unknown",
+    "values": [
+      "granted",
+      "triggered",
+      "incurred",
+      "claimed",
+      "supported",
+      "assessed"
+    ]
+  },
+  "exclusion_engagement": {
+    "kind": "control",
+    "doc": "plan 8.10",
+    "values": [
+      "direct",
+      "potential",
+      "not_triggered",
+      "insufficient_facts"
+    ]
+  },
+  "exclusion_effect": {
+    "kind": "control",
+    "doc": "plan 8.10",
+    "values": [
+      "excludes",
+      "restricts",
+      "none",
+      "unknown_pending_facts"
+    ]
+  },
+  "warranty_compliance": {
+    "kind": "control",
+    "doc": "plan 8.10; breach is never inferred",
+    "values": [
+      "verified",
+      "breached",
+      "unknown"
+    ]
+  },
+  "tri_state": {
+    "kind": "control",
+    "doc": "true / false / unknown answers",
+    "values": [
+      "true",
+      "false",
+      "unknown"
+    ]
+  },
+  "sublimit_state": {
+    "kind": "control",
+    "doc": "plan 9 S9 step 6",
+    "values": [
+      "triggered",
+      "not_triggered",
+      "potentially_applicable",
+      "not_determined"
+    ]
+  },
+  "excess_status": {
+    "kind": "control",
+    "doc": "plan 9 S9 step 7",
+    "values": [
+      "selected",
+      "requires_confirmation",
+      "not_determined",
+      "none"
+    ]
+  },
+  "operative_value_status": {
+    "kind": "control",
+    "doc": "plan 9 S9 step 4; resolved_per_subject (P6) = several damaged subjects / interests, each measured by its own resolved value (never a conflict)",
+    "values": [
+      "resolved",
+      "requires_confirmation",
+      "not_determined",
+      "conflict_unresolved",
+      "item_unresolved",
+      "none",
+      "resolved_per_subject"
+    ]
+  },
+  "coverage_status": {
+    "kind": "control",
+    "doc": "plan 8.15; per peril / section. mixed (C10, INTERNAL) = a KNOWN mixture: every part of the claim (section, interest, event) has a definite result and they differ (e.g. covered + excluded, covered + not_granted) — never requires_confirmation merely because the parts differ; an open part keeps the whole open (not_determined, then requires_confirmation, win over mixed). Report wording is P7's",
+    "values": [
+      "covered",
+      "excluded",
+      "not_granted",
+      "requires_confirmation",
+      "not_determined",
+      "mixed"
+    ]
+  },
+  "claim_admissibility": {
+    "kind": "control",
+    "doc": "plan 8.15; prima facie, on the documents supplied; a covered peril alone never makes a claim admissible. mixed (C10, INTERNAL) = a KNOWN mixture: some parts prima facie admissible, others prima facie not admissible, no input open; an input that fails the WHOLE claim still makes it prima_facie_not_admissible and an open input still makes it requires_confirmation / not_determined",
+    "values": [
+      "prima_facie_admissible",
+      "prima_facie_not_admissible",
+      "requires_confirmation",
+      "not_determined",
+      "mixed"
+    ]
+  },
+  "reason_code": {
+    "kind": "control",
+    "doc": "stable code beside every human-readable 'why'; text may change, codes do not",
+    "values": [
+      "MEASURES_DAMAGED_INTEREST",
+      "TRIGGER_MET",
+      "DIFFERENT_INTEREST",
+      "DIFFERENT_SECTION",
+      "SECTION_NOT_INSURED",
+      "NOT_INSURED_SUBJECT",
+      "SI_COMPONENT",
+      "PARENT_LIMIT",
+      "SUBLIMIT_NOT_PRIMARY_SI",
+      "ADDON_NOT_PRIMARY_SI",
+      "LIABILITY_NOT_MD",
+      "BI_NOT_MD",
+      "DEDUCTIBLE_NOT_SI",
+      "PREMIUM_NOT_SI",
+      "CLAIM_VALUE_NOT_POLICY",
+      "NOT_GRANTED",
+      "STAGE_NOT_TRIGGERED",
+      "PERIL_NOT_TRIGGERED",
+      "LOCATION_NOT_TRIGGERED",
+      "NOT_CLAIMED",
+      "NOT_SUPPORTED",
+      "POLICY_PERIOD_MISMATCH",
+      "REFERENCE_UNRESOLVED",
+      "ITEM_MATCH_UNRESOLVED",
+      "SI_CONFLICT",
+      "WORDING_AMBIGUOUS",
+      "FACT_MISSING",
+      "SPECIFIC_PERIL_OVERRIDES",
+      "TRIGGER_NOT_MET",
+      "OPERATIVE_POLICY_UNCONFIRMED",
+      "MODIFIED_BY_EFFECT",
+      "UNGROUNDED_VALUE",
+      "CURRENCY_NOT_CONVERTED",
+      "CURRENCY_UNGROUNDED",
+      "CURRENCY_CONFLICT",
+      "VALUE_CONCEPT_DISAGREEMENT",
+      "NUMBER_PARSE_AMBIGUOUS",
+      "DATE_PARSE_AMBIGUOUS",
+      "FORMULA_BASE_UNRESOLVED",
+      "GROUNDING_PAGE_MISMATCH",
+      "GROUNDING_CELL_MISMATCH",
+      "GROUNDING_LABEL_MISMATCH",
+      "NUMERIC_CONFLICT",
+      "REPRESENTATION_CONFLICT",
+      "POLICY_SOURCE_UNCONFIRMED",
+      "FACT_CONFLICT",
+      "TOTAL_MISMATCH",
+      "PREMIUM_MISMATCH",
+      "COINSURANCE_TOTAL_MISMATCH",
+      "ARITHMETIC_ONLY",
+      "EFFECT_UNPROVEN",
+      "EFFECT_NOT_YET_EFFECTIVE",
+      "EFFECT_EXPIRED",
+      "EFFECTIVE_DATE_UNKNOWN",
+      "LINEAGE_UNPROVEN",
+      "REFERENCE_AMBIGUOUS",
+      "LOCATION_ALLOCATION_NOT_STATED",
+      "LOSS_DATE_MISSING",
+      "DATE_CONFLICT",
+      "CAUSE_CONFLICT",
+      "QUANTITY_CONFLICT",
+      "IDENTIFIER_CONFLICT",
+      "VALUE_CONFLICT",
+      "LOCATION_CONFLICT",
+      "REPAIR_REPLACEMENT_CONFLICT",
+      "QUANTITY_TALLY_UNRESOLVED",
+      "CONFIRMATION_PENDING",
+      "ITEM_IDENTITY_PARTIAL",
+      "PHASE_CONFLICT",
+      "CLAIM_SOURCE_NOT_CLAIM",
+      "VALUE_CONCEPT_UNKNOWN",
+      "NONCOMPLIANCE_CANDIDATE",
+      "SHARE_NOT_SI",
+      "PERIL_MAPPING_AMBIGUOUS",
+      "WORDING_NOT_CHARACTERISED",
+      "BASIS_STATED",
+      "DUPLICATE_OF",
+      "MORE_SPECIFIC_GOVERNS",
+      "SEVERAL_SECTIONS",
+      "SEVERAL_EVENTS",
+      "ANCHOR_UNGROUNDED",
+      "MAPPING_INCOMPLETE",
+      "MAPPING_INVALID",
+      "MAPPING_UNCERTAIN",
+      "MAPPING_DISAGREEMENT",
+      "MAPPING_UNGROUNDED_SUPPORT",
+      "MAPPING_CANDIDATE",
+      "QUOTE_AMBIGUOUS",
+      "CLAIM_TEXT_UNAVAILABLE"
+    ]
+  },
+  "document_role": {
+    "kind": "control",
+    "doc": "plan 8.12; routes the read, therefore closed. policy_candidate = policy-looking but the exact role is not established (retained and read, never discarded); unknown = no evidence either way; not_policy = affirmative evidence the document is not part of the insurance contract",
+    "values": [
+      "schedule",
+      "endorsement",
+      "annexure",
+      "wording",
+      "certificate",
+      "declaration",
+      "claim_form",
+      "policy_candidate",
+      "unknown",
+      "not_policy"
+    ]
+  },
+  "document_subrole": {
+    "kind": "domain",
+    "doc": "plan 8.12; hierarchical under document_role",
+    "values": [
+      "extension_of_policy",
+      "premium_endorsement",
+      "modification",
+      "cancellation",
+      "schedule_annexure",
+      "insured_item_list",
+      "co_insurance_schedule"
+    ]
+  },
+  "temporal_trigger": {
+    "kind": "domain",
+    "doc": "plan 8.12; allowed duration never becomes the actual period",
+    "values": [
+      "policy_period",
+      "break_period",
+      "retroactive_date",
+      "discovery_period",
+      "reporting_period",
+      "testing_commencement",
+      "testing_end",
+      "maintenance_period",
+      "transit_attachment",
+      "transit_termination",
+      "warehouse_to_warehouse",
+      "cessation_of_work",
+      "occupation_use",
+      "handover",
+      "taking_over_certificate",
+      "extension_period"
+    ]
+  },
+  "status_at_loss": {
+    "kind": "control",
+    "doc": "plan 7.8",
+    "values": [
+      "in_period",
+      "in_break",
+      "before_inception",
+      "after_expiry",
+      "in_extension",
+      "unresolved"
+    ]
+  },
+  "risk_stage": {
+    "kind": "domain",
+    "doc": "plan 8.5 ordered stages; 'unknown' is a first-class answer; finer stages are open",
+    "values": [
+      "manufacturing",
+      "pre_despatch",
+      "marine_transit",
+      "port_warehouse",
+      "inland_transit",
+      "offsite_storage_fabrication",
+      "site_storage",
+      "construction_erection",
+      "installed_not_tested",
+      "testing",
+      "commissioning",
+      "awaiting_integrated_testing",
+      "maintenance",
+      "operational",
+      "unknown",
+      "storage",
+      "transit",
+      "loading",
+      "unloading",
+      "shutdown",
+      "repair",
+      "post_accident"
+    ]
+  },
+  "normalized_peril": {
+    "kind": "domain",
+    "doc": "plan 8.13; reported wording is always kept beside it",
+    "values": [
+      "flood_inundation",
+      "storm",
+      "earthquake",
+      "landslide_subsidence",
+      "fire",
+      "lightning",
+      "explosion",
+      "theft_burglary",
+      "riot_strike_malicious_damage",
+      "terrorism",
+      "mechanical_electrical_breakdown",
+      "impact",
+      "bursting_overflowing",
+      "transit_accident",
+      "unknown",
+      "rain",
+      "water_ingress",
+      "cyclone",
+      "collision",
+      "overturning",
+      "derailment",
+      "short_circuit",
+      "accidental_damage",
+      "leakage",
+      "contamination"
+    ]
+  },
+  "expense_head": {
+    "kind": "domain",
+    "doc": "plan 7.9",
+    "values": [
+      "debris_removal",
+      "professional_fees",
+      "air_freight",
+      "expediting",
+      "customs_duty",
+      "escalation",
+      "dewatering",
+      "loss_minimisation",
+      "temporary_repair",
+      "freight",
+      "labour",
+      "preservation",
+      "extra_expense"
+    ]
+  },
+  "relation_type": {
+    "kind": "control",
+    "doc": "plan 7.4",
+    "values": [
+      "component_of",
+      "percentage_of",
+      "limits",
+      "deductible_for",
+      "applies_to_location",
+      "shares_floater_si",
+      "supersedes",
+      "modifies",
+      "extends",
+      "restricts",
+      "clarifies",
+      "references",
+      "totals",
+      "applies_to_item",
+      "duplicate_of"
+    ]
+  },
+  "effect_relation_types": {
+    "kind": "control",
+    "doc": "relation types that change another provision; strength 'strong' needs target + effective period + scope_match confirmed + wording support",
+    "values": [
+      "supersedes",
+      "modifies",
+      "extends",
+      "restricts"
+    ]
+  },
+  "relation_strength": {
+    "kind": "control",
+    "doc": "plan 9 S5; arithmetic alone is never proof",
+    "values": [
+      "strong",
+      "corroborative_only",
+      "candidate",
+      "unresolved"
+    ]
+  },
+  "scope_match": {
+    "kind": "control",
+    "doc": "does an effect apply to the same policy / section / interest as its target",
+    "values": [
+      "confirmed",
+      "unproven",
+      "mismatch"
+    ]
+  },
+  "reference_resolution": {
+    "kind": "control",
+    "doc": "plan 7.5. unresolved (P3) = a reference recognised in the text whose target has not been looked up; missing = looked up and not available. Neither is ever filled from generic knowledge",
+    "values": [
+      "resolved",
+      "ambiguous",
+      "missing",
+      "unresolved"
+    ]
+  },
+  "reference_target_type": {
+    "kind": "control",
+    "doc": "plan 7.5",
+    "values": [
+      "value",
+      "clause",
+      "memo",
+      "schedule_item",
+      "document"
+    ]
+  },
+  "source_type": {
+    "kind": "control",
+    "doc": "origin.source_type: WHERE the evidence came from (plan 8.14). Derived states are NOT sources.",
+    "values": [
+      "policy_document",
+      "endorsement",
+      "claim_document",
+      "website_api",
+      "user_manual",
+      "system_default",
+      "unknown"
+    ]
+  },
+  "policy_sources": {
+    "kind": "control",
+    "doc": "source_types that can ground a policy-side value",
+    "values": [
+      "policy_document",
+      "endorsement"
+    ]
+  },
+  "derivation_method": {
+    "kind": "control",
+    "doc": "derivation.method: HOW a conclusion was produced (plan 8.14)",
+    "values": [
+      "direct",
+      "arithmetic",
+      "reference_resolution",
+      "ontology_mapping",
+      "llm_classification",
+      "rule",
+      "claim_policy_derivation"
+    ]
+  },
+  "grounding": {
+    "kind": "control",
+    "doc": "plan 9 S3; result of verifying a value / provision against its page",
+    "values": [
+      "verified",
+      "fuzzy",
+      "ungrounded"
+    ]
+  },
+  "total_scope": {
+    "kind": "control",
+    "doc": "plan 7.3; the read's hint that a figure totals a section / table / row (S5 decides)",
+    "values": [
+      "section",
+      "table",
+      "row"
+    ]
+  },
+  "trigger_step": {
+    "kind": "control",
+    "doc": "plan 9 S9 step 1; the coverage trigger graph, in explanation order",
+    "values": [
+      "claim_fact",
+      "peril",
+      "insuring",
+      "exclusions",
+      "section",
+      "extensions",
+      "conditions",
+      "insured_interest",
+      "operative_value",
+      "valuation_basis",
+      "limits",
+      "deductible"
+    ]
+  },
+  "page_source_kind": {
+    "kind": "control",
+    "doc": "plan 9 S0; how a page's text was produced / encoded",
+    "values": [
+      "digital_text_tables",
+      "digital_text",
+      "ocr_markdown",
+      "ocr_html",
+      "flattened_text",
+      "mixed",
+      "empty"
+    ]
+  },
+  "page_mode": {
+    "kind": "control",
+    "doc": "plan 9 S0; structured = tables recovered; quotes_only = no recoverable grid, later stages cite quotes",
+    "values": [
+      "structured",
+      "quotes_only",
+      "empty"
+    ]
+  },
+  "table_format": {
+    "kind": "control",
+    "doc": "plan 9 S0; source encoding of a parsed table",
+    "values": [
+      "plumber",
+      "markdown",
+      "html"
+    ]
+  },
+  "layout_block_kind": {
+    "kind": "control",
+    "doc": "plan 9 S0; a block tiles a span of the raw page text",
+    "values": [
+      "heading",
+      "paragraph",
+      "table",
+      "table_raw_fallback",
+      "noise"
+    ]
+  },
+  "layout_unit_kind": {
+    "kind": "control",
+    "doc": "plan 9 S0; structural units for exhaustive reading (lossless partition of non-noise blocks)",
+    "values": [
+      "schedule_header",
+      "preamble",
+      "section",
+      "table",
+      "text",
+      "wording_chapter",
+      "endorsement_list"
+    ]
+  },
+  "heading_relation": {
+    "kind": "control",
+    "doc": "P2.1; how sure a heading's parent is. confirmed = explicit source level or a numbering-style transition; candidate = no structural evidence either way; ambiguous = a numbered sequence restarts or jumps, so nesting vs sibling cannot be decided (numbers are never compared to decide it)",
+    "values": [
+      "confirmed",
+      "candidate",
+      "ambiguous"
+    ]
+  },
+  "layout_warning": {
+    "kind": "control",
+    "doc": "plan 9 S0; structural warnings (never repairs)",
+    "values": [
+      "STRUCTURE_LOSS",
+      "TABLE_ROW_AMBIGUOUS",
+      "TABLE_RAGGED",
+      "DUPLICATE_REPRESENTATION",
+      "TABLE_CONTINUATION_ASSUMED",
+      "HEADER_FROM_PREVIOUS_PAGE",
+      "REPEATED_HEADER",
+      "QUOTES_ONLY",
+      "EMPTY_PAGE",
+      "NOISE_DETECTED",
+      "MOJIBAKE_REPAIRED",
+      "ROLE_LOW_CONFIDENCE",
+      "HEADING_HIERARCHY_AMBIGUOUS"
+    ]
+  },
+  "derivation_role": {
+    "kind": "control",
+    "doc": "plan 7.10; lives ONLY in the Derivation, never on a stored value",
+    "values": [
+      "operative_primary",
+      "operative_primary_candidate",
+      "parent_limit",
+      "component",
+      "limit",
+      "competitor"
+    ]
+  },
+  "confidence": {
+    "kind": "control",
+    "doc": "plan 9 S9 step 11",
+    "values": [
+      "high",
+      "medium",
+      "low",
+      "unknown"
+    ]
+  },
+  "numeric_fact_kind": {
+    "kind": "control",
+    "doc": "P3 S4; what one parsed expression is (never what it means for cover)",
+    "values": [
+      "amount",
+      "number",
+      "percentage",
+      "multiplier",
+      "formula",
+      "date",
+      "period",
+      "state",
+      "reference",
+      "exchange_rate"
+    ]
+  },
+  "evidence_mode": {
+    "kind": "control",
+    "doc": "P3 S3; how much structure a fact's evidence carries: cell = a table cell with its bound context; text_block = a heading / paragraph block; raw_fallback_quote = a STRUCTURE_LOSS block read as a raw quote (no row / column context exists)",
+    "values": [
+      "cell",
+      "text_block",
+      "raw_fallback_quote"
+    ]
+  },
+  "parse_ambiguity": {
+    "kind": "control",
+    "doc": "P3 S4; why a parse has no single certain value (candidates are kept, the value is not)",
+    "values": [
+      "decimal_separator",
+      "day_month_order",
+      "two_digit_year",
+      "currency_marker"
+    ]
+  },
+  "date_precision": {
+    "kind": "control",
+    "doc": "P3 S4; the precision the document prints (never padded to a day)",
+    "values": [
+      "day",
+      "month",
+      "year"
+    ]
+  },
+  "formula_operator": {
+    "kind": "control",
+    "doc": "P3 S4; the structure of a limit / excess expression; computed only when every base is grounded and bound",
+    "values": [
+      "percentage_of",
+      "multiple_of",
+      "min_of",
+      "max_of",
+      "amount"
+    ]
+  },
+  "formula_comparison": {
+    "kind": "control",
+    "doc": "P3 S4; 'whichever is higher' / 'whichever is lower'",
+    "values": [
+      "higher",
+      "lower"
+    ]
+  },
+  "temporal_kind": {
+    "kind": "control",
+    "doc": "P3 S4; the shape of a temporal expression: range (X to Y), start (w.e.f. X), end (valid until Y), duration (N months [from ...]), point (a labelled single date, e.g. a retroactive date). Never which period applies to a claim",
+    "values": [
+      "range",
+      "start",
+      "end",
+      "duration",
+      "point"
+    ]
+  },
+  "relation_signal": {
+    "kind": "control",
+    "doc": "plan 9 S5 / S6: the evidence a relation records. Structural / wording signals; exact_arithmetic, same_value and same_currency are CORROBORATIVE only and never form a relation on their own (P4)",
+    "values": [
+      "same_table",
+      "same_section",
+      "compatible_parent_heading",
+      "column_relationship",
+      "total_like_label",
+      "explicit_total_wording",
+      "exact_arithmetic",
+      "cross_reference_wording",
+      "percentage_wording",
+      "scope_wording",
+      "deductible_label",
+      "clause_reference",
+      "floater_wording",
+      "location_list",
+      "same_policy_number",
+      "same_period",
+      "overlapping_period",
+      "later_document_date",
+      "modifying_wording",
+      "effective_date_stated",
+      "target_named",
+      "label",
+      "same_label",
+      "same_value",
+      "same_currency",
+      "same_document",
+      "same_contract",
+      "repeated_representation",
+      "unique_candidate",
+      "identifier_match"
+    ]
+  },
+  "corroborative_signals": {
+    "kind": "control",
+    "doc": "relation signals that only corroborate: a relation whose evidence is only these is never recorded (the one exception: percentage_of at strength corroborative_only)",
+    "values": [
+      "exact_arithmetic",
+      "same_value",
+      "same_currency"
+    ]
+  },
+  "relation_status": {
+    "kind": "control",
+    "doc": "P4: where a recorded relation stands; unresolved / conflict_unresolved carry a reason_code",
+    "values": [
+      "established",
+      "candidate",
+      "unresolved",
+      "conflict_unresolved"
+    ]
+  },
+  "lineage_kind": {
+    "kind": "control",
+    "doc": "P4 S6: how two documents' contracts relate, from grounded identifiers only (never insured / insurer / dates / document order)",
+    "values": [
+      "same_policy",
+      "extended_from",
+      "renewal_of",
+      "base_policy",
+      "suffix_variant",
+      "different_policy",
+      "unknown"
+    ]
+  },
+  "effect_state": {
+    "kind": "control",
+    "doc": "P4 S6: an endorsement / extension effect at the loss date",
+    "values": [
+      "operative",
+      "not_yet_effective",
+      "expired",
+      "unresolved"
+    ]
+  },
+  "document_state": {
+    "kind": "control",
+    "doc": "P4 S6: a policy document's own effective period against the loss date",
+    "values": [
+      "covers_loss_date",
+      "effective_before_loss",
+      "effective_after_loss",
+      "ended_before_loss",
+      "effective_date_unknown",
+      "unresolved"
+    ]
+  },
+  "check_kind": {
+    "kind": "control",
+    "doc": "P4 S5 deterministic checks (never repaired)",
+    "values": [
+      "total",
+      "premium",
+      "co_insurance"
+    ]
+  },
+  "check_status": {
+    "kind": "control",
+    "doc": "P4 S5 check outcome",
+    "values": [
+      "ok",
+      "mismatch",
+      "unverifiable"
+    ]
+  },
+  "claim_event_type": {
+    "kind": "domain",
+    "doc": "P5 S7; what KIND of event the claim evidence describes (never a peril decision, never a cover); unseen kinds stay verbatim",
+    "values": [
+      "accident",
+      "collision",
+      "overturning",
+      "theft",
+      "fire",
+      "explosion",
+      "natural_event",
+      "water_ingress",
+      "breakdown",
+      "shutdown",
+      "handling_damage",
+      "shortage",
+      "third_party_damage",
+      "discovery",
+      "unknown"
+    ]
+  },
+  "claim_source_category": {
+    "kind": "control",
+    "doc": "P5 S7; the KIND of claim-side evidence a fact came from - provenance, never truth. Never a policy document.",
+    "values": [
+      "insured_statement",
+      "driver_statement",
+      "witness_statement",
+      "survey_observation",
+      "joint_inspection",
+      "meeting_record",
+      "police_record",
+      "oem_report",
+      "rca",
+      "invoice",
+      "estimate",
+      "quotation",
+      "carrier_document",
+      "delivery_record",
+      "scada",
+      "photograph",
+      "email_intimation",
+      "claim_form",
+      "insurer_record",
+      "api",
+      "manual_input",
+      "unknown"
+    ]
+  },
+  "confirming_source_categories": {
+    "kind": "control",
+    "doc": "P5 S7; the only source categories whose technical / RCA conclusion may mark a CAUSE 'confirmed' (a claim fact, never cover)",
+    "values": [
+      "oem_report",
+      "rca"
+    ]
+  },
+  "claim_fact_status": {
+    "kind": "control",
+    "doc": "P5 S7; the evidentiary status of ONE claim fact ('confirmed' is about the fact, never about cover)",
+    "values": [
+      "reported",
+      "observed",
+      "documented",
+      "confirmed",
+      "disputed",
+      "conflicting",
+      "approximate",
+      "pending_confirmation",
+      "unknown"
+    ]
+  },
+  "claim_date_role": {
+    "kind": "control",
+    "doc": "P5 S7; which date a claim date IS - never substituted for another role",
+    "values": [
+      "occurrence",
+      "discovery",
+      "reporting",
+      "intimation",
+      "survey",
+      "repair_start",
+      "repair_completion",
+      "reinstatement",
+      "shutdown_start",
+      "shutdown_end",
+      "restart",
+      "bi_start",
+      "bi_end",
+      "dispatch",
+      "delivery",
+      "police_report",
+      "statement",
+      "invoice",
+      "estimate",
+      "disposal",
+      "other"
+    ]
+  },
+  "claim_location_role": {
+    "kind": "control",
+    "doc": "P5 S7; which place a claim location IS (never the policy's risk location)",
+    "values": [
+      "incident",
+      "survey",
+      "storage",
+      "origin",
+      "destination",
+      "repair_workshop",
+      "insured_premises",
+      "site",
+      "transit_position",
+      "other"
+    ]
+  },
+  "location_precision": {
+    "kind": "control",
+    "doc": "P5 S7; how precisely claim evidence places a location",
+    "values": [
+      "exact",
+      "approximate",
+      "reported",
+      "unknown",
+      "conflicting"
+    ]
+  },
+  "cause_level": {
+    "kind": "control",
+    "doc": "P5 S7; what a cause statement IS - reported cause, observed mechanism, technical cause, RCA conclusion, or a registered loss CATEGORY (e.g. an API claim type) - never merged or compared across levels",
+    "values": [
+      "reported_cause",
+      "observed_mechanism",
+      "technical_cause",
+      "rca_conclusion",
+      "loss_category"
+    ]
+  },
+  "cause_status": {
+    "kind": "control",
+    "doc": "P5 S7; how an event's cause statements relate (a winner is never chosen)",
+    "values": [
+      "none",
+      "single",
+      "consistent",
+      "not_comparable",
+      "conflict_unresolved"
+    ]
+  },
+  "claim_event_relation": {
+    "kind": "control",
+    "doc": "P5 S7; generic links between claim events",
+    "values": [
+      "causes",
+      "follows",
+      "results_in",
+      "concurrent_with",
+      "discovered_after",
+      "theft_after_event",
+      "bi_results_from_md"
+    ]
+  },
+  "identifier_kind": {
+    "kind": "control",
+    "doc": "P5 S7; claim-side item identifiers (identifiers, never amounts)",
+    "values": [
+      "serial_number",
+      "machine_number",
+      "wtg_number",
+      "asset_id",
+      "model",
+      "invoice_item",
+      "package_number",
+      "lr_gr_number",
+      "consignment_number",
+      "vehicle_number",
+      "site_identifier",
+      "other"
+    ]
+  },
+  "identity_status": {
+    "kind": "control",
+    "doc": "P5 S7; how far a damaged subject's identity is established",
+    "values": [
+      "identified",
+      "item_unresolved",
+      "conflicting",
+      "none"
+    ]
+  },
+  "claim_amount_kind": {
+    "kind": "control",
+    "doc": "P5 S7; claim-side value concepts, kept apart; none is ever a policy value",
+    "values": [
+      "claim_value",
+      "claimed_amount",
+      "repair_estimate",
+      "replacement_estimate",
+      "invoice_value",
+      "quotation_value",
+      "salvage_offer",
+      "salvage_buyer_offer",
+      "salvage_approved_offer",
+      "salvage_realized",
+      "salvage_deduction",
+      "salvage_expense",
+      "assessed_value",
+      "reserve",
+      "bi_claim_value",
+      "freight",
+      "labour",
+      "professional_cost",
+      "debris_cost",
+      "preservation_cost",
+      "extra_expense",
+      "recovery_claimed",
+      "recovery_received",
+      "other"
+    ]
+  },
+  "quantity_role": {
+    "kind": "control",
+    "doc": "P5 S7; what a claim quantity counts (tallies are never forced into one number)",
+    "values": [
+      "dispatched",
+      "received",
+      "recovered",
+      "damaged",
+      "short",
+      "stolen",
+      "salvaged",
+      "transhipped",
+      "segregated",
+      "claimed",
+      "affected",
+      "other"
+    ]
+  },
+  "exactness": {
+    "kind": "control",
+    "doc": "P5 S7; whether evidence states a quantity exactly",
+    "values": [
+      "exact",
+      "approximate",
+      "unknown"
+    ]
+  },
+  "salvage_fact_kind": {
+    "kind": "control",
+    "doc": "P5 S7; salvage facts - offer, approved offer, realised value and deduction stay apart",
+    "values": [
+      "exists",
+      "retained_by_insured",
+      "refused_by_insured",
+      "offered",
+      "buyer_offer",
+      "approved_offer",
+      "realized",
+      "disposal",
+      "expense",
+      "assessment_deduction"
+    ]
+  },
+  "recovery_fact_kind": {
+    "kind": "control",
+    "doc": "P5 S7; recovery / subrogation FACTS (no legal conclusion)",
+    "values": [
+      "carrier_claim_lodged",
+      "police_complaint",
+      "fir",
+      "third_party_recovery",
+      "transporter_damage_certificate",
+      "monetary_claim",
+      "recovery_received"
+    ]
+  },
+  "claim_attribute_kind": {
+    "kind": "control",
+    "doc": "P5 S7; transit / vehicle / repair / BI facts as stated (no contractual effect)",
+    "values": [
+      "vehicle_number",
+      "gvw",
+      "unladen_weight",
+      "payload",
+      "consignment_weight",
+      "actual_load",
+      "route",
+      "carrier",
+      "lr_gr_number",
+      "transhipment",
+      "alternate_vehicle",
+      "tarpaulin_condition",
+      "repair_disposition",
+      "ppa_tariff",
+      "sales_rate",
+      "expected_generation",
+      "cuf",
+      "pre_loss_generation",
+      "post_loss_generation",
+      "scada_generation",
+      "production_history",
+      "downtime",
+      "indemnity_period_evidence",
+      "other"
+    ]
+  },
+  "calc_kind": {
+    "kind": "control",
+    "doc": "P5 S7; deterministic claim-side arithmetic (physical facts only, never a contractual effect)",
+    "values": [
+      "payload",
+      "excess_load",
+      "excess_load_percentage",
+      "elapsed_days",
+      "quantity_tally"
+    ]
+  },
+  "calc_status": {
+    "kind": "control",
+    "doc": "P5 S7; the state of a claim-side calculation",
+    "values": [
+      "computed",
+      "consistent",
+      "unresolved",
+      "inputs_missing",
+      "inputs_conflicting",
+      "units_incompatible"
+    ]
+  },
+  "conclusion_status": {
+    "kind": "control",
+    "doc": "P6 confidence gate: where one derived conclusion stands. Only 'resolved' may be auto-selected, and only when every dependency is grounded",
+    "values": [
+      "resolved",
+      "ambiguous",
+      "conflict_unresolved",
+      "requires_confirmation",
+      "unknown"
+    ]
+  },
+  "limit_kind": {
+    "kind": "control",
+    "doc": "P6: what circumstance a limit / sublimit is measured on (from aggregation basis, label or concept)",
+    "values": [
+      "conveyance",
+      "location",
+      "event",
+      "item",
+      "aggregate",
+      "person",
+      "time",
+      "expense_extension",
+      "liability",
+      "other"
+    ]
+  },
+  "limit_relationship": {
+    "kind": "control",
+    "doc": "P6: how a limit stands to the selected operative value (structure only, never arithmetic)",
+    "values": [
+      "narrower_cap",
+      "governing_limit",
+      "separate_extension",
+      "other_section",
+      "not_determined"
+    ]
+  },
+  "mapping_status": {
+    "kind": "control",
+    "doc": "P6: how a damaged claim subject / claimed interest maps onto the policy's insured-value nodes",
+    "values": [
+      "item_matched",
+      "subject_matched",
+      "section_matched",
+      "item_unresolved",
+      "conflict_unresolved",
+      "requires_confirmation",
+      "not_insured",
+      "not_found",
+      "not_determined"
+    ]
+  },
+  "admissibility_check": {
+    "kind": "control",
+    "doc": "P6: the inputs prima facie admissibility is computed from (plan 8.15); coverage is only one of them",
+    "values": [
+      "policy_period",
+      "loss_date",
+      "coverage",
+      "claimed_interest",
+      "insured_subject",
+      "operative_value",
+      "exclusions",
+      "warranties_conditions",
+      "trigger_conditions"
+    ]
+  },
+  "admissibility_outcome": {
+    "kind": "control",
+    "doc": "P6: the outcome of one admissibility input; not_supplied = the input (e.g. the S6 policy state) was not part of the model handed to the derivation — listed, never counted as ok (admissibility is never concluded past it), and it caps confidence; mixed = the input is definitively met for some parts of the claim and definitively fails for others (C10)",
+    "values": [
+      "ok",
+      "fails",
+      "requires_confirmation",
+      "not_determined",
+      "not_supplied",
+      "mixed"
+    ]
+  },
+  "mapping_record_type": {
+    "kind": "control",
+    "doc": "P9 S8: what kind of policy record one mapping answer is about; decides its answer set (section / insured_value / limit / excess / addon / limit_clause -> mapping_answer; exclusion -> exclusion_engagement; condition -> applicability_answer)",
+    "values": [
+      "section",
+      "insured_value",
+      "limit",
+      "excess",
+      "addon",
+      "limit_clause",
+      "exclusion",
+      "condition"
+    ]
+  },
+  "mapping_answer": {
+    "kind": "control",
+    "doc": "P9 S8: semantic relevance of a policy record to ONE claim event. true = materially maps to it; false = the grounded claim facts establish it is another subject / interest / peril / section; uncertain = the supplied grounded facts establish neither. Never proof of cover",
+    "values": [
+      "true",
+      "false",
+      "uncertain"
+    ]
+  },
+  "applicability_answer": {
+    "kind": "control",
+    "doc": "P9 S8: whether a warranty / condition bears on ONE claim event - applicability only, never compliance or breach",
+    "values": [
+      "applicable",
+      "not_applicable",
+      "insufficient_facts"
+    ]
+  },
+  "mapping_record_status": {
+    "kind": "control",
+    "doc": "P9: answered = a validated classification; downgraded = validated but made open (ungrounded-only claim support); rejected = the record failed validation (open answer kept); missing = no completed answer reached it (batch failed / truncated / omitted / not run). Only answered and downgraded are complete",
+    "values": [
+      "answered",
+      "downgraded",
+      "rejected",
+      "missing"
+    ]
+  },
+  "mapping_run_status": {
+    "kind": "control",
+    "doc": "P9: a whole mapping run. complete = every requested record answered or downgraded; incomplete = some records missing / rejected; failed = no usable answer; not_run = the stage has not run for these inputs; stale = computed for other policy / claim inputs",
+    "values": [
+      "complete",
+      "incomplete",
+      "failed",
+      "not_run",
+      "stale"
+    ]
+  },
+  "trigger_dimension": {
+    "kind": "control",
+    "doc": "P9 S8: the dimensions a sublimit / extension / limit clause's grounded wording states its trigger on (a characterisation - never 'triggered'; S9 evaluates it against the claim facts)",
+    "values": [
+      "circumstance",
+      "peril",
+      "stage",
+      "location",
+      "conveyance",
+      "subject",
+      "interest",
+      "event",
+      "expense",
+      "time",
+      "territorial"
+    ]
+  }
+}

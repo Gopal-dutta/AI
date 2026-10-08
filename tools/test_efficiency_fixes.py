@@ -79,13 +79,13 @@ def t_sarvam_page_alignment():
     print("\nE1. a short Sarvam job cannot shift the pages after it")
     from backend.ocr import sarvam_ocr as S
 
-    ok(S._align_to_pages(["a", "b", "c"], 3) == ["a", "b", "c"],
+    ok(S._align_to_pages(["a", "b", "c"], 3) == (["a", "b", "c"], False),
        "an exact answer passes through untouched")
-    ok(S._align_to_pages(["a", "c"], 3) == ["a", "c", ""],
-       "a short answer is padded, so no page moves index")
-    merged = S._align_to_pages(["a", "b", "c", "d"], 3)
-    ok(len(merged) == 3 and "c" in merged[-1] and "d" in merged[-1],
-       "a long answer folds the surplus into the last slot, dropping nothing")
+    ok(S._align_to_pages(["a", "c"], 3) == (["a", "c", ""], True),
+       "a short answer with no page separators is padded AND marked uncertain")
+    merged, unsure = S._align_to_pages(["a", "b", "c", "d"], 3)
+    ok(len(merged) == 3 and "c" in merged[-1] and "d" in merged[-1] and unsure,
+       "a long answer folds the surplus into the last slot, dropping nothing, marked uncertain")
 
     # The real failure: two chunks, the FIRST returning one text short.
     calls = []

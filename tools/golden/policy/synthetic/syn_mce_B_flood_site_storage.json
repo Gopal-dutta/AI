@@ -1,0 +1,127 @@
+{
+  "id": "syn_mce_B_flood_site_storage",
+  "kind": "synthetic",
+  "description": "MCE scenario B: flood damages material stored at site. AOG excess; storage warranty present, compliance unknown -> admissibility requires confirmation while the peril is covered (U-F).",
+  "scenario": "flood water enters the site stores",
+  "review": {
+    "status": "draft"
+  },
+  "uncertainty": true,
+  "expected_uncertain": [
+    "expected_derivation.claim_admissibility",
+    "expected_derivation.sublimits[v6].state"
+  ],
+  "policy_truth_ref": "policy_mce_synthetic.json",
+  "claim_truth": {
+    "loss_date": "2026-07-02",
+    "reported_cause": "flood water entered the site stores after heavy rain",
+    "normalized_peril": "flood_inundation",
+    "affected": [
+      {
+        "item": "pipes stored at site",
+        "subject_matter": "contract_works",
+        "property_category": "pipeline"
+      }
+    ],
+    "risk_stage": "site_storage",
+    "third_party_damage": "false",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S1",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "requires_confirmation",
+    "operative_value": {
+      "status": "resolved",
+      "vids": [
+        "v4"
+      ],
+      "reason_code": "MEASURES_DAMAGED_INTEREST"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v4",
+        "role": "operative_primary",
+        "reason_code": "MEASURES_DAMAGED_INTEREST"
+      },
+      {
+        "vid": "v1",
+        "role": "component",
+        "reason_code": "SI_COMPONENT"
+      },
+      {
+        "vid": "v7",
+        "role": "competitor",
+        "reason_code": "LIABILITY_NOT_MD"
+      },
+      {
+        "vid": "v13",
+        "role": "competitor",
+        "reason_code": "BI_NOT_MD"
+      },
+      {
+        "vid": "v8",
+        "role": "competitor",
+        "reason_code": "ADDON_NOT_PRIMARY_SI"
+      }
+    ],
+    "sublimits": [
+      {
+        "vid": "v5",
+        "state": "not_triggered",
+        "reason_code": "STAGE_NOT_TRIGGERED"
+      },
+      {
+        "vid": "v6",
+        "state": "potentially_applicable",
+        "reason_code": "WORDING_AMBIGUOUS"
+      }
+    ],
+    "excess": {
+      "status": "selected",
+      "vid": "v11",
+      "candidates": [
+        "v9",
+        "v11"
+      ],
+      "reason_code": "SPECIFIC_PERIL_OVERRIDES"
+    },
+    "warranties": [
+      {
+        "pid": "x2",
+        "present": true,
+        "applicable": "true",
+        "compliance": "unknown",
+        "consequence_known": false
+      }
+    ],
+    "missing_information": [
+      {
+        "fact": "storage warranty compliance",
+        "resolves": "survey observation of storage arrangement"
+      }
+    ]
+  },
+  "must_extract": [
+    "Completely erected value",
+    "Acts of God claims"
+  ],
+  "must_not_infer": [
+    "storage warranty breached",
+    "Location Clause definitely applies"
+  ],
+  "must_never_be_primary_si": [
+    "Third Party Liability any one accident",
+    "Removal of debris",
+    "Limit by Rail / Road any one conveyance",
+    "Limit as per Location Clause",
+    "Plant to be erected",
+    "ALOP sum insured (gross profit)"
+  ]
+}

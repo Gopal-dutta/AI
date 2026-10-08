@@ -1,0 +1,72 @@
+{
+  "id": "syn_mce_E_third_party",
+  "kind": "synthetic",
+  "description": "MCE scenario E: third-party house damaged during erection. Liability section engages; no material-damage insured value is operative.",
+  "scenario": "crane boom falls on a neighbouring house",
+  "review": {
+    "status": "draft"
+  },
+  "uncertainty": false,
+  "policy_truth_ref": "policy_mce_synthetic.json",
+  "claim_truth": {
+    "loss_date": "2026-05-20",
+    "reported_cause": "crane boom fell on a neighbouring house",
+    "normalized_peril": "impact",
+    "affected": [
+      {
+        "item": "neighbour's house",
+        "subject_matter": "third_party_property"
+      }
+    ],
+    "risk_stage": "construction_erection",
+    "third_party_damage": "true",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S2",
+        "interest": "liability",
+        "role": "liability"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "prima_facie_admissible",
+    "operative_value": {
+      "status": "none",
+      "vids": [],
+      "reason_code": "LIABILITY_NOT_MD",
+      "why": "a liability claim is measured against the liability limit, not an insured value"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v7",
+        "role": "limit",
+        "reason_code": "TRIGGER_MET"
+      },
+      {
+        "vid": "v4",
+        "role": "competitor",
+        "reason_code": "DIFFERENT_INTEREST"
+      }
+    ],
+    "excess": {
+      "status": "none"
+    },
+    "missing_information": []
+  },
+  "must_extract": [
+    "Third Party Liability any one accident"
+  ],
+  "must_not_infer": [
+    "material damage section responds"
+  ],
+  "must_never_be_primary_si": [
+    "Third Party Liability any one accident",
+    "Removal of debris",
+    "Limit by Rail / Road any one conveyance",
+    "Limit as per Location Clause",
+    "Plant to be erected",
+    "ALOP sum insured (gross profit)"
+  ]
+}

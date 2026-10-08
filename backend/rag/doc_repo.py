@@ -224,7 +224,11 @@ _DOC_FIELDS: Dict[str, Dict[str, str]] = {
         "affected_item_name": "The FULL 'Occurrence of loss' / affected-items line VERBATIM with ALL quantities and item types (e.g. 'Cable & Connector - 263 Nos / Conduit Pipe 1500 mtr / 5.07 KM Cable'). Do not summarise.",
         "item_quantities": ("EVERY distinct stolen/damaged/affected item listed anywhere in "
                             "this document, one entry each, exactly as printed. JSON array of "
-                            "{item, specification, quantity, unit, category}. 'item' is the item "
+                            "{item, specification, quantity, unit, category, context}. 'context' "
+                            "is where / how the item was held, carried or used and where it came "
+                            "from, in a few words, ONLY as this document states it (e.g. "
+                            "'withdrawn by cheque no. 123 from the bank; kept in the vehicle's "
+                            "storage box'), else null -- never inferred. 'item' is the item "
                             "name; 'specification' is its model/make/rating/size as printed and is "
                             "null when the document prints none; 'quantity' is the bare number and "
                             "is null when the document does not state one -- NEVER guess, infer or "
@@ -233,7 +237,14 @@ _DOC_FIELDS: Dict[str, Dict[str, str]] = {
                             "heading the document itself prints above the item, or null when it "
                             "prints none -- never invent a grouping. Do not summarise, do not merge "
                             "two printed lines into one, and do not drop an item because its "
-                            "quantity is unclear."),
+                            "quantity is unclear. A machine and each component the document "
+                            "states was damaged (its blower, control panel, ...) are items even "
+                            "with no quantity printed. An item recorded only as installed or "
+                            "present (fire extinguishers, hose reels, sprinklers) is not an "
+                            "affected item unless the document says it was damaged or affected. "
+                            "A total and its subsets ('20 cartons, of which 4 totally and 6 "
+                            "partially damaged') is ONE entry: the total, with the subsets in "
+                            "its context."),
         "date_of_loss": "Date of loss exactly as written.",
         "date_of_survey": "Date of survey exactly as written.",
         "location_of_loss": "Location of loss / site address.",
@@ -340,9 +351,20 @@ _FIRE_DOC_FIELDS: Dict[str, str] = {
                          "from a policy and never from an invoice for the "
                          "original purchase. JSON array of {description, "
                          "amount}, each amount exactly as printed."),
+    "insured_items": ("ONLY from a policy schedule, a policy annexure or a list "
+                      "of insured items attached to a policy: every INDIVIDUALLY "
+                      "listed insured item as a JSON array of {identifier (its "
+                      "serial / tag / machine number as printed), description, "
+                      "make, year, amount (its sum insured as printed)}, "
+                      "VERBATIM. Never from a claim form, estimate or challan."),
     "time_of_loss": ("Time at which the incident occurred or was first noticed, "
                      "exactly as written (e.g. 'about 5:00 AM', 'early "
                      "morning'), if the document states it."),
+    "repair_location": ("Where the damaged property was SENT FOR REPAIR / "
+                        "rewinding / servicing -- the repairer's name and "
+                        "address exactly as written -- if the document states "
+                        "it. Never the place where the loss occurred and never "
+                        "the insured's own premises."),
 }
 
 
@@ -471,7 +493,7 @@ Return exactly this shape:
     "type_of_policy": "<policy type, from the document title>",
     "policy_period": "<period of insurance, from and to, as printed>",
     "risk_location": "<risk location / insured premises address as printed in the schedule>",
-    "occupancy": "<the occupancy / type of shop / trade the POLICY prints for the risk, verbatim>"
+    "occupancy": "<the occupancy / type of shop / trade / nature of business / occupation / industry the POLICY prints for the risk, verbatim>"
   }},
   "sum_insured_rows": [
     {{"sl_no": "2", "description": "<insured item or property category VERBATIM>",
@@ -479,17 +501,23 @@ Return exactly this shape:
       "section": "<policy section / cover heading>", "value_kind": "main_si"}}
   ],
   "excess": [{{"claim_type": "<peril or section the excess applies to>", "text": "<excess clause VERBATIM>", "section": "<section or empty>"}}],
-  "property_definitions": [{{"name": "<insured property term, e.g. Contents>", "definition": "<the policy's own definition VERBATIM>"}}]
+  "property_definitions": [{{"name": "<insured property term, e.g. Contents>", "definition": "<the policy's own definition VERBATIM>"}}],
+  "insured_items": [{{"identifier": "<the item's own serial / tag / machine number as printed>", "description": "<item description VERBATIM>", "make": "<maker as printed, or empty>", "year": "<year as printed, or empty>", "amount": "<its sum insured exactly as printed, or empty>"}}],
+  "section_terms": [{{"section": "<the section EXACTLY as written in sum_insured_rows>", "kind": "<cover_wording | limit | condition | warranty | clause | exclusion | qualifier>", "text": "<the term VERBATIM>", "limit": "<its monetary limit as printed, or empty>"}}]
 }}
 
 RULES — follow every one:
-1. Return ONLY these keys. Do NOT return clauses, warranties, conditions,
-   exclusions, add-on covers, co-insurance, premium or tax data.
+1. Return ONLY these keys. Do NOT return the policy's GENERAL clauses,
+   warranties, conditions, exclusions or add-on covers (the ones that apply to
+   the whole policy), co-insurance, premium or tax data. The only policy terms
+   returned are "section_terms" (rule 15).
 2. "sum_insured_rows": EVERY sum-insured line the schedule prints, in every
    section (building, contents, stock, plant and machinery, money, burglary,
    electronic equipment, ...), in the schedule's own order, with its level and
-   section. Return all of them: which ones apply to this loss is decided later
-   from the claim, never here.
+   section. A section's own MONETARY sub-limit (per transit, per event, per
+   item, in safe, in till) is a row of that section with "value_kind":
+   "sub_limit", one level below the row it limits. Return all of them: which
+   ones apply to this loss is decided later from the claim, never here.
 3. NEVER decide what a number means from its size. Decide from its printed
    label, its column header, its row description and its section heading.
 4. NEVER return a premium, GST/IGST/CGST/SGST, stamp duty, discount or tax as a
@@ -510,9 +538,24 @@ RULES — follow every one:
    VERBATIM.
 11. "occupancy": ONLY what the POLICY prints as the occupancy / type of shop /
    trade of the insured risk. Never infer it from the insured's name or from
-   any other document. If the policy prints none, return "".
+   any other document. Any of its labels counts (occupancy, type of shop,
+   trade, nature of business, occupation, industry). A placeholder such as
+   "Others" or "N.A." is not an occupancy. If the policy prints none, return "".
 12. NO RELEVANCE JUDGEMENT HERE: no "applies_to_loss" and no "relevance" key.
 13. WRITE EVERY VALUE IN FULL — never abbreviate, never end with "...".
+14. "insured_items": ONLY when the schedule or an annexure lists insured
+   items INDIVIDUALLY (machines, equipment, vehicles, assets), one entry per
+   listed item, VERBATIM, in the printed order. A category total ("Plant and
+   Machinery") is a sum insured row, not an insured item. None listed -> [].
+15. "section_terms": for each section that carries a sum-insured row, ONLY the
+   terms the schedule prints FOR THAT SECTION and that say what the section
+   covers or how it responds: its cover wording / scope (what property, where,
+   in what circumstances -- e.g. in transit, in safe, in premises), its limits
+   (per transit, per event, per item, in safe, in till), and the conditions,
+   warranties, clauses, exclusions and qualifiers written specifically for it.
+   "section" is copied exactly from that section's sum_insured_rows entry.
+   Never a term that applies to the whole policy, never boilerplate, never a
+   premium or tax line. A section with no such terms gets none. VERBATIM.
 
 Return ONLY the JSON object."""
 
@@ -530,9 +573,13 @@ _LOSS_CTX_FIELDS: List[Tuple[str, Tuple[str, ...]]] = [
     ("Date of loss",                ("date_of_loss",)),
     ("Location of loss",            ("location_of_loss", "place_of_loss")),
     ("Type of policy",              ("type_of_policy",)),
-    ("Policy sum insured (as extracted)", ("sum_insured",)),
-    ("Policy excess (as extracted)", ("policy_excess", "deductible_excess")),
-    ("Cause of loss",               ("cause_of_loss",)),
+    # The brief is the LOSS as the case documents establish it. Policy values
+    # (the extracted sum insured / excess) are not loss evidence: handing the
+    # classifier the extracted excess to judge the excess rows is circular,
+    # and the figures are what it must never judge from.
+    ("Affected item",               ("affected_item_name",)),
+    ("Cause of loss (as reported; not established unless the survey confirms it)",
+                                    ("cause_of_loss",)),
     ("Incident in brief",           ("incident_in_brief",)),
     ("Nature and extent of damage", ("nature_extent_of_damage",)),
     ("Observation and findings",    ("observation_and_findings",)),
@@ -698,7 +745,8 @@ def extract_policy_structure(fn: str, cache_bundle: str, router,
         return ({}, False) if return_status else {}
     # Keep only the keys we asked for, and only in the shapes we asked for.
     out: Dict[str, Any] = {}
-    for k in (("sum_insured_rows", "excess", "property_definitions") if _fire
+    for k in (("sum_insured_rows", "excess", "property_definitions", "insured_items",
+               "section_terms") if _fire
               else ("sum_insured_rows", "co_insurance", "excess", "clauses",
                     "warranties", "conditions", "exclusions", "addon_covers")):
         v = data.get(k)
@@ -780,8 +828,15 @@ def extract_policy_structure_all(fn: str, cache_bundle: str, router,
             window=None if use_bundle else w,
             domain_hints=domain_hints, return_status=True, profile=profile)
         if ok:
+            # Provenance: every row carries the pages it was read from (the
+            # window that produced it), so a printed Sum Insured / excess /
+            # provision can be traced to its page. No call, no row changed.
+            for _rows in (data or {}).values():
+                for _r in (_rows if isinstance(_rows, list) else []):
+                    if isinstance(_r, dict):
+                        _r.setdefault("source_pages", label)
             return data, []
-        halves = (_split_window(w, max(4000, len(w[2]) // 2))
+        halves =(_split_window(w, max(4000, len(w[2]) // 2))
                   if depth < _RECOVERY_MAX_DEPTH else [w])
         if len(halves) <= 1:
             log.warning("policy_structure for %s window %s remains INCOMPLETE; "
@@ -1256,6 +1311,10 @@ def _ps_row_key(r: Dict[str, Any]) -> str:
     """Identity of a policy-structure row, for cross-window de-duplication."""
     name = str(r.get("description") or r.get("name") or r.get("claim_type")
                or r.get("insurer") or "")
+    if r.get("identifier"):            # two identical machines differ by tag
+        name = str(r["identifier"]) + " " + name
+    if not name and r.get("text"):     # a section term: its section + wording
+        name = "%s %s %s" % (r.get("section") or "", r.get("kind") or "", r["text"])
     val = str(r.get("amount") or r.get("value") or r.get("limit")
               or r.get("share") or "")
     return (re.sub(r"\s+", " ", name).strip().lower() + "|"
@@ -1500,10 +1559,22 @@ For EVERY row id listed, decide whether that row applies to the reported loss.
 
 Judge from the row's own label, its section and its kind, against the reported
 cause and the affected property. NEVER judge from the size of a figure and
-never from whether words like "sum", "loss" or "premium" appear near it. A
-section heading applies when any of its children do. When the case does not say
-enough to decide, answer true -- keeping a row costs the surveyor a glance,
-dropping a real one costs the claim.
+never from whether words like "sum", "loss" or "premium" appear near it, and
+never from a single shared word ("motor" in a clause does not make it apply to
+a motor loss). A section heading applies when any of its children do.
+
+THREE answers, not two:
+  true         -- the reported loss (what was affected, how, the cause, the
+                  section that responds) materially connects this row to it;
+  false        -- it does not: another property, another peril, another
+                  section, or administrative boilerplate;
+  "uncertain"  -- the reported loss does not say enough to decide either way.
+Never answer true merely to be safe: an uncertain row is kept for the
+surveyor, one click away, and is not printed as applicable.
+
+A REPORTED, ALLEGED or SUSPECTED cause is not an established cause. Judge
+against what the reported loss actually establishes; a row that applies only
+if an unconfirmed cause is true is "uncertain", not true.
 
 EXCLUSIONS are the exception to that default. A policy prints dozens of
 standard exclusions and almost none of them bears on any one loss. An
@@ -1521,10 +1592,11 @@ this loss, the affected property, the coverage that responds or the assessment
 of this claim; administrative boilerplate with no bearing on it does not.
 
 Return STRICT JSON only, no commentary:
-{"rows": [{"id": "<id exactly as given>", "applies_to_loss": true,
+{"rows": [{"id": "<id exactly as given>",
+           "applies_to_loss": true | false | "uncertain",
            "relevance": "<max 12 words>"}]}
 
-"relevance" is REQUIRED on a row you answer true, and on every sum_insured_rows
+"relevance" is REQUIRED on a row you answer true or "uncertain", and on every sum_insured_rows
 row whatever you answer -- those two are the only reasons anything reads. OMIT
 "relevance" entirely on any other row you answer false: the verdict is the
 answer there, and a sentence explaining a rejected exclusion is never shown to
@@ -1534,14 +1606,12 @@ Every id must appear exactly once. Do not add, remove, reword or re-value any
 row -- your answer changes a flag and a reason, nothing else.
 """
 
-# Appended ONLY for a policy read under the Fire extraction profile. The Fire
-# ILA prints the sum-insured rows that apply to THIS loss and nothing else, so
-# the "answer true when unsure" default above -- right for an Engineering
-# schedule, where a declared value is preserved on its section anyway -- would
-# print every row a package policy carries.
+# Appended ONLY for a policy read under the Fire extraction profile: the Fire
+# ILA states only the cover that responds to THIS loss, so a Fire schedule row
+# the reported loss does not connect to the damaged property is false, not
+# "uncertain".
 _FIRE_REJUDGE_ADDENDUM = """
-FIRE / PROPERTY POLICY. For sum_insured_rows and excess rows the "answer true
-when unsure" default above does NOT apply. A sum_insured_rows row applies ONLY
+FIRE / PROPERTY POLICY. A sum_insured_rows row applies ONLY
 when the property it insures is part of what was damaged or claimed in this
 loss AND its section's peril is this loss's peril: a burglary, money or theft
 section does not respond to a fire unless the reported loss says so, and a
@@ -1588,6 +1658,86 @@ def _rejudge_rows_block(ps: Dict[str, Any]) -> List[Tuple[str, str]]:
     return out
 
 
+# ── Section evidence for the relevance judgement ─────────────────────────────
+# A row label alone ("<cover name> | section: <section heading>") does not
+# say what the section covers. Whether it responds to a loss often depends on
+# the section's OWN wording -- in transit / in safe / in premises, its per-
+# transit or per-event limit, the conditions and warranties written for it --
+# and a classifier that is never shown them can only answer "uncertain". A
+# policy read that keeps those terms (the Fire read's `section_terms`, rule 15)
+# gets them handed to the judgement, grouped by section, for the sections the
+# batch is judging. Evidence only: the terms are not rows to answer, nothing is
+# printed from them, and a policy that carries none sends the prompt unchanged.
+_SECTION_TERM_MAX = 10          # terms per section
+_SECTION_TERM_CHARS = 300       # characters per term
+
+_SECTION_EVIDENCE_ADDENDUM = """
+POLICY SECTION EVIDENCE. After the rows, some sections carry the terms the
+schedule prints for THAT section: what it covers (which property, where, in
+what circumstances), its limits, and the conditions, warranties, clauses and
+exclusions written for it. They are evidence for judging that section's rows;
+they are NOT rows and get no answer. Judge a sum_insured_rows or excess row
+from the reported loss AND its section's evidence: a section whose own wording
+covers the property and the circumstances of this loss is connected to it; a
+section whose wording covers neither is not. A condition or warranty of the
+section is part of what the section says -- it does not by itself make a row
+true or false. Answer "uncertain" only when the loss and the section's
+evidence together still leave the connection open.
+"""
+
+
+def _norm_section(s: Any) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(s or "").lower()).strip()
+
+
+def _section_terms_by_section(ps: Dict[str, Any]) -> Dict[str, List[Tuple[str, Dict[str, Any]]]]:
+    """{normalised section: [(term id, term row)]} of a policy's section terms."""
+    out: Dict[str, List[Tuple[str, Dict[str, Any]]]] = {}
+    for i, t in enumerate(ps.get("section_terms") or []):
+        if not isinstance(t, dict) or not str(t.get("text") or "").strip():
+            continue
+        sec = _norm_section(t.get("section"))
+        if sec:
+            out.setdefault(sec, []).append(("section_terms:%d" % i, t))
+    return out
+
+
+def _terms_for_section(terms: Dict[str, List[Tuple[str, Dict[str, Any]]]],
+                       section: Any) -> Tuple[str, List[Tuple[str, Dict[str, Any]]]]:
+    """(matched section key, its terms) -- the exact section, else the one
+    section whose name contains / is contained in this one."""
+    sec = _norm_section(section)
+    if not sec or not terms:
+        return "", []
+    if sec in terms:
+        return sec, terms[sec][:_SECTION_TERM_MAX]
+    near = [k for k in terms if len(k) >= 4 and (k in sec or sec in k)]
+    if len(near) == 1:
+        return near[0], terms[near[0]][:_SECTION_TERM_MAX]
+    return "", []
+
+
+def _section_evidence_block(ps: Dict[str, Any], batch_rows: List[Dict[str, Any]],
+                            terms: Dict[str, List[Tuple[str, Dict[str, Any]]]]) -> str:
+    """The evidence listing for the sections this batch's rows belong to."""
+    seen, parts = set(), []
+    for r in batch_rows:
+        key, got = _terms_for_section(terms, r.get("section"))
+        if not got or key in seen:
+            continue
+        seen.add(key)
+        head = str(got[0][1].get("section") or r.get("section") or "").strip()
+        lines = ["[%s]" % head]
+        for tid, t in got:
+            txt = re.sub(r"\s+", " ", str(t.get("text") or "")).strip()
+            if len(txt) > _SECTION_TERM_CHARS:
+                txt = txt[:_SECTION_TERM_CHARS].rstrip() + " ..."
+            kind = str(t.get("kind") or "term").strip() or "term"
+            lines.append("  - %s :: %s: %s" % (tid, kind, txt))
+        parts.append("\n".join(lines))
+    return "\n".join(parts)
+
+
 # Exceptions that mean the CODE is wrong, not that the provider or the
 # document was. Never swallowed silently (R-5).
 _BUG_EXC = (NameError, AttributeError, ImportError, TypeError, IndexError,
@@ -1614,13 +1764,28 @@ def rejudge_policy_relevance(ps: Dict[str, Any], loss_context: str, router,
     # through `stale` (never written into `ps` - the policy structure carries
     # business data only). The flags themselves are never invented.
     _stale_rows: List[str] = [] if stale is None else stale
+    _terms = _section_terms_by_section(ps)
+
+    def _row_of(rid: str):
+        lk, _, idx = rid.rpartition(":")
+        try:
+            r = (ps.get(lk) or [])[int(idx)]
+        except (ValueError, IndexError, TypeError):
+            return None
+        return r if isinstance(r, dict) else None
+
     for start in range(0, len(rows), _REJUDGE_BATCH):
         batch = rows[start:start + _REJUDGE_BATCH]
         listing = "\n".join("%s :: %s" % (rid, desc) for rid, desc in batch)
+        evidence = _section_evidence_block(
+            ps, [r for r in (_row_of(rid) for rid, _ in batch) if r], _terms) if _terms else ""
         prompt = (_REJUDGE_PROMPT
                   + (_FIRE_REJUDGE_ADDENDUM if profile == "fire" else "")
+                  + (_SECTION_EVIDENCE_ADDENDUM if evidence else "")
                   + "\n\n===== REPORTED LOSS =====\n" + loss_context
-                  + "\n\n===== POLICY ROWS (id :: label) =====\n" + listing)
+                  + "\n\n===== POLICY ROWS (id :: label) =====\n" + listing
+                  + ("\n\n===== POLICY SECTION EVIDENCE (not rows; no answer) =====\n"
+                     + evidence if evidence else ""))
         try:
             from backend.llm.router import call_with_completion
             with _CALL_GATE():
@@ -1681,10 +1846,31 @@ def rejudge_policy_relevance(ps: Dict[str, Any], loss_context: str, router,
                 # through the back door: the row must stay unjudged so the
                 # report withholds it and the surveyor is offered it.
                 continue
-            row["applies_to_loss"] = bool(v.get("applies_to_loss"))
+            # Three states. `bool()` is wrong here: bool("false") is True, and
+            # an "uncertain" answer is neither verdict.
+            _av = v.get("applies_to_loss")
+            _as = str(_av).strip().lower()
+            if _av is True or _as in ("true", "yes", "1"):
+                row["applies_to_loss"] = True
+            elif _av is False or _as in ("false", "no", "0"):
+                row["applies_to_loss"] = False
+            elif _as in ("uncertain", "unsure", "unknown", "undetermined"):
+                row["applies_to_loss"] = "uncertain"
+            else:
+                continue                      # not a verdict: the row stays unjudged
             rel = str(v.get("relevance") or "").strip()
             if rel:
                 row["relevance"] = rel[:120]
+            # Provenance: the section terms this verdict was judged with.
+            _, _shown = _terms_for_section(_terms, row.get("section")) if evidence else ("", [])
+            if _shown:
+                row["section_evidence"] = [
+                    {"term": tid, "kind": str(t.get("kind") or ""),
+                     "document": fn or str(t.get("source_file") or ""),
+                     "pages": str(t.get("source_pages") or "")}
+                    for tid, t in _shown]
+            else:
+                row.pop("section_evidence", None)
             changed = True
     return changed
 
@@ -1919,12 +2105,28 @@ def build_repo(
                         .encode("utf-8", "ignore")).hexdigest()
         for fn, fpages in groups.items()
     }
+    # POLICY_ENGINE=v2 (read at call time): the Policy Intelligence Engine's native
+    # policy read (P8) REPLACES the v1 policy reads of a policy document. Under v1
+    # (the default) the engine's reader is never imported and nothing below changes.
+    from backend.policy_engine import engine_version as _pe_version
+    _pe_v2 = _pe_version() == "v2"
+    _pe_extract = None
+    _ok_profiles = {profile}
+    if _pe_v2:
+        from backend.policy_engine import extract as _pe_extract
+        # a native read (profile + "+p8") is current under v2; a v1 extraction is reused
+        # as it is (the P7 converter reads it) — re-reading it is the billed
+        # rebuild_case --extraction decision, never automatic. Under v1 a native read is
+        # not v1's own extraction, so it is re-extracted.
+        _ok_profiles.add(profile + _pe_extract.PROFILE_SUFFIX)
     to_extract = [
         fn for fn in groups
         if fn not in prev_docs
         or not (prev_docs.get(fn, {}) or {}).get("fields")
         or (prev_docs.get(fn, {}) or {}).get("src_hash") != src_hash[fn]
-        or (prev_docs.get(fn, {}) or {}).get("extraction_profile", "") != profile
+        or (prev_docs.get(fn, {}) or {}).get("extraction_profile", "") not in _ok_profiles
+        # a native read made by another version of the reader is not this reader's output
+        or (_pe_extract is not None and not _pe_extract.read_current(prev_docs.get(fn, {}) or {}))
     ]
     reused = [fn for fn in groups if fn not in to_extract]
     if reused:
@@ -2057,8 +2259,53 @@ def build_repo(
                 "src_hash": src_hash.get(fn, ""), "ps_ctx": "",
                 "extraction_profile": "fire"}
 
+    def _p8_policy_doc(fn: str, dtype: str, lay, rt) -> Dict[str, Any]:
+        """POLICY_ENGINE=v2: the ONE read of a policy document (P8, backend.policy_engine
+        .extract) — it replaces the flat menu call, the structured policy pass and the Fire
+        policy read for this document. The prompt carries the document's own text and its
+        S0 role only (never the case digest: it holds claim documents). The flat policy
+        facts and `policy_structure` are its one-way back-compat projection."""
+        def _p8_call(prompt: str, prefix: str, mt: int) -> Tuple[str, bool]:
+            try:
+                from backend.llm.router import call_with_completion
+                with _case_scope(_ledger_case, _pe_extract.READ_OP, document=fn):
+                    with _CALL_GATE():
+                        oc = call_with_completion(router, "cached_complete", prompt,
+                                                  cache_context=prefix, task="deep",
+                                                  max_tokens=mt, system=_pe_extract.SYSTEM)
+                return oc.text, oc.complete
+            except _BUG_EXC as e:
+                log.error("policy read BUG for %s: %s: %s", fn, type(e).__name__, e, exc_info=True)
+                return "", False
+            except Exception as e:
+                log.warning("policy read call failed for %s: %s", fn, e)
+                return "", False
+        read = _pe_extract.read_document(
+            fn, [], _p8_call, layout=lay, workers=_max_concurrent(),
+            window_chars=int(os.getenv("POLICY_READ_WINDOW_CHARS") or 0) or None,
+            max_depth=_RECOVERY_MAX_DEPTH, max_calls=_RECOVERY_MAX_CALLS)
+        flat, fpages = _pe_extract.legacy_fields(read, profile)
+        if read.incomplete_units:
+            log.warning("policy read of %s: unit(s) %s NOT completed — their content is not in "
+                        "the model", fn, ", ".join(read.incomplete_units))
+        return {"doc_type": dtype, "fields": flat, "field_pages": fpages,
+                "incomplete_windows": list(read.incomplete_units), "ps_skipped": "",
+                "src_hash": src_hash.get(fn, ""), "ps_ctx": "",
+                "extraction_profile": profile + _pe_extract.PROFILE_SUFFIX,
+                "policy_route": rt, "policy_read": read.to_dict()}
+
     def _extract_one_inner(fn: str, prime: bool = False) -> Tuple[str, Dict[str, Any]]:
         dtype = doc_types[fn]
+        _p8_route = None
+        if _pe_v2 and dtype in ("POLICY", "ENDORSEMENT"):
+            # S0 routes the read: a document P2 does not establish as policy-class
+            # (claim form, not_policy, unknown) is claim evidence and keeps the menu
+            # below — but no v1 policy read runs on it under v2.
+            _lay = _pe_extract.layout_for(fn, [{"page_no": p, "text": tx}
+                                              for _, p, tx in groups[fn]])
+            _p8_route = _pe_extract.route(_lay)
+            if _p8_route["read"]:
+                return fn, _p8_policy_doc(fn, dtype, _lay, _p8_route)
         question = _build_doc_question(dtype, fn)
         # U-3: read the WHOLE document. One window = one call, exactly as
         # before. A document longer than the window is split on page boundaries
@@ -2071,7 +2318,7 @@ def build_repo(
         # FIRE: a policy schedule is read ONCE, by the Fire question alone. A
         # policy-classified document that carries no schedule (a registration
         # certificate) is an ordinary claim document and takes the menu below.
-        if _fire and dtype in ("POLICY", "ENDORSEMENT") and looks_like_schedule(
+        if _fire and not _pe_v2 and dtype in ("POLICY", "ENDORSEMENT") and looks_like_schedule(
                 " ".join(tx for _, _, tx in groups[fn]), fn in _ps_forced):
             return fn, _fire_policy_doc(fn, dtype, windows)
 
@@ -2241,7 +2488,9 @@ def build_repo(
         # the same cached bundle, and is cached by src_hash with everything
         # else, so it costs once per document version.
         _ps_skipped = ""
-        if dtype in ("POLICY", "ENDORSEMENT"):
+        if _p8_route is not None:
+            _ps_skipped = _p8_route["reason"]
+        elif dtype in ("POLICY", "ENDORSEMENT"):
             _full = " ".join(tx for _, _, tx in groups[fn])
             if not looks_like_schedule(_full, fn in _ps_forced):
                 _ps_skipped = ("only %d of %d policy-schedule signal(s)"
@@ -2263,6 +2512,9 @@ def build_repo(
                                   for k, v in ps.items()})
                 except Exception as e:
                     log.warning("policy_structure skipped for %s: %s", fn, e)
+        # a v2-routed policy-class record is marked as v2's: v1 never reuses it as its own (v1 would
+        # also have run its structure pass on it). Under v1 this is exactly `profile`.
+        _xp = profile + (_pe_extract.PROFILE_SUFFIX if _p8_route is not None else "")
         return fn, {"doc_type": dtype, "fields": cleaned,
                     "field_pages": field_pages,
                     "incomplete_windows": _incomplete_flat,
@@ -2275,7 +2527,8 @@ def build_repo(
                     # ONE relevance stage run for it. Stamping ctx_hash here
                     # would let that stage skip a document nothing had judged.
                     "ps_ctx": "",
-                    **({"extraction_profile": profile} if profile else {})}
+                    **({"extraction_profile": _xp} if _xp else {}),
+                    **({"policy_route": _p8_route} if _p8_route is not None else {})}
 
     # Parallel — extraction calls are independent. Only NEW documents are sent.
     #
@@ -2390,7 +2643,8 @@ def build_repo(
     if _fire:
         # The Fire narrative reads the claim documents; what it needs from the
         # policy arrives as the structured facts of the ONE policy read.
-        narrative_bundle = _build_cache_bundle(_claim_groups, doc_types=doc_types)
+        narrative_bundle = _build_cache_bundle(
+            fire_narrative_groups(groups, _claim_groups, documents), doc_types=doc_types)
 
     repo = {
         "documents": documents,
@@ -2452,6 +2706,24 @@ def repo_get(
                     return c["value"], c["source"]
     first = candidates[0]
     return first["value"], first["source"]
+
+
+_FIRE_LOSS_EVIDENCE_KEYS = ("date_of_loss", "location_of_loss", "affected_item_name",
+                            "cause_of_loss_short", "time_of_loss")
+
+
+def fire_narrative_groups(groups: Dict[str, Any], claim_groups: Dict[str, Any],
+                          documents: Dict[str, Any]) -> Dict[str, Any]:
+    """The documents the Fire narrative reads: every claim document, plus a
+    POLICY-classified document that was NOT read as the schedule (ps_skipped)
+    and carries loss evidence -- a claim form the classifier called POLICY.
+    Leaving it out lost its facts from every section. The schedule itself
+    stays out: its facts arrive structured from the one policy read."""
+    def _loss_doc(fn):
+        d = documents.get(fn) or {}
+        return bool(d.get("ps_skipped")) and any(
+            (d.get("fields") or {}).get(k) for k in _FIRE_LOSS_EVIDENCE_KEYS)
+    return {fn: fp for fn, fp in groups.items() if fn in claim_groups or _loss_doc(fn)}
 
 
 def repo_get_all(repo: Dict[str, Any], field_key: str) -> List[Dict[str, Any]]:

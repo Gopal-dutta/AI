@@ -99,7 +99,11 @@ def _run_ingestion(session_id: str, file_paths: list[str], filenames: list[str])
             })
         except Exception:
             pass
-        result   = pipeline.ingest_files(file_paths, progress_cb=_progress_cb)
+        # OCR cleanup, table formatting and embeddings are billed calls; they
+        # belong to this case's ledger, not to nobody's.
+        from backend.llm.router import case_scope
+        with case_scope(session_id, "ingest"):
+            result = pipeline.ingest_files(file_paths, progress_cb=_progress_cb)
 
         elapsed = result.get("elapsed_s", 0)
         status  = (
@@ -174,8 +178,10 @@ def _run_ingestion(session_id: str, file_paths: list[str], filenames: list[str])
         try:
             from backend.rag.report_prefetch import precompute_report_assets
             include_obs = os.getenv("REPORT_PREFETCH_OBSERVATION", "true").lower() == "true"
+            _dept, _rtype, _sub = case_report_profile(session_id)
             out = precompute_report_assets(
-                session_id, None, include_observation=include_obs)
+                session_id, None, include_observation=include_obs,
+                department=_dept, report_type=_rtype, sub_type=_sub)
             if out.get("status") == "ready":
                 save_message(
                     session_id,
@@ -186,8 +192,34 @@ def _run_ingestion(session_id: str, file_paths: list[str], filenames: list[str])
         except Exception:
             pass
 
-    t = threading.Thread(target=_background_llm_work, daemon=True)
+    def _scoped_background_llm_work():
+        from backend.llm.router import case_scope
+        with case_scope(session_id, "ingest_background"):
+            _background_llm_work()
+
+    t = threading.Thread(target=_scoped_background_llm_work, daemon=True)
     t.start()
+
+
+def case_report_profile(session_id: str) -> tuple:
+    """(department, report_type, sub_type) of the upload-time prefetch, from the
+    case's OWN claim record (_api_fields.json): claim type FIRE is the Fire ILA
+    profile; anything else, or no record, keeps the Engineering default. A
+    prefetch of the wrong department is a whole billed run nobody asked for -- and
+    it ran beside the Report Builder's own run of the right one, each extracting
+    the same documents."""
+    try:
+        from backend.rag.ingestion import session_upload_dir
+        with open(os.path.join(session_upload_dir(session_id), "_api_fields.json"),
+                  encoding="utf-8") as f:
+            api = json.load(f) or {}
+        ct = str((api.get("mapped_fields") or {}).get("_api_claim_type")
+                 or (api.get("raw_summary") or {}).get("claimType") or "").strip().upper()
+    except Exception:
+        ct = ""
+    if ct == "FIRE":
+        return "Fire", "ILA", "Fire"
+    return "Engineering", "ILA", "Solar"
 
 
 @router.post("/upload")

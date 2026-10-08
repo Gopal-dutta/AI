@@ -1,0 +1,12 @@
+{
+  "doc_id": "src_flattened_ocr",
+  "description": "Flattened OCR text: figures and labels on lines with no recoverable grid. Must fall back to quotes-only; no table may be invented.",
+  "synthetic": true,
+  "pages": [
+    {
+      "page_no": 1,
+      "method": "tesseract(conf=0.71)",
+      "text": "POLICY SCHEDULE\nPolicy No SYN-FL-01\nPeriod of Insurance 01-01-2026 to 31-12-2026\nSum Insured\nBuilding 5,00,000 Stock NIL Plant and Machinery 12,00,000\nExcess 5% of claim subject to minimum Rs 10,000\nPremium Rs 4,500"
+    }
+  ]
+}

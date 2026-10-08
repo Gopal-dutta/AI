@@ -127,12 +127,14 @@ def pts(text):
 
 _seven = ["Finding number %d about the reported loss." % i for i in range(1, 8)]
 _ila = occ("ILA", _seven)
-# 43 -- the section ceiling is 7 points and the deterministic delay point is
-# counted WITHIN it: it is never added on top of an already-full list.
-check("H  seven generated points cap at the section ceiling",
-      len([l for l in pts(_ila) if "Delay in Intimation" not in l]) == 6)
-check("H  a >14-day delay takes the last slot, not an extra one",
-      len(pts(_ila)) == 7 and "Delay in Intimation" in _ila)
+# Report-quality pass (2026-10-07): there is NO deterministic ceiling -- a cap
+# dropped supported material points. Every generated point prints, and the
+# deterministic delay point is added exactly once, at the end.
+check("H  every generated point prints (no numeric cap drops evidence)",
+      len([l for l in pts(_ila) if "Delay in Intimation" not in l]) == 7)
+check("H  a >14-day delay is ONE deterministic point, last",
+      len(pts(_ila)) == 8 and "Delay in Intimation" in pts(_ila)[-1]
+      and _ila.count("Delay in Intimation") == 1)
 check("G  the FSR of the same case carries no delay point",
       "Delay in Intimation" not in occ("FSR", _seven), "MOCKED WORKFLOW")
 check("I  two supported findings stay two",
@@ -204,7 +206,8 @@ check("L  a bare cover name is unchanged",
 # The relevance verdict is asked PER LIST now: a policy row prints only when it
 # governs this loss, and an EXCLUSION with no verdict at all is held back
 # instead of printed (repo_fill._FAIL_CLOSED_LISTS).
-check("L  no cover is invented", '_relevant(r, pkey)' in _FSRC)
+check("L  no cover is invented", 'policy_decision(r, _app, _act)' in _FSRC
+      and "if _dec == APPLICABLE:" in _FSRC)
 check("L  automatic inclusion fails closed on every policy list",
       all(RF._relevant({}, _l) is False for _l in
           ("clauses", "warranties", "conditions", "exclusions", "excess",

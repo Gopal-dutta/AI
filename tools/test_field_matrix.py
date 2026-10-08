@@ -106,6 +106,10 @@ M = [
      "superseded by affected_items_specification"),
     ("affected_items_specification", "evidence", "repo_narrative", "common",
      "both", True, "blank"),
+    # The Builder's affected-items TABLE (affected_items.py): the surveyor's rows,
+    # printed as the full-width table; render proved in test_affected_items_table.
+    ("affected_items_rows", "user", "none", "prefetch", "both", False,
+     "the affected-items table rows; derived from affected_items_specification when untouched"),
     # Fallback for affected_items_specification (proved in t_fallbacks).
     ("item_description", "evidence", "repo_narrative", "common", "both", False,
      "fallback for affected_items_specification"),

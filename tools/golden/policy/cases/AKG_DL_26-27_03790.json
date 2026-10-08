@@ -1,0 +1,318 @@
+{
+  "id": "AKG_DL_26-27_03790",
+  "kind": "real",
+  "description": "Burglary floater; theft of stock from a warehouse. Stock value measures the damaged interest; the per-location limit is a separate cap; office equipment carries no declared value.",
+  "scenario": "theft of stock from the insured warehouse",
+  "source_files": [
+    "Cases/3790/Burglary Policy.PDF"
+  ],
+  "review": {
+    "status": "draft",
+    "disputed": [
+      {
+        "field": "expected_derivation.claim_admissibility",
+        "question": "Burglary wording normally needs forcible and violent entry; the documents report 'theft'. Drafted requires_confirmation with that missing fact."
+      }
+    ]
+  },
+  "uncertainty": false,
+  "policy_truth": {
+    "program_family": "burglary_housebreaking",
+    "recognition_level": "known_family",
+    "documents": [
+      {
+        "doc": "Burglary Policy.PDF",
+        "role": "schedule"
+      }
+    ],
+    "sections": [
+      {
+        "sid": "S1",
+        "title": "Details of assets covered under the Policy",
+        "family": "burglary_housebreaking",
+        "interest": "material_damage",
+        "insuring_status": "granted",
+        "heading_present": true,
+        "subject_matters": [
+          "stock",
+          "furniture_fixture"
+        ],
+        "coverage_basis": [
+          "floater"
+        ]
+      }
+    ],
+    "values": [
+      {
+        "vid": "v1",
+        "sid": "S1",
+        "label": "Stocks of all kind related to insured trade including goods held in trust",
+        "raw": "587200000",
+        "amount": 587200000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Burglary Policy.PDF"
+        },
+        "subject_matter": "stock"
+      },
+      {
+        "vid": "v2",
+        "sid": "S1",
+        "label": "FFF",
+        "raw": "3000000",
+        "amount": 3000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Burglary Policy.PDF"
+        },
+        "subject_matter": "furniture_fixture"
+      },
+      {
+        "vid": "v3",
+        "sid": "S1",
+        "label": "Office Equipments",
+        "raw": "0",
+        "amount": 0,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "policy_si",
+        "value_state": "declared_zero",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Burglary Policy.PDF"
+        },
+        "subject_matter": "electronic_equipment"
+      },
+      {
+        "vid": "v4",
+        "sid": "S1",
+        "label": "Limit per Location",
+        "raw": "590200000",
+        "amount": 590200000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "sublimit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Burglary Policy.PDF"
+        },
+        "aggregation_basis": "any_one_location"
+      },
+      {
+        "vid": "v5",
+        "sid": "S1",
+        "label": "Theft Extension",
+        "raw": "590200000",
+        "amount": 590200000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "addon_limit",
+        "value_state": "figure",
+        "limit_type": "monetary",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Burglary Policy.PDF"
+        }
+      },
+      {
+        "vid": "v6",
+        "sid": "S1",
+        "label": "Special Conditions - Excess",
+        "raw": "EXCESS-5% OF CLAIM AMOUNT SUB. TO MIN. OF RS 10000/-",
+        "amount": null,
+        "currency": {
+          "code": "INR",
+          "status": "explicit",
+          "evidence": {
+            "quote": "MIN. OF RS 10000/-",
+            "page": 1
+          }
+        },
+        "value_concept": "deductible",
+        "value_state": "wording",
+        "limit_type": "percentage",
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Burglary Policy.PDF"
+        },
+        "percentage": 5
+      }
+    ],
+    "provisions": [
+      {
+        "pid": "x1",
+        "title": "Terrorism",
+        "provision_type": "extension",
+        "wording_status": "present",
+        "sid": null,
+        "origin": {
+          "source_type": "policy_document",
+          "document_id": "Burglary Policy.PDF"
+        }
+      }
+    ],
+    "relations": [
+      {
+        "type": "limits",
+        "source": "v4",
+        "target": "S1",
+        "strength": "strong",
+        "evidence": [
+          "label"
+        ]
+      }
+    ],
+    "state": {
+      "period": [
+        "2026-02-27T00:00:01",
+        "2027-02-26T23:59:59"
+      ],
+      "status_at_loss": "in_period"
+    }
+  },
+  "claim_truth": {
+    "loss_date": "2026-09-04",
+    "reported_cause": "Due to Burglary/Theft",
+    "normalized_peril": "theft_burglary",
+    "affected": [
+      {
+        "item": "stock",
+        "subject_matter": "stock"
+      }
+    ],
+    "risk_stage": "operational",
+    "values": [
+      {
+        "label": "Claim bill",
+        "amount": 1414343.43,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "claim_value",
+        "origin": {
+          "source_type": "claim_document",
+          "document_id": "MOM.pdf"
+        }
+      },
+      {
+        "label": "Estimated loss",
+        "amount": 1000000,
+        "currency": {
+          "code": null,
+          "status": "unknown",
+          "evidence": null
+        },
+        "value_concept": "claim_value",
+        "origin": {
+          "source_type": "claim_document",
+          "document_id": "intimation mail.pdf"
+        }
+      }
+    ],
+    "third_party_damage": "false",
+    "bi_loss": "false"
+  },
+  "expected_derivation": {
+    "applicable_sections": [
+      {
+        "sid": "S1",
+        "interest": "material_damage",
+        "role": "primary"
+      }
+    ],
+    "coverage_status": "covered",
+    "claim_admissibility": "requires_confirmation",
+    "operative_value": {
+      "status": "resolved",
+      "vids": [
+        "v1"
+      ],
+      "reason_code": "MEASURES_DAMAGED_INTEREST"
+    },
+    "derivation_roles": [
+      {
+        "vid": "v1",
+        "role": "operative_primary",
+        "reason_code": "MEASURES_DAMAGED_INTEREST"
+      },
+      {
+        "vid": "v4",
+        "role": "limit",
+        "reason_code": "SUBLIMIT_NOT_PRIMARY_SI"
+      },
+      {
+        "vid": "v2",
+        "role": "competitor",
+        "reason_code": "NOT_INSURED_SUBJECT"
+      },
+      {
+        "vid": "v5",
+        "role": "competitor",
+        "reason_code": "ADDON_NOT_PRIMARY_SI"
+      }
+    ],
+    "sublimits": [
+      {
+        "vid": "v4",
+        "state": "triggered",
+        "reason_code": "TRIGGER_MET",
+        "why": "loss at an insured location of the floater"
+      }
+    ],
+    "excess": {
+      "status": "selected",
+      "vid": "v6",
+      "reason_code": "TRIGGER_MET"
+    },
+    "missing_information": [
+      {
+        "fact": "evidence of forcible and violent entry",
+        "resolves": "police report / survey findings"
+      }
+    ]
+  },
+  "must_extract": [
+    "Stocks of all kind related to insured trade including goods held in trust",
+    "Limit per Location",
+    "Special Conditions - Excess"
+  ],
+  "must_not_infer": [
+    "office equipment is insured",
+    "forcible entry established"
+  ],
+  "must_never_be_primary_si": [
+    "Limit per Location",
+    "Theft Extension",
+    "Special Conditions - Excess"
+  ]
+}

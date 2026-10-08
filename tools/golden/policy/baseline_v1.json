@@ -1,0 +1,266 @@
+[
+  {
+    "id": "AKG_DL_26-27_03790",
+    "review_status": "draft",
+    "normative": false,
+    "claim_model": "N/A (v1 has no claim model)",
+    "extraction": {
+      "values_found": "5/6",
+      "concept_compatible": "4/5",
+      "mismatches": [
+        "MISSING Office Equipments = 0",
+        "CONCEPT Limit per Location: in v1 list ['conditions']"
+      ]
+    },
+    "must_extract": {
+      "pass": true,
+      "missing": []
+    },
+    "derivation": {
+      "operative_printed": true,
+      "must_never_be_primary_si_pass": false,
+      "banned_printed": [
+        "Theft Extension"
+      ],
+      "selected_excess_printed": true,
+      "non_applicable_addons_printed": [],
+      "printed_si": [
+        [
+          "Stocks of all kind related to insured trade includ",
+          587200000.0
+        ],
+        [
+          "NA",
+          0.0
+        ],
+        [
+          "Theft Extension",
+          590200000.0
+        ]
+      ]
+    }
+  },
+  {
+    "id": "AKG_DL_26-27_03843",
+    "review_status": "draft",
+    "normative": false,
+    "claim_model": "N/A (v1 has no claim model)",
+    "extraction": {
+      "values_found": "5/5",
+      "concept_compatible": "5/5",
+      "mismatches": []
+    },
+    "must_extract": {
+      "pass": true,
+      "missing": []
+    },
+    "derivation": {
+      "operative_printed": true,
+      "must_never_be_primary_si_pass": false,
+      "banned_printed": [
+        "Total"
+      ],
+      "selected_excess_printed": true,
+      "non_applicable_addons_printed": [],
+      "printed_si": [
+        [
+          "Stocks of FMCG Goods",
+          3696000.0
+        ],
+        [
+          "Stocks",
+          3696000.0
+        ],
+        [
+          "Total",
+          3696000.0
+        ],
+        [
+          "Location 1",
+          3696000.0
+        ],
+        [
+          "Stocks STOCK - Fmgc Goods - SHOP",
+          3696000.0
+        ]
+      ]
+    }
+  },
+  {
+    "id": "AKG_DL_26-27_03887",
+    "review_status": "draft",
+    "normative": false,
+    "claim_model": "N/A (v1 has no claim model)",
+    "extraction": {
+      "values_found": "5/5",
+      "concept_compatible": "5/5",
+      "mismatches": []
+    },
+    "must_extract": {
+      "pass": true,
+      "missing": []
+    },
+    "derivation": {
+      "operative_printed": true,
+      "must_never_be_primary_si_pass": false,
+      "banned_printed": [
+        "Plant & Machinery (Sookshma/Laghu)",
+        "Total Sum Insured (Rs.)",
+        "Theft Extension (amount of a banned value)"
+      ],
+      "selected_excess_printed": true,
+      "non_applicable_addons_printed": [],
+      "printed_si": [
+        [
+          "Contents",
+          10000001.0
+        ],
+        [
+          "Plant & Machinery (Sookshma/Laghu)",
+          10000000.0
+        ],
+        [
+          "Total",
+          10200005.0
+        ],
+        [
+          "Plant & Machinery",
+          10000000.0
+        ],
+        [
+          "Total Sum Insured (Rs.)",
+          10200003.0
+        ],
+        [
+          "Accidental Damage Cover Clause",
+          770000.0
+        ],
+        [
+          "Theft Extension",
+          10200003.0
+        ]
+      ]
+    }
+  },
+  {
+    "id": "AKG_DL_26-27_03888",
+    "review_status": "draft",
+    "normative": false,
+    "claim_model": "N/A (v1 has no claim model)",
+    "extraction": {
+      "values_found": "5/5",
+      "concept_compatible": "5/5",
+      "mismatches": []
+    },
+    "must_extract": {
+      "pass": true,
+      "missing": []
+    },
+    "derivation": "N/A (no stored prefetch)"
+  },
+  {
+    "id": "AKG_DL_26-27_03989",
+    "review_status": "draft",
+    "normative": false,
+    "claim_model": "N/A (v1 has no claim model)",
+    "extraction": {
+      "values_found": "7/7",
+      "concept_compatible": "6/7",
+      "mismatches": [
+        "CONCEPT Public Liability: in v1 list ['sum_insured_rows']"
+      ]
+    },
+    "must_extract": {
+      "pass": true,
+      "missing": []
+    },
+    "derivation": {
+      "nothing_auto_printed_when_uncertain": true,
+      "must_never_be_primary_si_pass": true,
+      "banned_printed": [],
+      "non_applicable_addons_printed": [],
+      "printed_si": []
+    }
+  },
+  {
+    "id": "AKG_DL_26-27_04118",
+    "review_status": "draft",
+    "normative": false,
+    "claim_model": "N/A (v1 has no claim model)",
+    "extraction": {
+      "values_found": "5/5",
+      "concept_compatible": "5/5",
+      "mismatches": []
+    },
+    "must_extract": {
+      "pass": true,
+      "missing": []
+    },
+    "derivation": {
+      "operative_printed": false,
+      "must_never_be_primary_si_pass": false,
+      "banned_printed": [
+        "MACHINERY BREAKDOWN"
+      ],
+      "selected_excess_printed": true,
+      "non_applicable_addons_printed": [],
+      "printed_si": [
+        [
+          "MACHINERY BREAKDOWN",
+          6736601.0
+        ]
+      ]
+    }
+  },
+  {
+    "id": "AKG_MB_26-27_03986",
+    "review_status": "draft",
+    "normative": false,
+    "claim_model": "N/A (v1 has no claim model)",
+    "extraction": {
+      "values_found": "16/20",
+      "concept_compatible": "15/16",
+      "mismatches": [
+        "MISSING Limit : By Rail/ Road = 100000000",
+        "MISSING Limit : By Air / Sea = 100000000",
+        "MISSING Limit as per Location Clause = 100000000",
+        "CONCEPT Third Party Liability - For any one accident: in v1 list ['addon_covers']",
+        "MISSING Total premium = 17,09,329"
+      ]
+    },
+    "must_extract": {
+      "pass": false,
+      "missing": [
+        "Limit : By Rail/ Road",
+        "Limit : By Air / Sea",
+        "Limit as per Location Clause"
+      ]
+    },
+    "derivation": {
+      "nothing_auto_printed_when_uncertain": false,
+      "must_never_be_primary_si_pass": false,
+      "banned_printed": [
+        "a) Permanent Civil Engineering Works",
+        "Removal of Debris per occurrence"
+      ],
+      "selected_excess_printed": true,
+      "non_applicable_addons_printed": [
+        "Removal of Debris per occurrence [triggered_not_claimed]"
+      ],
+      "printed_si": [
+        [
+          "Applicable Sum Insured during Extension Period",
+          437969332.0
+        ],
+        [
+          "a) Permanent Civil Engineering Works",
+          799761050.0
+        ],
+        [
+          "Removal of Debris per occurrence",
+          5000000.0
+        ]
+      ]
+    }
+  }
+]

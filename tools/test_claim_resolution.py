@@ -1,0 +1,137 @@
+"""tools/test_claim_resolution.py -- the claim number <-> policy resolver, offline.
+
+Zero provider / network calls. The claim number is chosen by RELATIONSHIP, never
+first / last / latest / largest / filename / a model:
+  C1 the matrix: one policy + one claim; one policy + two claims; two policies + two
+     claims (never swapped); paired + unpaired; the case record's claim for the
+     primary policy; the case record's claim for a related policy; missing;
+     duplicate references; correspondence vs case record disagreeing
+  C2 report_claim_no: a surveyor's selection (header / manual) wins
+  C3 the REAL path, Fire ILA + Engineering ILA: a conflict hands the Builder no
+     pre-chosen number and the candidates; untouched -> both renderers print the
+     user slot and neither candidate; selection 1 prints, selection 2 replaces it
+  C4 the Builder's candidate view is plain values (claim, policy, source, reason)
+"""
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "frontend"))
+sys.stdout.reconfigure(encoding="utf-8")
+
+import _report_quality_fixture as FX                    # noqa: E402
+
+TMP = FX.tmpdir("claimres_")
+FX.offline(TMP)
+from backend.rag import policy_particulars as PP        # noqa: E402
+
+CHECKS, FAILS = 0, []
+
+
+def ok(cond, msg):
+    global CHECKS
+    CHECKS += 1
+    print(("  ok   " if cond else "  FAIL ") + msg)
+    if not cond:
+        FAILS.append(msg)
+
+
+A, B = "QZ/POL/A/0001", "QZ/POL/B/0002"
+
+
+def ref(claim, pol="", docs=("mail.pdf",)):
+    return {"claim_no": claim, "policy_no": pol, "documents": list(docs)}
+
+
+CR = PP.claim_resolution
+print("C1. The matrix")
+r = CR([ref("CLM-A-001", A)], A)
+ok(r["claim_no"] == "CLM-A-001" and r["status"] == "resolved", "C1 one policy + one paired claim")
+r = CR([ref("CLM-A-001", A), ref("CLM-A-777", A, ("other.pdf",))], A)
+ok(r["claim_no"] == "" and r["status"] == "conflict" and "CLAIM_NO_CONFLICT" in r["basis"],
+   "C1 one policy + two claims paired with it -> CLAIM_NO_CONFLICT")
+two = [ref("CLM-A-001", A), ref("CLM-B-002", B)]
+ok(CR(two, A, n_policies=2)["claim_no"] == "CLM-A-001" and CR(two, B, n_policies=2)["claim_no"] == "CLM-B-002",
+   "C1 two policies + two claims: each policy gets its own, never swapped")
+ok(CR([ref("CLM-A-001", A), ref("CLM-X-900")], A)["claim_no"] == "CLM-A-001", "C1 paired beats unpaired")
+r = CR([], A, api_claim="CLM-API-5", api_policy=A)
+ok(r["claim_no"] == "CLM-API-5" and "case record" in r["basis"], "C1 the case record's claim for the primary policy")
+r = CR([ref("CLM-B-002", B)], A, api_claim="CLM-B-002", api_policy=B, n_policies=2)
+ok(r["claim_no"] == "" and r["status"] == "missing", "C1 the case record's claim for a RELATED policy is never borrowed")
+ok(CR([], A)["status"] == "missing", "C1 nothing -> missing")
+ok(CR([ref("CLM-X-900")], A)["claim_no"] == "CLM-X-900", "C1 one policy + one unpaired claim")
+ok(CR([ref("CLM-X-900")], A, n_policies=2)["status"] == "conflict", "C1 two policies + one unpaired claim -> conflict")
+r = CR([ref("CLM-A-001", A), ref("CLM-A-001", A, ("dup.pdf",)), ref("clm-a-001", A, ("dup2.pdf",))], A)
+ok(r["claim_no"] == "CLM-A-001" and r["status"] == "resolved", "C1 duplicate references are one claim")
+r = CR([ref("CLM-A-001", A)], A, api_claim="CLM-A-999", api_policy=A)
+ok(r["status"] == "conflict" and "CLM-A-999" in r["basis"] and "CLM-A-001" in r["basis"],
+   "C1 correspondence and case record disagree -> conflict, both named")
+ok(all(set(c) >= {"claim_no", "policy_no", "source", "relationship", "reason"} for c in r["candidates"]),
+   "C1 every candidate: claim, policy, source, relationship, reason")
+
+print("\nC2. The surveyor's selection")
+from backend.api.report import report_claim_no          # noqa: E402
+raw = {"insurer_claim_no": "CLM-A-999", "policy_no": A,
+       PP.PARTICULARS_KEY: json.dumps({"primary": {"policy_no": A}, "related": [],
+                                       "claim_references": [ref("CLM-A-001", A)]})}
+prov = {"insurer_claim_no": {"source": "website_api"}, "policy_no": {"source": "website_api"}}
+ok(report_claim_no(raw, prov, {})[0] == "", "C2 untouched conflict: nothing printed as settled")
+ok(report_claim_no(raw, prov, {"insurer_claim_no": "CLM-A-001"})[0] == "CLM-A-001", "C2 header selection wins")
+ok(report_claim_no(raw, prov, {"insurer_claim_no": "Awaited"})[0] == "", "C2 an echoed 'Awaited' is not a selection")
+ok(report_claim_no(dict(raw, insurer_claim_no="CLM-A-001"), {"insurer_claim_no": {"source": "manual"}},
+                   {})[0] == "CLM-A-001", "C2 a Builder edit (manual) wins")
+
+print("\nC3. The real path")
+for dept, case, sid in (("Fire ILA", FX.fire_case(), "zqx_claim_fire"),
+                        ("Engineering ILA", FX.eng_case("ILA"), "zqx_claim_eng")):
+    pol = case["fields"].get("policy_no") or A
+    api_claim = case["fields"]["insurer_claim_no"]
+    pp = json.loads(case["fields"].get(PP.PARTICULARS_KEY) or "{}") or {"primary": {}, "related": []}
+    pp.setdefault("primary", {})["policy_no"] = pol
+    pp["claim_references"] = [ref("QZCLM-CORR-0001", pol, ("Claim correspondence.pdf",))]
+    case["fields"][PP.PARTICULARS_KEY] = json.dumps(pp)
+    case["prov"]["insurer_claim_no"] = {"source": "website_api"}
+    case["prov"]["policy_no"] = {"source": "website_api"}
+    H = FX.Harness(case, sid)
+    H.prepare_narrative()
+    handed = H.handed()
+    res = json.loads(handed.get("_claim_resolution") or "{}")
+    ok(res.get("status") == "conflict" and handed.get("insurer_claim_no") == "",
+       "C3 %s a conflict hands the Builder candidates and no pre-chosen number" % dept)
+    rep = H.generate(dict(handed), header={"insurer_claim_no": ""})
+    dx, pf = H.render(rep)
+    dtx, ptx = FX.flat(FX.docx_text(dx)), FX.flat(FX.pdf_text(pf))
+    ok(api_claim not in dtx + ptx and "QZCLM-CORR-0001" not in dtx + ptx
+       and "to be filled by user" in ptx.lower() and "to be filled by user" in dtx.lower(),
+       "C3 %s untouched: the user slot prints, neither candidate" % dept)
+    for pick, other in (("QZCLM-CORR-0001", api_claim), (api_claim, "QZCLM-CORR-0001")):
+        rep = H.generate(dict(handed, insurer_claim_no=pick), header={"insurer_claim_no": pick})
+        dx, pf = H.render(rep)
+        dtx, ptx = FX.flat(FX.docx_text(dx)), FX.flat(FX.pdf_text(pf))
+        ok(pick in ptx and pick in dtx and other not in ptx + dtx,
+           "C3 %s selection %s prints identically in DOCX and PDF, the other never" % (dept, pick))
+    # a case with no competing number is unchanged: the case record's claim prints
+    case2 = FX.fire_case() if dept.startswith("Fire") else FX.eng_case("ILA")
+    H2 = FX.Harness(case2, sid + "_plain")
+    H2.prepare_narrative()
+    h2 = H2.handed()
+    rep = H2.generate(dict(h2))
+    dx, pf = H2.render(rep)
+    ok(case2["fields"]["insurer_claim_no"] in FX.flat(FX.pdf_text(pf))
+       and case2["fields"]["insurer_claim_no"] in FX.flat(FX.docx_text(dx)),
+       "C3 %s no competition: the case record's claim number prints as before" % dept)
+
+print("\nC4. The Builder's candidate view")
+from views.report.header import claim_choices            # noqa: E402
+st_, rows = claim_choices(json.dumps(PP.claim_resolution([ref("CLM-A-001", A)], A, "CLM-A-999", A)))
+ok(st_ == "conflict" and rows[0] == ("CLM-A-001", A, "mail.pdf", "paired with policy %s in the claim "
+                                                              "correspondence" % A)
+   and rows[1][0] == "CLM-A-999" and rows[1][2] == "case record", "C4 claim / policy / source / reason, plain")
+ok(claim_choices("not json") == ("", []), "C4 a malformed value shows nothing")
+ok(FX.NET["calls"] == 0, "zero provider / network calls")
+
+print("\nclaim resolution: %d checks, %d failed" % (CHECKS, len(FAILS)))
+sys.exit(1 if FAILS else 0)
