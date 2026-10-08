@@ -3752,7 +3752,7 @@ _JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
                       "fire_covered_items", "fire_spec_conflicts", "_fire_seed",
                       "fire_statement",
                       # the affected-items TABLE (both departments, affected_items.py)
-                      "affected_items_rows",
+                      "affected_items_rows", "_party_candidates",
                       "_policy_selection", "_policy_identity",
                       # POLICY_ENGINE=v2: the surveyor-only derivation and the
                       # applicable-limits block data (never money-formatted)

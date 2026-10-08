@@ -6458,6 +6458,18 @@ JSON:"""
         # overwrite a value the website API supplied.
         _restore_api_authoritative(fields, prov, _api_fields)
         _canonical_parties(fields, prov, _api_fields, repo)
+        # Insured / insurer ADDRESS by contractual relationship: the office tied to
+        # THIS policy, never a related policy's, never a risk location as the
+        # insured's address; disagreements named, never guessed (party_resolver).
+        if repo:
+            try:
+                from backend.rag import party_resolver as _PR
+                _dt: Dict[str, str] = {}
+                for _fn, _pn, _tx in all_pages or []:
+                    _dt[_fn] = _dt.get(_fn, "") + "\n" + str(_tx or "")
+                _PR.apply(fields, prov, repo, _api_fields, _dt)
+            except Exception as _e:
+                log.warning("party resolution skipped: %s", _e)
         # Which policy the report speaks for, its period (the schedule's own,
         # a differing API value reported) and its validity on the date of
         # loss. After the API re-assertion, so the conflict is decided once,
