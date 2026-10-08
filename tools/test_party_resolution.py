@@ -101,7 +101,7 @@ ok(dec["insured_address"] is None, "P3 the case record's own address is never cl
 print("\nP4. Insurer office")
 ONE = ("Policy Schedule.pdf", "POLICY", dict(SCHED[2]), "Qz House, Qz Road, Qzpur 400002", True)
 f, dec = run([ONE], BASE, API)
-ok(dec["insurer_address"].startswith("Qz House"), "P4 one address: it prints")
+ok("Qz House" in f["insurer"], "P4 one address: it prints")
 f, dec = run([SCHED, MAIL], BASE, API)
 ok(dec["insurer_address"].startswith("5th Floor, Qz Tower") and "Qz Tower" in f["insurer"]
    and "Qz House" not in f["insurer"], "P4 the issuing / servicing office wins over the registered office")
@@ -167,6 +167,62 @@ else:
        "P7 the claims team's policy-handling office is the insurer's address: %r"
        % ff["insurer"].replace("\n", ", "))
     ok(not any(n.startswith(PR.INSURED_CONFLICT) for n in dec["notes"]), "P7 one insured, no identity conflict")
+
+print("\nP8. Real-corpus shapes (synthetic)")
+LBL = ("Mail.pdf", "INTIMATION", {"insurer": "Qz Assurance Co. Ltd.\nRegistered Office: Qz Bhavan, Qz Road, "
+                                              "Qzbay 400001", "policy_no": POL}, "", False)
+SCH1 = ("Policy Schedule.pdf", "POLICY", {"insurer": "Qz Assurance Co. Ltd.\nCDU 311, Qz Centre, Qzla 110020",
+                                          "policy_no": POL}, "Qz Assurance Co. Ltd. CDU 311, Qz Centre", True)
+f, dec = run([SCH1, LBL], dict(BASE, insurer="Qz Assurance Co. Ltd.\nCDU 311, Qz Centre, Qzla 110020"),
+             {"insurer": "Qz Assurance Co. Ltd."})
+ok(not dec["notes"] and "CDU 311" in f["insurer"],
+   "P8 a label printed INSIDE the address ('Registered Office: ...') is read: no false conflict")
+FULL = "9th Floor, A&B Wing, Qz Building, Qz Road, Qzbay - 400099"
+SHORT = ("Policy Schedule.pdf", "POLICY", {"insurer": "Qz Gen Ins Ltd\nA&B Wing, Qz Building,Qz Road,Qzbay,400099",
+                                           "policy_no": POL}, "", True)
+f, dec = run([SHORT], dict(BASE, insurer="Qz Gen Ins Ltd\n" + FULL), {"insurer": "Qz Gen Ins Ltd"})
+ok(dec["insurer_address"] is None and FULL in f["insurer"], "P8 the same place already held is never degraded")
+GLUED = ("Policy Schedule.pdf", "POLICY", {"insurer": "Qzriental Insurance Co Ltd\nQzriental Insurance Company "
+                                           "CBO 1 Qzdun Jeevan Building 248001", "policy_no": POL}, "", True)
+f, dec = run([GLUED], dict(BASE, insurer="Qzriental Insurance Co Ltd"), {"insurer": "Qzriental Insurance Co Ltd"})
+ok(str(dec["insurer_address"]).startswith("CBO 1 Qzdun"), "P8 the insurer's own name is not part of its address: %r"
+   % dec["insurer_address"])
+
+print("\nP9. Every stored case (offline sweep, both departments)")
+import glob                                               # noqa: E402
+n = 0
+for rp in sorted(glob.glob(str(ROOT / "storage" / "doc_repo" / "*.json"))):
+    sid = Path(rp).stem
+    up = ROOT / "storage" / "uploads" / sid
+    try:
+        meta = json.load(io.open(up / ".ingestion_meta.json", encoding="utf-8"))
+        rr = json.load(io.open(rp, encoding="utf-8"))
+    except Exception:
+        continue
+    try:
+        api = json.load(io.open(up / "_api_fields.json", encoding="utf-8")).get("mapped_fields") or {}
+    except Exception:
+        api = {}
+    slots = dict(meta.get("report_prefetches") or {})
+    if meta.get("report_prefetch"):
+        slots["default"] = meta["report_prefetch"]
+    for dep, pf in slots.items():
+        if not (pf or {}).get("fields"):
+            continue
+        n += 1
+        ff = dict(pf["fields"])
+        before = split_addr = ff.get("insurer") or ""
+        dec = PR.apply(ff, {}, rr, api)
+        cands = json.loads(ff[PR.CANDIDATES_KEY])
+        rel = [c["address"] for c in cands if c["relationship"] == "related_policy" and c["address"]]
+        after = ff.get("insurer") or ""
+        ok(not any(a and a.split("\n")[0] in after for a in rel),
+           "P9 %s/%s no related-policy office in the header" % (sid, dep))
+        from backend.rag.report_text import split_party
+        ba, aa = split_party(before)[1], split_party(after)[1]
+        ok(not (ba and aa and PR.same_address(ba, aa) and len(aa) < len(ba)),
+           "P9 %s/%s a held address is never shortened to the same place" % (sid, dep))
+print("  %d stored prefetch slots swept" % n)
 
 print("\nparty resolution: %d checks, %d failed" % (CHECKS, len(FAILS)))
 sys.exit(1 if FAILS else 0)

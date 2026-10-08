@@ -97,7 +97,11 @@ def same_address(a: str, b: str) -> bool:
 def address_type(address: str, text: str) -> str:
     """What the label printed just before the address calls it (see module doc).
     The address is found by its first line; 'unspecified' when unlabelled or not
-    found in the source text."""
+    found in the source text. A label printed inside the address itself
+    ('Registered Office: ...') says it first."""
+    for kind, lrx in _LABELS:
+        if lrx.search(str(address or "")[:60]):
+            return kind
     first = _alnum(str(address or "").split("\n")[0])[:24]
     flat = _alnum(text)
     if not first or first not in flat:
@@ -153,6 +157,7 @@ def candidates(repo: Dict[str, Any], fields: Dict[str, Any], api_fields: Dict[st
             if not isinstance(v, str) or not v.strip():
                 continue
             n, a = split_party(v)
+            a = _strip_own_name(a, n)
             pages = (d.get("field_pages") or {}).get(role)
             out.append({"party_role": role, "legal_name": n, "address": a,
                         "address_type": address_type(a, texts.get(doc, "")) if a else "",
@@ -163,6 +168,17 @@ def candidates(repo: Dict[str, Any], fields: Dict[str, Any], api_fields: Dict[st
                         else str(d.get("doc_type") or "").lower(),
                         "confidence": "extracted", "relationship": rel})
     return out
+
+
+def _strip_own_name(address: str, name: str) -> str:
+    """An address whose first words repeat the party's own name ('Oriental
+    Insurance Company CBO 1 ...') without them; nothing else changes."""
+    nk = name_key(name) | {"insurance", "company", "co", "ltd", "limited", "general"}
+    words = str(address or "").split(" ")
+    k = 0
+    while k < len(words) and _alnum(words[k]) and set(_alnum(words[k]).split()) <= nk:
+        k += 1
+    return " ".join(words[k:]).lstrip(" ,") if 2 <= k < len(words) else address
 
 
 def _distinct(cands: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -193,7 +209,10 @@ def resolve(cands: List[Dict[str, Any]], current: Dict[str, str]) -> Dict[str, A
         registered = _distinct(c for c in docs if c["address_type"] == "registered")
         pick = issuing if issuing else plausible if plausible else registered
         if len(pick) == 1:
-            out["insurer_address"] = pick[0]["address"]
+            cur_i = str((current or {}).get("insurer_address") or "").strip()
+            # the same place already held (often the fuller wording) stays
+            if not (cur_i and same_address(cur_i, pick[0]["address"])):
+                out["insurer_address"] = pick[0]["address"]
         elif len(pick) > 1:
             out["insurer_address"] = ""
             out["notes"].append("%s: the insurer's policy-handling office is stated differently - %s; "
@@ -231,7 +250,8 @@ def apply(fields: Dict[str, Any], prov: Dict[str, Any], repo: Dict[str, Any],
     notes (this writer replaces its own on every run) and the candidates."""
     from backend.rag.report_text import split_party
     cands = candidates(repo, fields, api_fields, doc_texts)
-    dec = resolve(cands, {"insured_address": split_party(fields.get("insured") or "")[1]})
+    dec = resolve(cands, {"insured_address": split_party(fields.get("insured") or "")[1],
+                          "insurer_address": split_party(fields.get("insurer") or "")[1]})
     for role in ("insurer", "insured"):
         addr = dec[role + "_address"]
         if addr is None:
