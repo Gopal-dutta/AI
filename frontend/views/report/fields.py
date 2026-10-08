@@ -13,7 +13,7 @@ import uuid
 import streamlit as st
 
 from services.workspace import save_overrides
-from views.report import policy
+from views.report import items, policy
 from views.report.schema import LONG_FIELDS, SI_ANCHOR_FIELD, SI_CARRIER_SECTION
 
 _SI_PREFIXES = ("si_ai_row_", "sum_insured_")
@@ -155,6 +155,10 @@ def render_section(ctx, sec_name: str, field_list: list, title: str | None = Non
 
         if key == "co_insurance_rows":
             policy.co_insurance_editor(ctx, key, label)
+            continue
+        if key == items.KEY:
+            # the affected items TABLE: plain cells, never the JSON behind them
+            items.editor(ctx, key, label, sec_name)
             continue
         if key in policy.FIRE_ROW_TABLES:
             # Structured rows: a table of plain values, never the JSON behind it.

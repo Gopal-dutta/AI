@@ -385,7 +385,10 @@ def test_builder_canonical(f, p):
               "date_of_survey", "fire_excess_rows" if fields.get("fire_excess_rows") else "fire_si_rows"):
         ok(_n(shown.get(k)), f"Builder shows {k}")
     editor = {k for rows in fire_field_sections().values() for k, _ in rows}
-    ok(set(R.FIRE_DERIVED_KEYS) <= editor and "_fire_seed" in shown, "every derived value is on the editor")
+    # AFFECTED ITEMS is edited as a TABLE (affected_items_rows); fire_affected_items is
+    # that table's plain text form, kept for sentences -- never a second widget
+    ok((set(R.FIRE_DERIVED_KEYS) - {"fire_affected_items"}) <= editor and "fire_affected_items" not in editor
+       and "_fire_seed" in shown, "every derived value is on the editor (affected items as a table)")
     ok(shown["fire_type_of_shop"] == "Cold Storage" and "‘Cold Storage’" in shown["fire_pp_occupancy"],
        "type of shop / risk occupancy on screen")
     ok(shown["fire_pp_interest"] == "To Be Filled By User", "insurable interest placeholder on screen")
@@ -396,7 +399,16 @@ def test_builder_canonical(f, p):
     ptxt, dtxt = _texts(rep, "AKG_DL_26-27_09978")
     for k in R.FIRE_DERIVED_KEYS + ("fire_loss_location", "fire_survey_location", "fire_risk_location"):
         ok(_n(m["values"].get(k)) == _n(shown.get(k)), f"report value == screen value ({k})")
-        for part in [x for x in re.split(r"\n\s*\n|\n?• ", shown.get(k) or "") if x.strip()]:
+        if k == "fire_affected_items":
+            continue                  # the table's plain form: printed as the table below
+        if k == "affected_items_rows":
+            # the table the Builder shows: every cell of every row prints
+            parts = [c for r in json.loads(shown.get(k) or "[]")
+                     for c in (r.get("item"), r.get("specification"), r.get("quantity"),
+                               r.get("condition")) if str(c or "").strip()]
+        else:
+            parts = [x for x in re.split(r"\n\s*\n|\n?• ", shown.get(k) or "") if x.strip()]
+        for part in parts:
             piece = _n(part)[:60]
             ok(piece in ptxt, f"PDF prints the screen value of {k}: {piece!r}")
             ok(piece in dtxt, f"DOCX prints the screen value of {k}: {piece!r}")

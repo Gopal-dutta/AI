@@ -418,6 +418,11 @@ else:
                                                   if r["label"] == "AFFECTED ITEMS"][0]["value"])
     ok("Red chilli powder (500g pouch) — 104 pcs" in aff and "28 p.k.t" in aff and aff.count("•") == 22,
        "B19 the source item quantities are unchanged (22 items)")
+    _ait = [r for r in sec("claim_details").get("rows") or [] if r["label"] == "AFFECTED ITEMS"][0].get("items_table")
+    _cells = [b["cells"] for b in (_ait or {}).get("body") or [] if "cells" in b]
+    ok(_ait and len(_cells) == 22 and "Quantity / Extent" in _ait["headers"]
+       and any("104 pcs" in " ".join(c) for c in _cells) and "Red chilli powder" in dtx and "104 pcs" in ptx,
+       "B19b the 22 items print as the full-width table, quantities unchanged")
     ok({f.name: f.stat().st_mtime for f in REAL_UP.iterdir() if f.is_file()} == srcs,
        "B20 the real source documents are untouched")
     sup = json.loads(handed.get(NG.SUPPORT_KEY) or "{}")

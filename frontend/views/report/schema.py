@@ -111,8 +111,8 @@ _SHARED = {
         ("date_of_loss",      "Date of Loss"),
         ("location_of_loss",  "Location of Loss"),
         ("affected_item_name", "Affected Item Name"),
-        ("affected_items_specification",
-         "Description / Specification (this exact text appears in the report)"),
+        # the affected items TABLE (printed full width, exactly as shown here)
+        ("affected_items_rows", "Affected Items / Specification"),
     ],
     "8. DETAIL ABOUT THE SECURITY": [
         ("security_arrangement_name", "Security Arrangement Name (if any)"),
@@ -181,7 +181,7 @@ _FIRE_CLAIM = [
     ("fire_loss_location", "Place of Loss"),
     ("fire_survey_location", "Place of Survey / Inspection (when not the place of loss)"),
     ("cause_of_loss_brief", "Cause of Loss"),
-    ("fire_affected_items", "Affected Items"),
+    ("affected_items_rows", "Affected Items / Specification"),
     ("md_intimated_loss", "Loss Claimed"),
     ("fire_provision_amount", "Provision Amount"),
 ]

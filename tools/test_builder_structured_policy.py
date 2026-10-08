@@ -58,6 +58,7 @@ HE.prepare_narrative()
 eng_handed = HE.handed()
 
 from views.report import policy as POL           # noqa: E402
+from views.report import items as ITEMS          # noqa: E402
 from views.report import payload as PAY           # noqa: E402
 from views.report.schema import field_sections   # noqa: E402
 
@@ -73,6 +74,10 @@ for dept, handed, rtype, sub in (("Fire", fire_handed, "ILA", "Fire"),
                    f"{dept} {key}: shown as plain table cells, never JSON")
             elif key == "co_insurance_rows":
                 continue                                 # its own table editor
+            elif key == ITEMS.KEY:
+                cells = ITEMS.view(handed.get(key))
+                ok(cells and not any(looks_like_json(c) for row in cells for c in row),
+                   f"{dept} {rtype} {key}: shown as plain table cells, never JSON")
             else:
                 ok(not looks_like_json(handed.get(key)),
                    f"{dept} {rtype} '{label}' ({key}) shows no JSON / repr: {str(handed.get(key))[:60]!r}")

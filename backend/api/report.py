@@ -1785,11 +1785,30 @@ def _v2_regroup(all_secs, raw, report_type):
     # half goes to Section 8, see _desc_narrative); an FSR prints Name +
     # Description + Specification, so the narrative stays here instead.
     spec_val = _compose_affected_items(raw, _is_fsr_rg)
+    # The items print as a FULL-WIDTH table (affected_items.py): the Builder's
+    # table when it sent one, else the canonical item text (name + specification;
+    # an FSR's description of the loss stays a row of its own above the table).
+    from backend.rag import affected_items as _AI
+    _aff_rows = (_AI.rows_from_json(raw.get(_AI.ROWS_KEY))
+                 or _AI.rows_from_text(_compose_affected_items(raw, False),
+                                       lambda ln: bool(_SPEC_HDR_LINE_RE.match(ln))))
+    _aff_desc = _desc_narrative_fsr(raw) if _is_fsr_rg else ""
+    _aff_row = None
+    if _aff_rows:
+        _aff_row = row("affected_items_specification", "Affected Items Name and Specification",
+                       _AI.rows_to_text(_aff_rows))
+        if _aff_row:
+            _aff_row["items_table"] = _AI.table(_aff_rows)
+    elif spec_val:
+        _aff_row = row("affected_items_specification",
+                       "Affected Items Name and Specification", spec_val)
+        if _aff_row:
+            _aff_row.pop("items_table", None)
     s6 = [x for x in (row("date_of_loss", "Date of Loss"),
                       row("location_of_loss", "Location of Loss"),
-                      (row("affected_items_specification",
-                           "Affected Items Name and Specification", spec_val)
-                       if spec_val else None)) if x]
+                      (row("affected_items_description", "Description of Loss", _aff_desc)
+                       if _aff_desc and _aff_rows else None),
+                      _aff_row) if x]
     if s6:
         out["6. LOSS DETAILS"] = s6
 
@@ -3244,6 +3263,12 @@ def _desc_narrative(raw, is_fsr=False):
     return _clean_desc_text(_affected_items_split(raw)[0])
 
 
+def _desc_narrative_fsr(raw) -> str:
+    """An FSR's description of the loss (the narrative half of the affected-items
+    text), printed as its own row above the affected-items table."""
+    return _clean_desc_text(_affected_items_split(raw)[0])
+
+
 def _norm_item_text(s) -> str:
     """Lower-case, markup-free, punctuation-free form for a containment test."""
     return re.sub(r"[^a-z0-9]+", " ",
@@ -3726,6 +3751,8 @@ _JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
                       "fire_claimed_contents", "fire_semantic", "_fire_candidates",
                       "fire_covered_items", "fire_spec_conflicts", "_fire_seed",
                       "fire_statement",
+                      # the affected-items TABLE (both departments, affected_items.py)
+                      "affected_items_rows",
                       "_policy_selection", "_policy_identity",
                       # POLICY_ENGINE=v2: the surveyor-only derivation and the
                       # applicable-limits block data (never money-formatted)
@@ -3926,7 +3953,7 @@ FIRE_DERIVED_KEYS = ("fire_affected_items", "fire_type_of_shop", "fire_total_sum
                      "fire_preamble", "fire_observations_final", "fire_pp_validity",
                      "fire_pp_place", "fire_pp_property", "fire_pp_occupancy",
                      "fire_pp_interest", "fire_insured_claim", "fire_provision_text",
-                     "fire_status", "fire_related_policies")
+                     "fire_status", "fire_related_policies", "affected_items_rows")
 # Data keys the editor shows as the report prints them (display form).
 _FIRE_SHOWN_DATA_KEYS = ("fire_loss_location", "fire_survey_location", "fire_risk_location")
 
@@ -4383,7 +4410,13 @@ def compose_fire_ila(report: dict) -> dict:
     # here as the item's settled specification -- unless the surveyor typed the
     # item: that is a human reading of the document, printed as written, and a
     # rating it states settles that rating for the documents that carry it.
-    aff_edit = edited("fire_affected_items")
+    from backend.rag import affected_items as _AI
+    # The Builder edits AFFECTED ITEMS as a TABLE (affected_items_rows); an edited
+    # table is the surveyor's reading of the items, printed as typed. An older
+    # Builder text edit of fire_affected_items still counts.
+    rows_edit = edited(_AI.ROWS_KEY)
+    aff_rows = _AI.rows_from_json(rows_edit) if rows_edit else []
+    aff_edit = _AI.rows_to_text(aff_rows) if rows_edit else edited("fire_affected_items")
     if aff_edit:
         conflicts = verified_conflicts(conflicts, aff_edit)
     from backend.rag.repo_fill import fire_affected_semantics
@@ -4398,6 +4431,9 @@ def compose_fire_ila(report: dict) -> dict:
             _debold(_compose_affected_items(raw)), conflicts), physical=_lk(raw) == _PD)
         affected = affected.strip()
     V["fire_affected_items"] = affected or FIRE_USER_FILL
+    if not rows_edit:
+        aff_rows = _AI.rows_from_text(affected, lambda ln: bool(_SPEC_HDR_LINE_RE.match(ln)))
+    V[_AI.ROWS_KEY] = _AI.dumps(aff_rows)
     # The affected property's NAMES (no figures, no context), for sentences.
     _alines = [ln for ln in (affected or "").split("\n") if ln.strip()]
     _blines = [ln for ln in _alines if re.match(r"^\s*[•◦➤*]", ln)] or _alines  # items, not headings
@@ -4703,6 +4739,13 @@ def compose_fire_ila(report: dict) -> dict:
     obs = [re.sub(r"^\s*[•➤◦\-*]\s*", "", ln).strip()
            for ln in _gc(raw.get("fire_observations")).split("\n") if ln.strip()]
     obs = [o for o in obs if o]
+    if aff_rows:
+        # the item inventory is the AFFECTED ITEMS table, never an observation
+        obs, _inv = _AI.drop_inventory(obs)
+        if _inv:
+            rec("Observations: item inventory moved to the Affected Items table",
+                " ".join(_inv), source="DETERMINISTIC",
+                doc="affected_items.drop_inventory", kind="deterministic")
     rec("Observations & Findings (LLM bullets)", "\n".join(obs) or "", "fire_observations" if obs else "")
     stock = {k: _gc(raw.get(f"fire_stock_{k}")).strip() for k in ("total", "damaged", "safe")}
     stock_line = ""
@@ -5103,6 +5146,12 @@ def compose_fire_ila(report: dict) -> dict:
         {"key": "status", "title": "STATUS", "kind": "paras",
          "paras": final("fire_status", status, "Status")},
     ]
+    if aff_rows:
+        # AFFECTED ITEMS prints as its own FULL-WIDTH table (the renderers end the
+        # two-column table there); the text value stays the row's plain form.
+        for r in sections[0]["rows"]:
+            if r["label"] == "AFFECTED ITEMS":
+                r["items_table"] = _AI.table(aff_rows)
     sections = _fire_builder_structure([s for s in sections if s], raw, report or {})
     V.update(fire_loss_location=place, fire_survey_location=survey_loc, fire_risk_location=risk)
     return {"profile": "fire_ila", "page1": page1, "sections": sections,
@@ -5965,6 +6014,50 @@ def _render_photos_pdf(elems, photo_paths, page_width_pts):
         elems.append(Spacer(1, 3*mm))
 
 
+def _items_table_pdf(tbl: Dict[str, Any], width: float, val_style, label: str = ""):
+    """The AFFECTED ITEMS table as ONE full-width ReportLab Table, shared by the
+    Fire and the Engineering PDF: an optional label row, the column header
+    (repeated on every page the table continues on), one row per item (a group
+    heading spans the row), cells wrapped, never justified, never clipped; the
+    table splits only between rows and never changes its widths when it grows."""
+    from reportlab.platypus import Paragraph, Table, TableStyle
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+    from reportlab.lib import colors
+    from backend.rag.affected_items import align_of
+    brd = colors.HexColor("#94a3b8")
+    al = {"left": TA_LEFT, "center": TA_CENTER, "right": TA_RIGHT}
+    st = {a: ParagraphStyle(f"_ait_{a}", parent=val_style, alignment=v) for a, v in al.items()}
+    hd = st                       # headers bold through <b>
+
+    def esc(s):
+        return _dev_font_wrap(_si_esc(_annex_apply(str(s or ""))))
+    cols, cw = tbl["columns"], [width * f for f in tbl["widths"]]
+    data, cmds, n_head = [], [], 1
+    if label:
+        data.append([Paragraph(f"<b>{esc(label)}</b>", hd["center"])] + [""] * (len(cols) - 1))
+        cmds += [("SPAN", (0, 0), (-1, 0))]
+        n_head = 2
+    data.append([Paragraph(f"<b>{esc(h)}</b>", hd["center" if c in ("sno", "quantity") else "left"])
+                 for h, c in zip(tbl["headers"], cols)])
+    cmds += [("BACKGROUND", (0, n_head - 1), (-1, n_head - 1), colors.HexColor("#e8eef5"))]
+    for b in tbl["body"]:
+        i = len(data)
+        if "group" in b:
+            data.append([Paragraph(f"<b><i>{esc(b['group'])}</i></b>", st["left"])]
+                        + [""] * (len(cols) - 1))
+            cmds += [("SPAN", (0, i), (-1, i)),
+                     ("BACKGROUND", (0, i), (-1, i), colors.HexColor("#f8fafc"))]
+            continue
+        data.append([Paragraph(esc(v), st[align_of(c, v)]) for c, v in zip(cols, b["cells"])])
+    t = Table(data, colWidths=cw, repeatRows=n_head, splitByRow=1, splitInRow=1)
+    t.setStyle(TableStyle(cmds + [
+        ("GRID", (0, 0), (-1, -1), 0.4, brd), ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4)]))
+    return t
+
+
 def _no_stretch_paragraph_class():
     """A justified ReportLab Paragraph whose PAGE-SPLIT fragment never stretches a
     short last line across the measure. ReportLab justifies the last line of the
@@ -6171,16 +6264,39 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths):
             out.append("\n".join(cur))
         return out
 
+    def _two_col(rows, spans, ends, head):
+        tb = Table(rows, colWidths=[COL1, W - COL1], splitByRow=1, repeatRows=0)
+        # One field may span several rows: the rules are drawn per FIELD (below
+        # its last row, and the label/value divider), so the cell reads as one.
+        tb.setStyle(TableStyle(
+            [("BOX", (0, 0), (-1, -1), 0.3, brd)]
+            + ([("BACKGROUND", (0, 0), (-1, 0), SEC)] if head else [])
+            + pad + [("SPAN", (0, i), (-1, i)) for i in spans]
+            + [("LINEBELOW", (0, i), (-1, i), 0.3, brd) for i in spans + ends]
+            + [("LINEAFTER", (0, i), (0, i), 0.3, brd)
+               for i in range(len(rows)) if i not in spans]))
+        return tb
+
     for sec in model["sections"]:
         kind = sec["kind"]
         if kind == "table":
             rows = [[Paragraph(t(sec["title"]), S["sech"]), ""]]
-            spans = [0]
+            spans, head = [0], True
             if sec.get("intro"):
                 spans.append(len(rows))
                 rows.append([Paragraph(t(sec["intro"]), S["body"]), ""])
             ends = []                         # the last table row of each field
+            parts = []                        # flowables, in order
             for r in sec["rows"]:
+                if r.get("items_table"):
+                    # AFFECTED ITEMS: the two-column table ends here, the items
+                    # table takes the FULL width, the two columns resume below it
+                    if rows:
+                        parts.append(_two_col(rows, spans, ends, head))
+                    lab = r["label"] if r["label"] != "AFFECTED ITEMS" else r["items_table"]["title"]
+                    parts.append(_items_table_pdf(r["items_table"], W, S["val"], label=lab))
+                    rows, spans, ends, head = [], [], [], False
+                    continue
                 lbl = Paragraph(f"<b>{t(r['label'])}</b>", S["lbl"])
                 if r.get("table"):
                     rows.append([lbl, _si_table(r["table"])])
@@ -6189,16 +6305,9 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths):
                         rows.append([lbl if ci == 0 else "",
                                      _value_cell(ch, r.get("bold_first") and ci == 0)])
                 ends.append(len(rows) - 1)
-            tb = Table(rows, colWidths=[COL1, W - COL1], splitByRow=1, repeatRows=0)
-            # One field may span several rows: the rules are drawn per FIELD (below
-            # its last row, and the label/value divider), so the cell reads as one.
-            tb.setStyle(TableStyle(
-                [("BOX", (0, 0), (-1, -1), 0.3, brd), ("BACKGROUND", (0, 0), (-1, 0), SEC)]
-                + pad + [("SPAN", (0, i), (-1, i)) for i in spans]
-                + [("LINEBELOW", (0, i), (-1, i), 0.3, brd) for i in spans + ends]
-                + [("LINEAFTER", (0, i), (0, i), 0.3, brd)
-                   for i in range(len(rows)) if i not in spans]))
-            E += [CondPageBreak(30 * mm), tb, Spacer(1, 3 * mm)]
+            if rows:
+                parts.append(_two_col(rows, spans, ends, head))
+            E += [CondPageBreak(30 * mm)] + parts + [Spacer(1, 3 * mm)]
             continue
         if kind == "paras":
             flows = [Paragraph(t(p), st_j) for p in sec["paras"]]
@@ -7021,6 +7130,15 @@ def _render_pdf(report: Dict, session_id: str) -> str:
                 if _ovr:
                     label = _ovr
                 lc = Paragraph(f"{_gl(label)}",S["lbl"])
+                if r.get("items_table"):
+                    # AFFECTED ITEMS: the FULL content width, one spanned row
+                    # (the table repeats its header on every continuation page)
+                    _ait_row = len(tdata)
+                    tdata.append([_items_table_pdf(
+                        r["items_table"], W - 2, S["val"],
+                        label=_ovr or r["items_table"]["title"]), ""])
+                    _span_rows.append((_ait_row, _ait_row))
+                    continue
                 if nt and key == "sum_insured_table":
                     # Phase 14: the SI table gets the FULL content width, not
                     # the ~124mm value column. Squeezed into the value cell,
@@ -7875,6 +7993,64 @@ def _render_photos_docx(doc, photo_paths):
                     pass
 
 
+def _items_table_docx(doc, tbl: Dict[str, Any], width_cm: float, cell_text, cell_borders,
+                      cell_bg, label: str = ""):
+    """The AFFECTED ITEMS table as a TOP-LEVEL Word table across the full content
+    width (the DOCX twin of _items_table_pdf). A top-level table, never one nested
+    in a cell: only a top-level table repeats its header rows (w:tblHeader) on the
+    pages it continues on. No fixed row height, rows may break across pages,
+    autofit off and a width on every cell (Word ignores widths otherwise)."""
+    from docx.shared import Cm
+    from docx.enum.text import WD_ALIGN_PARAGRAPH as AL
+    from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL
+    from docx.oxml.ns import qn
+    from docx.oxml import OxmlElement
+    from backend.rag.affected_items import align_of
+    al = {"left": AL.LEFT, "center": AL.CENTER, "right": AL.RIGHT}
+    cols = tbl["columns"]
+    cw = [width_cm * f for f in tbl["widths"]]
+    t = doc.add_table(rows=0, cols=len(cols))
+    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    t.autofit = False
+
+    def add(cells_text, bold=False, aligns=None, bg=None, span=False, header=False):
+        row = t.add_row()
+        trPr = row._tr.get_or_add_trPr()
+        if header:
+            h = OxmlElement("w:tblHeader")
+            h.set(qn("w:val"), "true")
+            trPr.append(h)
+        cells = row.cells
+        for c, w in zip(cells, cw):
+            c.width = Cm(w)
+        if span:
+            c = cells[0].merge(cells[-1])
+            cell_borders(c)
+            if bg:
+                cell_bg(c, bg)
+            cell_text(c, _annex_apply(cells_text[0]), size=REPORT_FONT_PT - 1, bold=bold,
+                      align=al[(aligns or ["left"])[0]])
+            return
+        for i, (c, v) in enumerate(zip(cells, cells_text)):
+            cell_borders(c)
+            if bg:
+                cell_bg(c, bg)
+            cell_text(c, _annex_apply(v), size=REPORT_FONT_PT - 1, bold=bold,
+                      align=al[(aligns or ["left"] * len(cols))[i]])
+            c.vertical_alignment = WD_ALIGN_VERTICAL.TOP
+
+    if label:
+        add([label], bold=True, aligns=["center"], span=True, header=True)
+    add(tbl["headers"], bold=True, bg="E8EEF5", header=True,
+        aligns=["center" if c in ("sno", "quantity") else "left" for c in cols])
+    for b in tbl["body"]:
+        if "group" in b:
+            add([b["group"]], bold=True, bg="F8FAFC", span=True)
+        else:
+            add(b["cells"], aligns=[align_of(c, v) for c, v in zip(cols, b["cells"])])
+    return t
+
+
 def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
                      _cell_text, _section_header_row, _bullet_hang,
                      _page_of_pages, NAVY, WHITE, NSTR):
@@ -8037,6 +8213,16 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
                 _cell_borders(c)
                 _cell_text(c, s["intro"])
             for r in s["rows"]:
+                if r.get("items_table"):
+                    # AFFECTED ITEMS: the two-column table ends here, the items
+                    # table takes the FULL width, the two columns resume below it
+                    widths(t, (C1_CM, W_CM - C1_CM))
+                    lab = r["label"] if r["label"] != "AFFECTED ITEMS" else r["items_table"]["title"]
+                    _items_table_docx(doc, r["items_table"], W_CM, _cell_text, _cell_borders,
+                                      _cell_bg, label=lab)
+                    t = doc.add_table(rows=0, cols=2)
+                    t.alignment = WD_TABLE_ALIGNMENT.CENTER
+                    continue
                 row = t.add_row()
                 lc, vc = row.cells[0], row.cells[1]
                 _cell_borders(lc); _cell_borders(vc)
@@ -8064,7 +8250,10 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
                     if nested:
                         dr.cells[0].paragraphs[0].paragraph_format.left_indent = Cm(0.4)
                 widths(nt, (7.3, 4.7))
-            widths(t, (C1_CM, W_CM - C1_CM))
+            if len(t.rows):
+                widths(t, (C1_CM, W_CM - C1_CM))
+            else:                     # the items table closed the section: no empty table
+                t._tbl.getparent().remove(t._tbl)
             para(doc, after=2)
             continue
 
@@ -8575,12 +8764,32 @@ def _render_docx(report: Dict, session_id: str) -> str:
         table.columns[0].width = Cm(6.2)
         table.columns[1].width = Cm(12.4)
         _section_header_row(table, title)
+        _done = []                    # (table, first data row) the items table closed
+
+        def _main_widths(tb, first):
+            tb.autofit = False
+            for _wr in list(tb.rows)[first:]:
+                if len(_wr.cells) == 2:
+                    _wr.cells[0].width = Cm(6.2)
+                    _wr.cells[1].width = Cm(12.4)
+        _first = 1
         for r in rows_data:
             label = r["label"]; val = r["value"]; key = r["key"]; nt = r.get("nested_table")
             # v19: honor user rename override for DOCX too
             _ovr = str(raw.get(f"_label_{key}", "")).strip() if key else ""
             if _ovr:
                 label = _ovr
+            if r.get("items_table"):
+                # AFFECTED ITEMS: the two-column table ends, the items table takes
+                # the FULL width (a top-level table: its header repeats on every
+                # page it continues on), the two columns resume below it
+                _done.append((table, _first))
+                _items_table_docx(doc, r["items_table"], 18.6, _cell_text, _cell_borders,
+                                  _cell_bg, label=_ovr or r["items_table"]["title"])
+                table = doc.add_table(rows=0, cols=2)
+                table.alignment = WD_TABLE_ALIGNMENT.CENTER
+                _first = 0
+                continue
             if nt and key == "sum_insured_table":
                 # Phase 14 (DOCX parity with the PDF): the SI table gets the
                 # FULL content width. Label on its own merged row, table on the
@@ -8734,11 +8943,12 @@ def _render_docx(report: Dict, session_id: str) -> str:
         # content, so the label/value divider drifted between sections. Fixed
         # layout + explicit per-cell widths pin the divider at 6.2cm everywhere
         # (matches the PDF's COL1 = 62mm).
-        table.autofit = False
-        for _wr in list(table.rows)[1:]:
-            if len(_wr.cells) == 2:
-                _wr.cells[0].width = Cm(6.2)
-                _wr.cells[1].width = Cm(12.4)
+        for _tb, _f in _done:
+            _main_widths(_tb, _f)
+        if len(table.rows):
+            _main_widths(table, _first)
+        else:                         # the items table closed the section
+            table._tbl.getparent().remove(table._tbl)
         # Source-documents line under the section — mirrors the PDF's
         # "Data as per (Annexure: ...)" line, italic, small.
         _src_line = _annexure_src_line(rows_data, report.get("field_provenance", {}))
@@ -9303,6 +9513,17 @@ def _with_regarding_full(fields: Dict[str, Any]) -> Dict[str, Any]:
     # _builder_handed baseline): the Builder is handed the STYLED text, the same
     # text _apply_fmt prints, so a casing / soft-wrap fix is never an "edit".
     out = _report_style_fields(dict(fields or {}))
+    try:
+        # the affected-items TABLE the report prints (the Builder edits it as a
+        # table; Fire recomposes it in fire_builder_fields)
+        from backend.rag import affected_items as _AI
+        if not str(out.get(_AI.ROWS_KEY) or "").strip():
+            _rows = _AI.rows_from_text(_compose_affected_items(out, False),
+                                       lambda ln: bool(_SPEC_HDR_LINE_RE.match(ln)))
+            if _rows:
+                out[_AI.ROWS_KEY] = _AI.dumps(_rows)
+    except Exception as e:
+        log.debug("affected items rows skipped: %s", e)
     try:
         composed = _compose_regarding_v2(out, "")
         if composed and composed.strip():

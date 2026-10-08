@@ -446,7 +446,10 @@ def t_department_separation():
        and "status" not in fire_keys and "insured_claim" not in fire_keys,
        "the Fire editor edits no Engineering key")
     ok(not {k for k in eng_keys if k.startswith("fire_")}, "the Engineering editor shows no Fire key")
-    ok(set(R.FIRE_DERIVED_KEYS) <= fire_keys, "every Fire derived value is on the Fire editor")
+    # AFFECTED ITEMS is edited as a table (affected_items_rows); its plain text form
+    # fire_affected_items is derived for sentences, never a second widget
+    ok((set(R.FIRE_DERIVED_KEYS) - {"fire_affected_items"}) <= fire_keys
+       and "fire_affected_items" not in fire_keys, "every Fire derived value is on the Fire editor")
 
 
 if __name__ == "__main__":

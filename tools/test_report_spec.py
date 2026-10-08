@@ -343,9 +343,17 @@ _pdf_src = _nested_sum_marker_src()
 # continuation carries NO header row.
 check("the PDF Sum Insured continuation carries NO repeated header",
       "repeatRows=1" not in _pdf_src and "repeatRows=0" in _pdf_src)
+_rsrc = io.open("backend/api/report.py", encoding="utf-8").read()
+_si_blk = _rsrc[_rsrc.index("nt2 = vc.add_table(rows=1, cols=3)"):]
+_si_blk = _si_blk[:_si_blk.index("for _r in si_rows:")]
 check("the DOCX Sum Insured header row is NOT marked w:tblHeader",
-      'OxmlElement("w:tblHeader")' not in io.open(
-          "backend/api/report.py", encoding="utf-8").read())
+      'OxmlElement("w:tblHeader")' not in _si_blk
+      and _rsrc.count('OxmlElement("w:tblHeader")') == 1)
+# ...while the AFFECTED ITEMS table's header DOES repeat (its own builder, the one
+# tblHeader in the renderer)
+_ai_blk = _rsrc[_rsrc.index("def _items_table_docx("):_rsrc.index("def _fire_docx_story(")]
+check("the DOCX affected-items header rows repeat on every page (w:tblHeader)",
+      'OxmlElement("w:tblHeader")' in _ai_blk)
 check("the photo grid is 2 x 2", (PHOTO_GRID_COLS, PHOTO_GRID_ROWS) == (2, 2)
       and PHOTO_CELL_H_MM > 0)
 check("a missing image falls back to 4:3 rather than raising",

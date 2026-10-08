@@ -1,0 +1,283 @@
+"""backend/rag/affected_items.py — the ONE affected-items table model.
+
+Zero AI, deterministic, idempotent. Every department prints affected items as a
+FULL-WIDTH table (Fire ILA, Engineering ILA / FSR), from one canonical row model:
+
+    {item, specification, quantity, condition, location, category,
+     source_document, source_page, confidence}
+
+Values are never invented: a missing cell prints "—"; no "1 No.", "Nil" or "N/A"
+is ever supplied. Provenance (source_document / page / confidence) is internal.
+
+Columns are chosen ONCE per report from the data (rows never change schema):
+  S. No. and Affected Item always; Specification / Particulars when any row has
+  one; Quantity / Extent when any row has one; a fifth column Observed Condition /
+  Damage when any row carries a sourced condition -- else Location, only when the
+  table is location-driven. Never more than five. A location that is not its own
+  column is folded into Specification / Particulars ("Main entrance, 20 × 80 mm").
+
+`rows_from_text` converts the canonical item text (repo_fill: "• Name (spec) —
+qty unit (context)", document group headings) conservatively: what it cannot
+separate stays whole in the safest cell, so no fact is lost.
+"""
+from __future__ import annotations
+
+import json
+import re
+from typing import Any, Callable, Dict, List, Optional
+
+ROWS_KEY = "affected_items_rows"          # the Builder's table (JSON), both departments
+TITLE = "AFFECTED ITEMS / SPECIFICATION"
+DASH = "—"
+FIELDS = ("item", "specification", "quantity", "condition", "location")
+HEADERS = {"sno": "S. No.", "item": "Affected Item", "specification": "Specification / Particulars",
+           "quantity": "Quantity / Extent", "condition": "Observed Condition / Damage",
+           "location": "Location"}
+# proportional design targets (of the usable width); other variants renormalise them
+_W4 = {"sno": 8, "item": 32, "specification": 42, "quantity": 18}
+_W5 = {"sno": 7, "item": 27, "specification": 32, "quantity": 14, "condition": 20, "location": 20}
+ALIGN = {"sno": "center", "item": "left", "specification": "left", "quantity": "center",
+         "condition": "left", "location": "left"}
+
+# A context phrase that states what HAPPENED to the item (a sourced condition).
+_CONDITION_RE = re.compile(
+    r"\b(?:damag\w*|broken|broke|crack\w*|burnt|burned|charred|scorch\w*|melt\w*|bent|"
+    r"deform\w*|wet|water[\s-]*(?:affected|damaged|logged)|soaked|submerg\w*|destroy\w*|"
+    r"missing|stolen|lost|non[\s-]*functional|not\s+working|inoperative|defective|"
+    r"fail\w*|affected|shattered|torn|dent\w*|rust\w*|corrod\w*|smoke[\s-]*affected|"
+    r"possibly\s+affected|requires?\s+(?:testing|inspection)|might\s+have\s+been\s+affected)\b",
+    re.I)
+# A context phrase that says WHERE the item was.
+_LOCATION_RE = re.compile(
+    r"^(?:kept|stored|located|installed|placed|lying)?\s*(?:in|at|inside|near|on|from)\s+"
+    r"(?:the\s+)?[a-z]|\b(?:entrance|godown|warehouse|store\s*room|storeroom|floor|"
+    r"room|shop|counter|yard|block|bay|hall|office|premises|site)\b", re.I)
+_BULLET_RE = re.compile(r"^\s*([•◦➤*\-])\s*(.*)$")
+_TAG_RE = re.compile(r"</?b>", re.I)
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", str(s or "").lower()).strip()
+
+
+def _s(v: Any) -> str:
+    t = re.sub(r"\s+", " ", str(v if v is not None else "")).strip()
+    return "" if t in (DASH, "-", "–") else t
+
+
+def _split_body(body: str) -> Dict[str, str]:
+    """One canonical item line -> cells. 'Name (spec) — qty unit (context)'."""
+    ctx, head = "", body.strip()
+    m = re.search(r"\(([^()]*)\)\s*$", head)
+    if m and (" — " in head[:m.start()] or "(" not in head[:m.start()]):
+        ctx, head = m.group(1).strip(), head[:m.start()].rstrip()
+    item, qty = head, ""
+    if " — " in head:
+        item, qty = [x.strip() for x in head.split(" — ", 1)]
+        if not re.match(r"^[\d.,]", qty):
+            # not a quantity: the phrase stays whole, beside the item
+            item, qty = head, ""
+    spec = ""
+    sm = re.match(r"^(.*?)\s*\(([^()]+)\)\s*$", item)
+    if sm and sm.group(1).strip():
+        item, spec = sm.group(1).strip(), sm.group(2).strip()
+    cond = loc = ""
+    if ctx:
+        if _CONDITION_RE.search(ctx):
+            cond = ctx
+        elif _LOCATION_RE.search(ctx):
+            loc = ctx
+        else:
+            spec = "; ".join(x for x in (spec, ctx) if x)      # particulars, kept whole
+    return {"item": item, "specification": spec, "quantity": qty, "condition": cond,
+            "location": loc}
+
+
+def rows_from_text(text: str, drop_line: Optional[Callable[[str], bool]] = None,
+                   source: str = "") -> List[Dict[str, Any]]:
+    """Canonical rows from the affected-items text. A heading line (a document's
+    group) followed by items is the CATEGORY of those items; a sub-bullet ('◦')
+    adds to the previous item's particulars; a line with no item structure is one
+    row holding the whole line. `drop_line` names lines that are only a label
+    of the block ('Loss Items Specifications:')."""
+    lines = [ln for ln in str(text or "").split("\n") if ln.strip()]
+    has_bullets = any(_BULLET_RE.match(_TAG_RE.sub("", ln)) for ln in lines)
+    items_text = _norm(" ".join(_TAG_RE.sub("", ln) for ln in lines
+                                if _BULLET_RE.match(_TAG_RE.sub("", ln))))
+    rows: List[Dict[str, Any]] = []
+    cat = ""
+    for i, raw_ln in enumerate(lines):
+        ln = _TAG_RE.sub("", raw_ln).strip()
+        if drop_line and drop_line(raw_ln):
+            continue
+        m = _BULLET_RE.match(ln)
+        if not m:
+            nxt = next((_TAG_RE.sub("", x).strip() for x in lines[i + 1:] if x.strip()), "")
+            if has_bullets and _BULLET_RE.match(nxt):
+                names = [_norm(x) for x in re.split(r",|\band\b|/", ln) if _norm(x)]
+                if not _TAG_RE.search(raw_ln) and names and all(n in items_text for n in names):
+                    continue          # a summary of the item names below: they print as rows
+                cat = ln.rstrip(":").strip()
+                continue
+            rows.append(dict(_split_body(ln), category=cat))
+            continue
+        marker, body = m.group(1), m.group(2).strip()
+        if marker == "◦" and rows:
+            prev = rows[-1]
+            prev["specification"] = "; ".join(x for x in (prev["specification"], body) if x)
+            continue
+        rows.append(dict(_split_body(body), category=cat))
+    for r in rows:
+        r.update(source_document=source, source_page=None,
+                 confidence="extracted" if source else "derived")
+    return [r for r in rows if any(r.get(k) for k in FIELDS)]
+
+
+def rows_from_json(raw: Any) -> List[Dict[str, Any]]:
+    """The Builder's rows: every cell a plain string, unknown keys kept."""
+    try:
+        v = json.loads(raw) if isinstance(raw, str) and raw.strip() else (raw or [])
+    except ValueError:
+        return []
+    out = []
+    for r in v if isinstance(v, list) else []:
+        if isinstance(r, dict):
+            r = dict(r)
+            for k in FIELDS + ("category",):
+                r[k] = _s(r.get(k))
+            if any(r[k] for k in FIELDS):
+                out.append(r)
+    return out
+
+
+def rows_to_text(rows: List[Dict[str, Any]]) -> str:
+    """The canonical item text of rows (for sentences and the item facts): one
+    '• Name (spec) — qty (condition)' line per row under its group heading."""
+    out, cat = [], None
+    for r in rows:
+        c = _s(r.get("category"))
+        if c and c != cat:
+            out.append(f"<b>{c}</b>")
+        cat = c
+        head = _s(r.get("item"))
+        spec = "; ".join(x for x in (_s(r.get("location")), _s(r.get("specification"))) if x)
+        if spec:
+            head = f"{head} ({spec})" if head else spec
+        line = head
+        if _s(r.get("quantity")):
+            line = f"{head} — {_s(r['quantity'])}" if head else _s(r["quantity"])
+        if _s(r.get("condition")):
+            line = f"{line} ({_s(r['condition'])})"
+        if line:
+            out.append("• " + line)
+    return "\n".join(out)
+
+
+def columns(rows: List[Dict[str, Any]]) -> List[str]:
+    """The table's columns, chosen once for the whole table."""
+    has = {k: any(_s(r.get(k)) for r in rows) for k in FIELDS}
+    cols = ["sno", "item"]
+    fifth = ""
+    if has["condition"]:
+        fifth = "condition"
+    elif has["location"]:
+        located = [r for r in rows if _s(r.get("location"))]
+        distinct = {_s(r.get("location")).lower() for r in located}
+        # location-driven: most rows placed, in more than one place, little else to say
+        if len(located) * 2 >= len(rows) and len(distinct) > 1 and not has["specification"]:
+            fifth = "location"
+    spec = has["specification"] or (has["location"] and fifth != "location")
+    if spec:
+        cols.append("specification")
+    if has["quantity"]:
+        cols.append("quantity")
+    if fifth:
+        cols.append(fifth)
+    return cols
+
+
+def widths(cols: List[str]) -> List[float]:
+    """Fractions of the usable width (they add up to 1)."""
+    base = _W5 if len(cols) == 5 or any(c in ("condition", "location") for c in cols) else _W4
+    w = [base[c] for c in cols]
+    w = [x / sum(w) for x in w]
+    # 'S. No.' never wraps: at least SNO_MIN of the width, taken from Affected Item
+    if cols[0] == "sno" and w[0] < SNO_MIN and "item" in cols:
+        w[cols.index("item")] -= SNO_MIN - w[0]
+        w[0] = SNO_MIN
+    return w
+
+
+SNO_MIN = 0.09
+
+
+def cell(r: Dict[str, Any], col: str, cols: List[str]) -> str:
+    if col == "specification":
+        loc = _s(r.get("location")) if "location" not in cols else ""
+        v = ", ".join(x for x in (loc, _s(r.get("specification"))) if x)
+    else:
+        v = _s(r.get(col))
+    return v or DASH
+
+
+def table(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """{'title', 'columns', 'headers', 'widths', 'align', 'body'} -- body items are
+    {'cells': [...]} or {'group': heading}. S. No. runs through the groups."""
+    cols = columns(rows)
+    body, cat, n = [], None, 0
+    for r in rows:
+        c = _s(r.get("category"))
+        if c and c != cat:
+            body.append({"group": c})
+        cat = c
+        n += 1
+        body.append({"cells": [str(n) if k == "sno" else cell(r, k, cols) for k in cols]})
+    return {"title": TITLE, "columns": cols, "headers": [HEADERS[c] for c in cols],
+            "widths": widths(cols), "align": [ALIGN[c] for c in cols], "body": body}
+
+
+def align_of(col: str, value: str) -> str:
+    """Quantity: a money figure right, anything else centred; the rest per ALIGN."""
+    if col == "quantity" and re.match(r"^\s*Rs\.", value or ""):
+        return "right"
+    return ALIGN.get(col, "left")
+
+
+_QTY_MENTION_RE = re.compile(r"\b\d[\d,.]*\s*(?:kg|kgs|g|gm|grams?|pcs|pieces?|nos?\.?|numbers?|"
+                             r"packets?|pkts?|pouch(?:es)?|bags?|cartons?|boxes|bottles?|units?|"
+                             r"sets?|metres?|meters?|mtrs?|litres?|ltrs?|sq\.?\s*(?:ft|m)|ft)\b", re.I)
+
+
+def drop_inventory(points: List[str], min_items: int = 4) -> tuple:
+    """(points, dropped sentences): an observation SENTENCE that is an item
+    inventory (>= `min_items` quantities listed) is the table's content, not a
+    finding -- it goes; a point left empty goes. Every other sentence stays."""
+    kept, dropped = [], []
+    for p in points:
+        sents = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", str(p or "").strip())
+        keep = []
+        for s in sents:
+            (dropped if len(_QTY_MENTION_RE.findall(s)) >= min_items else keep).append(s)
+        if keep:
+            kept.append(" ".join(keep))
+    return kept, dropped
+
+
+def dumps(rows: List[Dict[str, Any]]) -> str:
+    return json.dumps(rows, ensure_ascii=False)
+
+
+if __name__ == "__main__":                                   # self-check, offline
+    t = ("<b>Shop</b>\n• Glass Door (20 × 80 mm) — 1 No. (cracked)\n• Wooden Rack — 2 Nos.\n"
+         "<b>Godown</b>\n• Atta — 125 kg\n• Arhar dal\n◦ Make: X")
+    rs = rows_from_text(t)
+    assert [r["item"] for r in rs] == ["Glass Door", "Wooden Rack", "Atta", "Arhar dal"]
+    assert rs[0]["specification"] == "20 × 80 mm" and rs[0]["condition"] == "cracked"
+    assert rs[3]["specification"] == "Make: X" and rs[2]["category"] == "Godown"
+    assert columns(rs) == ["sno", "item", "specification", "quantity", "condition"]
+    assert rows_from_text(rows_to_text(rs)) == rs, "round trip"
+    assert columns([{"item": "Door"}]) == ["sno", "item"]
+    assert abs(sum(widths(["sno", "item", "specification", "quantity"])) - 1) < 1e-9
+    tb = table(rs)
+    assert tb["body"][0] == {"group": "Shop"} and tb["body"][2]["cells"][4] == DASH
+    print("affected_items self-check OK")
