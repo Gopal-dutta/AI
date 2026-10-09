@@ -184,6 +184,24 @@ def apply(fields: Dict[str, Any], prov: Dict[str, Any], repo: Dict[str, Any],
     return fid
 
 
+def statement_pages(fields: Dict[str, Any]) -> Tuple[str, set]:
+    """(source document, its statement pages) of the case's statement record --
+    ('', set()) when there is none. An empty page set means the whole document."""
+    raw = (fields or {}).get("fire_statement")
+    try:
+        rec = json.loads(raw) if isinstance(raw, str) and raw.strip() else (raw or {})
+    except ValueError:
+        rec = {}
+    rec = rec if isinstance(rec, dict) else {}
+    pages = set()
+    for x in (rec.get("pages") if isinstance(rec.get("pages"), list) else
+              re.split(r"[,\s]+", str(rec.get("source_pages") or ""))):
+        a, _, b = str(x).partition("-")
+        if a.strip().isdigit():
+            pages.update(range(int(a), int(b if b.strip().isdigit() else a) + 1))
+    return str(rec.get("source_document") or "").strip(), pages
+
+
 def verified_statement(fields: Dict[str, Any], prov: Optional[Dict[str, Any]] = None
                        ) -> List[Tuple[str, Optional[int], str]]:
     """[(source document, page, English text)] of the statement ONLY when it is

@@ -247,7 +247,7 @@ FIRE_BUNDLE = "\n".join(
         (FIRE_MAIL_FILE, "INTIMATION", "Fire at showroom on 30-09-2026. LOR will be shared."),
         (FIRE_POLICY_FILE, "POLICY", "Bharat Laghu Udyam Suraksha Policy schedule."),
         (FIRE_JIR_FILE, "JIR",
-         "Joint inspection: spare store burnt, steel racks buckled, spare parts reduced to ash; "
+         "Joint inspection: first floor spare store burnt, steel racks buckled, spare parts reduced to ash; "
          "roof sheets above the store collapsed at two locations, purlins with heat distortion "
          "over about 40 sq.m; soot deposits on the ground-floor workshop walls, showroom display "
          "area affected by smoke only; electrical distribution board adjoining the store charred, "

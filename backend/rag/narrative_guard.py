@@ -63,7 +63,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 SUPPORT_KEY = "_narrative_support"
 EVENT_TIMES_KEY = "_event_times"
 NOTE_TAG = "NARRATIVE_CLAIM_REMOVED"
-VERSION = "ng2"
+VERSION = "ng3"   # ng3: every SUPPORTED claim located; unverified statement out of the evidence
 
 # ── Perils ──────────────────────────────────────────────────────────────────
 _PERIL_CAUSE = {
@@ -128,8 +128,19 @@ class Evidence:
                  received: Iterable[str] = (), requested: Iterable[str] = (),
                  times: Iterable[Dict[str, Any]] = (),
                  testimony: Sequence[Tuple[str, Optional[int], str]] = (),
-                 intimation_dates: Iterable[Any] = (), statement_text: str = ""):
+                 intimation_dates: Iterable[Any] = (), statement_text: str = "",
+                 doc_types: Optional[Dict[str, str]] = None,
+                 statement_pending: bool = False):
         times = list(times)
+        values = [str(v) for v in values if v]
+        # the case record's own values: a figure / date they state is located there
+        self.values = [_clean(v) for v in values]
+        # {document: classified type} -- how a re-attributed fact names its source
+        self.doc_types = dict(doc_types or {})
+        # a statement exists but is NOT verified: it is evidence for nothing (its
+        # document is out of the passages) and a sentence citing it is re-attributed
+        # to the document that records the fact, or removed
+        self.statement_pending = bool(statement_pending)
         self.passages = [(d, p, _clean(t)) for d, p, t in passages if str(t or "").strip()]
         # VERIFIED testimony (a statement that passed its fidelity gate or that the
         # surveyor confirmed), in English: it supports a fact only while the report
@@ -185,6 +196,34 @@ class Evidence:
 
     def where_testimony(self, rx: "re.Pattern") -> Optional[Dict[str, Any]]:
         return self._where(rx, self.testimony)
+
+    def locate(self, claim: str, testimony: bool = False) -> Optional[Dict[str, Any]]:
+        """{document, page, excerpt} where this claim's own date / time / figure is
+        recorded: the verified statement first for an attributed claim, then the
+        claim documents, then the case record. None when no location exists -- a
+        location is never invented."""
+        dates, times = set(dates_in(claim)), set(_times_in(claim))
+        rest = _TIME_RE.sub(" ", _DATE_RE.sub(" ", claim))
+        nums = {_num(m.group(0).rstrip(",.")) for m in _NUM_RE.finditer(rest)} - {None}
+        pools = ([self.testimony] if testimony else []) + [
+            self.passages, [("case record", None, v) for v in self.values]]
+        tests = ((_DATE_RE, lambda g: bool(set(dates_in(g)) & dates)),
+                 (_TIME_RE, lambda g: bool(set(_times_in(g)) & times)),
+                 (_NUM_RE, lambda g: _num(g.rstrip(",.")) in nums))
+        for pool in pools:
+            for d, p, t in pool:
+                for rx, ok in tests:
+                    for m in rx.finditer(t):
+                        if ok(m.group(0)):
+                            return {"document": d, "page": p,
+                                    "excerpt": _excerpt(t[max(0, m.start() - 60):m.end() + 60])}
+        return None
+
+    def label(self, doc: str) -> str:
+        """The client-facing name of a document, by its classified TYPE."""
+        from backend.rag.report_text import CLIENT_DOC_LABELS
+        return CLIENT_DOC_LABELS.get(str(self.doc_types.get(doc) or "").upper(),
+                                     "documents on record")
 
     @staticmethod
     def _where(rx: "re.Pattern", passages) -> Optional[Dict[str, Any]]:
@@ -543,6 +582,8 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: boo
                                             for r in ev.received if r):
                 return types, srcs, ("DOCUMENT_STATUS_UNSUPPORTED (%s is recorded as requested, "
                                      "not received)" % " ".join(sorted(req)))
+        srcs.append({"claim": "document_status", "document": "case record",
+                     "excerpt": "documents collected / requested"})
     # EVENTS: a time / date is stated only as the event it was recorded for
     kind = _event_kind(s)
     times, dates = _times_in(s), dates_in(s)
@@ -638,12 +679,25 @@ def assess(claim: str, ev: "Evidence", perils: set, section: str,
     else:
         st, ent = "NOT_MATERIAL", "not_assessed"
     first = next((x for x in srcs if x.get("document")), {})
+    if not first and st in ("SUPPORTED", "ATTRIBUTED_TESTIMONY"):
+        first = ev.locate(claim, testimony=st == "ATTRIBUTED_TESTIMONY") or {}
+        if not first:
+            # a material claim whose evidence cannot be located is not "supported":
+            # marked, never given an invented document / page
+            st, ent = INSUFFICIENT, "unlocated"
     rec = {"claim_text": claim, "claim_type": types or ["descriptive"], "support_type": st,
            "source_document": first.get("document"), "source_page": first.get("page"),
            "source_excerpt": first.get("excerpt"), "entailment_status": ent}
+    if st == "DERIVED":
+        rec["derivation"] = {"basis": next(x["derived"] for x in srcs if x.get("derived")),
+                             "source_facts": ["%g %s" % (q, u) for q, u in ev.quantities],
+                             "unit_totals": sum_quantities(ev.quantities)}
     if why:
         rec["reason"] = why
     return rec
+
+
+INSUFFICIENT = "SUPPORT_INSUFFICIENT"
 
 
 def _check(sentence: str, ev: "Evidence", perils: set, section: str,
@@ -701,6 +755,14 @@ def _guard_sentence(s: str, ev: "Evidence", perils: set, section: str
     """(kept text, reason) -- the whole sentence, the sentence without its
     unsupported claims, or '' with the reason it went. A removed claim takes the
     clauses that depend on it; an independent clause after it stands alone."""
+    sm = _STATEMENT_CITE_RE.match(s) if ev.statement_pending else None
+    if sm:
+        return _reattribute(s[sm.end():], ev, perils, section)
+    if ev.statement_pending:
+        b = _drop_statement_basis(s)
+        if b != s:
+            new, why = _guard_sentence(b, ev, perils, section)
+            return new, why or REATTRIBUTED + " (the unverified statement removed from the stated basis)"
     why = _check(s, ev, perils, section)
     if not why:
         return s, None
@@ -744,6 +806,63 @@ def _guard_sentence(s: str, ev: "Evidence", perils: set, section: str
     return " ".join(kept), why
 
 
+# A sentence that cites the insured's STATEMENT as its source ("According to the
+# insured's statement recorded during the survey, ...").  The last alternative
+# catches the bare testimonial construction ("The insured stated that ..."), so
+# pending evidence cannot evade the gate merely by omitting "statement".
+_STATEMENT_CITE_RE = re.compile(
+    r"^\s*(?:(?:according\s+to|as\s+per|as\s+stated\s+in|as\s+recorded\s+in|in)\s+(?:the\s+)?"
+    r"(?:(?:insured|owner|proprietor|eyewitness|witness)['’]?s?\s+|his\s+|her\s+|their\s+)?"
+    r"(?:written\s+)?statement\b[^,]{0,80},\s*"
+    r"|(?:the\s+)?(?:insured|owner|proprietor)['’]?s?\s+statement\s+(?:records?|states?|"
+    r"mentions?|indicates?|reveals?)\s+that\s+"
+    r"|(?:the\s+)?(?:insured|owner|proprietor|eyewitness|witness)\s+(?:stated|said|reported|"
+    r"mentioned|indicated|revealed)\s+that\s+)", re.I)
+REATTRIBUTED = "TESTIMONY_REATTRIBUTED"
+UNVERIFIED = "TESTIMONY_UNVERIFIED"
+
+
+def _reattribute(rest: str, ev: "Evidence", perils: set, section: str
+                 ) -> Tuple[str, Optional[str]]:
+    """A sentence citing a statement that is NOT verified: the fact is stated on the
+    claim document that records it ("As recorded in the joint inspection report,
+    ..."), or the sentence goes. The statement itself supports nothing."""
+    rest = rest.strip()
+    if rest[:1].isupper() and rest[1:2].islower():
+        rest = rest[0].lower() + rest[1:]
+    if not rest or _check(rest, ev, perils, section):
+        return "", UNVERIFIED + " (the statement is not verified and no claim document records it)"
+    rec = assess(rest, ev, perils, section)
+    doc = rec.get("source_document") if rec["support_type"] in ("SUPPORTED", "DERIVED") else None
+    if not doc or doc == "case record":
+        loc = ev.locate(rest)
+        doc = loc and loc.get("document")
+    if not doc:
+        return "", UNVERIFIED + " (the statement is not verified and no claim document records it)"
+    new = "As recorded in the %s, %s" % (ev.label(doc) if doc != "case record" else "case record", rest)
+    return new, REATTRIBUTED + " (cited the unverified statement; recorded in %s)" % doc
+
+
+_BASIS_RE = re.compile(r"^(\s*(?:based\s+on|on\s+the\s+basis\s+of|considering)\s+)(.+?),\s+"
+                       r"(?=(?:the|it|we|this|our)\s+(?:\w+\s+){0,3}?(?:appears?|is|was|were|are|"
+                       r"seems?|has|have|can|could|may|might|would|stands?)\b)", re.I)
+
+
+def _drop_statement_basis(s: str) -> str:
+    """'Based on the physical evidence, the statement recorded and the condition of
+    the stock, the loss ...' -> the same basis without the statement (unverified)."""
+    m = _BASIS_RE.match(s)
+    if not m or "statement" not in m.group(2).lower():
+        return s
+    items = [x.strip() for x in re.split(r",\s*|\s+and\s+", m.group(2)) if x.strip()]
+    keep = [x for x in items if "statement" not in x.lower()]
+    if not keep:
+        rest = s[m.end():]
+        return rest[:1].upper() + rest[1:]
+    basis = keep[0] if len(keep) == 1 else ", ".join(keep[:-1]) + " and " + keep[-1]
+    return m.group(1) + basis + ", " + s[m.end():]
+
+
 def _verbatim_statement(s: str, ev: "Evidence") -> bool:
     """True when the sentence reproduces a statement sentence (the verified or the
     draft English statement) near word for word."""
@@ -774,7 +893,14 @@ def guard_text(text: str, ev: "Evidence", perils: set, section: str
         keep = []
         for sent in _sentences(body):
             sent = sent.strip()
-            if _verbatim_statement(sent, ev):
+            # With a pending statement, deal with its explicit or bare
+            # testimonial attribution before the no-verbatim rule.  Otherwise an
+            # exact statement-only fact would be removed for the wrong reason
+            # instead of being re-attributed to an independent document (or
+            # explicitly marked TESTIMONY_UNVERIFIED).
+            if ev.statement_pending and _STATEMENT_CITE_RE.match(sent):
+                new, why = _guard_sentence(sent, ev, perils, section)
+            elif _verbatim_statement(sent, ev):
                 # the statement is quoted in full in its own section; outside it a
                 # statement fact is re-worded and attributed, never copied
                 new, why = "", "TESTIMONY_VERBATIM_REPEAT (a statement sentence copied outside the quote)"
@@ -939,6 +1065,15 @@ def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
     list says so), the typed event times, the recorded date of intimation and the
     VERIFIED statement (testimony, attributed use only)."""
     passages = passages_from_bundle(str((repo or {}).get("_cache_bundle") or ""), exclude_docs)
+    # the statement's own pages are never a claim-document passage: verified, it is
+    # TESTIMONY (attributed use only); unverified, it is evidence for nothing
+    from backend.rag.statement_fidelity import statement_pages
+    s_doc, s_pages = statement_pages(fields)
+    if s_doc:
+        passages = [(d, p, t) for d, p, t in passages
+                    if not (d == s_doc and (not s_pages or p is None or p in s_pages))]
+    doc_types = {n: str((d or {}).get("doc_type") or "")
+                 for n, d in ((repo or {}).get("documents") or {}).items()}
     narrative = set(GUARDED_KEYS) | {"fire_eyewitness", "fire_statement", SUPPORT_KEY,
                                      "_coverage_notes", "fire_observations_final",
                                      "ila_occurrence", "preamble", "fire_preamble",
@@ -961,9 +1096,11 @@ def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
     times = _json_list((fields or {}).get(EVENT_TIMES_KEY)) or event_times(passages)
     intim = [str((fields or {}).get(k) or "") for k in INTIMATION_DATE_KEYS]
     from backend.rag.statement_fidelity import verified_statement
+    testimony = verified_statement(fields, prov)
     return Evidence(passages, values, qty, received, requested, times,
-                    testimony=verified_statement(fields, prov), intimation_dates=intim,
-                    statement_text=str((fields or {}).get("fire_eyewitness") or ""))
+                    testimony=testimony, intimation_dates=intim,
+                    statement_text=str((fields or {}).get("fire_eyewitness") or ""),
+                    doc_types=doc_types, statement_pending=bool(s_doc) and not testimony)
 
 
 # The case-record keys that hold the date the loss was intimated to the insurer.

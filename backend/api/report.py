@@ -26,6 +26,8 @@ from backend.rag.report_text import (
     to_english_text, parse_list, BULLET, SUB_BULLET, canonical_party,
     strip_extraction_language, MD_UNDERSCORE_RE, NUM_UNIT_RE,
     collapse_source_soft_wraps, smart_title, style_prose, is_shouting,
+    strip_heading_for, strip_section_heading, clean_address, is_cause_phrase, cause_core,
+    CLIENT_DOC_LABELS,
 )
 
 load_project_env()
@@ -1093,6 +1095,18 @@ _FIG_RE = re.compile(
     r"|\b\d+(?:\.\d+)?\s?%"
     r"|\b\d{1,3}(?:,\d{2,3})+(?:\.\d+)?\b")
 
+_CAPS_KEEP = frozenset(("GSTIN", "PIN", "IFSC", "CIN", "PAN", "GST", "NH", "SH", "MIDC", "GIDC",
+                        "RIICO", "SIDCO", "UPSIDC", "HSIIDC"))
+
+
+def _party_caps(v: str) -> str:
+    """_smart_caps of a party value, then of each ADDRESS line on its own: a
+    mixed-case name must not leave a SHOUTING address under it. The name line keeps
+    the whole-value rule (a legal name is never re-cased on its own)."""
+    lines = _smart_caps(str(v or "")).split("\n")
+    return "\n".join(lines[:1] + [_smart_caps(ln) for ln in lines[1:]])
+
+
 def _smart_caps(v: str, word_wise: bool = False) -> str:
     """ALL-CAPS blocks -> Title Case. Leaves mixed-case values untouched.
 
@@ -1116,6 +1130,8 @@ def _smart_caps(v: str, word_wise: bool = False) -> str:
     def fix_word(w):
         if any(c.isdigit() for c in w):
             return w
+        if w.upper().strip(",.:;") in _CAPS_KEEP:
+            return w.upper()                       # GSTIN / PIN / IFSC: identifiers' labels
         if w.upper() in {"M/S", "M/S.", "LTD", "LTD.", "PVT", "PVT.", "LLP",
                          "INDIA", "CO", "CO.", "GST", "PAN", "NO", "NO."}:
             return {"M/S": "M/s", "M/S.": "M/s.", "LTD": "Ltd", "LTD.": "Ltd.",
@@ -1125,6 +1141,8 @@ def _smart_caps(v: str, word_wise: bool = False) -> str:
         # handle slash-joined names: ABHISHEK/GARGI -> Abhishek/Gargi
         if "/" in w and w.replace("/", "").isalpha():
             return "/".join(part.capitalize() for part in w.split("/"))
+        if "-" in w.strip("-,.") and w.replace("-", "").strip(",.").isalpha():
+            return "-".join(fix_word(part) if part else part for part in w.split("-"))
         # dotted initials stay initials: "A.K" / "U.P." never become "A.k" / "U.p."
         if re.fullmatch(r"(?:[A-Za-z]\.)+[A-Za-z]?\.?,?", w):
             return w.upper()
@@ -1383,10 +1401,27 @@ def _reg_item_summary(raw) -> str:
     specification detail ("Cables — Qty 100 m") dropped."""
     v = _gc(raw.get("affected_item_name", "") or "")
     v = v.split(chr(10))[0].strip()
-    if not v or "apolog" in v.lower():
-        return ""
+    if "apolog" in v.lower() or is_cause_phrase(v, _gc(raw.get("cause_of_loss_short", ""))):
+        v = ""                      # a cause ("Due to flood.") is never the property
     v = _REG_SPEC_TAIL_RE.sub("", v).strip(" ,;.")
-    return _smart_caps(v) if v else ""
+    return _smart_caps(v) if v else _reg_property_category(raw)
+
+
+_CATEGORY_ADJ_RE = re.compile(r"^(?:damaged|affected|lost|stolen|burnt|wet)\s+", re.I)
+
+
+def _reg_property_category(raw) -> str:
+    """The affected property's ONE category from the items table ('Damaged Stock'
+    -> 'stock'), or "" when the rows carry none or several."""
+    from backend.rag import affected_items as _AI
+    return _rows_category(_AI.rows_from_json(raw.get(_AI.ROWS_KEY)))
+
+
+def _rows_category(rows) -> str:
+    cats = {_CATEGORY_ADJ_RE.sub("", " ".join(str(r.get("category") or "").split())).strip().lower()
+            for r in rows or []}
+    cats.discard("")
+    return cats.pop() if len(cats) == 1 else ""
 
 
 # Which figure the Regarding line quotes.
@@ -1475,6 +1510,9 @@ def _reg_incident_summary(raw) -> str:
             if not m:
                 continue
             v = v[m.end():].strip().rstrip(".,;")
+        v = cause_core(v)              # "Due to flood" -> "flood": never "due to due to"
+        if is_shouting(v):
+            v = v.lower()
         if len(v) < 4 or len(v) > _REG_MAX_INCIDENT:
             continue
         return v[0].lower() + v[1:] if v[:1].isupper() and " " in v else v
@@ -1501,7 +1539,11 @@ def _compose_regarding_v2(raw, base_text):
     amount = _authoritative_claim_amount(raw)
     incident = _reg_incident_summary(raw)
     dol = _gc(raw.get("date_of_loss", "")).split(chr(10))[0].strip().rstrip(".,")
-    ptype = _smart_caps(_gc(raw.get("type_of_policy", "")), True).strip().rstrip(".,")
+    # the CONTRACT's own printed product where the case carries the contract
+    # (policy_particulars.report_policy_type), else the case record's
+    from backend.rag import policy_particulars as _ppm
+    ptype = _smart_caps(_gc(_ppm.report_policy_type(
+        raw, _ppm.loads(raw.get(_ppm.PARTICULARS_KEY)))), True).strip().rstrip(".,")
     pol_no = _gc(raw.get("policy_no", "")).split(chr(10))[0].strip().rstrip(".,")
 
     lead = "This subject claim pertains to loss/damage"
@@ -1562,7 +1604,7 @@ def _compose_preamble_paras(raw, report_type="ILA"):
     _fsr = (report_type or "ILA").upper() == "FSR"
     insurer_name = _strip_ms(
         _smart_caps(_gc(raw.get("insurer", "")))).split("\n")[0].strip().rstrip(".,")
-    loc = _smart_caps(_gc(raw.get("location_of_loss", ""))).replace("\n", ", ").strip().rstrip(".,")
+    loc = clean_address(_smart_caps(_gc(raw.get("location_of_loss", "")))).replace("\n", ", ").strip().rstrip(".,")
     dos = _gc(raw.get("date_of_survey", "") or raw.get("date_of_appointment", ""))
     dol = _gc(raw.get("date_of_loss", ""))
     p1 = "This is to certify that, as per instruction received from "
@@ -1885,9 +1927,9 @@ def _v2_regroup(all_secs, raw, report_type):
             if _k in _EXCESS_KEYS:
                 _v = _excess_sentence_case(_v)
             if _k == "insured":
-                _v = canonical_party(_v)         # the name ends at its legal form
+                _v = _party_caps(canonical_party(_v))   # the name ends at its legal form
             if _k == "insurer":
-                _v = _addr_only(_strip_ms(canonical_party(_v)))   # 35.7 address only
+                _v = _addr_only(_strip_ms(_party_caps(canonical_party(_v))))   # 35.7 address only
             if _k == "date_of_survey":
                 _v = survey_date_display(_v)
             if _k in _SECURITY_KEYS:
@@ -1896,6 +1938,8 @@ def _v2_regroup(all_secs, raw, report_type):
                 # Render-time so a saved report is filtered too (30.10). The
                 # raw field keeps every extracted location.
                 _v = _relevant_risk_locations(_v, _gc(raw.get("location_of_loss", "")))
+            if _k in _ADDRESS_KEYS:
+                _v = clean_address(_v)           # '-,' / ',,' artefacts, never content
             _v = _vary_we(_drop_bi_placeholder(_v))
             if _k == "preliminary_reserve" and _v.strip().upper() in (
                     "AWAITED", "N/A", "NA", "NONE", "-"):
@@ -2684,6 +2728,10 @@ def _sec_wording(v: str) -> str:
 # Deterministic: the comparison is backend.rag.loc_match, the same PIN + token
 # scorer that already decides "Is It Different Than Intended", so the two
 # answers cannot disagree. No model call, nothing invented.
+# address values: extraction artefacts ('-,', ',,') removed at render (clean_address)
+_ADDRESS_KEYS = frozenset(("location_of_loss", "risk_location", "place_held_at", "place_held",
+                           "windmill_location", "solar_risk_location", "solar_project_location",
+                           "wtg_location", "wtg_project_location", "erection_project_location"))
 _LOC_KEYS = ("solar_risk_location", "solar_project_location", "wtg_location",
              "wtg_project_location", "erection_project_location",
              "risk_location")
@@ -3304,6 +3352,8 @@ def _compose_affected_items(raw, is_fsr=False):
     # while still showing in the Report Builder. The name leads, the itemised
     # specification follows, and neither is printed twice.
     nm = _gc(raw.get("affected_item_name", ""))
+    if is_cause_phrase(nm, _gc(raw.get("cause_of_loss_short", ""))):
+        nm = ""                     # a cause ("Due to flood.") is never the item
     if not spec:
         spec = nm
     elif nm and not _name_in_spec(nm, spec):
@@ -3817,6 +3867,9 @@ def _report_style_fields(fields: Dict[str, Any], as_typed=()) -> Dict[str, Any]:
     for k in list(fields):
         if k in as_typed:
             continue          # the surveyor's own text prints as typed
+        if k in _STYLE_PROSE_KEYS and isinstance(fields[k], str):
+            # a body never repeats its renderer's heading; prose dates dd-mm-yyyy
+            fields[k] = _norm_dates(strip_heading_for(k, fields[k]))
         if k in _STYLE_PROSE_KEYS or k in _STYLE_ITEM_KEYS or k in _VERBATIM_KEYS:
             fields[k] = _style_value(k, fields[k])
     return fields
@@ -4165,11 +4218,13 @@ def _fire_hdr(hdr: dict, key: str) -> str:
 
 
 def _fire_drop_title(paras: List[str], *titles: str) -> List[str]:
-    """A model section that repeats its own heading as its first line ("# CAUSE OF
-    LOSS") prints the heading twice; the repeated heading is dropped."""
-    tt = {re.sub(r"[^a-z]", "", t.lower()) for t in titles}
-    return [p for i, p in enumerate(paras)
-            if not (i == 0 and re.sub(r"[^a-z]", "", re.sub(r"^#+", "", p).lower()) in tt)]
+    """A model section that repeats its own heading at its start ("# CAUSE OF
+    LOSS The insured ...") prints the heading twice; the leading copy is dropped
+    (report_text.strip_section_heading -- the one section-body sanitizer)."""
+    if not paras:
+        return paras
+    head = strip_section_heading(paras[0], titles)
+    return ([head] if head.strip() else []) + list(paras[1:])
 
 
 def _fire_deshout(v: str) -> str:
@@ -4257,7 +4312,7 @@ def _fire_business(sem, raw) -> str:
 
 def _fire_addr(v) -> str:
     """One-line address as printed, without stray OCR punctuation (', .')."""
-    s = _smart_caps(_gc(v)).replace("\n", ", ")
+    s = clean_address(_smart_caps(_gc(v))).replace("\n", ", ")
     s = re.sub(r"\s*,[\s,.]*", ", ", s)          # ' ,' / ',,' / ', .' -> ', '
     return re.sub(r"\s{2,}", " ", s).strip().rstrip(".,")
 
@@ -4272,12 +4327,7 @@ def _fire_doc_label(fn: str) -> str:
 # uploaded file name ("DocScanner 17 Sept 2026 4-10_pm", a misspelt mail
 # subject). The file name stays in the internal provenance (_policy_identity,
 # _fact_conflicts); the report states the fact and the kind of document.
-_CLIENT_DOC_LABELS = {
-    "POLICE": "police complaint", "INTIMATION": "claim intimation",
-    "JIR": "joint inspection report", "MOM": "minutes of meeting",
-    "INVOICE": "invoice", "STATEMENT": "statement", "POLICY": "policy document",
-    "ENDORSEMENT": "policy endorsement",
-}
+_CLIENT_DOC_LABELS = CLIENT_DOC_LABELS
 
 
 def _client_doc_refers(doc_type) -> str:
@@ -4380,7 +4430,7 @@ def compose_fire_ila(report: dict) -> dict:
     ref = _gc(hdr.get("ref_no") or raw.get("ref_no") or raw.get("akg_ref")).strip()
     date = _gc(hdr.get("date") or (report or {}).get("generated_at")
                or datetime.now().strftime("%d-%m-%Y")).strip()
-    ins_v = _addr_only(_strip_ms(_smart_caps(_gc(canonical_party(
+    ins_v = _addr_only(_strip_ms(_party_caps(_gc(canonical_party(
         _fire_hdr(hdr, "insurer") or raw.get("insurer"))))))
     ins_lines = [ln.strip() for ln in ins_v.split("\n") if ln.strip()]
     ins_lines = ins_lines[:1] + [w for ln in ins_lines[1:] for w in _wrap_address_lines(ln)]
@@ -4394,7 +4444,7 @@ def compose_fire_ila(report: dict) -> dict:
     pp = _ppm.loads(raw.get(_ppm.PARTICULARS_KEY))
     prim = pp.get("primary") if isinstance(pp.get("primary"), dict) else {}
     related = [r for r in pp.get("related") or [] if isinstance(r, dict) and r.get("policy_no")]
-    insd = _smart_caps(_gc(canonical_party(raw.get("insured"))))
+    insd = _party_caps(_gc(canonical_party(raw.get("insured"))))
     insd_lines = [ln.strip() for ln in insd.split("\n") if ln.strip()]
     insd_lines = insd_lines[:1] + [w for ln in insd_lines[1:] for w in _wrap_address_lines(ln)]
     insured_name = insd_lines[0] if insd_lines else FIRE_USER_FILL
@@ -4486,8 +4536,17 @@ def compose_fire_ila(report: dict) -> dict:
         n for n in (re.split(r"\s+[—-]\s+|\s*\(", re.sub(r"^\s*[•◦➤\-*]\s*", "", ln))[0].strip()
                     for ln in _blines) if n))
     # a long inventory is the table's job: a sentence names it, never re-lists it
+    _acat, _arows = _rows_category(aff_rows), len(aff_rows) or len(_anames)
     affected_names = (", ".join(_anames) if len(_anames) <= _AFFECTED_NAMES_MAX else
-                      "the %d affected items listed under %s" % (len(_anames), _AI.TITLE.title()))
+                      ("%s, comprising the %d items listed under %s" % (_acat, _arows, _AI.TITLE.title())
+                       if _acat else
+                       "the %d affected items listed under %s" % (_arows, _AI.TITLE.title())))
+
+    def _brief(names: str) -> str:
+        """A model-written item list in a sentence: kept while short, else the
+        table's pointer (the Affected Items table is the inventory)."""
+        n = len([x for x in re.split(r",|\band\b|;", names or "") if x.strip()])
+        return names if n <= _AFFECTED_NAMES_MAX else affected_names
     covered = [r for r in (_fire_json(raw, "fire_covered_items") or [])
                if isinstance(r, dict) and str(r.get("description") or r.get("identifier") or "").strip()]
     covered_lbl = [" – ".join(x for x in (
@@ -4727,8 +4786,8 @@ def compose_fire_ila(report: dict) -> dict:
             kind="deterministic" + ("+llm_phrase" if premises and not survey_loc and physical else ""))
 
     # ── Narrative sections ──────────────────────────────────────────────────
-    about = [p.strip() for p in _vary_we(_about_scrub(_gc(raw.get("about_the_insured")))).split("\n\n")
-             if p.strip()]
+    about = [p.strip() for p in _vary_we(_about_scrub(strip_heading_for(
+        "about_the_insured", _gc(raw.get("about_the_insured"))))).split("\n\n") if p.strip()]
     rec("About the Insured", "\n\n".join(about) or FIRE_USER_FILL, "about_the_insured" if about else "")
     circ = _fire_drop_title(_fire_paras(raw.get("fire_circumstances"), _typed("fire_circumstances")),
                             "CIRCUMSTANCES OF LOSS")
@@ -4787,7 +4846,8 @@ def compose_fire_ila(report: dict) -> dict:
                               "NATURE AND EXTENT OF DAMAGE")
     rec("Nature & Extent of Damage", " ".join(nature) or FIRE_USER_FILL, "fire_nature_extent" if nature else "")
     obs = [re.sub(r"^\s*[•➤◦\-*]\s*", "", ln).strip()
-           for ln in _gc(raw.get("fire_observations")).split("\n") if ln.strip()]
+           for ln in strip_heading_for("fire_observations", _gc(raw.get("fire_observations"))).split("\n")
+           if ln.strip()]
     obs = [o for o in obs if o]
     if aff_rows:
         # the item inventory is the AFFECTED ITEMS table, never an observation
@@ -4902,7 +4962,7 @@ def compose_fire_ila(report: dict) -> dict:
     rec("Purview: Place (Risk Location)", place_txt, source="DETERMINISTIC" if place else "",
         doc="loc_match(policy risk location, loss location)", kind="deterministic" if place else "")
     cat = str(pm.get("insured_category") or "").strip()
-    items = str(pm.get("damaged_items") or "").strip()
+    items = _brief(str(pm.get("damaged_items") or "").strip())
     verdict = str(pm.get("comes_under_definition") or "").strip().lower()
     excluded = str(pm.get("excluded_items") or "").strip()
     defs = [d for d in (_fire_json(raw, "fire_property_definitions") or []) if isinstance(d, dict)]
@@ -5089,8 +5149,8 @@ def compose_fire_ila(report: dict) -> dict:
     # The ACTUAL affected property (the policy's matched item, else what the
     # claim evidence names) -- a generic "contents of the premises" only
     # when the evidence names nothing.
-    _what = (" and ".join(covered_lbl) if covered else
-             str(pm.get("damaged_items") or "").strip() or affected_names)
+    _what = (" and ".join(covered_lbl) if covered and len(covered_lbl) <= _AFFECTED_NAMES_MAX else
+             _brief(str(pm.get("damaged_items") or "").strip()) or affected_names)
     claim_txt = (f"The insured has intimated an estimated loss of {loss_claimed or 'Rs. ' + _FIRE_SLOT} "
                  + (f"towards {nature_word} {'to' if physical else 'of'} {_what}" if _what else
                     f"towards {nature_word} to the contents of the {biz or 'insured premises'}"))
@@ -6887,7 +6947,7 @@ def _render_pdf(report: Dict, session_id: str) -> str:
 
     # Insurer: first line = company name (bold), rest = address
     # Apply header override for insurer if user edited it
-    ins_v = _addr_only(_strip_ms(_smart_caps(_gc(
+    ins_v = _addr_only(_strip_ms(_party_caps(_gc(
         _hdr_override.get("insurer", "") or raw.get("insurer", "")))))
     if ins_v:
         raw["insurer"] = ins_v  # sync back so Section 1 matches
@@ -9199,7 +9259,7 @@ def _render_docx(report: Dict, session_id: str) -> str:
     _set_font(_ricn2, size=10)
 
     # Insurer address
-    ins_v = _addr_only(_strip_ms(_smart_caps(_gc(raw.get("insurer", "")))))
+    ins_v = _addr_only(_strip_ms(_party_caps(_gc(raw.get("insurer", "")))))
     if ins_v:
         _addr_lines = [ln.strip() for ln in ins_v.split("\n") if ln.strip()]
         _addr_lines = _addr_lines[:1] + [wl for ln in _addr_lines[1:]
@@ -9586,6 +9646,12 @@ def _with_regarding_full(fields: Dict[str, Any],
     # _builder_handed baseline): the Builder is handed the STYLED text, the same
     # text _apply_fmt prints, so a casing / soft-wrap fix is never an "edit".
     out = _report_style_fields(dict(fields or {}))
+    # a cause phrase a stale cache filled in as the item name ("Due to flood.") is
+    # not shown as the affected item (the report never prints it either)
+    if is_cause_phrase(out.get("affected_item_name"), out.get("cause_of_loss_short", "")) and str(
+            ((prov or {}).get("affected_item_name") or {}).get("source") or "") not in (
+                "website_api", "api", "manual"):
+        out["affected_item_name"] = ""
     try:
         # the affected-items TABLE the report prints (the Builder edits it as a
         # table; Fire recomposes it in fire_builder_fields)

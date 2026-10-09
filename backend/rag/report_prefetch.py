@@ -5898,11 +5898,8 @@ JSON:"""
             except Exception as e:
                 log.warning("Consolidated rich-content generation failed: %s", e)
 
-        # Final safety: if affected_item_name still blank, use cause as last resort
-        if _is_blankish(fields.get("affected_item_name")):
-            _cs = fields.get("cause_of_loss_short", "") or ""
-            if _cs and len(_cs) < 100:
-                fields["affected_item_name"] = _cs
+        # affected_item_name stays blank when nothing names the damaged property:
+        # the cause ("Due to flood.") is never written there (Regarding / item cell)
 
 
 
@@ -6458,6 +6455,13 @@ JSON:"""
         # overwrite a value the website API supplied.
         _restore_api_authoritative(fields, prov, _api_fields)
         _canonical_parties(fields, prov, _api_fields, repo)
+        # a cause phrase filled from an older run (the field cache) is no item name
+        from backend.rag.report_text import is_cause_phrase as _is_cause
+        if _is_cause(fields.get("affected_item_name"), fields.get("cause_of_loss_short", "")) and str(
+                (prov.get("affected_item_name") or {}).get("source") or "") not in (
+                    "website_api", "api", "manual"):
+            fields.pop("affected_item_name", None)
+            prov.pop("affected_item_name", None)
         # Insured / insurer ADDRESS by contractual relationship: the office tied to
         # THIS policy, never a related policy's, never a risk location as the
         # insured's address; disagreements named, never guessed (party_resolver).

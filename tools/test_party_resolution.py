@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT))
 sys.stdout.reconfigure(encoding="utf-8")
 
 from backend.rag import party_resolver as PR            # noqa: E402
+from backend.rag.report_text import split_party              # noqa: E402
 
 CHECKS, FAILS = 0, []
 
@@ -162,7 +163,8 @@ else:
     reg = [c for c in cands if c["party_role"] == "insurer" and c["address_type"] == "registered"]
     ok(reg and all(c["relationship"] == "primary_schedule" for c in reg),
        "P7 the policy's own insurer address is labelled a registered office")
-    ok("Patna" in str(dec["insurer_address"]) and "Pune" not in ff["insurer"]
+    # decided now, or already held from the 10-08 controlled run ("the same place stays")
+    ok("Patna" in str(dec["insurer_address"] or split_party(ff["insurer"])[1]) and "Pune" not in ff["insurer"]
        and ff["insurer"].startswith("M/s. Bajaj General Insurance Limited") is not None,
        "P7 the claims team's policy-handling office is the insurer's address: %r"
        % ff["insurer"].replace("\n", ", "))

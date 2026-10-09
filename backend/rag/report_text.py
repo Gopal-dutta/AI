@@ -365,7 +365,7 @@ _PARTY_NOISE_RE = re.compile(
 def _party_address_lines(lines) -> list:
     out = []
     for ln in lines:
-        ln = _PARTY_NOISE_RE.split(ln, maxsplit=1)[0].strip(" \t,;:-–—")
+        ln = clean_address(_PARTY_NOISE_RE.split(ln, maxsplit=1)[0]).strip(" \t,;:-–—")
         if ln:
             out.append(ln)
     return out
@@ -757,3 +757,127 @@ def style_prose(text, keep=()) -> str:
 _ABBREV_END_RE = re.compile(
     r"(?:\b(?:pvt|ltd|co|no|nos|mr|mrs|ms|dr|shri|smt|sr|jr|st|rs|vs|etc|m/s|inc|corp)\.|"
     r"\b[A-Za-z]\.)$", re.I)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# SECTION BODIES — a body never repeats the heading the renderer prints
+# ─────────────────────────────────────────────────────────────────────────────
+# A model section that opens with its own heading ("# CAUSE OF LOSS The insured
+# ...", "ABOUT THE INSURED The insured is ...", "About the Insured:") prints the
+# heading twice. Only a LEADING copy is removed, and only when it is marked as a
+# heading: a markdown '#', a closing ':' / dash / line break, or a SHOUTED title
+# followed by the body's own capitalised first word. "Cause of loss is attributed
+# to ..." is a sentence and is kept.
+SECTION_HEADINGS = {
+    "about_the_insured": ("About the Insured", "About Insured"),
+    "preamble": ("Preamble",), "fire_preamble": ("Preamble",),
+    "fire_circumstances": ("Circumstances of Loss", "Circumstances of the Loss"),
+    "incident_in_brief": ("Incident in Brief",),
+    "cause_of_loss": ("Cause of Loss",), "fire_pp_cause": ("Cause of Loss",),
+    "pp_cause_of_loss": ("Cause of Loss",),
+    "nature_extent_of_damage": ("Nature and Extent of Damage", "Nature & Extent of Damage"),
+    "fire_nature_extent": ("Nature and Extent of Damage", "Nature & Extent of Damage"),
+    "observation_and_findings": ("Observations and Findings", "Observations & Findings",
+                                 "Observations"),
+    "our_observations": ("Observations and Findings", "Observations & Findings", "Observations"),
+    "fire_observations": ("Observations and Findings", "Observations & Findings", "Observations"),
+    "fire_observations_final": ("Observations and Findings", "Observations & Findings",
+                                "Observations"),
+    "ila_occurrence": ("Occurrence of Loss and Observation", "Occurrence of Loss & Observation"),
+    "project_description": ("Project Description", "Project Details"),
+    "fire_insured_claim": ("Insured's Claim",), "fire_status": ("Status",),
+}
+
+
+def _heading_rx(title: str) -> str:
+    """'Insured's Claim' -> a pattern tolerant of & / and, an optional possessive
+    and a plural ending, any spacing / hyphenation between the words."""
+    parts = []
+    for w in re.findall(r"[A-Za-z]+(?:'s)?|&", title):
+        if w == "&" or w.lower() == "and":
+            parts.append(r"(?:&|and)")
+        else:
+            parts.append(re.escape(w.replace("'s", "")) + r"(?:['’]?s)?")
+    return r"[\s\-]*".join(parts)
+
+
+def strip_section_heading(text, titles) -> str:
+    """`text` without a leading copy of one of its section `titles`. Idempotent."""
+    if not text or not isinstance(text, str) or not titles:
+        return text
+    for t in titles:
+        m = re.match(r"\s*(#+\s*)?(\*\*)?(" + _heading_rx(t) + r")(\*\*)?", text, re.I)
+        if not m:
+            continue
+        rest = text[m.end():]
+        marked = bool(m.group(1)) or bool(re.match(r"[ \t]*(?:[:\-–—]|\n|$)", rest))
+        shouted = (m.group(3).upper() == m.group(3)
+                   and bool(re.match(r"[ \t]+[\"“(]?[A-Z0-9]", rest)))
+        if marked or shouted:
+            return re.sub(r"^[ \t]*[:\-–—]?[ \t]*\n?", "", rest).lstrip()
+    return text
+
+
+def strip_heading_for(key: str, text):
+    """strip_section_heading with the titles of report key `key` (SECTION_HEADINGS)."""
+    return strip_section_heading(text, SECTION_HEADINGS.get(key, ()))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# ADDRESSES — extraction artefacts out, content kept
+# ─────────────────────────────────────────────────────────────────────────────
+def clean_address(text):
+    """Remove separator-only segments ('-,', ', ,'), dangling / doubled commas,
+    doubled spaces and a wrap hyphen ('Block- Taraiya' -> 'Block-Taraiya'). Lines,
+    PIN codes and every segment carrying a letter or digit are kept. Idempotent."""
+    if not text or not isinstance(text, str):
+        return text
+    out = []
+    for ln in text.split("\n"):
+        ln = re.sub(r"[ \t\xa0]+", " ", ln)
+        ln = re.sub(r"(?<=[A-Za-z])- (?=[A-Za-z])", "-", ln)
+        segs = [s.strip() for s in ln.split(",")]
+        ln = ", ".join(s for s in segs if re.search(r"[A-Za-z0-9]", s)).strip(" ,;")
+        if ln:
+            out.append(ln)
+    return "\n".join(out)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CAUSE vs ITEM — a cause phrase is never the affected property
+# ─────────────────────────────────────────────────────────────────────────────
+_CAUSE_LEAD_RE = re.compile(r"^\s*(?:due\s+to|owing\s+to|caused\s+by|because\s+of|on\s+account\s+of|"
+                            r"as\s+a\s+result\s+of|resulting\s+from|arising\s+out\s+of)\b", re.I)
+_BARE_PERIL_RE = re.compile(
+    r"^(?:(?:a|an|the)\s+)?(?:heavy\s+)?(?:flood\w*|inundation|water[\s-]*logging|fire|"
+    r"theft|burglary|house[\s-]*breaking|robbery|storm|cyclone|tempest|hurricane|typhoon|"
+    r"wind\w*|earthquake|lightning|explosion|short[\s-]*circuit|rain\w*|landslide|"
+    r"breakdown|machinery\s+breakdown|riot|strike|malicious\s+damage|accident\w*)"
+    r"(?:\s+(?:damage|loss|incident))?$", re.I)
+
+
+def is_cause_phrase(text, cause: str = "") -> bool:
+    """True when `text` names a CAUSE / peril ('Due to flood.', 'FLOOD', 'Fire
+    damage') rather than the damaged property -- or repeats the case's own cause."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip(" .,;:")
+    if not t:
+        return False
+    if _CAUSE_LEAD_RE.match(t) or _BARE_PERIL_RE.match(t):
+        return True
+    c = re.sub(r"\s+", " ", str(cause or "")).strip(" .,;:").lower()
+    return bool(c) and t.lower() == c
+
+
+def cause_core(text) -> str:
+    """'Due to flood.' -> 'flood': the cause without its connective or full stop."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip(" .,;:")
+    return _CAUSE_LEAD_RE.sub("", t).strip(" .,;:")
+
+
+# Client-facing name of a document by its CLASSIFIED type -- never its file name.
+CLIENT_DOC_LABELS = {
+    "POLICE": "police complaint", "INTIMATION": "claim intimation",
+    "JIR": "joint inspection report", "MOM": "minutes of meeting",
+    "INVOICE": "invoice", "STATEMENT": "statement", "POLICY": "policy document",
+    "ENDORSEMENT": "policy endorsement",
+}

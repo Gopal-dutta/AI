@@ -130,7 +130,32 @@ def rows_from_text(text: str, drop_line: Optional[Callable[[str], bool]] = None,
     for r in rows:
         r.update(source_document=source, source_page=None,
                  confidence="extracted" if source else "derived")
+        if spec_is_ocr_noise(r.get("specification")):
+            # never a guess at what the scan meant: the cell prints '—', the read
+            # stays internal and the row asks the surveyor to confirm it
+            r.update(specification="", specification_unverified=r["specification"],
+                     requires_confirmation=True)
     return [r for r in rows if any(r.get(k) for k in FIELDS)]
+
+
+# OCR read a price written by hand ('@ 5 RS', '@ 25 RS') as letters / a stray zero:
+# '@ S RS', 'Q 10 RS', 'O SRS', '025 RS'. Only inside a MONEY context (RS / Rs / ₹ /
+# '@'), so a specification such as 'Type S 400 kW' or 'Phase A' is never touched.
+# ponytail: a lookalike-letter heuristic for price cells; a per-glyph OCR confidence
+# from the engine would replace it if the OCR layer ever exposes one.
+_LOOKALIKE = r"[OQSIlBZ]"
+_SPEC_NOISE_RE = re.compile(
+    rf"@\s*{_LOOKALIKE}\b"                                      # '@ S' (a digit read as a letter)
+    rf"|(?:^|[\s(])[OQ]\s+(?:\d+\s*)?{_LOOKALIKE}?R[Ss]\b"      # 'O 2 RS', 'Q SRS' ('@' read as O / Q)
+    rf"|\b{_LOOKALIKE}\s+R[Ss]\b"                               # 'S RS'
+    rf"|\b0\d+\s*R[Ss]\b")                                      # '025 RS'
+_MONEY_CTX_RE = re.compile(r"R[Ss]\b|₹|@|\bINR\b")      # 'SRS': a figure fused into RS
+
+
+def spec_is_ocr_noise(spec: Any) -> bool:
+    """True when a specification carries an obvious OCR misread of a price."""
+    s = _s(spec)
+    return bool(s and _MONEY_CTX_RE.search(s) and _SPEC_NOISE_RE.search(s))
 
 
 def rows_from_json(raw: Any) -> List[Dict[str, Any]]:

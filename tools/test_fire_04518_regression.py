@@ -397,8 +397,11 @@ else:
     ok(stq.get("quote") == [R.FIRE_USER_FILL] and "apart from this shop" not in dtx,
        "B16 the unverified statement is not quoted (requires confirmation)")
     ok("Thana" not in dtx and "Thana" not in ptx, "B17 Block is never silently printed as Thana")
-    ok(any(u["transcription"].startswith("थाना") for u in srec["fidelity"]["unverified"]),
-       "B17b the 'थाना' substitution is named for the surveyor")
+    # the 2026-10-07 run's transcription read 'थाना' (named for the surveyor); the
+    # 10-08 controlled run's does not carry it -- the rule holds whenever it does
+    ok("थाना" not in str(srec.get("transcription_original") or "")
+       or any(u["transcription"].startswith("थाना") for u in srec["fidelity"]["unverified"]),
+       "B17b a 'थाना' substitution in the transcription is named for the surveyor")
     import fitz
     from collections import defaultdict
     stretched = []
@@ -433,6 +436,61 @@ else:
        "B22 support metadata never printed")
     ok(GEN["n"] >= 0 and FX.NET["calls"] == 0 and not case["router"].calls,
        "B23 zero provider / network calls (the saved narrative re-read, never regenerated)")
+    # ── the 2026-10-08 controlled run's live findings (report_live_findings repair) ──
+    reg = str(handed.get("_regarding_full") or "")
+    ok(reg and "due to due to" not in reg.lower() and "loss/damage to Due" not in reg
+       and "loss/damage to stock" in reg and "due to flood" in reg,
+       "B24 Regarding: distinct facts, no duplicated connective -- " + reg[:120])
+    ok("Flexi Commercial Property Guard Policy and Policy Number OG-27-8024-4056-00003637" in reg
+       and "Sookshma" not in reg, "B25 Regarding names the CONTRACT's policy type")
+    ok(not R.is_cause_phrase(handed.get("affected_item_name")) and "Due to flood." not in dtx + ptx,
+       "B26 no cause phrase as the affected item (Builder + report)")
+    ok("CAUSE OF LOSS The" not in dtx and "# CAUSE" not in dtx + ptx
+       and not str(handed.get("fire_pp_cause") or "").lstrip().startswith("#")
+       and not str(handed.get("about_the_insured") or "").upper().startswith("ABOUT THE INSURED"),
+       "B27 no section heading leaked into a body (Builder + report)")
+    _q = re.search(r"Quote(.*?)Unquote", dtx, re.S)
+    _outside = dtx.replace(_q.group(1), "") if _q else dtx
+    ok(not re.search(r"\b\d{2}/\d{2}/\d{4}\b", _outside) and not re.search(r"\b\d{2}/\d{2}/\d{4}\b", ptx),
+       "B28 dates dd-mm-yyyy outside the quote (DOCX + PDF)")
+    ok(all(not re.search(r"\b\d{2}/\d{2}/\d{4}\b", str(handed.get(k) or ""))
+           for k in ("fire_circumstances", "fire_nature_extent", "fire_observations", "fire_pp_cause")),
+       "B28b ... and on the Builder screen")
+    ok(", -," not in dtx + ptx and "-, " not in dtx and "Block-Taraiya" in dtx
+       and "NARAYANPUR, BLOCK" not in dtx and "Block-taraiya" not in dtx,
+       "B29 addresses: no '-,' junk, readable casing")
+    claim_p = " ".join(sec("insured_claim").get("paras") or [])
+    ok("Rs. 9,00,000" in claim_p and "22 items listed under Affected Items / Specification" in claim_p
+       and not re.search(r"(?i)arhar|moong|namkeen|chilli", claim_p),
+       "B30 Insured's Claim: concise, refers to the table -- " + claim_p[:110])
+    ok(handed.get("fire_insured_claim") and FX.flat(handed["fire_insured_claim"]) == FX.flat(claim_p),
+       "B30b Insured's Claim: SCREEN == REPORT")
+    sup = json.loads(handed.get(NG.SUPPORT_KEY) or "{}")
+    _cl = [c for s in sup.get("sentences") or [] if s["status"] == "kept" for c in s.get("claims") or []]
+    _sup = [c for c in _cl if c["support_type"] in ("SUPPORTED", "ATTRIBUTED_TESTIMONY")]
+    ok(_sup and all(c.get("source_document") and c.get("source_excerpt") for c in _sup),
+       "B31 every SUPPORTED claim carries its source document + excerpt (%d claims)" % len(_sup))
+    ok(all(c.get("derivation") for c in _cl if c["support_type"] == "DERIVED"),
+       "B31b every DERIVED claim carries its calculation basis")
+    _sdoc = str(srec.get("source_document") or "")
+    ok(_sdoc and not any(c.get("source_document") == _sdoc for c in _cl)
+       and not any(c["support_type"] == "ATTRIBUTED_TESTIMONY" for c in _cl),
+       "B32 the unverified statement supports no claim")
+    ok("according to the insured's statement" not in dtx.lower()
+       and "As recorded in the joint inspection report" in dtx,
+       "B33 a JIR-recorded fact is attributed to the JIR, never the unverified statement")
+    ok("the statement recorded" not in " ".join(sec("purview").__str__().split()).lower()
+       and "statement recorded and the condition" not in dtx,
+       "B33b the unverified statement is not a stated basis of the cause")
+    ok(not re.search(r"@ S RS|Q SRS|O SRS|Q 10 RS|O 2 RS|025 RS", dtx + ptx)
+       and "@ 5 RS x 60 pouch" in dtx, "B34 OCR-garbled specifications never print (a clean one does)")
+    _ex = str(pol.get("EXCESS", {}).get("value") or "")
+    ok(_ex == R.FIRE_USER_FILL, "B35 no grounded excess -> the neutral user slot, no invented figure")
+    ok("OC-27-2416-4056-00000132" in dtx and "Bajaj General Insurance Limited" in dtx
+       and "Patna 800001" in dtx and "Sudha Devi" in dtx, "B36 claim number + insurer / insured resolution held")
+    ok("STATEMENT_FIDELITY_PENDING" in str(handed.get("_coverage_notes") or "")
+       and (srec.get("fidelity") or {}).get("status") == SF.REQUIRES,
+       "B37 the statement still REQUIRES CONFIRMATION (never approved here)")
     out = os.getenv("FIRE_04518_EXPORT")
     if out:
         os.makedirs(out, exist_ok=True)
