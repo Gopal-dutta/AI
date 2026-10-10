@@ -193,6 +193,8 @@ def _create_job(api, language: str):
     SR.checkpoint()
     if SR.enabled() and language == "auto":
         SR.fail("STRICT_OCR_EXPLICIT_LANGUAGE_REQUIRED")
+    if SR.enabled():
+        SR.fail("STRICT_SARVAM_LEGACY_SDK_DISABLED")
     create = getattr(api, "create_job")
     if language == "auto":
         try:
@@ -202,9 +204,6 @@ def _create_job(api, language: str):
         except Exception as e:
             log.debug("sarvam create_job without language: %s — retrying with hint", e)
         return create(language="hi-IN", output_format=_OUT_FMT)
-    if SR.enabled():
-        return create(language=language, output_format=_OUT_FMT,
-                      request_options={"max_retries": 0})
     return create(language=language, output_format=_OUT_FMT)
 
 
@@ -317,16 +316,12 @@ def _repair_cached(pages: List[str]):
     return pages, False
 
 
-@SR.provider
 def _run_one_job(file_path: str, language: str, timeout: int) -> List[str]:
     """One digitization job (<= page limit pages). Tries both SDK surfaces
     from Sarvam docs so minor SDK renames don't break the pipeline."""
     if SR.enabled():
-        # This adapter returns text, not observed provider usage/billing. Do not
-        # dispatch an unmetered paid job under a controlled cost contract.
-        if language == "auto":
-            SR.fail("STRICT_OCR_EXPLICIT_LANGUAGE_REQUIRED")
-        SR.fail("STRICT_OCR_BILLING_UNAVAILABLE")
+        from backend.ocr.sarvam_doc_ai import extract_document
+        return [p['text'] for p in extract_document(file_path, language)['pages']]
     client = _client()
     for attr in ("document_intelligence", "document_digitization", "doc_digitization"):
         api = getattr(client, attr, None)
@@ -386,6 +381,9 @@ def sarvam_ocr_pdf(pdf_path: str, language: Optional[str] = None,
     Returns page texts in the ORIGINAL language of the document, one per
     source page. `unaligned`, when given, receives the 0-based indices of the
     pages whose placement could not be established (_align_to_pages)."""
+    if SR.enabled():
+        from backend.ocr.sarvam_doc_ai import extract_document
+        return [p['text'] for p in extract_document(pdf_path, language)['pages']]
     _unal = unaligned if unaligned is not None else set()
     if not _api_key():
         SR.fail("STRICT_PROVIDER_KEY_MISSING")
@@ -478,6 +476,10 @@ def sarvam_prepass(pdf_path: str, include_empty: bool = False,
     """
     if os.getenv("OCR_CLOUD_PROVIDER", "google").strip().lower() != "sarvam":
         return {}
+    if SR.enabled():
+        from backend.ocr.sarvam_doc_ai import extract_document
+        return {p['page']-1: p['text'] for p in extract_document(pdf_path)['pages']
+                if p['method'] == 'sarvam_doc_ai'}
     if not _api_key():
         return {}
     try:
@@ -551,6 +553,10 @@ def sarvam_prepass(pdf_path: str, include_empty: bool = False,
 def sarvam_ocr_image_bytes(image_bytes: bytes, language: Optional[str] = None) -> str:
     """OCR one page image (PNG/JPEG bytes). Signature-compatible replacement
     for _google_vision_ocr(image_bytes)."""
+    if SR.enabled():
+        # Byte-only compatibility has no original filename/hash provenance.
+        # File-based strict ingestion/engine paths above retain both.
+        SR.fail("STRICT_SARVAM_SOURCE_PATH_REQUIRED")
     if not _api_key():
         SR.fail("STRICT_PROVIDER_KEY_MISSING")
         return ""

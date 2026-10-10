@@ -102,6 +102,16 @@ def session_upload_dir(session_id: str) -> str:
 def _extract_text_from_file(file_path: str) -> List[Document]:
     ext      = Path(file_path).suffix.lower()
     filename = os.path.basename(file_path)
+    from backend.ocr.sarvam_doc_ai import selected, extract_document
+    if selected() and (ext == '.pdf' or ext in IMAGE_EXTENSIONS):
+        # One canonical strict source path, before any legacy cloud fallback.
+        result = extract_document(file_path)
+        return [Document(text=p['text'], metadata={
+            'file_name': filename, 'source': filename, 'file_path': file_path,
+            'page': p['page'], 'page_label': str(p['page']), 'method': p['method'],
+            'source_hash': p['source_hash'], 'ocr_job_id': p['job_id'],
+            'source_quality_flags': result.get('source_quality_flags', [])})
+            for p in result['pages'] if p['text'].strip()]
 
     if ext == ".txt":
         try:

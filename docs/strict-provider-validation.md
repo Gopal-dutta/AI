@@ -27,25 +27,29 @@ operations. Empty structured output may be valid; failed/empty transport is
 not. Missing observation sections and policy/document parse failures stop
 decomposition recovery. A refresh persists a stopped status, not ready/empty.
 
-Strict auto-language OCR is rejected before transport. An explicit language
-such as `SARVAM_OCR_LANGUAGE=en-IN` removes the compatibility retry in
-`_create_job`. **The current Sarvam/Google OCR adapters do not expose observed
-billing, and Sarvam's SDK also has internal recovery. Full strict cloud OCR
-jobs are consequently refused before dispatch** with
-`STRICT_OCR_BILLING_UNAVAILABLE`. No guessed tariff or free-tier assumption
-is counted as a known zero charge. A metered, explicitly no-retry adapter is
-required before a new scanned-source controlled pilot can run. Digitally
-readable/local extraction and cached OCR can proceed without a cloud call.
-Unmetered Nyaai ingestion is similarly refused in strict mode.
+Strict Sarvam OCR uses `backend/ocr/sarvam_doc_ai.py`, not the legacy SDK.
+One direct HTTP Digitise submission per source is followed by read-only status
+polling and one results fetch. Explicit language, observed page usage and an
+operator-configured positive INR/page rate are required. Native PDF pages remain
+free; scan pages are remapped to their original source positions. Larger than
+10 OCR pages is refused, never automatically split into more paid jobs.
+See [Sarvam strict OCR](sarvam-strict-ocr.md) for wire contracts and native
+INR accounting. Google and Nyaai remain unmetered and refused in strict mode.
 
-Future process configuration (syntactically valid, cloud OCR still blocked):
+Future process configuration (rate must be explicitly supplied by operator):
 
 ```text
 POLICY_ENGINE=v2
 STRICT_PROVIDER_SINGLE_ATTEMPT=1
 STRICT_RUN_MAX_COST_USD=2.00
 SARVAM_OCR_LANGUAGE=en-IN
+LLM_MODE=cloud
+OCR_CLOUD_PROVIDER=sarvam
+STRICT_SARVAM_RUN_MAX_INR=20
 ```
+
+Also set `SARVAM_DIGITISE_COST_INR_PER_PAGE` to the operator-confirmed tariff;
+missing or invalid rate refuses transport. No vendor rate or FX is assumed.
 
 Offline verification: `venv\Scripts\python.exe tools\test_strict_runtime.py`.
 Tests fake all transports and redirect accounting to temporary files. Never

@@ -19,7 +19,9 @@ def load_project_env() -> str:
             strict_process = os.getenv("STRICT_PROVIDER_SINGLE_ATTEMPT", "0").lower() in ("1", "true", "yes")
             controls = {k: os.environ[k] for k in (
                 "STRICT_PROVIDER_SINGLE_ATTEMPT", "STRICT_RUN_MAX_COST_USD",
-                "SARVAM_OCR_LANGUAGE", "POLICY_ENGINE") if strict_process and k in os.environ}
+                "SARVAM_OCR_LANGUAGE", "POLICY_ENGINE", "LLM_MODE", "OCR_CLOUD_PROVIDER",
+                "SARVAM_DIGITISE_COST_INR_PER_PAGE", "STRICT_SARVAM_RUN_MAX_INR",
+                "SARVAM_OCR_TIMEOUT", "SARVAM_OCR_CONTENT_TYPE") if strict_process and k in os.environ}
             # .env is the source of truth for this app: a stale shell variable
             # must not shadow it (an old AKG_WEBSITE_API IP did exactly that).
             load_dotenv(str(p), override=True)

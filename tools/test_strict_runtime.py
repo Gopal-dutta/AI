@@ -105,26 +105,25 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(R, '_LEDGER_DIR', Path(t
         check(not P._generate_observation([], {}, f)['our_observations'], 'genuine absent evidence valid empty')
     with S.new_run('ocr-language'):
         api = Mock(); api.create_job.return_value = 'job'
-        stopped(lambda:O._create_job(api, 'en-IN'), 'COST_UNKNOWN')
-        check(api.create_job.call_count == 1 and
-              api.create_job.call_args.kwargs['request_options']['max_retries']==0,
-              'explicit English exactly one create_job and SDK retries disabled')
+        stopped(lambda:O._create_job(api, 'en-IN'), 'LEGACY_SDK_DISABLED')
+        check(api.create_job.call_count == 0,
+              'strict legacy SDK refused; metered direct HTTP owns English submissions')
     with S.new_run('ocr-auto'):
         api = Mock(); stopped(lambda:O._create_job(api, 'auto'), 'EXPLICIT_LANGUAGE_REQUIRED')
         check(api.create_job.call_count == 0, 'strict auto rejected before transport')
     with S.new_run('ocr-failed'):
         api = Mock(); api.create_job.side_effect=TimeoutError('fake transport')
-        stopped(lambda:O._create_job(api,'en-IN'), 'TRANSPORT_OR_MALFORMED')
-        stopped(lambda:O._create_job(api,'en-IN'), 'TRANSPORT_OR_MALFORMED')
-        check(api.create_job.call_count==1, 'failed OCR attempt latches and cannot retry')
-    with S.new_run('ocr-unmetered'):
+        stopped(lambda:O._create_job(api,'en-IN'), 'LEGACY_SDK_DISABLED')
+        stopped(lambda:O._create_job(api,'en-IN'), 'LEGACY_SDK_DISABLED')
+        check(api.create_job.call_count==0, 'legacy SDK refusal latches and cannot retry')
+    with S.new_run('ocr-legacy-source-missing'):
         with patch.object(O, '_client') as client:
-            stopped(lambda:O._run_one_job('unused', 'en-IN', 1), 'BILLING_UNAVAILABLE')
-            check(client.call_count == 0, 'unmetered OCR refused before SDK transport')
+            stopped(lambda:O._run_one_job('unused', 'en-IN', 1), 'SOURCE_UNREADABLE')
+            check(client.call_count == 0, 'strict file path never uses legacy SDK transport')
     with S.new_run('ocr-orchestration'), patch.object(O,'_api_key',return_value='fake'), \
          patch.object(O,'_cache_get',return_value=None), patch.object(O,'_run_one_job',side_effect=lambda *a:S.fail('STRICT_OCR_TEST_FAILED')):
-        stopped(lambda:O.sarvam_ocr_image_bytes(b'fake image','en-IN'),'OCR_TEST_FAILED')
-        stopped(lambda:observation(Observation(True)),'OCR_TEST_FAILED')
+        stopped(lambda:O.sarvam_ocr_image_bytes(b'fake image','en-IN'),'SOURCE_PATH_REQUIRED')
+        stopped(lambda:observation(Observation(True)),'SOURCE_PATH_REQUIRED')
 
     attempts = []
     @S.provider

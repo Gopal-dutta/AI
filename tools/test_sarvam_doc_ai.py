@@ -1,0 +1,257 @@
+"""Offline Document AI wire contract; every HTTP transport is fake."""
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import socket
+import sys
+import tempfile
+from unittest.mock import patch, Mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import httpx
+import fitz
+from PIL import Image
+from backend.llm import router as R
+from backend import strict_runtime as S
+from backend.ocr import sarvam_doc_ai as D, sarvam_ocr as O, engine as E
+from backend.rag.ingestion import _extract_text_from_file
+
+def offline(*a, **k):
+    raise AssertionError('No real network allowed')
+socket.socket.connect = socket.socket.connect_ex = offline
+socket.create_connection = offline
+CHECKS = 0
+def check(condition, message):
+    global CHECKS
+    CHECKS += 1
+    assert condition, message
+    print('PASS', message)
+def stopped(fn, reason):
+    try:
+        fn()
+    except S.StrictProviderAttemptFailed as exc:
+        check(reason in exc.reason, reason)
+        return
+    raise AssertionError('Expected strict failure: ' + reason)
+
+def image(path):
+    Image.new('RGB', (50,50), 'white').save(path)
+def pdf(path, count=2, digital=False, mixed=False):
+    doc = fitz.open()
+    sample = io.BytesIO(); Image.new('RGB',(50,50),'white').save(sample,format='PNG')
+    for i in range(count):
+        page = doc.new_page()
+        if digital or (mixed and i == 0):
+            page.insert_textbox(fitz.Rect(30,30,550,500), '\n'.join(
+                ['Synthetic policy document. Insurance period and limits are printed clearly here.']*8))
+        else:
+            page.insert_image(page.rect, stream=sample.getvalue())
+    doc.save(path); doc.close()
+
+class Wire:
+    def __init__(self, n=1, status='completed', polls=1, fail=None, usage=True, bad_pages=False):
+        self.n, self.status, self.polls, self.fail, self.have_usage = n,status,polls,fail,usage
+        self.bad_pages = bad_pages
+        self.posts = self.gets = self.poll_count = self.results = 0
+        self.requests = []
+        self.filename = None
+    def __call__(self, request):
+        self.requests.append(request)
+        path = request.url.path
+        if request.method == 'POST':
+            self.posts += 1
+            if self.fail == 'post_timeout': raise httpx.ReadTimeout('secret-should-not-escape',request=request)
+            if isinstance(self.fail,int): return httpx.Response(self.fail,json={'key':'secret-should-not-escape'})
+            body = request.content.decode('latin1')
+            import re
+            self.filename = re.search(r'filename="([^"]+)"',body).group(1)
+            check('name="language"\r\n\r\nen-IN' in body, 'explicit en-IN sent')
+            check('name="output_format"\r\n\r\nmd' in body, 'md sent')
+            return httpx.Response(201,json={'job_id':'job-synthetic','status':'pending','run_id':'vendor-run'})
+        self.gets += 1
+        usage = {'pages_total':self.n,'pages_processed':self.n,
+                 'pages_succeeded':self.n-1 if self.status=='partially_completed' else self.n,
+                 'pages_failed':1 if self.status=='partially_completed' else 0}
+        if self.fail == 'usage_inconsistent': usage['pages_processed'] = self.n+1
+        if path.endswith('/status'):
+            self.poll_count += 1
+            if self.fail == 'poll': raise httpx.ReadTimeout('secret-should-not-escape',request=request)
+            terminal = self.status if self.poll_count >= self.polls else 'running'
+            payload={'job_id':'job-synthetic','status':terminal,'pipeline':'digitise'}
+            if self.have_usage: payload['usage']=usage
+            return httpx.Response(200,json=payload)
+        self.results += 1
+        if self.fail == 'result': return httpx.Response(503,json={'key':'secret-should-not-escape'})
+        pages=[{'page_number':i+1,'content':f'Independent source content on page {i+1}.'} for i in range(usage['pages_succeeded'])]
+        if self.bad_pages: pages=pages[:-1]
+        if self.fail == 'duplicate_page': pages.append(pages[0])
+        if self.fail == 'empty_page': pages[0]['content']=''
+        return httpx.Response(200,json={'type':'digitise','job_id':'job-synthetic','status':self.status,
+            'usage':usage,'documents':[{'file_name':self.filename,'pages':pages}]})
+
+def use_wire(wire):
+    return patch.object(D.httpx,'HTTPTransport',side_effect=lambda **kw: httpx.MockTransport(wire))
+
+with tempfile.TemporaryDirectory() as directory:
+    base = Path(directory)
+    jpg=base/'scan.jpg'; image(jpg)
+    multi=base/'scan.pdf'; pdf(multi)
+    native=base/'native.pdf'; pdf(native,digital=True)
+    mixed=base/'mixed.pdf'; pdf(mixed,mixed=True)
+    with patch.dict(os.environ,{'STRICT_PROVIDER_SINGLE_ATTEMPT':'1','LLM_MODE':'cloud',
+           'OCR_CLOUD_PROVIDER':'sarvam','SARVAM_OCR_LANGUAGE':'en-IN',
+           'SARVAM_DIGITISE_COST_INR_PER_PAGE':'2','STRICT_SARVAM_RUN_MAX_INR':'20',
+           'SARVAM_API_KEY':'fake-key-never-log'},clear=False), \
+         patch.object(D,'CACHE_DIR',base/'cache'),patch.object(D,'LEDGER_DIR',base/'inr'), \
+         patch.object(R,'_LEDGER_DIR',base/'usd'),patch.object(R,'_SPEND_FILE',base/'spend.json'), \
+         patch.object(D.time,'sleep',return_value=None):
+        def reset_cache():
+            # Only this test's explicit temporary cache files, never real data.
+            for p in (base/'cache').glob('*.json'): p.unlink()
+        with S.new_run('success') as run, use_wire(Wire(polls=3)) as transport:
+            result=D.extract_document(jpg,source_quality_flags=['SOURCE_IMAGE_CROPPED'])
+            wire=transport.call_args # transport constructed explicitly retries=0
+            check(wire.kwargs=={'retries':0},'HTTP transport retries explicitly zero')
+            check(result['status']=='complete' and len(result['pages'])==1,'successful JPEG extracted')
+            check(run.native_spend['INR']==2 and run.spent==0,'INR isolated from USD run spend')
+            check(result['pages'][0]['source_hash']==hashlib.sha256(jpg.read_bytes()).hexdigest(),'original SHA256 provenance')
+            check(result['pages'][0]['source_filename']==jpg.name and result['pages'][0]['job_id']=='job-synthetic','filename job/page provenance')
+            check(result['source_quality_flags']==['SOURCE_IMAGE_CROPPED'],'cropped-source issue not repaired')
+            check(run.ledger[-1]['submission_attempts']==1 and run.ledger[-1]['status_poll_count']==3,'three polls still one submission')
+            check(run.ledger[-1]['pages_processed']==1 and run.ledger[-1]['cost_inr']=='2','observed processed-page cost')
+            again=D.extract_document(jpg)
+            check(again['cached'] and transport.call_count==1,'complete cache adds zero provider requests')
+            check(again['source_quality_flags']==['SOURCE_IMAGE_CROPPED'],'cropping flag survives cached reuse')
+            check(not (base/'spend.json').exists() and not (base/'usd').exists(),'no USD ledger or credit_spend write')
+            native_result=D.extract_document(native)
+            check(all(p['method']=='native_pdf' for p in native_result['pages']),'digital PDF remains native')
+            check(transport.call_count==1,'native policy has no HTTP construction')
+        for failure, reason in [('post_timeout','SUBMISSION_FAILED'),(429,'SUBMISSION_FAILED'),(500,'SUBMISSION_FAILED'),
+                ('poll','POLL_FAILED'),('result','RESULT_FAILED'),('usage_inconsistent','USAGE_UNKNOWN'),
+                ('duplicate_page','RESULT_FAILED'),('empty_page','RESULT_FAILED')]:
+            reset_cache(); wire=Wire(fail=failure)
+            with S.new_run('failure-'+str(failure)) as run,use_wire(wire):
+                stopped(lambda:D.extract_document(jpg),reason)
+                stopped(lambda:D.extract_document(multi),reason)
+                check(wire.posts==1,'one submission/no later OCR: '+str(failure))
+                check(run.reason and run.ledger[-1]['document_status']=='INCOMPLETE','fatal incomplete status')
+                check(run.ledger[-1]['cost_status']==('known' if failure in ('result','duplicate_page','empty_page') else 'unknown'),'failure cost classification')
+                check(not any((base/'cache').glob('*.json')),'failed output never complete-cached')
+                @S.provider
+                def later(): raise AssertionError('must not reach subsequent LLM transport')
+                stopped(later,reason)
+        for terminal in ('partially_completed','failed','rejected'):
+            reset_cache(); wire=Wire(n=2,status=terminal)
+            with S.new_run(terminal) as run,use_wire(wire):
+                stopped(lambda:D.extract_document(multi), 'PARTIAL_COMPLETION' if terminal=='partially_completed' else 'JOB_'+terminal.upper())
+                check(wire.posts==1,'terminal failure no new job')
+                check(wire.results==(1 if terminal=='partially_completed' else 0),'partial output fetched; failed/rejected stopped')
+                if terminal=='partially_completed':
+                    check(run.ledger[-1]['partial_pages'][0]['page']==1,'partial output retained with page provenance')
+        reset_cache()
+        with S.new_run('missing-usage'),use_wire(Wire(usage=False)):
+            stopped(lambda:D.extract_document(jpg),'USAGE_UNKNOWN')
+        reset_cache()
+        with S.new_run('missing-page'),use_wire(Wire(n=2,bad_pages=True)):
+            stopped(lambda:D.extract_document(multi),'RESULT_INCOMPLETE')
+        reset_cache()
+        with patch.dict(os.environ,{'SARVAM_DIGITISE_COST_INR_PER_PAGE':''}), S.new_run('missing-rate'), use_wire(Wire()) as transport:
+            stopped(lambda:D.extract_document(jpg),'CONFIG_SARVAM_DIGITISE_COST_INR_PER_PAGE')
+            check(transport.call_count==0,'missing rate refuses before transport')
+        with patch.dict(os.environ,{'STRICT_SARVAM_RUN_MAX_INR':'3'}), S.new_run('preflight'), use_wire(Wire(n=2)) as transport:
+            stopped(lambda:D.extract_document(multi),'RUN_CAP_PREFLIGHT')
+            check(transport.call_count==0,'conservative next-document cap before HTTP')
+        with patch.dict(os.environ,{'STRICT_SARVAM_RUN_MAX_INR':'2'}), S.new_run('cap') as run,use_wire(Wire()):
+            D.extract_document(jpg)
+            stopped(lambda:D.extract_document(multi),'RUN_CAP_PREFLIGHT')
+            check(run.native_spend['INR']==2,'observed INR cap reached')
+        reset_cache()
+        with S.new_run('multi-pdf'),use_wire(Wire(n=2)):
+            result=D.extract_document(multi)
+            check([p['page'] for p in result['pages']]==[1,2],'two source PDF pages correctly located')
+        reset_cache()
+        with S.new_run('mixed-pdf'),use_wire(Wire(n=1)):
+            result=D.extract_document(mixed)
+            check(result['pages'][0]['method']=='native_pdf' and result['pages'][1]['method']=='sarvam_doc_ai','mixed native page stays free')
+            check(result['pages'][1]['page']==2,'mini-PDF page remapped to original page 2')
+        reset_cache()
+        with S.new_run('engine-pdf'),use_wire(Wire(n=2)),patch.object(E,'_load_doctr',side_effect=AssertionError('no local OCR')),patch.object(E,'_auto_rotate',side_effect=AssertionError('no Tesseract')):
+            result=E.extract_pdf_text(str(multi))
+            check(len(result['pages'])==2 and result['pages'][1]['job_id']=='job-synthetic','engine real PDF path preserves strict provenance without local OCR')
+            check(E._load_cache(str(multi))['pages'][1]['source_hash']==result['source_hash'],'existing evidence cache reader retains source hash')
+            from backend.policy_engine.adapter import stored_pages
+            check(stored_pages(str(base),[multi.name])[multi.name][1]['text']==result['pages'][1]['text'],'Policy Engine reads same saved OCR pages without transport')
+        from backend.rag import report_prefetch as PF, ingestion as I
+        with S.new_run('prefetch-native'),use_wire(Wire()) as transport,patch.object(I,'session_upload_dir',return_value=str(base)):
+            pages=PF._get_all_pages('prefetch-native',[native.name])
+            check(pages and PF._PAGE_KINDS['prefetch-native'][native.name]['1']=='digital','prefetch keeps native evidence classified digital')
+            check(transport.call_count==0,'prefetch native read has no OCR transport')
+        reset_cache()
+        with S.new_run('prefetch-fatal'),use_wire(Wire(n=2,fail='poll')),patch.object(I,'session_upload_dir',return_value=str(base)):
+            stopped(lambda:PF._get_all_pages('prefetch-fatal',[multi.name]),'POLL_FAILED')
+        oversized=base/'oversized.pdf'; pdf(oversized,count=11)
+        with S.new_run('source-limit'),use_wire(Wire(n=11)) as transport:
+            stopped(lambda:D.extract_document(oversized),'SOURCE_LIMIT')
+            check(transport.call_count==0,'oversized source refuses rather than splitting jobs')
+        reset_cache()
+        with S.new_run('concurrent-source') as run:
+            from concurrent.futures import ThreadPoolExecutor
+            wire=Wire()
+            def worker():
+                with R.case_scope(run.case,'OCR'):
+                    return D.extract_document(jpg)
+            with use_wire(wire),ThreadPoolExecutor(max_workers=2) as executor:
+                a,b=list(executor.map(lambda _:worker(),range(2)))
+            check(wire.posts==1 and sum(p['cached'] for p in [a,b])==1,'concurrent same-source requests share one submission')
+        reset_cache()
+        with S.new_run('ingestion'),use_wire(Wire()) as transport,patch.object(E,'_load_cache',side_effect=AssertionError('legacy cache must not serve strict')):
+            docs=_extract_text_from_file(str(jpg))
+            check(docs[0].metadata['ocr_job_id']=='job-synthetic' and docs[0].metadata['source_hash'],'ingestion preserves job/hash provenance')
+            check(E.extract_image_text(str(jpg))==docs[0].text,'engine and ingestion share zero-attempt complete cache')
+        reset_cache()
+        with S.new_run('plan-seven-pages') as run:
+            files=[]
+            for i,n in enumerate([1,1,1,2,2]):
+                path=base/f'synthetic-{i}.pdf'
+                pdf(path,count=n); files.append((path,n))
+            # Different synthetic source bytes; same blank source must not be confused.
+            submitted=0
+            for path,n in files:
+                wire=Wire(n=n)
+                with use_wire(wire): D.extract_document(path)
+                submitted+=wire.posts
+            check(submitted==5 and run.native_spend['INR']==14,'synthetic five-document seven-page INR20 plan')
+        # Partial/unknown legacy-style cache must not count as a complete hit.
+        for p in (base/'cache').glob('*.json'):
+            data=json.loads(p.read_text()); data['status']='partial'; p.write_text(json.dumps(data))
+        with S.new_run('partial-cache'),use_wire(Wire()):
+            check(not D.extract_document(jpg)['cached'],'partial cache never accepted as complete')
+        with S.new_run('ledger-secrets'):
+            check('fake-key-never-log' not in ''.join(p.read_text() for p in (base/'inr').glob('*')),'API keys never in native ledger')
+        with S.new_run('new-isolated-run') as run:
+            check(run.native_spend=={} and not run.reason,'new run has isolated zero native spend')
+        for corruption in ('hash', 'unknown', 'page', 'cost'):
+            for path in (base/'cache').glob('*.json'):
+                cached=json.loads(path.read_text())
+                if cached['source_hash'] != hashlib.sha256(jpg.read_bytes()).hexdigest(): continue
+                if corruption=='hash': cached['source_hash']='not-the-source-hash'
+                if corruption=='unknown': cached['accounting']['cost_status']='unknown'
+                if corruption=='page': cached['pages'][0]['page']=2
+                if corruption=='cost': cached['accounting']['cost_inr']=None
+                path.write_text(json.dumps(cached))
+            with S.new_run('corrupt-cache-'+corruption),use_wire(Wire()) as transport:
+                check(not D.extract_document(jpg)['cached'] and transport.call_count==1,'unsafe cache rejected: '+corruption)
+        with patch.dict(os.environ,{'STRICT_PROVIDER_SINGLE_ATTEMPT':'0'}):
+            api=Mock(); api.create_job.side_effect=[TypeError(),'legacy-job']
+            check(O._create_job(api,'auto')=='legacy-job' and api.create_job.call_count==2,'normal Sarvam auto compatibility unchanged')
+            import zipfile
+            client=Mock(); job=Mock(); client.document_intelligence.create_job.return_value=job
+            def download(target):
+                with zipfile.ZipFile(target,'w') as archive:
+                    archive.writestr('result.json',json.dumps({'pages':[{'text':'Legacy full OCR path content.'}]}))
+            job.download_output.side_effect=download
+            with patch.object(O,'_client',return_value=client):
+                check(O._run_one_job(str(jpg),'en-IN',1)==['Legacy full OCR path content.'],'normal full legacy SDK job path retained')
+print(f'{CHECKS} checks, 0 failed')

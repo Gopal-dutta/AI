@@ -953,8 +953,11 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
                     # page that is not a raster scan (engine._process_page).
                     kinds.setdefault(fn, {})[str(_pn)] = (
                         "digital" if _scans is not None and (_pn - 1) not in _scans
-                        and str(pg.get("method") or "").startswith("plumber(")
+                        and (str(pg.get("method") or "").startswith("plumber(")
+                             or pg.get("method") == "native_pdf")
                         else "ocr")
+            except SR.StrictProviderAttemptFailed:
+                raise
             except Exception as e:
                 log.warning("OCR read failed for %s (%s) — raw text fallback", fn, e)
                 try:
@@ -979,6 +982,8 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
                         _pn = int((_d.metadata or {}).get("page", _i))
                         pages.append((fn, _pn, t))
                         kinds.setdefault(fn, {})[str(_pn)] = _kind
+            except SR.StrictProviderAttemptFailed:
+                raise
             except Exception as e:
                 log.warning("text read failed for %s: %s", fn, e)
     if not pages:

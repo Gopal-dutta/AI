@@ -1078,6 +1078,9 @@ def _cache_path(fp: str) -> str:
 
 
 def _load_cache(fp: str) -> Optional[Dict]:
+    from backend.ocr.sarvam_doc_ai import selected, read_cached_document
+    if selected():
+        return read_cached_document(fp)
     cp = _cache_path(fp)
     if not os.path.exists(cp):
         return None
@@ -1274,6 +1277,9 @@ def extract_pdf_text(
     Extract text using doctr + Tesseract hybrid pipeline.
     Returns: {pages, full_text, page_count, cached, elapsed_s}
     """
+    from backend.ocr.sarvam_doc_ai import selected, extract_document
+    if selected():
+        return extract_document(pdf_path)
     t0    = time.time()
     fname = os.path.basename(pdf_path)
     doc_id = hashlib.md5(os.path.abspath(pdf_path).encode()).hexdigest()[:12]
@@ -1446,6 +1452,9 @@ def extract_pdf_text(
 
 @SR.boundary
 def extract_image_text(image_path: str, use_vision: bool = False) -> str:
+    from backend.ocr.sarvam_doc_ai import selected, extract_document
+    if selected():
+        return extract_document(image_path)['full_text']
     c = _load_cache(image_path)
     if c:
         return c.get("full_text", "")

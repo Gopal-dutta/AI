@@ -39,6 +39,9 @@ class Run:
     active: bool = False
     lock: object = field(default_factory=threading.RLock)
     ledger: list = field(default_factory=list)
+    # Independent native-currency providers never enter the USD LLM budget.
+    native_spend: dict = field(default_factory=dict)
+    native_attempts: set = field(default_factory=set)
 
 
 _runs = {}
