@@ -22,6 +22,7 @@ CHUNKING STRATEGY CHANGE (v7.0):
   - Semantic chunking: splits at paragraph/section boundaries, not mid-sentence
 """
 from __future__ import annotations
+from backend import strict_runtime as SR
 import logging
 import os
 import threading
@@ -218,6 +219,7 @@ class _OpenAIEmbedding:
         self._supports_dimensions = "3" in self.model_name
         log.info(f"OpenAI embedding model: {self.model_name} ({self._dim}d)")
 
+    @SR.provider
     def _call(self, texts):
         """One /v1/embeddings request (with bounded retry) -> one vector each.
 
@@ -248,7 +250,8 @@ class _OpenAIEmbedding:
         # Every LLM call retries; this one used to be a single urlopen with no
         # backoff, so ONE 429 or 500 from the embeddings endpoint killed the
         # whole ingestion of a case mid-way. Same retry budget as the router.
-        for attempt in range(1, _EMB_RETRIES + 1):
+        _attempts = 1 if SR.enabled() else _EMB_RETRIES
+        for attempt in range(1, _attempts + 1):
             req = urllib.request.Request(
                 "https://api.openai.com/v1/embeddings",
                 data=data, method="POST",
@@ -262,13 +265,13 @@ class _OpenAIEmbedding:
                 body = ""
                 try: body = e.read().decode()[:300]
                 except Exception: pass
-                last_err = f"OpenAI Embeddings HTTP {e.code}: {body}"
+                last_err = f"OpenAI Embeddings HTTP {e.code}" if SR.enabled() else f"OpenAI Embeddings HTTP {e.code}: {body}"
                 if e.code not in (408, 409, 429, 500, 502, 503, 504):
                     _record_embed_failure(last_err)
                     raise RuntimeError(last_err) from e
             except Exception as e:
-                last_err = f"OpenAI Embeddings failed: {e}"
-            if attempt >= _EMB_RETRIES:
+                last_err = type(e).__name__ if SR.enabled() else f"OpenAI Embeddings failed: {e}"
+            if attempt >= _attempts:
                 _record_embed_failure(last_err)
                 raise RuntimeError(last_err)
             wait = 2 ** attempt
@@ -317,6 +320,7 @@ class _OpenAIEmbedding:
                 "tokens_in": tok_in, "tokens_out": 0,
                 "cost_usd": round(cost, 6), "seconds": round(seconds, 3),
                 "inputs": n_inputs,
+                "usage_status": "observed" if usage else "unavailable",
             })
         except Exception as e:            # telemetry must never break a run
             log.debug("embedding telemetry skipped: %s", e)

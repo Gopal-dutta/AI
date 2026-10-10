@@ -7,6 +7,7 @@
 #   - Policy period: handle "Mid-\nnight" split
 #   - Garbage char removal on all values
 from __future__ import annotations
+from backend import strict_runtime as SR
 import json, logging, os, re, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -4490,6 +4491,7 @@ JSON:"""
         # logical units. Ask only for that field and accept only a complete,
         # unrepaired one-key JSON object. Explicit null remains genuinely absent.
         for key in omitted:
+            SR.fail("STRICT_FIELD_EXTRACTION_INCOMPLETE")
             unit_prompt = f"""Extract ONE insurance claim field from the documents.
 Return ONLY valid JSON with exactly this key. Use null when it is not present.
 {{"{key}": "{questions.get(key, key)}"}}
@@ -4510,6 +4512,7 @@ JSON:"""
         return {}
 
 
+@SR.boundary
 def _generate_observation(pages, fields, router, sub_type="Solar",
                           session_id=None, selected_docs=None) -> dict:
     """
@@ -4638,6 +4641,7 @@ JSON only:
             "cause_of_loss": "One prose paragraph on root cause, mechanism and evidence; no bullets.",
         }
         for _key in _retry_keys:
+            SR.fail("STRICT_OBSERVATION_INCOMPLETE")
             _unit_prompt = f"""Write only the {_key} observation section.
 {_directions[_key]}
 Return ONLY valid JSON with exactly this key:
@@ -4759,9 +4763,17 @@ def precompute_report_assets(
         # The ledger is per-case; the process telemetry stays as it was.
         from backend.llm.router import case_scope
         with case_scope(session_id, "prefetch", report_type=report_type):
-            return _precompute_report_assets(
-                pipeline, session_id, selected_docs, include_observation,
-                department, report_type, sub_type)
+            try:
+                SR.checkpoint()
+                result = _precompute_report_assets(
+                    pipeline, session_id, selected_docs, include_observation,
+                    department, report_type, sub_type)
+                SR.checkpoint()
+                return result
+            except SR.StrictProviderAttemptFailed as exc:
+                result = {"status": exc.status, "reason": exc.reason}
+                pipeline.set_report_prefetch(result, profile=department)
+                return result
     finally:
         _lock.release()
 
@@ -5827,6 +5839,7 @@ Return STRICT JSON only:
                         log.warning("consolidated report fields incomplete; "
                                     "decomposing %d requested unit(s)", len(_requested))
                         for _spec in _requested:
+                            SR.fail("STRICT_CONSOLIDATED_EXTRACTION_INCOMPLETE")
                             _km = re.match(r'\s*"([^"]+)"\s*:', _spec)
                             if not _km:
                                 continue
@@ -6648,6 +6661,7 @@ JSON:"""
             payload["engine"] = _engine_status()
         except Exception as _e:
             log.debug("engine status skipped: %s", _e)
+        SR.checkpoint()
         pipeline.set_report_prefetch(payload, profile=department)
         log.info("Prefetch done %s %.1fs %d fields sub_type=%s", session_id, payload["elapsed_s"], len(fields), sub_type)
         return payload

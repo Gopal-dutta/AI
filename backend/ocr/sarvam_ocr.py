@@ -37,6 +37,7 @@ Caching: storage/ocr_cache/sarvam/{sha1}.json — re-indexing the same file
 costs zero credits.
 """
 from __future__ import annotations
+from backend import strict_runtime as SR
 
 import hashlib
 import io
@@ -184,10 +185,14 @@ def _accepts_timeout(fn) -> bool:
 _OUT_FMT = os.getenv("SARVAM_OCR_OUTPUT_FORMAT", "md").strip().lower() or "md"
 
 
+@SR.provider
 def _create_job(api, language: str):
     """Create a digitization job. language='auto' -> try WITHOUT the hint
     first (Sarvam Vision auto-detects scripts); retry with hi-IN soft hint if
     the API/SDK requires the parameter."""
+    SR.checkpoint()
+    if SR.enabled() and language == "auto":
+        SR.fail("STRICT_OCR_EXPLICIT_LANGUAGE_REQUIRED")
     create = getattr(api, "create_job")
     if language == "auto":
         try:
@@ -197,6 +202,9 @@ def _create_job(api, language: str):
         except Exception as e:
             log.debug("sarvam create_job without language: %s — retrying with hint", e)
         return create(language="hi-IN", output_format=_OUT_FMT)
+    if SR.enabled():
+        return create(language=language, output_format=_OUT_FMT,
+                      request_options={"max_retries": 0})
     return create(language=language, output_format=_OUT_FMT)
 
 
@@ -309,9 +317,16 @@ def _repair_cached(pages: List[str]):
     return pages, False
 
 
+@SR.provider
 def _run_one_job(file_path: str, language: str, timeout: int) -> List[str]:
     """One digitization job (<= page limit pages). Tries both SDK surfaces
     from Sarvam docs so minor SDK renames don't break the pipeline."""
+    if SR.enabled():
+        # This adapter returns text, not observed provider usage/billing. Do not
+        # dispatch an unmetered paid job under a controlled cost contract.
+        if language == "auto":
+            SR.fail("STRICT_OCR_EXPLICIT_LANGUAGE_REQUIRED")
+        SR.fail("STRICT_OCR_BILLING_UNAVAILABLE")
     client = _client()
     for attr in ("document_intelligence", "document_digitization", "doc_digitization"):
         api = getattr(client, attr, None)
@@ -363,6 +378,7 @@ def _run_one_job(file_path: str, language: str, timeout: int) -> List[str]:
 
 
 # ── public API ────────────────────────────────────────────────────────────────
+@SR.boundary
 def sarvam_ocr_pdf(pdf_path: str, language: Optional[str] = None,
                    unaligned: Optional[set] = None) -> List[str]:
     """OCR a whole PDF via Sarvam Vision. Auto-splits into <=10-page jobs,
@@ -372,6 +388,7 @@ def sarvam_ocr_pdf(pdf_path: str, language: Optional[str] = None,
     pages whose placement could not be established (_align_to_pages)."""
     _unal = unaligned if unaligned is not None else set()
     if not _api_key():
+        SR.fail("STRICT_PROVIDER_KEY_MISSING")
         log.warning("SARVAM_API_KEY not set — sarvam OCR skipped")
         return []
     language = (language or os.getenv("SARVAM_OCR_LANGUAGE", "auto")).strip() or "auto"
@@ -441,6 +458,7 @@ def sarvam_ocr_pdf(pdf_path: str, language: Optional[str] = None,
     return all_pages
 
 
+@SR.boundary
 def sarvam_prepass(pdf_path: str, include_empty: bool = False,
                    unaligned: Optional[set] = None) -> Dict[int, str]:
     """SMART PRE-PASS for engine.extract_pdf_text (cloud+sarvam mode).
@@ -529,10 +547,12 @@ def sarvam_prepass(pdf_path: str, include_empty: bool = False,
     return out
 
 
+@SR.boundary
 def sarvam_ocr_image_bytes(image_bytes: bytes, language: Optional[str] = None) -> str:
     """OCR one page image (PNG/JPEG bytes). Signature-compatible replacement
     for _google_vision_ocr(image_bytes)."""
     if not _api_key():
+        SR.fail("STRICT_PROVIDER_KEY_MISSING")
         return ""
     language = (language or os.getenv("SARVAM_OCR_LANGUAGE", "auto")).strip() or "auto"
     timeout = int(os.getenv("SARVAM_OCR_TIMEOUT", str(_TIMEOUT_DEFAULT)))
@@ -558,6 +578,7 @@ def sarvam_ocr_image_bytes(image_bytes: bytes, language: Optional[str] = None) -
     return "\n".join(txt)
 
 
+@SR.boundary
 def cloud_ocr_image(image_bytes: bytes) -> str:
     """Provider dispatcher for PER-PAGE image OCR.
     OCR_CLOUD_PROVIDER=sarvam -> Sarvam Vision (auto language);

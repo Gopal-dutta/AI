@@ -25,6 +25,7 @@ No provider, OCR, embedding or network import: `read_document` calls only the `c
 function it is given.
 """
 from __future__ import annotations
+from backend import strict_runtime as SR
 
 import hashlib
 import json
@@ -1909,6 +1910,7 @@ def read_document(doc_id: str, pages: List[dict], call: Call, *, max_chars: int 
         text, complete = call(build_prompt(rt["role"], rt["subrole"], mode, win), READ_RULES, MAX_TOKENS[mode])
         obj, why = parse_reply(text) if complete else (None, "the provider stopped before the end (truncated / empty)")
         if obj is None:
+            SR.fail("STRICT_POLICY_READ_INCOMPLETE")
             pieces = decompose(win) if depth < max_depth else []
             if len(pieces) > 1:
                 res, miss = [], []
@@ -1930,6 +1932,7 @@ def read_document(doc_id: str, pages: List[dict], call: Call, *, max_chars: int 
         got = [(obj, list(win), done)]
         if not missing:
             return got, []
+        SR.fail("STRICT_POLICY_UNITS_INCOMPLETE")
         if depth < max_depth:
             # a smaller request (only what was left unread) — or, when nothing was completed, decomposition:
             # the identical request is never re-sent
@@ -1950,7 +1953,7 @@ def read_document(doc_id: str, pages: List[dict], call: Call, *, max_chars: int 
     if wins:
         results.append(one(wins[0]))                       # serial prime: the rules prefix is cached once
         if len(wins) > 1:
-            with ThreadPoolExecutor(max_workers=max(1, min(workers, len(wins) - 1))) as ex:
+            with ThreadPoolExecutor(max_workers=1 if SR.enabled() else max(1, min(workers, len(wins) - 1))) as ex:
                 results += list(ex.map(one, wins[1:]))
     replies = [r for got, _miss in results for r in got]   # window order: deterministic whatever finishes first
     g = _Grounder(lay, rt, parts + [p for _o, ps, _d in replies for p in ps if "/" in p.pid])

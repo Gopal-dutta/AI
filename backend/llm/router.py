@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 from backend.env_loader import load_project_env
+from backend import strict_runtime as SR
 
 load_project_env()
 log = logging.getLogger(__name__)
@@ -299,9 +300,12 @@ def call_with_completion(router, method: str, *args, **kwargs) -> CompletionOutc
     Non-empty or syntactically valid-looking text is not proof of completion:
     providers may return it together with ``finish_reason=length``.
     """
+    SR.checkpoint()
     _set_truncated(False)
     text = str(getattr(router, method)(*args, **kwargs) or "")
     truncated = last_call_truncated()
+    if SR.enabled() and (truncated or not text.strip()):
+        SR.fail("STRICT_SINGLE_ATTEMPT_TRUNCATED" if truncated else "STRICT_PROVIDER_EMPTY_RESPONSE")
     return CompletionOutcome(
         text=text,
         complete=bool(text.strip()) and not truncated,
@@ -467,6 +471,9 @@ def record_case_call(model: str, task: str, row: dict) -> None:
     established -- to the SYSTEM ledger, labelled unattributed. Every call the
     process makes is in exactly one ledger. Never raises."""
     case_id = get_case()
+    if SR.enabled() and (price_basis(model) == "estimated" or row.get("usage_status") != "observed"):
+        row = dict(row, cost_status="unknown", cost_usd=None)
+    SR.observe(row)
     _tally_attribution("attributed" if case_id else "unattributed", row)
     if not _LEDGER_ON:
         return
@@ -683,6 +690,7 @@ def _schema_kw(output_schema: Optional[dict]) -> dict:
     return {"output_schema": output_schema} if output_schema is not None else {}
 
 
+@SR.provider
 def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
                      system: str = "", cache_context: str = "",
                      output_schema: Optional[dict] = None) -> str:
@@ -703,6 +711,8 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
     """
     import httpx
     model = _HAIKU_MODEL if task in ("chunk", "fast", "classify") else _SONNET_MODEL
+    if not _ANTHROPIC_KEY:
+        SR.fail("STRICT_PROVIDER_KEY_MISSING")
     t0 = time.time()
 
     status = get_credit_status()
@@ -761,6 +771,8 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
         _blocks = data.get("content") if isinstance(data, dict) else None
         _first = _blocks[0] if isinstance(_blocks, list) and _blocks and isinstance(_blocks[0], dict) else {}
         _malformed = not isinstance(_first.get("text"), str)
+        if SR.enabled() and isinstance(_first.get("text"), str) and not _first["text"].strip():
+            _malformed = True
         text = "" if _malformed else _first["text"].strip()
         # P0-A: "max_tokens" means the model was still writing. Flag it so a
         # structured caller never stores a half answer as a complete one.
@@ -822,6 +834,10 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
                         max(left, 0.0), _BUDGET_USD)
         return text
     except httpx.HTTPStatusError as e:
+        if SR.enabled():
+            record_llm_failure(task, "STRICT_PROVIDER_HTTP_ERROR")
+            record_failed_attempt(model, task, t0, 1, e, timeout=_timeout)
+            return ""
         # U-13: every return-"" path must register, or a degraded run reports
         # clean and the report ships with silently blank narrative.
         log.error(f"Claude API [{task}] failed: {e} — {e.response.text[:300]}")
@@ -829,13 +845,15 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
         record_failed_attempt(model, task, t0, 1, e, timeout=_timeout)
         return ""
     except Exception as e:
-        log.error(f"Claude API [{task}] failed: {e}")
-        record_llm_failure(task, str(e))
+        _safe_error = type(e).__name__ if SR.enabled() else str(e)
+        log.error("Claude API [%s] failed: %s", task, _safe_error)
+        record_llm_failure(task, _safe_error)
         if not ledgered:                            # no usage was ever recorded for this attempt
             record_failed_attempt(model, task, t0, 1, e, timeout=_timeout)
         return ""
 
 
+@SR.provider
 def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
                      system: str = "", cache_context: str = "",
                      output_schema: Optional[dict] = None) -> str:
@@ -856,8 +874,11 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
     output_schema= not implemented for this provider yet: refused BEFORE transport, never dropped.
     """
     if output_schema is not None:
+        SR.fail("STRICT_STRUCTURED_OUTPUT_UNSUPPORTED")
         raise StructuredOutputUnsupported("structured output is not implemented for the OpenAI provider path")
     import httpx
+    if not _OPENAI_KEY:
+        SR.fail("STRICT_PROVIDER_KEY_MISSING")
     if task == "classify":
         model, effort = _OA_MID_MODEL, _OA_MID_EFFORT
     elif task in ("chunk", "fast"):
@@ -896,7 +917,8 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
     last_err = ""
     ledgered, _timeout = 0, 0.0
 
-    for attempt in range(1, _OA_RETRIES + 1):
+    _attempts = 1 if SR.enabled() else _OA_RETRIES
+    for attempt in range(1, _attempts + 1):
         t_att = time.time()
         if resp_api:
             body = {"model": model, "input": msgs,
@@ -958,7 +980,7 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
                 "retries": attempt - 1, "truncated": bool(truncated),
                 "effort": effort, "budget_tokens": budget,
                 "cache_hit": bool(cached),
-                "status": "ok", "attempt": attempt,
+                "status": "malformed" if SR.enabled() and not text and not truncated else "ok", "attempt": attempt,
                 "usage_status": "observed" if u else "unavailable",
                 "timeout_sec": round(_timeout, 1),
             })
@@ -989,14 +1011,14 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
             # Truncated by the token budget before emitting text: give it more.
             # (Reasoning models can spend the whole budget thinking — the *-pro
             # models especially.)
-            if truncated and attempt < _OA_RETRIES:
+            if truncated and attempt < _attempts:
                 budget *= 2
                 log.warning("OpenAI [%s] empty (output truncated) — retrying "
                             "with a token budget of %s", task, budget)
                 continue
             return ""
         except Exception as e:
-            last_err = f"{e}"
+            last_err = type(e).__name__ if SR.enabled() else str(e)
             # H3: an attempt that produced no usage block is still an outbound
             # attempt -- ledgered with unknown cost (a parse failure after the
             # usage was recorded above is not written twice)
@@ -1004,18 +1026,19 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
                 record_failed_attempt(model, task, t_att, attempt, e, effort=effort,
                                       timeout=_timeout)
             if isinstance(e, httpx.HTTPStatusError) and e.response is not None:
-                last_err += f" — {e.response.text[:300]}"
+                if not SR.enabled():
+                    last_err += f" — {e.response.text[:300]}"
                 if e.response.status_code not in (408, 409, 429, 500, 502, 503, 504):
                     log.error("OpenAI API [%s] failed: %s", task, last_err)
                     record_llm_failure(task, last_err)
                     return ""
-            if attempt < _OA_RETRIES:
+            if attempt < _attempts:
                 wait = 2 ** attempt
                 log.warning("OpenAI [%s] attempt %s/%s failed (%s) — retry in %ss",
                             task, attempt, _OA_RETRIES, last_err[:160], wait)
                 time.sleep(wait)
     log.error("OpenAI API [%s] failed after %s attempts: %s",
-              task, _OA_RETRIES, last_err[:300])
+              task, _attempts, last_err[:300])
     record_llm_failure(task, last_err)
     return ""
 
@@ -1157,3 +1180,11 @@ def get_router() -> LLMRouter:
     if _router is None:
         _router = LLMRouter()
     return _router
+
+
+SR.bind_accounting(
+    get_case=lambda: get_case(), read_spend=lambda: _read_spend(),
+    credit_status=lambda: get_credit_status(),
+    record_case_call=lambda *a, **k: record_case_call(*a, **k),
+    case_scope=lambda *a, **k: case_scope(*a, **k),
+)

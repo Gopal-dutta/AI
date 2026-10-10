@@ -479,7 +479,13 @@ class IngestionPipeline:
         # it was missing from every per-case figure the product reported.
         from backend.llm.router import case_scope as _ing_scope
         with _ing_scope(self.session_id, "ingest"):
-            return self._ingest_files_inner(file_paths, progress_cb)
+            from backend import strict_runtime as SR
+            SR.checkpoint()
+            if use_nyaai():
+                SR.fail("STRICT_UNMETERED_PROVIDER_UNSUPPORTED")
+            result = self._ingest_files_inner(file_paths, progress_cb)
+            SR.checkpoint()
+            return result
 
     def _ingest_files_inner(self, file_paths: List[str], progress_cb=None) -> Dict:
         t0 = time.time()

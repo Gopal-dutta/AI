@@ -31,6 +31,7 @@ Cost control:
 This module produces ONLY exact data. It never writes narrative prose.
 """
 from __future__ import annotations
+from backend import strict_runtime as SR
 
 import hashlib
 import json
@@ -62,6 +63,12 @@ def _max_concurrent() -> int:
 
 
 def _CALL_GATE():
+    if SR.enabled():
+        # Strict boundaries own admission before acquiring the network governor.
+        # Holding this outer gate while waiting for the run lock would invert
+        # lock order against an independent narrative/embedding caller.
+        from contextlib import nullcontext
+        return nullcontext()
     from backend.llm.router import llm_gate
     return llm_gate()
 
@@ -836,6 +843,7 @@ def extract_policy_structure_all(fn: str, cache_bundle: str, router,
                     if isinstance(_r, dict):
                         _r.setdefault("source_pages", label)
             return data, []
+        SR.fail("STRICT_POLICY_EXTRACTION_INCOMPLETE")
         halves =(_split_window(w, max(4000, len(w[2]) // 2))
                   if depth < _RECOVERY_MAX_DEPTH else [w])
         if len(halves) <= 1:
@@ -884,6 +892,8 @@ def extract_policy_structure_all(fn: str, cache_bundle: str, router,
                             else "%s-%s" % (w[0], w[1])]
 
     workers = min(len(windows), _max_concurrent())
+    if SR.enabled():
+        workers = 1
     parts: Dict[int, Dict[str, Any]] = {}
     with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
         incomplete_by_window: Dict[int, List[str]] = {}
@@ -2412,6 +2422,7 @@ def build_repo(
             part, complete = _call(_prompt_for(_w), _mt)
             if part and complete:
                 return _wi, part, []
+            SR.fail("STRICT_DOCUMENT_EXTRACTION_INCOMPLETE")
             # Either NOTHING came back, or what came back was CUT OFF mid-JSON.
             # Both mean the answer did not cover the window; a partial object is
             # NOT a result (P0-A) — it just happens to parse. Re-sending the
@@ -2470,6 +2481,8 @@ def build_repo(
                 _todo = _todo[1:]
             if _todo:
                 _w_workers = min(len(_todo), _max_concurrent())
+                if SR.enabled():
+                    _w_workers = 1
                 with ThreadPoolExecutor(max_workers=max(1, _w_workers)) as _wex:
                     for _wi, _part, _missing in _wex.map(_one_window, _todo):
                         _parts[_wi] = _part or {}
@@ -2553,6 +2566,8 @@ def build_repo(
 
     if to_extract:
         workers = min(6, max(1, len(to_extract)))
+        if SR.enabled():
+            workers = 1
         with ThreadPoolExecutor(max_workers=workers) as ex:
             futs = {ex.submit(_extract_one, fn): fn for fn in to_extract}
             for fut in as_completed(futs):

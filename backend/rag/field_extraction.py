@@ -165,6 +165,8 @@ def extract_fields_with_confidence(
 
         valid = _validate(ans, spec.validator)
         if not valid:
+            from backend import strict_runtime as SR
+            SR.fail("STRICT_FIELD_VALIDATION_FAILED")
             retry_prompt = (
                 "The value may be malformed. Extract the exact value again from context "
                 "without changing characters. Return only value.\n"

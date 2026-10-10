@@ -29,6 +29,7 @@ Output shape matches what report.py expects:
     observation_and_findings → written into fields
 """
 from __future__ import annotations
+from backend import strict_runtime as SR
 
 import logging
 import re
@@ -1507,6 +1508,7 @@ _NARRATIVE_SPEC = [
 _ON_DEMAND_FIELDS = {"ila_occurrence"} | set(FIRE_NARRATIVE_KEYS)
 
 
+@SR.boundary
 def generate_narrative(
     repo: Dict[str, Any],
     fields: Dict[str, str],
@@ -1758,6 +1760,7 @@ def generate_narrative(
             # a half sentence in the client's report is worse than a gap the
             # surveyor can see.
             if raw and not _outcome.complete:
+                SR.fail("STRICT_SINGLE_ATTEMPT_TRUNCATED")
                 # ONE larger-budget retry (the completion contract allows
                 # exactly one). It used to re-send the SAME max_tokens while
                 # the log claimed otherwise, so a section that genuinely needed
@@ -1807,6 +1810,8 @@ def generate_narrative(
 
         if jobs:
             workers = min(len(jobs), int(_os.getenv("NARRATIVE_WORKERS", "4")))
+            if SR.enabled():
+                workers = 1
             # P1-K: worker threads do not inherit the case thread-local.
             from backend.llm.router import (case_scope as _cs,
                                             get_case as _gc_case)

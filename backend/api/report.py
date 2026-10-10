@@ -5909,6 +5909,9 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     except Exception as _e:
         log.debug("Narrative resolution skipped: %s", _e)
 
+    from backend import strict_runtime as SR
+    SR.checkpoint(req.session_id)
+
     if req.manual_fields:
         _user_keys = _apply_builder_edits(req, fields, prov, req.manual_fields)
     else:

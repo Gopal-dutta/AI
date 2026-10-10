@@ -684,6 +684,8 @@ def map_policy(policy: M.PolicyModel, claim: M.ClaimModel, grounding: Dict[str, 
                 elif set(ids) - set(got):
                     obj, err = None, "omitted requested id(s): %s" % ", ".join(sorted(set(ids) - set(got))[:4])
             if obj is None:
+                from backend import strict_runtime as SR
+                SR.fail("STRICT_POLICY_MAPPING_INCOMPLETE")
                 code = "MAPPING_INCOMPLETE" if (not complete or why) else "MAPPING_INVALID"
                 bl.append(M.MappingBatch(batch_id=bid, event_id=eid, policy_ids=ids, status="failed", reason_code=code,
                                          why=err[:200]))

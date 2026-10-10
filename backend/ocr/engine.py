@@ -25,6 +25,7 @@ NEW OCR PIPELINE (v7.0):
                            qwen2.5:7b TEXT inference = 5-15s (NOT vision)
 """
 from __future__ import annotations
+from backend import strict_runtime as SR
 
 import concurrent.futures
 import functools
@@ -76,6 +77,7 @@ _doctr_model = None
 _doctr_lock  = threading.Lock()
 
 # ─── Cloud OCR: Google Cloud Vision ──────────────────────────────────────────
+@SR.provider
 def _google_vision_ocr(image_bytes: bytes) -> str:
     """
     Send PNG/JPEG bytes to Google Cloud Vision DOCUMENT_TEXT_DETECTION.
@@ -83,6 +85,7 @@ def _google_vision_ocr(image_bytes: bytes) -> str:
     Returns extracted text. Used when LLM_MODE=cloud.
     Cost: $1.50/1000 pages. First 1000 pages/month FREE.
     """
+    SR.fail("STRICT_OCR_BILLING_UNAVAILABLE")
     import base64, json as _json
     import urllib.request, urllib.error
     api_key = os.getenv("GOOGLE_CLOUD_VISION_API_KEY", "")
@@ -1261,6 +1264,7 @@ def _process_page(
 
 # ── Main API ──────────────────────────────────────────────────────────────────
 
+@SR.boundary
 def extract_pdf_text(
     pdf_path:   str,
     use_vision: bool = False,
@@ -1440,6 +1444,7 @@ def extract_pdf_text(
     return result
 
 
+@SR.boundary
 def extract_image_text(image_path: str, use_vision: bool = False) -> str:
     c = _load_cache(image_path)
     if c:
@@ -1488,6 +1493,7 @@ def extract_image_text(image_path: str, use_vision: bool = False) -> str:
 
     _save_cache(image_path, {"full_text": tess})
     return tess
+@SR.boundary
 def _ocr_page_image(png_bytes: bytes, filename: str = "", page_num: int = 0) -> tuple:
     """
     Route scanned page through correct OCR based on LLM_MODE.
