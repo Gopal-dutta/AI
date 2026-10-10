@@ -58,12 +58,13 @@ def pdf(path, count=2, digital=False, mixed=False):
     doc.save(path); doc.close()
 
 class Wire:
-    def __init__(self, n=1, status='completed', polls=1, fail=None, usage=True, bad_pages=False):
+    def __init__(self, n=1, status='completed', polls=1, fail=None, usage=True, bad_pages=False, structured=None):
         self.n, self.status, self.polls, self.fail, self.have_usage = n,status,polls,fail,usage
         self.bad_pages = bad_pages
         self.posts = self.gets = self.poll_count = self.results = 0
         self.requests = []
         self.filename = None
+        self.structured = structured
     def __call__(self, request):
         self.requests.append(request)
         path = request.url.path
@@ -116,6 +117,8 @@ class Wire:
             page=copy.deepcopy(metadata); page['page_num']=i+1
             page['blocks']=[dict(page['blocks'][0],block_id=f'p{i+1}-b1',reading_order=1,
                                  text=f'Independent source content on page {i+1}.')]
+            if self.structured:
+                page['blocks']=[dict(metadata['blocks'][0],**b) for b in self.structured['pages'][i]]
             pages.append(page)
         if self.bad_pages: pages=pages[:-1]
         if self.fail=='empty_page': pages[0]['blocks'][0]['text']=''
@@ -123,7 +126,8 @@ class Wire:
         stream=io.BytesIO()
         with zipfile.ZipFile(stream,'w') as archive:
             if self.fail!='missing_manifest': archive.writestr('manifest.json',json.dumps(manifest))
-            archive.writestr(primary,'\n\n'.join(p['blocks'][0]['text'] for p in pages))
+            archive.writestr(primary,self.structured['markdown'] if self.structured else
+                             '\n\n'.join(p['blocks'][0]['text'] for p in pages))
             for i,page in enumerate(pages):
                 if self.fail!='missing_metadata': archive.writestr(f'{self.filename}/metadata/page_{i+1:03d}.json',json.dumps(page))
             if self.fail=='duplicate_page': archive.writestr(f'{self.filename}/metadata/page_001.json',json.dumps(pages[0]))
@@ -167,6 +171,59 @@ with tempfile.TemporaryDirectory() as directory:
         sorted_content=D._page_content(reversed_archive.getvalue(),'synthetic.pdf',[0],'completed',
             {'pages_total':1,'pages_processed':1,'pages_succeeded':1,'pages_failed':0},'en-IN')
         check(sorted_content==content,'reading_order, not JSON array order, determines page text')
+        structured=json.loads((Path(__file__).parent/'fixtures/sarvam_digitise_structured.json').read_text())
+        def structured_zip(case, fault=None):
+            item=copy.deepcopy(observed['manifest.json'])
+            n=len(case['pages'])
+            for record in (item,item['documents'][0]):
+                record.update(page_count=n,pages_succeeded=n,pages_failed=0,pages_discarded=0)
+            if fault=='count': item['page_count']+=1
+            if fault=='folder': item['documents'][0]['folder']='wrong.pdf'
+            out=io.BytesIO()
+            with zipfile.ZipFile(out,'w') as zipped:
+                zipped.writestr('manifest.json',json.dumps(item))
+                zipped.writestr('synthetic.pdf/synthetic.md','' if fault=='markdown' else case['markdown'])
+                for i,blocks in enumerate(case['pages'],1):
+                    if fault=='missing' and i==n: continue
+                    page=copy.deepcopy(observed['synthetic.pdf/metadata/page_001.json'])
+                    page['page_num']=99 if fault=='number' and i==1 else i
+                    page['blocks']=[dict(page['blocks'][0],**b) for b in blocks]
+                    if fault=='empty' and i==1: page['blocks'][0]['text']=''
+                    if fault=='order' and i==1: page['blocks'][1]['reading_order']=page['blocks'][0]['reading_order']
+                    name=f'synthetic.pdf/metadata/page_{i:03d}.json'
+                    zipped.writestr(name,json.dumps(page))
+                    if fault=='duplicate' and i==1:
+                        import warnings
+                        with warnings.catch_warnings():
+                            warnings.simplefilter('ignore',UserWarning)
+                            zipped.writestr(name,json.dumps(page))
+                if fault=='path': zipped.writestr('../outside.txt','not source evidence')
+            return out.getvalue()
+        def parse_structured(case,fault=None):
+            n=len(case['pages'])
+            return D._page_content(structured_zip(case,fault),'synthetic.pdf',list(range(n)),
+                'completed',dict(pages_total=n,pages_processed=n,pages_succeeded=n,pages_failed=0),'en-IN')
+        for case in structured:
+            parsed=parse_structured(case)
+            expected={i:'\n\n'.join(b['text'] for b in sorted(blocks,key=lambda b:b['reading_order']))
+                      for i,blocks in enumerate(case['pages'],1)}
+            check(parsed==expected,'formatted Markdown accepts metadata provenance: '+case['name'])
+            reset_cache()
+            n=len(case['pages'])
+            wire=Wire(n=n,structured=case)
+            with S.new_run('formatted-'+case['name']),use_wire(wire):
+                result=D.extract_document(jpg if n==1 else multi)
+                check([p['text'] for p in result['pages']]==list(expected.values()),
+                      'formatted wire preserves original-page text: '+case['name'])
+                check(wire.posts==1 and wire.results==1 and result['accounting']['artifact_download_count']==1,
+                      'formatted wire is single attempt: '+case['name'])
+        for fault in ('missing','duplicate','number','count','empty','path','folder','markdown','order'):
+            try:
+                parse_structured(structured[-1],fault)
+            except (ValueError,KeyError):
+                check(True,'structured archive fails closed: '+fault)
+            else:
+                raise AssertionError('Invalid structured archive accepted: '+fault)
         original_filters=list(HTTP_LOGGER.filters)
         try:
             with D._private_artifact_logs():
@@ -231,7 +288,7 @@ with tempfile.TemporaryDirectory() as directory:
             stopped(lambda:D.extract_document(jpg),'USAGE_UNKNOWN')
         reset_cache()
         with S.new_run('missing-page'),use_wire(Wire(n=2,bad_pages=True)):
-            stopped(lambda:D.extract_document(multi),'RESULT_INCOMPLETE')
+            stopped(lambda:D.extract_document(multi),'ARCHIVE_FAILED')
         reset_cache()
         with patch.dict(os.environ,{'SARVAM_DIGITISE_COST_INR_PER_PAGE':''}), S.new_run('missing-rate'), use_wire(Wire()) as transport:
             stopped(lambda:D.extract_document(jpg),'CONFIG_SARVAM_DIGITISE_COST_INR_PER_PAGE')

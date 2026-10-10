@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CACHE_DIR = ROOT / 'storage/ocr_cache/sarvam_doc_ai'
 LEDGER_DIR = ROOT / 'storage/ocr_ledger/sarvam'
 BASE = 'https://api.sarvam.ai/doc-ai/v1/job'
-VERSION = 'doc-ai-strict-2'
+VERSION = 'doc-ai-strict-3'
 MAX_ARTIFACT_BYTES = 50 * 1024 * 1024
 # Observed on the authorized synthetic probe; unknown hosts fail closed.
 DOWNLOAD_HOSTS = frozenset({'appsprodaksharpublicsa.blob.core.windows.net'})
@@ -203,8 +203,8 @@ def _page_content(archive, filename, indices, terminal, usage, language):
     """Observed ZIP: manifest documents.folder + metadata.page_num/blocks.
 
     Page text comes from ordered metadata blocks, NOT split Markdown. The
-    primary Markdown must contain the same complete block text; unobserved
-    layouts/transformations that cannot be checked fail closed.
+    primary Markdown is a non-empty source artifact, not a page-boundary
+    oracle. Its headings/tables/bullets may differ from metadata block text.
     """
     if len(archive) > MAX_ARTIFACT_BYTES: raise ValueError('archive too large')
     with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
@@ -263,10 +263,10 @@ def _page_content(archive, filename, indices, terminal, usage, language):
                     raise ValueError('unlocated block')
                 orders.add(order); texts.append((order, text.strip()))
             out[number] = '\n\n'.join(text for _, text in sorted(texts))
-        # Whitespace normalization only: no invented Markdown-to-page separators.
-        combined = ' '.join(('\n\n'.join(out.values())).split())
-        if not out or combined != ' '.join(markdown.split()):
-            raise ValueError('Markdown/metadata mismatch')
+        if not out or len(out) != usage['pages_succeeded']:
+            raise ValueError('metadata/status page disagreement')
+        if terminal == 'completed' and set(out) != set(range(1, len(indices) + 1)):
+            raise ValueError('missing metadata page')
         return out
 
 
@@ -414,14 +414,12 @@ def _extract_document(file_path, language=None, source_quality_flags=()):
     native = []
     try:
         if Path(file_path).suffix.lower() == '.pdf':
-            import pdfplumber
             from pypdf import PdfReader, PdfWriter
-            from backend.ocr.engine import _scanned_page_set, _is_text_usable, _text_confidence
-            scans = _scanned_page_set(file_path)
-            with pdfplumber.open(io.BytesIO(raw)) as pdf:
-                for i, page in enumerate(pdf.pages):
-                    text = (page.extract_text() or '').strip()
-                    native.append(text if i not in scans and _is_text_usable(text) and _text_confidence(text) >= .6 else '')
+            from backend.ocr.native_pdf import inspect_pdf_routing
+            routing = inspect_pdf_routing(file_path)
+            if routing['source_hash'] != source_hash:
+                raise ValueError('source changed during routing')
+            native = [page['native_text'] for page in routing['pages']]
             mime = 'application/pdf'
         else:
             from PIL import Image

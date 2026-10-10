@@ -1,0 +1,30 @@
+[
+  {
+    "name": "paragraph",
+    "markdown": "The equipment was inspected. Damage was recorded.",
+    "pages": [[{"reading_order": 1, "text": "The equipment was inspected. Damage was recorded."}]]
+  },
+  {
+    "name": "heading",
+    "markdown": "# Joint Inspection Report\n\nThe equipment was inspected.",
+    "pages": [[{"reading_order": 1, "text": "Joint Inspection Report"}, {"reading_order": 2, "text": "The equipment was inspected."}]]
+  },
+  {
+    "name": "table",
+    "markdown": "| Item | Qty |\n| --- | --- |\n| Pump | 2 |\n| Valve | 3 |",
+    "pages": [[{"reading_order": 1, "text": "Item Qty"}, {"reading_order": 2, "text": "Pump 2"}, {"reading_order": 3, "text": "Valve 3"}]]
+  },
+  {
+    "name": "bullets",
+    "markdown": "- Condenser coil damaged\n- Repairs requested",
+    "pages": [[{"reading_order": 1, "text": "Condenser coil damaged"}, {"reading_order": 2, "text": "Repairs requested"}]]
+  },
+  {
+    "name": "mixed multi-page",
+    "markdown": "# Inspection\n\n| Item | Qty |\n| --- | --- |\n| Pump | 2 |\n\n## Findings\n\n- Damage recorded\n\nRepairs are subject to confirmation.",
+    "pages": [
+      [{"reading_order": 3, "text": "Pump 2"}, {"reading_order": 1, "text": "Inspection"}, {"reading_order": 2, "text": "Item Qty"}],
+      [{"reading_order": 2, "text": "Damage recorded"}, {"reading_order": 3, "text": "Repairs are subject to confirmation."}, {"reading_order": 1, "text": "Findings"}]
+    ]
+  }
+]

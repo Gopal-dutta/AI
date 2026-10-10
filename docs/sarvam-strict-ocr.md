@@ -7,6 +7,9 @@ no vendor rate is embedded in code. Optional `STRICT_SARVAM_RUN_MAX_INR=20`
 caps observed INR and conservative next-document preflight. Keep the separate
 `STRICT_RUN_MAX_COST_USD` for LLM calls; there is no FX conversion.
 These explicit process controls survive project `.env` loading in strict mode.
+`NARRATIVE_WORKERS` and `LLM_MAX_CONCURRENT_CALLS` also remain process-authoritative
+in strict mode (set both to `1` for a sequential pilot). Ordinary `.env`
+precedence is unchanged when strict mode is off.
 Default/non-strict mode retains the legacy SDK compatibility behavior.
 
 The adapter uses a single multipart `POST /doc-ai/v1/job/digitise`, explicit
@@ -37,17 +40,32 @@ Page metadata contains page_num and blocks with reading_order/text plus layout
 coordinates and confidence. The parser uses explicit page_num and ordered block
 text, validates the manifest against status usage, and remaps subset page numbers
 back to original source pages. It never splits Markdown on guessed separators.
-The observed paragraphs concatenate exactly to the primary Markdown (whitespace
-only normalization). Other layouts must satisfy the same check or fail closed;
-one paragraph-only probe does not certify every table/handwritten output shape.
+Primary Markdown must exist, be valid UTF-8, non-empty and in the correct source
+folder. It need not equal block text: headings, bullets and table formatting
+legitimately differ. Metadata page identities, complete successful page counts
+and unique reading orders remain authoritative; Markdown never determines pages.
 
 Archives are read in memory with bounded compressed/decompressed/member sizes.
 Traversal, absolute paths, symlinks, duplicate members/JSON keys, unexpected
-members, missing manifest/metadata, unlocated pages and content disagreement fail
+members, missing manifest/metadata and unlocated/incomplete pages fail
 closed. Old results-envelope caches are invalidated by the adapter version.
 The sanitized non-case example is `tools/fixtures/sarvam_digitise_probe.json`.
 
-Native PDF pages use the existing pdfplumber/structural-scan/quality checks.
+Before any paid operation call `backend.ocr.native_pdf.inspect_pdf_routing(path)`.
+This local-only helper imports no provider and writes no cache, case or ledger.
+Its `total_pages`, `native_pages`, `sarvam_pages_required`, original
+`ocr_page_numbers` and per-page signals are the SAME decisions consumed by the
+strict adapter. Do not use provider-capable `extract_document` as a precheck.
+
+Native eligibility combines Unicode-aware text coherence, visible rendering and
+agreement between pdfplumber/PyMuPDF. A large image is a structural signal, not
+an unconditional veto. Invisible, sparse, corrupt or ambiguous text still needs
+OCR. Legitimate script letters in bilingual schedules are not garbage. Where
+extractors differ only in glyph spacing, matching glyph content AND identical
+numeric values can corroborate them; the coherent source extractor is used
+without rewriting any value. `NATIVE_TEXT_ACCEPTED`, `SCAN_OCR_REQUIRED` and
+`NATIVE_TEXT_AMBIGUOUS` expose routing decisions. Normal/non-strict routing is
+unchanged. Adapter `doc-ai-strict-3` invalidates earlier-routing caches.
 Only pages needing OCR are packed into one submission, with results mapped back
 to original source page numbers. Source limits (10 OCR pages, 50 MB) refuse
 before dispatch instead of decomposing. Image ingestion sends original JPEG/PNG
@@ -86,3 +104,14 @@ Official wire references:
 Offline tests: `venv\Scripts\python.exe tools\test_sarvam_doc_ai.py` and
 `tools\test_strict_runtime.py`. All transports/costs/documents are synthetic.
 No real case ingestion is authorized by running these tests.
+
+The first stopped real pilot's ZIP was not retained. Its exact archive failure
+is NOT proven. LIKELY_ARCHIVE_FAILURE_CAUSE = over-strict Markdown/metadata
+equivalence or another parser-shape mismatch. Structured synthetic fixtures
+demonstrate compatibility, not recovery or reproduction of that missing ZIP.
+
+Offline routing/env tests: `tools/test_native_pdf_routing.py`. Optional
+`--source-folder <folder> --audit <directory>` reads the supplied PDFs locally;
+it never ingests them or dispatches OCR. Future paid validation order is local
+routing/precheck, native extraction, required OCR, evidence validation, policy
+analysis, narrative, then rendering. Any strict-fatal OCR result stops that order.
