@@ -34,11 +34,11 @@ def ok(cond, msg):
 print("H1. The guide reaches the model")
 for name, p in (("Engineering ILA", RN._p_ila_occurrence("F", "Solar")),
                 ("Fire observations", RN._p_fire_observations("F", "Fire"))):
-    ok("ordinarily 3 to 7" in p and "8 to 10" in p and "NEVER pad" in p and "NEVER drop" in p,
-       "H1 %s: count guide, never pad, never drop" % name)
+    ok("no minimum or maximum count" in p and "NEVER pad" in p and "NEVER drop" in p,
+       "H1 %s: evidence-driven count, never pad, never drop" % name)
     ok("AFFECTED ITEMS" in p and "never a list of items" in p, "H1 %s: findings, not inventory" % name)
-    ok("2-3 printed lines" in p, "H1 %s: density" % name)
-    ok("FACTUAL SUBJECT" in p and "never from swapping" in p, "H1 %s: subject-led openers" % name)
+    ok("ONE coherent finding" in p, "H1 %s: meaningful findings" % name)
+    ok("Do not force artificial variation" in p, "H1 %s: natural openers" % name)
     ok("EACH SECTION ITS OWN JOB" in p, "H1 %s: no retold loss story" % name)
 ok("damaged items with their specifications and quantities" not in RN._p_fire_observations("F", "Fire"),
    "H1 the Fire observations prompt no longer asks for an item inventory")
@@ -51,9 +51,9 @@ items = ["We observed that the affected stock comprised pulses and flour in wate
          "We observed D."]
 v = RN.vary_openers(items)
 starts = [x.split()[0].lower() for x in v]
-ok(sum(1 for x in v if x.lower().startswith("we observed")) == 1, "H2 one 'We observed' left: %s" % v)
-ok(v[1].startswith("Watermarks on the walls") and v[3].startswith("No stock register"),
-   "H2 repeats open with their own subject")
+ok(v == items, "H2 natural openings retained without synthetic variation")
+ok(v[1].startswith("We observed that watermarks") and v[3].startswith("We observed that no stock"),
+   "H2 observation attribution retained")
 ok(starts.count("further,") + starts.count("in") <= 1, "H2 connectives only where no clause separates")
 ok(all(any(k.lower() in x.lower() for x in v) for k in ("pulses and flour", "two feet", "packaged goods",
                                           "no stock register", "D.")), "H2 no fact lost")

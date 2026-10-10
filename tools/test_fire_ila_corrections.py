@@ -544,7 +544,9 @@ def test_extraction_and_prompts():
     for fn in (RN._p_fire_circumstances, RN._p_fire_nature, RN._p_fire_observations,
                RN._p_fire_pp_cause):
         t = fn("FACTS", "Fire")
-        ok("EVIDENCE: treat EVERY supplied document" in t and "CONFLICTS:" in t and "PLACES:" in t,
+        ok("EVIDENCE: consider EVERY admissible supplied document" in t
+           and "Pending/unverified statement pages are NOT narrative evidence" in t
+           and "CONFLICTS:" in t and "PLACES:" in t,
            f"{fn.__name__}: evidence / conflict / place rules")
     ok("EVIDENCE:" not in RN._p_fire_eyewitness("F", "Fire"),
        "the eyewitness summary stays statement-only")

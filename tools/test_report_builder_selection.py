@@ -404,7 +404,7 @@ check("About prompt excludes contact details and marketing language",
 _legacy = io.open(os.path.join(_ROOT, "backend", "rag", "report_prefetch.py"),
                   encoding="utf-8").read()
 check("the legacy consolidated About prompt carries the same rule",
-      "NEVER derive the business from the report project type" in _legacy)
+      "Never infer business from project classification, installation or peril" in _legacy)
 
 # ═══ 5. Security guards are never inferred from an unrelated number ═════════
 print("\n5. Security guards / CCTV")
@@ -503,7 +503,7 @@ check("the authoritative amount falls back to the intimated estimate",
       "10,00,000" in R._compose_regarding_v2(
           dict(_raw, insured_claim=""), ""))
 
-_legacy_reg = "NEVER include the location of loss, the insured address"
+_legacy_reg = "No address or policy particulars here"
 check("the legacy Regarding prompt no longer asks for the premises address",
       _legacy_reg in _legacy and "at the insured premises situated at" not in _legacy)
 

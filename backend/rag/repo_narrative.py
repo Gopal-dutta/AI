@@ -37,6 +37,7 @@ from typing import Any, Dict, List, Optional, Tuple
 # Canonical list marker (see backend/rag/report_text.py) - the bullet the
 # Report Builder, the PDF and the DOCX all show.
 from backend.rag.report_text import BULLET
+from backend.rag.narrative_quality import WRITING_CONTRACT
 
 log = logging.getLogger(__name__)
 
@@ -44,6 +45,7 @@ log = logging.getLogger(__name__)
 # ── Global AI rules (shared system instruction, NOT cached — it is short) ─────
 # These encode the user's hard rules so they apply to every narrative call.
 _GLOBAL_RULES = (
+    WRITING_CONTRACT + "\n"
     "You are a senior IRDA-certified insurance surveyor at AKG Insurance "
     "Surveyors writing part of a survey report. Follow these rules ALWAYS:\n"
     "- Use the VERIFIED FACTS block as ground truth. Use EXACT figures from it "
@@ -52,18 +54,9 @@ _GLOBAL_RULES = (
     "that is absent from both the facts and the documents.\n"
     "- If a specific datum is not available (e.g. guard counts, CCTV counts, "
     "police reference number), do NOT fabricate it and do NOT write a broken "
-    "half-sentence around it. Instead write a clean complete sentence stating "
-    "that the item is being verified / has been called for via the Letter of "
-    "Requirements. Every sentence must be grammatical and complete.\n"
-    "- 'we' voice throughout ('During the course of our survey, we...').\n"
-    "- BUT DO NOT START EVERY SENTENCE OR PARAGRAPH WITH 'We'. The FIRST "
-    "sentence of a section may open that way ('We inspected the affected "
-    "equipment...'); after that, vary the construction — put the fact first "
-    "('The affected component showed...', 'The equipment was found...') or use "
-    "the passive ('Relevant documents were verified', 'The damaged components "
-    "were observed'). NEVER open two consecutive sentences, and never two "
-    "consecutive paragraphs or bullets, with 'We' — it is still our own "
-    "observation whichever way it is written.\n"
+    "half-sentence around it. Omit unsupported details; state a verification "
+    "or requirement status ONLY when that status is actually recorded.\n"
+    "- Use 'we' for our documented actions, not for somebody else's account.\n"
     "- NEVER write raw survey coordinates — no latitude/longitude values, no "
     "'COORDINATES- LAT ... LONG ...'. Name the place in words instead.\n"
     "- WRITE IN ENGLISH, always, whatever language the documents are in. The "
@@ -74,32 +67,25 @@ _GLOBAL_RULES = (
     "official company names. Where a description cannot be rendered faithfully "
     "in English, transliterate the term or omit that detail — NEVER guess a "
     "translation and never leave source-language prose in the report.\n"
-    "- Dates in DD/MM/YYYY. Write 'INR' not the rupee symbol. Say "
+    "- Prose dates in DD-MM-YYYY. Write 'INR' not the rupee symbol. Say "
     "'underwriters' not 'stakeholders'; 'we'/'our survey team' not "
     "'inspection team'.\n"
     "- NEVER include GST/PAN/CIN/IRDA/MSME/license numbers, phone numbers, or "
     "any person's full name — use designations ('the Insured's representative', "
     "'the Site Incharge').\n"
-    "- NEVER write 'not mentioned', 'not available', 'N/A', or absence "
-    "statements. If something is unknown, omit it.\n"
-    "- NEVER open a paragraph or a sentence with a hedge: no 'We understand "
-    "that ...', 'It is understood that ...', 'We are given to understand "
-    "...', 'We were informed that ...'. Open on the subject itself in formal "
-    "surveyor register — 'M/s <Insured company name> is the contractor "
-    "responsible for ...', 'The project comprises ...', 'On 12-05-2026, heavy "
-    "rainfall ...'. State facts directly.\n"
+    "- Omit unknown details, but retain material recorded pending/unverified "
+    "statuses and genuine uncertainty. Use natural attribution where needed.\n"
     "- If the police document is an e-complaint, call it 'e-complaint', not "
     "'FIR'. Use the exact term given in the facts.\n"
     "- Output ONLY the requested text. No preamble, no markdown headers, no "
     "code fences, no apologies."
 )
 
-# FSR-only overrides (spec Rule 1): an FSR is issued after ALL documents are
-# received, so ILA/LOR wording is impossible in it.
+# FSR terminology must not imply receipt of documents without evidence.
 _FSR_RULES = (
     "\n- This is a FINAL SURVEY REPORT (FSR): NEVER write 'ILA', 'Interim "
-    "Loss Advice', 'LOR' or 'Letter of Requirements' anywhere. All documents "
-    "stand received; if something could not be verified, state that plainly "
+    "Loss Advice', 'LOR' or 'Letter of Requirements' anywhere. Do not assume "
+    "all documents stand received; if something could not be verified, state that plainly "
     "without referring to any pending requirement list."
 )
 
@@ -108,18 +94,14 @@ def _global_rules(depth: str) -> str:
     return _GLOBAL_RULES + (_FSR_RULES if depth == "fsr" else "")
 
 
-# Shared narrative bans (spec): narrative sections carry NO monetary figures
-# and NO document-attribution phrases. Amounts live only in the policy /
-# assessment tables.
+# Amounts live in policy/assessment tables; evidence attribution is preserved.
 _NO_AMOUNT_RULE = (
     "NEVER mention any monetary amount — no loss amount, claimed amount, "
     "estimated amount, sum insured, invoice value or any Rs./INR figure. "
     "Monetary figures belong to the policy and assessment tables only, never "
-    "to this narrative. NEVER use document-attribution phrases such as 'as "
-    "per JIR', 'as per the Joint Inspection Report', 'as per MOM', 'as per "
-    "invoice', 'as per policy' or 'as per <any document>' — state the facts "
-    "directly in formal surveyor voice ('we inspected', 'as per our "
-    "observation', 'it was observed that'). The prescribed '(Annexure: ...)' "
+    "to this narrative, except a specifically allowed sourced repair quotation. "
+    "Keep natural attribution when a fact is reported or recorded in a document; "
+    "never convert it into our own observation. The prescribed '(Annexure: ...)' "
     "citation format remains allowed where annexure citation is requested.\n"
 )
 
@@ -139,12 +121,9 @@ _SECTION_SCOPE_RULE = (
     "and components, how severely, and how far the damage extends.\n"
     "  * 'Observation and Findings' = WHAT WE DID AND SAW — our inspection, "
     "verification and findings during the survey.\n"
-    "Write ONLY your own section's question. Never retell another section's "
-    "content as narrative: a single clause borrowed from another section is "
-    "allowed ONLY where your own point cannot be understood without it, and it "
-    "must sit inside one of your own sentences, never as a sentence or "
-    "paragraph of its own. A reader must not be able to swap two of these "
-    "sections and still find them correct.\n"
+    "Write your own section's question. Briefly refer to an earlier fact only "
+    "where necessary to explain a NEW finding. Do not force event, evidence and "
+    "conclusion into one sentence just to avoid repetition.\n"
 )
 
 
@@ -457,82 +436,40 @@ def _para_block(text: str) -> str:
 # text rides in the cached context, the verified facts ride in `facts`.
 # ─────────────────────────────────────────────────────────────────────────────
 # ── Depth control ────────────────────────────────────────────────────────────
-# ILA = current concise length. FSR = "much longer (2x+), very detailed" per the
-# requirement: deeper technical analysis, more bullets, reference EVERY uploaded
-# document. Only PREAMBLE + the four OCCURRENCE fields use depth; the exact
-# fields and About/Item-description stay the same in both report types.
-# Phase 15: an ILA is a 5-6 page interim report. It is held to that by writing
-# LESS, not by shrinking type — so the ILA depth carries hard word budgets. The
-# facts do not change: same dates, quantities, items and findings as the FSR
-# would carry, said once and without elaboration.
-_ILA_WORDS = {
-    "incident_in_brief":        90,
-    "cause_of_loss":            80,
-    "nature_extent_of_damage":  80,
-    "observation_and_findings": 190,
-    "our_observations":         190,
-    "about_the_insured":        60,
-    "project_description":      70,
-    "preamble":                 70,
-}
+# Depth describes evidence maturity, not a page or word quota.
 
 
 def _ila_budget(field: str, depth: str = "ila") -> str:
-    """The ILA length rule for one narrative field. Empty for an FSR."""
-    n = _ILA_WORDS.get(field)
-    if not n or depth == "fsr":
+    """Evidence-driven ILA instruction; retained signature for callers."""
+    if depth == "fsr":
         return ""
     return (
-        f"\n\nDEPTH = INTERIM (ILA): HARD LIMIT ~{n} WORDS for this section, "
-        f"and never more than {int(n * 1.15)}. An ILA is a 5-6 page interim "
-        f"report. Cut elaboration, repetition, scene-setting and any sentence "
-        f"that carries no new fact — NEVER cut a fact. Every date, quantity, "
-        f"item name, cause and finding you would have written stays; each is "
-        f"stated once, plainly, and not restated in another section."
+        "\n\nDEPTH = INTERIM (ILA): use the available supported findings. "
+        "No word, sentence, paragraph or page quota. NEVER cut a material fact; "
+        "retain recorded uncertainty and pending verification status."
     )
 
 
 def _depth_suffix(depth: str, kind: str) -> str:
     if depth != "fsr":
         return ""
-    common = (
+    return (
         "\n\nDEPTH = FINAL SURVEY REPORT (FSR): this is the final, technically "
         "rigorous report. Draw on EVERY uploaded document (JIR, policy, "
         "intimation, invoice/bills, MOM, GR copy, receipts, FAR, statements, "
         "e-complaint/FIR) and weave the specific quantities and dates from "
-        "them into the narrative — but state the data itself, never the "
-        "document it came from, and still NO monetary "
+        "them into the appropriate narrative or structured table with correct "
+        "attribution, and still NO monetary "
         "amounts in narrative text. Be precise and technically presentable; "
-        "do not pad with filler — add real substance grounded in the documents."
+        "do not pad with filler. Add detail ONLY for additional verified evidence "
+        "and final assessment, never to increase length. Prose dates DD-MM-YYYY."
     )
-    if kind == "bullets":
-        return common + (
-            " Produce 8-12 detailed ➤ bullets, each 4-7 sentences, each carrying "
-            "concrete data (exact quantities with units, dates in DD/MM/YYYY)."
-        )
-    if kind == "paras":
-        return common + (
-            " Keep the SAME paragraph count as instructed above — deepen each "
-            "paragraph with concrete data (exact quantities with units, dates "
-            "in DD/MM/YYYY) rather than adding more paragraphs."
-        )
-    if kind == "para":
-        return common + (
-            " You may use the fuller end of the stated sentence range; keep the "
-            "single-paragraph shape and the stated hard cap."
-        )
-    if kind == "preamble":
-        # Spec: the preamble stays SHORT even at FSR depth — one context
-        # paragraph, no document list, no amounts.
-        return ""
-    return common
 
 
 def _p_incident(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
-        f"Write the 'Incident in Brief' for this {sub_type} claim as 3-4 "
-        f"SHORT PARAGRAPHS (prose, NO bullets), each 2-4 sentences, separated "
-        f"by a blank line.\n"
+        f"Write the 'Incident in Brief' for this {sub_type} claim as short "
+        f"prose paragraphs, separated by a blank line, as the material facts require.\n"
         f"- THIS SECTION IS ABOUT THE DAY OF LOSS. Write what happened on the "
         f"date of loss: the sequence of events at that date and time, how the "
         f"loss occurred, WHICH items were damaged/stolen/lost and in what "
@@ -547,11 +484,8 @@ def _p_incident(facts: str, sub_type: str, depth: str = "ila") -> str:
         f"- Dates and times EXACTLY as recorded, dates written DD-MM-YYYY "
         f"(e.g. 'midnight of 12th May 2026' becomes 'on 12-05-2026 at "
         f"midnight'); never round, shift or invent a date or time.\n"
-        f"- Use EXACT quantities. If the affected/stolen/damaged items are to "
-        f"be named, put ALL their names on ONE SINGLE LINE of their own, "
-        f"comma separated, wrapped in <b>...</b> (e.g. <b>Male MC4 "
-        f"connectors, Female MC4 connectors, conduit pipe</b>) — never a "
-        f"bulleted list, never spread across sentences.\n"
+        f"- Use EXACT values where needed to explain the event. Item-by-item "
+        f"names/specifications/quantities belong in the Affected Items table.\n"
         f"- If documents state it was the Nth incident in N days, include it.\n"
         f"- ONLY what happened. Do NOT explain WHY it happened (that is 'Cause "
         f"of Loss'), do NOT assess how severe the damage is (that is 'Nature "
@@ -572,9 +506,8 @@ def _p_cause(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
         f"Write the 'Cause of Loss' for this {sub_type} claim as ONE flowing "
         f"prose paragraph (NO bullets, NO line breaks).\n"
-        f"- Begin: 'During the course of our survey, we assessed that...'\n"
-        f"- A CONCISE SUMMARY: 6-7 sentences, HARD MAXIMUM ~130 words (about "
-        f"6-7 printed lines). Do NOT exceed this even for a detailed claim.\n"
+        f"- Begin naturally with the evidence-grounded cause or its uncertainty. "
+        f"Use only the clear sentences the mechanism and evidence need; no quota.\n"
         f"- Cover only the essentials: root cause, HOW the loss happened and "
         f"what physically occurred at the moment of loss (the chain of "
         f"events), key physical evidence, and whether the loss is "
@@ -600,10 +533,9 @@ def _p_nature(facts: str, sub_type: str, depth: str = "ila") -> str:
         f"a prose paragraph (not bullets).\n"
         f"- THIS SECTION IS ABOUT THE DAMAGED PROPERTY. Lead with WHAT was "
         f"affected: the damaged/stolen items by name and EXACT quantity, "
-        f"their specification as stated in the documents (make, model, "
-        f"rating, size — only what is stated), then how each is affected and "
-        f"how severely (e.g. 'front structure fractured; generator coils "
-        f"burnt'), and briefly what the loss is and how it presents on the "
+        f"how the property is affected and "
+        f"how severely (e.g. 'The front structure was fractured. The generator "
+        f"coils were burnt.'), and briefly what the loss is and how it presents on the "
         f"item.\n"
         f"- Extent per item as the documents support it: repairable, "
         f"reconditionable, or a total loss; where it cannot yet be settled, "
@@ -612,8 +544,8 @@ def _p_nature(facts: str, sub_type: str, depth: str = "ila") -> str:
         f"why it happened, or what we did during the survey — those are the "
         f"three sections around this one.\n"
         f"- {_SECTION_SCOPE_RULE}"
-        f"- If the affected items must be listed, put ALL their names on ONE "
-        f"SINGLE LINE of their own, comma separated, wrapped in <b>...</b>.\n"
+        f"- Item-by-item specifications and quantities remain in the Affected "
+        f"Items table; do not repeat its inventory here.\n"
         f"- If a loss-amount discrepancy is noted in the facts, say only that "
         f"the figures stated across documents differ and are under "
         f"reconciliation — do NOT quote any amount.\n"
@@ -632,11 +564,11 @@ def _p_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
                 "- Reference the Letter of Requirements for outstanding "
                 "documents.\n")
     return (
-        f"Write 'Observation and Findings' for this {sub_type} claim as 5-6 "
-        f"SHORT PARAGRAPHS (prose, NO bullets), each 2-4 sentences, separated "
-        f"by a blank line — what WE did and saw during OUR survey.\n"
-        f"- THIS SECTION IS OUR SURVEY. Every paragraph is an observation of "
-        f"ours; nothing here is a standalone retelling of another section.\n"
+        f"Write 'Observation and Findings' for this {sub_type} claim as short "
+        f"prose paragraphs, separated by a blank line — one distinct finding "
+        f"per paragraph, only as many as the evidence requires.\n"
+        f"- THIS SECTION IS OUR SURVEY. Distinguish our documented observations "
+        f"from findings recorded by others; do not claim their work as ours.\n"
         f"- Paragraph 1 MUST START WITH OUR SURVEY: when we attended the "
         f"site (date DD-MM-YYYY) and what we set out to verify. Never open "
         f"with the incident.\n"
@@ -648,17 +580,8 @@ def _p_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
         f"Write 'we attended the site', 'we inspected', 'we verified'. The "
         f"Insured's company name may appear AT MOST ONCE, and only if the "
         f"sentence genuinely needs it; otherwise write 'the Insured'.\n"
-        f"- Context from 'Incident in Brief', 'Cause of Loss' and 'Nature and "
-        f"Extent of Damage' is brought in ONLY WHERE IT IS NEEDED to make an "
-        f"observation of ours land — and then it is folded INTO that same "
-        f"paragraph as a clause, never given a paragraph of its own. Judge "
-        f"this yourself, point by point: if an observation stands on its own, "
-        f"add nothing. Examples of the shape wanted: 'The stored materials "
-        f"were found bearing water marks up to 1.5 ft, consistent with the "
-        f"inundation of 27-07-2026, and we advised their segregation.' / 'We "
-        f"verified the affected <b>electrical panels and cables</b> against "
-        f"the submitted quantities and found them water affected but "
-        f"provisionally reconditionable subject to testing.'\n"
+        f"- Refer to earlier sections only where needed to explain a new "
+        f"finding. Separate the observation from its conclusion when clearer.\n"
         f"- Never repeat a whole section here, and never write a recap "
         f"sentence that carries no observation of ours.\n"
         f"- {_SECTION_SCOPE_RULE}"
@@ -675,13 +598,10 @@ def _p_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
         f"that ...', 'we observed', 'we noted', 'we verified'. Never 'I'.\n"
         f"- Do NOT describe the insured, the project design/capacity or the "
         f"contractor here.\n"
-        f"- If the affected/damaged items must be named, put ALL their names "
-        f"on ONE SINGLE LINE of their own, comma separated, wrapped in "
-        f"<b>...</b> — never a bulleted list.\n"
+        f"- Do not repeat item-by-item inventory; use the Affected Items table.\n"
         f"{lor_line}"
-        f"- Keep conclusions brief and supportable (e.g. 'no evidence of "
-        f"negligence by the Insured; the loss appears criminal in nature'); "
-        f"every statement must be supportable by documents or what was seen.\n"
+        f"- Keep conclusions brief and supportable. Silence is not evidence "
+        f"of no negligence or of a criminal loss; preserve the recorded uncertainty.\n"
         f"- {_NO_AMOUNT_RULE}"
         f"{_NO_POLICY_RULE}\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn only the paragraphs (blank line "
@@ -693,7 +613,7 @@ def _p_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
 def _p_preamble(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
         f"Write the SECOND paragraph of the Preamble for this {sub_type} "
-        f"claim: ONE SHORT paragraph of 3-5 sentences, prose only, no "
+        f"claim: a concise context paragraph, prose only, no "
         f"bullets. The report already prints paragraph 1 (a formal "
         f"certification of the appointment, the survey date and the loss "
         f"location) — do NOT repeat any of that.\n"
@@ -710,11 +630,8 @@ def _p_preamble(facts: str, sub_type: str, depth: str = "ila") -> str:
         f"values); name the place in words.\n"
         f"- Neutral, formal, third-person surveyor voice ('we held a "
         f"survey', 'we note'); no speculative language.\n"
-        f"- NEVER name any specific document and NEVER write 'as per JIR', "
-        f"'as per Joint Inspection Report', 'as per MOM' or similar; if the "
-        f"documents must be referred to, use only the general phrase "
-        f"'various documents received from the Insured'. No (Annexure: ...) "
-        f"citations here.\n"
+        f"- No document index or Annexure citations here. Retain concise source "
+        f"attribution where necessary to distinguish a record from our observations.\n"
         f"- If a policy reference is unavoidable, write only: 'This report "
         f"is issued without prejudice to the terms, conditions and "
         f"exclusions of the policy.'\n"
@@ -741,8 +658,7 @@ def _p_about(facts: str, sub_type: str, depth: str = "ila") -> str:
     different trade.
     """
     return (
-        "Write 'About the Insured' (prose, about 2 lines, at most 2 short "
-        "paragraphs) describing WHO the insured is and WHAT BUSINESS they "
+        "Write 'About the Insured' in concise prose describing WHO the insured is and WHAT BUSINESS they "
         "carry on. Keep only what is relevant to identifying the insured and "
         "their line of business.\n"
         "- EVIDENCE FOR THE BUSINESS: the insured's own name and constitution, "
@@ -781,7 +697,7 @@ def _p_about(facts: str, sub_type: str, depth: str = "ila") -> str:
 def _p_item_desc(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
         f"Write the 'Affected Items Description' for this {sub_type} claim "
-        f"(prose, 2-4 sentences) — a technical description of the affected/"
+        f"in concise prose — a technical description of the affected/"
         f"stolen/damaged items and their role in the installation. Use the "
         f"exact item names and quantities from the facts.\n\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn only the description."
@@ -792,7 +708,7 @@ def _p_item_desc(facts: str, sub_type: str, depth: str = "ila") -> str:
 # destination: "obs" → detailed_observations + fields ; "field" → fields only
 def _p_page1_brief(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
-        f"Write a SHORT paragraph (4-5 lines maximum) summarising what our "
+        f"Write a concise paragraph summarising what our "
         f"investigation covered and what the reported loss is, for the first "
         f"page of this {sub_type} survey report. It will be printed "
         f"IMMEDIATELY AFTER this exact standard opening, so continue it "
@@ -801,12 +717,7 @@ def _p_page1_brief(facts: str, sub_type: str, depth: str = "ila") -> str:
         f"- Briefly cover what happened, dates/times of when and what "
         f"occurred, and end with one sentence attributing the reported loss "
         f"to its cause.\n"
-        f"- NEVER name or list any specific document (no JIR, MOM, invoice, "
-        f"FIR names); if documents must be referred to, use only the general "
-        f"phrase 'various documents received from the Insured'.\n"
-        f"- NEVER use document-attribution phrases like 'as per JIR', 'as per "
-        f"Policy', 'as per FIR', 'as per invoice' or 'as per <any document>'; "
-        f"state facts directly without naming the source document.\n"
+        f"- No document list; retain concise correct attribution where necessary.\n"
         f"- NEVER state the loss amount or ANY monetary figure (no Rs./INR "
         f"values at all) in this paragraph.\n"
         f"{_NO_POLICY_RULE}\n\n"
@@ -894,7 +805,7 @@ def _p_affected_spec(facts: str, sub_type: str, depth: str = "ila") -> str:
         f"Then the word 'Description:' on its own line, followed by \u27a4 "
         f"bullet points describing what we inspected/verified about the "
         f"affected items (condition, damage, verification against invoices).\n"
-        f"Then the item-wise loss detail as 2 to 3 CONSOLIDATED \u27a4 bullet "
+        f"Then the item-wise loss detail as evidence-driven \u27a4 bullet "
         f"points \u2014 one per damaged material, each a complete "
         f"medium-length sentence, NOT a list of fragments. Open each with the "
         f"damaged material name in <b>...</b>, then an em dash, then the "
@@ -912,9 +823,8 @@ def _p_affected_spec(facts: str, sub_type: str, depth: str = "ila") -> str:
         f"- ABSENT SPECS ARE OMITTED ENTIRELY. NEVER write 'not stated in "
         f"documents', 'not available', 'not mentioned', 'not specified' or any "
         f"absence phrase, and never write a label with no value.\n"
-        f"- NEVER name the document a value came from: no 'as per JIR', 'as "
-        f"per the invoice', 'as per the purchase order', 'referred in the "
-        f"FIR'. State the specification directly.\n"
+        f"- Keep specifications in their structured home; retain attribution "
+        f"where sources conflict or a specification is only reported.\n"
         f"{_NO_POLICY_RULE}\n\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn only the structured content."
     )
@@ -931,25 +841,17 @@ def _p_affected_spec(facts: str, sub_type: str, depth: str = "ila") -> str:
 # deterministic cap: a cap that cuts the list drops material evidence. Shared by
 # the Engineering ILA occurrence and the Fire observations.
 _OBS_COUNT_RULE = (
-    "- HOW MANY POINTS: ordinarily 3 to 7 substantial points; a complex loss "
-    "may use 8 to 10. More than 10 ONLY where there are genuinely distinct "
-    "material findings that cannot be combined without losing an important "
-    "fact. NEVER pad: three supported points stay three. Never invent a "
-    "fact to reach a count. NEVER drop a material fact to meet a count.\n"
+    "- HOW MANY POINTS: as many as distinct supported findings require, no "
+    "minimum or maximum count. NEVER pad. NEVER drop a material fact to meet a count.\n"
     "- FINDINGS, not inventory: never one bullet per damaged item ('Glass door "
     "damaged.', 'Lift damaged.') and never a list of items with their "
     "specifications or quantities - the report prints them in the AFFECTED ITEMS "
     "table. Describe the pattern and kind of damage in one or two substantial "
     "points, grouped logically (by area, system or kind of damage).\n"
-    "- DENSITY: each point is ONE coherent finding of about 2-3 printed lines; "
+    "- DENSITY: each point is ONE coherent finding; "
     "never stretch one fact and never pack unrelated facts into one point.\n"
-    "- VARY the openings: never begin consecutive points with the same words "
-    "('We observed ...', 'We noted ...', 'During our survey ...'). Open with "
-    "the FACTUAL SUBJECT instead, e.g. 'The affected stock comprised ...', 'At "
-    "the rear storage portion, ...', 'With regard to the damaged fixtures, ...', "
-    "'Physical inspection further revealed ...', 'The policy schedule records "
-    "...' - variety from sentence structure and subject, never from swapping "
-    "synonyms. Professional, never conversational.\n"
+    "- Natural 'We observed', 'We verified' and 'During our survey' are allowed. "
+    "Do not force artificial variation or swap synonyms just to vary openings.\n"
     "- EACH SECTION ITS OWN JOB: do not retell the loss story already told in "
     "the circumstances; a point states what was found, not what happened.\n")
 
@@ -966,10 +868,8 @@ def _p_ila_occurrence(facts: str, sub_type: str, depth: str = "ila") -> str:
         "Write the 'Occurrence of Loss & Observation' section of an INTERIM "
         "LOSS ADVICE as a BULLET LIST.\n"
         f"{_OBS_COUNT_RULE}"
-        "- Each bullet is a self-contained point of about 3 to 4 printed lines "
-        "(roughly 45 to 65 words). Say what happened, how it happened, what "
-        "was observed or verified and what supports it. Information-dense, "
-        "with no filler sentence added to reach the length.\n"
+        "- Each bullet is a self-contained complete point about ONE material "
+        "idea. Separate event, evidence and conclusions when clearer. No length quota.\n"
         "- Cover DISTINCT aspects, one per bullet, only where the evidence "
         "supports them, in this order: (1) the loss event and its timeline, "
         "with dates written DD-MM-YYYY; (2) how the loss occurred - the mode "
@@ -994,8 +894,7 @@ def _p_ila_occurrence(facts: str, sub_type: str, depth: str = "ila") -> str:
         "instead of asserting one.\n"
         "- Do NOT write a point about delay in intimation: it is added "
         "deterministically from the recorded dates when it applies.\n"
-        "- If the affected items must be named, put ALL their names on ONE "
-        "line, comma separated, wrapped in <b>...</b>.\n"
+        "- Item-by-item inventory remains in the Affected Items table.\n"
         f"- {_NO_AMOUNT_RULE}"
         f"{_NO_POLICY_RULE}\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn ONLY the bullet lines, one per "
@@ -1023,8 +922,9 @@ _FIRE_NO_POLICY = (
 # Every Fire section that writes from the documents. Document names and types
 # are never named here on purpose: any supplied document is evidence.
 _FIRE_EVIDENCE_RULE = (
-    "- EVIDENCE: treat EVERY supplied document as evidence, whatever it is "
-    "called. A material fact any document records - the affected property's "
+    "- EVIDENCE: consider EVERY admissible supplied document, whatever it is "
+    "called. Pending/unverified statement pages are NOT narrative evidence. "
+    "A material fact an admissible document records - the affected property's "
     "identification (make, model, serial / tag number, capacity, year), the "
     "incident sequence, the repairer and the repairer's findings, the "
     "inspection / cleaning / repair steps and their expected duration, a "
@@ -1096,9 +996,10 @@ _FIRE_EVIDENCE_RULE = (
     "never attach an unrecorded clause ('... and immediately informed the "
     "insurer') to a recorded one.\n"
     "- STATEMENT FACTS: outside the quoted statement, a fact only the insured's / "
-    "a witness's statement gives stays ATTRIBUTED ('The insured stated that ...', "
-    "'According to the insured, ...', 'The security guard reported ...' - vary the "
-    "opener). Keep its event, time, approximation ('about 6:00 AM' never becomes "
+    "a witness's VERIFIED or SURVEYOR_CONFIRMED statement gives stays ATTRIBUTED "
+    "('The insured stated that ...', 'According to the insured, ...', 'The security "
+    "guard reported ...'). A pending statement supports nothing. Keep its event, "
+    "time, approximation ('about 6:00 AM' never becomes "
     "'6:00 AM' or 'exactly'), negation and kind of knowledge ('I noticed' is never "
     "'the flood commenced'; 'I was informed' is never 'I saw'); never turn it into "
     "our own observation ('we observed'). Never copy a statement sentence word for "
@@ -1177,24 +1078,21 @@ def _fire_facts_block(fields: Dict[str, str], with_policy: bool = False) -> str:
 def _p_fire_circumstances(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
         "Write the 'CIRCUMSTANCES OF LOSS' section of a property (Fire-department) "
-        "Immediate Loss Advice as EXACTLY TWO short paragraphs (prose, no "
-        "bullets), together about 6-7 printed lines (roughly 110-130 words), "
-        "separated by a blank line.\n"
-        "- Paragraph 1: WHAT HAPPENED - when (date written DD-MM-YYYY, time as "
+        "Immediate Loss Advice in short prose paragraphs as the material facts "
+        "require, separated by a blank line.\n"
+        "- WHAT HAPPENED - when (date written DD-MM-YYYY, time as "
         "recorded), how the incident was discovered and by whom (by role, "
         "e.g. 'a neighbour', 'the proprietor'), and the immediate and emergency "
         "response (fire brigade / police) as the documents record it.\n"
-        "- Paragraph 2: HOW IT HAPPENED - the cause as the evidence supports it "
-        "(physical evidence, fire service or police record, statements), the "
-        "technical context of the event, and in ONE clause what property it "
-        "affected.\n"
+        "- Include the event sequence and emergency response only when recorded. "
+        "Leave causal reasoning to Cause of Loss; a brief context reference is allowed.\n"
         "- Do NOT repeat the claim-details values as a list, do NOT describe the "
         "extent of the damage item by item (that is 'Nature & Extent of Damage') "
         "and do NOT describe our survey (that is 'Observations & Findings').\n"
         "- Where the cause is not established by the documents, say so plainly "
         "instead of asserting one.\n"
         f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_EVIDENCE_RULE}\n"
-        f"VERIFIED FACTS:\n{facts}\n\nReturn only the two paragraphs."
+        f"VERIFIED FACTS:\n{facts}\n\nReturn only the prose."
     )
 
 
@@ -1244,8 +1142,7 @@ def _p_fire_eyewitness(facts: str, sub_type: str, depth: str = "ila") -> str:
 def _p_fire_nature(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
         "Write the 'NATURE & EXTENT OF DAMAGE' section of a property (Fire-department) "
-        "Immediate Loss Advice as ONE paragraph of at most 3-4 printed lines "
-        "(roughly 60-70 words).\n"
+        "Immediate Loss Advice in concise prose driven by the supported damage findings.\n"
         "- State the NATURE of the damage AS THE DOCUMENTS RECORD IT FOR THE "
         "ACTUAL PERIL (e.g. burnt / charred / smoke for a fire; wet / submerged / "
         "water-damaged for a flood; missing for a theft), its EXTENT and general "
@@ -1261,8 +1158,7 @@ def _p_fire_nature(facts: str, sub_type: str, depth: str = "ila") -> str:
 def _p_fire_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
         "Write the 'OBSERVATIONS & FINDINGS' section of a property (Fire-department) "
-        "Immediate Loss Advice as a BULLET LIST, each bullet a substantial point "
-        "of 1-3 printed lines.\n"
+        "Immediate Loss Advice as a BULLET LIST, each bullet ONE meaningful finding.\n"
         f"{_OBS_COUNT_RULE}"
         "- SURVEY-FOCUSED: what WE physically observed at the premises, the "
         "pattern and condition of the damage to the affected property (grouped, "
@@ -1288,9 +1184,8 @@ def _p_fire_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
 def _p_fire_pp_cause(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
         "Write 'CAUSE OF LOSS' for the POLICY PURVIEW of a property (Fire-department) "
-        "Immediate Loss Advice: the ACTUAL, evidence-grounded cause, in one or "
-        "two paragraphs of about 5-6 printed lines together (roughly 100-120 "
-        "words).\n"
+        "Immediate Loss Advice: the ACTUAL, evidence-grounded cause, using only "
+        "the clear sentences the evidence and mechanism need.\n"
         "- Say what the cause is observed to be and WHY: the physical evidence "
         "at the site, the statements, the fire service / police record and the "
         "other documents. State a finding about forced entry, a malicious act or "
@@ -1348,13 +1243,11 @@ def _p_fire_semantic(facts: str, sub_type: str, depth: str = "ila") -> str:
 
 
 def _fire_two_paras(text: str) -> str:
-    """At most TWO paragraphs. A third is folded into the second, never cut."""
+    """Compatibility name: preserve all evidence-driven paragraphs, no quota."""
     from backend.rag.report_text import collapse_source_soft_wraps
     # a visual wrap is not a paragraph: joined before the paragraphs are counted
     paras = [p.strip() for p in re.split(r"\n\s*\n|\n", collapse_source_soft_wraps(
         _para_block(text)) or "") if p.strip()]
-    if len(paras) > 2:
-        paras = paras[:1] + [" ".join(paras[1:])]
     return "\n\n".join(paras)
 
 
@@ -1458,55 +1351,15 @@ def group_micro_bullets(items: List[str], max_words: int = 7, min_run: int = 3) 
     return out
 
 
-# Repeated openings ("We observed that ... / We observed that ...") read as a
-# form, not a surveyor's report. From the second repeat on, the opening gets a
-# neutral connective -- the clause itself (and what it says was observed) is
-# unchanged, so no evidential status moves. The model is asked for varied
-# openings first (_OBS_COUNT_RULE); this is the deterministic backstop.
-_OPENER_RE = re.compile(r"^(we\s+(?:observed|noted|found|noticed|saw|verified)|"
-                        r"during\s+(?:our|the)\s+survey|it\s+was\s+observed)\b", re.I)
-_CONNECTIVES = ("Further, ", "In addition, ", "Moreover, ", "Additionally, ")
-
-
-# A repeated "We observed THAT <clause>" / "During our survey, <clause>" opens with
-# the clause's own subject instead (the section is our findings either way, so the
-# evidential status is unchanged); only an opener with no separable clause gets a
-# connective.
-_LEAD_IN_RE = re.compile(r"^(?:during\s+(?:our|the)\s+(?:survey|inspection|visit)\s*,\s*)?"
-                         r"(?:(?:we\s+(?:observed|noted|found|noticed|saw|verified)|"
-                         r"it\s+was\s+(?:observed|noted|found))\s+that\s+)?", re.I)
-
-
 def vary_openers(items: List[str]) -> List[str]:
-    seen: Dict[str, int] = {}
-    out = []
-    n_conn = 0
-    for it in items:
-        m = _OPENER_RE.match(it or "")
-        if not m:
-            out.append(it)
-            continue
-        k = re.sub(r"\s+", " ", m.group(1).lower())
-        n = seen.get(k, 0)
-        seen[k] = n + 1
-        if n == 0:
-            out.append(it)
-            continue
-        lead = _LEAD_IN_RE.match(it)
-        rest = it[lead.end():] if lead else ""
-        if lead and lead.end() and rest[:1].isalpha() and len(rest.split()) >= 4 \
-                and not _OPENER_RE.match(rest):
-            out.append(rest[:1].upper() + rest[1:])
-        else:
-            out.append(_CONNECTIVES[n_conn % len(_CONNECTIVES)] + it[:1].lower() + it[1:])
-            n_conn += 1
-    return out
+    """Never strip attribution or force variety. Quality checks flag excessive repeats."""
+    return list(items)
 
 
 def _obs_bullets(text: str) -> str:
     """Model observation lines -> canonical bullets. NO count cap (a cap drops
     material evidence; _OBS_COUNT_RULE guides the model); micro-bullet runs
-    grouped; repeated openings varied."""
+    grouped; natural openings and attribution kept."""
     text = _clean_out(text)
     items = [re.sub(r"^\s*(?:[-*•➤◦]|\d+[.)])\s*", "", ln).strip() for ln in text.split("\n")]
     return "\n".join(f"{BULLET} " + ln
@@ -1666,8 +1519,8 @@ def generate_narrative(
 ) -> Dict[str, Any]:
     """Generate narrative fields with Sonnet, reusing the cached document bundle.
 
-    depth:        "ila" (concise, current behaviour) or "fsr" (much longer, 2x+,
-                  very detailed — preamble + occurrence only). Exact fields and
+    depth:        "ila" (interim evidence) or "fsr" (additional verified final
+                  findings, never a length multiplier). Exact fields and
                   About/Item-description are unaffected by depth.
     only_missing: skip fields that already have a non-blank value. For FSR we
                   WANT to overwrite the occurrence/preamble with the richer
@@ -1733,15 +1586,14 @@ def generate_narrative(
         "(when and how the loss was reported), statements, bank/payment "
         "records, delivery challans, land records and all other supporting "
         "documents — corroborating facts across documents wherever possible. "
-        "NEVER build the narrative from only one or two documents. Do NOT use "
+        "Pending/unverified statements are NOT narrative evidence. Use relevant "
+        "admissible documents, not an arbitrary minimum source count. Do NOT use "
         "the POLICY document as a source for these sections; it is included "
         "for reference only.\n")
     _LIST_RULE = (
-        "\nLIST FORMATTING: whenever you enumerate two or more parallel items "
-        "(multiple invoices, damaged components, payment transactions, document "
-        "values, quantities), format them as \u27a4 bullet points — one item per "
-        "bullet — instead of inline numbering like (1)... (2)... inside a "
-        "paragraph.\n")
+        "\nLIST FORMATTING: use complete points where the section format expects "
+        "them and they help. Structured inventory belongs in its table; do not "
+        "create a prose point per item merely to fill space.\n")
     # Measurements exactly as the documents state them. Every field gets the
     # SAME line, so the sections start consistent instead of each call rounding
     # or converting on its own; reconcile_measurements() enforces it afterwards.
@@ -1769,8 +1621,8 @@ def generate_narrative(
     # from every document (_ALL_DOCS_RULE stays) — only the citation goes.
     _NO_ANNEX_RULE = (
         "\nNO ANNEXURE CITATIONS IN THIS SECTION: never write '(Annexure: "
-        "...)', 'Annexure - N', 'attached as ...' or any document reference. "
-        "State the data itself.\n")
+        "...)', 'Annexure - N' or 'attached as ...'. Retain natural source "
+        "attribution where necessary to distinguish reported from observed facts.\n")
     facts_occurrence = (_facts_block(fields, slim=True) + _measured_rule
                         + _LIST_RULE + _ALL_DOCS_RULE + _NO_ANNEX_RULE)
     # Preamble (spec): no document names, no annexure citations, no doc list.
@@ -1880,6 +1732,16 @@ def generate_narrative(
         # room for the whole text, and its one retry never asks for brevity --
         # a shortened statement is a summary.
         _stmt = any(g[0] == "fire_eyewitness" for g in group)
+        _semantic = any(g[0] == "fire_semantic" for g in group)
+        _system = (
+            "Faithfully transcribe and translate the complete source statement. "
+            "Preserve wording, uncertainty, numbers, dates and repetition. "
+            "Follow the transcription JSON contract, not prose style rules."
+            if _stmt else (
+                "Extract structured facts from admissible evidence only. Preserve exact "
+                "values, uncertainty and conflicts. Pending statements are not evidence. "
+                "Follow the requested JSON schema; this is not narrative prose."
+                if _semantic else _global_rules(depth)))
         _budget = max(_max_tokens, 6000) if _stmt else _max_tokens
         _again_tail = ("" if _stmt else
                        "\n\nBe concise enough to finish this section completely.")
@@ -1888,7 +1750,7 @@ def generate_narrative(
             _outcome = call_with_completion(
                 router, "cached_complete", prompt, cache_context=cache_bundle,
                 task="deep", max_tokens=_budget,
-                system=_global_rules(depth))
+                system=_system)
             raw = _outcome.text
             # P0-A: prose stopped by the token budget ends mid-sentence and
             # would be written into the report exactly like that. One retry
@@ -1909,7 +1771,8 @@ def generate_narrative(
                     router, "cached_complete",
                     prompt + _again_tail,
                     cache_context=cache_bundle, task="deep",
-                    max_tokens=_retry_tokens, system=_global_rules(depth))
+                    max_tokens=_retry_tokens,
+                    system=_system)
                 raw = _again.text if _again.complete else ""
                 if not _again.complete:
                     log.warning("narrative for %s is still incomplete; no "
@@ -2029,6 +1892,10 @@ def generate_narrative(
                 detailed[k] = v
     if _notes:
         log.info("measurement reconciliation: %s", "; ".join(_notes[:8]))
+
+    from backend.rag.narrative_quality import apply as _quality_apply, PROSE_KEYS
+    if any(k in out_fields for k in PROSE_KEYS):
+        _quality_apply(out_fields)  # never a rewrite/provider call or empty result
 
     log.info("narrative generated: %d fields (survey_present=%s)",
              len(out_fields), survey_present)

@@ -131,7 +131,9 @@ sup = json.loads(fields[NG.SUPPORT_KEY])
 ok(any(c["support_type"] == "ATTRIBUTED_TESTIMONY" for s in sup["sentences"] for c in s.get("claims", [])),
    "S7 the support record names ATTRIBUTED_TESTIMONY")
 rule = RN._FIRE_EVIDENCE_RULE
-ok("STATEMENT FACTS" in rule and "vary the" in rule and "word for word" in rule and "REPORTED cause" in rule,
+ok("STATEMENT FACTS" in rule and "VERIFIED or SURVEYOR_CONFIRMED" in rule
+   and "A pending statement supports nothing" in rule
+   and "word for word" in rule and "REPORTED cause" in rule,
    "S7 the Fire prompts carry the attribution / lock / no-copy / section rules")
 
 print("\nstatement bridge: %d checks, %d failed" % (CHECKS, len(FAILS)))

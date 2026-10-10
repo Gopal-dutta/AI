@@ -178,6 +178,10 @@ def _reconciliation(ctx) -> None:
     """Deterministic validator findings. Shown to the surveyor, never printed in
     the client's report, and nothing is auto-corrected — these are flags."""
     notes = []
+    from backend.rag.narrative_quality import validate as _writing_quality
+    for finding in _writing_quality(ctx.fields)["findings"]:
+        notes.append(("Writing quality", "%s / %s: %s" % (
+            finding["section"], finding["code"], finding["text"])))
     # "_coverage_notes" carries two things the surveyor must see and the client
     # must not: pages a document had that this run did not read, and
     # engineering-domain questions to verify against the actual policy wording.

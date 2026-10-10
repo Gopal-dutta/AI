@@ -1084,7 +1084,7 @@ def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
                                      "fire_provision_text", "insured_claim",
                                      "fire_semantic", "_fire_seed", "_regarding_full"}
     values = [str(v) for k, v in (fields or {}).items()
-              if k not in narrative and isinstance(v, (str, int, float))
+              if k not in narrative and k != "_narrative_quality" and isinstance(v, (str, int, float))
               and not str(k).startswith("fire_pp_")]
     qty = []
     for ln in str((fields or {}).get("item_quantity") or "").split("\n"):

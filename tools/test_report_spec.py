@@ -283,13 +283,13 @@ check("the sign-off flows instead of reserving a block",
       "KeepTogether(stamp_parts)" not in io.open("backend/api/report.py",
                                                 encoding="utf-8").read())
 
-from backend.rag.repo_narrative import _ila_budget, _ILA_WORDS
-check("every ILA narrative field carries a word budget",
-      all(_ila_budget(k, "ila") for k in _ILA_WORDS))
+from backend.rag.repo_narrative import _ila_budget, _NARRATIVE_SPEC
+check("every ILA narrative field carries an evidence-driven depth rule",
+      all("No word, sentence, paragraph or page quota" in _ila_budget(k, "ila") for k, *_ in _NARRATIVE_SPEC))
 check("an FSR carries no word budget",
-      not any(_ila_budget(k, "fsr") for k in _ILA_WORDS))
+      not any(_ila_budget(k, "fsr") for k, *_ in _NARRATIVE_SPEC))
 check("the ILA budget cuts elaboration, never facts",
-      "NEVER cut a fact" in _ila_budget("incident_in_brief", "ila"))
+      "NEVER cut a material fact" in _ila_budget("incident_in_brief", "ila"))
 
 # -- Phase 8/9/10 -- reserve placeholder, insurer M/s, no BI placeholder ------
 from backend.api.report import (
@@ -320,13 +320,13 @@ check("the reserve is a user-fill prompt, not an awaited fact",
 # -- Phase 7 -- the "We ..." rule --------------------------------------------
 from backend.rag.repo_narrative import _GLOBAL_RULES
 
-check("every narrative prompt carries the We-repetition rule",
-      "DO NOT START EVERY SENTENCE OR PARAGRAPH WITH 'We'" in _GLOBAL_RULES)
-check("a run of We-sentences is varied from the second one on",
+check("shared contract allows natural surveyor openings",
+      "Do not force variety" in _GLOBAL_RULES)
+check("a run of We-sentences retains evidential attribution",
       _vary_we("We examined the site. We noted that the panel was burnt. "
                "We observed that the roof leaked.")
       == "We examined the site. We noted that the panel was burnt. "
-         "The roof leaked.")
+         "We observed that the roof leaked.")
 check("a single We-opener is left as written",
       _vary_we("We noted that only one thing happened.")
       == "We noted that only one thing happened.")

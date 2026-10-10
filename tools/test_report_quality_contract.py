@@ -121,14 +121,14 @@ ok(len(g) == 1 and all(m in g[0] for m in micro), "55/56/57 a micro-bullet run i
 ok(RN.group_micro_bullets(micro[:2]) == micro[:2], "a short run of two is left alone")
 v = RN.vary_openers(["We observed that A was burnt.", "We observed that B was burnt.",
                      "We observed that C was burnt.", "We observed D.", "The roof collapsed."])
-ok(sum(1 for x in v if x.lower().startswith("we observed")) <= 1,
-   "58 repeated 'We observed' openings varied: %s" % v)
+ok(sum(1 for x in v if x.lower().startswith("we observed")) == 4,
+   "58 natural 'We observed' attribution retained: %s" % v)
 ok(all(w in " ".join(v) for w in ("A was burnt", "B was burnt", "C was burnt", "D.")),
    "58 opener variation loses no fact")
 ok("_ILA_MAX_BULLETS" not in dir(RN) and "_FIRE_OBS_MAX" not in dir(R),
    "the old 7-point ceiling is gone (both departments)")
-ok("ordinarily 3 to 7" in RN._OBS_COUNT_RULE and "8 to 10" in RN._OBS_COUNT_RULE,
-   "50/51 the count guide (3-7, complex 8-10) reaches the model")
+ok("no minimum or maximum count" in RN._OBS_COUNT_RULE,
+   "50/51 evidence-driven count reaches the model")
 for p in (RN._p_ila_occurrence("F", "WTG"), RN._p_fire_observations("F", "Fire")):
     ok(RN._OBS_COUNT_RULE in p and "AT MOST 7" not in p, "59 both departments get the same rule")
 
@@ -258,8 +258,10 @@ obs = next(s for s in rep["fire_ila"]["sections"] if s.get("key") == "observatio
 ok(8 <= len(obs) <= 12, "51 complex Fire loss: %d grouped observations" % len(obs))
 ok(sum(1 for o in obs if len(o.split()) <= 7) == 0, "56 no one-item micro bullet left: %s" %
    [o for o in obs if len(o.split()) <= 7])
-ok(sum(1 for o in obs if o.lower().startswith("we observed")) <= 1,
-   "58 'We observed' opens at most one point")
+ok(sum(1 for o in obs if o.lower().startswith("we observed")) ==
+   sum(1 for o in R._as_bullets(rep["raw_fields"].get("fire_observations", ""))
+       if o.lower().startswith("we observed")),
+   "58 rendered observations retain their source attribution openings")
 for fact in ("buckled", "collapsed", "soot", "distribution board", "Glass door damaged",
              "Compressor damaged", "seven new cars", "preserve the damaged parts", "awaited"):
     ok(fact.lower() in " ".join(obs).lower(), "57 no observation fact lost: " + fact)

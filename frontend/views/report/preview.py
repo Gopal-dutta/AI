@@ -22,6 +22,10 @@ _SKIP_KEYS = {"_regarding_line", "_regarding_full"}
 
 
 def _quality(report: dict) -> None:
+    writing = report.get("narrative_quality") or {}
+    if writing.get("requires_surveyor_review"):
+        st.warning("Narrative requires surveyor review before issue. "
+                   "Writing checks flag possible defects; no facts were rewritten.")
     q = report.get("quality") or {}
     if not q:
         return

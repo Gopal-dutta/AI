@@ -4575,24 +4575,26 @@ def _generate_observation(pages, fields, router, sub_type="Solar",
     )[:800]
 
     # v23-final-v4: system prompt with exact-data + label-variation hints
+    from backend.rag.narrative_quality import WRITING_CONTRACT
     _obs_sys = (
+        WRITING_CONTRACT + "\n"
         f"You are a senior IRDA-certified insurance surveyor writing Section 8 for a {sub_type} claim. "
         f"CRITICAL RULE: Extract EXACT figures VERBATIM from documents. If JIR says '5970 metres' write "
-        f"'5,970 metres' not 'approximately 6 km'. If it lists specific item types individually, list ALL of them "
-        f"with exact quantities. If the police document is an e-complaint, say 'e-complaint' not 'FIR'. "
-        f"Read ALL documents — JIR, FIR/e-complaint, intimation, statements — and include relevant details from EACH. "
+        f"'5,970 metres' not 'approximately 6 km'. Keep item-by-item specifications and "
+        f"quantities in their structured table. If the police document is an e-complaint, say 'e-complaint' not 'FIR'. "
+        f"Read the admissible relevant documents; unverified statements are NOT evidence. "
         f"LABEL VARIATIONS: insured may also be called Principal/Assured/Policyholder/Contractor; "
         f"risk location may be called Site of Erection/Risk Location/Premises Address/Site of Risk. "
-        f"Use whichever label appears in the documents but understand they all refer to the same parties. "
-        f"Each bullet: 3-6 sentences with EXACT data. 'we' voice. ➤ prefix. Dates DD.MM.YYYY. "
+        f"Use resolved party roles; never assume different roles are the same person. "
+        f"Use meaningful complete points only where needed. ➤ prefix for points. Dates DD-MM-YYYY. "
         f"NEVER include policy schedule details. NEVER apologize."
     )
 
     prompt = f"""Write THREE sections. Loss amount: {fields.get('md_intimated_loss','') or fields.get('estimated_loss','')}.
 
-incident_in_brief: Project background ONCE. Chronological incident with EXACT quantities from documents. Include FIR/e-complaint filing details if documents mention it. 5-8 ➤ bullets.
-cause_of_loss: ONE prose paragraph, 6-7 sentences. Root cause + mechanism + evidence + policy scope. NO bullets.
-our_observations: Physical findings. EXACT damage quantities, security details, document verification. 5-8 ➤ bullets.
+incident_in_brief: Chronological loss event and recorded police status. No project background or inventory. Use only the material points required.
+cause_of_loss: Concise prose on supported cause, mechanism and uncertainty. No policy coverage conclusion. NO bullets or length quota.
+our_observations: Distinct physical findings, tests, security and document-verification status. Keep inventory in its table. No minimum point count; retain correct attribution.
 
 Known facts: {key_facts}
 
@@ -4600,7 +4602,7 @@ DOCUMENTS:
 {context}
 
 JSON only:
-{{"incident_in_brief":"➤ ...", "our_observations":"➤ ...", "cause_of_loss":"During the course of our survey..."}}"""
+{{"incident_in_brief":"...", "our_observations":"...", "cause_of_loss":"..."}}"""
     try:
         from backend.llm.router import call_with_completion
         _obs_outcome = call_with_completion(
@@ -4631,8 +4633,8 @@ JSON only:
 
         _incomplete_units = []
         _directions = {
-            "incident_in_brief": "Chronological incident with exact quantities; 5-8 bullets.",
-            "our_observations": "Physical findings, damage quantities and verification; 5-8 bullets.",
+            "incident_in_brief": "Chronological incident and police status; only material points, no quota.",
+            "our_observations": "Distinct physical findings and verification; only material points, no quota.",
             "cause_of_loss": "One prose paragraph on root cause, mechanism and evidence; no bullets.",
         }
         for _key in _retry_keys:
@@ -5740,29 +5742,31 @@ def _precompute_report_assets(
                 # Build the request list — only ask for what's needed (saves tokens)
                 _requested = []
                 if _needs_regarding:
-                    _requested.append('''"regarding": "Single sentence in this exact format: This subject claim pertains to loss/damage to [specific damaged item with technical detail], which reportedly sustained damage due to [specific concise cause], on [date in DD.MM.YYYY]. NEVER include the location of loss, the insured address, the risk location or any address block \u2014 the sentence ends at the date. Do NOT mention the policy type or policy number anywhere. One sentence only. No apology, no asking for info."''')
+                    _requested.append('''"regarding": "A concise identification sentence: loss/damage to the affected property due to the supported cause, on the recorded date DD-MM-YYYY. Cause is never an item. No address or policy particulars here; resolved contract wording is composed deterministically."''')
                 if _needs_preamble:
                     rt_name = "Final Survey Report (FSR)" if report_type == "FSR" else "Immediate Loss Advice (ILA)"
-                    _requested.append(f'''"preamble": "ONE flowing 150-200 word paragraph in first-person plural (we/our). Cover: 1) receipt of instructions from insurers with date, 2) appointment fixed with insured officials, 3) physical survey conducted on date at full location, 4) what the loss pertains to (event + items + cause), 5) what we did (inspection, statements, photographs, document review), 6) closing line submitting this {rt_name}. Formal legal-quality language. No bullet points. STRICTLY NO policy details — do not mention sum insured amounts, policy period dates, type of policy, co-insurance shares, clauses, warranties, conditions, exclusions, or add-on covers. Those belong in Policy Particulars section only. Preamble is about the SURVEY-CONDUCT narrative."''')
+                    _requested.append(f'''"preamble": "Concise context prose for this {rt_name}, only from recorded survey and loss facts. No word or sentence quota, no invented actions or verification status. Do not repeat the standard appointment paragraph or add a closing submission line. Policy particulars remain in their table."''')
                 if _needs_about:
-                    _requested.append('''"about_the_insured": "About 2 lines about the INSURED ONLY: who they are and their line of business in words. Establish the business ONLY from the case documents (invoices, letterhead, GST/registration description, the policy's description of the insured business or occupancy). NEVER derive the business from the report project type, sub-type, risk classification or report format, and never from the kind of installation surveyed or the peril that occurred; if the documents do not support a line of business, do not name one. NEVER describe the plant or project — no capacities or ratings (TPD, MW, MWp, KW, KVA, TPH, MTPA), no plant configuration or unit list, no equipment inventory, no commissioning year. That belongs to Project Details. Professional prose, no bullets."''')
+                    _requested.append('''"about_the_insured": "Concise prose about who the insured is and their documented business. Never infer business from project classification, installation or peril. No project details, capacities, inventory, policy terms or marketing language. No length quota."''')
                 if _needs_affected:
                     _requested.append('''"affected_item_name": "Identify the PHYSICAL EQUIPMENT/ITEM that was damaged — NOT the cause/incident description. Format: [quantity]x [make if known] [item type] [location/identifier if known]. Examples: 1x ABB 1 MW Solar Inverter (Block-4, Inverter-3) or 3037x Solar PV Modules or 5736m of 4 Sq.mm DC Cable. WRONG examples (DO NOT do this): Heavy smoke observed from Inverter (this is the incident, not the item) or Theft - Under Investigation (this is the cause). The item is what physically got damaged. Max 100 characters. Single line. No apology."''')
                 if _needs_item_desc:
-                    _requested.append('''"item_description": "First write 2-4 bullet points (each prefixed with the ➤ character) describing WHAT was damaged, HOW MUCH (specific quantities), and HOW the damage occurred. Format example: ➤ Heavy smoke was observed emanating from Inverter-3 of Block 4 at approximately 11:09 AM on 09.01.2026, triggering the SCADA alarm system. ➤ Quantity: 1x ABB make 1 MW central inverter (Serial No. 9154900050) sustained complete internal damage, requiring full replacement. ➤ Internal components affected include IGBT/MOSFET power modules (3 sets), DC busbars (3 sets), AC busbars (3 sets), cooling systems (3 nos.), and control PCBs (3 sets). Be specific with numbers and make/model from documents. No apology, no asking for info."''')
+                    _requested.append('''"item_description": "Concise supported description of the affected property and its condition. Preserve genuine technical identities and findings. Item-by-item specifications and quantities remain in the Affected Items table. Do not repeat the occurrence or cause. No point or sentence quota."''')
                 if _needs_ned:
-                    _requested.append('''"nature_extent_of_damage": "ONE detailed paragraph (150-250 words). Start with: Upon inspection conducted on [survey date] at the insured premises, it was observed that [items damaged]. Describe damage extent (partial/complete, repairable/replacement), damage categorization with quantities, preliminary damage estimate from documents. Prose paragraph, no bullets, specific numbers."''')
+                    _requested.append('''"nature_extent_of_damage": "Concise prose on affected property and supported condition/extent, including repairability only when supported. Preserve uncertainty. Keep specifications, quantities and monetary estimates in their structured tables; do not repeat incident, cause or inspection chronology. No length quota."''')
                 if _needs_observation:
-                    _requested.append('''"observation_and_findings": "5-8 detailed bullet points (each prefixed with the ➤ character). Each bullet 2-4 sentences with SPECIFIC data. Cover: physical inspection findings, damage categorization with exact quantities, security arrangements at site (guards/CCTV — extract from documents if mentioned), document verification status, equipment status, any reinstatement work confirmed. Use we observed, we noted, we verified voice. No company personal data (GST, CIN, license numbers). No apology. STRICTLY NO policy schedule details — do NOT recite sum insured amounts, policy period, type of policy, co-insurance shares, clauses, warranties, conditions, exclusions, or add-on covers. Those go in Policy Particulars section. Observations are about what we SAW at the site."''')
+                    _requested.append('''"observation_and_findings": "Complete meaningful points, one distinct supported survey finding per point, only as many as the evidence requires. Preserve measurements, tests, security and verification status with correct reported/observed attribution. No inventory, policy schedule details, repetition or forced count."''')
                 if _needs_cause_polish:
-                    _requested.append('''"cause_of_loss": "ONE flowing prose paragraph of EXACTLY 6-7 sentences (~120-180 words, around 6-7 lines of text). NO bullet points. NO ➤ markers. NO line breaks within the paragraph. Pack ALL the technical depth of a 4-6 bullet analysis into this single paragraph — primary cause with the precise technical mechanism (electrical/mechanical/thermal/chemical), the chain of events that led from latent stress to manifest failure, contributing factors (age, environmental conditions, design/manufacturing/operational), what physical evidence supports this assessment, whether the loss appears sudden, accidental, and unforeseen, and a closing line on whether it falls within the policy scope. Use we voice (we assessed, we observed, we noted, we examined). Senior-surveyor technical writing style. Beautifully connected sentences with smooth transitions (Furthermore, Additionally, Consequently, We further noted). No apology, no asking for info, no policy schedule details (no sum insured / no policy period / no clauses)."''')
+                    _requested.append('''"cause_of_loss": "Concise prose explaining the supported cause and mechanism, physical evidence and actual uncertainty. No sentence/word quota, invented contributing factors, policy coverage conclusion or forced transitions. Never turn suspected or reported cause into an established finding."''')
 
                 if _requested:
                     _request_block = ",\n".join(_requested)
 
                     # v23-final-v4: System prompt with exact-data + LABEL VARIATION hints
                     # Option C — same AI calls, just smarter prompts that catch label variations
+                    from backend.rag.narrative_quality import WRITING_CONTRACT
                     _sys = (
+                        WRITING_CONTRACT + "\n"
                         f"You are a senior IRDA-certified insurance surveyor writing a "
                         f"{('Final Survey Report' if report_type == 'FSR' else 'Immediate Loss Advice')} "
                         f"for a {sub_type} claim. "
@@ -5770,9 +5774,9 @@ def _precompute_report_assets(
                         f"Never round, approximate, or summarize numbers — use the EXACT values stated in documents. "
                         f"If JIR says '5970 metres' write '5970 metres' not '5.97 km' or 'approximately 6 km'. "
                         f"If documents list specific item types (Male MC4 connectors, Female MC4 connectors, conduit pipes) "
-                        f"list ALL of them individually with exact quantities — never lump them as 'accessories'. "
+                        f"keep ALL identities and exact quantities in the appropriate structured table. "
                         f"If a document is an e-complaint, call it 'e-complaint' not 'FIR'. "
-                        f"If different documents show different amounts, state the figure from the JIR/survey and note discrepancy. "
+                        f"If documents conflict, retain the sourced values or unresolved status; never choose a winner. "
                         f"LABEL VARIATIONS: The insured may be called 'Insured', 'Principal', 'Assured', "
                         f"'Insured/Assured', 'Name of Policyholder', 'Name of Insured', or 'Contractor' depending on policy type. "
                         f"The risk location may be called 'Site of Erection', 'Risk Location', 'Risk Location Address', "
@@ -5780,7 +5784,7 @@ def _precompute_report_assets(
                         f"The insurer may be called 'Insurer', 'Insurance Company', or 'Underwriter'. "
                         f"When extracting names/addresses, search ALL these label variations. "
                         f"NEVER apologize. NEVER include GST/PAN/CIN/phone numbers/person full names. "
-                        f"Use designations only. 'we' voice. ➤ for bullets. Dates DD.MM.YYYY. "
+                        f"Use designations only. Preserve reported versus observed attribution. Dates DD-MM-YYYY. "
                         f"NEVER put policy schedule details in preamble or observations."
                     )
 
@@ -6625,6 +6629,9 @@ JSON:"""
             _dv_stamp(fields)
         except Exception as _e:
             log.debug("derived-version stamp skipped: %s", _e)
+
+        from backend.rag.narrative_quality import apply as _writing_quality
+        _writing_quality(fields)  # post-evidence internal review, no rewrite/provider
 
         payload = {
             "status":"ready","updated_at":datetime.utcnow().isoformat(),

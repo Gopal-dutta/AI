@@ -3542,32 +3542,9 @@ def _drop_bi_placeholder(v):
     return re.sub(r"\n{3,}", "\n\n", s).strip()
 
 
-# Phase 7: the first sentence of a section may open with "We ..."; a run of them
-# reads like a checklist. The prompts now forbid it. For prose already written
-# (and cached), this unwinds only the safe pattern — "We <reporting verb> that
-# X" is exactly X, with no change of meaning or voice — and only from the SECOND
-# such sentence on, so the section still opens in our own voice.
-_WE_THAT_RE = re.compile(
-    r"(?<![A-Za-z])We\s+(?:noted|observed|found|verified|saw|consider(?:ed)?|"
-    r"understand|note)\s+that\s+(\w)", re.I)
-
-
 def _vary_we(v):
-    s = str(v or "")
-    if len(_WE_THAT_RE.findall(s)) < 2:
-        return s          # a single opener is the shape we want
-    first = [True]
-
-    def _sub(m):
-        if first[0]:      # leave the section's own opening sentence alone
-            first[0] = False
-            return m.group(0)
-        # after a connective ("Further, we observed that two ...") the clause
-        # continues the sentence: no capital in mid-sentence
-        if m.string[max(0, m.start() - 2):m.start()] == ", ":
-            return m.group(1)
-        return m.group(1).upper()
-    return _WE_THAT_RE.sub(_sub, s)
+    """Retain natural voice and evidential attribution; quality checks only flag."""
+    return str(v or "")
 
 
 # Phase 9: "M/s" is a courtesy prefix for a trading/manufacturing entity — the
@@ -5451,6 +5428,16 @@ def _build_report(fields, obs, schema, department, report_type, sub_type, proven
     # an explicit prompt to the user to fill it in.
     _USER_FILL_DEFAULTS = {"preliminary_reserve": USER_FILL_PLACEHOLDER}
     fields = dict(fields)  # don't mutate caller's dict
+    from backend.rag.narrative_quality import apply as _narrative_quality, validate as _validate_prose
+    _writing_quality = _narrative_quality(fields)
+    # The separate observation asset is also rendered. Review it without
+    # mutating it or discarding findings about any main-field/manual prose.
+    for _finding in _validate_prose(obs or {})["findings"]:
+        if _finding not in _writing_quality["findings"]:
+            _writing_quality["findings"].append(_finding)
+    if _writing_quality["findings"]:
+        _writing_quality.update(status="REQUIRES_SURVEYOR_REVIEW", requires_surveyor_review=True)
+    fields["_narrative_quality"] = json.dumps(_writing_quality, ensure_ascii=False)
     deleted_fields = deleted_fields or {}
     deleted_by_section = {sec: set(vals or []) for sec, vals in deleted_fields.items()}
     # Global set of every deleted field key — used as a fallback so a field the
@@ -5729,6 +5716,7 @@ def _build_report(fields, obs, schema, department, report_type, sub_type, proven
                         "our_observations": _strip_md(obs.get("our_observations","")  or fields.get("our_observations","")),
                         "cause_of_loss":    _strip_md(obs.get("cause_of_loss","")     or fields.get("cause_of_loss",""))},
         "raw_fields":fields,"field_provenance":provenance or {},"quality":{},"deleted_fields":deleted_fields,
+        "narrative_quality": _writing_quality,
     }
 
 
