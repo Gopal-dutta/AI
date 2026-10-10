@@ -13,6 +13,22 @@ WRITING_CONTRACT = """AKG HUMAN SURVEYOR WRITING CONTRACT
 Write as an experienced insurance surveyor for claims teams, underwriters,
 engineers, loss adjusters and insured representatives. Use plain professional
 English, not casual, academic or legalistic padding. Formal does not mean complicated.
+Use the simplest ordinary surveyor wording that preserves the exact meaning.
+In ordinary prose, where semantically correct, prefer 'flood water entered the
+premises' to 'inundated the premises', and 'water entered' to 'water ingress
+occurred'. Split 'resulting in water ingress' into the actual event: 'Flood water
+entered ...'. Instead of 'corroborated the stated level', state the physical
+observation directly: 'Water marks of a similar height were observed.'
+Instead of 'aforementioned', name the item or say 'the affected item'. Instead
+of 'the same was observed', state directly what was observed. Prefer 'grocery
+items' to 'grocery merchandise' only where the meaning is preserved.
+Do not replace a complicated word with another complicated synonym. These are
+contextual preferences, NOT global bans on inundation, ingress or comprising.
+Retain precise technical/OEM expressions such as 'water ingress through the
+cable gland', quoted statements and policy wording. Never change exhaustive
+list semantics: 'including' is only for non-exhaustive lists. For an exhaustive
+list, use a direct list or 'consisting of' where needed. Factual semantics
+always override style simplification. Examples never supply case evidence.
 Ordinarily use one material idea per sentence. Use full stops, not ordinary
 semicolon chaining. Preserve unavoidable technical expressions and source quotations.
 Avoid AI/legalistic filler: supported that account, corroborated the aforesaid,
@@ -100,6 +116,35 @@ _VERB = re.compile(r"\b(?:is|are|was|were|has|have|had|be|been|being|"
                    r"confirmed|shows?|showed|requires?|received|stated)\b", re.I)
 _NUMBER = re.compile(r"\b\d+(?:\.\d+)?\s*(?:feet|ft|metres?|meters?|m|cm|mm)\b", re.I)
 
+_TECHNICAL_CONTEXT = re.compile(
+    r"\b(?:OEM|cable gland|ingress protection|IP\d{2}|gasket|winding|"
+    r"transformer|inverter|enclosure|technical specification)\b", re.I)
+_ORDINARY_WATER_WORDING = re.compile(
+    r"\binundated\s+(?:the\s+)?(?:premises|shop|storerooms?)\b|"
+    r"\b(?:premises|shop|storerooms?)\s+(?:was|were)\s+inundated\b|"
+    r"\bresulting\s+in\s+water\s+ingress\b|"
+    r"\bwater\s+ingress\s+up\s+to\s+(?:approximately\s+|about\s+)?"
+    r"\d+(?:\.\d+)?\s*(?:feet|ft|metres?|meters?|m|cm|mm)\b|"
+    r"\bcorroborated\s+the\s+(?:stated\s+level|insured['’]s\s+account)\b", re.I)
+
+
+def _complex_wording(sentence: str) -> bool:
+    """Narrow ordinary-prose signals, never a replacement/spelling dictionary.
+
+    Attributed OEM/technical context is deliberately left alone. A single
+    exhaustive 'comprising' list is not a defect. Only clear ordinary stock
+    lists with repetition or a non-exhaustive tail get a review signal.
+    """
+    if _TECHNICAL_CONTEXT.search(sentence):
+        return False
+    if _ORDINARY_WATER_WORDING.search(sentence):
+        return True
+    return bool(re.search(r"\b(?:stock|grocery)\b", sentence, re.I)
+                and "," in sentence and re.search(r"\bcomprising\b", sentence, re.I)
+                and (len(re.findall(r"\bcomprising\b", sentence, re.I)) > 1
+                     or re.search(r"\band\s+other\s+(?:grocery\s+)?(?:items|merchandise)\b",
+                                  sentence, re.I)))
+
 
 def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", str(text).casefold()).strip()
@@ -182,6 +227,8 @@ def validate(fields: Mapping[str, Any], keys: Sequence[str] = PROSE_KEYS) -> dic
                 flag(key, "SEMICOLON_CHAIN", body)
             if _FILLER.search(body):
                 flag(key, "FILLER", body)
+            if _complex_wording(body):
+                flag(key, "COMPLEX_WORDING", body)
             if re.search(r"\b(the|a|an|and|was|were|is|to|of)\s+\1\b|\bdue to\s+due to\b", body, re.I):
                 flag(key, "REPEATED_WORD", body)
             if re.search(r"[!?;,]{2,}|\.{2}(?!\.)", body):

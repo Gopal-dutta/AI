@@ -108,6 +108,94 @@ for bad, good in BAD_GOOD:
 both = "Flood water had entered the shop and storage rooms up to approximately 2 feet. Water marks of a similar height were observed on the walls during the joint inspection."
 ok(not codes({"our_observations": both}), "entry and observed marks remain distinct")
 
+# Exact user-supplied style example. This independently documented fixture owns
+# every fact below; neither paragraph is a template for another case.
+PLAIN_FACTS = [
+    ("rain", ["heavy rainfall"]), ("event", ["flood water"]),
+    ("shop", ["ground-floor shop"]), ("rooms", ["three rear storerooms"]),
+    ("height", ["approximately 2 feet"]), ("observation", ["water marks", "walls", "our inspection"]),
+    ("property", ["stock", "kirana", "general store"]),
+    ("pulses", ["pulses"]), ("flour", ["flour"]), ("spices", ["spices"]),
+    ("packaged", ["packaged food items"]), ("other", ["other grocery items"]),
+]
+plain_inventory = [dict(id=k, homes=["our_observations"], tokens=t) for k, t in PLAIN_FACTS]
+PLAIN_EVIDENCE = (
+    "The joint inspection independently recorded heavy rainfall and flood water entering the "
+    "ground-floor shop and the three rear storerooms. During our inspection, water marks up to "
+    "approximately 2 feet were observed on the walls. Flood water affected the kirana and general "
+    "store stock kept in the shop and storerooms, including pulses, flour, spices, packaged food "
+    "items and other grocery items.")
+PLAIN_BAD = (
+    "Flood water inundated the premises during heavy rainfall in the area, "
+    "resulting in water ingress up to approximately 2 feet height within the "
+    "ground-floor shop premises and the three rear storerooms. Water marks observed "
+    "on the walls during our inspection corroborated the stated level of flooding. "
+    "The incident affected the stock of kirana and general store items stored in "
+    "the shop and storerooms, comprising pulses, flour, spices, packaged food items "
+    "and other grocery merchandise.")
+PLAIN_GOOD = (
+    "During heavy rainfall, flood water entered the ground-floor shop and the "
+    "three rear storerooms. Water marks up to approximately 2 feet were observed on "
+    "the walls during our inspection. The flood water affected the kirana and "
+    "general store stock kept in the shop and storerooms, including pulses, flour, "
+    "spices, packaged food items and other grocery items.")
+ok(Q.fact_coverage(plain_inventory, {"our_observations": PLAIN_EVIDENCE})[
+    "MATERIAL_FACTS_REPRESENTED"] == 12, "exact example fixture independently records all facts")
+for label, paragraph, expected in (("BAD", PLAIN_BAD, "REQUIRES_SURVEYOR_REVIEW"),
+                                   ("GOOD", PLAIN_GOOD, "PASS")):
+    fields = {"our_observations": paragraph}
+    result = Q.apply(fields)
+    ok(result["status"] == expected, "exact " + label + " paragraph: " + expected)
+    ok(fields["our_observations"] == paragraph, label + ": no prose, quantity or location rewritten")
+    # A fixture-only lexical equivalence, not a production replacement rule.
+    comparable = paragraph.lower().replace("grocery merchandise", "grocery items")
+    coverage = Q.fact_coverage(plain_inventory, {"our_observations": comparable})
+    ok(coverage["MATERIAL_FACTS_REPRESENTED"] == 12 and
+       coverage["MATERIAL_FACTS_UNACCOUNTED"] == 0, label + ": 12/12 facts retained")
+    ok("approximately 2 feet" in paragraph and "three rear storerooms" in paragraph
+       and "ground-floor shop" in paragraph, label + ": quantity, approximation and locations retained")
+    ok("flood water" in comparable and "heavy rainfall" in comparable and "affected" in comparable,
+       label + ": event and damage/cause meaning retained")
+    ok("water marks" in comparable and "observed" in comparable and "our inspection" in comparable
+       and not __import__('re').search(r"\b(?:reported|insured|stated that)\b", comparable),
+       label + ": independently observed finding never relabelled as testimony")
+ok("COMPLEX_WORDING" in codes({"our_observations": PLAIN_BAD}), "exact BAD has contextual complexity signal")
+
+for text in (
+    "The premises were inundated, resulting in water ingress up to 2 feet.",
+    "Flood water inundated the shop.",
+    "Flood water inundated the storeroom.",
+    "Water ingress up to approximately 3 feet was recorded in the shop.",
+    "Water marks corroborated the stated level of flooding.",
+    "Water marks corroborated the insured's account.",
+    "The stock comprising pulses, flour and other grocery merchandise was wet.",
+    "The stock comprising pulses, flour and spices comprised items comprising rice, salt and oil.",
+):
+    ok("COMPLEX_WORDING" in codes({"our_observations": text}), "ordinary complex wording flagged: " + text)
+for text in (
+    "Flood water entered the premises up to approximately 2 feet.",
+    "Water marks of approximately 2 feet were observed on the walls.",
+    "The OEM found water ingress through the cable gland.",
+    "The OEM recorded water ingress up to 3 cm inside the enclosure.",
+    "The affected items consisted of A, B and C.",
+    "The affected stock included pulses, flour, spices and other grocery items.",
+    "The stock comprising pulses, flour and spices was wet.",
+    "The policy explicitly covers damage from inundation.",
+    'The OEM stated "The premises were inundated, resulting in water ingress up to 2 feet."',
+):
+    fields = {"our_observations": text}
+    ok(Q.apply(fields)["status"] == "PASS" and fields["our_observations"] == text,
+       "simple/technical/exhaustive/quoted semantics preserved: " + text)
+ok(Q.validate({"policy_particulars": PLAIN_BAD, "fire_eyewitness": PLAIN_BAD})["status"] == "PASS",
+   "policy wording and quoted statement fields outside prose checks")
+ok("including' is only for non-exhaustive lists" in Q.WRITING_CONTRACT
+   and "Factual semantics" in Q.WRITING_CONTRACT, "shared contract preserves exhaustive list semantics")
+unsupported_rain, _ = NG.guard_text("Heavy rainfall caused the flooding.", NG.Evidence([]),
+                                   {"flood"}, "fire_observations")
+ok(not unsupported_rain, "style example cannot supply unsupported heavy-rainfall evidence")
+print("PLAIN_EXAMPLE_MATERIAL_FACTS=12 REPRESENTED=12 UNACCOUNTED=0 FACTUAL_MISMATCH=0"
+      if not FAILS else "Inspect failed plain-example checks")
+
 defect_cases = [
     ("LONG_SENTENCE", "The panel was damaged " + "during inspection " * 24 + "."),
     ("SEMICOLON_CHAIN", "The panel was damaged; the floor was wet."),
@@ -280,6 +368,12 @@ observation_report = _build_report({}, {"our_observations": manual_text},
     get_schema("Engineering", "FSR", "Solar"), "Engineering", "FSR", "Solar")
 ok(observation_report["narrative_quality"]["requires_surveyor_review"],
    "report also reviews prose supplied through the observation asset")
+for paragraph, expected in ((PLAIN_BAD, "REQUIRES_SURVEYOR_REVIEW"), (PLAIN_GOOD, "PASS")):
+    asset = {"our_observations": paragraph}
+    asset_report = _build_report({}, asset, get_schema("Engineering", "FSR", "Solar"),
+                                 "Engineering", "FSR", "Solar")
+    ok(asset_report["narrative_quality"]["status"] == expected and
+       asset["our_observations"] == paragraph, "observation asset receives new rule without rewriting")
 ok(not any(r.get("key") == Q.QUALITY_KEY for rows in report["sections"].values() for r in rows),
    "quality metadata never becomes a client section row")
 for key, builder, _, _ in RN._NARRATIVE_SPEC:
