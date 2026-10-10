@@ -1,6 +1,6 @@
 """Strict Document AI digitisation: one POST, read-only polling, native INR.
 
-Wire schema: docs.sarvam.ai/api-reference/doc-ai/job/{digitise,status,results}.
+Wire schema: docs.sarvam.ai/api-reference/doc-ai/job/{digitise,status,download-url}.
 No SDK, hidden retry, FX conversion, anonymous page merging or local OCR.
 """
 from __future__ import annotations
@@ -13,6 +13,13 @@ from pathlib import Path
 import re
 import tempfile
 import time
+import zipfile
+import stat
+import logging
+import threading
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from urllib.parse import urlsplit
 from decimal import Decimal, InvalidOperation
 
 import httpx
@@ -22,7 +29,10 @@ ROOT = Path(__file__).resolve().parents[2]
 CACHE_DIR = ROOT / 'storage/ocr_cache/sarvam_doc_ai'
 LEDGER_DIR = ROOT / 'storage/ocr_ledger/sarvam'
 BASE = 'https://api.sarvam.ai/doc-ai/v1/job'
-VERSION = 'doc-ai-strict-1'
+VERSION = 'doc-ai-strict-2'
+MAX_ARTIFACT_BYTES = 50 * 1024 * 1024
+# Observed on the authorized synthetic probe; unknown hosts fail closed.
+DOWNLOAD_HOSTS = frozenset({'appsprodaksharpublicsa.blob.core.windows.net'})
 USAGE_KEYS = ('pages_total', 'pages_processed', 'pages_succeeded', 'pages_failed')
 
 
@@ -131,31 +141,133 @@ def _usage(payload, expected):
     return {k: usage[k] for k in USAGE_KEYS}
 
 
-def _page_content(payload, filename, indices, job_id):
-    if payload.get('job_id') != job_id or payload.get('type') != 'digitise':
-        raise ValueError('wrong result identity')
-    documents = payload.get('documents')
-    if not isinstance(documents, list) or len(documents) != 1:
-        raise ValueError('wrong document count')
-    document = documents[0]
-    if document.get('file_name') != filename:
-        raise ValueError('wrong source identity')
-    pages = document.get('pages')
-    if not isinstance(pages, list):
-        raise ValueError('missing page content')
-    out = {}
-    for page in pages:
-        number, content = page.get('page_number'), page.get('content')
-        if type(number) is not int or not 1 <= number <= len(indices) or number in out:
-            raise ValueError('unlocated page')
-        if not isinstance(content, str) or not content.strip():
-            raise ValueError('empty page evidence')
-        # Embedded image data is not document evidence or page alignment.
-        content = re.sub(r'!\[[^\]]*\]\(data:image/[^)]*\)', '', content).strip()
-        if not content:
-            raise ValueError('image-only result')
-        out[number] = content
-    return out
+def _download_contract(payload, api_key):
+    if not isinstance(payload, dict) or payload.get('method') != 'GET':
+        raise ValueError('unsupported download method')
+    url = payload.get('url')
+    if not isinstance(url, str) or any(c.isspace() for c in url):
+        raise ValueError('invalid download URL')
+    parsed = urlsplit(url)
+    if (parsed.scheme != 'https' or parsed.hostname not in DOWNLOAD_HOSTS
+            or parsed.port not in (None, 443) or parsed.username or parsed.password
+            or parsed.fragment or api_key in url):
+        raise ValueError('untrusted download URL')
+    expiry = datetime.fromisoformat(payload['expires_at'].replace('Z', '+00:00'))
+    if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+        raise ValueError('expired download URL')
+    headers = payload.get('headers') or {}
+    if not isinstance(headers, dict):
+        raise ValueError('invalid download headers')
+    for name, value in headers.items():
+        if (not isinstance(name, str) or not isinstance(value, str)
+                or not re.fullmatch(r'[A-Za-z0-9!#$%&\'*+.^_`|~-]+', name)
+                or re.search(r'authorization|cookie|subscription.key|^host$|^proxy', name, re.I)
+                or api_key in value or '\r' in value or '\n' in value):
+            raise ValueError('unsafe download headers')
+    return url, headers
+
+
+def _json_member(zipped, name):
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result: raise ValueError('duplicate JSON key')
+            result[key] = value
+        return result
+    return json.loads(zipped.read(name).decode('utf-8-sig'), object_pairs_hook=unique)
+
+
+@contextmanager
+def _private_artifact_logs():
+    """HTTPX INFO logs full URLs. Suppress this owned download's transport logs.
+
+    Other threads and all logging outside this synchronous scope are unchanged.
+    HTTPTransport is initialized first so its httpcore loggers already exist.
+    """
+    owner = threading.get_ident()
+    class OwnedDownloadFilter(logging.Filter):
+        def filter(self, record):
+            return threading.get_ident() != owner
+    guard = OwnedDownloadFilter()
+    names = ['httpx'] + [name for name in list(logging.Logger.manager.loggerDict)
+                         if name == 'httpcore' or name.startswith('httpcore.')]
+    loggers = [logging.getLogger(name) for name in names]
+    for logger in loggers: logger.addFilter(guard)
+    try:
+        yield
+    finally:
+        for logger in loggers: logger.removeFilter(guard)
+
+
+def _page_content(archive, filename, indices, terminal, usage, language):
+    """Observed ZIP: manifest documents.folder + metadata.page_num/blocks.
+
+    Page text comes from ordered metadata blocks, NOT split Markdown. The
+    primary Markdown must contain the same complete block text; unobserved
+    layouts/transformations that cannot be checked fail closed.
+    """
+    if len(archive) > MAX_ARTIFACT_BYTES: raise ValueError('archive too large')
+    with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+        infos = zipped.infolist()
+        if len(infos) > 100 or sum(i.file_size for i in infos) > MAX_ARTIFACT_BYTES:
+            raise ValueError('archive limits')
+        names = {}
+        for member in infos:
+            name = member.filename
+            if (name.lower() in names or name.startswith('/') or '\\' in name or ':' in name
+                    or any(p in ('..', '.', '') for p in name.rstrip('/').split('/'))
+                    or member.flag_bits & 1 or stat.S_ISLNK(member.external_attr >> 16)
+                    or member.file_size > 10 * 1024 * 1024):
+                raise ValueError('unsafe archive member')
+            names[name.lower()] = name
+        manifest = _json_member(zipped, 'manifest.json')
+        if manifest.get('status') != terminal or manifest.get('language') != language:
+            raise ValueError('manifest identity')
+        documents = manifest.get('documents')
+        if not isinstance(documents, list) or len(documents) != 1:
+            raise ValueError('document count')
+        document = documents[0]
+        if (document.get('folder') != filename or document.get('included') is not True
+                or document.get('status') != terminal):
+            raise ValueError('source folder identity')
+        for record in (manifest, document):
+            for key, expected in (('page_count', len(indices)),
+                                  ('pages_succeeded', usage['pages_succeeded']),
+                                  ('pages_failed', usage['pages_failed']), ('pages_discarded', 0)):
+                if type(record.get(key)) is not int or record[key] != expected:
+                    raise ValueError('manifest/status disagreement')
+        primary = filename + '/' + Path(filename).stem + '.md'
+        markdown = zipped.read(primary).decode('utf-8-sig').strip()
+        if not markdown: raise ValueError('empty Markdown')
+        page_names = []
+        for member in infos:
+            name = member.filename
+            if member.is_dir(): continue
+            if name in ('manifest.json', primary): continue
+            match = re.fullmatch(re.escape(filename) + r'/metadata/page_(\d{3})\.json', name)
+            if not match: raise ValueError('unexpected archive member')
+            page_names.append((int(match[1]), name))
+        out = {}
+        for number, name in sorted(page_names):
+            metadata = _json_member(zipped, name)
+            if (type(metadata.get('page_num')) is not int or metadata['page_num'] != number
+                    or not 1 <= number <= len(indices) or number in out):
+                raise ValueError('unlocated page')
+            blocks = metadata.get('blocks')
+            if not isinstance(blocks, list) or not blocks: raise ValueError('missing page blocks')
+            orders, texts = set(), []
+            for block in blocks:
+                order, text = block.get('reading_order'), block.get('text')
+                if (type(order) is not int or order < 1 or order in orders
+                        or not isinstance(text, str) or not text.strip()):
+                    raise ValueError('unlocated block')
+                orders.add(order); texts.append((order, text.strip()))
+            out[number] = '\n\n'.join(text for _, text in sorted(texts))
+        # Whitespace normalization only: no invented Markdown-to-page separators.
+        combined = ' '.join(('\n\n'.join(out.values())).split())
+        if not out or combined != ' '.join(markdown.split()):
+            raise ValueError('Markdown/metadata mismatch')
+        return out
 
 
 def _digitise(raw, filename, mime, indices, source_hash, language):
@@ -168,7 +280,7 @@ def _digitise(raw, filename, mime, indices, source_hash, language):
         row = dict(provider='sarvam', operation='document_digitise', document=filename,
                    source_hash=source_hash, job_id=None, rate_inr_per_page=str(rate),
                    cost_inr=None, cost_status='unknown', submission_attempts=0,
-                   status_poll_count=0, result_fetch_count=0,
+                   status_poll_count=0, result_fetch_count=0, artifact_download_count=0,
                    conservative_preflight_inr=str(len(indices) * rate))
         def fatal(reason):
             row.update(strict_reason=reason, document_status='INCOMPLETE')
@@ -238,14 +350,25 @@ def _digitise(raw, filename, mime, indices, source_hash, language):
                 run.native_spend['INR'] = spent + cost
                 if terminal in ('failed', 'rejected'):
                     fatal('STRICT_SARVAM_JOB_' + terminal.upper())
-                stage = 'RESULT'
+                stage = 'DOWNLOAD_URL'
                 row['result_fetch_count'] += 1
-                reply = client.get(BASE + '/' + job_id + '/results', headers=headers, params={'format': 'md'})
+                reply = client.get(BASE + '/' + job_id + '/download-url', headers=headers)
                 reply.raise_for_status()
-                result = reply.json()
-                if result.get('status') != terminal or _usage(result, len(indices)) != usage:
-                    raise ValueError('result/status usage mismatch')
-                content = _page_content(result, filename, indices, job_id)
+                url, artifact_headers = _download_contract(reply.json(), key)
+                stage = 'ARTIFACT'
+                row['artifact_download_count'] += 1
+                # Isolated client: never forward API credentials/cookies to storage.
+                with httpx.Client(transport=httpx.HTTPTransport(retries=0), trust_env=False,
+                                  follow_redirects=False, timeout=min(timeout, 60)) as download, _private_artifact_logs():
+                    with download.stream('GET', url, headers=artifact_headers) as response:
+                        response.raise_for_status()
+                        chunks, size = [], 0
+                        for chunk in response.iter_bytes():
+                            size += len(chunk)
+                            if size > MAX_ARTIFACT_BYTES: raise ValueError('artifact too large')
+                            chunks.append(chunk)
+                stage = 'ARCHIVE'
+                content = _page_content(b''.join(chunks), filename, indices, terminal, usage, language)
                 if terminal != 'completed' or usage['pages_failed'] or usage['pages_succeeded'] != len(indices):
                     # Preserve available partial evidence for audit, NEVER a reusable cache.
                     row['partial_pages'] = [{'page': indices[n-1]+1, 'text': text,

@@ -7,6 +7,9 @@ from pathlib import Path
 import socket
 import sys
 import tempfile
+import zipfile
+import copy
+import logging
 from unittest.mock import patch, Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -23,6 +26,10 @@ def offline(*a, **k):
 socket.socket.connect = socket.socket.connect_ex = offline
 socket.create_connection = offline
 CHECKS = 0
+HTTP_LOG = io.StringIO()
+HTTP_LOGGER = logging.getLogger('httpx')
+HTTP_LOGGER.setLevel(logging.INFO)
+HTTP_LOGGER.addHandler(logging.StreamHandler(HTTP_LOG))
 def check(condition, message):
     global CHECKS
     CHECKS += 1
@@ -82,14 +89,47 @@ class Wire:
             payload={'job_id':'job-synthetic','status':terminal,'pipeline':'digitise'}
             if self.have_usage: payload['usage']=usage
             return httpx.Response(200,json=payload)
-        self.results += 1
-        if self.fail == 'result': return httpx.Response(503,json={'key':'secret-should-not-escape'})
-        pages=[{'page_number':i+1,'content':f'Independent source content on page {i+1}.'} for i in range(usage['pages_succeeded'])]
+        if path.endswith('/download-url'):
+            self.results += 1
+            if self.fail == 'result': return httpx.Response(503,json={'key':'secret-should-not-escape'})
+            contract={'$schema':'https://api.sarvam.ai/schema', 'method':'GET',
+                'url':'https://appsprodaksharpublicsa.blob.core.windows.net/output/test.zip?sig=synthetic',
+                'expires_at':'2099-01-01T00:00:00Z'}
+            if self.fail=='bad_url': contract['url']='https://evil.example/output.zip'
+            if self.fail=='credential_header': contract['headers']={'api-subscription-key':'fake-key-never-log'}
+            if self.fail=='expired': contract['expires_at']='2000-01-01T00:00:00Z'
+            if self.fail=='method': contract['method']='POST'
+            return httpx.Response(200,json=contract)
+        assert request.url.host=='appsprodaksharpublicsa.blob.core.windows.net', 'unexpected API path/host'
+        assert 'api-subscription-key' not in request.headers and 'authorization' not in request.headers
+        if self.fail=='artifact': return httpx.Response(503)
+        if self.fail=='invalid_zip': return httpx.Response(200,content=b'not a ZIP archive')
+        fixture=json.loads((Path(__file__).parent/'fixtures/sarvam_digitise_probe.json').read_text())
+        metadata=fixture['synthetic.pdf/metadata/page_001.json']
+        manifest=copy.deepcopy(fixture['manifest.json'])
+        for record in (manifest,manifest['documents'][0]):
+            record.update(status=self.status,page_count=self.n,pages_succeeded=usage['pages_succeeded'],pages_failed=usage['pages_failed'])
+        manifest['documents'][0]['folder']=self.filename
+        primary=self.filename+'/'+Path(self.filename).stem+'.md'
+        pages=[]
+        for i in range(usage['pages_succeeded']):
+            page=copy.deepcopy(metadata); page['page_num']=i+1
+            page['blocks']=[dict(page['blocks'][0],block_id=f'p{i+1}-b1',reading_order=1,
+                                 text=f'Independent source content on page {i+1}.')]
+            pages.append(page)
         if self.bad_pages: pages=pages[:-1]
-        if self.fail == 'duplicate_page': pages.append(pages[0])
-        if self.fail == 'empty_page': pages[0]['content']=''
-        return httpx.Response(200,json={'type':'digitise','job_id':'job-synthetic','status':self.status,
-            'usage':usage,'documents':[{'file_name':self.filename,'pages':pages}]})
+        if self.fail=='empty_page': pages[0]['blocks'][0]['text']=''
+        if self.fail=='unlocated': pages[0]['page_num']=9
+        stream=io.BytesIO()
+        with zipfile.ZipFile(stream,'w') as archive:
+            if self.fail!='missing_manifest': archive.writestr('manifest.json',json.dumps(manifest))
+            archive.writestr(primary,'\n\n'.join(p['blocks'][0]['text'] for p in pages))
+            for i,page in enumerate(pages):
+                if self.fail!='missing_metadata': archive.writestr(f'{self.filename}/metadata/page_{i+1:03d}.json',json.dumps(page))
+            if self.fail=='duplicate_page': archive.writestr(f'{self.filename}/metadata/page_001.json',json.dumps(pages[0]))
+            if self.fail=='traversal': archive.writestr('../outside.txt','forbidden')
+            if self.fail=='unexpected': archive.writestr('script.exe','forbidden')
+        return httpx.Response(200,content=stream.getvalue())
 
 def use_wire(wire):
     return patch.object(D.httpx,'HTTPTransport',side_effect=lambda **kw: httpx.MockTransport(wire))
@@ -110,6 +150,35 @@ with tempfile.TemporaryDirectory() as directory:
         def reset_cache():
             # Only this test's explicit temporary cache files, never real data.
             for p in (base/'cache').glob('*.json'): p.unlink()
+        observed=json.loads((Path(__file__).parent/'fixtures/sarvam_digitise_probe.json').read_text())
+        archive=io.BytesIO()
+        with zipfile.ZipFile(archive,'w') as zipped:
+            for name,value in observed.items():
+                zipped.writestr(name,json.dumps(value) if name.endswith('.json') else value)
+        content=D._page_content(archive.getvalue(),'synthetic.pdf',[0],'completed',
+            {'pages_total':1,'pages_processed':1,'pages_succeeded':1,'pages_failed':0},'en-IN')
+        check(content[1]==observed['synthetic.pdf/synthetic.md'],'unmodified live sanitized archive schema parses exactly')
+        reversed_fixture=copy.deepcopy(observed)
+        reversed_fixture['synthetic.pdf/metadata/page_001.json']['blocks'].reverse()
+        reversed_archive=io.BytesIO()
+        with zipfile.ZipFile(reversed_archive,'w') as zipped:
+            for name,value in reversed_fixture.items():
+                zipped.writestr(name,json.dumps(value) if name.endswith('.json') else value)
+        sorted_content=D._page_content(reversed_archive.getvalue(),'synthetic.pdf',[0],'completed',
+            {'pages_total':1,'pages_processed':1,'pages_succeeded':1,'pages_failed':0},'en-IN')
+        check(sorted_content==content,'reading_order, not JSON array order, determines page text')
+        original_filters=list(HTTP_LOGGER.filters)
+        try:
+            with D._private_artifact_logs():
+                HTTP_LOGGER.info('owned-download-private-marker')
+                import threading
+                other=threading.Thread(target=lambda:HTTP_LOGGER.info('other-thread-public-marker'))
+                other.start(); other.join()
+                raise ValueError('synthetic cleanup check')
+        except ValueError:
+            pass
+        check('owned-download-private-marker' not in HTTP_LOG.getvalue() and 'other-thread-public-marker' in HTTP_LOG.getvalue(),'private logs suppressed only for download owner thread')
+        check(HTTP_LOGGER.filters==original_filters,'private log filters removed even on failure')
         with S.new_run('success') as run, use_wire(Wire(polls=3)) as transport:
             result=D.extract_document(jpg,source_quality_flags=['SOURCE_IMAGE_CROPPED'])
             wire=transport.call_args # transport constructed explicitly retries=0
@@ -120,24 +189,31 @@ with tempfile.TemporaryDirectory() as directory:
             check(result['pages'][0]['source_filename']==jpg.name and result['pages'][0]['job_id']=='job-synthetic','filename job/page provenance')
             check(result['source_quality_flags']==['SOURCE_IMAGE_CROPPED'],'cropped-source issue not repaired')
             check(run.ledger[-1]['submission_attempts']==1 and run.ledger[-1]['status_poll_count']==3,'three polls still one submission')
+            check(run.ledger[-1]['result_fetch_count']==1 and run.ledger[-1]['artifact_download_count']==1,'one download-url and one artifact retrieval')
             check(run.ledger[-1]['pages_processed']==1 and run.ledger[-1]['cost_inr']=='2','observed processed-page cost')
             again=D.extract_document(jpg)
-            check(again['cached'] and transport.call_count==1,'complete cache adds zero provider requests')
+            check(again['cached'] and transport.call_count==2,'complete cache adds zero provider requests')
             check(again['source_quality_flags']==['SOURCE_IMAGE_CROPPED'],'cropping flag survives cached reuse')
             check(not (base/'spend.json').exists() and not (base/'usd').exists(),'no USD ledger or credit_spend write')
             native_result=D.extract_document(native)
             check(all(p['method']=='native_pdf' for p in native_result['pages']),'digital PDF remains native')
-            check(transport.call_count==1,'native policy has no HTTP construction')
+            check(transport.call_count==2,'native policy has no HTTP construction')
         for failure, reason in [('post_timeout','SUBMISSION_FAILED'),(429,'SUBMISSION_FAILED'),(500,'SUBMISSION_FAILED'),
-                ('poll','POLL_FAILED'),('result','RESULT_FAILED'),('usage_inconsistent','USAGE_UNKNOWN'),
-                ('duplicate_page','RESULT_FAILED'),('empty_page','RESULT_FAILED')]:
+                ('poll','POLL_FAILED'),('result','DOWNLOAD_URL_FAILED'),('usage_inconsistent','USAGE_UNKNOWN'),
+                ('duplicate_page','ARCHIVE_FAILED'),('empty_page','ARCHIVE_FAILED'),
+                ('artifact','ARTIFACT_FAILED'),('bad_url','DOWNLOAD_URL_FAILED'),
+                ('credential_header','DOWNLOAD_URL_FAILED'),('expired','DOWNLOAD_URL_FAILED'),
+                ('method','DOWNLOAD_URL_FAILED'),('traversal','ARCHIVE_FAILED'),
+                ('unlocated','ARCHIVE_FAILED'),('missing_manifest','ARCHIVE_FAILED'),
+                ('missing_metadata','ARCHIVE_FAILED'),('unexpected','ARCHIVE_FAILED'),
+                ('invalid_zip','ARCHIVE_FAILED')]:
             reset_cache(); wire=Wire(fail=failure)
             with S.new_run('failure-'+str(failure)) as run,use_wire(wire):
                 stopped(lambda:D.extract_document(jpg),reason)
                 stopped(lambda:D.extract_document(multi),reason)
                 check(wire.posts==1,'one submission/no later OCR: '+str(failure))
                 check(run.reason and run.ledger[-1]['document_status']=='INCOMPLETE','fatal incomplete status')
-                check(run.ledger[-1]['cost_status']==('known' if failure in ('result','duplicate_page','empty_page') else 'unknown'),'failure cost classification')
+                check(run.ledger[-1]['cost_status']==('unknown' if failure in ('post_timeout',429,500,'poll','usage_inconsistent') else 'known'),'failure cost classification')
                 check(not any((base/'cache').glob('*.json')),'failed output never complete-cached')
                 @S.provider
                 def later(): raise AssertionError('must not reach subsequent LLM transport')
@@ -211,7 +287,12 @@ with tempfile.TemporaryDirectory() as directory:
             check(docs[0].metadata['ocr_job_id']=='job-synthetic' and docs[0].metadata['source_hash'],'ingestion preserves job/hash provenance')
             check(E.extract_image_text(str(jpg))==docs[0].text,'engine and ingestion share zero-attempt complete cache')
         reset_cache()
-        with S.new_run('plan-seven-pages') as run:
+        future_config={'STRICT_PROVIDER_SINGLE_ATTEMPT':'1','LLM_MODE':'cloud',
+            'OCR_CLOUD_PROVIDER':'sarvam','SARVAM_OCR_LANGUAGE':'en-IN',
+            'SARVAM_OCR_CONTENT_TYPE':'mixed','SARVAM_DIGITISE_COST_INR_PER_PAGE':'0.50',
+            'STRICT_SARVAM_RUN_MAX_INR':'20','STRICT_RUN_MAX_COST_USD':'2.00','POLICY_ENGINE':'v2'}
+        with patch.dict(os.environ,future_config), S.new_run('plan-seven-pages') as run:
+            check(D.selected() and run.cap==2 and all(os.getenv(k)==v for k,v in future_config.items()),'future process configuration selects strict metered Sarvam with separate USD cap')
             files=[]
             for i,n in enumerate([1,1,1,2,2]):
                 path=base/f'synthetic-{i}.pdf'
@@ -222,14 +303,18 @@ with tempfile.TemporaryDirectory() as directory:
                 wire=Wire(n=n)
                 with use_wire(wire): D.extract_document(path)
                 submitted+=wire.posts
-            check(submitted==5 and run.native_spend['INR']==14,'synthetic five-document seven-page INR20 plan')
+            check(submitted==5 and run.native_spend['INR']==3.50,'synthetic five-document seven-page INR3.50 within INR20 plan')
         # Partial/unknown legacy-style cache must not count as a complete hit.
         for p in (base/'cache').glob('*.json'):
             data=json.loads(p.read_text()); data['status']='partial'; p.write_text(json.dumps(data))
         with S.new_run('partial-cache'),use_wire(Wire()):
             check(not D.extract_document(jpg)['cached'],'partial cache never accepted as complete')
         with S.new_run('ledger-secrets'):
-            check('fake-key-never-log' not in ''.join(p.read_text() for p in (base/'inr').glob('*')),'API keys never in native ledger')
+            ledger_text=''.join(p.read_text() for p in (base/'inr').glob('*'))
+            check('fake-key-never-log' not in ledger_text,'API keys never in native ledger')
+            check('sig=synthetic' not in ledger_text and 'test.zip' not in ledger_text,'presigned URLs never persisted in native ledger')
+            check('sig=synthetic' not in HTTP_LOG.getvalue(),'presigned query never emitted by HTTPX INFO logger')
+            check('HTTP Request:' in HTTP_LOG.getvalue(),'HTTPX logging remains active for ordinary API requests')
         with S.new_run('new-isolated-run') as run:
             check(run.native_spend=={} and not run.reason,'new run has isolated zero native spend')
         for corruption in ('hash', 'unknown', 'page', 'cost'):
@@ -242,7 +327,7 @@ with tempfile.TemporaryDirectory() as directory:
                 if corruption=='cost': cached['accounting']['cost_inr']=None
                 path.write_text(json.dumps(cached))
             with S.new_run('corrupt-cache-'+corruption),use_wire(Wire()) as transport:
-                check(not D.extract_document(jpg)['cached'] and transport.call_count==1,'unsafe cache rejected: '+corruption)
+                check(not D.extract_document(jpg)['cached'] and transport.call_count==2,'unsafe cache rejected: '+corruption)
         with patch.dict(os.environ,{'STRICT_PROVIDER_SINGLE_ATTEMPT':'0'}):
             api=Mock(); api.create_job.side_effect=[TypeError(),'legacy-job']
             check(O._create_job(api,'auto')=='legacy-job' and api.create_job.call_count==2,'normal Sarvam auto compatibility unchanged')

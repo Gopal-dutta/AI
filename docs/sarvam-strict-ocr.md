@@ -19,11 +19,33 @@ No resubmission, language switch, alternate provider or local OCR fallback.
 
 `GET /doc-ai/v1/job/{job_id}/status` polling is bounded by
 `SARVAM_OCR_TIMEOUT` (default 300 seconds) and counted separately from generation.
-At a successful/partial terminal state, one `GET .../results?format=md` retrieves
-the documented JSON envelope: `documents[].file_name`, `pages[].page_number`
-and `content`. Missing/duplicate/unlocated/empty content fails closed; there is
-no guessed separator alignment. A schema difference fails closed rather than
-trying a second result format/download request.
+At a successful/partial terminal state, one `GET .../download-url` obtains
+`method`, `url`, `expires_at` and optional `headers`. A fresh credential-free
+client fetches the archive once. Only HTTPS GET on the storage host observed in
+the authorized synthetic probe is allowed; redirects, expired URLs and credential
+headers are refused. Neither signed URL nor response headers enter the ledger.
+HTTPX/httpcore logs for the owned artifact-download thread are suppressed only
+during that download, preventing INFO-level signed-URL leakage; other threads
+and normal API request logging are unaffected.
+Unknown storage hosts fail closed, requiring a separately reviewed allowlist update.
+
+The single-page English probe observed `manifest.json`, a primary file at
+`<source filename>/<source stem>.md`, and `<source filename>/metadata/page_001.json`.
+Manifest fields include status, page_count, pages_succeeded, pages_failed,
+pages_discarded, language, and documents with folder/included/status/counts.
+Page metadata contains page_num and blocks with reading_order/text plus layout
+coordinates and confidence. The parser uses explicit page_num and ordered block
+text, validates the manifest against status usage, and remaps subset page numbers
+back to original source pages. It never splits Markdown on guessed separators.
+The observed paragraphs concatenate exactly to the primary Markdown (whitespace
+only normalization). Other layouts must satisfy the same check or fail closed;
+one paragraph-only probe does not certify every table/handwritten output shape.
+
+Archives are read in memory with bounded compressed/decompressed/member sizes.
+Traversal, absolute paths, symlinks, duplicate members/JSON keys, unexpected
+members, missing manifest/metadata, unlocated pages and content disagreement fail
+closed. Old results-envelope caches are invalidated by the adapter version.
+The sanitized non-case example is `tools/fixtures/sarvam_digitise_probe.json`.
 
 Native PDF pages use the existing pdfplumber/structural-scan/quality checks.
 Only pages needing OCR are packed into one submission, with results mapped back
@@ -58,7 +80,7 @@ existing USD/application budget. Both ledgers must be included in live audits.
 Official wire references:
 - https://docs.sarvam.ai/api-reference/doc-ai/job/digitise
 - https://docs.sarvam.ai/api-reference/doc-ai/job/status
-- https://docs.sarvam.ai/api-reference/doc-ai/job/results
+- https://docs.sarvam.ai/api-reference/doc-ai/job/download-url
 - https://docs.sarvam.ai/api/api-guides-tutorials/document-intelligence/overview
 
 Offline tests: `venv\Scripts\python.exe tools\test_sarvam_doc_ai.py` and
