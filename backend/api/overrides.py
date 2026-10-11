@@ -49,6 +49,7 @@ class OverrideSaveRequest(BaseModel):
     # Fire report clients can never accidentally compare against Engineering
     # prefetch fields.
     department: Optional[str] = None
+    report_type: Optional[str] = None
     field_overrides: Optional[Dict[str, Any]] = None
     custom_fields: Optional[Dict[str, list]] = None
     custom_sections: Optional[list] = None
@@ -62,10 +63,15 @@ class OverrideSaveRequest(BaseModel):
 
 
 @router.get("/overrides/{session_id}")
-async def get_overrides_endpoint(session_id: str) -> Dict[str, Any]:
+async def get_overrides_endpoint(session_id: str, department: Optional[str] = None,
+                                 report_type: Optional[str] = None) -> Dict[str, Any]:
     """Return current override state for a session."""
     try:
-        return {"ok": True, "overrides": get_overrides(session_id)}
+        state = get_overrides(session_id)
+        if report_type:
+            from backend.db.user_overrides_db import report_fields
+            state['field_overrides'] = report_fields(state, department, report_type)
+        return {"ok": True, "overrides": state}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -80,7 +86,7 @@ async def save_overrides_endpoint(session_id: str, req: OverrideSaveRequest) -> 
     """
     try:
         patch = {k: v for k, v in req.dict().items()
-                 if v is not None and k != "department"}
+                 if v is not None and k not in ("department", "report_type")}
 
         # The UI posts the WHOLE field set on every save, so without this the
         # entire extraction gets stored as "user overrides" — which sit at the
@@ -95,6 +101,13 @@ async def save_overrides_endpoint(session_id: str, req: OverrideSaveRequest) -> 
                 if not (k in extracted and str(extracted[k]).strip() == str(v).strip())
             }
 
+        if req.report_type and 'field_overrides' in patch:
+            profile = _case_department(session_id, req.department).casefold() + ':' + req.report_type.upper()
+            edits = patch.pop('field_overrides')
+            patch['report_field_overrides'] = {profile: edits}
+            patch['field_edit_provenance'] = {profile: {
+                k: {'source': 'manual', 'original_value': extracted.get(k), 'value': v}
+                for k, v in edits.items()}}
         updated = patch_overrides(session_id, patch)
 
         # Remember user's field edits keyed by insured company name

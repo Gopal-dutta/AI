@@ -299,9 +299,13 @@ def test_compose_and_render(f, p):
     ok(pol4["TYPE OF SHOP"] == "Cold store for fruits", "the policy's own occupancy wins")
     ok(R._fire_shop("the forging business") == "Forging" and R._fire_shop("") == "",
        "type-of-shop shortening")
-    m5 = R.compose_fire_ila(_report(f, p, fire_eyewitness="I saw smoke from the motor."))
+    unverified = _report(f, p, fire_eyewitness="I saw smoke from the motor.")
+    ok(not any(s['key'] == 'eyewitness' for s in R.compose_fire_ila(unverified)['sections']),
+       'unverified narrative text is not a quotation')
+    unverified['field_provenance']['fire_eyewitness'] = {'source': 'manual'}
+    m5 = R.compose_fire_ila(unverified)
     ok(any(s["key"] == "eyewitness" and s["kind"] == "statement" for s in m5["sections"]),
-       "a real statement still prints, with the title logic")
+       "a surveyor-confirmed statement still prints, with the title logic")
 
     # ── rendered output ──
     pdf = R._render_pdf(rep, "AKG_DL_26-27_09977")

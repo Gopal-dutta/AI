@@ -1,0 +1,981 @@
+{
+  "full_run": "audit\\validation\\1791708645849073500\\result.json",
+  "full_duration_s": 841.203,
+  "full_run_failures": 4,
+  "full_run_reported_checks": 8371,
+  "compileall": 0,
+  "diff_check": 0,
+  "suites": 78,
+  "latest_suite_failures": [],
+  "latest_reported_checks": 11509,
+  "suites_without_numeric_counts": [
+    "test_case_api_base",
+    "test_frontend_contract",
+    "test_llm_provider",
+    "test_plan_guards",
+    "test_policy_controlled_repairs",
+    "test_policy_validation_runner"
+  ],
+  "final_suite_results": [
+    {
+      "suite": "test_affected_items_delete",
+      "return_code": 0,
+      "duration_s": 7.125,
+      "checks": 7,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_affected_items_delete.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_affected_items_table",
+      "return_code": 0,
+      "duration_s": 38.156,
+      "checks": 89,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_affected_items_table.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_applicability",
+      "return_code": 0,
+      "duration_s": 3.234,
+      "checks": 85,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_applicability.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_audit_fixes",
+      "return_code": 0,
+      "duration_s": 7.11,
+      "checks": 15,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_audit_fixes.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_builder_structured_policy",
+      "return_code": 0,
+      "duration_s": 7.859,
+      "checks": 168,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_builder_structured_policy.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_case_api_base",
+      "return_code": 0,
+      "duration_s": 1.031,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_case_api_base.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_chat_query",
+      "return_code": 0,
+      "duration_s": 12.641,
+      "checks": 64,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_chat_query.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_chat_regression",
+      "return_code": 0,
+      "duration_s": 12.734,
+      "checks": 96,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_chat_regression.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_claim_amount_business",
+      "return_code": 0,
+      "duration_s": 3.531,
+      "checks": 47,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_claim_amount_business.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_claim_resolution",
+      "return_code": 0,
+      "duration_s": 15.703,
+      "checks": 29,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_claim_resolution.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_common_layer",
+      "return_code": 0,
+      "duration_s": 5.859,
+      "checks": 171,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_common_layer.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_cost_pass",
+      "return_code": 0,
+      "duration_s": 0.453,
+      "checks": 92,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_cost_pass.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_document_agnostic",
+      "return_code": 0,
+      "duration_s": 6.5,
+      "checks": 362,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_document_agnostic.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_dynamic_layout",
+      "return_code": 0,
+      "duration_s": 54.109,
+      "checks": 117,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_dynamic_layout.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_efficiency_fixes",
+      "return_code": 0,
+      "duration_s": 5.672,
+      "checks": 49,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_efficiency_fixes.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_field_matrix",
+      "return_code": 0,
+      "duration_s": 17.016,
+      "checks": 1009,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_field_matrix.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_final_validation",
+      "return_code": 0,
+      "duration_s": 3.796,
+      "checks": 88,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_final_validation.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_fire_04518_regression",
+      "return_code": 0,
+      "duration_s": 3.563,
+      "checks": 81,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_fire_04518_regression.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_fire_04555_regression",
+      "return_code": 0,
+      "duration_s": 23.844,
+      "checks": 111,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_fire_04555_regression.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_fire_ila",
+      "return_code": 0,
+      "duration_s": 15.968,
+      "checks": 219,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791732711401499100\\test_fire_ila.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791732711401499100\\result.json",
+      "count_basis": "suite summary: checks"
+    },
+    {
+      "suite": "test_fire_ila_corrections",
+      "return_code": 0,
+      "duration_s": 7.359,
+      "checks": 199,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791732711401499100\\test_fire_ila_corrections.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791732711401499100\\result.json"
+    },
+    {
+      "suite": "test_frontend_chat_index",
+      "return_code": 0,
+      "duration_s": 0.875,
+      "checks": 29,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_frontend_chat_index.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_frontend_contract",
+      "return_code": 0,
+      "duration_s": 0.891,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_frontend_contract.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_frontend_render",
+      "return_code": 0,
+      "duration_s": 3.453,
+      "checks": 10,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_frontend_render.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_full_workflow",
+      "return_code": 0,
+      "duration_s": 7.625,
+      "checks": 13,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_full_workflow.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_global_acceptance",
+      "return_code": 0,
+      "duration_s": 24.656,
+      "checks": 397,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_global_acceptance.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_global_concurrency",
+      "return_code": 0,
+      "duration_s": 10.703,
+      "checks": 23,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_global_concurrency.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_global_hardening",
+      "return_code": 0,
+      "duration_s": 3.828,
+      "checks": 22,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_global_hardening.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_human_narrative",
+      "return_code": 0,
+      "duration_s": 0.204,
+      "checks": 23,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_human_narrative.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_integrity_gate",
+      "return_code": 0,
+      "duration_s": 2.843,
+      "checks": 36,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_integrity_gate.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_live_findings",
+      "return_code": 0,
+      "duration_s": 11.484,
+      "checks": 136,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_live_findings.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_llm_provider",
+      "return_code": 0,
+      "duration_s": 0.422,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_llm_provider.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_narrative_grounding",
+      "return_code": 0,
+      "duration_s": 0.172,
+      "checks": 37,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_narrative_grounding.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_narrative_quality",
+      "return_code": 0,
+      "duration_s": 3.078,
+      "checks": 223,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_narrative_quality.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_native_pdf_routing",
+      "return_code": 0,
+      "duration_s": 1.25,
+      "checks": 31,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_native_pdf_routing.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_optimization_pass",
+      "return_code": 0,
+      "duration_s": 5.313,
+      "checks": 27,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_optimization_pass.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_party_resolution",
+      "return_code": 0,
+      "duration_s": 0.218,
+      "checks": 17,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_party_resolution.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_plan_guards",
+      "return_code": 0,
+      "duration_s": 10.235,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_plan_guards.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_policy_adapter",
+      "return_code": 0,
+      "duration_s": 8.547,
+      "checks": 104,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_policy_adapter.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_policy_claim",
+      "return_code": 0,
+      "duration_s": 1.328,
+      "checks": 159,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_policy_claim.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_policy_controlled_repairs",
+      "return_code": 0,
+      "duration_s": 0.313,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_policy_controlled_repairs.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_policy_derivation_panel",
+      "return_code": 0,
+      "duration_s": 8.562,
+      "checks": 70,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_policy_derivation_panel.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_policy_derive",
+      "return_code": 0,
+      "duration_s": 31.047,
+      "checks": 326,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_policy_derive.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_policy_extract",
+      "return_code": 0,
+      "duration_s": 9.453,
+      "checks": 242,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_policy_extract.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_policy_golden_spec",
+      "return_code": 0,
+      "duration_s": 3.468,
+      "checks": 421,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_policy_golden_spec.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_policy_hardening",
+      "return_code": 0,
+      "duration_s": 28.172,
+      "checks": 128,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791732824937419400\\test_policy_hardening.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791732824937419400\\result.json"
+    },
+    {
+      "suite": "test_policy_layout",
+      "return_code": 0,
+      "duration_s": 0.797,
+      "checks": 108,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_policy_layout.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_policy_mapping",
+      "return_code": 0,
+      "duration_s": 7.765,
+      "checks": 179,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_policy_mapping.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_policy_model",
+      "return_code": 0,
+      "duration_s": 1.766,
+      "checks": 83,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_policy_model.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_policy_numbers",
+      "return_code": 0,
+      "duration_s": 0.812,
+      "checks": 255,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_policy_numbers.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_policy_particulars",
+      "return_code": 0,
+      "duration_s": 3.032,
+      "checks": 71,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791732711401499100\\test_policy_particulars.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791732711401499100\\result.json"
+    },
+    {
+      "suite": "test_policy_reconcile",
+      "return_code": 0,
+      "duration_s": 2.36,
+      "checks": 166,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_policy_reconcile.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_policy_report_data",
+      "return_code": 0,
+      "duration_s": 6.297,
+      "checks": 86,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_policy_report_data.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_policy_structured_output",
+      "return_code": 0,
+      "duration_s": 1.203,
+      "checks": 88,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_policy_structured_output.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_policy_validation_runner",
+      "return_code": 0,
+      "duration_s": 123.875,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_policy_validation_runner.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_policy_windowing",
+      "return_code": 0,
+      "duration_s": 1.344,
+      "checks": 28,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_policy_windowing.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_production_safety",
+      "return_code": 0,
+      "duration_s": 3.797,
+      "checks": 6,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_production_safety.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_provider_accounting",
+      "return_code": 0,
+      "duration_s": 0.656,
+      "checks": 20,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_provider_accounting.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_quality_gate",
+      "return_code": 0,
+      "duration_s": 7.984,
+      "checks": 144,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_quality_gate.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_realtest_fixes",
+      "return_code": 0,
+      "duration_s": 4.078,
+      "checks": 74,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_realtest_fixes.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_render_subprocess_cleanup",
+      "return_code": 0,
+      "duration_s": 6.86,
+      "checks": 4,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_render_subprocess_cleanup.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_report_builder_rows",
+      "return_code": 0,
+      "duration_s": 31.266,
+      "checks": 77,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_report_builder_rows.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_report_builder_selection",
+      "return_code": 0,
+      "duration_s": 10.156,
+      "checks": 118,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_report_builder_selection.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_report_canonical_e2e",
+      "return_code": 0,
+      "duration_s": 6.235,
+      "checks": 265,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_report_canonical_e2e.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_report_content_42",
+      "return_code": 0,
+      "duration_s": 4.921,
+      "checks": 61,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_report_content_42.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_report_content_43",
+      "return_code": 0,
+      "duration_s": 7.235,
+      "checks": 132,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_report_content_43.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_report_flexible_pagination",
+      "return_code": 0,
+      "duration_s": 109.297,
+      "checks": 2719,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_report_flexible_pagination.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json",
+      "count_basis": "suite summary: passed/total"
+    },
+    {
+      "suite": "test_report_quality_contract",
+      "return_code": 0,
+      "duration_s": 16.813,
+      "checks": 279,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_report_quality_contract.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_report_reuse",
+      "return_code": 0,
+      "duration_s": 3.062,
+      "checks": 19,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_report_reuse.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_report_spec",
+      "return_code": 0,
+      "duration_s": 3.438,
+      "checks": 112,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_report_spec.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_report_text",
+      "return_code": 0,
+      "duration_s": 2.75,
+      "checks": 123,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_report_text.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_sarvam_doc_ai",
+      "return_code": 0,
+      "duration_s": 4.922,
+      "checks": 309,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_sarvam_doc_ai.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_si_extraction",
+      "return_code": 0,
+      "duration_s": 4.172,
+      "checks": 6,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_si_extraction.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_si_workflow_end_to_end",
+      "return_code": 0,
+      "duration_s": 4.328,
+      "checks": 7,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_si_workflow_end_to_end.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_statement_bridge",
+      "return_code": 0,
+      "duration_s": 0.219,
+      "checks": 30,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_statement_bridge.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_statement_fidelity",
+      "return_code": 0,
+      "duration_s": 28.328,
+      "checks": 102,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_statement_fidelity.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_strict_runtime",
+      "return_code": 0,
+      "duration_s": 4.078,
+      "checks": 70,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_strict_runtime.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    },
+    {
+      "suite": "test_xlsx_path",
+      "return_code": 0,
+      "duration_s": 5.969,
+      "checks": 196,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708645849073500\\test_xlsx_path.log",
+      "passed": true,
+      "result_path": "audit\\validation\\1791708645849073500\\result.json"
+    }
+  ],
+  "followups": [
+    {
+      "path": "audit\\validation\\1791732711401499100\\result.json",
+      "duration_s": 57.672,
+      "failures": 1
+    },
+    {
+      "path": "audit\\validation\\1791732824937419400\\result.json",
+      "duration_s": 30.484,
+      "failures": 0
+    }
+  ],
+  "components": [
+    {
+      "path": "audit\\validation\\1791629282346292600\\result.json",
+      "subsystem": "narrative",
+      "duration_s": 50.656,
+      "failures": 2
+    },
+    {
+      "path": "audit\\validation\\1791629292627969900\\result.json",
+      "subsystem": null,
+      "duration_s": 37.657,
+      "failures": 3
+    },
+    {
+      "path": "audit\\validation\\1791644006168658500\\result.json",
+      "subsystem": "policy",
+      "duration_s": 389.25,
+      "failures": 5
+    },
+    {
+      "path": "audit\\validation\\1791644016147299100\\result.json",
+      "subsystem": "cost",
+      "duration_s": 55.766,
+      "failures": 2
+    },
+    {
+      "path": "audit\\validation\\1791644445733323300\\result.json",
+      "subsystem": "ocr",
+      "duration_s": 56.718,
+      "failures": 1
+    },
+    {
+      "path": "audit\\validation\\1791644455448369100\\result.json",
+      "subsystem": "builder",
+      "duration_s": 784.765,
+      "failures": 4
+    },
+    {
+      "path": "audit\\validation\\1791707752839974900\\result.json",
+      "subsystem": null,
+      "duration_s": 252.391,
+      "failures": 4
+    }
+  ],
+  "static_duration_s": 1.703,
+  "issues": {
+    "P0": 22,
+    "P1": 16,
+    "P2": 2
+  },
+  "stage_timings": {
+    "scripted_narrative_s": {
+      "median_s": 0.0168,
+      "max_s": 0.111,
+      "samples": 28
+    },
+    "builder_read_s": {
+      "median_s": 0.0026,
+      "max_s": 0.0113,
+      "samples": 28
+    },
+    "canonical_generation_s": {
+      "median_s": 0.0263,
+      "max_s": 0.1152,
+      "samples": 28
+    },
+    "docx_s": {
+      "median_s": 0.1669,
+      "max_s": 0.412,
+      "samples": 28
+    },
+    "pdf_s": {
+      "median_s": 0.3704,
+      "max_s": 0.6845,
+      "samples": 28
+    }
+  },
+  "production_changed_after_full_run": [],
+  "acceptance_scope": "Scripted extraction outputs; real shared mapping, guards, Builder payload and renderers. Scenario names do not certify specialized peril inference, handwriting recognition or real translation.",
+  "acceptance_cases": {
+    "PASS_SHARED_PATH": 28,
+    "SAFE_UNSUPPORTED": 2
+  },
+  "historical_input_hashes_checked": 41,
+  "historical_input_hash_changes": 0,
+  "new_production_case_hardcodes": [],
+  "real_provider_calls": 0,
+  "full_run_note": "Single full run retained with four failures. Subsequent targeted passes fix fixture/test assumptions only; production source hashes are unchanged. Numeric totals exclude suites that report only exit status."
+}

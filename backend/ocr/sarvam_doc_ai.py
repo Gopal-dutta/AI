@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CACHE_DIR = ROOT / 'storage/ocr_cache/sarvam_doc_ai'
 LEDGER_DIR = ROOT / 'storage/ocr_ledger/sarvam'
 BASE = 'https://api.sarvam.ai/doc-ai/v1/job'
-VERSION = 'doc-ai-strict-3'
+VERSION = 'doc-ai-strict-4'
 MAX_ARTIFACT_BYTES = 50 * 1024 * 1024
 # Observed on the authorized synthetic probe; unknown hosts fail closed.
 DOWNLOAD_HOSTS = frozenset({'appsprodaksharpublicsa.blob.core.windows.net'})
@@ -75,7 +75,8 @@ def _cached(key, source_hash, filename, page_count):
             return None
         for i, page in enumerate(result['pages'], 1):
             if (page['page'] != i or page['source_hash'] != source_hash
-                    or not isinstance(page['text'], str)):
+                    or not isinstance(page['text'], str)
+                    or page.get('method') not in ('native_pdf', 'sarvam_doc_ai')):
                 return None
             if page['method'] == 'sarvam_doc_ai' and (not page.get('job_id') or not page['text'].strip()):
                 return None
@@ -227,7 +228,10 @@ def _page_content(archive, filename, indices, terminal, usage, language):
         if not isinstance(documents, list) or len(documents) != 1:
             raise ValueError('document count')
         document = documents[0]
-        if (document.get('folder') != filename or document.get('included') is not True
+        folder = document.get('folder')
+        if (not isinstance(folder, str) or folder.startswith('/') or '\\' in folder or ':' in folder
+                or any(p in ('', '.', '..') for p in folder.split('/'))
+                or folder.split('/')[-1] != filename or document.get('included') is not True
                 or document.get('status') != terminal):
             raise ValueError('source folder identity')
         for record in (manifest, document):
@@ -236,7 +240,7 @@ def _page_content(archive, filename, indices, terminal, usage, language):
                                   ('pages_failed', usage['pages_failed']), ('pages_discarded', 0)):
                 if type(record.get(key)) is not int or record[key] != expected:
                     raise ValueError('manifest/status disagreement')
-        primary = filename + '/' + Path(filename).stem + '.md'
+        primary = folder + '/' + Path(filename).stem + '.md'
         markdown = zipped.read(primary).decode('utf-8-sig').strip()
         if not markdown: raise ValueError('empty Markdown')
         page_names = []
@@ -244,7 +248,7 @@ def _page_content(archive, filename, indices, terminal, usage, language):
             name = member.filename
             if member.is_dir(): continue
             if name in ('manifest.json', primary): continue
-            match = re.fullmatch(re.escape(filename) + r'/metadata/page_(\d{3})\.json', name)
+            match = re.fullmatch(re.escape(folder) + r'/metadata/page_(\d{3})\.json', name)
             if not match: raise ValueError('unexpected archive member')
             page_names.append((int(match[1]), name))
         out = {}
@@ -257,6 +261,8 @@ def _page_content(archive, filename, indices, terminal, usage, language):
             if not isinstance(blocks, list) or not blocks: raise ValueError('missing page blocks')
             orders, texts = set(), []
             for block in blocks:
+                if not isinstance(block, dict):
+                    raise ValueError('OCR_OUTPUT_UNSUPPORTED: block is not a located object')
                 order, text = block.get('reading_order'), block.get('text')
                 if (type(order) is not int or order < 1 or order in orders
                         or not isinstance(text, str) or not text.strip()):
@@ -386,7 +392,7 @@ def _digitise(raw, filename, mime, indices, source_hash, language):
             raise
         except Exception:
             # Never interpolate provider exception text, response bodies or keys.
-            fatal('STRICT_SARVAM_' + stage + '_FAILED')
+            fatal('STRICT_SARVAM_' + stage + '_FAILED' + (':OCR_OUTPUT_UNSUPPORTED' if stage == 'ARCHIVE' else ''))
 
 
 @SR.boundary
@@ -456,6 +462,8 @@ def _extract_document(file_path, language=None, source_quality_flags=()):
     positions = {original: n for n, original in enumerate(indices, 1)}
     for i, text in enumerate(native):
         pages.append(dict(page=i+1, text=text or content[positions[i]],
+            raw_ocr_text=content[positions[i]] if i in positions else None,
+            verification_status='OCR_TRANSCRIPTION_UNVERIFIED' if i in positions else 'NATIVE_ACCEPTED',
             source_filename=filename, source_hash=source_hash,
             job_id=row.get('job_id') if i in positions else None,
             method='sarvam_doc_ai' if i in positions else 'native_pdf'))

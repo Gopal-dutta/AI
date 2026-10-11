@@ -356,7 +356,7 @@ _repo = make_repo({
                                     "policy_period": "From 01-JUL-25 To 30-JUN-26",
                                     "fire_occupancy": "Office premises"}),
     "Qzz police.pdf": ("POLICE", {"item_quantities": [
-        {"item": "Cash", "quantity": "3,40,000", "unit": "rupees",
+        {"item": "Cash", "quantity": "3,40,000", "unit": "rupees", "condition": "Reported stolen",
          "context": "withdrawn by cheque from the bank; kept in the vehicle storage box"}]}),
     "Qzz mail.pdf": ("INTIMATION", {"policy_no": "QZ-12-3333-0009"}),
 }, "fire")
@@ -375,6 +375,7 @@ _f.update(fire_semantic=json.dumps({"insured_business_short": "bank customer ser
                                                        "comes_under_definition": "undetermined"}}),
           fire_eyewitness="I withdrew the cash and kept it in the storage box.")
 _p["fire_semantic"] = {"source": "fire_narrative"}
+_p['fire_eyewitness'] = {'source': 'manual'}  # explicit surveyor-confirmed fixture
 _rep = {"raw_fields": R._apply_fmt(dict(_f)), "field_provenance": _p}
 M = R.compose_fire_ila(_rep)
 V = M["values"]

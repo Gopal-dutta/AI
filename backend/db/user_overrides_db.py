@@ -34,7 +34,7 @@ log = logging.getLogger(__name__)
 
 _ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 _DB_PATH = os.path.join(_ROOT, "storage", "chat.db")
-_LOCK = threading.Lock()
+_LOCK = threading.RLock()
 
 
 def _default_state() -> Dict[str, Any]:
@@ -125,11 +125,25 @@ def save_overrides(session_id: str, data: Dict[str, Any]) -> None:
 
 def patch_overrides(session_id: str, patch: Dict[str, Any]) -> Dict[str, Any]:
     """Merge a partial update into existing overrides and return full state."""
-    current = get_overrides(session_id)
-    for k, v in patch.items():
-        current[k] = v
-    save_overrides(session_id, current)
-    return current
+    with _LOCK:
+        # A SQLite transaction also serializes independent application workers.
+        c = _conn()
+        try:
+            c.execute('BEGIN IMMEDIATE')
+            row = c.execute('SELECT data FROM user_overrides WHERE session_id = ?', (session_id,)).fetchone()
+            current = dict(_default_state(), **(json.loads(row['data']) if row else {}))
+            for k, v in patch.items():
+                if k in ('report_field_overrides', 'field_edit_provenance') and isinstance(v, dict):
+                    current.setdefault(k, {}).update(v)
+                else:
+                    current[k] = v
+            c.execute('INSERT INTO user_overrides(session_id,data,updated_ts) VALUES(?,?,?) '
+                      'ON CONFLICT(session_id) DO UPDATE SET data=excluded.data, updated_ts=excluded.updated_ts',
+                      (session_id, json.dumps(current, ensure_ascii=False), time.time()))
+            c.commit()
+            return current
+        finally:
+            c.close()
 
 
 def drop_stale_field_overrides(session_id: str, stale: Dict[str, Any],
@@ -151,9 +165,8 @@ def drop_stale_field_overrides(session_id: str, stale: Dict[str, Any],
     if not isinstance(fo, dict) or not fo:
         return 0
     removed = 0
-    for k in (drop_keys or []):
-        if fo.pop(k, None) is not None:
-            removed += 1
+    # Narrative edits are surveyor-owned. A source change cannot justify
+    # deleting them blindly; only proven unchanged autosaves below are stale.
     for k, old in (stale or {}).items():
         cur = fo.get(k)
         if isinstance(cur, str) and isinstance(old, str) and cur.strip() == old.strip():
@@ -164,6 +177,17 @@ def drop_stale_field_overrides(session_id: str, stale: Dict[str, Any],
         save_overrides(session_id, current)
         log.info("Dropped %d stale field override(s) for %s", removed, session_id)
     return removed
+
+
+def report_fields(state, department, report_type):
+    """A surveyor edit belongs to the profile in which it was made."""
+    key = str(department or 'Engineering').strip().casefold() + ':' + str(report_type or 'ILA').upper()
+    scoped = (state.get('report_field_overrides') or {}).get(key)
+    if isinstance(scoped, dict):
+        return dict(scoped)
+    from backend.rag.field_cache import REPORT_SPECIFIC_FIELDS
+    # Old unscoped narrative has no trustworthy report-type ownership.
+    return {k: v for k, v in (state.get('field_overrides') or {}).items() if k not in REPORT_SPECIFIC_FIELDS}
 
 
 def clear_overrides(session_id: str) -> None:

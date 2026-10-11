@@ -183,8 +183,8 @@ class FireStubRouter:
             # The statement call is a TRANSCRIPTION: it answers with the record
             # (repo_narrative.statement_record), never a summary.
             return json.dumps({
-                "found": True, "source_document": "statement", "source_pages": "1",
-                "speaker_role": "", "speaker_name": "", "source_language": "English",
+                "found": True, "source_document": "typed-statement.txt", "source_pages": "1",
+                "speaker_role": "Insured", "speaker_name": re.sub(r"\s*\([^)]*\)\s*$", "", str(_api_fields()[0].get('held_in_presence_of') or '')).strip(), "source_language": "English",
                 "transcription_original": FIRE_NARRATIVE_ANSWERS["fire_eyewitness"],
                 "translation_english": FIRE_NARRATIVE_ANSWERS["fire_eyewitness"],
                 "unreadable_spans": [], "confidence": "high"}, ensure_ascii=False)
@@ -274,6 +274,11 @@ def _build_fire_report():
     PF._restore_api_authoritative(fields, prov, _api)
     PF._canonical_parties(fields, prov, _api)
 
+    # Actual synthetic testimony is separate from the incident summary. The
+    # renderer test must pass the same source-fidelity gate as production.
+    repo['_cache_bundle'] += ('\n===== DOCUMENT: typed-statement.txt (TYPE: STATEMENT) =====\n[p1]\n'
+                              + FIRE_NARRATIVE_ANSWERS['fire_eyewitness'] + '\n')
+
     narr = RN.generate_narrative(
         repo, fields, router, sub_type="Fire", cache_bundle=repo.get("_cache_bundle", ""),
         only_missing=True, depth="ila",
@@ -281,6 +286,8 @@ def _build_fire_report():
     fields.update(narr.get("fields", {}))
     for k in narr.get("fields", {}):
         prov[k] = {"source": "fire_narrative"}
+    from backend.rag.statement_fidelity import apply as verify_statement
+    verify_statement(fields, prov, repo)
 
     schema = get_schema("Fire", "ILA", "Fire")
     report = R._build_report(R._apply_fmt(dict(fields)), {}, schema,

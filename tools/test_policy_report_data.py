@@ -541,15 +541,19 @@ DOCX_TXT = ("\n".join(p.text for p in _doc.paragraphs) + "\n"
 
 
 def _both(frag):
-    return frag in PDF_TXT and frag in DOCX_TXT
+    import re
+    norm = lambda t: re.sub(r'\s+', ' ', t).casefold()
+    return norm(frag) in norm(PDF_TXT) and norm(frag) in norm(DOCX_TXT)
 
 
 ok(rep["raw_fields"].get("policy_exclusions") == _builder.get("policy_exclusions"),
    "I  the Builder's policy data IS the report's policy data")
 ok(_both("Qzz Stocks"), "I  the applicable sum insured reaches BOTH renderers")
-for _want in ("Qzz Contents", "Qzz Plant and Machinery"):
+for _want in ("Qzz Contents",):
     ok(_want not in PDF_TXT and _want not in DOCX_TXT,
        f"I  {_want} (not tied to this loss) reaches NEITHER renderer")
+ok(_both('Qzz Plant and Machinery') and _both('applicability requires confirmation'),
+   'I unresolved monetary provision survives as a labelled policy reference')
 ok(not _both("Qzz Rejected Exclusion")
    and "Qzz Rejected Exclusion" not in PDF_TXT
    and "Qzz Rejected Exclusion" not in DOCX_TXT,

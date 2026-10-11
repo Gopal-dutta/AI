@@ -1,0 +1,166 @@
+"""Tiered OFFLINE validation in a disposable source copy, never live storage.
+
+Only tracked source/assets plus task-owned source files are copied, never .env,
+provider keys, user uploads, live databases or ledgers. Per-suite process results
+and durations persist under audit/validation. Failed suites do not stop siblings.
+"""
+from __future__ import annotations
+import argparse
+import ast
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+FAMILIES = {
+    'ocr': ('native_pdf', 'sarvam', 'strict_runtime', 'xlsx', 'document_agnostic'),
+    'policy': ('policy_', 'si_', 'applicability', 'claim_resolution'),
+    'narrative': ('narrative', 'statement', 'human_narrative', 'claim_amount'),
+    'builder': ('report_', 'frontend_', 'affected_items', 'fire_', 'dynamic_layout'),
+    'cost': ('cost_', 'provider_', 'efficiency', 'optimization', 'integrity', 'llm_provider'),
+}
+SMOKE = ('test_global_hardening', 'test_report_text', 'test_native_pdf_routing')
+
+
+def source_files():
+    raw = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0')
+    paths = {Path(p) for p in raw if p and (ROOT/p).is_file()}
+    # Include new code without requiring it to be staged to test it.
+    for folder in ('backend', 'frontend', 'tools', 'tests'):
+        paths.update(p.relative_to(ROOT) for p in (ROOT/folder).rglob('*.py')
+                     if '__pycache__' not in p.parts)
+    return sorted(p for p in paths if p.parts[0] in ('backend', 'frontend', 'tools', 'tests', 'docs', 'assets')
+                  or p.name in ('CLAUDE.md', 'POLICY_ENGINE_PLAN.md', 'POLICY_ENGINE_CHANGELOG.md',
+                                'Logo AKG.jpeg', 'Header.jpeg', 'Footer.png', 'Stamp.jpg', 'Clauses.txt'))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--tier', choices=('static', 'smoke', 'component', 'full'), required=True)
+    parser.add_argument('--subsystem', choices=tuple(FAMILIES))
+    parser.add_argument('--suite', action='append', default=[])
+    parser.add_argument('--changed-files', action='store_true')
+    parser.add_argument('--timeout', type=int, default=600)
+    args = parser.parse_args()
+    start = time.monotonic()
+    files = source_files()
+    suites = sorted(p.stem for p in files if p.parent == Path('tools') and p.name.startswith('test_') and p.suffix == '.py')
+    if args.suite:
+        unknown = set(args.suite) - set(suites)
+        if unknown:
+            parser.error('unknown suites: ' + ', '.join(sorted(unknown)))
+        suites = args.suite
+    elif args.tier == 'smoke':
+        suites = [s for s in SMOKE if s in suites]
+    elif args.tier == 'component' and not args.subsystem and not args.changed_files:
+        parser.error('component requires --subsystem, --suite or --changed-files')
+    if args.changed_files:
+        changed = subprocess.check_output(['git', 'diff', '--name-only', 'HEAD'], cwd=ROOT).decode()
+        selected = set()
+        for family, words in FAMILIES.items():
+            if any(w.rstrip('_') in changed for w in words):
+                selected.update(s for s in suites if any(w in s for w in words))
+        suites = sorted(selected or set(s for s in SMOKE if s in suites))
+    if args.subsystem:
+        suites = [s for s in suites if any(w in s for w in FAMILIES[args.subsystem]) or s == 'test_global_hardening']
+    if args.tier == 'static':
+        suites = []
+    runid = str(time.time_ns())
+    output = ROOT/'audit'/'validation'/runid
+    output.mkdir(parents=True)
+    result = dict(tier=args.tier, subsystem=args.subsystem, suites=[], static=[], real_provider_calls=0,
+                  note='isolated source copy; no saved real cases are available to these suites')
+    for p in files:
+        if p.suffix == '.py':
+            try:
+                ast.parse((ROOT/p).read_text(encoding='utf-8-sig'), filename=str(p))
+            except (SyntaxError, UnicodeError) as exc:
+                result['static'].append({'file': str(p), 'error': str(exc)})
+    diff = subprocess.run(['git', 'diff', '--check'], cwd=ROOT, capture_output=True, text=True)
+    result['diff_check'] = diff.returncode
+    result['python_files_parsed'] = sum(p.suffix == '.py' for p in files)
+    result['static_duration_s'] = round(time.monotonic()-start, 3)
+    result['source_manifest'] = {str(p): hashlib.sha256((ROOT/p).read_bytes()).hexdigest()
+                                 for p in files}
+    result['starting_head'] = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT).decode().strip()
+    sandbox = Path(tempfile.mkdtemp(prefix='akg_validation_'))
+    result['sandbox'] = str(sandbox)
+    # The child is guarded against ALL writes to ROOT; outputs are collected by this parent.
+    for p in files:
+        target = sandbox/p
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT/p, target)
+    # Tests of .env precedence need a file, never the user's secrets.
+    (sandbox/'.env').write_text('# Offline validation: no credentials\n', encoding='utf-8')
+    # A few audit primitives record git HEAD. Give them an isolated repository.
+    subprocess.run(['git', 'init', '-q', str(sandbox)], check=True)
+    subprocess.run(['git', '-c', 'user.name=Offline Validation', '-c', 'user.email=offline@example.invalid',
+                    'commit', '--allow-empty', '-qm', 'Offline validation fixture'], cwd=sandbox, check=True)
+    env = dict(os.environ)
+    for key in list(env):
+        if any(s in key.upper() for s in ('API_KEY', 'SECRET', 'TOKEN', 'PASSWORD')):
+            env.pop(key, None)
+    env.update(PYTHONPATH=str(sandbox/'tools'/'offline_bootstrap')+os.pathsep+str(sandbox),
+               AKG_VALIDATION_PROTECTED_ROOT=str(ROOT), PYTHONIOENCODING='utf-8',
+               PYTHONUNBUFFERED='1', REPORTS_DIR=str(sandbox/'storage'/'generated_reports'),
+               UPLOAD_DIR=str(sandbox/'storage'/'uploads'), FIELD_CACHE_DIR=str(sandbox/'storage'/'field_cache'),
+               P9_SCHEMA_03986='0')
+    # Do not inherit live persistence paths even if the parent shell defines them.
+    for key in ('DOC_REPO_DIR', 'OCR_CACHE_DIR', 'LLM_LEDGER_DIR', 'VECTOR_DB_DIR'):
+        env[key] = str(sandbox/'storage'/key.lower())
+    for suite in suites:
+        safety = sandbox/(suite+'.safety.log')
+        env['AKG_VALIDATION_SAFETY_LOG'] = str(safety)
+        log = output/(suite+'.log')
+        print('START', suite, flush=True)
+        t0 = time.monotonic()
+        with log.open('w', encoding='utf-8') as stream:
+            try:
+                proc = subprocess.run([sys.executable, str(sandbox/'tools'/(suite+'.py'))],
+                                      cwd=sandbox, env=env, stdout=stream, stderr=subprocess.STDOUT,
+                                      timeout=args.timeout)
+                rc = proc.returncode
+            except subprocess.TimeoutExpired:
+                rc = 124
+        text = log.read_text(encoding='utf-8', errors='replace')
+        counts = re.findall(r'(\d+)\s+checks[,\s]+(\d+)\s+failed', text, re.I)
+        counts += re.findall(r'checks:\s*(\d+)\s+failed:\s*(\d+)', text, re.I)
+        row = dict(suite=suite, return_code=rc, duration_s=round(time.monotonic()-t0, 3),
+                   checks=int(counts[-1][0]) if counts else None,
+                   failed_checks=int(counts[-1][1]) if counts else None,
+                   safety_refusals=safety.read_text().splitlines() if safety.exists() else [],
+                   log=str(log.relative_to(ROOT)))
+        row['passed'] = rc == 0 and not row['failed_checks'] and not row['safety_refusals']
+        result['suites'].append(row)
+        print(json.dumps(row), flush=True)
+        (output/'result.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
+    if args.tier == 'full':
+        with (output/'compileall.log').open('w', encoding='utf-8') as stream:
+            compiled = subprocess.run([sys.executable, '-m', 'compileall', '-q',
+                                       'backend', 'frontend', 'tools', 'tests'],
+                                      cwd=sandbox, env=env, stdout=stream, stderr=subprocess.STDOUT)
+        result['compileall'] = compiled.returncode
+    # Copy only task-produced JSON diagnostics, never user sources or storage.
+    for artifact in ('global_acceptance.json', 'global_field_trace.json'):
+        candidate = sandbox/'audit'/artifact
+        if candidate.is_file():
+            shutil.copy2(candidate, output/artifact)
+    result['duration_s'] = round(time.monotonic()-start, 3)
+    result['reported_checks'] = sum(r['checks'] or 0 for r in result['suites'])
+    result['suites_without_check_count'] = [r['suite'] for r in result['suites'] if r['checks'] is None]
+    result['failures'] = len(result['static']) + sum(not r['passed'] for r in result['suites']) + bool(diff.returncode) + bool(result.get('compileall', 0))
+    result['top_20_slowest'] = sorted(result['suites'], key=lambda r:r['duration_s'], reverse=True)[:20]
+    (output/'result.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
+    print('RESULT', str(output/'result.json'), 'failures=', result['failures'], flush=True)
+    return int(bool(result['failures']))
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

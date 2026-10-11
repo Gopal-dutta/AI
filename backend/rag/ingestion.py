@@ -110,6 +110,8 @@ def _extract_text_from_file(file_path: str) -> List[Document]:
             'file_name': filename, 'source': filename, 'file_path': file_path,
             'page': p['page'], 'page_label': str(p['page']), 'method': p['method'],
             'source_hash': p['source_hash'], 'ocr_job_id': p['job_id'],
+            'raw_ocr_text': p.get('raw_ocr_text', p['text']),
+            'verification_status': p.get('verification_status', 'OCR_TRANSCRIPTION_UNVERIFIED'),
             'source_quality_flags': result.get('source_quality_flags', [])})
             for p in result['pages'] if p['text'].strip()]
 
@@ -117,26 +119,34 @@ def _extract_text_from_file(file_path: str) -> List[Document]:
         try:
             with open(file_path, encoding="utf-8", errors="replace") as f:
                 text = f.read()
-            return [Document(text=text, metadata={"file_name": filename, "page": 1})] if text.strip() else []
+            return [Document(text=text, metadata={"file_name": filename, "page": 1,
+                "source_quality_flags": ['SOURCE_ENCODING_UNCERTAIN'] if '\ufffd' in text else []})] if text.strip() else []
         except Exception as e:
             log.error(f"TXT read failed {filename}: {e}")
-            return []
+            raise ValueError(f'SOURCE_UNREADABLE: TXT {filename}') from e
 
     if ext == ".docx":
         try:
             from docx import Document as DocxDoc
             doc   = DocxDoc(file_path)
-            parts = [p.text for p in doc.paragraphs if p.text.strip()]
-            for table in doc.tables:
-                for row in table.rows:
-                    cells = [c.text.strip() for c in row.cells if c.text.strip()]
-                    if cells:
-                        parts.append(" | ".join(cells))
+            from docx.table import Table
+            from docx.text.paragraph import Paragraph
+            parts = []
+            for element in doc.element.body.iterchildren():
+                if element.tag.endswith('}p'):
+                    text = Paragraph(element, doc).text.strip()
+                    if text:
+                        parts.append(text)
+                elif element.tag.endswith('}tbl'):
+                    for row in Table(element, doc).rows:
+                        cells = [c.text.strip() for c in row.cells]
+                        if any(cells):
+                            parts.append(" | ".join(cells))
             text = "\n".join(parts)
             return [Document(text=text, metadata={"file_name": filename, "page": 1})] if text.strip() else []
         except Exception as e:
             log.warning(f"DOCX parse failed {filename}: {e}")
-            return []
+            raise ValueError(f'SOURCE_UNREADABLE: DOCX {filename}') from e
 
     if ext == ".xlsx":
         # Stock statements, claim bills and quotations arrive as spreadsheets.
@@ -146,139 +156,79 @@ def _extract_text_from_file(file_path: str) -> List[Document]:
         try:
             import openpyxl
             wb   = openpyxl.load_workbook(file_path, data_only=True, read_only=True)
+            formula_wb = openpyxl.load_workbook(file_path, data_only=False, read_only=True)
             docs = []
             for n, ws in enumerate(wb.worksheets, start=1):
                 lines = [f"[Sheet: {ws.title}]"]
-                for row in ws.iter_rows(values_only=True):
-                    cells = [str(c).strip() for c in row if c is not None and str(c).strip()]
-                    if cells:
+                unresolved = []
+                formula_rows = formula_wb[ws.title].iter_rows()
+                for row, formula_row in zip(ws.iter_rows(values_only=True), formula_rows):
+                    cells = [str(c).strip() if c is not None else "" for c in row]
+                    for column, source_cell in enumerate(formula_row):
+                        if source_cell.data_type == 'f' and row[column] is None:
+                            unresolved.append(source_cell.coordinate)
+                            cells[column] = '[FORMULA_REQUIRES_CONFIRMATION: %s]' % source_cell.value
+                    if any(cells):
                         lines.append(" | ".join(cells))
                 if len(lines) > 1:
                     docs.append(Document(text="\n".join(lines),
-                                         metadata={"file_name": filename, "page": n}))
+                                         metadata={"file_name": filename, "page": n,
+                                                   "sheet": ws.title, "sheet_state": ws.sheet_state}))
+                    docs[-1].metadata['source_quality_flags'] = ['FORMULA_REQUIRES_CONFIRMATION'] if unresolved else []
+                    docs[-1].metadata['unresolved_formula_cells'] = unresolved
             wb.close()
+            formula_wb.close()
             return docs
         except Exception as e:
             log.warning(f"XLSX parse failed {filename}: {e}")
-            return []
+            raise ValueError(f'SOURCE_UNREADABLE: XLSX {filename}') from e
 
     if ext in IMAGE_EXTENSIONS:
         try:
             from backend.ocr.engine import extract_image_text
             text = extract_image_text(file_path)
-            return [Document(text=text, metadata={"file_name": filename, "page": 1})] if text.strip() else []
+            if not text.strip():
+                raise ValueError('OCR_REQUIRED: no image transcription')
+            return [Document(text=text, metadata={"file_name": filename, "page": 1,
+                    'raw_ocr_text': text, 'verification_status': 'OCR_TRANSCRIPTION_UNVERIFIED'})]
         except Exception as e:
             log.error(f"Image OCR failed {filename}: {e}")
-            return []
+            raise ValueError(f'SOURCE_UNREADABLE: image {filename}') from e
 
     if ext == ".pdf":
         return _extract_pdf_documents(file_path, filename)
 
-    return []
+    raise ValueError(f'SOURCE_UNSUPPORTED: {ext or "no extension"}')
 
 def _extract_pdf_documents(file_path: str, filename: str) -> List[Document]:
-    docs: List[Document] = []
-    # SPEED FIX: Use SYNC router directly — no asyncio.run() overhead.
-    # route_and_extract_sync uses PyMuPDF (instant for digital PDFs with tables).
-    # Unstructured.io is REMOVED from routing — it was causing 5-10min delays.
-    # A scanned page carries the scanner app's own (garbage) OCR as an
-    # invisible text layer, so the fast PyMuPDF router happily calls it
-    # "digital" and real OCR never runs — the chat index then answers from
-    # nonsense. Route any PDF containing a full-page scan straight to the OCR
-    # engine; only genuinely digital PDFs take the fast path.
-    try:
-        from backend.ocr.engine import _scanned_page_set
-        _has_scan = bool(_scanned_page_set(file_path))
-    except Exception:
-        _has_scan = False
-
-    try:
-        if _has_scan:
-            raise RuntimeError("scanned pdf — OCR engine path")
-        with open(file_path, "rb") as f:
-            raw_content = f.read()
-
-        from backend.rag.document_router import route_and_extract_sync, _PAGE_BREAK as PB
-        text, method_str = route_and_extract_sync(raw_content, filename)
-
-        if text and text.strip():
-            raw_pages = text.split(PB)
-            for idx, page_text in enumerate(raw_pages, start=1):
-                page_text = page_text.strip()
-                if not page_text:
-                    continue
-                docs.append(Document(
-                    text=f"[Page {idx} of {filename}]\n\n{page_text}",
-                    metadata={
-                        "file_name":  filename,
-                        "file_path":  file_path,
-                        "page":       idx,
-                        "page_label": str(idx),
-                        "source":     filename,
-                        "chars":      len(page_text),
-                        "method":     method_str,
-                    },
-                ))
-            if docs:
-                log.info(f"Extracted {len(docs)} pages from {filename} via {method_str}")
-                return docs
-
-    except Exception as e:
-        log.debug(f"Sync router failed for {filename}: {e} — falling back to OCR engine")
-
-    result = {}
-    try:
+    """One page-routing decision for ingestion and report extraction."""
+    from backend.ocr.native_pdf import inspect_pdf_routing
+    routing = inspect_pdf_routing(file_path)
+    if routing['sarvam_pages_required'] == 0:
+        pages = [dict(p, text=p['native_text'], method='native_pdf') for p in routing['pages']]
+    else:
         from backend.ocr.engine import extract_pdf_text
         result = extract_pdf_text(file_path)
-    except Exception as e:
-        log.warning(f"OCR engine failed for {filename}: {e}")
-
-    pages = result.get("pages", [])
-    if isinstance(pages, list):
-        for page_data in pages:
-            if not isinstance(page_data, dict):
-                continue
-            text     = (page_data.get("text") or "").strip()
-            page_num = page_data.get("page", 1)
-            if not text:
-                continue
-            docs.append(Document(
-                text=f"[Page {page_num} of {filename}]\n\n{text}",
-                metadata={
-                    "file_name":  filename,
-                    "file_path":  file_path,
-                    "page":       page_num,
-                    "page_label": str(page_num),
-                    "source":     filename,
-                    "chars":      len(text),
-                    "method":     page_data.get("method", "ocr_engine"),
-                },
-            ))
-
-    if not docs:
-        try:
-            from pypdf import PdfReader
-            reader = PdfReader(file_path, strict=False)
-            for idx, page in enumerate(reader.pages, start=1):
-                try:
-                    text = (page.extract_text() or "").strip()
-                except Exception:
-                    text = ""
-                if len(text) > 20:
-                    docs.append(Document(
-                        text=f"[Page {idx} of {filename}]\n\n{text}",
-                        metadata={
-                            "file_name":  filename,
-                            "file_path":  file_path,
-                            "page":       idx,
-                            "page_label": str(idx),
-                            "source":     filename,
-                            "method":     "pypdf_fallback",
-                        },
-                    ))
-        except Exception as e:
-            pass
-
+        pages = result.get('pages') or []
+    docs = []
+    unread = [p['page'] for p in routing['pages']
+              if not any(q.get('page') == p['page'] and str(q.get('text') or '').strip() for q in pages)]
+    for page in pages:
+        text = str(page.get('text') or '').strip()
+        if not text:
+            continue
+        number = page['page']
+        docs.append(Document(text=f"[Page {number} of {filename}]\n\n{text}", metadata={
+            'file_name': filename, 'file_path': file_path, 'page': number,
+            'page_label': str(number), 'source': filename, 'chars': len(text),
+            'method': page.get('method', 'ocr_engine'), 'source_hash': routing['source_hash'],
+            'raw_ocr_text': page.get('raw_ocr_text', text),
+            'verification_status': page.get('verification_status', 'NATIVE_ACCEPTED' if page.get('method') == 'native_pdf' else 'OCR_TRANSCRIPTION_UNVERIFIED'),
+            'source_quality_flags': ['SOURCE_PAGES_UNREAD'] if unread else [], 'unread_pages': unread,
+            'quality_state': 'NATIVE_ACCEPTED' if page.get('method') == 'native_pdf' else 'OCR_TRANSCRIPTION',
+        }))
+    if not docs and routing['total_pages']:
+        raise ValueError('SOURCE_UNREADABLE: no accepted page transcription')
     return docs
 
 def _page_is_truncated(text: str) -> bool:
@@ -401,12 +351,19 @@ def _chunk_documents(docs: List[Document]) -> List[TextNode]:
                 all_nodes.append(node)
             continue
 
-        page_meta_map = {doc.metadata.get("page", i+1): doc.metadata for i, doc in enumerate(fdocs)}
+        # Chunker numbers its input sequence. It must not renumber physical
+        # pages when blank/unreadable pages were excluded before chunking.
+        page_meta_map = {i+1: doc.metadata for i, doc in enumerate(fdocs)}
         nodes = chunks_to_text_nodes(chunks, base_metadata=base_meta)
 
         for node in nodes:
             page_no = node.metadata.get("page", 1)
             src_meta = page_meta_map.get(page_no, {})
+            node.metadata['page'] = src_meta.get('page', page_no)
+            node.metadata['page_label'] = str(node.metadata['page'])
+            for key in ('source_hash', 'ocr_job_id', 'verification_status', 'source_quality_flags'):
+                if key in src_meta:
+                    node.metadata[key] = src_meta[key]
             if "method" in src_meta and "method" not in node.metadata:
                 node.metadata["method"] = src_meta["method"]
             if "chars" in src_meta:

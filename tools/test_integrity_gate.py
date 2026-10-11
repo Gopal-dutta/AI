@@ -121,7 +121,7 @@ def _answer_for(prompt: str) -> str:
     """What a healthy provider would answer this prompt with."""
     if "sum_insured_rows" in prompt:
         return _PS_JSON
-    if "REQUIRED JSON SHAPE" in prompt or "Return ONLY the JSON" in prompt:
+    if "REQUIRED JSON SHAPE" in prompt or "Return ONLY the JSON" in prompt or "Return ONLY one valid JSON" in prompt:
         return _FLAT_JSON
     return "The site was inspected and the damage verified. " * 6
 
@@ -432,12 +432,12 @@ def t_lock_tables_bounded_but_safe():
     RP._PREFETCH_LOCKS.clear()
     held = threading.Lock()
     held.acquire()
-    RP._PREFETCH_LOCKS["busy_case"] = held
+    RP._PREFETCH_LOCKS[("busy_case", "Engineering")] = held
     import backend.rag.ingestion as ING
     _real = ING.IngestionPipeline
     class _P:
         def __init__(self, sid): pass
-        def get_report_prefetch(self): return {"status": "running", "probe": 1}
+        def get_report_prefetch(self, department=None): return {"status": "running", "probe": 1}
     ING.IngestionPipeline = _P
     try:
         out = RP.precompute_report_assets("busy_case")

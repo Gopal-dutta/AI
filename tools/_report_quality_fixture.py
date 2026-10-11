@@ -68,7 +68,7 @@ def offline(tmp: str) -> None:
 # ─────────────────────────────────────────────────────────────────────────────
 FIRE_POLICY_FILE = "02-Policy Schedule BLUS_scan_final(1).pdf"
 FIRE_JIR_FILE = "03-JIR_final scan.pdf"
-FIRE_STMT_FILE = "04-Guard statement DocScanner 1 Oct.pdf"
+FIRE_STMT_FILE = "04-Guard typed statement.txt"
 FIRE_MAIL_FILE = "01-Intimation Mail.pdf"
 FIRE_PG_FILE = "05-Plate Glass Policy.pdf"
 
@@ -243,7 +243,7 @@ FIRE_NARRATIVE = {
 }
 
 FIRE_BUNDLE = "\n".join(
-    f"===== DOCUMENT: {fn} (TYPE: {t}) =====\n{txt}" for fn, t, txt in (
+    f"===== DOCUMENT: {fn} (TYPE: {t}) =====\n[p1]\n{txt}" for fn, t, txt in (
         (FIRE_MAIL_FILE, "INTIMATION", "Fire at showroom on 30-09-2026. LOR will be shared."),
         (FIRE_POLICY_FILE, "POLICY", "Bharat Laghu Udyam Suraksha Policy schedule."),
         (FIRE_JIR_FILE, "JIR",

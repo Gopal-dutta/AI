@@ -121,7 +121,7 @@ check("the claim-bill key forbids inferring from an invoice total",
 _map = {r[0]: r for r in RF._FIELD_MAP}
 check("the claim bill has its own report field", "claim_bill_amount" in _map)
 check("the claim bill does not write the estimate field",
-      _map["md_intimated_loss"][1] == "estimated_loss"
+      _map["initial_estimate"][1] == "estimated_loss"
       and _map["claim_bill_amount"][1] == "claim_bill_amount")
 
 # A repo where the JIR states an estimate and a LATER document states a bill.
@@ -143,9 +143,9 @@ _digits = lambda s: re.sub(r"[^\d]", "", str(s or ""))
 check("a later claim bill lands in the claim-bill field",
       _digits(BILL) == _digits(_f.get("claim_bill_amount")))
 check("the estimate field still holds the estimate after the bill arrives",
-      _digits(EST) == _digits(_f.get("md_intimated_loss")))
+      _digits(EST) == _digits(_f.get("initial_estimate")))
 check("both fields are populated at once",
-      bool(_f.get("claim_bill_amount")) and bool(_f.get("md_intimated_loss")))
+      bool(_f.get("claim_bill_amount")) and bool(_f.get("initial_estimate")))
 check("Regarding built from the filled fields quotes the claim bill",
       _digits(BILL) == _digits(R._authoritative_claim_amount(dict(_raw(), **_f))))
 
@@ -163,6 +163,7 @@ check("the About prompt forbids deriving the business from the project type",
 # Documented business evidence wins: no lookup is attempted at all.
 _calls = []
 _orig = BL._web_lookup
+os.environ['INSURED_BUSINESS_WEB_LOOKUP'] = 'true'  # explicit opt-in, transport below is fake
 BL._web_lookup = lambda n: (_calls.append(n) or "Anything at all.")
 BL.lookup_insured_business.cache_clear()
 check("documented business evidence -> no external lookup is made",

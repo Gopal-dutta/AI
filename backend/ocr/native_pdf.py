@@ -10,6 +10,8 @@ import io
 import os
 import re
 import unicodedata
+import functools
+import copy
 
 import fitz
 import pdfplumber
@@ -67,9 +69,17 @@ def inspect_pdf_routing(file_path):
     """
     with open(file_path, 'rb') as source:
         raw = source.read()
+    inspect = _inspect_bytes if len(raw) <= 8 * 1024 * 1024 else _inspect_bytes.__wrapped__
+    return copy.deepcopy(inspect(raw, float(os.getenv('OCR_SCAN_IMG_COVERAGE', '0.60'))))
+
+
+@functools.lru_cache(maxsize=8)
+def _inspect_bytes(raw, threshold):
+    """A small content-keyed cache shares the same decision across intake paths."""
     pages = []
-    threshold = float(os.getenv('OCR_SCAN_IMG_COVERAGE', '0.60'))
     with fitz.open(stream=raw, filetype='pdf') as document, pdfplumber.open(io.BytesIO(raw)) as pdf:
+        if document.needs_pass:
+            raise ValueError('SOURCE_UNREADABLE: encrypted PDF requires a password')
         for index, page in enumerate(document):
             text = (pdf.pages[index].extract_text() or '').strip()
             comparison = (page.get_text(sort=True) or '').strip()
@@ -91,6 +101,7 @@ def inspect_pdf_routing(file_path):
             status = ('NATIVE_TEXT_ACCEPTED' if accepted else
                       'NATIVE_TEXT_AMBIGUOUS' if text else 'SCAN_OCR_REQUIRED')
             pages.append({'page': index + 1, 'status': status,
+                'route': 'NATIVE_ACCEPTED' if accepted else 'AMBIGUOUS' if text else 'OCR_REQUIRED',
                 'native_text': selected_text if accepted else '', 'extracted_text': text,
                 'signals': dict(quality, text_length=len(text), image_coverage=coverage,
                     structural_scan=coverage >= threshold, visible_text_ratio=visible_ratio,

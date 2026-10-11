@@ -858,21 +858,22 @@ _prov = [os.path.basename(p) for p in _suites if "import backend" in io.open(p, 
 ok(not _prov, "AD every suite that loads the router poisons its provider entry points (%s)" % _prov)
 
 # ═════════════════════════════════════════════════════════════════════════════
-print("\nD  documentation: ONE current state (AE, AF)")
+print("\nD  documentation: permanent rules and separate implementation state (AE, AF)")
 _cl, _pl, _ch = src("CLAUDE.md"), src("POLICY_ENGINE_PLAN.md"), src("POLICY_ENGINE_CHANGELOG.md")
-ok(_cl.count("# CURRENT IMPLEMENTATION STATE") == 1 and _ch.count("## CURRENT PROJECT STATE") == 1,
-   "AE exactly one current-state section in CLAUDE.md and in the change record")
-_cur_cl = _cl.split("# CURRENT IMPLEMENTATION STATE", 1)[1]
+ok("# CURRENT IMPLEMENTATION STATE" not in _cl and _ch.count("## CURRENT PROJECT STATE") == 1,
+   "AE CLAUDE.md contains permanent rules; implementation state remains in the change record")
+ok(re.search(r'source[ -]roles?', _cl, re.I) and 'canonical' in _cl.lower() and '--tier full' in _cl,
+   'AE permanent evidence, canonical-state and validation rules are documented')
 _cur_ch = _ch.split("## CURRENT PROJECT STATE", 1)[1].split("\n## ", 1)[0]
 _p11 = re.search(r"### P11 .*?(?=\n## |\n### |\Z)", _pl, re.S)
 _p11 = _p11.group(0) if _p11 else ""
 _CLOSED = re.compile(r"P11[^\n.]{0,30}\b(CLOSED|closed|complete[d]?)\b(?![^\n]{0,20}(pending|awaiting|NOT))")
-for name, text in (("CLAUDE.md", _cur_cl), ("change record", _cur_ch), ("plan P11", _p11)):
+for name, text in (("change record", _cur_ch), ("plan P11", _p11)):
     ok("IN PROGRESS" in text and not re.search(r"P11[^\n]{0,20}NOT STARTED", text) and not re.search(r"\bP10 NEXT\b", text),
        "AE/AF %s: P11 IN PROGRESS (never 'NOT STARTED', no stale 'P10 NEXT')" % name)
     ok(not re.search(r"P11\s*(\*\*)?\s*(—|-|:|is)?\s*(\*\*)?\s*CLOSED", text),
        "AF %s never states P11 CLOSED" % name)
-for name, text in (("CLAUDE.md", _cur_cl), ("change record", _cur_ch)):
+for name, text in (("change record", _cur_ch),):
     ok(re.search(r"default[^\n]{0,40}`?v1`?|`?v1`?[^\n]{0,20}default", text) and re.search(r"(?i)real[^\n]{0,60}(not run|awaiting|approval)", text),
        "AE %s: default v1 stated and the real / billed validation awaiting approval" % name)
 

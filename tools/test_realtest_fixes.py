@@ -213,7 +213,7 @@ print("\nB. Affected items: a long structured line stays a specification")
 CTX = ("withdrawn by cheque no. 000111 from account no. 222333444 at the branch; kept in the "
        "vehicle's storage box; found missing on return from a nearby shop at about 1 PM")
 repo = make_repo({"claim.pdf": ("INTIMATION", {"item_quantities": [
-    {"item": "Currency notes", "quantity": "Rs. 1,20,000", "context": CTX}]})})
+    {"item": "Currency notes", "quantity": "Rs. 1,20,000", "condition": "Reported stolen", "context": CTX}]})})
 f, p = {}, {}
 RF.fill_exact_fields(repo, f, p)
 spec = f.get("affected_items_specification", "")

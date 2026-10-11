@@ -901,11 +901,12 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
             _seen.add(_rp)
             _paths.append(_p)
 
+    import hashlib
+    def _source_digest(path):
+        with open(path, 'rb') as stream:
+            return hashlib.sha256(stream.read()).hexdigest()
     _sig = (session_id, tuple(sorted(sel)),
-            tuple(sorted((os.path.basename(_p),
-                          int(os.path.getsize(_p)) if os.path.exists(_p) else -1,
-                          int(os.path.getmtime(_p)) if os.path.exists(_p) else -1)
-                         for _p in _paths)))
+            tuple(sorted((os.path.basename(_p), _source_digest(_p)) for _p in _paths)))
     with _pages_memo_lock:
         _hit = _PAGES_MEMO.get(_sig)
         if _hit is not None:
@@ -959,16 +960,8 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
             except SR.StrictProviderAttemptFailed:
                 raise
             except Exception as e:
-                log.warning("OCR read failed for %s (%s) — raw text fallback", fn, e)
-                try:
-                    import fitz
-                    doc = fitz.open(p)
-                    for i, pg in enumerate(doc):
-                        t = (pg.get_text("text") or "").strip()
-                        if t: pages.append((fn, i+1, t))
-                    doc.close()
-                except Exception:
-                    pass
+                log.warning("SOURCE_UNREADABLE: OCR read failed for %s (%s)", fn, type(e).__name__)
+                _cov.append("SOURCE_UNREADABLE: %s - source transcription unavailable; no raw-text fallback accepted" % fn)
         else:
             # DOCX / TXT / images: reuse the ingestion extractor, which already
             # handles every allowed extension (python-docx, plain read,
@@ -977,6 +970,8 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
                 from backend.rag.ingestion import _extract_text_from_file
                 _kind = "digital" if _ext in (".docx", ".xlsx", ".txt") else "ocr"
                 for _i, _d in enumerate(_extract_text_from_file(p) or [], 1):
+                    for _flag in (_d.metadata or {}).get('source_quality_flags') or []:
+                        _cov.append('%s: %s - source values require confirmation' % (_flag, fn))
                     t = str(getattr(_d, "text", "") or "").strip()
                     if t:
                         _pn = int((_d.metadata or {}).get("page", _i))
@@ -986,14 +981,8 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
                 raise
             except Exception as e:
                 log.warning("text read failed for %s: %s", fn, e)
-    if not pages:
-        try:
-            from backend.rag.ingestion import IngestionPipeline
-            for fn, prof in IngestionPipeline(session_id).get_profiles().items():
-                s = prof.get("summary","")
-                if s: pages.append((fn, 1, s))
-        except Exception:
-            pass
+    # A generated profile summary is not source text and has no reliable page.
+    # Empty intake remains empty with diagnostics; it never becomes evidence.
     try:
         _COVERAGE_NOTES[session_id] = _cov
     except Exception:
@@ -1196,19 +1185,13 @@ def _extract_jir_regex_fields(jir_full: str, fields: Dict[str, str]) -> Dict[str
             out["security_guards"] = f"Total: {total_m.group(1)}"
 
     if _is_blankish(fields.get("cctv_detail")):
-        cm = re.search(r"CCTV(?:\s*Camera)?\s*[:\-]?\s*(\d+)\s*(?:Nos?\.?|Cameras?)",
-                       jir_full, re.I)
-        if cm:
-            out["cctv_detail"] = f"{cm.group(1)} Nos."
-        else:
-            # Check for Yes/No with description
-            cctv_m = re.search(r"CCTV[^\n]{0,100}", jir_full, re.I)
-            if cctv_m:
-                cctv_line = cctv_m.group(0).strip()
-                # Extract useful description like "Yes (Only Main Gate)"
-                cctv_val = re.sub(r"^CCTV\s*(?:Camera)?\s*[:\-]?\s*", "", cctv_line, flags=re.I).strip()
-                if cctv_val and len(cctv_val) > 1 and not re.match(r"^N/?A$", cctv_val, re.I):
-                    out["cctv_detail"] = cctv_val
+        # Preserve the complete source line, including negative functionality
+        # or footage status after a camera count. A character cap can cut 'not'.
+        cctv_m = re.search(r"^[^\n]*\bCCTV\b[^\n]*", jir_full, re.I | re.M)
+        if cctv_m:
+            cctv_val = re.sub(r"^CCTV\s*(?:Camera)?\s*[:\-]?\s*", "", cctv_m.group(0).strip(), flags=re.I).strip()
+            if cctv_val and not re.fullmatch(r'N/?A', cctv_val, re.I):
+                out['cctv_detail'] = cctv_val
 
     # JIR's literal "Cause of loss" line
     if _is_blankish(fields.get("cause_of_loss_short")):
@@ -5451,9 +5434,7 @@ def _precompute_report_assets(
         ])
         if _is_erection_policy:
             # For solar/wind/erection projects under construction
-            for ckey in ("solar_commissioning_date", "wtg_commissioning_date"):
-                if _is_blankish(fields.get(ckey)):
-                    fields[ckey] = "Project under erection — yet to be commissioned"
+            # The policy product alone does not establish commissioning status.
 
             # Direct regex extraction of "Site of Erection" from policy text
             # (EAR policies use this label; the field is what the user wants as Risk Location)
@@ -5471,10 +5452,7 @@ def _precompute_report_assets(
             # Risk Location: try Site of Erection first, then fall back
             for rkey in ("solar_risk_location", "wtg_location"):
                 if _is_blankish(fields.get(rkey)):
-                    fallback_loc = (_site_of_erection or
-                                    fields.get("erection_project_location") or
-                                    fields.get("location_of_loss") or
-                                    fields.get("place_held_at") or "")
+                    fallback_loc = (_site_of_erection or fields.get("erection_project_location") or "")
                     if fallback_loc.strip():
                         fields[rkey] = fallback_loc.strip()
 
@@ -5619,12 +5597,12 @@ def _precompute_report_assets(
                         "records are yet to be submitted.")
             if md_amt_clean and aff_for_claim:
                 fields["insured_claim"] = (
-                    f"Insured have claimed an amount of {md_amt_clean} against loss of {aff_for_claim}."
+                    f"The insured intimated a loss of {md_amt_clean} against loss of {aff_for_claim}."
                     + _pending
                 )
             elif md_amt_clean:
                 fields["insured_claim"] = (
-                    f"Insured have claimed an amount of {md_amt_clean}." + _pending
+                    f"The insured intimated a loss of {md_amt_clean}." + _pending
                 )
             else:
                 fields["insured_claim"] = (

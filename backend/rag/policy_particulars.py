@@ -568,8 +568,9 @@ def _is_contract(doc: Dict[str, Any]) -> bool:
     rt = doc.get("policy_route")
     if isinstance(rt, dict):
         return bool(rt.get("read"))
-    return (str(doc.get("doc_type") or "").upper() in ("POLICY", "ENDORSEMENT")
-            and not str(doc.get("ps_skipped") or "").strip())
+    # Skipping a structured extraction is not evidence that the source was
+    # never supplied. Documentary identity and applicability are separate.
+    return str(doc.get("doc_type") or "").upper() in ("POLICY", "ENDORSEMENT")
 
 
 def _schedule_score(doc: Dict[str, Any], pages: List[Tuple[int, str]]) -> int:

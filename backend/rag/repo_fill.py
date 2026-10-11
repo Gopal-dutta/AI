@@ -172,8 +172,9 @@ _FIELD_MAP: List[Tuple[str, str, List[str], str]] = [
     ("location_of_loss",       "location_of_loss",   ["JIR", "POLICY"],               "scalar"),
     ("affected_item_name",     "affected_item_name", ["JIR"],                         "item"),
     ("item_quantity",          "item_quantities",    ["JIR", "INVOICE"],              "qtylist"),
-    ("md_intimated_loss",      "estimated_loss",     ["JIR"],                         "amount"),
-    # Claim amount semantics: the INITIAL ESTIMATE (md_intimated_loss, above)
+    ("initial_estimate",       "estimated_loss",     ["JIR"],                         "amount"),
+    ("md_intimated_loss",      "reported_loss_amount", ["INTIMATION"],                "amount"),
+    # Claim amount semantics: the INITIAL ESTIMATE
     # and the amount the insured later CLAIMS are different business values and
     # must never overwrite one another. A figure only becomes a claim bill when
     # the document itself labels it as claimed (see doc_repo claim_bill_amount);
@@ -480,6 +481,15 @@ def fill_exact_fields(
     """
     if not repo:
         return fields, prov
+    from backend.rag.fact_semantics import inventory
+    import json as _semantic_json
+    facts = inventory(repo)
+    import hashlib as _semantic_hash
+    fields['source_revision'] = _semantic_hash.sha256(_semantic_json.dumps({
+        'documents': repo.get('documents') or {}, 'bundle': repo.get('_cache_bundle') or '',
+        'rules': 'global1'}, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()
+    fields["_event_facts"] = _semantic_json.dumps(facts["events"], ensure_ascii=False)
+    fields["_amount_facts"] = _semantic_json.dumps(facts["amounts"], ensure_ascii=False)
     if override_keys is None:
         override_keys = {"insured", "insurer"}
 
@@ -502,8 +512,12 @@ def fill_exact_fields(
         if not may_write:
             continue
 
-        got = repo_get(repo, rkey, prefer_doc_types=pref)
+        got = (pick_loss_item_list(repo) if rkey == "item_quantities"
+               else repo_get(repo, rkey, prefer_doc_types=pref))
         if not got:
+            if rkey == "item_quantities" and src not in _PROTECTED:
+                fields.pop(fkey, None)
+                prov.pop(fkey, None)
             continue
         value, source = got
         if value is None:
@@ -511,8 +525,8 @@ def fill_exact_fields(
 
         if kind == "scalar" or kind == "amount":
             # sum_insured may arrive as a dict of {section: amount}. Map the
-            # known sections to their sub-field keys and pick the largest as the
-            # headline figure; never write a raw str(dict) into the report.
+            # known sections to their sub-field keys. Preserve every label;
+            # magnitude alone never establishes which amount is applicable SI.
             if kind == "amount" and isinstance(value, dict):
                 _sec_map = {
                     "md_fire": "sum_insured_md_fire", "md fire": "sum_insured_md_fire",
@@ -521,7 +535,7 @@ def fill_exact_fields(
                     "bi_fire": "sum_insured_bi_fire", "bi fire": "sum_insured_bi_fire",
                     "bi_mb": "sum_insured_bi_mb", "bi mb": "sum_insured_bi_mb",
                 }
-                best = ""; best_num = -1.0
+                labelled = []
                 for lbl, amt in value.items():
                     a = _format_amount(amt)
                     if not a:
@@ -529,14 +543,12 @@ def fill_exact_fields(
                     sk = _sec_map.get(str(lbl).strip().lower())
                     if sk and _blank(fields.get(sk)):
                         fields[sk] = a; prov[sk] = {"source": f"repo:{source}"}
-                    try:
-                        num = float(re.sub(r"[^\d.]", "", a) or 0)
-                    except ValueError:
-                        num = 0
-                    if num >= best_num:
-                        best_num = num; best = a
-                if best and _blank(fields.get(fkey)):
-                    fields[fkey] = best; prov[fkey] = {"source": f"repo:{source}"}
+                    labelled.append(f"{lbl}: {a}")
+                if labelled and _blank(fields.get(fkey)):
+                    fields[fkey] = "\n".join(labelled)
+                    prov[fkey] = {"source": f"repo:{source}",
+                                  "status": "RECORDED_IN_DOCUMENT",
+                                  "applicability": "REQUIRES_CONFIRMATION"}
                 continue
             # Single amount → keep document format or re-group a bare number.
             if kind == "amount":
@@ -662,6 +674,16 @@ def fill_exact_fields(
 
 
     # ── Affected items: structured evidence beats narrative ───────────────
+    # Preserve separate estimates and intimation when both are supplied. The
+    # A preliminary estimate never becomes an intimated loss by position.
+    estimate = repo_get(repo, "initial_estimate") or repo_get(repo, "estimated_loss")
+    if estimate and not _is_protected(prov, "initial_estimate"):
+        fields["initial_estimate"] = _format_amount(estimate[0])
+        prov["initial_estimate"] = {"source": "repo:" + estimate[1], "amount_type": "INITIAL_ESTIMATE"}
+    intimated = repo_get(repo, "intimated_loss") or repo_get(repo, "reported_loss_amount")
+    if intimated and not _is_protected(prov, "md_intimated_loss"):
+        fields["md_intimated_loss"] = _format_amount(intimated[0])
+        prov["md_intimated_loss"] = {"source": "repo:" + intimated[1], "amount_type": "INTIMATED_LOSS"}
     # Item name / specification / quantity / unit are EXACT values. When the
     # documents carry an item list, the report's affected-items cell is built
     # from it verbatim and the model is never asked for that cell at all
@@ -935,6 +957,26 @@ def pick_loss_item_list(repo: Dict[str, Any]) -> Optional[Tuple[Any, str]]:
     cands = [c for c in repo_get_all(repo, "item_quantities")
              if isinstance(c.get("value"), list) and c.get("value")
              and str(c.get("source") or "") not in _sched]
+    from backend.rag.source_roles import property_evidence
+    eligible, evidence = [], []
+    for cand in cands:
+        source = str(cand.get("source") or "")
+        document = _docs.get(source) or {}
+        rows = []
+        for row in cand["value"]:
+            if not isinstance(row, dict):
+                evidence.append({"source": source, "status": "AFFECTED_ITEM_AMBIGUOUS",
+                                 "reason": "unsupported item row structure"})
+                continue
+            decision = property_evidence(row, document)
+            evidence.append(dict(decision, source=source, pages=cand.get("pages", "")))
+            if decision["relationship"] == "DAMAGED_PROPERTY":
+                rows.append(row)
+        if rows:
+            eligible.append(dict(cand, value=rows))
+    # Retained for diagnosis and review, never folded into affected property.
+    repo["_property_evidence"] = evidence
+    cands = eligible
     if not cands:
         return None
     best = max(cands, key=_loss_list_score)
@@ -1150,11 +1192,30 @@ def policy_selection_entry(row: Dict[str, Any], list_key: str, decision: str,
             "source_file": str(row.get("source_file") or "").strip(),
             "source_pages": str(row.get("source_pages") or "").strip(),
             "decision": decision, "reason": str(reason or "").strip()[:200],
+            "wording": str(row.get('text') or '').strip(),
             # The section's own policy terms the relevance stage was shown
             # for this row, each with its document and pages (doc_repo
             # rejudge_policy_relevance). Absent when none were extracted.
             **({"evidence": list(row["section_evidence"])}
                if row.get("section_evidence") else {})}
+
+
+def policy_reference_values(selection):
+    """Recorded monetary provisions remain visible while selection is unresolved."""
+    lines = []
+    for entry in selection:
+        if entry.get('decision') != UNCERTAIN or entry.get('list') not in ('sum_insured', 'excess'):
+            continue
+        parts = [str(entry.get(k) or '').strip() for k in ('section', 'name', 'amount', 'wording')]
+        parts = list(dict.fromkeys(p for p in parts if p))
+        source = str(entry.get('source_file') or '')
+        pages = str(entry.get('source_pages') or '')
+        line = ' | '.join(parts) + ' — applicability requires confirmation'
+        if source:
+            line += f' ({source}' + (f', page {pages}' if pages else '') + ')'
+        if line not in lines:
+            lines.append(line)
+    return '\n'.join(lines)
 
 
 def _si_row(desc: str, amount: str = "", sl_no: str = "", level: int = 1,
@@ -2313,6 +2374,9 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
     else:
         fields.pop("_policy_selection", None)
         prov.pop("_policy_selection", None)
+    if not _is_protected(prov, 'policy_reference_values'):
+        fields['policy_reference_values'] = policy_reference_values(_selection)
+        prov['policy_reference_values'] = {'source': src, 'status': 'RECORDED_IN_DOCUMENT'}
 
     # Everything discovered but not auto-inserted reaches the surveyor through
     # the existing Policy Particulars dropdown.
@@ -3108,11 +3172,16 @@ def fill_fire_fields(repo: Dict[str, Any], fields: Dict[str, str],
          best_list)
 
     # TIME OF LOSS: the most direct account that states one.
-    tl = sorted(_fire_cands(repo, "time_of_loss", False),
+    from backend.rag.fact_semantics import loss_time_supported
+    _time_candidates = _fire_cands(repo, "time_of_loss", False)
+    tl = sorted((c for c in _time_candidates if loss_time_supported(repo, c)),
                 key=lambda c: (_FIRE_TIME_ORDER.index(c.get("doc_type"))
                                if c.get("doc_type") in _FIRE_TIME_ORDER else 99))
     _put("fire_time_of_loss", str(tl[0]["value"]).strip() if tl else "",
          tl[0] if tl else None)
+    if len(tl) != len(_time_candidates):
+        fields['_coverage_notes'] = '; '.join(filter(None, [fields.get('_coverage_notes'),
+            'FACT_CONFLICT: time of loss requires confirmation; unrelated event times were withheld']))
     # The time the loss was INTIMATED as (the claim intimation's "date of loss ...
     # approx 6:15 am") is a different fact from the time a witness NOTICED fire or
     # smoke: both are kept, neither is merged into one event time.
@@ -3292,6 +3361,9 @@ def apply_fire_policy(repo: Dict[str, Any], ps: Dict[str, Any],
             for r in ps.get("property_definitions") or [] if isinstance(r, dict)]
     defs = [d for d in defs if d["name"] and d["definition"]]
 
+    if not _is_protected(prov, 'policy_reference_values'):
+        fields['policy_reference_values'] = policy_reference_values(selection)
+        prov['policy_reference_values'] = dict(src, status='RECORDED_IN_DOCUMENT')
     for key, val in (("fire_si_rows", si), ("fire_excess_rows", ex),
                      ("fire_property_definitions", defs), ("_fire_candidates", cands),
                      ("_policy_selection", selection)):

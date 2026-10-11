@@ -106,11 +106,11 @@ def t_items_reach_field():
         "doc_types": {"jir.pdf": "JIR"},
         "documents": {"jir.pdf": {"doc_type": "JIR", "fields": {
             "item_quantities": [
-                {"item": "Alpha Pump", "specification": "AP-12",
+                {"item": "Alpha Pump", "specification": "AP-12", "condition": "Damaged",
                  "quantity": "3", "unit": "Nos"},
             ]}}},
         "by_field": {"item_quantities": [{
-            "value": [{"item": "Alpha Pump", "specification": "AP-12",
+            "value": [{"item": "Alpha Pump", "specification": "AP-12", "condition": "Damaged",
                        "quantity": "3", "unit": "Nos"}],
             "source": "jir.pdf", "doc_type": "JIR"}]},
     }
@@ -217,6 +217,7 @@ def t_business_from_evidence_not_project(monkey_desc):
         return monkey_desc
 
     orig = bl._web_lookup
+    os.environ['INSURED_BUSINESS_WEB_LOOKUP'] = 'true'  # mocked lookup, explicit opt-in
     bl._web_lookup = _stub
     bl.lookup_insured_business.cache_clear()
     try:
@@ -243,6 +244,7 @@ def t_business_generic_cases():
     """Project type Solar / WTG / Erection with an unrelated trade each."""
     from backend.rag import business_lookup as bl
     orig = bl._web_lookup
+    os.environ['INSURED_BUSINESS_WEB_LOOKUP'] = 'true'  # mocked lookup, explicit opt-in
     try:
         for trade in ("manufactures foodservice and refrigeration equipment",
                       "manufactures cotton textiles and yarn",

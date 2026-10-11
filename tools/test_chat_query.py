@@ -61,6 +61,8 @@ def check(name, ok, detail=""):
 # ── Provider lockout ─────────────────────────────────────────────────────────
 # Done BEFORE query_engine is imported, so nothing can capture a live
 # reference. _CALLS records that the stub is what answered.
+from tools._chat_fixture import install
+_fixture_client = install()
 import backend.llm.router as router                                  # noqa: E402
 
 _CALLS = {"n": 0}
@@ -75,6 +77,8 @@ def _stub_complete(prompt=None, *a, **kw):
 router._cloud_complete = _stub_complete
 router.complete = _stub_complete
 router.cached_complete = _stub_complete
+router.LLMRouter.complete = lambda self, *a, **kw: _stub_complete(*a, **kw)
+router.LLMRouter.cached_complete = lambda self, *a, **kw: _stub_complete(*a, **kw)
 
 from backend.rag import ingestion, query_engine as qe                 # noqa: E402
 

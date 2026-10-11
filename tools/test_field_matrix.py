@@ -75,6 +75,8 @@ def nv(msg):
 #
 # (field, source, mapper_module, storage, owner, render, missing_behaviour)
 M = [
+    ('initial_estimate', 'doc', 'repo_fill', 'prefetch', 'both', True, 'blank'),
+    ('policy_reference_values', 'doc', 'repo_fill', 'prefetch', 'both', True, 'blank'),
     # ── 1. INSURED DETAIL ───────────────────────────────────────────────────
     ("insured", "api", "repo_fill", "common", "both", True, "blank"),
     ("insurer", "api", "repo_fill", "common", "both", True, "blank"),

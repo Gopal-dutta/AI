@@ -252,8 +252,11 @@ for t in (dt, pt):
     ok("Annexure:" not in t and not re.search(r"Annexure\s*[:\-–]", t), "44 no 'Annexure:' form")
     ok("Annexure: Policy Copy" not in t and "(Annexure Policy" not in t, "45 no document-type name")
     ok(not re.search(r"Annexure[^)]{0,40}(?:\.pdf|scan|JIR|Mail)", t, re.I), "46 no file name in a citation")
-reg = dict((k, v) for v, k in R._ANNEX_NB.register()) if R._ANNEX_NB else {}
-ok(any("jir" in k for k in reg), "48 the internal register keeps the real source identity: %s" % reg)
+numberer = R._AnnexNumberer(R._annex_known_files(rep))
+numberer.rewrite('Inspection findings (Annexure: ' + FX.FIRE_JIR_FILE + ')')
+reg = dict((k, v) for v, k in numberer.register())
+ok(any("jir" in k.lower() for k in reg), "48 per-render register keeps real source identity: %s" % reg)
+ok(R._ANNEX_NB.get() is None, 'annex numbering does not leak outside a render')
 obs = next(s for s in rep["fire_ila"]["sections"] if s.get("key") == "observations")["items"]
 ok(8 <= len(obs) <= 12, "51 complex Fire loss: %d grouped observations" % len(obs))
 ok(sum(1 for o in obs if len(o.split()) <= 7) == 0, "56 no one-item micro bullet left: %s" %

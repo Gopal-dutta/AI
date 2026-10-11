@@ -135,7 +135,7 @@ def _p1_1():
     narrative = {"cause_of_loss", "incident_in_brief", "our_observations",
                  "affected_item_spec", "nature_extent_of_damage",
                  "observation_and_findings", "ila_occurrence"}
-    derived = {"basis_of_reserve", "is_different_than_intended",
+    derived = {"policy_reference_values", "basis_of_reserve", "is_different_than_intended",
                "liability_under_policy", "preliminary_reserve"}
     fsr_user_entered = {f.key for f in get_schema("Engineering", "FSR", "Erection")
                         if f.key.startswith("fsr_")}
@@ -490,7 +490,7 @@ def _u2():
         open(f, "wb").write(b"v1")
         k1 = EG._cache_path(f)
         open(f, "wb").write(b"v2-corrected")
-        EG._content_key.cache_clear()
+        # Content identity now reads bytes even when size/mtime are unchanged.
         assert EG._cache_path(f) != k1, (
             "a corrected document re-uploaded under the same name would be "
             "served the old OCR for ever")
@@ -621,7 +621,8 @@ def _u9():
         def complete(self, *a, **k):
             return "Generally, a surveyor report must state the cause of loss."
     QE._external_web_snippet = lambda q: ("", "")
-    out = QE._external_knowledge("what must a surveyor report contain", _R())
+    with __import__('unittest.mock', fromlist=['patch']).patch.dict(os.environ, {'CHAT_EXTERNAL_LOOKUP': 'true'}):
+        out = QE._external_knowledge("what must a surveyor report contain", _R())
     assert out and out["answer"].startswith(QE.EXTERNAL_PREFIX)
     assert all(x.get("origin") == "external" for x in out["sources"])
     # OUT_OF_SCOPE and short answers are dropped, not shown.
@@ -1523,7 +1524,7 @@ def _x13():
     R._LEDGER_DIR = __import__("pathlib").Path(tempfile.mkdtemp())
     try:
         with R.case_scope("CASE_X", "extract", document="policy.pdf"):
-            R.record_case_call("gpt-5.6-sol", "deep", {
+            R.record_case_call("synthetic-unpriced-model", "deep", {
                 "tokens_in": 100, "tokens_cached": 90, "tokens_out": 10,
                 "cost_usd": 0.001, "seconds": 1.0, "retries": 0,
                 "truncated": False})
@@ -1533,7 +1534,7 @@ def _x13():
         assert led["by_operation"]["extract"]["calls"] == 1
         assert led["rows"][0]["document"] == "policy.pdf"
         assert led["usage_basis"] == "observed_provider_usage"
-        # gpt-5.6 has no published list price -> the cost must say ESTIMATED.
+        # A deliberately unknown model must never claim a published rate.
         assert led["cost_basis"] == "estimated_rate", led["cost_basis"]
         assert R.price_basis("gpt-5.5") == "published"
         assert R.price_basis("text-embedding-3-large") == "published"

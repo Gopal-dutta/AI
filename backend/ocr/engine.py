@@ -166,7 +166,7 @@ def _load_doctr():
 from backend.env_loader import load_project_env
 load_project_env()
 
-_CACHE_VERSION = "v7_5_scanfix"
+_CACHE_VERSION = "v8_global_raw_transcription"
 
 
 # ── Scanned-page detection ─────────────────────────────────────────────────────
@@ -181,36 +181,10 @@ _SCAN_IMG_COVERAGE = float(os.getenv("OCR_SCAN_IMG_COVERAGE", "0.60"))
 
 
 def _scanned_page_set(pdf_path: str) -> set:
-    """Page indices (0-based) that are full-page raster scans."""
-    try:
-        mtime = os.path.getmtime(pdf_path)
-    except OSError:
-        return set()
-    return _scanned_page_set_cached(os.path.abspath(pdf_path), mtime)
+    """Compatibility name: pages requiring OCR under the canonical decision."""
+    from backend.ocr.native_pdf import inspect_pdf_routing
+    return {p - 1 for p in inspect_pdf_routing(pdf_path)['ocr_page_numbers']}
 
-
-@functools.lru_cache(maxsize=256)
-def _scanned_page_set_cached(abs_path: str, mtime: float) -> set:
-    out: set = set()
-    try:
-        import fitz
-        with fitz.open(abs_path) as doc:
-            for i, page in enumerate(doc):
-                try:
-                    page_area = abs(page.rect)
-                    if page_area <= 0:
-                        continue
-                    best = 0.0
-                    for info in page.get_image_info():
-                        bbox = fitz.Rect(info["bbox"])
-                        best = max(best, abs(bbox) / page_area)
-                    if best >= _SCAN_IMG_COVERAGE:
-                        out.add(i)
-                except Exception:
-                    continue
-    except Exception as e:
-        log.debug(f"scan detection failed for {abs_path}: {e}")
-    return out
 
 _TESS_PATHS = [
     r"C:\Program Files\Tesseract-OCR\tesseract.exe",
@@ -1047,10 +1021,8 @@ def _cache_dir() -> str:
     return d
 
 
-@functools.lru_cache(maxsize=512)
 def _content_key(abs_path: str, size: int, mtime: float) -> str:
-    """md5 of the file's BYTES. Memoised on (path, size, mtime) so one run does
-    not re-read the same PDF for every page batch."""
+    """Hash current bytes; equal size and timestamps do not prove identity."""
     h = hashlib.md5()
     try:
         with open(abs_path, "rb") as f:
@@ -1150,8 +1122,13 @@ def _process_page(
       4. LLM clean     — ONLY when confidence < 0.55
     """
     # ── Layer 1: pdfplumber ───────────────────────────────────────────────────
-    plumber = _plumber_page(pdf_path, page_idx)
-    plumber_conf = _text_confidence(plumber)
+    from backend.ocr.native_pdf import inspect_pdf_routing
+    route = inspect_pdf_routing(pdf_path)['pages'][page_idx]
+    if route['route'] == 'NATIVE_ACCEPTED':
+        return page_idx, route['native_text'], 'native_pdf'
+    # Rejected text is never a fallback transcription or a quality competitor.
+    plumber = ''
+    plumber_conf = 0.0
 
     # A full-page raster scan is NEVER a digital page, even when a scanner app
     # embedded its own (often garbage) OCR text layer — force real OCR and keep
@@ -1162,7 +1139,7 @@ def _process_page(
         return page_idx, plumber, f"plumber(conf={plumber_conf:.2f})"
 
     if page_img is None:
-        return page_idx, plumber or "", "plumber_only"
+        return page_idx, "", "OCR_REQUIRED"
 
     # ── Layer 0: auto-rotation, for the image-OCR paths only ──────────────────
     # Fixes upside-down / sideways scans before doctr, Tesseract or cloud OCR
@@ -1243,22 +1220,9 @@ def _process_page(
     )
 
     if _needs_clean and len(best_text.strip()) >= OCR_LLM_CLEAN_MIN_CHARS:
-        if _force_table:
-            log.info(f"p{page_idx+1}: table/formula scrambling detected → LLM reconstruction")
-        else:
-            log.info(f"p{page_idx+1}: low conf={best_conf:.2f} → LLM clean")
-        cleaned  = _llm_clean_ocr_text(best_text, page_idx + 1)
-        new_conf = _text_confidence(cleaned)
-        if cleaned and new_conf > best_conf:
-            best_text   = cleaned
-            best_method = f"{best_method}+llm"
-            best_conf   = new_conf
-        elif cleaned and _force_table and len(cleaned.strip()) > 100:
-            # For table reconstruction: accept even if conf score didn't improve
-            # _text_confidence measures char quality, not semantic correctness
-            best_text   = cleaned
-            best_method = f"{best_method}+llm_tbl"
-            log.info(f"p{page_idx+1}: table reconstruction accepted")
+        # A language model improving readability cannot verify the source.
+        # Keep the raw transcription and expose the uncertainty for review.
+        best_method += ':requires_verification'
 
     return page_idx, best_text, f"{best_method}(conf={best_conf:.2f})"
 
@@ -1428,7 +1392,8 @@ def extract_pdf_text(
     for i in range(page_count):
         t = all_results.get(i, "").strip()
         m = all_methods.get(i, "unknown")
-        pages.append({"page": i+1, "text": t, "method": m, "chars": len(t)})
+        pages.append({"page": i+1, "text": t, "raw_ocr_text": t, "method": m, "chars": len(t),
+                      "verification_status": "NATIVE_ACCEPTED" if m == "native_pdf" else "OCR_TRANSCRIPTION_UNVERIFIED"})
         if t:
             parts.append(f"[Page {i+1}]\n{t}")
 
@@ -1496,9 +1461,9 @@ def extract_image_text(image_path: str, use_vision: bool = False) -> str:
         return tess
 
     if OCR_LLM_CLEAN_ENABLED and tess and len(tess.strip()) > 50:
-        cleaned = _llm_clean_ocr_text(tess, 1)
-        _save_cache(image_path, {"full_text": cleaned})
-        return cleaned
+        _save_cache(image_path, {"full_text": tess, "raw_ocr_text": tess,
+                                "verification_status": "OCR_TRANSCRIPTION_UNVERIFIED"})
+        return tess
 
     _save_cache(image_path, {"full_text": tess})
     return tess

@@ -51,6 +51,8 @@ def check(name, ok, detail=""):
 
 
 # ── provider lockout, before query_engine can capture a live reference ──────
+from tools._chat_fixture import install
+_fixture_client = install()
 import backend.llm.router as router                                  # noqa: E402
 
 _CALLS = {"n": 0}

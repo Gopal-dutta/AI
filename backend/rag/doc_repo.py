@@ -110,7 +110,7 @@ _DOC_TYPE_SIGNALS: List[Tuple[str, List[str]]] = [
     # type of its own — merged into POLICY it competed with the schedule's own
     # values with no supersede rule and no record of what it replaced.
     ("ENDORSEMENT", [
-        r"endorsement\s+(?:no|number|schedule|slip)", r"endorsement.{0,40}policy\s*no",
+        r"endorsement\s+(?:no|number|schedule|slip)", r"\bendorsement\b.{0,40}\bpolicy\s*no",
         r"it\s+is\s+hereby\s+(?:agreed|declared|understood)\s+and\s+(?:declared|agreed)",
         r"all\s+other\s+terms\s+and\s+conditions\s+remain\s+unaltered",
         r"in\s+consideration\s+of\s+(?:the\s+)?additional\s+premium",
@@ -164,6 +164,18 @@ _COMMON_RULES = (
     "'approximately 6 km'. Keep all digits in amounts.\n"
     "- Dates: return exactly as written in the document (do not reformat).\n"
     "- Do NOT write sentences or narrative. Single values / short lines only.\n"
+    "- SOURCE ROLES: distinguish policy contract/endorsement, survey observation, "
+    "incident account, statement body, movement record, cargo tally, inventory, "
+    "repair estimate, formal claim and financial document. One document may have "
+    "multiple roles. A filename or document type alone proves no fact.\n"
+    "- PROPERTY: item_quantities must carry the printed category and condition. "
+    "Safe stock, cargo tally, shortage and insured inventory are not damage. "
+    "affected_item_name requires explicit observed/reported/claimed damage or repair linkage.\n"
+    "- EVENTS: meeting, arrival, discovery, incident, intimation, survey and repair "
+    "dates/times are distinct. Never put a meeting time in time_of_loss. "
+    "Keep preliminary estimates, intimated loss, formal claim and assessed loss distinct.\n"
+    "- TESTIMONY: 'statement recorded: yes' is metadata, never statement content. "
+    "Do not convert an incident summary or meeting discussion to testimony.\n"
     "- If the document lists items individually (e.g. Male MC4, Female MC4, "
     "conduit pipe), list ALL of them with their exact quantities — never lump "
     "as 'accessories'.\n"
@@ -231,7 +243,8 @@ _DOC_FIELDS: Dict[str, Dict[str, str]] = {
         "affected_item_name": "The FULL 'Occurrence of loss' / affected-items line VERBATIM with ALL quantities and item types (e.g. 'Cable & Connector - 263 Nos / Conduit Pipe 1500 mtr / 5.07 KM Cable'). Do not summarise.",
         "item_quantities": ("EVERY distinct stolen/damaged/affected item listed anywhere in "
                             "this document, one entry each, exactly as printed. JSON array of "
-                            "{item, specification, quantity, unit, category, context}. 'context' "
+                            "{item, specification, quantity, unit, category, condition, context}. "
+                            "'condition' is the source's exact damage/safe/shortage wording for this row, else null. 'context' "
                             "is where / how the item was held, carried or used and where it came "
                             "from, in a few words, ONLY as this document states it (e.g. "
                             "'withdrawn by cheque no. 123 from the bank; kept in the vehicle's "
@@ -260,7 +273,7 @@ _DOC_FIELDS: Dict[str, Dict[str, str]] = {
         "estimated_loss": "The INITIAL ESTIMATE of the loss — an amount the document itself labels as estimated / estimate / approximate / intimated loss. Keep all digits. This is NOT the amount later claimed: never put a figure labelled claim bill, claim amount, final claim or revised claim here, and never put an invoice total here.",
         "cause_of_loss_short": "Cause of loss as stated in the JIR (short, verbatim — not your own words).",
         "security_guards": "Security guard count if stated, e.g. 'Day: 11, Night: 11'. Verbatim. If not stated, null.",
-        "cctv_detail": "CCTV detail / count if stated, e.g. '18 Nos.'. If not stated, null.",
+        "cctv_detail": "Complete CCTV count AND functionality/footage status with all negations and attribution. Do not truncate after the camera count. If absent, null.",
         "security_arrangement": "Name of the security agency / arrangement if stated (e.g. 'Mahalaxmi Security Agency'). If not stated, null.",
         "project_capacity": "Project capacity (AC/DC) if stated.",
         "commissioning_date": "Commissioning date if stated.",
@@ -2111,7 +2124,7 @@ def build_repo(
     # they were extracted (e.g. OCR improved after a pipeline fix — without
     # the hash check, garbage fields extracted from bad OCR live forever).
     src_hash = {
-        fn: hashlib.md5(" ".join(tx for _, _, tx in fpages)
+        fn: hashlib.md5(("roles-events-1\n" + " ".join(str(pn) + ":" + tx for _, pn, tx in fpages))
                         .encode("utf-8", "ignore")).hexdigest()
         for fn, fpages in groups.items()
     }
@@ -2317,6 +2330,9 @@ def build_repo(
             if _p8_route["read"]:
                 return fn, _p8_policy_doc(fn, dtype, _lay, _p8_route)
         question = _build_doc_question(dtype, fn)
+        from backend.rag.source_roles import classify_source_roles
+        roles = classify_source_roles('\n'.join(tx for _, _, tx in groups[fn]))
+        question += '\nContent-derived source roles (a document may have several): ' + ', '.join(roles or ['SOURCE_ROLE_AMBIGUOUS'])
         # U-3: read the WHOLE document. One window = one call, exactly as
         # before. A document longer than the window is split on page boundaries
         # and each part extracted, then merged — instead of being head-truncated
@@ -2634,10 +2650,15 @@ def build_repo(
     for fn, data in documents.items():
         # ensure doc_types reflects every doc we kept
         doc_types.setdefault(fn, data.get("doc_type", "GENERAL"))
+        from backend.rag.source_roles import classify_source_roles, ROLE_VERSION
+        data["source_roles"] = classify_source_roles("\n".join(tx for _, _, tx in groups.get(fn, [])))
+        data["source_role_version"] = ROLE_VERSION
         _fp = data.get("field_pages") or {}
         for k, v in (data.get("fields") or {}).items():
             by_field.setdefault(k, []).append({"value": v, "source": fn,
                                                "pages": _fp.get(k, ""),
+                                               "source_roles": data["source_roles"],
+                                               "fact_status": "RECORDED_IN_DOCUMENT",
                                                "doc_type": data.get("doc_type")})
 
     # ── The bundle the NARRATIVE gets ────────────────────────────────────────

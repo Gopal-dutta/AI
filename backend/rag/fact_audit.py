@@ -105,6 +105,26 @@ def _json_rows(v: Any) -> list:
     return rows if isinstance(rows, list) else []
 
 
+def _retained(value, rendered):
+    """Conservative textual retention; a populated field is not a match.
+
+    Ignore currency grouping, whitespace and markup, never letters or digits.
+    Semantic paraphrases stay visible for review instead of receiving a PASS.
+    """
+    def norm(v):
+        text = re.sub(r'<[^>]+>', ' ', str(v)).casefold()
+        text = re.sub(r'(?<=\d),(?=\d)', '', text)
+        text = re.sub(r'\b(\d{1,2})/(\d{1,2})/(\d{4})\b', r'\1-\2-\3', text)
+        return re.sub(r'\s+', ' ', text).strip()
+    if isinstance(value, list):
+        return all(_retained(v, rendered) for v in value)
+    if isinstance(value, dict):
+        return all(_retained(v, rendered) for k, v in value.items()
+                   if k not in ('source', 'source_file', 'source_pages', 'page', 'relevance') and not _blank(v))
+    target = norm(value)
+    return bool(target) and any(re.search(r'(?<!\w)'+re.escape(target)+r'(?!\w)', norm(v)) for v in rendered)
+
+
 def audit_facts(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[str, Any],
                 department: str, printed: Iterable[str],
                 page_kinds: Dict[str, Dict[str, str]] = None) -> Dict[str, Any]:
@@ -153,17 +173,24 @@ def audit_facts(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[str, An
                  if not _blank(fields.get("fire_covered_items")) else
                  not_app.append(dict(fact, why="no listed item is named by the claim")))
             elif k in _NARRATIVE_EVIDENCE:
-                if fn in in_bundle:
+                # Being sent in a prompt is not evidence of surviving output.
+                # Exact retention is deliberately conservative; a paraphrase
+                # requires an explicit later semantic review, never a free PASS.
+                value = re.sub(r"\s+", " ", str(v)).strip().casefold()
+                rendered = " ".join(re.sub(r"\s+", " ", str(fields.get(f) or "")).casefold()
+                                    for f in printed)
+                if value and value in rendered:
                     mapped.setdefault(k, []).append(fn)
                 else:
-                    unacc.append(dict(fact, why="its document is not in the narrative bundle"))
+                    unacc.append(dict(fact, why="narrative retention requires confirmation" if fn in in_bundle
+                                      else "its document is not in the narrative bundle"))
             elif not fkeys:
                 not_app.append(dict(fact, why="no %s report field" % (
                     "Fire" if fire else "Engineering")))
-            elif any(not _blank(fields.get(f)) for f in fkeys):
+            elif _retained(v, [fields.get(f, '') for f in fkeys]):
                 mapped.setdefault(k, []).append(fn)
             else:
-                unacc.append(dict(fact, why="report field %s is empty" % "/".join(fkeys)))
+                unacc.append(dict(fact, why="report field %s does not retain the source value" % "/".join(fkeys)))
 
     # Policy rows: selected for the report vs held back (with the reason).
     if fire:
@@ -177,7 +204,12 @@ def audit_facts(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[str, An
             if ln.strip()[:1] in ("•", "➤"))
         held = _json_rows(fields.get("_clause_candidates"))
     material = sum(len(v) for v in mapped.values()) + len(unresolved) + len(not_app) + len(unacc)
+    from backend.rag.report_contract import field_statuses
+    supported = {f for doc in (repo.get('documents') or {}).values()
+                 for key, value in (doc.get('fields') or {}).items() if not _blank(value)
+                 for f in fmap.get(key, [])}
     return {
+        "field_contract": field_statuses(fields, supported, 'POST_EXTRACTION'),
         "department": "Fire" if fire else "Engineering",
         "documents_processed": len(docs_out),
         "pages_processed": sum(x["pages"] for x in docs_out),

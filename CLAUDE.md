@@ -1271,8 +1271,8 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
   text does not carry) and translation fidelity all PASS; a statement read from an
   IMAGE (scan / photo / handwriting) never passes automatically. Otherwise the record
   is `STATEMENT_REQUIRES_CONFIRMATION`: the Builder shows the draft as "Requires
-  statement verification" with the unverified words, the report prints the red user
-  slot, and the surveyor's edit becomes the quotation.
+  statement verification" with the unverified words, the report omits the unverified
+  quotation, and the surveyor's confirmed edit becomes the quotation.
 - **Policy content follows the contract** (`policy_particulars`): the printed total
   ('Total Sum Insured' / 'Total SI' / 'Total S.I.' with or without '(INR)', on a
   contract page only), a schedule of ONE row anchored on its own total row, the
@@ -1599,9 +1599,7 @@ PYTHONPATH=D:/New_2.0 venv/Scripts/python.exe -c "import io,json;from backend.ap
 
 Rasterise the PDF with `fitz` and read the PNGs. Set
 `sys.stdout.reconfigure(encoding='utf-8')` — the console is cp1252 and any
-non-Latin print crashes. **`_render_pdf` writes to the case's canonical filename
-and OVERWRITES the existing output**: fine when re-rendering the same case with
-fixes, never with fabricated data. Point `REPORTS_DIR` at a temp folder for
+non-Latin print crashes. Renderers write each download into a unique output directory, preserving its human-facing filename. They never overwrite another request's artifact. Point `REPORTS_DIR` at a temp folder for
 synthetic renders AND stub `env_loader.load_project_env`, because `.env` reclaims
 `REPORTS_DIR` with `override=True` on any later load.
 
@@ -1612,79 +1610,67 @@ as `AttributeError: Open.SaveAs`.
 
 ---
 
-# CURRENT IMPLEMENTATION STATE
+## 14. Evidence and canonical state contracts
 
-*Replace this whole section when the next implementation completes. Do not append.*
+- Source roles are content-based and may overlap (`source_roles.py`). A filename or
+  document classification is not proof that a row is damaged or a statement exists.
+  Row-specific damage/loss or explicit repair linkage is required. Inventory,
+  cargo tally, shortage and intact property retain separate relationships.
+- `fact_semantics.py` retains source-specific events and amount roles. Initial
+  estimates, intimated loss and formal claims have separate report fields.
+  Meeting times do not populate loss time. Conflicting facts remain source-specific.
+- OCR is an unverified transcription. Preserve raw text, page, source hash,
+  provider/job and quality state. Use `native_pdf.inspect_pdf_routing` everywhere;
+  rejected invisible text never becomes a fallback. No LLM readability rewrite may
+  replace the source transcription. Missing/unreadable pages need diagnostics.
+- Quote/Unquote requires complete source coverage and exact English fidelity, or
+  the surveyor's explicitly verified edit. Metadata saying a statement exists is
+  insufficient. Image readings and translations require source/semantic review.
+  Unverified statements never become quoted testimony or evidence for other prose.
+- Extract policy SI, declared values, limits and every excess candidate independently
+  of applicability. Never select the largest amount as headline SI. Monetary
+  provisions whose applicability is unresolved remain labelled policy references.
+- Material-fact accounting checks retention of the source value; sending a fact in
+  a prompt or populating a different value is not retention. Conservative comparison
+  may flag a legitimate paraphrase for review. Do not rewrite facts to silence it.
+- Lifecycle ownership is explicit in `report_contract.py`. Narrative fields await
+  their owner stage before completeness is assessed. Diagnostics must distinguish
+  absent, conflicting, withheld, missing-supported and unconfirmed values.
+- Explicit narrative preparation is the generation action. GET, report assembly,
+  DOCX and PDF reuse saved evidence and never call a provider, including when a
+  request carries `force_regenerate`. A completed asset owns its intentional blanks.
+- Normalize factual state before persistence. A `canonical_snapshot` is immutable:
+  renderers work on isolated copies and use context-local formatting state. Save
+  current workspace revisions under an interprocess lock with atomic replacement.
+- Manual field edits belong to department/report type, record original provenance,
+  and survive derived-version refresh. Explicit deletion must not resurrect from
+  common cache. Content hashes invalidate changed bytes even with equal timestamps.
+  Old narrative versions/source revisions require explicit regeneration, never a
+  read-time provider call. Unsupported report profiles fail explicitly.
+- Unknown cost is not zero. Provider retry/usage accounting remains governed by
+  the existing completion contract and strict transport boundary. Tests use fake
+  transports and isolated persistence, never live provider credentials or ledgers.
 
-**Pass:** 04518 final live-findings repair (2026-10-09, branch `report-live-findings-final-review`, from `9c1d4a5`) --
-OFFLINE only (zero provider / network calls), on the saved state of the controlled 04518 run
-(`D:\FIRE_04518_FINAL_CONTROLLED_20261008_185334`, USD 0.185957; spend USD 20.300810 / 25.00). Fixed: the cause
-stored as `affected_item_name` (a prefetch 'last resort' fallback) and the broken Regarding ('loss/damage to Due to
-flood ... due to due to flood', the API product), section headings leaking into bodies, dd/mm vs dd-mm dates on the
-screen, '-,' address junk + SHOUTING / 'Block-taraiya' casing, the Insured's Claim listing 18 items, support records
-with no source, the unverified statement backing Observations, OCR-garbled specifications in the items table (§5.8,
-§6.3, §6.5, §6.7). Guard `ng3`; narrative asset `fire-n5`, `DERIVED_VERSION` 2026-10-08.r1 UNCHANGED (every stored
-value these rules change is neutralised at hand-over / render, so 04518's saved state stays current -- no billed
-refresh); `EXTRACT_VERSION` p8.7, `MAPPING_VERSION` p9.5, v2 suffix unchanged; `POLICY_ENGINE` default `v1`. No
-grounded excess exists for 04518: the EXCESS slot stays the user fill. The handwritten statement is untouched and
-STATEMENT_REQUIRES_CONFIRMATION: the next step is the SURVEYOR's confirmation of it in the Builder, then one DOCX +
-one PDF (no provider call needed). Bare 'The insured stated that ...' attribution follows the same pending-statement
-gate: re-attributed to independent documentary evidence or removed. The OCR-noise rule reads price cells only.
+## 15. Offline validation tiers
 
-The P11 record below is as last committed (`86c5041`); neither Fire pass touched P8 / P9 or the 03986 audit.
+Use `venv\Scripts\python.exe tools/run_validation.py --tier static` for syntax and
+whitespace checks; `--tier smoke --suite NAME` for a local change; `--tier component
+--subsystem ocr|policy|narrative|builder|cost` for a subsystem; and `--tier full` for
+release validation including compileall. Repeat `--suite` for a focused selection.
+`--changed-files` is a routing aid, not proof of complete coverage.
 
-**Pass:** Policy Intelligence Engine **P11 — IN PROGRESS.** The authorized real policy-only 03986 validation runs
-against ONE audit (`D:\P11B_03986_FINAL_POLICY_20261005_180157`): p8.6 P8 PASSED (6 calls, USD 0.465237); p9.2 was
-Markdown-fenced and strictly rejected (USD 0.029568); p9.3 (native structured output, after A85 – A87 and the p8.7
-migration) was INCOMPLETE — 21 cross-type answers (USD 0.029090) — repaired as A88 (p9.4, a const branch per id).
-**The real p9.4 attempt WAS made once (after `6b26ea2`)**: Anthropic refused it with HTTP 400 BEFORE generation —
-47 optional schema parameters, limit 24 — request `req_011CfkQ2cH2bTgfWkY1aRQAy`; 0 P8 calls, 0 records, no mapping
-installed, no derive / report. Its cost is UNKNOWN (H3), never $0: **audit known spend USD 0.523895, unknown-cost
-attempts 1**. Repaired OFFLINE as **A89** (P9 schema grouped by record type, `MAPPING_VERSION` p9.5) plus an
-audit-bound, one-transport acknowledgement mechanism for that one historical unknown attempt — implemented and
-tested offline; **no live acknowledgement has been created or consumed**. `POLICY_ONLY_CLOUD_BASELINE` = FAIL / NOT
-frozen. **No real p9.5 call is authorized: real p9.5 NOT RUN, awaiting the user's approval.** No report
-generation; no Project 2. `POLICY_ENGINE` defaults to `v1`; every v1 path is retained; v2 stays non-default. Evidence: `POLICY_ENGINE_CHANGELOG.md` "P11".
+Narrative preparation serializes by the case/report asset across application
+processes and rechecks saved state under that lock. Renderers consume isolated
+copies of canonical snapshots; each download owns a unique output directory.
 
-**Versions:** `EXTRACT_VERSION` p8.7, `MAPPING_VERSION` p9.5, v2 stamp `+policy_engine.v2.p9.a87`; v1
-`DERIVED_VERSION` 2026-10-06.f1 (the Fire pass). The runner's cost cap is CUMULATIVE for the audit.
+The runner copies source/assets to a temporary sandbox, strips credentials,
+redirects persistence, and installs an audit-hook network/live-write guard. Safety
+refusals fail the suite. Logs, durations, failed-check counts and slowest suites are
+saved under `audit/validation`. Never interpret an exit-code-only suite as a known
+number of assertions. The synthetic corpus uses scripted model output and does
+not certify real OCR/model accuracy. Marine and Fire FSR remain unimplemented;
+unsupported layouts must never borrow another department's schema silently.
 
-### Open work
-
-0. Fire pilot 04555, only after key rotation is confirmed and approved: `rebuild_case.py AKG/DL/26-27/04555
-   --occurrence` (dry run first; the doc_repo stays — a forced Fire refresh re-extracts every document anyway, its
-   stored profiles are an Engineering run's, and with the previous repo present the stale-override cleanup runs),
-   backend started with `POLICY_ENGINE=v2` and `/api/health` asserting it, ONE forced Fire refresh, ONE explicit
-   narrative request, one DOCX + one PDF. chat.db still holds that case's full Builder autosave from the failed run
-   (contaminated insurer header, short-circuit cause): back it up / move it aside with `--overrides` only with the
-   operator's consent. Known engine-side observations, not changed here: S0 routed the claim-summary image as a
-   "schedule" (P8 read it as a policy; the Fire layer ranks it below the printed schedule); P8 quarantined the BLUS
-   item rows (flattened table text — recovered from geometry outside the engine); the P8 legacy projection read the
-   financiers as co-insurers; P9 left the sections uncertain; a JIR "night shift of 30-09" produced a surveyor-only
-   date-of-loss FACT_CONFLICT. Every existing Fire case's saved narrative (no `fire-n3` marker) is regenerated ONCE at
-   its next explicit narrative request.
-1. Only after the user's explicit authorization: the operator acknowledgement of the p9.4 HTTP 400 attempt
-   (`--acknowledge-unknown 0e5b3654…f0 --provider-request-id req_011CfkQ2cH2bTgfWkY1aRQAy --evidence
-   p94-run/real_stderr.txt`), then ONE real p9.5 `policy_mapping` call into the same audit (`--allowed-operations
-   policy_mapping`, cumulative cap); provider acceptance of the p9.5 schema is not yet proven. Then the baseline
-   decision.
-2. 03986 has NO saved ILA occurrence: `--through-report` stops in PRECHECK until one is saved.
-3. Before v2 becomes default: real per-stage tokens / USD / latency; the wording-index tier; a case switched between
-   engines shares the field cache; rolling back from v2 re-extracts every native-read policy document under v1.
-4. No stored case has a BI / ALOP section (BI validated on synthetic goldens only). Stored cases keep their v1-era
-   policy extraction under v2 until re-read (`tools/rebuild_case.py <CASE> --extraction`, billed); stored Fire
-   policy reads have no `section_terms` until re-read.
-5. Pre-existing reds, unrelated to the engine: `test_integrity_gate` (a completed document's fields),
-   `test_plan_guards` U-9 / X-13, `test_fire_ila_corrections` (04118 eyewitness section),
-   `test_claim_amount_business` (5) and `test_report_content_43` (6) (the insured-business web lookup is opt-in
-   since `a034758`). `test_frontend_contract` SKIPs with no saved case state on disk.
-6. Carried over: `doc_repo.py:106` endorsement regex holds literal BACKSPACE characters; the Engineering narrative
-   can still state a disputed rating; field cache / `ILA.json` keyed by report type only; unbounded
-   `storage/generated_reports/`; three session-id sanitizers; `DELETE /api/workspace/{sid}` does not clear field
-   memory; CORS `*` with no auth -- **do not expose the API beyond localhost**; `_external_knowledge` sends the raw
-   question to DuckDuckGo; the two rotted legacy drivers; unlisted ad-hoc `tools/test_*.py` scripts are not
-   offline-guaranteed (`test_llm_provider` makes HTTP requests); person-name completion wired for the insured only;
-   Sarvam OCR spend is not in the LLM ledger; synthetic artefacts the old runner suite wrote into real storage are in
-   `storage/_quarantine_synthetic_tests_20261005/`; D-drive validation folders (`D:\P11B_*`, `D:\New_2.0_*`) are
-   kept until a separate archive pass after P11 closes.
-   **Bump `DERIVED_VERSION` whenever a change alters WHAT a versioned derived field contains.**
+`tools/field_trace.py` compares saved source facts, extracted/canonical/Builder
+values and DOCX/PDF text. Missing stages remain `STAGE_UNAVAILABLE`; textual
+presence does not establish semantic correctness. Keep real audit traces local.

@@ -390,6 +390,8 @@ def t_case_list_is_cached():
 def t_digital_page_is_not_rotated():
     print("\nE11. a digital page is never auto-rotated")
     from backend.ocr import engine as ENG
+    from backend.ocr import native_pdf as NP
+    old_routing = NP.inspect_pdf_routing
 
     rotations = [0]
     _rot, _plumb, _scan = ENG._auto_rotate, ENG._plumber_page, ENG._scanned_page_set
@@ -402,15 +404,17 @@ def t_digital_page_is_not_rotated():
     ENG._auto_rotate = _count_rot
     ENG._plumber_page = lambda p, i: good
     ENG._scanned_page_set = lambda p: set()
+    NP.inspect_pdf_routing = lambda p: {'pages': [{'route': 'NATIVE_ACCEPTED', 'native_text': good}]}
     try:
         idx, text, method = ENG._process_page("x.pdf", 0, object(), 1, "d")
         ok(rotations[0] == 0,
            "the digital fast path costs no rotation (5 Tesseract calls saved)")
-        ok(text == good and method.startswith("plumber"),
+        ok(text == good and method == "native_pdf",
            "and it still returns the pdfplumber text")
 
         # A scanned page must STILL be rotated before OCR reads the image.
         ENG._scanned_page_set = lambda p: {0}
+        NP.inspect_pdf_routing = lambda p: {'pages': [{'route': 'OCR_REQUIRED'}]}
         _mode = os.environ.get("LLM_MODE")
         os.environ["LLM_MODE"] = "local"
         ENG._tesseract_ocr = lambda img: ("", 0.0)
@@ -428,6 +432,7 @@ def t_digital_page_is_not_rotated():
     finally:
         ENG._auto_rotate, ENG._plumber_page = _rot, _plumb
         ENG._scanned_page_set = _scan
+        NP.inspect_pdf_routing = old_routing
 
 
 # ── E12 ──────────────────────────────────────────────────────────────────────

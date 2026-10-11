@@ -194,6 +194,14 @@ def t_fields_and_report():
                 for i in ITEM_ROWS],
         },
     }})
+    # A stock statement alone establishes inventory, never affected property.
+    from backend.rag.repo_fill import pick_loss_item_list
+    ck(pick_loss_item_list(repo) is None, 'inventory alone must not become damage')
+    # Independent formal claim linkage makes these particular rows affected.
+    claimed = {"doc_type": "GENERAL", "fields": {"item_quantities": [
+        {"category": "Cooking appliances", "name": i[0], "condition": "Reported stolen",
+         "specification": i[1], "quantity": i[2], "unit": i[3]} for i in ITEM_ROWS]}}
+    repo = make_repo(dict(repo['documents'], **{'Formal claim.txt': claimed}))
     fields, prov = {}, {}
     fill_exact_fields(repo, fields, prov)
     ck(fields.get("policy_no") == "EX/XL/0000/00000001",

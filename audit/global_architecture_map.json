@@ -1,0 +1,7965 @@
+{
+  "starting_sha": "be663511063bd29471ad5eed19509b42555d948c",
+  "protected_expected_sha": "86c5041ac293130c3acd758581f1a0b4f86ed040",
+  "protected_observed_sha": "c0a64cea2c2e81bcbccafcbc98d2a0523d1a84f4",
+  "status": "code inventory, not a certification of every path",
+  "stages": [
+    {
+      "stage": "file-type detection",
+      "module": "backend/api/upload.py",
+      "input": "uploaded bytes/name",
+      "output": "allowed file",
+      "schema": "extension allowlist",
+      "cache": "none",
+      "symbols": [
+        {
+          "name": "_prune_progress",
+          "line": 44
+        },
+        {
+          "name": "_sanitize",
+          "line": 54
+        },
+        {
+          "name": "_upload_dir",
+          "line": 59
+        },
+        {
+          "name": "_run_ingestion",
+          "line": 68
+        },
+        {
+          "name": "case_report_profile",
+          "line": 204
+        },
+        {
+          "name": "upload_files",
+          "line": 226
+        },
+        {
+          "name": "upload_status",
+          "line": 268
+        },
+        {
+          "name": "list_workspaces",
+          "line": 275
+        },
+        {
+          "name": "list_files",
+          "line": 285
+        },
+        {
+          "name": "clear_workspace",
+          "line": 302
+        },
+        {
+          "name": "_prefetch_ref_no",
+          "line": 378
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "native/scanned routing",
+      "module": "backend/ocr/native_pdf.py",
+      "input": "PDF bytes",
+      "output": "per-page decision",
+      "schema": "routing dict",
+      "cache": "none",
+      "symbols": [
+        {
+          "name": "_tokens",
+          "line": 18
+        },
+        {
+          "name": "_quality",
+          "line": 26
+        },
+        {
+          "name": "_agreement",
+          "line": 45
+        },
+        {
+          "name": "_same_glyph_content",
+          "line": 50
+        },
+        {
+          "name": "inspect_pdf_routing",
+          "line": 61
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "OCR",
+      "module": "backend/ocr/sarvam_doc_ai.py",
+      "input": "source/pages",
+      "output": "located transcription",
+      "schema": "version/source_hash/pages/accounting",
+      "cache": "content hash + adapter + language",
+      "symbols": [
+        {
+          "name": "selected",
+          "line": 39
+        },
+        {
+          "name": "_positive_setting",
+          "line": 44
+        },
+        {
+          "name": "_write_cache",
+          "line": 57
+        },
+        {
+          "name": "_cached",
+          "line": 69
+        },
+        {
+          "name": "read_cached_document",
+          "line": 103
+        },
+        {
+          "name": "_record",
+          "line": 120
+        },
+        {
+          "name": "_usage",
+          "line": 132
+        },
+        {
+          "name": "_download_contract",
+          "line": 144
+        },
+        {
+          "name": "_json_member",
+          "line": 170
+        },
+        {
+          "name": "_private_artifact_logs",
+          "line": 181
+        },
+        {
+          "name": "_page_content",
+          "line": 202
+        },
+        {
+          "name": "_digitise",
+          "line": 273
+        },
+        {
+          "name": "extract_document",
+          "line": 393
+        },
+        {
+          "name": "_extract_document",
+          "line": 398
+        }
+      ],
+      "paid": true,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "bounded provider recovery; inspect entry symbols",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "retry/cache miss",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "legacy OCR",
+      "module": "backend/ocr/engine.py",
+      "input": "PDF/image",
+      "output": "page text",
+      "schema": "pages/method",
+      "cache": "OCR cache",
+      "symbols": [
+        {
+          "name": "_google_vision_ocr",
+          "line": 81
+        },
+        {
+          "name": "_local_ocr_enabled",
+          "line": 126
+        },
+        {
+          "name": "_load_doctr",
+          "line": 139
+        },
+        {
+          "name": "_scanned_page_set",
+          "line": 183
+        },
+        {
+          "name": "_scanned_page_set_cached",
+          "line": 193
+        },
+        {
+          "name": "_find_tesseract",
+          "line": 256
+        },
+        {
+          "name": "_find_poppler",
+          "line": 266
+        },
+        {
+          "name": "_garble_score",
+          "line": 296
+        },
+        {
+          "name": "_is_text_usable",
+          "line": 358
+        },
+        {
+          "name": "_text_confidence",
+          "line": 363
+        },
+        {
+          "name": "_doctr_ocr_image",
+          "line": 373
+        },
+        {
+          "name": "_quick_quality_check",
+          "line": 646
+        },
+        {
+          "name": "_auto_rotate",
+          "line": 674
+        },
+        {
+          "name": "_remove_scan_borders",
+          "line": 714
+        },
+        {
+          "name": "_preprocess_for_tesseract",
+          "line": 731
+        },
+        {
+          "name": "_get_tess_lang",
+          "line": 773
+        },
+        {
+          "name": "_safe_tess_data",
+          "line": 794
+        },
+        {
+          "name": "_tesseract_ocr",
+          "line": 813
+        },
+        {
+          "name": "_llm_clean_ocr_text",
+          "line": 852
+        },
+        {
+          "name": "_plumber_all_pages",
+          "line": 982
+        },
+        {
+          "name": "_plumber_page",
+          "line": 1029
+        },
+        {
+          "name": "_cache_dir",
+          "line": 1044
+        },
+        {
+          "name": "_content_key",
+          "line": 1051
+        },
+        {
+          "name": "_cache_path",
+          "line": 1065
+        },
+        {
+          "name": "_load_cache",
+          "line": 1080
+        },
+        {
+          "name": "_save_cache",
+          "line": 1102
+        },
+        {
+          "name": "_save_partial",
+          "line": 1120
+        },
+        {
+          "name": "_process_page",
+          "line": 1135
+        },
+        {
+          "name": "extract_pdf_text",
+          "line": 1271
+        },
+        {
+          "name": "extract_image_text",
+          "line": 1454
+        },
+        {
+          "name": "_ocr_page_image",
+          "line": 1506
+        }
+      ],
+      "paid": true,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "bounded provider recovery; inspect entry symbols",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "retry/cache miss",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "page evidence",
+      "module": "backend/rag/report_prefetch.py",
+      "input": "source documents",
+      "output": "Page tuples",
+      "schema": "filename/page/text",
+      "cache": "stored OCR",
+      "symbols": [
+        {
+          "name": "_ordinal",
+          "line": 44
+        },
+        {
+          "name": "_report_count_dir",
+          "line": 57
+        },
+        {
+          "name": "_load_counts",
+          "line": 63
+        },
+        {
+          "name": "_save_counts",
+          "line": 81
+        },
+        {
+          "name": "_record_extraction_event",
+          "line": 91
+        },
+        {
+          "name": "_gc",
+          "line": 145
+        },
+        {
+          "name": "_fmt_inr",
+          "line": 148
+        },
+        {
+          "name": "_fmt_name",
+          "line": 158
+        },
+        {
+          "name": "_strip_md",
+          "line": 167
+        },
+        {
+          "name": "_fix_spacing",
+          "line": 174
+        },
+        {
+          "name": "_clean",
+          "line": 203
+        },
+        {
+          "name": "_is_garbage",
+          "line": 227
+        },
+        {
+          "name": "_is_blankish",
+          "line": 231
+        },
+        {
+          "name": "_prime_policy_v2",
+          "line": 255
+        },
+        {
+          "name": "_mapping_call",
+          "line": 286
+        },
+        {
+          "name": "_save_policy_mapping",
+          "line": 303
+        },
+        {
+          "name": "_api_locks",
+          "line": 314
+        },
+        {
+          "name": "_restore_api_authoritative",
+          "line": 331
+        },
+        {
+          "name": "_canonical_parties",
+          "line": 349
+        },
+        {
+          "name": "JSONParseResult",
+          "line": 395
+        },
+        {
+          "name": "_robust_json_parse",
+          "line": 400
+        },
+        {
+          "name": "_looks_like_excess_clause",
+          "line": 485
+        },
+        {
+          "name": "_extract_excess_clause",
+          "line": 504
+        },
+        {
+          "name": "_normalize_appointed_by",
+          "line": 533
+        },
+        {
+          "name": "_extract_survey_value",
+          "line": 634
+        },
+        {
+          "name": "_parse_survey_fields",
+          "line": 657
+        },
+        {
+          "name": "_build_doc_repo",
+          "line": 737
+        },
+        {
+          "name": "_get_all_pages",
+          "line": 868
+        },
+        {
+          "name": "_security_personnel_window",
+          "line": 1030
+        },
+        {
+          "name": "_extract_jir_regex_fields",
+          "line": 1048
+        },
+        {
+          "name": "_resolve_full_address",
+          "line": 1348
+        },
+        {
+          "name": "_extract_insurer_claim_no",
+          "line": 1505
+        },
+        {
+          "name": "_extract_co_insurer_highest_share",
+          "line": 1510
+        },
+        {
+          "name": "_extract_insurer_from_policy_header",
+          "line": 1562
+        },
+        {
+          "name": "_extract_co_insurance_table",
+          "line": 1601
+        },
+        {
+          "name": "_extract_policy_section_block",
+          "line": 1714
+        },
+        {
+          "name": "_extract_named_clauses_block",
+          "line": 1829
+        },
+        {
+          "name": "_extract_schedule_label_value",
+          "line": 1966
+        },
+        {
+          "name": "_strict_addr_clean",
+          "line": 2098
+        },
+        {
+          "name": "_normalize_lengths_to_km",
+          "line": 2167
+        },
+        {
+          "name": "_pick_richest",
+          "line": 2198
+        },
+        {
+          "name": "_clean_section_bleed",
+          "line": 2208
+        },
+        {
+          "name": "_extract_clauses",
+          "line": 2236
+        },
+        {
+          "name": "_extract_warranties",
+          "line": 2254
+        },
+        {
+          "name": "_extract_conditions",
+          "line": 2264
+        },
+        {
+          "name": "_extract_exclusions",
+          "line": 2275
+        },
+        {
+          "name": "_extract_covers",
+          "line": 2285
+        },
+        {
+          "name": "_extract_co_insurance_as_text",
+          "line": 2306
+        },
+        {
+          "name": "_extract_insurer_claim_no_impl",
+          "line": 2317
+        },
+        {
+          "name": "_smart_excess_selection",
+          "line": 2377
+        },
+        {
+          "name": "_normalize_email_case",
+          "line": 2469
+        },
+        {
+          "name": "_filter_section8_bullets",
+          "line": 2485
+        },
+        {
+          "name": "_strip_doc_references",
+          "line": 2640
+        },
+        {
+          "name": "_apply_section8_filter",
+          "line": 2675
+        },
+        {
+          "name": "_set_hardcoded_defaults",
+          "line": 2686
+        },
+        {
+          "name": "_is_valid_si_amount",
+          "line": 2710
+        },
+        {
+          "name": "_is_valid_si_description",
+          "line": 2727
+        },
+        {
+          "name": "_window_text",
+          "line": 2763
+        },
+        {
+          "name": "_json_array_rows_checked",
+          "line": 2787
+        },
+        {
+          "name": "_json_array_rows",
+          "line": 2839
+        },
+        {
+          "name": "_ai_extract_sum_insured",
+          "line": 2852
+        },
+        {
+          "name": "_ai_extract_key_fields",
+          "line": 3120
+        },
+        {
+          "name": "_validate_date_of_appointment",
+          "line": 3213
+        },
+        {
+          "name": "_ai_policy_excess",
+          "line": 3286
+        },
+        {
+          "name": "_derive_deductible_excess",
+          "line": 3477
+        },
+        {
+          "name": "_post_process_fields",
+          "line": 3515
+        },
+        {
+          "name": "_flatten_markup",
+          "line": 4187
+        },
+        {
+          "name": "_doc_pages",
+          "line": 4206
+        },
+        {
+          "name": "_doc_texts",
+          "line": 4229
+        },
+        {
+          "name": "_has_survey_document",
+          "line": 4235
+        },
+        {
+          "name": "_get_survey_pages",
+          "line": 4283
+        },
+        {
+          "name": "_regex_scan",
+          "line": 4333
+        },
+        {
+          "name": "_batch_extract_llm",
+          "line": 4362
+        },
+        {
+          "name": "_generate_observation",
+          "line": 4521
+        },
+        {
+          "name": "precompute_report_assets",
+          "line": 4717
+        },
+        {
+          "name": "_precompute_report_assets",
+          "line": 4786
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "ingestion",
+      "module": "backend/rag/ingestion.py",
+      "input": "allowed files",
+      "output": "documents and nodes",
+      "schema": "Document metadata",
+      "cache": "ingestion meta",
+      "symbols": [
+        {
+          "name": "nyaai_api_headers",
+          "line": 31
+        },
+        {
+          "name": "nyaai_api_base",
+          "line": 35
+        },
+        {
+          "name": "use_nyaai",
+          "line": 38
+        },
+        {
+          "name": "nyaai_mode",
+          "line": 41
+        },
+        {
+          "name": "nyaai_ingest",
+          "line": 44
+        },
+        {
+          "name": "nyaai_check_job",
+          "line": 51
+        },
+        {
+          "name": "nyaai_query",
+          "line": 57
+        },
+        {
+          "name": "sanitize_id",
+          "line": 81
+        },
+        {
+          "name": "session_upload_dir",
+          "line": 85
+        },
+        {
+          "name": "_extract_text_from_file",
+          "line": 102
+        },
+        {
+          "name": "_extract_pdf_documents",
+          "line": 179
+        },
+        {
+          "name": "_page_is_truncated",
+          "line": 284
+        },
+        {
+          "name": "_page_starts_as_continuation",
+          "line": 316
+        },
+        {
+          "name": "_chunk_documents",
+          "line": 342
+        },
+        {
+          "name": "IngestionPipeline",
+          "line": 421
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "chunking",
+      "module": "backend/rag/intelligent_chunking.py",
+      "input": "page text",
+      "output": "chunks",
+      "schema": "TextNode",
+      "cache": "ingestion meta",
+      "symbols": [
+        {
+          "name": "Chunk",
+          "line": 43
+        },
+        {
+          "name": "DocumentIndex",
+          "line": 58
+        },
+        {
+          "name": "RetrievalHit",
+          "line": 68
+        },
+        {
+          "name": "normalize_whitespace",
+          "line": 73
+        },
+        {
+          "name": "normalize_query",
+          "line": 76
+        },
+        {
+          "name": "expand_query",
+          "line": 86
+        },
+        {
+          "name": "is_summary_question",
+          "line": 100
+        },
+        {
+          "name": "is_table_question",
+          "line": 103
+        },
+        {
+          "name": "is_field_lookup",
+          "line": 106
+        },
+        {
+          "name": "detect_section_type",
+          "line": 111
+        },
+        {
+          "name": "detect_chunk_type",
+          "line": 123
+        },
+        {
+          "name": "split_page_blocks",
+          "line": 135
+        },
+        {
+          "name": "_is_clause_start",
+          "line": 171
+        },
+        {
+          "name": "_split_smart_clauses",
+          "line": 178
+        },
+        {
+          "name": "_split_sentences",
+          "line": 204
+        },
+        {
+          "name": "_tokenize",
+          "line": 222
+        },
+        {
+          "name": "intelligent_chunk_pages",
+          "line": 226
+        },
+        {
+          "name": "chunks_to_text_nodes",
+          "line": 313
+        },
+        {
+          "name": "build_document_index",
+          "line": 328
+        },
+        {
+          "name": "tfidf_vector",
+          "line": 344
+        },
+        {
+          "name": "cosine_similarity",
+          "line": 351
+        },
+        {
+          "name": "bm25ish_score",
+          "line": 359
+        },
+        {
+          "name": "question_boost",
+          "line": 371
+        },
+        {
+          "name": "rank_chunks",
+          "line": 383
+        },
+        {
+          "name": "compact_chunk_text",
+          "line": 407
+        },
+        {
+          "name": "split_batches",
+          "line": 426
+        },
+        {
+          "name": "_sanitize_answer",
+          "line": 442
+        },
+        {
+          "name": "_balance_quotes",
+          "line": 504
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "embedding",
+      "module": "backend/rag/embedding_factory.py",
+      "input": "chunks",
+      "output": "vectors",
+      "schema": "embedding vector",
+      "cache": "model/dimensions/text",
+      "symbols": [
+        {
+          "name": "_record_embed_failure",
+          "line": 54
+        },
+        {
+          "name": "_chars_per_token",
+          "line": 63
+        },
+        {
+          "name": "_split_to_input_limit",
+          "line": 72
+        },
+        {
+          "name": "_emb_db",
+          "line": 139
+        },
+        {
+          "name": "_emb_key",
+          "line": 161
+        },
+        {
+          "name": "_emb_cache_get",
+          "line": 169
+        },
+        {
+          "name": "_emb_cache_put",
+          "line": 193
+        },
+        {
+          "name": "get_embed_cache_stats",
+          "line": 208
+        },
+        {
+          "name": "_OpenAIEmbedding",
+          "line": 212
+        },
+        {
+          "name": "get_embed_dim",
+          "line": 380
+        },
+        {
+          "name": "get_embedding_model",
+          "line": 390
+        }
+      ],
+      "paid": true,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "bounded provider recovery; inspect entry symbols",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "retry/cache miss",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "document profiling",
+      "module": "backend/rag/case_orchestrator.py",
+      "input": "page groups",
+      "output": "extraction plan",
+      "schema": "plan dict",
+      "cache": "none",
+      "symbols": [
+        {
+          "name": "estimate_tokens",
+          "line": 61
+        },
+        {
+          "name": "classify_workload",
+          "line": 78
+        },
+        {
+          "name": "context_budget_chars",
+          "line": 96
+        },
+        {
+          "name": "window_chars",
+          "line": 107
+        },
+        {
+          "name": "DocPlan",
+          "line": 125
+        },
+        {
+          "name": "CasePlan",
+          "line": 141
+        },
+        {
+          "name": "_billed_chars",
+          "line": 173
+        },
+        {
+          "name": "build_plan",
+          "line": 182
+        },
+        {
+          "name": "_selfcheck",
+          "line": 325
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "document roles",
+      "module": "backend/rag/doc_repo.py",
+      "input": "filename and content",
+      "output": "type / extraction fields",
+      "schema": "doc_type",
+      "cache": "repo src_hash/profile",
+      "symbols": [
+        {
+          "name": "_max_concurrent",
+          "line": 60
+        },
+        {
+          "name": "_CALL_GATE",
+          "line": 65
+        },
+        {
+          "name": "classify_document",
+          "line": 123
+        },
+        {
+          "name": "build_loss_context",
+          "line": 604
+        },
+        {
+          "name": "build_loss_context_key",
+          "line": 644
+        },
+        {
+          "name": "_policy_source_fingerprint",
+          "line": 657
+        },
+        {
+          "name": "extract_policy_structure",
+          "line": 672
+        },
+        {
+          "name": "extract_policy_structure_all",
+          "line": 787
+        },
+        {
+          "name": "_build_all_fields",
+          "line": 924
+        },
+        {
+          "name": "_field_menu_block",
+          "line": 946
+        },
+        {
+          "name": "_build_doc_question",
+          "line": 975
+        },
+        {
+          "name": "_provider_truncated",
+          "line": 1000
+        },
+        {
+          "name": "_parse_json_lenient",
+          "line": 1010
+        },
+        {
+          "name": "_parse_json_checked",
+          "line": 1016
+        },
+        {
+          "name": "_clean_value",
+          "line": 1115
+        },
+        {
+          "name": "_group_pages_by_file",
+          "line": 1133
+        },
+        {
+          "name": "_doc_text",
+          "line": 1142
+        },
+        {
+          "name": "_split_oversized",
+          "line": 1176
+        },
+        {
+          "name": "_window_overlap_pages",
+          "line": 1203
+        },
+        {
+          "name": "_doc_windows",
+          "line": 1210
+        },
+        {
+          "name": "_split_window",
+          "line": 1269
+        },
+        {
+          "name": "_merge_flat",
+          "line": 1299
+        },
+        {
+          "name": "_ps_row_key",
+          "line": 1320
+        },
+        {
+          "name": "_merge_policy_structure",
+          "line": 1334
+        },
+        {
+          "name": "_policy_bundle_cap",
+          "line": 1367
+        },
+        {
+          "name": "_build_cache_bundle",
+          "line": 1385
+        },
+        {
+          "name": "_xref_ident_lines",
+          "line": 1476
+        },
+        {
+          "name": "_build_xref_digest",
+          "line": 1493
+        },
+        {
+          "name": "_rejudge_rows_block",
+          "line": 1634
+        },
+        {
+          "name": "_norm_section",
+          "line": 1699
+        },
+        {
+          "name": "_section_terms_by_section",
+          "line": 1703
+        },
+        {
+          "name": "_terms_for_section",
+          "line": 1715
+        },
+        {
+          "name": "_section_evidence_block",
+          "line": 1730
+        },
+        {
+          "name": "rejudge_policy_relevance",
+          "line": 1757
+        },
+        {
+          "name": "_refresh_relevance_over",
+          "line": 1888
+        },
+        {
+          "name": "refresh_policy_relevance",
+          "line": 1939
+        },
+        {
+          "name": "schedule_signal_count",
+          "line": 2005
+        },
+        {
+          "name": "looks_like_schedule",
+          "line": 2011
+        },
+        {
+          "name": "_measured_from_full",
+          "line": 2026
+        },
+        {
+          "name": "build_repo",
+          "line": 2044
+        },
+        {
+          "name": "repo_get",
+          "line": 2693
+        },
+        {
+          "name": "fire_narrative_groups",
+          "line": 2730
+        },
+        {
+          "name": "repo_get_all",
+          "line": 2744
+        },
+        {
+          "name": "has_doc_type",
+          "line": 2749
+        },
+        {
+          "name": "_repo_dir",
+          "line": 2756
+        },
+        {
+          "name": "_repo_path",
+          "line": 2768
+        },
+        {
+          "name": "_save_repo",
+          "line": 2773
+        },
+        {
+          "name": "load_repo",
+          "line": 2800
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "evidence repository",
+      "module": "backend/rag/doc_repo.py",
+      "input": "pages + model extraction",
+      "output": "documents/by_field",
+      "schema": "repo dict",
+      "cache": "per-session JSON",
+      "symbols": [
+        {
+          "name": "_max_concurrent",
+          "line": 60
+        },
+        {
+          "name": "_CALL_GATE",
+          "line": 65
+        },
+        {
+          "name": "classify_document",
+          "line": 123
+        },
+        {
+          "name": "build_loss_context",
+          "line": 604
+        },
+        {
+          "name": "build_loss_context_key",
+          "line": 644
+        },
+        {
+          "name": "_policy_source_fingerprint",
+          "line": 657
+        },
+        {
+          "name": "extract_policy_structure",
+          "line": 672
+        },
+        {
+          "name": "extract_policy_structure_all",
+          "line": 787
+        },
+        {
+          "name": "_build_all_fields",
+          "line": 924
+        },
+        {
+          "name": "_field_menu_block",
+          "line": 946
+        },
+        {
+          "name": "_build_doc_question",
+          "line": 975
+        },
+        {
+          "name": "_provider_truncated",
+          "line": 1000
+        },
+        {
+          "name": "_parse_json_lenient",
+          "line": 1010
+        },
+        {
+          "name": "_parse_json_checked",
+          "line": 1016
+        },
+        {
+          "name": "_clean_value",
+          "line": 1115
+        },
+        {
+          "name": "_group_pages_by_file",
+          "line": 1133
+        },
+        {
+          "name": "_doc_text",
+          "line": 1142
+        },
+        {
+          "name": "_split_oversized",
+          "line": 1176
+        },
+        {
+          "name": "_window_overlap_pages",
+          "line": 1203
+        },
+        {
+          "name": "_doc_windows",
+          "line": 1210
+        },
+        {
+          "name": "_split_window",
+          "line": 1269
+        },
+        {
+          "name": "_merge_flat",
+          "line": 1299
+        },
+        {
+          "name": "_ps_row_key",
+          "line": 1320
+        },
+        {
+          "name": "_merge_policy_structure",
+          "line": 1334
+        },
+        {
+          "name": "_policy_bundle_cap",
+          "line": 1367
+        },
+        {
+          "name": "_build_cache_bundle",
+          "line": 1385
+        },
+        {
+          "name": "_xref_ident_lines",
+          "line": 1476
+        },
+        {
+          "name": "_build_xref_digest",
+          "line": 1493
+        },
+        {
+          "name": "_rejudge_rows_block",
+          "line": 1634
+        },
+        {
+          "name": "_norm_section",
+          "line": 1699
+        },
+        {
+          "name": "_section_terms_by_section",
+          "line": 1703
+        },
+        {
+          "name": "_terms_for_section",
+          "line": 1715
+        },
+        {
+          "name": "_section_evidence_block",
+          "line": 1730
+        },
+        {
+          "name": "rejudge_policy_relevance",
+          "line": 1757
+        },
+        {
+          "name": "_refresh_relevance_over",
+          "line": 1888
+        },
+        {
+          "name": "refresh_policy_relevance",
+          "line": 1939
+        },
+        {
+          "name": "schedule_signal_count",
+          "line": 2005
+        },
+        {
+          "name": "looks_like_schedule",
+          "line": 2011
+        },
+        {
+          "name": "_measured_from_full",
+          "line": 2026
+        },
+        {
+          "name": "build_repo",
+          "line": 2044
+        },
+        {
+          "name": "repo_get",
+          "line": 2693
+        },
+        {
+          "name": "fire_narrative_groups",
+          "line": 2730
+        },
+        {
+          "name": "repo_get_all",
+          "line": 2744
+        },
+        {
+          "name": "has_doc_type",
+          "line": 2749
+        },
+        {
+          "name": "_repo_dir",
+          "line": 2756
+        },
+        {
+          "name": "_repo_path",
+          "line": 2768
+        },
+        {
+          "name": "_save_repo",
+          "line": 2773
+        },
+        {
+          "name": "load_repo",
+          "line": 2800
+        }
+      ],
+      "paid": true,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "bounded provider recovery; inspect entry symbols",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "retry/cache miss",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "exact-field extraction",
+      "module": "backend/rag/repo_fill.py",
+      "input": "repo facts",
+      "output": "fields/prov",
+      "schema": "field map",
+      "cache": "prefetch",
+      "symbols": [
+        {
+          "name": "_blank",
+          "line": 43
+        },
+        {
+          "name": "_format_amount",
+          "line": 48
+        },
+        {
+          "name": "_as_list",
+          "line": 85
+        },
+        {
+          "name": "_normalize_lengths_to_km",
+          "line": 104
+        },
+        {
+          "name": "_bullet_clause_names",
+          "line": 125
+        },
+        {
+          "name": "_join_paragraphs",
+          "line": 140
+        },
+        {
+          "name": "_item_rows",
+          "line": 244
+        },
+        {
+          "name": "_item_line",
+          "line": 283
+        },
+        {
+          "name": "_item_lines",
+          "line": 298
+        },
+        {
+          "name": "dedupe_notes",
+          "line": 314
+        },
+        {
+          "name": "_aff_parts",
+          "line": 347
+        },
+        {
+          "name": "fire_affected_semantics",
+          "line": 361
+        },
+        {
+          "name": "build_affected_items_spec",
+          "line": 433
+        },
+        {
+          "name": "fill_exact_fields",
+          "line": 463
+        },
+        {
+          "name": "_is_protected",
+          "line": 808
+        },
+        {
+          "name": "_digits",
+          "line": 814
+        },
+        {
+          "name": "_norm_name",
+          "line": 818
+        },
+        {
+          "name": "_merge_policy_structures",
+          "line": 822
+        },
+        {
+          "name": "_loss_list_score",
+          "line": 893
+        },
+        {
+          "name": "pick_loss_item_list",
+          "line": 918
+        },
+        {
+          "name": "_relevant",
+          "line": 944
+        },
+        {
+          "name": "_judged",
+          "line": 958
+        },
+        {
+          "name": "_verdict",
+          "line": 972
+        },
+        {
+          "name": "_why_not",
+          "line": 987
+        },
+        {
+          "name": "policy_decision",
+          "line": 995
+        },
+        {
+          "name": "si_context",
+          "line": 1008
+        },
+        {
+          "name": "si_decision",
+          "line": 1029
+        },
+        {
+          "name": "candidate_type",
+          "line": 1079
+        },
+        {
+          "name": "excess_misclassified",
+          "line": 1116
+        },
+        {
+          "name": "excess_conflicts",
+          "line": 1126
+        },
+        {
+          "name": "policy_selection_entry",
+          "line": 1139
+        },
+        {
+          "name": "_si_row",
+          "line": 1160
+        },
+        {
+          "name": "_cover_name_only",
+          "line": 1192
+        },
+        {
+          "name": "_named_item",
+          "line": 1200
+        },
+        {
+          "name": "_merge_continuations",
+          "line": 1223
+        },
+        {
+          "name": "_dedupe_across_lists",
+          "line": 1252
+        },
+        {
+          "name": "is_si_amount",
+          "line": 1297
+        },
+        {
+          "name": "_si_level",
+          "line": 1332
+        },
+        {
+          "name": "si_heading_has_children",
+          "line": 1348
+        },
+        {
+          "name": "is_si_total",
+          "line": 1373
+        },
+        {
+          "name": "si_section_value",
+          "line": 1379
+        },
+        {
+          "name": "policy_item_cap",
+          "line": 1416
+        },
+        {
+          "name": "applicable_sections",
+          "line": 1435
+        },
+        {
+          "name": "_section_ok",
+          "line": 1468
+        },
+        {
+          "name": "_dedupe_items",
+          "line": 1478
+        },
+        {
+          "name": "_claim_terms",
+          "line": 1512
+        },
+        {
+          "name": "_materiality",
+          "line": 1524
+        },
+        {
+          "name": "_rank_and_cap",
+          "line": 1538
+        },
+        {
+          "name": "_note_list",
+          "line": 1553
+        },
+        {
+          "name": "_si_candidate",
+          "line": 1563
+        },
+        {
+          "name": "_build_si_rows",
+          "line": 1581
+        },
+        {
+          "name": "_validate_policy",
+          "line": 1817
+        },
+        {
+          "name": "_apply_policy_v2",
+          "line": 1908
+        },
+        {
+          "name": "_apply_policy_structure",
+          "line": 1927
+        },
+        {
+          "name": "_fire_cands",
+          "line": 2392
+        },
+        {
+          "name": "_fire_prov",
+          "line": 2403
+        },
+        {
+          "name": "_amount_value",
+          "line": 2410
+        },
+        {
+          "name": "fire_si_counted",
+          "line": 2421
+        },
+        {
+          "name": "fire_si_total",
+          "line": 2449
+        },
+        {
+          "name": "_schedule_docs",
+          "line": 2460
+        },
+        {
+          "name": "schedule_order",
+          "line": 2477
+        },
+        {
+          "name": "_fire_loc_rank",
+          "line": 2488
+        },
+        {
+          "name": "_fire_locations",
+          "line": 2497
+        },
+        {
+          "name": "_fire_ident_re",
+          "line": 2548
+        },
+        {
+          "name": "_fire_covered_items",
+          "line": 2558
+        },
+        {
+          "name": "_spec_hits",
+          "line": 2606
+        },
+        {
+          "name": "_page_at",
+          "line": 2619
+        },
+        {
+          "name": "spec_conflicts",
+          "line": 2635
+        },
+        {
+          "name": "_date_key",
+          "line": 2696
+        },
+        {
+          "name": "scalar_conflicts",
+          "line": 2720
+        },
+        {
+          "name": "_unit_re",
+          "line": 2751
+        },
+        {
+          "name": "apply_verified_readings",
+          "line": 2756
+        },
+        {
+          "name": "reconcile_facts",
+          "line": 2777
+        },
+        {
+          "name": "loss_kind",
+          "line": 2821
+        },
+        {
+          "name": "_json_or",
+          "line": 2841
+        },
+        {
+          "name": "period_dates",
+          "line": 2858
+        },
+        {
+          "name": "_pno_key",
+          "line": 2863
+        },
+        {
+          "name": "_same_policy",
+          "line": 2867
+        },
+        {
+          "name": "_dmy",
+          "line": 2874
+        },
+        {
+          "name": "apply_policy_identity",
+          "line": 2878
+        },
+        {
+          "name": "verified_conflicts",
+          "line": 2967
+        },
+        {
+          "name": "strip_contested",
+          "line": 2994
+        },
+        {
+          "name": "fill_fire_fields",
+          "line": 3013
+        },
+        {
+          "name": "apply_fire_policy",
+          "line": 3183
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "claim-context model",
+      "module": "backend/policy_engine/claim.py",
+      "input": "claim evidence",
+      "output": "claim model",
+      "schema": "ClaimModel",
+      "cache": "repo",
+      "symbols": [
+        {
+          "name": "ClaimInputError",
+          "line": 49
+        },
+        {
+          "name": "perils",
+          "line": 54
+        },
+        {
+          "name": "signals",
+          "line": 60
+        },
+        {
+          "name": "_norm",
+          "line": 66
+        },
+        {
+          "name": "_rx",
+          "line": 71
+        },
+        {
+          "name": "_find",
+          "line": 75
+        },
+        {
+          "name": "_has",
+          "line": 80
+        },
+        {
+          "name": "_negated",
+          "line": 84
+        },
+        {
+          "name": "peril_candidates",
+          "line": 92
+        },
+        {
+          "name": "parse_time",
+          "line": 118
+        },
+        {
+          "name": "_amount",
+          "line": 135
+        },
+        {
+          "name": "_quantity",
+          "line": 146
+        },
+        {
+          "name": "_tri",
+          "line": 158
+        },
+        {
+          "name": "_merge_tri",
+          "line": 166
+        },
+        {
+          "name": "_blank",
+          "line": 181
+        },
+        {
+          "name": "_source",
+          "line": 188
+        },
+        {
+          "name": "_status",
+          "line": 197
+        },
+        {
+          "name": "_skey",
+          "line": 207
+        },
+        {
+          "name": "_partial",
+          "line": 212
+        },
+        {
+          "name": "identifiers_in",
+          "line": 217
+        },
+        {
+          "name": "_page",
+          "line": 235
+        },
+        {
+          "name": "_spec_statements",
+          "line": 239
+        },
+        {
+          "name": "statements_from_fields",
+          "line": 276
+        },
+        {
+          "name": "statements_from_api",
+          "line": 300
+        },
+        {
+          "name": "_B",
+          "line": 322
+        },
+        {
+          "name": "_num",
+          "line": 585
+        },
+        {
+          "name": "_tokens",
+          "line": 592
+        },
+        {
+          "name": "_places_differ",
+          "line": 597
+        },
+        {
+          "name": "_compatible",
+          "line": 614
+        },
+        {
+          "name": "_cause_status",
+          "line": 620
+        },
+        {
+          "name": "_finish",
+          "line": 645
+        },
+        {
+          "name": "_one",
+          "line": 766
+        },
+        {
+          "name": "_kg",
+          "line": 775
+        },
+        {
+          "name": "_calc",
+          "line": 785
+        },
+        {
+          "name": "_overloading",
+          "line": 795
+        },
+        {
+          "name": "_elapsed",
+          "line": 852
+        },
+        {
+          "name": "_tallies",
+          "line": 872
+        },
+        {
+          "name": "_chronology",
+          "line": 903
+        },
+        {
+          "name": "_brief",
+          "line": 916
+        },
+        {
+          "name": "build_claim_model",
+          "line": 955
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "policy extraction",
+      "module": "backend/policy_engine/extract.py",
+      "input": "policy layout + provider response",
+      "output": "grounded policy model",
+      "schema": "PolicyModel",
+      "cache": "reader version + source",
+      "symbols": [
+        {
+          "name": "_is_time",
+          "line": 106
+        },
+        {
+          "name": "ExtractError",
+          "line": 116
+        },
+        {
+          "name": "_ws",
+          "line": 120
+        },
+        {
+          "name": "_figure_key",
+          "line": 124
+        },
+        {
+          "name": "normalize_scope",
+          "line": 135
+        },
+        {
+          "name": "_nt",
+          "line": 160
+        },
+        {
+          "name": "_path_key",
+          "line": 170
+        },
+        {
+          "name": "_subsequence",
+          "line": 174
+        },
+        {
+          "name": "_subject_keys",
+          "line": 179
+        },
+        {
+          "name": "same_section",
+          "line": 183
+        },
+        {
+          "name": "_tag",
+          "line": 196
+        },
+        {
+          "name": "layout_for",
+          "line": 204
+        },
+        {
+          "name": "route",
+          "line": 210
+        },
+        {
+          "name": "_Part",
+          "line": 222
+        },
+        {
+          "name": "_heading_level",
+          "line": 232
+        },
+        {
+          "name": "render_table",
+          "line": 237
+        },
+        {
+          "name": "_render_blocks",
+          "line": 257
+        },
+        {
+          "name": "parts_for",
+          "line": 278
+        },
+        {
+          "name": "split_part",
+          "line": 331
+        },
+        {
+          "name": "_part_rows",
+          "line": 361
+        },
+        {
+          "name": "requestable_parts",
+          "line": 365
+        },
+        {
+          "name": "windows_for",
+          "line": 395
+        },
+        {
+          "name": "_vocab",
+          "line": 423
+        },
+        {
+          "name": "_fill",
+          "line": 427
+        },
+        {
+          "name": "build_prompt",
+          "line": 557
+        },
+        {
+          "name": "parse_reply",
+          "line": 579
+        },
+        {
+          "name": "_norm_with_map",
+          "line": 614
+        },
+        {
+          "name": "find_spans",
+          "line": 619
+        },
+        {
+          "name": "_lines_printed",
+          "line": 643
+        },
+        {
+          "name": "DocumentRead",
+          "line": 651
+        },
+        {
+          "name": "_Grounder",
+          "line": 681
+        },
+        {
+          "name": "_level",
+          "line": 1799
+        },
+        {
+          "name": "_limit_type",
+          "line": 1806
+        },
+        {
+          "name": "_row_list",
+          "line": 1815
+        },
+        {
+          "name": "_value_kind",
+          "line": 1820
+        },
+        {
+          "name": "_index_gaps",
+          "line": 1830
+        },
+        {
+          "name": "read_document",
+          "line": 1860
+        },
+        {
+          "name": "legacy_fields",
+          "line": 1984
+        },
+        {
+          "name": "read_pages",
+          "line": 2095
+        },
+        {
+          "name": "_text_hash",
+          "line": 2107
+        },
+        {
+          "name": "has_native_read",
+          "line": 2112
+        },
+        {
+          "name": "native_valid",
+          "line": 2118
+        },
+        {
+          "name": "read_current",
+          "line": 2128
+        },
+        {
+          "name": "doc_state",
+          "line": 2139
+        },
+        {
+          "name": "native_status",
+          "line": 2154
+        },
+        {
+          "name": "_cross_doc_section",
+          "line": 2167
+        },
+        {
+          "name": "build_conversion",
+          "line": 2192
+        }
+      ],
+      "paid": true,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "bounded provider recovery; inspect entry symbols",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "retry/cache miss",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "policy interpretation",
+      "module": "backend/policy_engine/reconcile.py",
+      "input": "policy facts",
+      "output": "relations/conflicts",
+      "schema": "PolicyModel",
+      "cache": "repo",
+      "symbols": [
+        {
+          "name": "signals",
+          "line": 59
+        },
+        {
+          "name": "_rx",
+          "line": 67
+        },
+        {
+          "name": "_any",
+          "line": 71
+        },
+        {
+          "name": "Identifier",
+          "line": 80
+        },
+        {
+          "name": "LineageLink",
+          "line": 93
+        },
+        {
+          "name": "Conflict",
+          "line": 103
+        },
+        {
+          "name": "Check",
+          "line": 115
+        },
+        {
+          "name": "DuplicateGroup",
+          "line": 132
+        },
+        {
+          "name": "Note",
+          "line": 141
+        },
+        {
+          "name": "LocationNode",
+          "line": 148
+        },
+        {
+          "name": "GraphDocument",
+          "line": 157
+        },
+        {
+          "name": "PolicyGraph",
+          "line": 166
+        },
+        {
+          "name": "node",
+          "line": 188
+        },
+        {
+          "name": "doc_node",
+          "line": 193
+        },
+        {
+          "name": "_abbr",
+          "line": 197
+        },
+        {
+          "name": "tokens",
+          "line": 209
+        },
+        {
+          "name": "norm_label",
+          "line": 214
+        },
+        {
+          "name": "section_id",
+          "line": 221
+        },
+        {
+          "name": "section_ids_in",
+          "line": 238
+        },
+        {
+          "name": "_fmt",
+          "line": 247
+        },
+        {
+          "name": "_Fig",
+          "line": 254
+        },
+        {
+          "name": "_Ctx",
+          "line": 263
+        },
+        {
+          "name": "_Graph",
+          "line": 392
+        },
+        {
+          "name": "_common",
+          "line": 691
+        },
+        {
+          "name": "_ident_key",
+          "line": 703
+        },
+        {
+          "name": "same_policy",
+          "line": 707
+        },
+        {
+          "name": "identifiers",
+          "line": 722
+        },
+        {
+          "name": "reconcile",
+          "line": 770
+        },
+        {
+          "name": "facts_of",
+          "line": 799
+        },
+        {
+          "name": "_link",
+          "line": 804
+        },
+        {
+          "name": "_lineage",
+          "line": 825
+        },
+        {
+          "name": "contract_docs",
+          "line": 858
+        },
+        {
+          "name": "lineage_kind",
+          "line": 863
+        },
+        {
+          "name": "_idn",
+          "line": 878
+        },
+        {
+          "name": "_scope_docs",
+          "line": 886
+        },
+        {
+          "name": "_references",
+          "line": 893
+        },
+        {
+          "name": "_named",
+          "line": 1036
+        },
+        {
+          "name": "_pct",
+          "line": 1072
+        },
+        {
+          "name": "_percentages",
+          "line": 1079
+        },
+        {
+          "name": "_si_like",
+          "line": 1125
+        },
+        {
+          "name": "_effects",
+          "line": 1129
+        },
+        {
+          "name": "_date_candidates",
+          "line": 1255
+        },
+        {
+          "name": "_period_signal",
+          "line": 1261
+        },
+        {
+          "name": "_key",
+          "line": 1278
+        },
+        {
+          "name": "_in_span",
+          "line": 1283
+        },
+        {
+          "name": "_sentences",
+          "line": 1288
+        },
+        {
+          "name": "check_graph",
+          "line": 1307
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "applicability",
+      "module": "backend/policy_engine/mapping.py",
+      "input": "policy + claim",
+      "output": "mapping results",
+      "schema": "MappingResult",
+      "cache": "versions + claim + policy",
+      "symbols": [
+        {
+          "name": "withhold",
+          "line": 70
+        },
+        {
+          "name": "_ws",
+          "line": 79
+        },
+        {
+          "name": "_tj",
+          "line": 83
+        },
+        {
+          "name": "claim_page_text",
+          "line": 90
+        },
+        {
+          "name": "_printed_on",
+          "line": 103
+        },
+        {
+          "name": "ground_source",
+          "line": 116
+        },
+        {
+          "name": "claim_facts",
+          "line": 144
+        },
+        {
+          "name": "phase_id",
+          "line": 176
+        },
+        {
+          "name": "interest_id",
+          "line": 180
+        },
+        {
+          "name": "expense_id",
+          "line": 184
+        },
+        {
+          "name": "ground_claim",
+          "line": 188
+        },
+        {
+          "name": "grounding_label",
+          "line": 203
+        },
+        {
+          "name": "event_views",
+          "line": 220
+        },
+        {
+          "name": "_claim_block",
+          "line": 238
+        },
+        {
+          "name": "record_type",
+          "line": 306
+        },
+        {
+          "name": "_scopes",
+          "line": 325
+        },
+        {
+          "name": "policy_records",
+          "line": 332
+        },
+        {
+          "name": "batches",
+          "line": 371
+        },
+        {
+          "name": "prefix_for",
+          "line": 443
+        },
+        {
+          "name": "prompt_for",
+          "line": 448
+        },
+        {
+          "name": "output_schema",
+          "line": 457
+        },
+        {
+          "name": "parse_request",
+          "line": 495
+        },
+        {
+          "name": "parse_reply",
+          "line": 504
+        },
+        {
+          "name": "_trigger",
+          "line": 521
+        },
+        {
+          "name": "_open",
+          "line": 553
+        },
+        {
+          "name": "validate_record",
+          "line": 559
+        },
+        {
+          "name": "cache_key",
+          "line": 633
+        },
+        {
+          "name": "empty",
+          "line": 643
+        },
+        {
+          "name": "map_policy",
+          "line": 648
+        },
+        {
+          "name": "load",
+          "line": 710
+        },
+        {
+          "name": "run",
+          "line": 716
+        },
+        {
+          "name": "for_derivation",
+          "line": 731
+        }
+      ],
+      "paid": true,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "bounded provider recovery; inspect entry symbols",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "retry/cache miss",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "policy derivation",
+      "module": "backend/policy_engine/adapter.py",
+      "input": "model + mapping",
+      "output": "report projection",
+      "schema": "fields + provenance + candidates",
+      "cache": "derived version",
+      "symbols": [
+        {
+          "name": "ConversionError",
+          "line": 56
+        },
+        {
+          "name": "conversion_data",
+          "line": 61
+        },
+        {
+          "name": "_cd",
+          "line": 66
+        },
+        {
+          "name": "_ws",
+          "line": 70
+        },
+        {
+          "name": "_nt",
+          "line": 74
+        },
+        {
+          "name": "_phrase",
+          "line": 78
+        },
+        {
+          "name": "_amount",
+          "line": 83
+        },
+        {
+          "name": "stored_pages",
+          "line": 90
+        },
+        {
+          "name": "Conversion",
+          "line": 120
+        },
+        {
+          "name": "_Doc",
+          "line": 137
+        },
+        {
+          "name": "_Converter",
+          "line": 146
+        },
+        {
+          "name": "convert_v1",
+          "line": 677
+        },
+        {
+          "name": "claim_documents",
+          "line": 686
+        },
+        {
+          "name": "claim_from_repo",
+          "line": 710
+        },
+        {
+          "name": "is_api_placeholder",
+          "line": 760
+        },
+        {
+          "name": "_money",
+          "line": 767
+        },
+        {
+          "name": "display",
+          "line": 783
+        },
+        {
+          "name": "_conf",
+          "line": 797
+        },
+        {
+          "name": "_printable",
+          "line": 802
+        },
+        {
+          "name": "_Projector",
+          "line": 806
+        },
+        {
+          "name": "to_report_fields",
+          "line": 1273
+        },
+        {
+          "name": "merge_notes",
+          "line": 1283
+        },
+        {
+          "name": "apply_v2",
+          "line": 1291
+        },
+        {
+          "name": "p9_reply_schema",
+          "line": 1347
+        },
+        {
+          "name": "policy_mapping",
+          "line": 1354
+        },
+        {
+          "name": "_snapshot",
+          "line": 1383
+        },
+        {
+          "name": "reassert",
+          "line": 1389
+        },
+        {
+          "name": "record_notes",
+          "line": 1412
+        },
+        {
+          "name": "fail_closed",
+          "line": 1425
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "chronology/conflicts",
+      "module": "backend/rag/repo_fill.py",
+      "input": "source-specific dates/amounts",
+      "output": "fields/conflict notes",
+      "schema": "fields + _fact_conflicts",
+      "cache": "prefetch",
+      "symbols": [
+        {
+          "name": "_blank",
+          "line": 43
+        },
+        {
+          "name": "_format_amount",
+          "line": 48
+        },
+        {
+          "name": "_as_list",
+          "line": 85
+        },
+        {
+          "name": "_normalize_lengths_to_km",
+          "line": 104
+        },
+        {
+          "name": "_bullet_clause_names",
+          "line": 125
+        },
+        {
+          "name": "_join_paragraphs",
+          "line": 140
+        },
+        {
+          "name": "_item_rows",
+          "line": 244
+        },
+        {
+          "name": "_item_line",
+          "line": 283
+        },
+        {
+          "name": "_item_lines",
+          "line": 298
+        },
+        {
+          "name": "dedupe_notes",
+          "line": 314
+        },
+        {
+          "name": "_aff_parts",
+          "line": 347
+        },
+        {
+          "name": "fire_affected_semantics",
+          "line": 361
+        },
+        {
+          "name": "build_affected_items_spec",
+          "line": 433
+        },
+        {
+          "name": "fill_exact_fields",
+          "line": 463
+        },
+        {
+          "name": "_is_protected",
+          "line": 808
+        },
+        {
+          "name": "_digits",
+          "line": 814
+        },
+        {
+          "name": "_norm_name",
+          "line": 818
+        },
+        {
+          "name": "_merge_policy_structures",
+          "line": 822
+        },
+        {
+          "name": "_loss_list_score",
+          "line": 893
+        },
+        {
+          "name": "pick_loss_item_list",
+          "line": 918
+        },
+        {
+          "name": "_relevant",
+          "line": 944
+        },
+        {
+          "name": "_judged",
+          "line": 958
+        },
+        {
+          "name": "_verdict",
+          "line": 972
+        },
+        {
+          "name": "_why_not",
+          "line": 987
+        },
+        {
+          "name": "policy_decision",
+          "line": 995
+        },
+        {
+          "name": "si_context",
+          "line": 1008
+        },
+        {
+          "name": "si_decision",
+          "line": 1029
+        },
+        {
+          "name": "candidate_type",
+          "line": 1079
+        },
+        {
+          "name": "excess_misclassified",
+          "line": 1116
+        },
+        {
+          "name": "excess_conflicts",
+          "line": 1126
+        },
+        {
+          "name": "policy_selection_entry",
+          "line": 1139
+        },
+        {
+          "name": "_si_row",
+          "line": 1160
+        },
+        {
+          "name": "_cover_name_only",
+          "line": 1192
+        },
+        {
+          "name": "_named_item",
+          "line": 1200
+        },
+        {
+          "name": "_merge_continuations",
+          "line": 1223
+        },
+        {
+          "name": "_dedupe_across_lists",
+          "line": 1252
+        },
+        {
+          "name": "is_si_amount",
+          "line": 1297
+        },
+        {
+          "name": "_si_level",
+          "line": 1332
+        },
+        {
+          "name": "si_heading_has_children",
+          "line": 1348
+        },
+        {
+          "name": "is_si_total",
+          "line": 1373
+        },
+        {
+          "name": "si_section_value",
+          "line": 1379
+        },
+        {
+          "name": "policy_item_cap",
+          "line": 1416
+        },
+        {
+          "name": "applicable_sections",
+          "line": 1435
+        },
+        {
+          "name": "_section_ok",
+          "line": 1468
+        },
+        {
+          "name": "_dedupe_items",
+          "line": 1478
+        },
+        {
+          "name": "_claim_terms",
+          "line": 1512
+        },
+        {
+          "name": "_materiality",
+          "line": 1524
+        },
+        {
+          "name": "_rank_and_cap",
+          "line": 1538
+        },
+        {
+          "name": "_note_list",
+          "line": 1553
+        },
+        {
+          "name": "_si_candidate",
+          "line": 1563
+        },
+        {
+          "name": "_build_si_rows",
+          "line": 1581
+        },
+        {
+          "name": "_validate_policy",
+          "line": 1817
+        },
+        {
+          "name": "_apply_policy_v2",
+          "line": 1908
+        },
+        {
+          "name": "_apply_policy_structure",
+          "line": 1927
+        },
+        {
+          "name": "_fire_cands",
+          "line": 2392
+        },
+        {
+          "name": "_fire_prov",
+          "line": 2403
+        },
+        {
+          "name": "_amount_value",
+          "line": 2410
+        },
+        {
+          "name": "fire_si_counted",
+          "line": 2421
+        },
+        {
+          "name": "fire_si_total",
+          "line": 2449
+        },
+        {
+          "name": "_schedule_docs",
+          "line": 2460
+        },
+        {
+          "name": "schedule_order",
+          "line": 2477
+        },
+        {
+          "name": "_fire_loc_rank",
+          "line": 2488
+        },
+        {
+          "name": "_fire_locations",
+          "line": 2497
+        },
+        {
+          "name": "_fire_ident_re",
+          "line": 2548
+        },
+        {
+          "name": "_fire_covered_items",
+          "line": 2558
+        },
+        {
+          "name": "_spec_hits",
+          "line": 2606
+        },
+        {
+          "name": "_page_at",
+          "line": 2619
+        },
+        {
+          "name": "spec_conflicts",
+          "line": 2635
+        },
+        {
+          "name": "_date_key",
+          "line": 2696
+        },
+        {
+          "name": "scalar_conflicts",
+          "line": 2720
+        },
+        {
+          "name": "_unit_re",
+          "line": 2751
+        },
+        {
+          "name": "apply_verified_readings",
+          "line": 2756
+        },
+        {
+          "name": "reconcile_facts",
+          "line": 2777
+        },
+        {
+          "name": "loss_kind",
+          "line": 2821
+        },
+        {
+          "name": "_json_or",
+          "line": 2841
+        },
+        {
+          "name": "period_dates",
+          "line": 2858
+        },
+        {
+          "name": "_pno_key",
+          "line": 2863
+        },
+        {
+          "name": "_same_policy",
+          "line": 2867
+        },
+        {
+          "name": "_dmy",
+          "line": 2874
+        },
+        {
+          "name": "apply_policy_identity",
+          "line": 2878
+        },
+        {
+          "name": "verified_conflicts",
+          "line": 2967
+        },
+        {
+          "name": "strip_contested",
+          "line": 2994
+        },
+        {
+          "name": "fill_fire_fields",
+          "line": 3013
+        },
+        {
+          "name": "apply_fire_policy",
+          "line": 3183
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "affected-item resolver",
+      "module": "backend/rag/repo_fill.py",
+      "input": "item_quantities",
+      "output": "affected specification",
+      "schema": "rows/specification",
+      "cache": "prefetch",
+      "symbols": [
+        {
+          "name": "_blank",
+          "line": 43
+        },
+        {
+          "name": "_format_amount",
+          "line": 48
+        },
+        {
+          "name": "_as_list",
+          "line": 85
+        },
+        {
+          "name": "_normalize_lengths_to_km",
+          "line": 104
+        },
+        {
+          "name": "_bullet_clause_names",
+          "line": 125
+        },
+        {
+          "name": "_join_paragraphs",
+          "line": 140
+        },
+        {
+          "name": "_item_rows",
+          "line": 244
+        },
+        {
+          "name": "_item_line",
+          "line": 283
+        },
+        {
+          "name": "_item_lines",
+          "line": 298
+        },
+        {
+          "name": "dedupe_notes",
+          "line": 314
+        },
+        {
+          "name": "_aff_parts",
+          "line": 347
+        },
+        {
+          "name": "fire_affected_semantics",
+          "line": 361
+        },
+        {
+          "name": "build_affected_items_spec",
+          "line": 433
+        },
+        {
+          "name": "fill_exact_fields",
+          "line": 463
+        },
+        {
+          "name": "_is_protected",
+          "line": 808
+        },
+        {
+          "name": "_digits",
+          "line": 814
+        },
+        {
+          "name": "_norm_name",
+          "line": 818
+        },
+        {
+          "name": "_merge_policy_structures",
+          "line": 822
+        },
+        {
+          "name": "_loss_list_score",
+          "line": 893
+        },
+        {
+          "name": "pick_loss_item_list",
+          "line": 918
+        },
+        {
+          "name": "_relevant",
+          "line": 944
+        },
+        {
+          "name": "_judged",
+          "line": 958
+        },
+        {
+          "name": "_verdict",
+          "line": 972
+        },
+        {
+          "name": "_why_not",
+          "line": 987
+        },
+        {
+          "name": "policy_decision",
+          "line": 995
+        },
+        {
+          "name": "si_context",
+          "line": 1008
+        },
+        {
+          "name": "si_decision",
+          "line": 1029
+        },
+        {
+          "name": "candidate_type",
+          "line": 1079
+        },
+        {
+          "name": "excess_misclassified",
+          "line": 1116
+        },
+        {
+          "name": "excess_conflicts",
+          "line": 1126
+        },
+        {
+          "name": "policy_selection_entry",
+          "line": 1139
+        },
+        {
+          "name": "_si_row",
+          "line": 1160
+        },
+        {
+          "name": "_cover_name_only",
+          "line": 1192
+        },
+        {
+          "name": "_named_item",
+          "line": 1200
+        },
+        {
+          "name": "_merge_continuations",
+          "line": 1223
+        },
+        {
+          "name": "_dedupe_across_lists",
+          "line": 1252
+        },
+        {
+          "name": "is_si_amount",
+          "line": 1297
+        },
+        {
+          "name": "_si_level",
+          "line": 1332
+        },
+        {
+          "name": "si_heading_has_children",
+          "line": 1348
+        },
+        {
+          "name": "is_si_total",
+          "line": 1373
+        },
+        {
+          "name": "si_section_value",
+          "line": 1379
+        },
+        {
+          "name": "policy_item_cap",
+          "line": 1416
+        },
+        {
+          "name": "applicable_sections",
+          "line": 1435
+        },
+        {
+          "name": "_section_ok",
+          "line": 1468
+        },
+        {
+          "name": "_dedupe_items",
+          "line": 1478
+        },
+        {
+          "name": "_claim_terms",
+          "line": 1512
+        },
+        {
+          "name": "_materiality",
+          "line": 1524
+        },
+        {
+          "name": "_rank_and_cap",
+          "line": 1538
+        },
+        {
+          "name": "_note_list",
+          "line": 1553
+        },
+        {
+          "name": "_si_candidate",
+          "line": 1563
+        },
+        {
+          "name": "_build_si_rows",
+          "line": 1581
+        },
+        {
+          "name": "_validate_policy",
+          "line": 1817
+        },
+        {
+          "name": "_apply_policy_v2",
+          "line": 1908
+        },
+        {
+          "name": "_apply_policy_structure",
+          "line": 1927
+        },
+        {
+          "name": "_fire_cands",
+          "line": 2392
+        },
+        {
+          "name": "_fire_prov",
+          "line": 2403
+        },
+        {
+          "name": "_amount_value",
+          "line": 2410
+        },
+        {
+          "name": "fire_si_counted",
+          "line": 2421
+        },
+        {
+          "name": "fire_si_total",
+          "line": 2449
+        },
+        {
+          "name": "_schedule_docs",
+          "line": 2460
+        },
+        {
+          "name": "schedule_order",
+          "line": 2477
+        },
+        {
+          "name": "_fire_loc_rank",
+          "line": 2488
+        },
+        {
+          "name": "_fire_locations",
+          "line": 2497
+        },
+        {
+          "name": "_fire_ident_re",
+          "line": 2548
+        },
+        {
+          "name": "_fire_covered_items",
+          "line": 2558
+        },
+        {
+          "name": "_spec_hits",
+          "line": 2606
+        },
+        {
+          "name": "_page_at",
+          "line": 2619
+        },
+        {
+          "name": "spec_conflicts",
+          "line": 2635
+        },
+        {
+          "name": "_date_key",
+          "line": 2696
+        },
+        {
+          "name": "scalar_conflicts",
+          "line": 2720
+        },
+        {
+          "name": "_unit_re",
+          "line": 2751
+        },
+        {
+          "name": "apply_verified_readings",
+          "line": 2756
+        },
+        {
+          "name": "reconcile_facts",
+          "line": 2777
+        },
+        {
+          "name": "loss_kind",
+          "line": 2821
+        },
+        {
+          "name": "_json_or",
+          "line": 2841
+        },
+        {
+          "name": "period_dates",
+          "line": 2858
+        },
+        {
+          "name": "_pno_key",
+          "line": 2863
+        },
+        {
+          "name": "_same_policy",
+          "line": 2867
+        },
+        {
+          "name": "_dmy",
+          "line": 2874
+        },
+        {
+          "name": "apply_policy_identity",
+          "line": 2878
+        },
+        {
+          "name": "verified_conflicts",
+          "line": 2967
+        },
+        {
+          "name": "strip_contested",
+          "line": 2994
+        },
+        {
+          "name": "fill_fire_fields",
+          "line": 3013
+        },
+        {
+          "name": "apply_fire_policy",
+          "line": 3183
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "statement resolver",
+      "module": "backend/rag/statement_fidelity.py",
+      "input": "statement + source",
+      "output": "verification result",
+      "schema": "fire_statement/fidelity",
+      "cache": "narrative asset",
+      "symbols": [
+        {
+          "name": "_words",
+          "line": 53
+        },
+        {
+          "name": "_nums",
+          "line": 58
+        },
+        {
+          "name": "_norm_doc",
+          "line": 62
+        },
+        {
+          "name": "source_text",
+          "line": 66
+        },
+        {
+          "name": "image_source",
+          "line": 75
+        },
+        {
+          "name": "check",
+          "line": 96
+        },
+        {
+          "name": "_marked_draft",
+          "line": 138
+        },
+        {
+          "name": "apply",
+          "line": 150
+        },
+        {
+          "name": "statement_pages",
+          "line": 187
+        },
+        {
+          "name": "verified_statement",
+          "line": 205
+        },
+        {
+          "name": "statement_facts",
+          "line": 259
+        },
+        {
+          "name": "requires_confirmation",
+          "line": 296
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "narrative generation",
+      "module": "backend/rag/repo_narrative.py",
+      "input": "evidence + fields",
+      "output": "prose/statement",
+      "schema": "narrative fields",
+      "cache": "report-type asset version",
+      "symbols": [
+        {
+          "name": "_global_rules",
+          "line": 94
+        },
+        {
+          "name": "_insured_business_hint",
+          "line": 169
+        },
+        {
+          "name": "_facts_block",
+          "line": 191
+        },
+        {
+          "name": "_canon_key",
+          "line": 307
+        },
+        {
+          "name": "measured_facts",
+          "line": 311
+        },
+        {
+          "name": "reconcile_measurements",
+          "line": 330
+        },
+        {
+          "name": "_clean_out",
+          "line": 388
+        },
+        {
+          "name": "_bulletize",
+          "line": 398
+        },
+        {
+          "name": "_flatten_para",
+          "line": 414
+        },
+        {
+          "name": "_para_block",
+          "line": 422
+        },
+        {
+          "name": "_ila_budget",
+          "line": 443
+        },
+        {
+          "name": "_depth_suffix",
+          "line": 454
+        },
+        {
+          "name": "_p_incident",
+          "line": 470
+        },
+        {
+          "name": "_p_cause",
+          "line": 506
+        },
+        {
+          "name": "_p_nature",
+          "line": 531
+        },
+        {
+          "name": "_p_observations",
+          "line": 563
+        },
+        {
+          "name": "_p_preamble",
+          "line": 614
+        },
+        {
+          "name": "_p_about",
+          "line": 650
+        },
+        {
+          "name": "_p_item_desc",
+          "line": 698
+        },
+        {
+          "name": "_p_page1_brief",
+          "line": 710
+        },
+        {
+          "name": "_has_project_evidence",
+          "line": 746
+        },
+        {
+          "name": "_project_para",
+          "line": 755
+        },
+        {
+          "name": "_p_project_desc",
+          "line": 763
+        },
+        {
+          "name": "_p_affected_spec",
+          "line": 800
+        },
+        {
+          "name": "_p_ila_occurrence",
+          "line": 860
+        },
+        {
+          "name": "_fire_facts_block",
+          "line": 1020
+        },
+        {
+          "name": "_p_fire_circumstances",
+          "line": 1079
+        },
+        {
+          "name": "_p_fire_eyewitness",
+          "line": 1100
+        },
+        {
+          "name": "_p_fire_nature",
+          "line": 1143
+        },
+        {
+          "name": "_p_fire_observations",
+          "line": 1159
+        },
+        {
+          "name": "_p_fire_pp_cause",
+          "line": 1185
+        },
+        {
+          "name": "_p_fire_semantic",
+          "line": 1204
+        },
+        {
+          "name": "_fire_two_paras",
+          "line": 1246
+        },
+        {
+          "name": "_statement_text",
+          "line": 1264
+        },
+        {
+          "name": "statement_record",
+          "line": 1276
+        },
+        {
+          "name": "_fire_statement",
+          "line": 1321
+        },
+        {
+          "name": "group_micro_bullets",
+          "line": 1330
+        },
+        {
+          "name": "vary_openers",
+          "line": 1355
+        },
+        {
+          "name": "_obs_bullets",
+          "line": 1360
+        },
+        {
+          "name": "_fire_bullets",
+          "line": 1370
+        },
+        {
+          "name": "_fire_semantic_json",
+          "line": 1374
+        },
+        {
+          "name": "fire_cause_guard",
+          "line": 1425
+        },
+        {
+          "name": "_claim_evidence_text",
+          "line": 1458
+        },
+        {
+          "name": "_ila_bullets",
+          "line": 1473
+        },
+        {
+          "name": "generate_narrative",
+          "line": 1512
+        }
+      ],
+      "paid": true,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "bounded provider recovery; inspect entry symbols",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "retry/cache miss",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "evidence guards",
+      "module": "backend/rag/narrative_guard.py",
+      "input": "prose + evidence",
+      "output": "guarded prose/diagnostics",
+      "schema": "guard results",
+      "cache": "narrative asset",
+      "symbols": [
+        {
+          "name": "perils_of",
+          "line": 96
+        },
+        {
+          "name": "damage_word",
+          "line": 115
+        },
+        {
+          "name": "Evidence",
+          "line": 121
+        },
+        {
+          "name": "_clean",
+          "line": 244
+        },
+        {
+          "name": "_num",
+          "line": 254
+        },
+        {
+          "name": "_numbers",
+          "line": 261
+        },
+        {
+          "name": "_unit",
+          "line": 280
+        },
+        {
+          "name": "sum_quantities",
+          "line": 285
+        },
+        {
+          "name": "_doc_tokens",
+          "line": 302
+        },
+        {
+          "name": "_sentences",
+          "line": 312
+        },
+        {
+          "name": "_balanced",
+          "line": 316
+        },
+        {
+          "name": "dates_in",
+          "line": 405
+        },
+        {
+          "name": "_norm_time",
+          "line": 419
+        },
+        {
+          "name": "_times_in",
+          "line": 429
+        },
+        {
+          "name": "_stems",
+          "line": 439
+        },
+        {
+          "name": "_event_kind",
+          "line": 443
+        },
+        {
+          "name": "_excerpt",
+          "line": 463
+        },
+        {
+          "name": "_findings",
+          "line": 467
+        },
+        {
+          "name": "_testimony_lock",
+          "line": 633
+        },
+        {
+          "name": "assess",
+          "line": 664
+        },
+        {
+          "name": "_check",
+          "line": 703
+        },
+        {
+          "name": "_attributed_head",
+          "line": 721
+        },
+        {
+          "name": "clauses",
+          "line": 742
+        },
+        {
+          "name": "_guard_sentence",
+          "line": 753
+        },
+        {
+          "name": "_reattribute",
+          "line": 825
+        },
+        {
+          "name": "_drop_statement_basis",
+          "line": 851
+        },
+        {
+          "name": "_verbatim_statement",
+          "line": 866
+        },
+        {
+          "name": "guard_text",
+          "line": 880
+        },
+        {
+          "name": "_norm_words",
+          "line": 936
+        },
+        {
+          "name": "drop_repeats",
+          "line": 940
+        },
+        {
+          "name": "apply",
+          "line": 977
+        },
+        {
+          "name": "passages_from_bundle",
+          "line": 1022
+        },
+        {
+          "name": "_json_list",
+          "line": 1043
+        },
+        {
+          "name": "evidence_for",
+          "line": 1060
+        },
+        {
+          "name": "event_times",
+          "line": 1130
+        },
+        {
+          "name": "event_lines",
+          "line": 1159
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "material-fact audit",
+      "module": "backend/rag/fact_audit.py",
+      "input": "repo + fields",
+      "output": "accounting",
+      "schema": "mapped/unresolved/not_applicable/unaccounted",
+      "cache": "prefetch audit",
+      "symbols": [
+        {
+          "name": "_blank",
+          "line": 77
+        },
+        {
+          "name": "_preview",
+          "line": 82
+        },
+        {
+          "name": "_field_map",
+          "line": 88
+        },
+        {
+          "name": "_json_rows",
+          "line": 100
+        },
+        {
+          "name": "audit_facts",
+          "line": 108
+        },
+        {
+          "name": "unaccounted_notes",
+          "line": 201
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "prefetch orchestration",
+      "module": "backend/rag/report_prefetch.py",
+      "input": "case/profile",
+      "output": "fields/prov/audit",
+      "schema": "prefetch slot",
+      "cache": "case/department/version",
+      "symbols": [
+        {
+          "name": "_ordinal",
+          "line": 44
+        },
+        {
+          "name": "_report_count_dir",
+          "line": 57
+        },
+        {
+          "name": "_load_counts",
+          "line": 63
+        },
+        {
+          "name": "_save_counts",
+          "line": 81
+        },
+        {
+          "name": "_record_extraction_event",
+          "line": 91
+        },
+        {
+          "name": "_gc",
+          "line": 145
+        },
+        {
+          "name": "_fmt_inr",
+          "line": 148
+        },
+        {
+          "name": "_fmt_name",
+          "line": 158
+        },
+        {
+          "name": "_strip_md",
+          "line": 167
+        },
+        {
+          "name": "_fix_spacing",
+          "line": 174
+        },
+        {
+          "name": "_clean",
+          "line": 203
+        },
+        {
+          "name": "_is_garbage",
+          "line": 227
+        },
+        {
+          "name": "_is_blankish",
+          "line": 231
+        },
+        {
+          "name": "_prime_policy_v2",
+          "line": 255
+        },
+        {
+          "name": "_mapping_call",
+          "line": 286
+        },
+        {
+          "name": "_save_policy_mapping",
+          "line": 303
+        },
+        {
+          "name": "_api_locks",
+          "line": 314
+        },
+        {
+          "name": "_restore_api_authoritative",
+          "line": 331
+        },
+        {
+          "name": "_canonical_parties",
+          "line": 349
+        },
+        {
+          "name": "JSONParseResult",
+          "line": 395
+        },
+        {
+          "name": "_robust_json_parse",
+          "line": 400
+        },
+        {
+          "name": "_looks_like_excess_clause",
+          "line": 485
+        },
+        {
+          "name": "_extract_excess_clause",
+          "line": 504
+        },
+        {
+          "name": "_normalize_appointed_by",
+          "line": 533
+        },
+        {
+          "name": "_extract_survey_value",
+          "line": 634
+        },
+        {
+          "name": "_parse_survey_fields",
+          "line": 657
+        },
+        {
+          "name": "_build_doc_repo",
+          "line": 737
+        },
+        {
+          "name": "_get_all_pages",
+          "line": 868
+        },
+        {
+          "name": "_security_personnel_window",
+          "line": 1030
+        },
+        {
+          "name": "_extract_jir_regex_fields",
+          "line": 1048
+        },
+        {
+          "name": "_resolve_full_address",
+          "line": 1348
+        },
+        {
+          "name": "_extract_insurer_claim_no",
+          "line": 1505
+        },
+        {
+          "name": "_extract_co_insurer_highest_share",
+          "line": 1510
+        },
+        {
+          "name": "_extract_insurer_from_policy_header",
+          "line": 1562
+        },
+        {
+          "name": "_extract_co_insurance_table",
+          "line": 1601
+        },
+        {
+          "name": "_extract_policy_section_block",
+          "line": 1714
+        },
+        {
+          "name": "_extract_named_clauses_block",
+          "line": 1829
+        },
+        {
+          "name": "_extract_schedule_label_value",
+          "line": 1966
+        },
+        {
+          "name": "_strict_addr_clean",
+          "line": 2098
+        },
+        {
+          "name": "_normalize_lengths_to_km",
+          "line": 2167
+        },
+        {
+          "name": "_pick_richest",
+          "line": 2198
+        },
+        {
+          "name": "_clean_section_bleed",
+          "line": 2208
+        },
+        {
+          "name": "_extract_clauses",
+          "line": 2236
+        },
+        {
+          "name": "_extract_warranties",
+          "line": 2254
+        },
+        {
+          "name": "_extract_conditions",
+          "line": 2264
+        },
+        {
+          "name": "_extract_exclusions",
+          "line": 2275
+        },
+        {
+          "name": "_extract_covers",
+          "line": 2285
+        },
+        {
+          "name": "_extract_co_insurance_as_text",
+          "line": 2306
+        },
+        {
+          "name": "_extract_insurer_claim_no_impl",
+          "line": 2317
+        },
+        {
+          "name": "_smart_excess_selection",
+          "line": 2377
+        },
+        {
+          "name": "_normalize_email_case",
+          "line": 2469
+        },
+        {
+          "name": "_filter_section8_bullets",
+          "line": 2485
+        },
+        {
+          "name": "_strip_doc_references",
+          "line": 2640
+        },
+        {
+          "name": "_apply_section8_filter",
+          "line": 2675
+        },
+        {
+          "name": "_set_hardcoded_defaults",
+          "line": 2686
+        },
+        {
+          "name": "_is_valid_si_amount",
+          "line": 2710
+        },
+        {
+          "name": "_is_valid_si_description",
+          "line": 2727
+        },
+        {
+          "name": "_window_text",
+          "line": 2763
+        },
+        {
+          "name": "_json_array_rows_checked",
+          "line": 2787
+        },
+        {
+          "name": "_json_array_rows",
+          "line": 2839
+        },
+        {
+          "name": "_ai_extract_sum_insured",
+          "line": 2852
+        },
+        {
+          "name": "_ai_extract_key_fields",
+          "line": 3120
+        },
+        {
+          "name": "_validate_date_of_appointment",
+          "line": 3213
+        },
+        {
+          "name": "_ai_policy_excess",
+          "line": 3286
+        },
+        {
+          "name": "_derive_deductible_excess",
+          "line": 3477
+        },
+        {
+          "name": "_post_process_fields",
+          "line": 3515
+        },
+        {
+          "name": "_flatten_markup",
+          "line": 4187
+        },
+        {
+          "name": "_doc_pages",
+          "line": 4206
+        },
+        {
+          "name": "_doc_texts",
+          "line": 4229
+        },
+        {
+          "name": "_has_survey_document",
+          "line": 4235
+        },
+        {
+          "name": "_get_survey_pages",
+          "line": 4283
+        },
+        {
+          "name": "_regex_scan",
+          "line": 4333
+        },
+        {
+          "name": "_batch_extract_llm",
+          "line": 4362
+        },
+        {
+          "name": "_generate_observation",
+          "line": 4521
+        },
+        {
+          "name": "precompute_report_assets",
+          "line": 4717
+        },
+        {
+          "name": "_precompute_report_assets",
+          "line": 4786
+        }
+      ],
+      "paid": true,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "bounded provider recovery; inspect entry symbols",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "retry/cache miss",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "canonical report state",
+      "module": "backend/api/report.py",
+      "input": "prefetch + edits",
+      "output": "report dict",
+      "schema": "_build_report",
+      "cache": "saved report JSON",
+      "symbols": [
+        {
+          "name": "_workspace_report_path",
+          "line": 39
+        },
+        {
+          "name": "_save_workspace_report",
+          "line": 60
+        },
+        {
+          "name": "_is_fire_ila",
+          "line": 145
+        },
+        {
+          "name": "_narrative_keys",
+          "line": 151
+        },
+        {
+          "name": "_narrative_profile",
+          "line": 186
+        },
+        {
+          "name": "narrative_marker",
+          "line": 191
+        },
+        {
+          "name": "_marker_ok",
+          "line": 197
+        },
+        {
+          "name": "_narrative_asset_path",
+          "line": 205
+        },
+        {
+          "name": "_write_narrative_asset",
+          "line": 213
+        },
+        {
+          "name": "_saved_narrative",
+          "line": 231
+        },
+        {
+          "name": "_gen_report_narrative",
+          "line": 291
+        },
+        {
+          "name": "_acquire_narrative_lock",
+          "line": 333
+        },
+        {
+          "name": "_release_narrative_lock",
+          "line": 345
+        },
+        {
+          "name": "_resolve_narrative",
+          "line": 354
+        },
+        {
+          "name": "_guard_fire_narrative",
+          "line": 405
+        },
+        {
+          "name": "_resolve_narrative_locked",
+          "line": 438
+        },
+        {
+          "name": "_persist_report_type_narrative",
+          "line": 490
+        },
+        {
+          "name": "_ensure_report_type_narrative",
+          "line": 515
+        },
+        {
+          "name": "_find_image",
+          "line": 577
+        },
+        {
+          "name": "_trim_white_border",
+          "line": 586
+        },
+        {
+          "name": "ReportRequest",
+          "line": 624
+        },
+        {
+          "name": "ReportJobStartRequest",
+          "line": 646
+        },
+        {
+          "name": "ReportFieldsRequest",
+          "line": 650
+        },
+        {
+          "name": "_set_job",
+          "line": 660
+        },
+        {
+          "name": "_get_job",
+          "line": 661
+        },
+        {
+          "name": "_update_job",
+          "line": 662
+        },
+        {
+          "name": "_expire_stale",
+          "line": 664
+        },
+        {
+          "name": "_listify",
+          "line": 689
+        },
+        {
+          "name": "_dotify",
+          "line": 710
+        },
+        {
+          "name": "_norm_dates",
+          "line": 732
+        },
+        {
+          "name": "survey_date_display",
+          "line": 775
+        },
+        {
+          "name": "_glyph_safe",
+          "line": 794
+        },
+        {
+          "name": "_formal_openers",
+          "line": 827
+        },
+        {
+          "name": "_gc",
+          "line": 857
+        },
+        {
+          "name": "_gl",
+          "line": 873
+        },
+        {
+          "name": "_list_marker",
+          "line": 891
+        },
+        {
+          "name": "_is_marker_line",
+          "line": 905
+        },
+        {
+          "name": "_multi_items",
+          "line": 909
+        },
+        {
+          "name": "_wrap_address_lines",
+          "line": 925
+        },
+        {
+          "name": "_regarding_indent_cm",
+          "line": 966
+        },
+        {
+          "name": "_register_report_font",
+          "line": 977
+        },
+        {
+          "name": "_register_dev_font",
+          "line": 1020
+        },
+        {
+          "name": "_dev_font_wrap",
+          "line": 1044
+        },
+        {
+          "name": "_party_caps",
+          "line": 1102
+        },
+        {
+          "name": "_smart_caps",
+          "line": 1110
+        },
+        {
+          "name": "_annex_key",
+          "line": 1166
+        },
+        {
+          "name": "_AnnexNumberer",
+          "line": 1175
+        },
+        {
+          "name": "_annex_known_files",
+          "line": 1235
+        },
+        {
+          "name": "_annex_apply",
+          "line": 1252
+        },
+        {
+          "name": "_has_unbreakable_token",
+          "line": 1267
+        },
+        {
+          "name": "_canonical_party_fields",
+          "line": 1272
+        },
+        {
+          "name": "_set_insured_name",
+          "line": 1282
+        },
+        {
+          "name": "_revalidate_location",
+          "line": 1292
+        },
+        {
+          "name": "_reconcile_report_measurements",
+          "line": 1324
+        },
+        {
+          "name": "_debold",
+          "line": 1369
+        },
+        {
+          "name": "_decorate",
+          "line": 1376
+        },
+        {
+          "name": "_reg_item_summary",
+          "line": 1397
+        },
+        {
+          "name": "_reg_property_category",
+          "line": 1413
+        },
+        {
+          "name": "_rows_category",
+          "line": 1420
+        },
+        {
+          "name": "_authoritative_claim_amount",
+          "line": 1446
+        },
+        {
+          "name": "_group_inr",
+          "line": 1458
+        },
+        {
+          "name": "_reg_incident_summary",
+          "line": 1498
+        },
+        {
+          "name": "_compose_regarding_v2",
+          "line": 1522
+        },
+        {
+          "name": "_compose_page1_brief",
+          "line": 1576
+        },
+        {
+          "name": "_compose_preamble_paras",
+          "line": 1596
+        },
+        {
+          "name": "_schema_field_labels",
+          "line": 1667
+        },
+        {
+          "name": "_sec_key_norm",
+          "line": 1700
+        },
+        {
+          "name": "_norm_map",
+          "line": 1708
+        },
+        {
+          "name": "_v2_regroup",
+          "line": 1722
+        },
+        {
+          "name": "_case_slug",
+          "line": 1966
+        },
+        {
+          "name": "_obs_features",
+          "line": 1977
+        },
+        {
+          "name": "_as_bullets",
+          "line": 1995
+        },
+        {
+          "name": "_merge_occurrence",
+          "line": 2011
+        },
+        {
+          "name": "_one_date",
+          "line": 2042
+        },
+        {
+          "name": "_intimation_delay_note",
+          "line": 2057
+        },
+        {
+          "name": "compose_ila_occurrence",
+          "line": 2089
+        },
+        {
+          "name": "finalise_ila_occurrence",
+          "line": 2128
+        },
+        {
+          "name": "_obs_blocks",
+          "line": 2145
+        },
+        {
+          "name": "_build_features",
+          "line": 2212
+        },
+        {
+          "name": "_repo_doc_names",
+          "line": 2263
+        },
+        {
+          "name": "_write_features_json",
+          "line": 2278
+        },
+        {
+          "name": "_annexure_src_line",
+          "line": 2344
+        },
+        {
+          "name": "_strip_md",
+          "line": 2368
+        },
+        {
+          "name": "_fix_spacing",
+          "line": 2377
+        },
+        {
+          "name": "_fmt_inr",
+          "line": 2383
+        },
+        {
+          "name": "_fmt_name",
+          "line": 2407
+        },
+        {
+          "name": "_rs",
+          "line": 2435
+        },
+        {
+          "name": "_si_label_override",
+          "line": 2474
+        },
+        {
+          "name": "_si_clean_desc",
+          "line": 2495
+        },
+        {
+          "name": "_policy_headings",
+          "line": 2535
+        },
+        {
+          "name": "_si_budget",
+          "line": 2546
+        },
+        {
+          "name": "_list_budget",
+          "line": 2556
+        },
+        {
+          "name": "_merge_si_selection",
+          "line": 2565
+        },
+        {
+          "name": "_excess_sentence_case",
+          "line": 2639
+        },
+        {
+          "name": "_sec_wording",
+          "line": 2695
+        },
+        {
+          "name": "_loc_candidates",
+          "line": 2746
+        },
+        {
+          "name": "_relevant_risk_locations",
+          "line": 2767
+        },
+        {
+          "name": "_selection_key",
+          "line": 2794
+        },
+        {
+          "name": "_apply_report_selections",
+          "line": 2802
+        },
+        {
+          "name": "_si_level",
+          "line": 2887
+        },
+        {
+          "name": "_si_blank_amount",
+          "line": 2907
+        },
+        {
+          "name": "_si_row_relevant",
+          "line": 2914
+        },
+        {
+          "name": "_si_monetary_only",
+          "line": 2927
+        },
+        {
+          "name": "_si_keep_relevant",
+          "line": 2971
+        },
+        {
+          "name": "_si_number_rows",
+          "line": 3024
+        },
+        {
+          "name": "_normalize_si_rows",
+          "line": 3043
+        },
+        {
+          "name": "_si_amount_text",
+          "line": 3137
+        },
+        {
+          "name": "_applicable_limits_text",
+          "line": 3152
+        },
+        {
+          "name": "_coi_table_from_field",
+          "line": 3173
+        },
+        {
+          "name": "_si_esc",
+          "line": 3198
+        },
+        {
+          "name": "_split_loss_spec",
+          "line": 3210
+        },
+        {
+          "name": "_split_desc_narrative",
+          "line": 3251
+        },
+        {
+          "name": "_affected_items_raw",
+          "line": 3276
+        },
+        {
+          "name": "_affected_items_split",
+          "line": 3285
+        },
+        {
+          "name": "_desc_narrative",
+          "line": 3303
+        },
+        {
+          "name": "_desc_narrative_fsr",
+          "line": 3314
+        },
+        {
+          "name": "_norm_item_text",
+          "line": 3320
+        },
+        {
+          "name": "_name_in_spec",
+          "line": 3326
+        },
+        {
+          "name": "_compose_affected_items",
+          "line": 3339
+        },
+        {
+          "name": "_clean_desc_text",
+          "line": 3421
+        },
+        {
+          "name": "_spec_line_empty",
+          "line": 3444
+        },
+        {
+          "name": "_clean_spec_text",
+          "line": 3452
+        },
+        {
+          "name": "_fsr_scrub",
+          "line": 3484
+        },
+        {
+          "name": "_about_scrub",
+          "line": 3511
+        },
+        {
+          "name": "_drop_bi_placeholder",
+          "line": 3535
+        },
+        {
+          "name": "_vary_we",
+          "line": 3545
+        },
+        {
+          "name": "_strip_ms",
+          "line": 3556
+        },
+        {
+          "name": "_is_phone_fragment",
+          "line": 3587
+        },
+        {
+          "name": "_addr_only",
+          "line": 3597
+        },
+        {
+          "name": "_drop_coords",
+          "line": 3637
+        },
+        {
+          "name": "_vide",
+          "line": 3649
+        },
+        {
+          "name": "_strip_annexure_cites",
+          "line": 3664
+        },
+        {
+          "name": "_parse_dmy",
+          "line": 3674
+        },
+        {
+          "name": "_dates_in",
+          "line": 3709
+        },
+        {
+          "name": "_ear_claim_note",
+          "line": 3724
+        },
+        {
+          "name": "_style_value",
+          "line": 3816
+        },
+        {
+          "name": "_report_style_fields",
+          "line": 3834
+        },
+        {
+          "name": "_apply_fmt",
+          "line": 3855
+        },
+        {
+          "name": "_field_present",
+          "line": 3899
+        },
+        {
+          "name": "_compute_completeness",
+          "line": 3906
+        },
+        {
+          "name": "_fire_fp",
+          "line": 3991
+        },
+        {
+          "name": "_fire_source",
+          "line": 4075
+        },
+        {
+          "name": "_fire_json",
+          "line": 4099
+        },
+        {
+          "name": "_fire_date",
+          "line": 4106
+        },
+        {
+          "name": "_fire_day_lists",
+          "line": 4119
+        },
+        {
+          "name": "_fire_date_list",
+          "line": 4126
+        },
+        {
+          "name": "_fire_dates",
+          "line": 4135
+        },
+        {
+          "name": "report_claim_no",
+          "line": 4154
+        },
+        {
+          "name": "_fire_hdr",
+          "line": 4189
+        },
+        {
+          "name": "_fire_drop_title",
+          "line": 4197
+        },
+        {
+          "name": "_fire_deshout",
+          "line": 4207
+        },
+        {
+          "name": "_fire_duration",
+          "line": 4212
+        },
+        {
+          "name": "_fire_paras",
+          "line": 4234
+        },
+        {
+          "name": "_fire_label",
+          "line": 4242
+        },
+        {
+          "name": "_fire_statement_paras",
+          "line": 4249
+        },
+        {
+          "name": "_fire_shop",
+          "line": 4259
+        },
+        {
+          "name": "_fire_business",
+          "line": 4278
+        },
+        {
+          "name": "_fire_addr",
+          "line": 4290
+        },
+        {
+          "name": "_fire_doc_label",
+          "line": 4297
+        },
+        {
+          "name": "_client_doc_refers",
+          "line": 4310
+        },
+        {
+          "name": "_fire_conflict_line",
+          "line": 4316
+        },
+        {
+          "name": "compose_fire_ila",
+          "line": 4339
+        },
+        {
+          "name": "_fire_builder_structure",
+          "line": 5295
+        },
+        {
+          "name": "fire_builder_fields",
+          "line": 5381
+        },
+        {
+          "name": "_amount_value_of",
+          "line": 5408
+        },
+        {
+          "name": "_build_report",
+          "line": 5414
+        },
+        {
+          "name": "_extract_cause_phrase",
+          "line": 5723
+        },
+        {
+          "name": "_builder_norm",
+          "line": 5788
+        },
+        {
+          "name": "builder_value_changed",
+          "line": 5810
+        },
+        {
+          "name": "_builder_handed",
+          "line": 5815
+        },
+        {
+          "name": "_apply_builder_edits",
+          "line": 5832
+        },
+        {
+          "name": "_fill_from_field_cache",
+          "line": 5864
+        },
+        {
+          "name": "_generate_report_impl",
+          "line": 5878
+        },
+        {
+          "name": "_valid_photos",
+          "line": 6040
+        },
+        {
+          "name": "_photo_ratio",
+          "line": 6049
+        },
+        {
+          "name": "_render_photos_pdf",
+          "line": 6060
+        },
+        {
+          "name": "_items_table_pdf",
+          "line": 6118
+        },
+        {
+          "name": "_no_stretch_paragraph_class",
+          "line": 6162
+        },
+        {
+          "name": "_fire_pdf_story",
+          "line": 6187
+        },
+        {
+          "name": "fire_eyewitness_intro",
+          "line": 6473
+        },
+        {
+          "name": "_write_fire_provenance_json",
+          "line": 6503
+        },
+        {
+          "name": "_nested_sum_marker_src",
+          "line": 6520
+        },
+        {
+          "name": "_stamp_page_numbers",
+          "line": 6527
+        },
+        {
+          "name": "_render_pdf",
+          "line": 6562
+        },
+        {
+          "name": "_render_photos_docx",
+          "line": 8054
+        },
+        {
+          "name": "_items_table_docx",
+          "line": 8100
+        },
+        {
+          "name": "_fire_docx_story",
+          "line": 8175
+        },
+        {
+          "name": "_render_docx",
+          "line": 8458
+        },
+        {
+          "name": "generate_report",
+          "line": 9601
+        },
+        {
+          "name": "generate_pdf",
+          "line": 9604
+        },
+        {
+          "name": "generate_docx_api",
+          "line": 9612
+        },
+        {
+          "name": "_with_regarding_full",
+          "line": 9621
+        },
+        {
+          "name": "get_report_fields",
+          "line": 9676
+        },
+        {
+          "name": "get_prefetch_status",
+          "line": 9697
+        },
+        {
+          "name": "prepare_report_narrative",
+          "line": 9733
+        },
+        {
+          "name": "refresh_prefetch",
+          "line": 9747
+        },
+        {
+          "name": "start_report_job",
+          "line": 9769
+        },
+        {
+          "name": "get_job",
+          "line": 9786
+        },
+        {
+          "name": "download_job",
+          "line": 9792
+        },
+        {
+          "name": "get_session_jobs",
+          "line": 9808
+        },
+        {
+          "name": "get_schema_info",
+          "line": 9812
+        },
+        {
+          "name": "get_field_cache",
+          "line": 9822
+        },
+        {
+          "name": "_FieldUpdateRequest",
+          "line": 9837
+        },
+        {
+          "name": "update_field_cache",
+          "line": 9843
+        },
+        {
+          "name": "_FieldBatchRequest",
+          "line": 9852
+        },
+        {
+          "name": "update_field_cache_batch",
+          "line": 9857
+        },
+        {
+          "name": "_execute_job",
+          "line": 9866
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "Report Builder",
+      "module": "frontend/views/report/payload.py",
+      "input": "handed fields + edits",
+      "output": "request",
+      "schema": "ReportRequest",
+      "cache": "case session state",
+      "symbols": [
+        {
+          "name": "_autobullet",
+          "line": 20
+        },
+        {
+          "name": "_si_rows_for_payload",
+          "line": 42
+        },
+        {
+          "name": "build",
+          "line": 84
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "DOCX",
+      "module": "backend/api/report.py",
+      "input": "report dict",
+      "output": "DOCX",
+      "schema": "_render_docx",
+      "cache": "generated report",
+      "symbols": [
+        {
+          "name": "_workspace_report_path",
+          "line": 39
+        },
+        {
+          "name": "_save_workspace_report",
+          "line": 60
+        },
+        {
+          "name": "_is_fire_ila",
+          "line": 145
+        },
+        {
+          "name": "_narrative_keys",
+          "line": 151
+        },
+        {
+          "name": "_narrative_profile",
+          "line": 186
+        },
+        {
+          "name": "narrative_marker",
+          "line": 191
+        },
+        {
+          "name": "_marker_ok",
+          "line": 197
+        },
+        {
+          "name": "_narrative_asset_path",
+          "line": 205
+        },
+        {
+          "name": "_write_narrative_asset",
+          "line": 213
+        },
+        {
+          "name": "_saved_narrative",
+          "line": 231
+        },
+        {
+          "name": "_gen_report_narrative",
+          "line": 291
+        },
+        {
+          "name": "_acquire_narrative_lock",
+          "line": 333
+        },
+        {
+          "name": "_release_narrative_lock",
+          "line": 345
+        },
+        {
+          "name": "_resolve_narrative",
+          "line": 354
+        },
+        {
+          "name": "_guard_fire_narrative",
+          "line": 405
+        },
+        {
+          "name": "_resolve_narrative_locked",
+          "line": 438
+        },
+        {
+          "name": "_persist_report_type_narrative",
+          "line": 490
+        },
+        {
+          "name": "_ensure_report_type_narrative",
+          "line": 515
+        },
+        {
+          "name": "_find_image",
+          "line": 577
+        },
+        {
+          "name": "_trim_white_border",
+          "line": 586
+        },
+        {
+          "name": "ReportRequest",
+          "line": 624
+        },
+        {
+          "name": "ReportJobStartRequest",
+          "line": 646
+        },
+        {
+          "name": "ReportFieldsRequest",
+          "line": 650
+        },
+        {
+          "name": "_set_job",
+          "line": 660
+        },
+        {
+          "name": "_get_job",
+          "line": 661
+        },
+        {
+          "name": "_update_job",
+          "line": 662
+        },
+        {
+          "name": "_expire_stale",
+          "line": 664
+        },
+        {
+          "name": "_listify",
+          "line": 689
+        },
+        {
+          "name": "_dotify",
+          "line": 710
+        },
+        {
+          "name": "_norm_dates",
+          "line": 732
+        },
+        {
+          "name": "survey_date_display",
+          "line": 775
+        },
+        {
+          "name": "_glyph_safe",
+          "line": 794
+        },
+        {
+          "name": "_formal_openers",
+          "line": 827
+        },
+        {
+          "name": "_gc",
+          "line": 857
+        },
+        {
+          "name": "_gl",
+          "line": 873
+        },
+        {
+          "name": "_list_marker",
+          "line": 891
+        },
+        {
+          "name": "_is_marker_line",
+          "line": 905
+        },
+        {
+          "name": "_multi_items",
+          "line": 909
+        },
+        {
+          "name": "_wrap_address_lines",
+          "line": 925
+        },
+        {
+          "name": "_regarding_indent_cm",
+          "line": 966
+        },
+        {
+          "name": "_register_report_font",
+          "line": 977
+        },
+        {
+          "name": "_register_dev_font",
+          "line": 1020
+        },
+        {
+          "name": "_dev_font_wrap",
+          "line": 1044
+        },
+        {
+          "name": "_party_caps",
+          "line": 1102
+        },
+        {
+          "name": "_smart_caps",
+          "line": 1110
+        },
+        {
+          "name": "_annex_key",
+          "line": 1166
+        },
+        {
+          "name": "_AnnexNumberer",
+          "line": 1175
+        },
+        {
+          "name": "_annex_known_files",
+          "line": 1235
+        },
+        {
+          "name": "_annex_apply",
+          "line": 1252
+        },
+        {
+          "name": "_has_unbreakable_token",
+          "line": 1267
+        },
+        {
+          "name": "_canonical_party_fields",
+          "line": 1272
+        },
+        {
+          "name": "_set_insured_name",
+          "line": 1282
+        },
+        {
+          "name": "_revalidate_location",
+          "line": 1292
+        },
+        {
+          "name": "_reconcile_report_measurements",
+          "line": 1324
+        },
+        {
+          "name": "_debold",
+          "line": 1369
+        },
+        {
+          "name": "_decorate",
+          "line": 1376
+        },
+        {
+          "name": "_reg_item_summary",
+          "line": 1397
+        },
+        {
+          "name": "_reg_property_category",
+          "line": 1413
+        },
+        {
+          "name": "_rows_category",
+          "line": 1420
+        },
+        {
+          "name": "_authoritative_claim_amount",
+          "line": 1446
+        },
+        {
+          "name": "_group_inr",
+          "line": 1458
+        },
+        {
+          "name": "_reg_incident_summary",
+          "line": 1498
+        },
+        {
+          "name": "_compose_regarding_v2",
+          "line": 1522
+        },
+        {
+          "name": "_compose_page1_brief",
+          "line": 1576
+        },
+        {
+          "name": "_compose_preamble_paras",
+          "line": 1596
+        },
+        {
+          "name": "_schema_field_labels",
+          "line": 1667
+        },
+        {
+          "name": "_sec_key_norm",
+          "line": 1700
+        },
+        {
+          "name": "_norm_map",
+          "line": 1708
+        },
+        {
+          "name": "_v2_regroup",
+          "line": 1722
+        },
+        {
+          "name": "_case_slug",
+          "line": 1966
+        },
+        {
+          "name": "_obs_features",
+          "line": 1977
+        },
+        {
+          "name": "_as_bullets",
+          "line": 1995
+        },
+        {
+          "name": "_merge_occurrence",
+          "line": 2011
+        },
+        {
+          "name": "_one_date",
+          "line": 2042
+        },
+        {
+          "name": "_intimation_delay_note",
+          "line": 2057
+        },
+        {
+          "name": "compose_ila_occurrence",
+          "line": 2089
+        },
+        {
+          "name": "finalise_ila_occurrence",
+          "line": 2128
+        },
+        {
+          "name": "_obs_blocks",
+          "line": 2145
+        },
+        {
+          "name": "_build_features",
+          "line": 2212
+        },
+        {
+          "name": "_repo_doc_names",
+          "line": 2263
+        },
+        {
+          "name": "_write_features_json",
+          "line": 2278
+        },
+        {
+          "name": "_annexure_src_line",
+          "line": 2344
+        },
+        {
+          "name": "_strip_md",
+          "line": 2368
+        },
+        {
+          "name": "_fix_spacing",
+          "line": 2377
+        },
+        {
+          "name": "_fmt_inr",
+          "line": 2383
+        },
+        {
+          "name": "_fmt_name",
+          "line": 2407
+        },
+        {
+          "name": "_rs",
+          "line": 2435
+        },
+        {
+          "name": "_si_label_override",
+          "line": 2474
+        },
+        {
+          "name": "_si_clean_desc",
+          "line": 2495
+        },
+        {
+          "name": "_policy_headings",
+          "line": 2535
+        },
+        {
+          "name": "_si_budget",
+          "line": 2546
+        },
+        {
+          "name": "_list_budget",
+          "line": 2556
+        },
+        {
+          "name": "_merge_si_selection",
+          "line": 2565
+        },
+        {
+          "name": "_excess_sentence_case",
+          "line": 2639
+        },
+        {
+          "name": "_sec_wording",
+          "line": 2695
+        },
+        {
+          "name": "_loc_candidates",
+          "line": 2746
+        },
+        {
+          "name": "_relevant_risk_locations",
+          "line": 2767
+        },
+        {
+          "name": "_selection_key",
+          "line": 2794
+        },
+        {
+          "name": "_apply_report_selections",
+          "line": 2802
+        },
+        {
+          "name": "_si_level",
+          "line": 2887
+        },
+        {
+          "name": "_si_blank_amount",
+          "line": 2907
+        },
+        {
+          "name": "_si_row_relevant",
+          "line": 2914
+        },
+        {
+          "name": "_si_monetary_only",
+          "line": 2927
+        },
+        {
+          "name": "_si_keep_relevant",
+          "line": 2971
+        },
+        {
+          "name": "_si_number_rows",
+          "line": 3024
+        },
+        {
+          "name": "_normalize_si_rows",
+          "line": 3043
+        },
+        {
+          "name": "_si_amount_text",
+          "line": 3137
+        },
+        {
+          "name": "_applicable_limits_text",
+          "line": 3152
+        },
+        {
+          "name": "_coi_table_from_field",
+          "line": 3173
+        },
+        {
+          "name": "_si_esc",
+          "line": 3198
+        },
+        {
+          "name": "_split_loss_spec",
+          "line": 3210
+        },
+        {
+          "name": "_split_desc_narrative",
+          "line": 3251
+        },
+        {
+          "name": "_affected_items_raw",
+          "line": 3276
+        },
+        {
+          "name": "_affected_items_split",
+          "line": 3285
+        },
+        {
+          "name": "_desc_narrative",
+          "line": 3303
+        },
+        {
+          "name": "_desc_narrative_fsr",
+          "line": 3314
+        },
+        {
+          "name": "_norm_item_text",
+          "line": 3320
+        },
+        {
+          "name": "_name_in_spec",
+          "line": 3326
+        },
+        {
+          "name": "_compose_affected_items",
+          "line": 3339
+        },
+        {
+          "name": "_clean_desc_text",
+          "line": 3421
+        },
+        {
+          "name": "_spec_line_empty",
+          "line": 3444
+        },
+        {
+          "name": "_clean_spec_text",
+          "line": 3452
+        },
+        {
+          "name": "_fsr_scrub",
+          "line": 3484
+        },
+        {
+          "name": "_about_scrub",
+          "line": 3511
+        },
+        {
+          "name": "_drop_bi_placeholder",
+          "line": 3535
+        },
+        {
+          "name": "_vary_we",
+          "line": 3545
+        },
+        {
+          "name": "_strip_ms",
+          "line": 3556
+        },
+        {
+          "name": "_is_phone_fragment",
+          "line": 3587
+        },
+        {
+          "name": "_addr_only",
+          "line": 3597
+        },
+        {
+          "name": "_drop_coords",
+          "line": 3637
+        },
+        {
+          "name": "_vide",
+          "line": 3649
+        },
+        {
+          "name": "_strip_annexure_cites",
+          "line": 3664
+        },
+        {
+          "name": "_parse_dmy",
+          "line": 3674
+        },
+        {
+          "name": "_dates_in",
+          "line": 3709
+        },
+        {
+          "name": "_ear_claim_note",
+          "line": 3724
+        },
+        {
+          "name": "_style_value",
+          "line": 3816
+        },
+        {
+          "name": "_report_style_fields",
+          "line": 3834
+        },
+        {
+          "name": "_apply_fmt",
+          "line": 3855
+        },
+        {
+          "name": "_field_present",
+          "line": 3899
+        },
+        {
+          "name": "_compute_completeness",
+          "line": 3906
+        },
+        {
+          "name": "_fire_fp",
+          "line": 3991
+        },
+        {
+          "name": "_fire_source",
+          "line": 4075
+        },
+        {
+          "name": "_fire_json",
+          "line": 4099
+        },
+        {
+          "name": "_fire_date",
+          "line": 4106
+        },
+        {
+          "name": "_fire_day_lists",
+          "line": 4119
+        },
+        {
+          "name": "_fire_date_list",
+          "line": 4126
+        },
+        {
+          "name": "_fire_dates",
+          "line": 4135
+        },
+        {
+          "name": "report_claim_no",
+          "line": 4154
+        },
+        {
+          "name": "_fire_hdr",
+          "line": 4189
+        },
+        {
+          "name": "_fire_drop_title",
+          "line": 4197
+        },
+        {
+          "name": "_fire_deshout",
+          "line": 4207
+        },
+        {
+          "name": "_fire_duration",
+          "line": 4212
+        },
+        {
+          "name": "_fire_paras",
+          "line": 4234
+        },
+        {
+          "name": "_fire_label",
+          "line": 4242
+        },
+        {
+          "name": "_fire_statement_paras",
+          "line": 4249
+        },
+        {
+          "name": "_fire_shop",
+          "line": 4259
+        },
+        {
+          "name": "_fire_business",
+          "line": 4278
+        },
+        {
+          "name": "_fire_addr",
+          "line": 4290
+        },
+        {
+          "name": "_fire_doc_label",
+          "line": 4297
+        },
+        {
+          "name": "_client_doc_refers",
+          "line": 4310
+        },
+        {
+          "name": "_fire_conflict_line",
+          "line": 4316
+        },
+        {
+          "name": "compose_fire_ila",
+          "line": 4339
+        },
+        {
+          "name": "_fire_builder_structure",
+          "line": 5295
+        },
+        {
+          "name": "fire_builder_fields",
+          "line": 5381
+        },
+        {
+          "name": "_amount_value_of",
+          "line": 5408
+        },
+        {
+          "name": "_build_report",
+          "line": 5414
+        },
+        {
+          "name": "_extract_cause_phrase",
+          "line": 5723
+        },
+        {
+          "name": "_builder_norm",
+          "line": 5788
+        },
+        {
+          "name": "builder_value_changed",
+          "line": 5810
+        },
+        {
+          "name": "_builder_handed",
+          "line": 5815
+        },
+        {
+          "name": "_apply_builder_edits",
+          "line": 5832
+        },
+        {
+          "name": "_fill_from_field_cache",
+          "line": 5864
+        },
+        {
+          "name": "_generate_report_impl",
+          "line": 5878
+        },
+        {
+          "name": "_valid_photos",
+          "line": 6040
+        },
+        {
+          "name": "_photo_ratio",
+          "line": 6049
+        },
+        {
+          "name": "_render_photos_pdf",
+          "line": 6060
+        },
+        {
+          "name": "_items_table_pdf",
+          "line": 6118
+        },
+        {
+          "name": "_no_stretch_paragraph_class",
+          "line": 6162
+        },
+        {
+          "name": "_fire_pdf_story",
+          "line": 6187
+        },
+        {
+          "name": "fire_eyewitness_intro",
+          "line": 6473
+        },
+        {
+          "name": "_write_fire_provenance_json",
+          "line": 6503
+        },
+        {
+          "name": "_nested_sum_marker_src",
+          "line": 6520
+        },
+        {
+          "name": "_stamp_page_numbers",
+          "line": 6527
+        },
+        {
+          "name": "_render_pdf",
+          "line": 6562
+        },
+        {
+          "name": "_render_photos_docx",
+          "line": 8054
+        },
+        {
+          "name": "_items_table_docx",
+          "line": 8100
+        },
+        {
+          "name": "_fire_docx_story",
+          "line": 8175
+        },
+        {
+          "name": "_render_docx",
+          "line": 8458
+        },
+        {
+          "name": "generate_report",
+          "line": 9601
+        },
+        {
+          "name": "generate_pdf",
+          "line": 9604
+        },
+        {
+          "name": "generate_docx_api",
+          "line": 9612
+        },
+        {
+          "name": "_with_regarding_full",
+          "line": 9621
+        },
+        {
+          "name": "get_report_fields",
+          "line": 9676
+        },
+        {
+          "name": "get_prefetch_status",
+          "line": 9697
+        },
+        {
+          "name": "prepare_report_narrative",
+          "line": 9733
+        },
+        {
+          "name": "refresh_prefetch",
+          "line": 9747
+        },
+        {
+          "name": "start_report_job",
+          "line": 9769
+        },
+        {
+          "name": "get_job",
+          "line": 9786
+        },
+        {
+          "name": "download_job",
+          "line": 9792
+        },
+        {
+          "name": "get_session_jobs",
+          "line": 9808
+        },
+        {
+          "name": "get_schema_info",
+          "line": 9812
+        },
+        {
+          "name": "get_field_cache",
+          "line": 9822
+        },
+        {
+          "name": "_FieldUpdateRequest",
+          "line": 9837
+        },
+        {
+          "name": "update_field_cache",
+          "line": 9843
+        },
+        {
+          "name": "_FieldBatchRequest",
+          "line": 9852
+        },
+        {
+          "name": "update_field_cache_batch",
+          "line": 9857
+        },
+        {
+          "name": "_execute_job",
+          "line": 9866
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "PDF",
+      "module": "backend/api/report.py",
+      "input": "report dict",
+      "output": "PDF",
+      "schema": "_render_pdf",
+      "cache": "generated report",
+      "symbols": [
+        {
+          "name": "_workspace_report_path",
+          "line": 39
+        },
+        {
+          "name": "_save_workspace_report",
+          "line": 60
+        },
+        {
+          "name": "_is_fire_ila",
+          "line": 145
+        },
+        {
+          "name": "_narrative_keys",
+          "line": 151
+        },
+        {
+          "name": "_narrative_profile",
+          "line": 186
+        },
+        {
+          "name": "narrative_marker",
+          "line": 191
+        },
+        {
+          "name": "_marker_ok",
+          "line": 197
+        },
+        {
+          "name": "_narrative_asset_path",
+          "line": 205
+        },
+        {
+          "name": "_write_narrative_asset",
+          "line": 213
+        },
+        {
+          "name": "_saved_narrative",
+          "line": 231
+        },
+        {
+          "name": "_gen_report_narrative",
+          "line": 291
+        },
+        {
+          "name": "_acquire_narrative_lock",
+          "line": 333
+        },
+        {
+          "name": "_release_narrative_lock",
+          "line": 345
+        },
+        {
+          "name": "_resolve_narrative",
+          "line": 354
+        },
+        {
+          "name": "_guard_fire_narrative",
+          "line": 405
+        },
+        {
+          "name": "_resolve_narrative_locked",
+          "line": 438
+        },
+        {
+          "name": "_persist_report_type_narrative",
+          "line": 490
+        },
+        {
+          "name": "_ensure_report_type_narrative",
+          "line": 515
+        },
+        {
+          "name": "_find_image",
+          "line": 577
+        },
+        {
+          "name": "_trim_white_border",
+          "line": 586
+        },
+        {
+          "name": "ReportRequest",
+          "line": 624
+        },
+        {
+          "name": "ReportJobStartRequest",
+          "line": 646
+        },
+        {
+          "name": "ReportFieldsRequest",
+          "line": 650
+        },
+        {
+          "name": "_set_job",
+          "line": 660
+        },
+        {
+          "name": "_get_job",
+          "line": 661
+        },
+        {
+          "name": "_update_job",
+          "line": 662
+        },
+        {
+          "name": "_expire_stale",
+          "line": 664
+        },
+        {
+          "name": "_listify",
+          "line": 689
+        },
+        {
+          "name": "_dotify",
+          "line": 710
+        },
+        {
+          "name": "_norm_dates",
+          "line": 732
+        },
+        {
+          "name": "survey_date_display",
+          "line": 775
+        },
+        {
+          "name": "_glyph_safe",
+          "line": 794
+        },
+        {
+          "name": "_formal_openers",
+          "line": 827
+        },
+        {
+          "name": "_gc",
+          "line": 857
+        },
+        {
+          "name": "_gl",
+          "line": 873
+        },
+        {
+          "name": "_list_marker",
+          "line": 891
+        },
+        {
+          "name": "_is_marker_line",
+          "line": 905
+        },
+        {
+          "name": "_multi_items",
+          "line": 909
+        },
+        {
+          "name": "_wrap_address_lines",
+          "line": 925
+        },
+        {
+          "name": "_regarding_indent_cm",
+          "line": 966
+        },
+        {
+          "name": "_register_report_font",
+          "line": 977
+        },
+        {
+          "name": "_register_dev_font",
+          "line": 1020
+        },
+        {
+          "name": "_dev_font_wrap",
+          "line": 1044
+        },
+        {
+          "name": "_party_caps",
+          "line": 1102
+        },
+        {
+          "name": "_smart_caps",
+          "line": 1110
+        },
+        {
+          "name": "_annex_key",
+          "line": 1166
+        },
+        {
+          "name": "_AnnexNumberer",
+          "line": 1175
+        },
+        {
+          "name": "_annex_known_files",
+          "line": 1235
+        },
+        {
+          "name": "_annex_apply",
+          "line": 1252
+        },
+        {
+          "name": "_has_unbreakable_token",
+          "line": 1267
+        },
+        {
+          "name": "_canonical_party_fields",
+          "line": 1272
+        },
+        {
+          "name": "_set_insured_name",
+          "line": 1282
+        },
+        {
+          "name": "_revalidate_location",
+          "line": 1292
+        },
+        {
+          "name": "_reconcile_report_measurements",
+          "line": 1324
+        },
+        {
+          "name": "_debold",
+          "line": 1369
+        },
+        {
+          "name": "_decorate",
+          "line": 1376
+        },
+        {
+          "name": "_reg_item_summary",
+          "line": 1397
+        },
+        {
+          "name": "_reg_property_category",
+          "line": 1413
+        },
+        {
+          "name": "_rows_category",
+          "line": 1420
+        },
+        {
+          "name": "_authoritative_claim_amount",
+          "line": 1446
+        },
+        {
+          "name": "_group_inr",
+          "line": 1458
+        },
+        {
+          "name": "_reg_incident_summary",
+          "line": 1498
+        },
+        {
+          "name": "_compose_regarding_v2",
+          "line": 1522
+        },
+        {
+          "name": "_compose_page1_brief",
+          "line": 1576
+        },
+        {
+          "name": "_compose_preamble_paras",
+          "line": 1596
+        },
+        {
+          "name": "_schema_field_labels",
+          "line": 1667
+        },
+        {
+          "name": "_sec_key_norm",
+          "line": 1700
+        },
+        {
+          "name": "_norm_map",
+          "line": 1708
+        },
+        {
+          "name": "_v2_regroup",
+          "line": 1722
+        },
+        {
+          "name": "_case_slug",
+          "line": 1966
+        },
+        {
+          "name": "_obs_features",
+          "line": 1977
+        },
+        {
+          "name": "_as_bullets",
+          "line": 1995
+        },
+        {
+          "name": "_merge_occurrence",
+          "line": 2011
+        },
+        {
+          "name": "_one_date",
+          "line": 2042
+        },
+        {
+          "name": "_intimation_delay_note",
+          "line": 2057
+        },
+        {
+          "name": "compose_ila_occurrence",
+          "line": 2089
+        },
+        {
+          "name": "finalise_ila_occurrence",
+          "line": 2128
+        },
+        {
+          "name": "_obs_blocks",
+          "line": 2145
+        },
+        {
+          "name": "_build_features",
+          "line": 2212
+        },
+        {
+          "name": "_repo_doc_names",
+          "line": 2263
+        },
+        {
+          "name": "_write_features_json",
+          "line": 2278
+        },
+        {
+          "name": "_annexure_src_line",
+          "line": 2344
+        },
+        {
+          "name": "_strip_md",
+          "line": 2368
+        },
+        {
+          "name": "_fix_spacing",
+          "line": 2377
+        },
+        {
+          "name": "_fmt_inr",
+          "line": 2383
+        },
+        {
+          "name": "_fmt_name",
+          "line": 2407
+        },
+        {
+          "name": "_rs",
+          "line": 2435
+        },
+        {
+          "name": "_si_label_override",
+          "line": 2474
+        },
+        {
+          "name": "_si_clean_desc",
+          "line": 2495
+        },
+        {
+          "name": "_policy_headings",
+          "line": 2535
+        },
+        {
+          "name": "_si_budget",
+          "line": 2546
+        },
+        {
+          "name": "_list_budget",
+          "line": 2556
+        },
+        {
+          "name": "_merge_si_selection",
+          "line": 2565
+        },
+        {
+          "name": "_excess_sentence_case",
+          "line": 2639
+        },
+        {
+          "name": "_sec_wording",
+          "line": 2695
+        },
+        {
+          "name": "_loc_candidates",
+          "line": 2746
+        },
+        {
+          "name": "_relevant_risk_locations",
+          "line": 2767
+        },
+        {
+          "name": "_selection_key",
+          "line": 2794
+        },
+        {
+          "name": "_apply_report_selections",
+          "line": 2802
+        },
+        {
+          "name": "_si_level",
+          "line": 2887
+        },
+        {
+          "name": "_si_blank_amount",
+          "line": 2907
+        },
+        {
+          "name": "_si_row_relevant",
+          "line": 2914
+        },
+        {
+          "name": "_si_monetary_only",
+          "line": 2927
+        },
+        {
+          "name": "_si_keep_relevant",
+          "line": 2971
+        },
+        {
+          "name": "_si_number_rows",
+          "line": 3024
+        },
+        {
+          "name": "_normalize_si_rows",
+          "line": 3043
+        },
+        {
+          "name": "_si_amount_text",
+          "line": 3137
+        },
+        {
+          "name": "_applicable_limits_text",
+          "line": 3152
+        },
+        {
+          "name": "_coi_table_from_field",
+          "line": 3173
+        },
+        {
+          "name": "_si_esc",
+          "line": 3198
+        },
+        {
+          "name": "_split_loss_spec",
+          "line": 3210
+        },
+        {
+          "name": "_split_desc_narrative",
+          "line": 3251
+        },
+        {
+          "name": "_affected_items_raw",
+          "line": 3276
+        },
+        {
+          "name": "_affected_items_split",
+          "line": 3285
+        },
+        {
+          "name": "_desc_narrative",
+          "line": 3303
+        },
+        {
+          "name": "_desc_narrative_fsr",
+          "line": 3314
+        },
+        {
+          "name": "_norm_item_text",
+          "line": 3320
+        },
+        {
+          "name": "_name_in_spec",
+          "line": 3326
+        },
+        {
+          "name": "_compose_affected_items",
+          "line": 3339
+        },
+        {
+          "name": "_clean_desc_text",
+          "line": 3421
+        },
+        {
+          "name": "_spec_line_empty",
+          "line": 3444
+        },
+        {
+          "name": "_clean_spec_text",
+          "line": 3452
+        },
+        {
+          "name": "_fsr_scrub",
+          "line": 3484
+        },
+        {
+          "name": "_about_scrub",
+          "line": 3511
+        },
+        {
+          "name": "_drop_bi_placeholder",
+          "line": 3535
+        },
+        {
+          "name": "_vary_we",
+          "line": 3545
+        },
+        {
+          "name": "_strip_ms",
+          "line": 3556
+        },
+        {
+          "name": "_is_phone_fragment",
+          "line": 3587
+        },
+        {
+          "name": "_addr_only",
+          "line": 3597
+        },
+        {
+          "name": "_drop_coords",
+          "line": 3637
+        },
+        {
+          "name": "_vide",
+          "line": 3649
+        },
+        {
+          "name": "_strip_annexure_cites",
+          "line": 3664
+        },
+        {
+          "name": "_parse_dmy",
+          "line": 3674
+        },
+        {
+          "name": "_dates_in",
+          "line": 3709
+        },
+        {
+          "name": "_ear_claim_note",
+          "line": 3724
+        },
+        {
+          "name": "_style_value",
+          "line": 3816
+        },
+        {
+          "name": "_report_style_fields",
+          "line": 3834
+        },
+        {
+          "name": "_apply_fmt",
+          "line": 3855
+        },
+        {
+          "name": "_field_present",
+          "line": 3899
+        },
+        {
+          "name": "_compute_completeness",
+          "line": 3906
+        },
+        {
+          "name": "_fire_fp",
+          "line": 3991
+        },
+        {
+          "name": "_fire_source",
+          "line": 4075
+        },
+        {
+          "name": "_fire_json",
+          "line": 4099
+        },
+        {
+          "name": "_fire_date",
+          "line": 4106
+        },
+        {
+          "name": "_fire_day_lists",
+          "line": 4119
+        },
+        {
+          "name": "_fire_date_list",
+          "line": 4126
+        },
+        {
+          "name": "_fire_dates",
+          "line": 4135
+        },
+        {
+          "name": "report_claim_no",
+          "line": 4154
+        },
+        {
+          "name": "_fire_hdr",
+          "line": 4189
+        },
+        {
+          "name": "_fire_drop_title",
+          "line": 4197
+        },
+        {
+          "name": "_fire_deshout",
+          "line": 4207
+        },
+        {
+          "name": "_fire_duration",
+          "line": 4212
+        },
+        {
+          "name": "_fire_paras",
+          "line": 4234
+        },
+        {
+          "name": "_fire_label",
+          "line": 4242
+        },
+        {
+          "name": "_fire_statement_paras",
+          "line": 4249
+        },
+        {
+          "name": "_fire_shop",
+          "line": 4259
+        },
+        {
+          "name": "_fire_business",
+          "line": 4278
+        },
+        {
+          "name": "_fire_addr",
+          "line": 4290
+        },
+        {
+          "name": "_fire_doc_label",
+          "line": 4297
+        },
+        {
+          "name": "_client_doc_refers",
+          "line": 4310
+        },
+        {
+          "name": "_fire_conflict_line",
+          "line": 4316
+        },
+        {
+          "name": "compose_fire_ila",
+          "line": 4339
+        },
+        {
+          "name": "_fire_builder_structure",
+          "line": 5295
+        },
+        {
+          "name": "fire_builder_fields",
+          "line": 5381
+        },
+        {
+          "name": "_amount_value_of",
+          "line": 5408
+        },
+        {
+          "name": "_build_report",
+          "line": 5414
+        },
+        {
+          "name": "_extract_cause_phrase",
+          "line": 5723
+        },
+        {
+          "name": "_builder_norm",
+          "line": 5788
+        },
+        {
+          "name": "builder_value_changed",
+          "line": 5810
+        },
+        {
+          "name": "_builder_handed",
+          "line": 5815
+        },
+        {
+          "name": "_apply_builder_edits",
+          "line": 5832
+        },
+        {
+          "name": "_fill_from_field_cache",
+          "line": 5864
+        },
+        {
+          "name": "_generate_report_impl",
+          "line": 5878
+        },
+        {
+          "name": "_valid_photos",
+          "line": 6040
+        },
+        {
+          "name": "_photo_ratio",
+          "line": 6049
+        },
+        {
+          "name": "_render_photos_pdf",
+          "line": 6060
+        },
+        {
+          "name": "_items_table_pdf",
+          "line": 6118
+        },
+        {
+          "name": "_no_stretch_paragraph_class",
+          "line": 6162
+        },
+        {
+          "name": "_fire_pdf_story",
+          "line": 6187
+        },
+        {
+          "name": "fire_eyewitness_intro",
+          "line": 6473
+        },
+        {
+          "name": "_write_fire_provenance_json",
+          "line": 6503
+        },
+        {
+          "name": "_nested_sum_marker_src",
+          "line": 6520
+        },
+        {
+          "name": "_stamp_page_numbers",
+          "line": 6527
+        },
+        {
+          "name": "_render_pdf",
+          "line": 6562
+        },
+        {
+          "name": "_render_photos_docx",
+          "line": 8054
+        },
+        {
+          "name": "_items_table_docx",
+          "line": 8100
+        },
+        {
+          "name": "_fire_docx_story",
+          "line": 8175
+        },
+        {
+          "name": "_render_docx",
+          "line": 8458
+        },
+        {
+          "name": "generate_report",
+          "line": 9601
+        },
+        {
+          "name": "generate_pdf",
+          "line": 9604
+        },
+        {
+          "name": "generate_docx_api",
+          "line": 9612
+        },
+        {
+          "name": "_with_regarding_full",
+          "line": 9621
+        },
+        {
+          "name": "get_report_fields",
+          "line": 9676
+        },
+        {
+          "name": "get_prefetch_status",
+          "line": 9697
+        },
+        {
+          "name": "prepare_report_narrative",
+          "line": 9733
+        },
+        {
+          "name": "refresh_prefetch",
+          "line": 9747
+        },
+        {
+          "name": "start_report_job",
+          "line": 9769
+        },
+        {
+          "name": "get_job",
+          "line": 9786
+        },
+        {
+          "name": "download_job",
+          "line": 9792
+        },
+        {
+          "name": "get_session_jobs",
+          "line": 9808
+        },
+        {
+          "name": "get_schema_info",
+          "line": 9812
+        },
+        {
+          "name": "get_field_cache",
+          "line": 9822
+        },
+        {
+          "name": "_FieldUpdateRequest",
+          "line": 9837
+        },
+        {
+          "name": "update_field_cache",
+          "line": 9843
+        },
+        {
+          "name": "_FieldBatchRequest",
+          "line": 9852
+        },
+        {
+          "name": "update_field_cache_batch",
+          "line": 9857
+        },
+        {
+          "name": "_execute_job",
+          "line": 9866
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "persisted report",
+      "module": "backend/db/report_jobs_db.py",
+      "input": "job/result",
+      "output": "durable job",
+      "schema": "SQLite",
+      "cache": "job id",
+      "symbols": [
+        {
+          "name": "_conn",
+          "line": 20
+        },
+        {
+          "name": "set_report_job",
+          "line": 38
+        },
+        {
+          "name": "get_report_job",
+          "line": 51
+        },
+        {
+          "name": "update_report_job",
+          "line": 65
+        },
+        {
+          "name": "cleanup_report_jobs",
+          "line": 87
+        },
+        {
+          "name": "list_report_jobs_by_session",
+          "line": 98
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "GET/read/download",
+      "module": "backend/api/report.py",
+      "input": "case/job id",
+      "output": "saved state/artifact",
+      "schema": "HTTP response",
+      "cache": "saved narrative/report",
+      "symbols": [
+        {
+          "name": "_workspace_report_path",
+          "line": 39
+        },
+        {
+          "name": "_save_workspace_report",
+          "line": 60
+        },
+        {
+          "name": "_is_fire_ila",
+          "line": 145
+        },
+        {
+          "name": "_narrative_keys",
+          "line": 151
+        },
+        {
+          "name": "_narrative_profile",
+          "line": 186
+        },
+        {
+          "name": "narrative_marker",
+          "line": 191
+        },
+        {
+          "name": "_marker_ok",
+          "line": 197
+        },
+        {
+          "name": "_narrative_asset_path",
+          "line": 205
+        },
+        {
+          "name": "_write_narrative_asset",
+          "line": 213
+        },
+        {
+          "name": "_saved_narrative",
+          "line": 231
+        },
+        {
+          "name": "_gen_report_narrative",
+          "line": 291
+        },
+        {
+          "name": "_acquire_narrative_lock",
+          "line": 333
+        },
+        {
+          "name": "_release_narrative_lock",
+          "line": 345
+        },
+        {
+          "name": "_resolve_narrative",
+          "line": 354
+        },
+        {
+          "name": "_guard_fire_narrative",
+          "line": 405
+        },
+        {
+          "name": "_resolve_narrative_locked",
+          "line": 438
+        },
+        {
+          "name": "_persist_report_type_narrative",
+          "line": 490
+        },
+        {
+          "name": "_ensure_report_type_narrative",
+          "line": 515
+        },
+        {
+          "name": "_find_image",
+          "line": 577
+        },
+        {
+          "name": "_trim_white_border",
+          "line": 586
+        },
+        {
+          "name": "ReportRequest",
+          "line": 624
+        },
+        {
+          "name": "ReportJobStartRequest",
+          "line": 646
+        },
+        {
+          "name": "ReportFieldsRequest",
+          "line": 650
+        },
+        {
+          "name": "_set_job",
+          "line": 660
+        },
+        {
+          "name": "_get_job",
+          "line": 661
+        },
+        {
+          "name": "_update_job",
+          "line": 662
+        },
+        {
+          "name": "_expire_stale",
+          "line": 664
+        },
+        {
+          "name": "_listify",
+          "line": 689
+        },
+        {
+          "name": "_dotify",
+          "line": 710
+        },
+        {
+          "name": "_norm_dates",
+          "line": 732
+        },
+        {
+          "name": "survey_date_display",
+          "line": 775
+        },
+        {
+          "name": "_glyph_safe",
+          "line": 794
+        },
+        {
+          "name": "_formal_openers",
+          "line": 827
+        },
+        {
+          "name": "_gc",
+          "line": 857
+        },
+        {
+          "name": "_gl",
+          "line": 873
+        },
+        {
+          "name": "_list_marker",
+          "line": 891
+        },
+        {
+          "name": "_is_marker_line",
+          "line": 905
+        },
+        {
+          "name": "_multi_items",
+          "line": 909
+        },
+        {
+          "name": "_wrap_address_lines",
+          "line": 925
+        },
+        {
+          "name": "_regarding_indent_cm",
+          "line": 966
+        },
+        {
+          "name": "_register_report_font",
+          "line": 977
+        },
+        {
+          "name": "_register_dev_font",
+          "line": 1020
+        },
+        {
+          "name": "_dev_font_wrap",
+          "line": 1044
+        },
+        {
+          "name": "_party_caps",
+          "line": 1102
+        },
+        {
+          "name": "_smart_caps",
+          "line": 1110
+        },
+        {
+          "name": "_annex_key",
+          "line": 1166
+        },
+        {
+          "name": "_AnnexNumberer",
+          "line": 1175
+        },
+        {
+          "name": "_annex_known_files",
+          "line": 1235
+        },
+        {
+          "name": "_annex_apply",
+          "line": 1252
+        },
+        {
+          "name": "_has_unbreakable_token",
+          "line": 1267
+        },
+        {
+          "name": "_canonical_party_fields",
+          "line": 1272
+        },
+        {
+          "name": "_set_insured_name",
+          "line": 1282
+        },
+        {
+          "name": "_revalidate_location",
+          "line": 1292
+        },
+        {
+          "name": "_reconcile_report_measurements",
+          "line": 1324
+        },
+        {
+          "name": "_debold",
+          "line": 1369
+        },
+        {
+          "name": "_decorate",
+          "line": 1376
+        },
+        {
+          "name": "_reg_item_summary",
+          "line": 1397
+        },
+        {
+          "name": "_reg_property_category",
+          "line": 1413
+        },
+        {
+          "name": "_rows_category",
+          "line": 1420
+        },
+        {
+          "name": "_authoritative_claim_amount",
+          "line": 1446
+        },
+        {
+          "name": "_group_inr",
+          "line": 1458
+        },
+        {
+          "name": "_reg_incident_summary",
+          "line": 1498
+        },
+        {
+          "name": "_compose_regarding_v2",
+          "line": 1522
+        },
+        {
+          "name": "_compose_page1_brief",
+          "line": 1576
+        },
+        {
+          "name": "_compose_preamble_paras",
+          "line": 1596
+        },
+        {
+          "name": "_schema_field_labels",
+          "line": 1667
+        },
+        {
+          "name": "_sec_key_norm",
+          "line": 1700
+        },
+        {
+          "name": "_norm_map",
+          "line": 1708
+        },
+        {
+          "name": "_v2_regroup",
+          "line": 1722
+        },
+        {
+          "name": "_case_slug",
+          "line": 1966
+        },
+        {
+          "name": "_obs_features",
+          "line": 1977
+        },
+        {
+          "name": "_as_bullets",
+          "line": 1995
+        },
+        {
+          "name": "_merge_occurrence",
+          "line": 2011
+        },
+        {
+          "name": "_one_date",
+          "line": 2042
+        },
+        {
+          "name": "_intimation_delay_note",
+          "line": 2057
+        },
+        {
+          "name": "compose_ila_occurrence",
+          "line": 2089
+        },
+        {
+          "name": "finalise_ila_occurrence",
+          "line": 2128
+        },
+        {
+          "name": "_obs_blocks",
+          "line": 2145
+        },
+        {
+          "name": "_build_features",
+          "line": 2212
+        },
+        {
+          "name": "_repo_doc_names",
+          "line": 2263
+        },
+        {
+          "name": "_write_features_json",
+          "line": 2278
+        },
+        {
+          "name": "_annexure_src_line",
+          "line": 2344
+        },
+        {
+          "name": "_strip_md",
+          "line": 2368
+        },
+        {
+          "name": "_fix_spacing",
+          "line": 2377
+        },
+        {
+          "name": "_fmt_inr",
+          "line": 2383
+        },
+        {
+          "name": "_fmt_name",
+          "line": 2407
+        },
+        {
+          "name": "_rs",
+          "line": 2435
+        },
+        {
+          "name": "_si_label_override",
+          "line": 2474
+        },
+        {
+          "name": "_si_clean_desc",
+          "line": 2495
+        },
+        {
+          "name": "_policy_headings",
+          "line": 2535
+        },
+        {
+          "name": "_si_budget",
+          "line": 2546
+        },
+        {
+          "name": "_list_budget",
+          "line": 2556
+        },
+        {
+          "name": "_merge_si_selection",
+          "line": 2565
+        },
+        {
+          "name": "_excess_sentence_case",
+          "line": 2639
+        },
+        {
+          "name": "_sec_wording",
+          "line": 2695
+        },
+        {
+          "name": "_loc_candidates",
+          "line": 2746
+        },
+        {
+          "name": "_relevant_risk_locations",
+          "line": 2767
+        },
+        {
+          "name": "_selection_key",
+          "line": 2794
+        },
+        {
+          "name": "_apply_report_selections",
+          "line": 2802
+        },
+        {
+          "name": "_si_level",
+          "line": 2887
+        },
+        {
+          "name": "_si_blank_amount",
+          "line": 2907
+        },
+        {
+          "name": "_si_row_relevant",
+          "line": 2914
+        },
+        {
+          "name": "_si_monetary_only",
+          "line": 2927
+        },
+        {
+          "name": "_si_keep_relevant",
+          "line": 2971
+        },
+        {
+          "name": "_si_number_rows",
+          "line": 3024
+        },
+        {
+          "name": "_normalize_si_rows",
+          "line": 3043
+        },
+        {
+          "name": "_si_amount_text",
+          "line": 3137
+        },
+        {
+          "name": "_applicable_limits_text",
+          "line": 3152
+        },
+        {
+          "name": "_coi_table_from_field",
+          "line": 3173
+        },
+        {
+          "name": "_si_esc",
+          "line": 3198
+        },
+        {
+          "name": "_split_loss_spec",
+          "line": 3210
+        },
+        {
+          "name": "_split_desc_narrative",
+          "line": 3251
+        },
+        {
+          "name": "_affected_items_raw",
+          "line": 3276
+        },
+        {
+          "name": "_affected_items_split",
+          "line": 3285
+        },
+        {
+          "name": "_desc_narrative",
+          "line": 3303
+        },
+        {
+          "name": "_desc_narrative_fsr",
+          "line": 3314
+        },
+        {
+          "name": "_norm_item_text",
+          "line": 3320
+        },
+        {
+          "name": "_name_in_spec",
+          "line": 3326
+        },
+        {
+          "name": "_compose_affected_items",
+          "line": 3339
+        },
+        {
+          "name": "_clean_desc_text",
+          "line": 3421
+        },
+        {
+          "name": "_spec_line_empty",
+          "line": 3444
+        },
+        {
+          "name": "_clean_spec_text",
+          "line": 3452
+        },
+        {
+          "name": "_fsr_scrub",
+          "line": 3484
+        },
+        {
+          "name": "_about_scrub",
+          "line": 3511
+        },
+        {
+          "name": "_drop_bi_placeholder",
+          "line": 3535
+        },
+        {
+          "name": "_vary_we",
+          "line": 3545
+        },
+        {
+          "name": "_strip_ms",
+          "line": 3556
+        },
+        {
+          "name": "_is_phone_fragment",
+          "line": 3587
+        },
+        {
+          "name": "_addr_only",
+          "line": 3597
+        },
+        {
+          "name": "_drop_coords",
+          "line": 3637
+        },
+        {
+          "name": "_vide",
+          "line": 3649
+        },
+        {
+          "name": "_strip_annexure_cites",
+          "line": 3664
+        },
+        {
+          "name": "_parse_dmy",
+          "line": 3674
+        },
+        {
+          "name": "_dates_in",
+          "line": 3709
+        },
+        {
+          "name": "_ear_claim_note",
+          "line": 3724
+        },
+        {
+          "name": "_style_value",
+          "line": 3816
+        },
+        {
+          "name": "_report_style_fields",
+          "line": 3834
+        },
+        {
+          "name": "_apply_fmt",
+          "line": 3855
+        },
+        {
+          "name": "_field_present",
+          "line": 3899
+        },
+        {
+          "name": "_compute_completeness",
+          "line": 3906
+        },
+        {
+          "name": "_fire_fp",
+          "line": 3991
+        },
+        {
+          "name": "_fire_source",
+          "line": 4075
+        },
+        {
+          "name": "_fire_json",
+          "line": 4099
+        },
+        {
+          "name": "_fire_date",
+          "line": 4106
+        },
+        {
+          "name": "_fire_day_lists",
+          "line": 4119
+        },
+        {
+          "name": "_fire_date_list",
+          "line": 4126
+        },
+        {
+          "name": "_fire_dates",
+          "line": 4135
+        },
+        {
+          "name": "report_claim_no",
+          "line": 4154
+        },
+        {
+          "name": "_fire_hdr",
+          "line": 4189
+        },
+        {
+          "name": "_fire_drop_title",
+          "line": 4197
+        },
+        {
+          "name": "_fire_deshout",
+          "line": 4207
+        },
+        {
+          "name": "_fire_duration",
+          "line": 4212
+        },
+        {
+          "name": "_fire_paras",
+          "line": 4234
+        },
+        {
+          "name": "_fire_label",
+          "line": 4242
+        },
+        {
+          "name": "_fire_statement_paras",
+          "line": 4249
+        },
+        {
+          "name": "_fire_shop",
+          "line": 4259
+        },
+        {
+          "name": "_fire_business",
+          "line": 4278
+        },
+        {
+          "name": "_fire_addr",
+          "line": 4290
+        },
+        {
+          "name": "_fire_doc_label",
+          "line": 4297
+        },
+        {
+          "name": "_client_doc_refers",
+          "line": 4310
+        },
+        {
+          "name": "_fire_conflict_line",
+          "line": 4316
+        },
+        {
+          "name": "compose_fire_ila",
+          "line": 4339
+        },
+        {
+          "name": "_fire_builder_structure",
+          "line": 5295
+        },
+        {
+          "name": "fire_builder_fields",
+          "line": 5381
+        },
+        {
+          "name": "_amount_value_of",
+          "line": 5408
+        },
+        {
+          "name": "_build_report",
+          "line": 5414
+        },
+        {
+          "name": "_extract_cause_phrase",
+          "line": 5723
+        },
+        {
+          "name": "_builder_norm",
+          "line": 5788
+        },
+        {
+          "name": "builder_value_changed",
+          "line": 5810
+        },
+        {
+          "name": "_builder_handed",
+          "line": 5815
+        },
+        {
+          "name": "_apply_builder_edits",
+          "line": 5832
+        },
+        {
+          "name": "_fill_from_field_cache",
+          "line": 5864
+        },
+        {
+          "name": "_generate_report_impl",
+          "line": 5878
+        },
+        {
+          "name": "_valid_photos",
+          "line": 6040
+        },
+        {
+          "name": "_photo_ratio",
+          "line": 6049
+        },
+        {
+          "name": "_render_photos_pdf",
+          "line": 6060
+        },
+        {
+          "name": "_items_table_pdf",
+          "line": 6118
+        },
+        {
+          "name": "_no_stretch_paragraph_class",
+          "line": 6162
+        },
+        {
+          "name": "_fire_pdf_story",
+          "line": 6187
+        },
+        {
+          "name": "fire_eyewitness_intro",
+          "line": 6473
+        },
+        {
+          "name": "_write_fire_provenance_json",
+          "line": 6503
+        },
+        {
+          "name": "_nested_sum_marker_src",
+          "line": 6520
+        },
+        {
+          "name": "_stamp_page_numbers",
+          "line": 6527
+        },
+        {
+          "name": "_render_pdf",
+          "line": 6562
+        },
+        {
+          "name": "_render_photos_docx",
+          "line": 8054
+        },
+        {
+          "name": "_items_table_docx",
+          "line": 8100
+        },
+        {
+          "name": "_fire_docx_story",
+          "line": 8175
+        },
+        {
+          "name": "_render_docx",
+          "line": 8458
+        },
+        {
+          "name": "generate_report",
+          "line": 9601
+        },
+        {
+          "name": "generate_pdf",
+          "line": 9604
+        },
+        {
+          "name": "generate_docx_api",
+          "line": 9612
+        },
+        {
+          "name": "_with_regarding_full",
+          "line": 9621
+        },
+        {
+          "name": "get_report_fields",
+          "line": 9676
+        },
+        {
+          "name": "get_prefetch_status",
+          "line": 9697
+        },
+        {
+          "name": "prepare_report_narrative",
+          "line": 9733
+        },
+        {
+          "name": "refresh_prefetch",
+          "line": 9747
+        },
+        {
+          "name": "start_report_job",
+          "line": 9769
+        },
+        {
+          "name": "get_job",
+          "line": 9786
+        },
+        {
+          "name": "download_job",
+          "line": 9792
+        },
+        {
+          "name": "get_session_jobs",
+          "line": 9808
+        },
+        {
+          "name": "get_schema_info",
+          "line": 9812
+        },
+        {
+          "name": "get_field_cache",
+          "line": 9822
+        },
+        {
+          "name": "_FieldUpdateRequest",
+          "line": 9837
+        },
+        {
+          "name": "update_field_cache",
+          "line": 9843
+        },
+        {
+          "name": "_FieldBatchRequest",
+          "line": 9852
+        },
+        {
+          "name": "update_field_cache_batch",
+          "line": 9857
+        },
+        {
+          "name": "_execute_job",
+          "line": 9866
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "manual edits",
+      "module": "backend/db/user_overrides_db.py",
+      "input": "edited fields",
+      "output": "override state",
+      "schema": "JSON in SQLite",
+      "cache": "session id",
+      "symbols": [
+        {
+          "name": "_default_state",
+          "line": 40
+        },
+        {
+          "name": "_conn",
+          "line": 63
+        },
+        {
+          "name": "get_overrides",
+          "line": 81
+        },
+        {
+          "name": "save_overrides",
+          "line": 106
+        },
+        {
+          "name": "patch_overrides",
+          "line": 126
+        },
+        {
+          "name": "drop_stale_field_overrides",
+          "line": 135
+        },
+        {
+          "name": "clear_overrides",
+          "line": 169
+        },
+        {
+          "name": "add_photo",
+          "line": 180
+        },
+        {
+          "name": "remove_photo",
+          "line": 193
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "field cache",
+      "module": "backend/rag/field_cache.py",
+      "input": "report fields",
+      "output": "common/type fields",
+      "schema": "JSON",
+      "cache": "sanitized ref/report type",
+      "symbols": [
+        {
+          "name": "_cache_dir",
+          "line": 34
+        },
+        {
+          "name": "_safe_ref",
+          "line": 53
+        },
+        {
+          "name": "_path_for",
+          "line": 60
+        },
+        {
+          "name": "save_fields",
+          "line": 121
+        },
+        {
+          "name": "load_common_fields",
+          "line": 179
+        },
+        {
+          "name": "load_report_type_fields",
+          "line": 205
+        },
+        {
+          "name": "update_field",
+          "line": 230
+        },
+        {
+          "name": "update_fields_batch",
+          "line": 276
+        },
+        {
+          "name": "refresh_stale_values",
+          "line": 322
+        },
+        {
+          "name": "has_cache",
+          "line": 382
+        },
+        {
+          "name": "get_cached_report_types",
+          "line": 390
+        },
+        {
+          "name": "clear_cache",
+          "line": 405
+        }
+      ],
+      "paid": false,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "no provider retry intended",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "must remain provider-free",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    },
+    {
+      "stage": "provider accounting",
+      "module": "backend/llm/router.py",
+      "input": "explicit provider operation",
+      "output": "completion + usage",
+      "schema": "ledger entry",
+      "cache": "provider prompt cache",
+      "symbols": [
+        {
+          "name": "_price_key",
+          "line": 78
+        },
+        {
+          "name": "_model_pricing",
+          "line": 83
+        },
+        {
+          "name": "estimate_token_cost",
+          "line": 90
+        },
+        {
+          "name": "price_basis",
+          "line": 117
+        },
+        {
+          "name": "_read_spend",
+          "line": 129
+        },
+        {
+          "name": "_record_spend",
+          "line": 136
+        },
+        {
+          "name": "record_llm_failure",
+          "line": 156
+        },
+        {
+          "name": "get_llm_failures",
+          "line": 168
+        },
+        {
+          "name": "_new_tel",
+          "line": 184
+        },
+        {
+          "name": "record_llm_call",
+          "line": 195
+        },
+        {
+          "name": "get_llm_stats",
+          "line": 221
+        },
+        {
+          "name": "reset_llm_stats",
+          "line": 252
+        },
+        {
+          "name": "_set_truncated",
+          "line": 278
+        },
+        {
+          "name": "last_call_truncated",
+          "line": 282
+        },
+        {
+          "name": "CompletionOutcome",
+          "line": 290
+        },
+        {
+          "name": "call_with_completion",
+          "line": 297
+        },
+        {
+          "name": "_max_llm_concurrency",
+          "line": 329
+        },
+        {
+          "name": "_Governor",
+          "line": 340
+        },
+        {
+          "name": "llm_gate",
+          "line": 362
+        },
+        {
+          "name": "set_case",
+          "line": 383
+        },
+        {
+          "name": "get_case",
+          "line": 400
+        },
+        {
+          "name": "case_scope",
+          "line": 410
+        },
+        {
+          "name": "_ledger_path",
+          "line": 447
+        },
+        {
+          "name": "_tally_attribution",
+          "line": 452
+        },
+        {
+          "name": "record_case_call",
+          "line": 469
+        },
+        {
+          "name": "get_case_ledger",
+          "line": 501
+        },
+        {
+          "name": "reset_case_ledger",
+          "line": 549
+        },
+        {
+          "name": "get_credit_status",
+          "line": 559
+        },
+        {
+          "name": "read_timeout",
+          "line": 626
+        },
+        {
+          "name": "record_failed_attempt",
+          "line": 632
+        },
+        {
+          "name": "_use_responses",
+          "line": 657
+        },
+        {
+          "name": "_get_ollama_llm",
+          "line": 669
+        },
+        {
+          "name": "StructuredOutputUnsupported",
+          "line": 683
+        },
+        {
+          "name": "_schema_kw",
+          "line": 688
+        },
+        {
+          "name": "_claude_complete",
+          "line": 694
+        },
+        {
+          "name": "_openai_complete",
+          "line": 857
+        },
+        {
+          "name": "_cloud_complete",
+          "line": 1046
+        },
+        {
+          "name": "_local_response_truncated",
+          "line": 1064
+        },
+        {
+          "name": "LLMRouter",
+          "line": 1085
+        },
+        {
+          "name": "get_router",
+          "line": 1178
+        }
+      ],
+      "paid": true,
+      "provenance": "file/page at intake; per-field source thereafter; coverage must be verified",
+      "retry_behavior": "bounded provider recovery; inspect entry symbols",
+      "fallback_behavior": "legacy and fail-open paths require audit",
+      "failure_signal": "exception, empty result or diagnostic depending on path",
+      "silent_failure_risk": "empty/except paths must not be equated with success",
+      "data_loss_risk": "field filtering, text caps and partial responses",
+      "hallucination_risk": "semantic promotion without source support",
+      "cost_risk": "retry/cache miss",
+      "time_risk": "parsing/import/IO or provider latency",
+      "case_isolation_risk": "identity and mutable persistence require concurrency tests"
+    }
+  ]
+}

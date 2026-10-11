@@ -37,7 +37,12 @@ class OfflineOnly(unittest.TestCase):
 
     def test_blank_pdf_page_preserves_ingestion_provenance(self):
         from backend.rag.ingestion import _extract_pdf_documents
-        docs = _extract_pdf_documents(str(self._pdf()), "three_pages.pdf")
+        # Short/blank pages require OCR; fake its exact page transcription.
+        with patch('backend.ocr.engine.extract_pdf_text', return_value={'pages': [
+                {'page': 1, 'text': 'PAGE ONE TEXT', 'method': 'fake_ocr'},
+                {'page': 2, 'text': '', 'method': 'fake_ocr'},
+                {'page': 3, 'text': 'PAGE THREE KNOWN TEXT', 'method': 'fake_ocr'}]}):
+            docs = _extract_pdf_documents(str(self._pdf()), "three_pages.pdf")
         pages = {d.metadata["page"]: d.text for d in docs}
         self.assertEqual(set(pages), {1, 3})
         self.assertIn("[Page 3 of three_pages.pdf]", pages[3])
@@ -96,7 +101,7 @@ class OfflineOnly(unittest.TestCase):
                    return_value={0: "", 1: "", 2: ""}) as prepass, \
              patch.object(engine, "_process_page", side_effect=AssertionError("duplicate OCR")):
             result = engine.extract_pdf_text(str(pdf), force_ocr=True)
-        prepass.assert_called_once_with(str(pdf), include_empty=True)
+        prepass.assert_called_once_with(str(pdf), include_empty=True, unaligned=set())
         self.assertEqual([p["method"] for p in result["pages"]],
                          ["sarvam_empty", "sarvam_empty", "sarvam_empty"])
 

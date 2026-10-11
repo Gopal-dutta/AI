@@ -146,7 +146,10 @@ def clear_history() -> dict:
 def load_overrides() -> None:
     """Load saved user overrides from the backend into session state."""
     try:
-        resp = api_get(f"/overrides/{sid()}")
+        from urllib.parse import urlencode
+        query = urlencode({'department': st.session_state.get('rb_department') or 'Engineering',
+                           'report_type': st.session_state.get('rb_report_type') or 'ILA'})
+        resp = api_get(f"/overrides/{sid()}?{query}")
         if resp.get("ok"):
             ov = resp.get("overrides", {})
             st.session_state.rb_custom_fields = ov.get("custom_fields", {}) or {}
@@ -181,6 +184,8 @@ def save_overrides(patch: dict | None = None) -> None:
                 "photos":           st.session_state.rb_selected_photos,
                 "header_overrides": st.session_state.rb_header,
             }
+        patch = dict(patch, department=st.session_state.get('rb_department') or 'Engineering',
+                     report_type=st.session_state.get('rb_report_type') or 'ILA')
         api_post(f"/overrides/{sid()}", json=patch)
     except Exception:
         pass

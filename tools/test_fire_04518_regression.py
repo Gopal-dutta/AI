@@ -220,7 +220,7 @@ ok(SF.check(en, "I saw water in the shop at 6 AM.", False)["status"] == SF.VERIF
 src_hi = "मेरी दुकान में 2 फीट पानी भर गया। इस पॉलिसी के अलावा कोई बीमा नहीं है।"
 hi = {"source_language": "Hindi", "transcription_original": src_hi,
       "translation_english": "Water filled my shop up to 2 feet. There is no insurance other than this policy."}
-ok(SF.check(hi, src_hi, False)["status"] == SF.VERIFIED, "A10 typed Hindi read exactly passes")
+ok(SF.check(hi, src_hi, False)["status"] != SF.VERIFIED, "A10 typed Hindi translation requires semantic review")
 ok(SF.check(hi, src_hi, True)["status"] == SF.REQUIRES,
    "A10 a statement read from an IMAGE never passes automatically (OCR uncertainty)")
 ocr_wrong = src_hi.replace("पॉलिसी", "देरी")

@@ -18,9 +18,8 @@ A statement enters Quote / Unquote only when all three hold:
                             because only the source image could verify it and this
                             path has no image check;
   TRANSLATION_FIDELITY      English source: the translation IS the transcription.
-                            Other languages: every figure / date of the
-                            transcription is in the translation and the
-                            transcription itself passed.
+                            Other languages require human semantic verification;
+                            matching figures cannot establish faithful meaning.
 
 Otherwise the record carries status STATEMENT_REQUIRES_CONFIRMATION: the Builder
 shows the extracted draft as "Requires statement verification" (the words that
@@ -40,7 +39,7 @@ PASS, FAIL = "PASS", "FAIL"
 UNVERIFIABLE = "REQUIRES_SOURCE_IMAGE_VERIFICATION"
 REQUIRES = "STATEMENT_REQUIRES_CONFIRMATION"
 VERIFIED = "VERIFIED"
-COVERAGE_MIN = 0.6
+COVERAGE_MIN = 1.0
 SUBSTITUTION_MAX = 0.0             # share of words the source does not carry: none -- a
                                    # "corrected" word is a guess the source never verified
 NOTE_TAG = "STATEMENT_FIDELITY_PENDING"
@@ -60,16 +59,16 @@ def _nums(t: str) -> List[str]:
 
 
 def _norm_doc(n: str) -> str:
-    return re.sub(r"\.\w{2,4}$", "", str(n or "")).strip().lower()
+    return str(n or '').strip().casefold()
 
 
 def source_text(repo: Dict[str, Any], record: Dict[str, Any]) -> str:
     """The stored text (OCR or digital) of the statement's own source document."""
     from backend.rag.narrative_guard import passages_from_bundle
     want = _norm_doc(record.get("source_document"))
+    _, pages = statement_pages({"fire_statement": record})
     return "\n".join(t for d, _p, t in passages_from_bundle(str((repo or {}).get("_cache_bundle") or ""))
-                     if want and (_norm_doc(d) == want or want in _norm_doc(d)
-                                  or _norm_doc(d) in want))
+                     if want and _norm_doc(d) == want and (not pages or _p in pages))
 
 
 def image_source(upload_dir: str, record: Dict[str, Any]) -> bool:
@@ -77,7 +76,7 @@ def image_source(upload_dir: str, record: Dict[str, Any]) -> bool:
     pages are full-page scans. Unknown (file not found) is not an image."""
     want = _norm_doc(record.get("source_document"))
     if not (upload_dir and want and os.path.isdir(upload_dir)):
-        return False
+        return bool(re.search(r'\.(?:pdf|png|jpe?g|tiff?|bmp|webp)$', want, re.I))
     for fn in os.listdir(upload_dir):
         if _norm_doc(fn) != want:
             continue
@@ -89,8 +88,8 @@ def image_source(upload_dir: str, record: Dict[str, Any]) -> bool:
                 from backend.ocr.engine import _scanned_page_set
                 return bool(_scanned_page_set(path))
             except Exception:
-                return False
-    return False
+                return True
+    return bool(re.search(r'\.(?:pdf|png|jpe?g|tiff?|bmp|webp)$', want, re.I))
 
 
 def check(record: Dict[str, Any], src: str, from_image: bool) -> Dict[str, Any]:
@@ -100,7 +99,10 @@ def check(record: Dict[str, Any], src: str, from_image: bool) -> Dict[str, Any]:
     english = str(record.get("source_language") or "").lower().startswith("english")
     tw, sw = _words(orig), _words(src)
     out: Dict[str, Any] = {"unverified": []}
-    if not sw or not tw:
+    metadata_only = bool(re.fullmatch(
+        r"\s*(?:statement\s+(?:recorded|obtained)|witness\s+available)\s*[:=\-]?\s*(?:yes|no)?\s*[.!]?\s*",
+        src, re.I))
+    if not sw or not tw or metadata_only:
         out.update(complete_source_coverage=FAIL, transcription_fidelity=FAIL,
                    translation_fidelity=FAIL, reason="no stored source text for the statement")
     else:
@@ -121,12 +123,15 @@ def check(record: Dict[str, Any], src: str, from_image: bool) -> Dict[str, Any]:
         else:
             out["transcription_fidelity"] = PASS if added <= SUBSTITUTION_MAX * len(tw) else FAIL
         if english:
-            out["translation_fidelity"] = out["transcription_fidelity"]
+            out["translation_fidelity"] = (PASS if _words(eng) == tw and
+                                          out["transcription_fidelity"] == PASS else FAIL)
         elif out["transcription_fidelity"] != PASS:
             out["translation_fidelity"] = UNVERIFIABLE
         else:
             missing = [n for n in _nums(orig) if n not in set(_nums(eng))]
-            out["translation_fidelity"] = PASS if not missing and eng.strip() else FAIL
+            # Matching figures cannot establish faithful translation of a
+            # denial, speaker, cause or uncertainty. A human must verify it.
+            out["translation_fidelity"] = UNVERIFIABLE if not missing and eng.strip() else FAIL
             if missing:
                 out["translation_missing_figures"] = missing
     out["status"] = (VERIFIED if all(out.get(k) == PASS for k in (
@@ -307,7 +312,7 @@ if __name__ == "__main__":                                   # self-check, offli
     src = "मैं गार्ड हूँ। दिनांक 30-09-2026 को मैंने धुआँ देखा।"
     good = {"source_language": "Hindi", "transcription_original": src,
             "translation_english": "I am a guard. On 30-09-2026 I saw smoke."}
-    assert check(good, src, False)["status"] == VERIFIED
+    assert check(good, src, False)["status"] == REQUIRES
     assert check(good, src, True)["status"] == REQUIRES             # image source: never automatic
     bad = dict(good, transcription_original=src.replace("धुआँ", "आग"))
     r = check(bad, src, False)

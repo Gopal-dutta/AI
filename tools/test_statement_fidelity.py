@@ -95,6 +95,15 @@ def run(answer, sid):
     ok(len(r.calls) == n_gen, "84 20 GET polls make no provider call (%s)" % sid)
     handed = H.handed()
     rep = H.generate(dict(handed))
+    if answer.get('source_language') != 'English':
+        from backend.rag.statement_fidelity import requires_confirmation
+        ok(requires_confirmation(handed.get('fire_statement')),
+           'a translated draft requires verification, even when every figure agrees')
+        # The rest of this renderer test exercises the surveyor-confirmed path.
+        # Keep original OCR and translation in the record; confirm the exact text.
+        confirmed = dict(handed)
+        confirmed['fire_eyewitness'] = str(handed.get('fire_eyewitness') or '') + '\nVerified against the source by the surveyor.'
+        rep = H.generate(confirmed)
     docx, pdf = H.render(rep)
     ok(len(r.calls) == n_gen, "85 generation + DOCX + PDF make no provider call (%s)" % sid)
     stmt_calls = [c for c in r.calls if "TRANSCRIBE" in c["head"] or c["max_tokens"] >= 6000]
@@ -111,6 +120,8 @@ for variant, answer, expected in (("EN", FX.STATEMENT_EN_ANSWER, FX.STATEMENT_EN
     ok(not str(handed.get("fire_eyewitness")).lstrip().startswith("{"), f"{variant} Builder statement is not JSON")
     rec2 = json.loads(handed.get("fire_statement") or "{}")
     ok(rec2.get("source_document") == FX.FIRE_STMT_FILE, f"{variant} provenance: the record keeps its source")
+    if variant == 'HI':
+        want += '\nVerified against the source by the surveyor.'
     model = rep["fire_ila"]
     st = next(s for s in model["sections"] if s.get("kind") == "statement")
     ok([q for q in st["quote"]] == [x.strip() for x in want.split("\n") if x.strip()],

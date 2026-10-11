@@ -8,6 +8,8 @@
 from __future__ import annotations
 import json, logging, os, re, threading, time, uuid
 from datetime import datetime
+from contextvars import ContextVar
+from functools import wraps
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
@@ -59,6 +61,13 @@ def _workspace_report_path(session_id: str, report_type: str) -> str:
 
 def _save_workspace_report(req: "ReportRequest", report: Dict[str, Any],
                            fields: Dict[str, Any], prov: Dict[str, Any]) -> str:
+    from backend.rag.atomic_state import state_lock
+    with state_lock(_workspace_report_path(req.session_id, req.report_type)):
+        return _save_workspace_report_locked(req, report, fields, prov)
+
+
+def _save_workspace_report_locked(req: "ReportRequest", report: Dict[str, Any],
+                                  fields: Dict[str, Any], prov: Dict[str, Any]) -> str:
     """Persist the full editable report state for this case + report type.
 
     Called on EVERY generate / pdf / docx so that:
@@ -108,8 +117,8 @@ def _save_workspace_report(req: "ReportRequest", report: Dict[str, Any],
             # Full rendered report (sections, raw_fields, observations).
             "report": report,
         }
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
+        from backend.rag.atomic_state import write_json
+        write_json(path, payload)
         log.info("Workspace report saved: %s", path)
         return path
     except Exception as e:
@@ -180,7 +189,7 @@ NARRATIVE_ASSET_KEY = "narrative_asset"
 #            a record, verified statement facts only ATTRIBUTED with their meaning
 #            locked, never copied outside the quote; observations are findings,
 #            never an item inventory (the affected-items table carries that)
-_NARRATIVE_ASSET_VERSION = {"fire_ila": "fire-n5"}
+_NARRATIVE_ASSET_VERSION = {"fire_ila": "fire-n6"}
 
 
 def _narrative_profile(report_type: str, department: str = "") -> str:
@@ -217,19 +226,17 @@ def _write_narrative_asset(session_id: str, report_type: str,
     that lock reuses it instead of paying for a second, different one."""
     payload = {k: str(fields[k]) for k in keys if str(fields.get(k) or "").strip()}
     payload[NARRATIVE_ASSET_KEY] = str(fields.get(NARRATIVE_ASSET_KEY) or "")
+    payload['source_revision'] = str(fields.get('source_revision') or '')
     try:
         path = _narrative_asset_path(session_id, report_type)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, path)
+        from backend.rag.atomic_state import write_json
+        write_json(path, payload)
     except Exception as e:
         log.warning("narrative asset persist failed (%s): %s", report_type, e)
 
 
 def _saved_narrative(session_id: str, report_type: str, keys,
-                     ref_no: str = "", department: str = "") -> Dict[str, str]:
+                     ref_no: str = "", department: str = "", source_revision: str = "") -> Dict[str, str]:
     """Report-type-specific narrative persisted for THIS report type only.
 
     Reads the workspace report (FSR.json / ILA.json) first, then the field
@@ -238,6 +245,9 @@ def _saved_narrative(session_id: str, report_type: str, keys,
     not read at all; a reusable marker is returned under NARRATIVE_ASSET_KEY.
     """
     out: Dict[str, str] = {}
+    def current(values):
+        return (not source_revision or values.get('source_revision') == source_revision) and \
+               _marker_ok(values.get(NARRATIVE_ASSET_KEY), report_type, department)
     try:
         path = _workspace_report_path(session_id, report_type)
         if os.path.exists(path):
@@ -245,7 +255,7 @@ def _saved_narrative(session_id: str, report_type: str, keys,
                 doc = json.load(f) or {}
             sf = doc.get("fields") or {}
             so = doc.get("detailed_observations") or {}
-            if _marker_ok(sf.get(NARRATIVE_ASSET_KEY), report_type, department):
+            if (not doc.get('department') or str(doc['department']).casefold() == str(department).casefold()) and current(sf):
                 for k in keys:
                     v = sf.get(k) or so.get(k)
                     if v and str(v).strip():
@@ -254,6 +264,8 @@ def _saved_narrative(session_id: str, report_type: str, keys,
                     out[NARRATIVE_ASSET_KEY] = str(sf[NARRATIVE_ASSET_KEY]).strip()
     except Exception as e:
         log.debug("saved narrative read skipped (%s): %s", report_type, e)
+    if NARRATIVE_ASSET_KEY in out:
+        return out  # a completed asset owns its intentional empty sections
     if len(out) < len(keys) or NARRATIVE_ASSET_KEY not in out:
         # the case's own asset file (written the moment a narrative is generated)
         try:
@@ -261,7 +273,7 @@ def _saved_narrative(session_id: str, report_type: str, keys,
             if os.path.exists(path):
                 with open(path, encoding="utf-8") as f:
                     snap = json.load(f) or {}
-                if _marker_ok(snap.get(NARRATIVE_ASSET_KEY), report_type, department):
+                if current(snap):
                     for k in keys:
                         v = snap.get(k)
                         if k not in out and v and str(v).strip():
@@ -270,13 +282,15 @@ def _saved_narrative(session_id: str, report_type: str, keys,
                         out[NARRATIVE_ASSET_KEY] = str(snap[NARRATIVE_ASSET_KEY]).strip()
         except Exception as e:
             log.debug("narrative asset read skipped (%s): %s", report_type, e)
+    if NARRATIVE_ASSET_KEY in out:
+        return out
     if ref_no and (len(out) < len(keys) or NARRATIVE_ASSET_KEY not in out):
         # The workspace report may predate this case's current run; the field
         # cache keeps a per-report-type snapshot keyed by ref_no.
         try:
             from backend.rag.field_cache import load_report_type_fields
             snap = load_report_type_fields(ref_no, report_type) or {}
-            if _marker_ok(snap.get(NARRATIVE_ASSET_KEY), report_type, department):
+            if current(snap):
                 for k in keys:
                     v = snap.get(k)
                     if k not in out and v and str(v).strip():
@@ -394,8 +408,10 @@ def _resolve_narrative(req: "ReportRequest", fields: Dict[str, Any],
         _nl = _acquire_narrative_lock(_key)
         try:
             with _nl:
-                _resolve_narrative_locked(req, fields, prov, obs, rtype, force,
-                                          keys, rtype == "FSR", generate)
+                from backend.rag.atomic_state import state_lock
+                with state_lock(_narrative_asset_path(req.session_id, rtype)):
+                    _resolve_narrative_locked(req, fields, prov, obs, rtype, force,
+                                              keys, rtype == "FSR", generate)
         finally:
             _release_narrative_lock(_key)
     if _is_fire_ila(dept, rtype):
@@ -442,7 +458,7 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
         saved = _saved_narrative(
             req.session_id, rtype, keys,
             ref_no=str(fields.get("ref_no") or fields.get("akg_ref") or ""),
-            department=dept)
+            department=dept, source_revision=str(fields.get('source_revision') or ''))
         marker = saved.pop(NARRATIVE_ASSET_KEY, "")
         for k, v in saved.items():
             fields[k] = v
@@ -464,6 +480,8 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
         if not generate:
             return                    # a READ never pays for a narrative
 
+    if not generate:
+        return  # even force_regenerate cannot authorize a paid read/render
     narr = _gen_report_narrative(req, fields, keys,
                                  depth="fsr" if is_fsr else "ila")
     if not narr:
@@ -501,6 +519,8 @@ def _persist_report_type_narrative(fields: Dict[str, Any], prov: Dict[str, Any],
                if str(fields.get(k) or "").strip()}
     if str(fields.get(NARRATIVE_ASSET_KEY) or "").strip():
         payload[NARRATIVE_ASSET_KEY] = str(fields[NARRATIVE_ASSET_KEY]).strip()
+    if fields.get('source_revision'):
+        payload['source_revision'] = fields['source_revision']
     if not (ref and payload):
         return
     try:
@@ -813,7 +833,7 @@ def _glyph_safe(s: str) -> str:
 # it becomes "M/s <Insured> ...", otherwise the hedge is simply dropped and the
 # sentence starts on its own subject. Applied at the shared text choke point so
 # every section, both renderers and every re-render get it.
-_INSURED_NAME: str = ""          # set per render by both renderers
+_INSURED_NAME = ContextVar('report_insured_name', default='')
 
 _HEDGE_RE = re.compile(
     # sentence start, optionally behind a bullet marker ("• We understand ...")
@@ -835,7 +855,7 @@ def _formal_openers(s: str) -> str:
         out.append(s[pos:m.start()])
         head = m.group(1) or ""
         tail = s[m.end():]
-        nm = _INSURED_NAME.strip().rstrip(".,")
+        nm = _INSURED_NAME.get().strip().rstrip(".,")
         im = _INSURED_LEAD_RE.match(tail)
         if im and nm:
             lead = nm if nm.lower().startswith("m/s") else f"M/s {nm}"
@@ -1246,14 +1266,15 @@ def _annex_known_files(report: dict) -> List[str]:
 
 # Set per render so the shared text helpers can reach it without threading an
 # argument through every call site. Both renderers assign it before drawing.
-_ANNEX_NB: Optional[_AnnexNumberer] = None
+_ANNEX_NB = ContextVar('report_annex_numberer', default=None)
 
 
 def _annex_apply(s: str) -> str:
     """Numbering runs BEFORE date normalisation — otherwise _norm_dates rewrites
     the date inside a filename ('Adobe Scan 31 Jul 2026 _1_' -> '31-07-2026 1')
     and the same file no longer matches itself."""
-    return _ANNEX_NB.rewrite(s) if _ANNEX_NB is not None else s
+    numberer = _ANNEX_NB.get()
+    return numberer.rewrite(s) if numberer is not None else s
 
 
 # A 20-digit policy number cannot be hyphenated or wrapped, so a justified
@@ -1281,12 +1302,11 @@ def _canonical_party_fields(report: dict) -> None:
 
 def _set_insured_name(report: dict) -> None:
     """Pin the insured's company name for _formal_openers (per render)."""
-    global _INSURED_NAME
     raw = (report or {}).get("raw_fields") or {}
     nm = str(raw.get("insured", "") or "").split("\n")[0].strip()
     # the field often carries "Name, full postal address" — keep the name only
     nm = re.split(r",\s*(?=(?:plot|survey|village|near|opp|no\.?|\d))", nm, 1, re.I)[0]
-    _INSURED_NAME = nm.strip().rstrip(".,")
+    _INSURED_NAME.set(nm.strip().rstrip(".,"))
 
 
 def _revalidate_location(report: dict) -> None:
@@ -1716,7 +1736,7 @@ def _norm_map(d):
 
 # Set only by the features-JSON writer (see _write_features_json): keeps blank
 # fields in the layout so they can be recorded as "EMPTY".
-_V2_KEEP_EMPTY = False
+_V2_KEEP_EMPTY = ContextVar('report_keep_empty', default=False)
 
 
 def _v2_regroup(all_secs, raw, report_type):
@@ -1747,7 +1767,7 @@ def _v2_regroup(all_secs, raw, report_type):
         if not (str(v).strip() or r.get("nested_table")):
             # the features JSON records blank fields as EMPTY, the renderers
             # skip them — same layout builder, one flag
-            return r if _V2_KEEP_EMPTY else None
+            return r if _V2_KEEP_EMPTY.get() else None
         return r
 
     def sec_like(name_part):
@@ -1847,6 +1867,7 @@ def _v2_regroup(all_secs, raw, report_type):
         if _aff_row:
             _aff_row.pop("items_table", None)
     s6 = [x for x in (row("date_of_loss", "Date of Loss"),
+                      row("initial_estimate", "Initial estimate (documentary)"),
                       row("location_of_loss", "Location of Loss"),
                       (row("affected_items_description", "Description of Loss", _aff_desc)
                        if _aff_desc and _aff_rows else None),
@@ -2211,18 +2232,17 @@ def _obs_blocks(report: dict, raw: dict, is_fsr: bool) -> List[Tuple[str, str]]:
 
 def _build_features(report: dict) -> dict:
     """The printed report as {section: {"N.i Label": value}}."""
-    global _V2_KEEP_EMPTY
     raw = dict(report.get("raw_fields") or {})
     rt = (report.get("report_type", "ILA") or "ILA").upper()
     is_fsr = rt == "FSR"
 
     import copy
-    _V2_KEEP_EMPTY = True
+    _keep_token = _V2_KEEP_EMPTY.set(True)
     try:
         secs, tails = _v2_regroup(copy.deepcopy(report.get("sections") or {}),
                                   raw, rt)
     finally:
-        _V2_KEEP_EMPTY = False
+        _V2_KEEP_EMPTY.reset(_keep_token)
 
     ordered: List[Tuple[str, List[Tuple[str, str]]]] = []
     ordered.append((_V2_PREAMBLE,
@@ -2295,8 +2315,8 @@ def _write_features_json(report: dict, reports_dir: str,
         rt = (report.get("report_type", "ILA") or "ILA").upper()
         raw = report.get("raw_fields") or {}
         types = [t for t in (payload.get("report_types") or []) if t != rt]
-        annex = {str(n): name for n, name in (_ANNEX_NB.register()
-                                              if _ANNEX_NB else [])}
+        annex = {str(n): name for n, name in (_ANNEX_NB.get().register()
+                                              if _ANNEX_NB.get() else [])}
         # names come back normalised (lowercase, no punctuation); pair them
         # with the real filenames wherever provenance still knows them
         known = {}
@@ -2332,8 +2352,8 @@ def _write_features_json(report: dict, reports_dir: str,
                     or _FEATURES_EMPTY,
             },
         })
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=2)
+        from backend.rag.atomic_state import write_json
+        write_json(path, payload)
         log.info("Features JSON written: %s", path)
         return path
     except Exception as e:
@@ -3819,28 +3839,27 @@ def _style_value(k: str, v):
     if k in _VERBATIM_KEYS:
         return collapse_source_soft_wraps(v)
     if k in _STYLE_PROSE_KEYS:
-        return style_prose(collapse_source_soft_wraps(v), keep=_STYLE_KEEP)
+        return style_prose(collapse_source_soft_wraps(v), keep=_STYLE_KEEP.get())
     if k in _STYLE_ITEM_KEYS:
-        return "\n".join(smart_title(ln, keep=_STYLE_KEEP)
+        return "\n".join(smart_title(ln, keep=_STYLE_KEEP.get())
                          for ln in collapse_source_soft_wraps(v).split("\n"))
     return v
 
 
 # The case's own proper phrases, restored in their own casing inside a shouting
 # sentence (set per call by _report_style_fields from the fields themselves).
-_STYLE_KEEP: Tuple[str, ...] = ()
+_STYLE_KEEP = ContextVar('report_style_keep', default=())
 
 
 def _report_style_fields(fields: Dict[str, Any], as_typed=()) -> Dict[str, Any]:
     """`fields` with the report style applied to its prose / item keys (in place)."""
-    global _STYLE_KEEP
     keep = []
     for k in ("insured_name", "insurer_name", "insured", "insurer"):
         nm = str(fields.get(k) or "").split("\n")[0].strip()
         nm = re.sub(r"^M/s\.?\s*", "", nm, flags=re.I).strip()
         if nm and not is_shouting(nm):
             keep.append(nm)
-    _STYLE_KEEP = tuple(keep)
+    _STYLE_KEEP.set(tuple(keep))
     for k in list(fields):
         if k in as_typed:
             continue          # the surveyor's own text prints as typed
@@ -3943,8 +3962,8 @@ def _compute_completeness(fields, schema):
 # ONE deterministic composer, no model call. It reads the report fields the
 # pipeline already holds and returns the whole Fire ILA — page 1, every section
 # in order — plus a field-level provenance record. Both renderers print THIS
-# model and recompose it from raw_fields on every render (so a saved report is
-# printed under today's rules), which makes PDF == DOCX structural, not manual.
+# persisted model for canonical snapshots. Legacy reports compose once inside
+# an isolated render copy, which keeps PDF and DOCX on the same factual model.
 #
 # Missing data, one convention for the whole report:
 #   FIRE_USER_FILL  a value the surveyor supplies or confirms (survey date,
@@ -4567,6 +4586,9 @@ def compose_fire_ila(report: dict) -> dict:
             "; ".join(aff_left_out), source="DETERMINISTIC",
             doc="fire_affected_semantics: installed / present / stored only, no harm stated",
             kind="deterministic")
+    if raw.get('initial_estimate'):
+        claim_rows.append(['INITIAL ESTIMATE (DOCUMENTARY)',
+                           rec('Initial estimate', fmt_money(raw['initial_estimate']), 'initial_estimate')])
 
     # ── Policy particulars ───────────────────────────────────────────────────
     _per = _dates_in(raw.get("policy_period"))
@@ -4710,6 +4732,9 @@ def compose_fire_ila(report: dict) -> dict:
         {"label": "TOTAL SUM INSURED", "value": total_txt or FIRE_USER_FILL},
         {"label": "SUM INSURED", "value": "" if si_table else FIRE_USER_FILL, "table": si_table},
     ] + [{"label": "RELATED POLICY", "value": ln} for ln in rel_lines]
+    if raw.get('policy_reference_values'):
+        pol_rows.append({'label': 'RECORDED POLICY VALUES — APPLICABILITY REQUIRES CONFIRMATION',
+                        'value': str(raw['policy_reference_values'])})
     rec("Insured", "\n".join(insd_lines) or FIRE_USER_FILL, "insured")
 
     # ── Preamble ─────────────────────────────────────────────────────────────
@@ -4795,16 +4820,16 @@ def compose_fire_ila(report: dict) -> dict:
     # STATEMENT QUALITY GATE (statement_fidelity): a statement whose transcription /
     # translation could not be verified against its source is a DRAFT -- never quoted.
     # The surveyor's own confirmed text (manual provenance) is the quotation.
-    from backend.rag.statement_fidelity import requires_confirmation as _stmt_pending
-    _stmt_manual = (prov.get("fire_eyewitness") or {}).get("source") == "manual"
-    if stmt and srec and not _stmt_manual and _stmt_pending(srec):
+    from backend.rag.statement_fidelity import verified_statement as _verified_statement
+    _stmt_manual = (prov.get("fire_eyewitness") or {}).get("source") in ('manual', 'user', 'user_saved')
+    if stmt and not _verified_statement(raw, prov):
         rec("Statement of Eyewitness", FIRE_USER_FILL, source="STATEMENT_REQUIRES_CONFIRMATION",
             doc=str(srec.get("source_document") or ""), kind="draft_not_quoted",
             evidence="fidelity: " + ", ".join("%s %s" % (k, (srec.get("fidelity") or {}).get(k))
                                               for k in ("complete_source_coverage",
                                                         "transcription_fidelity",
                                                         "translation_fidelity")))
-        stmt = [FIRE_USER_FILL]
+        stmt = []  # diagnostic remains in provenance; no unsupported quotation
     elif stmt and srec and not _stmt_manual:
         rec("Statement of Eyewitness", "\n\n".join(stmt), source="CLAIM DOCUMENT",
             doc=str(srec.get("source_document") or ""),
@@ -5685,6 +5710,7 @@ def _build_report(fields, obs, schema, department, report_type, sub_type, proven
                 pass
         # 5 bullet-style fields — pulled as long text, renderer handles bullets
         for _bkey, _blbl in [
+            ("policy_reference_values", "Recorded policy values — applicability requires confirmation"),
             ("policy_clauses",      "Clauses"),
             ("policy_warranties",   "Warranties"),
             ("policy_conditions",   "Conditions"),
@@ -5855,8 +5881,11 @@ def _apply_builder_edits(req: "ReportRequest", fields: Dict[str, Any],
             # exactly what the Builder was handed when it seeded this value: an
             # autosave of an older composition / narrative, not an edit
             continue
+        original = fields.get(k)
+        original_provenance = dict(prov.get(k) or {})
         fields[k] = v
-        prov[k] = {"source": "manual"}
+        prov[k] = {"source": "manual", "original_value": original,
+                   "original_provenance": original_provenance}
         edited.append(k)
     return edited
 
@@ -5878,7 +5907,14 @@ def _fill_from_field_cache(fields, prov, cached):
 def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     from backend.rag.ingestion import IngestionPipeline
     from backend.rag.report_schema import get_schema
-    schema = get_schema(req.department, req.report_type, req.sub_type)
+    try:
+        schema = get_schema(req.department, req.report_type, req.sub_type)
+    except ValueError as exc:
+        if str(exc).startswith('REPORT_PROFILE_UNSUPPORTED:'):
+            from backend.rag.report_contract import diagnostic
+            raise HTTPException(422, diagnostic('REPORT_PROFILE_UNSUPPORTED', 'PRE_INGEST',
+                                detail=str(exc), confirmation_required=False)) from exc
+        raise
     pipeline = IngestionPipeline(req.session_id)
     prefetch = pipeline.get_report_prefetch(req.department) or {}
     # NEVER re-run AI here — use cached prefetch or empty fields.
@@ -5905,7 +5941,7 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
         from backend.llm.router import case_scope
         with case_scope(req.session_id, "report_narrative",
                         report_type=(req.report_type or "ILA").upper()):
-            _resolve_narrative(req, fields, prov, obs)
+            _resolve_narrative(req, fields, prov, obs, generate=False)
     except Exception as _e:
         log.debug("Narrative resolution skipped: %s", _e)
 
@@ -5938,9 +5974,11 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     # Also apply field_overrides from DB if manual_fields wasn't given -- through
     # the SAME rule as a Builder post: only a real edit (a value that differs from
     # what the Builder is handed now and from what it was handed when saved) wins.
-    if not req.manual_fields and db_overrides.get("field_overrides"):
+    from backend.db.user_overrides_db import report_fields as _profile_edits
+    _saved_edits = _profile_edits(db_overrides, req.department, req.report_type)
+    if _saved_edits:
         _apply_builder_edits(req, fields, prov,
-                             {k: v for k, v in db_overrides["field_overrides"].items() if v})
+                             {k: v for k, v in _saved_edits.items() if v is not None and k not in _user_keys})
 
     # Explicit Report Builder selections are applied LAST, after manual_fields
     # and after the stored field_overrides — see _apply_report_selections for
@@ -5969,6 +6007,9 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
 
     report = _build_report(fields, clean_obs, schema, req.department, req.report_type, req.sub_type, prov, req.deleted_fields)
     report["quality"] = _compute_completeness(fields, schema)
+    from backend.rag.report_contract import lint_text
+    report['quality']['narrative_lint'] = {k: flags for k in _narrative_keys(req.report_type, req.department)
+                                         if (flags := lint_text(str(fields.get(k) or '')))}
     try:
         # Which engine / derived algorithm produced the data this report prints,
         # and which narrative asset it reused. Recorded, never printed.
@@ -5985,15 +6026,20 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     report["hidden_sections"]  = hidden_sections
     report["photo_paths"]      = photo_paths
     report["header_overrides"] = header_overrides
+    # Final factual normalization belongs to generation, before the immutable
+    # snapshot and before either renderer sees it.
+    _canonical_party_fields(report)
+    _revalidate_location(report)
+    _reconcile_report_measurements(report)
+    report['canonical_snapshot'] = 'global1'
     if _is_fire_ila(req.department, req.report_type):
         # The ONE Fire ILA model both renderers print, and its provenance.
-        # Deterministic, zero AI. Renderers recompose it from raw_fields, so a
-        # re-rendered saved report gets the same rules; this copy is the record.
+        # Deterministic, zero AI. Both renderers consume this saved model.
         report["fire_ila"] = compose_fire_ila(report)
     reports_dir = os.getenv("REPORTS_DIR","./storage/generated_reports")
     if not os.path.isabs(reports_dir): reports_dir = os.path.join(PROJECT_ROOT, reports_dir)
     os.makedirs(reports_dir, exist_ok=True)
-    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f") + '_' + uuid.uuid4().hex[:8]
     # session_id arrives in the request body; a raw join makes the snapshot
     # filename a path. Same sanitizer the upload folder uses, so the snapshot
     # name still matches the case folder it belongs to.
@@ -6004,7 +6050,8 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     # snapshot it came from, so a regenerated report is traceable to the version
     # it replaced.
     report["snapshot"] = os.path.basename(jpath)
-    with open(jpath,"w",encoding="utf-8") as f: json.dump(report,f,ensure_ascii=False,indent=2)
+    from backend.rag.atomic_state import write_json
+    write_json(jpath, report)
 
     # v23-final-v5: Save extracted fields to cross-report-type cache
     # Keyed by ref_no — next time user generates the OTHER report type (FSR↔ILA),
@@ -6559,17 +6606,33 @@ def _stamp_page_numbers(pdf_path, first_page_y_mm=28.0, later_y_mm=6.0):
         log.warning("Page numbering 2-pass failed: %s", e)
 
 
+def _isolated_render(fn):
+    """Render a private copy; context-local helpers cannot mix simultaneous cases."""
+    @wraps(fn)
+    def wrapped(report, session_id):
+        import copy
+        tokens = [(v, v.set(default)) for v, default in
+                  ((_ANNEX_NB, None), (_INSURED_NAME, ''), (_STYLE_KEEP, ()), (_V2_KEEP_EMPTY, False))]
+        try:
+            return fn(copy.deepcopy(report), session_id)
+        finally:
+            for variable, token in reversed(tokens):
+                variable.reset(token)
+    return wrapped
+
+
+@_isolated_render
 def _render_pdf(report: Dict, session_id: str) -> str:
-    global _ANNEX_NB
-    _ANNEX_NB = _AnnexNumberer(_annex_known_files(report))
-    _canonical_party_fields(report)
+    _ANNEX_NB.set(_AnnexNumberer(_annex_known_files(report)))
+    if not report.get('canonical_snapshot'):
+        _canonical_party_fields(report)
+        _revalidate_location(report)
+        _reconcile_report_measurements(report)
     _set_insured_name(report)
-    _revalidate_location(report)
-    _reconcile_report_measurements(report)
     # Fire ILA: same document template, fonts, banners, photo grid and sign-off;
     # its own story (compose_fire_ila) and its own running header.
     _fire = _is_fire_ila(report.get("department"), report.get("report_type"))
-    _fire_model = compose_fire_ila(report) if _fire else None
+    _fire_model = (report.get('fire_ila') if report.get('canonical_snapshot') else compose_fire_ila(report)) if _fire else None
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import mm
@@ -6595,9 +6658,14 @@ def _render_pdf(report: Dict, session_id: str) -> str:
             fy   = m.group(1)           # e.g. 26-27
             case = m.group(2).zfill(5)  # e.g. 00464
             return f"AKG_{rtype}_{fy}_{case}"
-        return f"AKG_{rtype}_{ts}"
+        import hashlib
+        return f"AKG_{rtype}_{ts}_{hashlib.sha256(session_id.encode()).hexdigest()[:12]}"
 
-    pdf_path = os.path.join(reports_dir, f"{_ref_to_filename(report)}.pdf")
+    # Each download owns its file. Concurrent revisions may have the same
+    # human-facing filename, but must never overwrite one another's bytes.
+    output_dir = os.path.join(reports_dir, uuid.uuid4().hex)
+    os.makedirs(output_dir, exist_ok=True)
+    pdf_path = os.path.join(output_dir, f"{_ref_to_filename(report)}.pdf")
 
     from reportlab.platypus import BaseDocTemplate, PageTemplate, Frame
     from reportlab.lib.pagesizes import A4 as _A4
@@ -8455,17 +8523,18 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
         p.paragraph_format.keep_with_next = True      # the sign-off stays whole
 
 
+@_isolated_render
 def _render_docx(report: Dict, session_id: str) -> str:
-    global _ANNEX_NB
-    _ANNEX_NB = _AnnexNumberer(_annex_known_files(report))
-    _canonical_party_fields(report)
+    _ANNEX_NB.set(_AnnexNumberer(_annex_known_files(report)))
+    if not report.get('canonical_snapshot'):
+        _canonical_party_fields(report)
+        _revalidate_location(report)
+        _reconcile_report_measurements(report)
     _set_insured_name(report)
-    _revalidate_location(report)
-    _reconcile_report_measurements(report)
     # Fire ILA: same document setup, banners and photo grid; the SAME model the
     # PDF prints (compose_fire_ila), so the two files cannot drift apart.
     _fire = _is_fire_ila(report.get("department"), report.get("report_type"))
-    _fire_model = compose_fire_ila(report) if _fire else None
+    _fire_model = (report.get('fire_ila') if report.get('canonical_snapshot') else compose_fire_ila(report)) if _fire else None
     from docx import Document
     from docx.shared import Inches, Pt, RGBColor, Cm
     from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -8489,8 +8558,11 @@ def _render_docx(report: Dict, session_id: str) -> str:
     if _rm:
         _fname = f"AKG_{_rtype_d}_{_rm.group(1)}_{_rm.group(2).zfill(5)}"
     else:
-        _fname = f"AKG_{_rtype_d}_{ts}"
-    path = os.path.join(reports_dir, f"{_fname}.docx")
+        import hashlib
+        _fname = f"AKG_{_rtype_d}_{ts}_{hashlib.sha256(session_id.encode()).hexdigest()[:12]}"
+    output_dir = os.path.join(reports_dir, uuid.uuid4().hex)
+    os.makedirs(output_dir, exist_ok=True)
+    path = os.path.join(output_dir, f"{_fname}.docx")
 
     raw  = report.get("raw_fields",{})
     obs  = report.get("observations",{})

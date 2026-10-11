@@ -544,6 +544,11 @@ write_prefetch(SID4, dict(FIELDS, ref_no="AKG/QZ/26-27/99904", akg_ref="AKG/QZ/2
 GEN.clear()
 _reports = []
 
+# Narrative is explicitly prepared before either renderer assembles the report.
+R._resolve_narrative(R.ReportRequest(session_id=SID4, department="Fire", report_type="ILA"),
+                     dict(FIELDS, ref_no="AKG/QZ/26-27/99904", akg_ref="AKG/QZ/26-27/99904"),
+                     dict(PROV), {}, generate=True)
+
 
 def _gen_job():
     _reports.append(R._generate_report_impl(R.ReportRequest(
@@ -598,9 +603,8 @@ _pre = SEC["preamble"]["paras"][0]
 ok(_pre.startswith("We carried out physical inspection") and "02-10-2026, 03-10-2026 & 04-10-2026" in _pre
    and "formal appointment from your office was received vide email dated 05-10-2026" in _pre
    and "Pursuant to" not in _pre, "E9 an instruction dated after the survey never 'caused' it")
-_ew = SEC["eyewitness"]["intro"]
-ok("security guard" in _ew and "Qz Contact" not in _ew and "Qzz Official" not in _ew,
-   "E10 the statement is the security guard's, never the survey contact's")
+ok("eyewitness" not in SEC,
+   "E10 narrative-only testimony without a source statement record is omitted")
 ok("short circuit" not in PUR["CAUSE OF LOSS"].lower() and RN.FIRE_CAUSE_OPEN in PUR["CAUSE OF LOSS"],
    "E11 cause of loss stays 'not established'")
 ok(R.FIRE_EST_LOSS_LABEL in CLAIM and "LOSS CLAIMED" not in CLAIM
@@ -686,7 +690,7 @@ if _layout_err is None:
                   "of which 3 Nos. totally damaged and 9 Nos. partially damaged",
                   "02-10-2026, 03-10-2026 & 04-10-2026", R.FIRE_LOR_PENDING,
                   "1. 5% of each claim", "formal appointment from your office",
-                  "statement of the security guard", RN.FIRE_CAUSE_OPEN, "Repaired bumper set 45"):
+                  RN.FIRE_CAUSE_OPEN, "Repaired bumper set 45"):
         ok(flat(probe) in PDF_TXT and flat(probe) in DOCX_TXT, "F5 PDF == DOCX: %s" % probe[:60])
     for bad in ("Page 2 of 4", "short circuit", "We have shared our List", "Awaited", "extinguisher",
                 "LOSS CLAIMED", "Hose reel"):

@@ -62,7 +62,7 @@ from typing import Any, Dict, Iterable, Tuple
 #   * party_resolver: insurer / insured address by contractual relationship,
 #     INSURER_ADDRESS_CONFLICT / INSURED_IDENTITY_CONFLICT, _party_candidates
 # ---------------------------------------------------------------------------
-DERIVED_VERSION = "2026-10-08.r1"
+DERIVED_VERSION = "2026-10-10.global1"
 
 # POLICY_ENGINE=v2 (P7) derives the policy fields with a DIFFERENT algorithm (the Policy
 # Intelligence Engine). Its stamp carries this suffix, so a field set derived by one
@@ -93,6 +93,8 @@ STAMP_KEY = "_derived_version"
 # version is not wrong data to keep around — it is data the current rules would
 # not have produced, so it must not be served as if the current rules had.
 VERSIONED_FIELDS: Tuple[str, ...] = (
+    "affected_items_specification", "affected_items_rows", "item_quantity",
+    "fire_statement", "fire_eyewitness", "fire_time_of_loss",
     "policy_clauses", "policy_warranties", "policy_conditions",
     "policy_exclusions", "policy_addon_covers",
     "_clause_candidates", "_policy_discrepancies",

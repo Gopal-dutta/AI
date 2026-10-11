@@ -200,6 +200,8 @@ SECTION_INSURED_DETAIL: List[FieldDef] = [
 # No regex_hints / llm_question on purpose: these are produced by the
 # structured policy pass, never by a label regex or a per-field LLM question.
 SECTION_POLICY_PARTICULARS: List[FieldDef] = [
+    FieldDef(key="policy_reference_values", label="Recorded policy values — applicability requires confirmation",
+             section="2. POLICY PARTICULARS"),
     FieldDef(key="policy_clauses", label="Clauses",
              section="2. POLICY PARTICULARS"),
     FieldDef(key="policy_warranties", label="Warranties",
@@ -267,6 +269,7 @@ SECTION_APPOINTMENT: List[FieldDef] = [
 
 # ─── 3. LOSS DETAILS ─────────────────────────────────────────────────────────
 SECTION_LOSS_DETAILS: List[FieldDef] = [
+    FieldDef(key="initial_estimate", label="Initial estimate (documentary)", section="3. LOSS DETAILS", is_amount=True),
     FieldDef(
         key="date_of_loss",
         label="Date of Loss",
@@ -700,6 +703,8 @@ def detect_sub_type(text):
     return best if scores[best] > 0 else "Solar"
 
 def get_schema(department, report_type, sub_type):
+    if department not in ('Engineering', 'Fire') or (department == 'Fire' and report_type == 'FSR'):
+        raise ValueError('REPORT_PROFILE_UNSUPPORTED: this department/report type has no implemented report schema')
     # FSR shares every extraction field with ILA and adds the FSR-only
     # assessment sections 11-14 (P3). It used to fall through to the ILA schema
     # outright, which is why the nine fsr_* keys existed in no schema at all.

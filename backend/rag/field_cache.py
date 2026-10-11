@@ -25,6 +25,10 @@ from __future__ import annotations
 import os
 import json
 import logging
+import hashlib
+import re
+from functools import wraps
+from backend.rag.atomic_state import state_lock, write_json
 from datetime import datetime
 from typing import Dict, Any, Optional, List
 
@@ -54,14 +58,40 @@ def _safe_ref(ref_no: str) -> str:
     """Convert ref_no like 'AKG/DL/25-26/00050' to safe filename."""
     if not ref_no:
         return ""
-    return ref_no.strip().replace("/", "_").replace("\\", "_").replace(" ", "_")
+    identity = ref_no.strip()
+    return re.sub(r'[^A-Za-z0-9_.-]', '_', identity)[:80] + '-' + hashlib.sha256(identity.encode()).hexdigest()[:24]
 
 
 def _path_for(ref_no: str) -> str:
     safe = _safe_ref(ref_no)
     if not safe:
         return ""
-    return os.path.join(_cache_dir(), f"{safe}.json")
+    directory = _cache_dir()
+    path = os.path.join(directory, f"{safe}.json")
+    if not os.path.exists(path):
+        # Read old caches only when their embedded, unsanitized identity is an
+        # exact match. This preserves existing edits without reopening collisions.
+        legacy_name = ref_no.strip().replace('/', '_').replace('\\', '_').replace(' ', '_')
+        if re.fullmatch(r'[A-Za-z0-9_.-]+', legacy_name):
+            legacy = os.path.join(directory, legacy_name+'.json')
+            try:
+                with open(legacy, encoding='utf-8') as stream:
+                    record = json.load(stream)
+                if isinstance(record, dict) and record.get('ref_no') == ref_no:
+                    return legacy
+            except (OSError, ValueError):
+                pass
+    return path
+
+
+def _transaction(fn):
+    @wraps(fn)
+    def locked(ref_no, *args, **kwargs):
+        if not ref_no:
+            return fn(ref_no, *args, **kwargs)
+        with state_lock(_path_for(ref_no)):
+            return fn(ref_no, *args, **kwargs)
+    return locked
 
 
 # ── COMMON FIELDS (shared between FSR ↔ ILA) ──
@@ -106,6 +136,7 @@ COMMON_FIELDS = {
 # same evidence, so one must never be served as the other. These live ONLY in
 # `by_report_type[<TYPE>]` and are read back with load_report_type_fields().
 REPORT_SPECIFIC_FIELDS = {
+    "source_revision",
     "incident_in_brief", "cause_of_loss", "nature_extent_of_damage",
     "our_observations", "observation_and_findings", "ila_occurrence",
     # The Fire ILA's own narrative (repo_narrative, on demand). It belongs to
@@ -118,6 +149,7 @@ REPORT_SPECIFIC_FIELDS = {
 }
 
 
+@_transaction
 def save_fields(ref_no: str, report_type: str, fields: Dict[str, Any],
                 prov: Optional[Dict[str, Any]] = None) -> bool:
     """Save fields to cache. Merges with any existing cached data for this ref_no.
@@ -155,6 +187,11 @@ def save_fields(ref_no: str, report_type: str, fields: Dict[str, Any],
 
         # Merged COMMON fields (newest wins)
         record.setdefault("common_fields", {})
+        # An explicit blank is a deletion, not permission to resurrect an old
+        # common value when another report type is opened.
+        for k, v in fields.items():
+            if k in COMMON_FIELDS and v in (None, ""):
+                record["common_fields"].pop(k, None)
         for k, v in clean_fields.items():
             if k in COMMON_FIELDS and v not in (None, ""):
                 record["common_fields"][k] = v
@@ -165,8 +202,7 @@ def save_fields(ref_no: str, report_type: str, fields: Dict[str, Any],
                 k: pv for k, pv in prov.items() if not k.startswith("_")
             }
 
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(record, f, ensure_ascii=False, indent=2)
+        write_json(path, record)
         log.info("Field cache saved for %s (%s): %d common, %d total %s fields",
                  ref_no, report_type, len(record["common_fields"]),
                  len(clean_fields), report_type)
@@ -227,6 +263,7 @@ def load_report_type_fields(ref_no: str, report_type: str) -> Dict[str, str]:
         return {}
 
 
+@_transaction
 def update_field(ref_no: str, key: str, value: Any) -> bool:
     """Single-field update (called when user edits a field on the website).
     Updates the common_fields cache so the next report-type generation uses it.
@@ -265,14 +302,14 @@ def update_field(ref_no: str, key: str, value: Any) -> bool:
                     snap.pop(key, None)
                 else:
                     snap[key] = value
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(record, f, ensure_ascii=False, indent=2)
+        write_json(path, record)
         return True
     except Exception as e:
         log.warning("update_field failed for %s/%s: %s", ref_no, key, e)
         return False
 
 
+@_transaction
 def update_fields_batch(ref_no: str, updates: Dict[str, Any]) -> bool:
     """Batch update — efficient when user saves multiple field edits at once."""
     if not ref_no or not updates:
@@ -310,8 +347,7 @@ def update_fields_batch(ref_no: str, updates: Dict[str, Any]) -> bool:
                         snap.pop(k, None)
                     else:
                         snap[k] = v
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(record, f, ensure_ascii=False, indent=2)
+        write_json(path, record)
         log.info("Batch updated %d fields for %s", len(updates), ref_no)
         return True
     except Exception as e:
@@ -319,6 +355,7 @@ def update_fields_batch(ref_no: str, updates: Dict[str, Any]) -> bool:
         return False
 
 
+@_transaction
 def refresh_stale_values(ref_no: str, replacements: Dict[str, List],
                          drop_keys: Optional[List[str]] = None) -> int:
     """Called when a document was RE-extracted because its source text changed
@@ -345,12 +382,18 @@ def refresh_stale_values(ref_no: str, replacements: Dict[str, List],
         if not isinstance(record, dict):
             return 0
 
-        def _swap(d: Dict[str, Any]) -> int:
+        def _swap(d: Dict[str, Any], provenance: Dict[str, Any]) -> int:
             n = 0
+            protected = {k for k, v in provenance.items() if isinstance(v, dict)
+                         and v.get('source') in ('manual', 'user', 'user_saved', 'website_api', 'api')}
             for k in (drop_keys or []):
+                if k in protected:
+                    continue
                 if d.pop(k, None) is not None:
                     n += 1
             for k, pairs in (replacements or {}).items():
+                if k in protected:
+                    continue
                 cur = d.get(k)
                 if not isinstance(cur, str):
                     continue
@@ -364,14 +407,15 @@ def refresh_stale_values(ref_no: str, replacements: Dict[str, List],
                         break
             return n
 
-        changed = _swap(record.get("common_fields") or {})
-        for snap in (record.get("by_report_type") or {}).values():
+        provenance = record.get('provenance') or {}
+        common_prov = provenance.get(record.get('last_report_type'), {})
+        changed = _swap(record.get("common_fields") or {}, common_prov)
+        for rt, snap in (record.get("by_report_type") or {}).items():
             if isinstance(snap, dict):
-                changed += _swap(snap)
+                changed += _swap(snap, provenance.get(rt, {}))
         if changed:
             record["last_updated"] = datetime.utcnow().isoformat()
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(record, f, ensure_ascii=False, indent=2)
+            write_json(path, record)
             log.info("Field cache: refreshed %d stale value(s) for %s", changed, ref_no)
         return changed
     except Exception as e:
@@ -402,6 +446,7 @@ def get_cached_report_types(ref_no: str) -> List[str]:
         return []
 
 
+@_transaction
 def clear_cache(ref_no: str) -> bool:
     """U-4: delete the cached fields for a ref_no.
 

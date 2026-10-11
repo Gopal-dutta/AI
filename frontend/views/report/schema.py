@@ -53,7 +53,7 @@ FSR_DEFAULTS = {
 }
 
 LONG_FIELDS = {
-    "insured", "insurer", "insured_address", "insurer_address", "policy_excess",
+    "insured", "insurer", "insured_address", "insurer_address", "policy_excess", "policy_reference_values",
     "location_of_loss", "affected_item_name", "security_guards", "cctv_detail",
     "item_description", "affected_items_specification", "erection_project_location",
     "page1_survey_brief", "project_description",
@@ -108,6 +108,7 @@ _SHARED = {
         ("date_of_appointment", "Date of Appointment"),
     ],
     "6. LOSS DETAILS": [
+        ('initial_estimate', 'Initial estimate (documentary)'),
         ("date_of_loss",      "Date of Loss"),
         ("location_of_loss",  "Location of Loss"),
         ("affected_item_name", "Affected Item Name"),
@@ -150,6 +151,7 @@ _OCCURRENCE_FSR = [
 ]
 
 _POLICY_FSR = [
+    ('policy_reference_values', 'Recorded policy values — applicability requires confirmation'),
     ("policy_no",         "Policy No."),
     ("type_of_policy",    "Type of Policy"),
     ("policy_period",     "Policy Period"),
@@ -182,11 +184,14 @@ _FIRE_CLAIM = [
     ("fire_survey_location", "Place of Survey / Inspection (when not the place of loss)"),
     ("cause_of_loss_brief", "Cause of Loss"),
     ("affected_items_rows", "Affected Items / Specification"),
-    ("md_intimated_loss", "Loss Claimed"),
+    ("md_intimated_loss", "Estimated loss (as intimated)"),
+    ("initial_estimate", "Initial estimate (documentary)"),
+    ("claim_bill_amount", "Loss claimed (formal claim)"),
     ("fire_provision_amount", "Provision Amount"),
 ]
 
 _FIRE_POLICY = [
+    ('policy_reference_values', 'Recorded policy values — applicability requires confirmation'),
     ("policy_no", "Policy No."),
     ("type_of_policy", "Policy Type"),
     ("policy_period", "Period of Insurance"),
