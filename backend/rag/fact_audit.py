@@ -114,7 +114,11 @@ def _retained(value, rendered):
     def norm(v):
         text = re.sub(r'<[^>]+>', ' ', str(v)).casefold()
         text = re.sub(r'(?<=\d),(?=\d)', '', text)
-        text = re.sub(r'\b(\d{1,2})/(\d{1,2})/(\d{4})\b', r'\1-\2-\3', text)
+        text = re.sub(r'(?<=\d)\s+%', '%', text)
+        text = re.sub(r'(?:\binr\b|\brs\.?|₹)\s*(?=\d)', 'INR ', text)
+        # one date, three printed styles: 4/10/2026, 04.10.2026, 04-10-2026
+        text = re.sub(r'(?<![\d.])(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?![\d])',
+                      lambda m: '%02d-%02d-%s' % (int(m.group(1)), int(m.group(2)), m.group(3)), text)
         return re.sub(r'\s+', ' ', text).strip()
     if isinstance(value, list):
         return all(_retained(v, rendered) for v in value)
@@ -176,10 +180,8 @@ def audit_facts(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[str, An
                 # Being sent in a prompt is not evidence of surviving output.
                 # Exact retention is deliberately conservative; a paraphrase
                 # requires an explicit later semantic review, never a free PASS.
-                value = re.sub(r"\s+", " ", str(v)).strip().casefold()
-                rendered = " ".join(re.sub(r"\s+", " ", str(fields.get(f) or "")).casefold()
-                                    for f in printed)
-                if value and value in rendered:
+                destinations = narrative_destinations(k, department)
+                if _retained(v, [fields.get(f, '') for f in destinations if f in printed]):
                     mapped.setdefault(k, []).append(fn)
                 else:
                     unacc.append(dict(fact, why="narrative retention requires confirmation" if fn in in_bundle
@@ -236,3 +238,318 @@ def unaccounted_notes(audit: Dict[str, Any]) -> List[str]:
     return ["MATERIAL_FACT_UNACCOUNTED: %s states %s = '%s' but %s"
             % (f["doc"], f["key"], f["value"].replace(";", ","), f["why"])
             for f in audit.get("unaccounted") or []]
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# The canonical fact ledger and the lifecycle gates
+# ═════════════════════════════════════════════════════════════════════════════
+# One record per recorded fact (a list fact: one per row), each with ONE owner,
+# the lifecycle stage that owner completes at, and its report destination(s).
+# A fact is accounted only by a DISPOSITION the report actually shows:
+#   STRUCTURED_FIELD    its value sits in its own labelled field
+#   OWNER_NARRATIVE     its value sits in the narrative section that owns it
+#   CONFLICT_SURFACED   a reconciliation note naming the value and its source is
+#                       in the Builder's panel (_fact_conflicts / amounts)
+#   SAFETY_WITHHELD     deliberately not printed -- unverified testimony, a row
+#                       that is not affected property, a policy row not judged
+#                       to apply -- and named to the surveyor where they decide
+#                       (the statement record, PROPERTY_NOT_AFFECTED, the policy
+#                       candidate lists); a withheld value printed in an
+#                       artifact is a failure, never a credit
+#   REQUIRES_CONFIRMATION  an explicit disposition record whose reason and value
+#                       are visible in its named destination
+# Being sent in a prompt, a similar value in another field, raw JSON and a cover
+# line are never retention. Facts whose owner stage has not run yet AWAIT it.
+DISPOSITIONS = ('STRUCTURED_FIELD', 'OWNER_NARRATIVE', 'CONFLICT_SURFACED',
+                'REQUIRES_CONFIRMATION', 'SAFETY_WITHHELD')
+# The Builder's reconciliation panel (frontend/views/report/_reconciliation):
+# surveyor-only, never printed in the client's report.
+_CONFLICT_SURFACES = ('_fact_conflicts', '_amount_discrepancies')
+_CONFLICT_TAGS = ('FACT_CONFLICT', 'SPEC_CONFLICT', 'OCR_VARIANT', 'ITEM_LIST_NOT_RECONCILED',
+                  'FIRE_LOSS_LOCATION', 'FIRE_STOCK', 'CLAIM_NO_CONFLICT', 'POLICY_TYPE_CONFLICT',
+                  'INSURED_IDENTITY_CONFLICT', 'INSURER_ADDRESS_CONFLICT')
+_WITHHELD_TAGS = ('PROPERTY_NOT_AFFECTED',)
+# Amount roles: each to its own field, never another role's.
+_AMOUNT_DESTINATIONS = {'estimated_loss': ['initial_estimate'], 'claim_bill_amount': ['claim_bill_amount'],
+                        'reported_loss_amount': ['md_intimated_loss']}
+# The Marine cargo report's shipment particulars (report_schema.SECTION_SHIPMENT).
+_MARINE_DESTINATIONS = {'consignor': ['consignor'], 'supplier': ['consignor'], 'consignee': ['consignee'],
+                        'buyer': ['consignee'], 'transporter': ['transporter'], 'lr_no': ['lr_no'],
+                        'lr_date': ['lr_date'], 'invoice_no': ['invoice_no'], 'invoice_date': ['invoice_date'],
+                        'invoice_amount': ['consignment_value'], 'vehicle_no': ['vehicle_no'],
+                        'cargo_description': ['cargo_description'], 'transit_from': ['transit_from'],
+                        'transit_to': ['transit_to'], 'packages': ['packages'],
+                        'salvage': ['salvage_details']}
+_MARINE_MATERIAL = {'consignor', 'consignee', 'lr_no', 'lr_date', 'transporter', 'invoice_no',
+                    'invoice_date', 'supplier', 'buyer'}
+
+
+def narrative_destinations(key, department):
+    """Explicit semantic owners, never a search across unrelated report fields."""
+    fire = str(department).lower() == 'fire'
+    if key == 'statement_by':
+        # the statement's own record of its author: the Fire statement section
+        # names them ('the statement of the security guard ...')
+        return ['fire_statement_by', 'fire_eyewitness'] if fire else ['ila_occurrence', 'our_observations']
+    if key.startswith('statement_'):
+        return ['fire_eyewitness'] if fire else ['ila_occurrence', 'our_observations', 'incident_in_brief',
+                                                  'observation_and_findings']
+    if key in ('cause_of_loss_short',):
+        return ['fire_circumstances', 'fire_pp_cause'] if fire else ['cause_of_loss', 'incident_in_brief',
+                                                                     'ila_occurrence']
+    if key in ('reported_loss', 'loss_site', 'incident_count'):
+        return ['fire_circumstances'] if fire else ['incident_in_brief', 'occurrence_of_loss', 'ila_occurrence']
+    if key in ('invoice_amount', 'reported_loss_amount', 'line_items'):
+        return ['fire_insured_claim', 'insured_claim'] if fire else ['insured_claim', 'insureds_claim']
+    return ['fire_observations', 'fire_observations_final'] if fire else [
+        'our_observations', 'occurrence_of_loss', 'ila_occurrence', 'observation_and_findings']
+
+
+def _excess_fact(row):
+    """What a recorded excess provision must show to be retained: its section,
+    its own label and every figure it prints (as printed)."""
+    from backend.rag.repo_fill import excess_section
+    t = re.sub(r'(?<=\d),(?=\d)', '', str(row.get('condition') or ''))
+    figures = sorted({re.sub(r'\s+', '', m) for m in re.findall(r'\d+(?:\.\d+)?\s*%?', t)})
+    out = {'section': excess_section(row) or None, 'label': row.get('label') or None,
+           'figures': figures or [str(row.get('condition') or '')]}
+    return {k: v for k, v in out.items() if v}
+
+
+def canonical_ledger(repo, department):
+    """Lossless source-fact inventory. Status is never inferred from prompt use.
+
+    Unknown material keys remain unaccounted. Policy lists, excess provisions and
+    item lists use one record per row, so one retained row never credits its
+    siblings. Department-aware: Fire / Engineering / Marine print different
+    fields, so the same fact has a different destination in each."""
+    import hashlib
+    from backend.rag.report_contract import OWNERS, OWNER_STAGE
+    from backend.rag.source_roles import property_evidence
+    dept = str(department or '').strip().lower()
+    marine = dept == 'marine'
+    fmap = _field_map(dept == 'fire')
+    fmap.update(_AMOUNT_DESTINATIONS)
+    if marine:
+        fmap.update(_MARINE_DESTINATIONS)
+    admin = _ADMIN_KEYS - (_MARINE_MATERIAL if marine else set()) - {'policy_structure'}
+    contracts = None
+    ledger = []
+
+    def add(source, page, key, value, path, destinations, owner=None):
+        owner = owner or (OWNERS.get(destinations[0], 'extraction') if destinations else 'extraction')
+        stable = json.dumps([source, page, key, path, value], ensure_ascii=False, sort_keys=True, default=str)
+        ledger.append(dict(fact_id=hashlib.sha256(stable.encode()).hexdigest()[:24],
+            semantic_type=key, value=value, source=source, page=page,
+            epistemic_status='recorded', owner=owner, lifecycle_stage=OWNER_STAGE[owner],
+            report_destination=destinations, status='UNACCOUNTED'))
+    for source, doc in sorted((repo.get('documents') or {}).items()):
+        # the documentary excess inventory of a contract document (doc_repo,
+        # deterministic): every located provision prints in the inventory row
+        if isinstance(doc.get('excess_candidates'), list) and doc['excess_candidates']:
+            if contracts is None:
+                from backend.rag.repo_fill import _schedule_docs
+                contracts = set(_schedule_docs(repo))
+            if source in contracts:
+                for i, row in enumerate(doc['excess_candidates']):
+                    if isinstance(row, dict) and row.get('condition'):
+                        add(source, row.get('page'), 'policy_excess_candidate', _excess_fact(row),
+                            str(row.get('candidate_id') or i), ['policy_excess_inventory'], 'policy')
+        for key, value in (doc.get('fields') or {}).items():
+            if _blank(value) or key.startswith('_') or key in admin:
+                continue
+            page = (doc.get('field_pages') or {}).get(key)
+            if key == 'policy_structure':
+                for group, rows in value.items():
+                    if group.startswith('_') or _blank(rows) or group == 'policy_excess_candidates':
+                        continue
+                    destinations = {
+                        'excess': ['policy_excess_inventory', 'policy_excess', 'fire_excess_rows'],
+                        'sum_insured_rows': ['fire_si_rows', 'si_ai_rows', 'sum_insured_table',
+                                             'policy_reference_values', 'fire_total_sum_insured'],
+                        'co_insurance': ['co_insurance_rows'], 'covers': ['policy_addon_covers'],
+                        'facts': []}.get(group, ['policy_' + group])
+                    if not destinations:
+                        continue            # the core facts are mapped through their own keys
+                    for i, row in enumerate(rows if isinstance(rows, list) else [rows]):
+                        material = {k: v for k, v in row.items() if k not in (
+                            'level', 'value_kind', 'source_file', 'source_pages', 'selected',
+                            'applies_to_loss', 'relevance', 'sl_no', 'candidate_id', 'source_label',
+                            'code', 'reason', 'section_evidence', 'role', 'office')} if isinstance(row, dict) else row
+                        add(source, row.get('source_pages', page) if isinstance(row, dict) else page,
+                            group, material, str(i), destinations, 'policy')
+                continue
+            destinations = fmap.get(key, [])
+            owner = None
+            if key == 'item_quantities' and isinstance(value, list):
+                for i, row in enumerate(value):
+                    if not isinstance(row, dict):
+                        add(source, page, key, {'item': str(row)}, str(i), ['affected_items_rows'], 'affected_items')
+                        continue
+                    relationship = property_evidence(row, doc)['relationship']
+                    name = row.get('item') or row.get('name') or row.get('description')
+                    if relationship == 'DAMAGED_PROPERTY':
+                        detail = {k: row.get(k) for k in ('item', 'name', 'quantity', 'condition', 'damage')
+                                  if not _blank(row.get(k))}
+                        add(source, page, key, detail, str(i),
+                            ['affected_items_rows', 'affected_items_specification', 'fire_affected_items'],
+                            'affected_items')
+                    elif marine and relationship == 'SHORTAGE':
+                        add(source, page, 'shortage', {'item': name, 'quantity': row.get('quantity')},
+                            str(i), ['shortage_details'], 'affected_items')
+                    elif marine and relationship in ('CARGO_CONTENT', 'TALLY', 'UNAFFECTED_PROPERTY'):
+                        add(source, page, 'cargo_condition', {'item': name, 'quantity': row.get('quantity')},
+                            str(i), ['cargo_condition'], 'affected_items')
+                    else:
+                        # never affected property: withheld, named to the surveyor
+                        add(source, page, 'property_not_affected', {'item': name}, str(i), [],
+                            'affected_items')
+                continue
+            if key in _NARRATIVE_EVIDENCE and key not in _AMOUNT_DESTINATIONS and not (
+                    marine and key in _MARINE_DESTINATIONS):
+                destinations = narrative_destinations(key, department)
+                owner = 'statement' if key.startswith('statement_') else 'narrative'
+            if isinstance(value, list):
+                for i, row in enumerate(value):
+                    add(source, page, key, row, str(i), destinations, owner)
+            else:
+                add(source, page, key, value, '', destinations, owner)
+    return ledger
+
+
+def _notes(fields, keys, tags):
+    out = []
+    for k in keys:
+        out += [n.strip() for n in str(fields.get(k) or '').split(';') if n.strip()]
+    if tags:
+        out += [n.strip() for n in str(fields.get('_coverage_notes') or '').split(';')
+                if n.strip().startswith(tags)]
+    return out
+
+
+def _statement_record(fields):
+    try:
+        rec = json.loads(fields.get('fire_statement') or '{}')
+    except (TypeError, ValueError):
+        return {}
+    return rec if isinstance(rec, dict) else {}
+
+
+def _withheld_candidates(fields):
+    """The policy rows the Builder lists as available but not printed, each with
+    the reason it was held back (the surveyor's one-click candidate lists)."""
+    out = []
+    for key in ('_policy_selection', '_clause_candidates', '_fire_candidates'):
+        for e in _json_rows(fields.get(key)):
+            if not isinstance(e, dict):
+                continue
+            if key == '_policy_selection' and str(e.get('decision') or '') == 'APPLICABLE':
+                continue
+            text = ' '.join(str(e.get(k) or '') for k in ('section', 'name', 'text', 'wording', 'amount', 'limit'))
+            if text.strip() and str(e.get('reason') or e.get('decision') or '').strip():
+                out.append(text)
+    return out
+
+
+def _status(fact, fields, actual, decisions, stage, artifact_text):
+    from backend.rag.report_contract import STAGES
+    if STAGES.index(stage) < STAGES.index(fact['lifecycle_stage']):
+        return 'AWAITING_OWNER_STAGE', None
+    value, destinations = fact['value'], fact['report_destination']
+    rec = _statement_record(fields) if fact['owner'] == 'statement' else {}
+    unverified = bool(rec) and (rec.get('fidelity') or {}).get('status') not in (None, 'VERIFIED')
+    printed = any(_retained(value, [actual.get(k, '')]) for k in destinations)
+    if printed and not unverified:
+        return 'RETAINED', 'OWNER_NARRATIVE' if fact['owner'] in ('narrative', 'statement') else 'STRUCTURED_FIELD'
+    source = str(fact.get('source') or '')
+    flat = value if not isinstance(value, dict) else ' '.join(str(v) for v in value.values() if not _blank(v))
+    # a reconciliation note naming this value and its own source (surveyor panel)
+    for note in _notes(fields, _CONFLICT_SURFACES, _CONFLICT_TAGS):
+        if (not source or source in note) and _retained(value, [note]):
+            return 'CONFLICT_SURFACED', 'CONFLICT_SURFACED'
+    withheld = False
+    if fact['owner'] == 'statement' and unverified and str(rec.get('source_document') or '') == source:
+        withheld = True                  # the Builder shows it as requiring verification
+    elif fact['semantic_type'] == 'property_not_affected':
+        withheld = any(source in n and _retained(flat, [n])
+                       for n in _notes(fields, (), _WITHHELD_TAGS))
+    elif fact['owner'] == 'policy':
+        withheld = any(_retained(value, [c]) for c in _withheld_candidates(fields))
+    if withheld:
+        if stage == 'POST_RENDER' and artifact_text and fact['owner'] == 'statement' and flat \
+                and _retained(flat, [artifact_text]):
+            return 'WITHHELD_BUT_PRINTED', None
+        return 'SAFETY_WITHHELD', 'SAFETY_WITHHELD'
+    decision = decisions.get(fact['fact_id'], {})
+    target = decision.get('report_destination')
+    if decision.get('status') in ('CONFLICT', 'REQUIRES_CONFIRMATION', 'SAFETY_WITHHELD') and target \
+            and decision.get('reason'):
+        visible = fields.get(target, '') if str(target).startswith('_') else actual.get(target, '')
+        if _retained(value, [visible]) and _retained(decision['reason'], [visible]):
+            st = {'CONFLICT': 'CONFLICT_SURFACED'}.get(decision['status'], decision['status'])
+            return st, st
+    return 'UNACCOUNTED', None
+
+
+def evaluate_ledger(ledger, fields, stage, *, dispositions=(), rendered_fields=None, artifact_text=''):
+    """Account facts only at their owners' destinations, using actual stage state.
+
+    At POST_RENDER callers supply the fields re-read from the artifact itself
+    (render_fact_audit); the canonical fields alone never certify a renderer.
+    Surveyor surfaces (reconciliation notes, the statement record, candidate
+    lists) are read from the canonical fields: they are never printed."""
+    from backend.rag.report_contract import STAGES
+    if stage not in STAGES:
+        raise ValueError('unknown lifecycle stage')
+    actual = (rendered_fields or {}) if stage == 'POST_RENDER' else fields
+    decisions = {d['fact_id']: d for d in dispositions if isinstance(d, dict) and d.get('fact_id')}
+    facts = []
+    for original in ledger:
+        fact = dict(original)
+        status, disposition = _status(fact, fields, actual, decisions, stage, artifact_text)
+        fact.update(status=status, disposition=disposition, evaluated_stage=stage)
+        facts.append(fact)
+    pending = sum(f['status'] == 'AWAITING_OWNER_STAGE' for f in facts)
+    failed = [f for f in facts if f['status'] in ('UNACCOUNTED', 'WITHHELD_BUT_PRINTED')]
+    by = {}
+    for f in facts:
+        if f['disposition']:
+            by[f['disposition']] = by.get(f['disposition'], 0) + 1
+    return dict(stage=stage, material_facts=len(facts), accounted=len(facts) - pending - len(failed),
+                unaccounted=len(failed), pending=pending, dispositions=by,
+                withheld_but_printed=sum(f['status'] == 'WITHHELD_BUT_PRINTED' for f in facts),
+                supported_fields_missing=len({d for f in failed for d in f['report_destination']}),
+                facts=facts)
+
+
+def gate_summary(result):
+    """What a lifecycle gate keeps: counts and the facts that failed (capped) --
+    never the whole ledger again for every stage."""
+    return {k: v for k, v in result.items() if k != 'facts'} | {
+        'failed': [{k: f.get(k) for k in ('fact_id', 'semantic_type', 'source', 'page', 'status',
+                                          'report_destination')}
+                   for f in result.get('facts') or [] if f['status'] in ('UNACCOUNTED', 'WITHHELD_BUT_PRINTED')][:50]}
+
+
+def record_gate(repo, fields, department, stage):
+    """Evaluate the ledger at `stage` into fields['_lifecycle_gates'] (summary per
+    stage) and fields['_canonical_fact_ledger']. Telemetry: never raises, never
+    blocks the report; a failure is recorded as the gate's own error."""
+    try:
+        ledger = canonical_ledger(repo or {}, department)
+        fields['_canonical_fact_ledger'] = json.dumps(ledger, ensure_ascii=False)
+        result = evaluate_ledger(ledger, fields, stage,
+                                 dispositions=_json_rows(fields.get('_fact_dispositions')))
+        summary = gate_summary(result)
+    except Exception as e:                 # telemetry never blocks the report
+        result, summary = None, {'stage': stage, 'error': '%s: %s' % (type(e).__name__, e)}
+    try:
+        gates = json.loads(fields.get('_lifecycle_gates') or '{}')
+        gates = gates if isinstance(gates, dict) else {}
+    except (TypeError, ValueError):
+        gates = {}
+    if (repo or {}).get('_ingest_gate'):
+        gates['POST_INGEST'] = repo['_ingest_gate']
+    gates[stage] = summary
+    fields['_lifecycle_gates'] = json.dumps(gates, ensure_ascii=False)
+    return result

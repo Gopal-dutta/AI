@@ -107,6 +107,9 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_dynamic_layout.py` | dynamic content never damages formatting: SI / Excess / items growth, custom field + section, rename / remove / restore, long content, second edits, and measured DOCX / PDF invariants (page size, margins, font, header / footer, section table widths, spacing, band extent, fonts, footer position) |
 | `test_live_findings.py` | the 04518 final live findings, generic + synthetic: Regarding (a cause phrase never the affected item, never 'due to due to', the contract's policy type; Fire / Flood / Burglary / MB / Wind / Solar), the section-body heading sanitizer (Fire + Engineering, real path), one dd-mm-yyyy prose date style (statement quote untouched), address cleaning + casing (Fire + Engineering), Insured's Claim never enumerating 18 / 30 items, narrative support provenance (SUPPORTED located or SUPPORT_INSUFFICIENT, DERIVED with its basis), the unverified-statement gate (4 scenarios + basis lists), OCR-garbled specifications. The REAL saved 04518 state is checked in `test_fire_04518_regression.py` PART B (B24 - B37) |
 | `test_render_subprocess_cleanup.py` | offline Fire ILA and Engineering ILA DOCX/PDF renders leave no new Python or office helper in the test's own process tree; unrelated user processes are excluded |
+| `test_excess_completeness.py` | the documentary excess inventory (`policy_engine/excess.py`): values / sections / perils / interests per candidate, every page shape (native lines, a flattened text layer + wrapped [TABLE] blocks, markup tables, transposed excess tables, flattened package schedules), the false-positive guards (limits, sums insured, identifiers, furniture, 'in excess of', a flattened column header), the conversion / P9 cache key keep it, plus a read-only sweep of the stored OCR corpus (`POLICY_EXCESS_CORPUS=0` skips) |
+| `test_fact_lifecycle.py` | the canonical fact ledger's owner / stage contract: no credit for empty, wrong-field or raw-field values, POST_RENDER needs artifact fields, explicit dispositions only with visible wording |
+| `test_final_blocker_e2e.py` | twenty scenarios (Fire / Engineering / Marine cargo) through the REAL prefetch -> narrative -> GET -> generation -> DOCX + PDF, every value checked under its labelled destination in BOTH artifacts; the corpus invariants (excess candidates missing, material facts unaccounted, fabricated statements, inventory in affected items, cross-peril, DOCX/PDF mismatch, read-time calls, amount roles, cross-talk) written to `audit/final_blocker_acceptance.json` |
 
 `tools/report_final_quality_offline.py [OUT_DIR]` is not a test -- it writes the STRESS
 simulated-AI Fire ILA, Engineering ILA and FSR (DOCX + PDF) for the visual gate (default
@@ -464,12 +467,37 @@ print two, none print none, and an unused slot is never filled. Sum Insured is
 NOT capped. What the cap held back is a candidate with that reason, and
 `POLICY_ITEMS_CAPPED` says how many.
 
+**The documentary excess inventory is separate from the applicable excess.**
+`policy_engine/excess.py` locates every excess / deductible clause a CONTRACT
+document prints in its own page text, deterministically (no provider call;
+`doc_repo` stamps it on each policy document as `excess_candidates` on every build,
+cached documents included, so it never re-bills a read; the P9 cache key excludes
+it). Its scope is conservative -- a labelled clause with its value, an item of a
+block an excess heading opens, a row / cell of an excess table, a schedule entry of
+a flattened text layer -- and a limit, a sum insured, an identifier, page furniture,
+'in excess of' or a flattened column header is never a candidate. Each candidate
+keeps source file, page, section, interest, peril, percentage, minimum, maximum,
+fixed amount, the clause and an applicability state (REQUIRES_CONFIRMATION until a
+decision says otherwise). `repo_fill.project_excess` prints EVERY recorded provision
+(located + every reader row, decided or not, one line per distinct provision) as
+"Excess provisions recorded in the policy"; the applicable excess stays where it
+always was (policy_excess / deductible_excess / fire_excess_rows), and with no
+decision `applicable_excess` reads "Requires confirmation" -- no clause is ever
+picked to fill a blank, and once the repo decided, no legacy excess writer runs.
+
 ### 5.6 Claim amount semantics
 
 `estimatedLoss` and `claim_bill_amount` are DIFFERENT fields and neither
 overwrites the other. Insured's Claim / estimated-loss fields use the
 authoritative `estimatedLoss`; the Claim Bill stays separate. Formatting never
 changes which field a figure came from.
+
+Every amount ROLE keeps its own field and its own labelled row: preliminary /
+initial estimate (`initial_estimate`), intimated loss (`md_intimated_loss`),
+formal claim (`claim_bill_amount`), a repairer's estimate / quotation
+(`repair_estimate`), the surveyor's own assessment (FSR assessment fields) and
+the reserve (`preliminary_reserve`, surveyor-entered). Two figures being rupee
+values is never a reason for one to populate another.
 
 ### 5.7 Sum Insured classification
 
@@ -581,6 +609,15 @@ untouched value's source and the sentence form. An observation sentence that is 
 inventory belongs to the table (`drop_inventory`); a sentence never re-lists more than six
 names.
 
+A row's own recorded damage / loss wording reaches the table's Observed Condition
+column (`repo_fill._item_rows` keeps `condition`). A recorded row that is NOT
+affected property (intact, safe stock, cargo / tally without damage linkage, a
+shortage without claim linkage, reference-only inventory) is never a table row: a
+Marine cargo report states it in its own shipment fields, any other report names it
+to the surveyor (`PROPERTY_NOT_AFFECTED` in `_coverage_notes`). Negative evidence is
+read from the row's condition / name, never its context: 'kept in the safe' is
+where a stolen item was, not a sign it was unaffected.
+
 ### 5.9 Evidence, never inference
 
 Insured's business, project summary, affected items, incident, cause, nature and
@@ -663,6 +700,27 @@ to apply) or **unaccounted** — named to the surveyor as
 `MATERIAL_FACT_UNACCOUNTED` in `_coverage_notes`. The audit (documents, pages,
 counts, policy rows selected vs excluded with the reason) is stored beside the
 prefetch as `payload["audit"]`, never in the fields and never printed.
+
+**The canonical fact ledger and the lifecycle gates** (`fact_audit.canonical_ledger`
+/ `evaluate_ledger` / `record_gate`): one record per recorded fact (one per list
+row, per excess provision, per item row), each with ONE owner, the stage that owner
+completes at (`report_contract.OWNER_STAGE`) and its report destination(s) in THIS
+department's report. Gates are recorded at POST_INGEST, POST_EXTRACTION,
+POST_POLICY, PRE_NARRATIVE, POST_NARRATIVE (the REPORT's narrative stage: a
+generation that wrote a report-type section, persisted with the narrative asset),
+PRE_RENDER and POST_RENDER (`render_fact_audit`, the artifact re-read; beside each
+file as `<file>.facts.json`); a gate keeps a summary, never the ledger again, and
+`record_gate` never raises. A fact is accounted only by a disposition the report
+SHOWS: STRUCTURED_FIELD / OWNER_NARRATIVE (its value under its own labelled
+destination; at POST_RENDER read from the artifact), CONFLICT_SURFACED (a
+reconciliation note naming the value and its source in the Builder's panel),
+SAFETY_WITHHELD (deliberately not printed -- unverified testimony, a row that is
+not affected property, a policy row not judged to apply -- and named where the
+surveyor decides; a withheld value printed in an artifact is a FAILURE) or an
+explicit disposition with visible wording. A prompt, a similar value elsewhere, raw
+JSON or a cover line is never retention; a fact whose owner stage has not run
+AWAITS it. Conflicts, confirmations and property that is not affected are
+surveyor surfaces, never rows of the client's report.
 
 ### 5.12 POLICY_ENGINE=v2 — one policy projection
 
@@ -1137,6 +1195,18 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
   whose own item list states two values describes two items; that unit is not
   compared. An AFFECTED ITEMS text the surveyor typed is a human reading: printed
   as typed, and it settles its rating for the documents that carry it.
+- **Preamble paragraph 2 states only evidenced acts** (`report.fire_survey_acts`):
+  a statement only when one exists (verified, or the surveyor's own), naming the
+  author the statement records; photographs only when the report carries them and
+  the loss is physical damage; the documents reviewed for a loss with no physical
+  damage; the required documents only when documents were requested. Nothing
+  evidenced -> no paragraph. A template never establishes that a statement was
+  recorded.
+- **SUM INSURED with no applicable row and no schedule table** prints the values
+  the policy records, each labelled with its own section, applicability to this
+  loss requiring confirmation -- never a blank slot beside source-supported
+  values, never one of them chosen as the figure. A generic 'POLICY SCHEDULE'
+  heading is never the policy type (`policy_particulars.schedule_title`).
 - **Manual placeholders** are `FIRE_USER_FILL` ("To Be Filled By User") and
   print RED in both renderers (`FIRE_USER_FILL_RE`): provision amount,
   insurable interest, reserve, the LOR date slot. They never stand in for an
@@ -1668,8 +1738,15 @@ redirects persistence, and installs an audit-hook network/live-write guard. Safe
 refusals fail the suite. Logs, durations, failed-check counts and slowest suites are
 saved under `audit/validation`. Never interpret an exit-code-only suite as a known
 number of assertions. The synthetic corpus uses scripted model output and does
-not certify real OCR/model accuracy. Marine and Fire FSR remain unimplemented;
+not certify real OCR/model accuracy. Fire FSR and Marine FSR remain unimplemented;
 unsupported layouts must never borrow another department's schema silently.
+
+**Marine cargo ILA** (department Marine, sub-type Cargo, `report_schema.ILA_MARINE`)
+is its own profile: the common sections plus SHIPMENT PARTICULARS
+(`repo_fill.fill_marine_fields` from the consignment note / invoice; cargo condition
+and shortage from the item rows' own relationship, `material_projection`) and no
+project or security section -- no solar / WTG / erection fact or guard count is ever
+asked of a cargo case. A shortage is never physical damage.
 
 `tools/field_trace.py` compares saved source facts, extracted/canonical/Builder
 values and DOCX/PDF text. Missing stages remain `STAGE_UNAVAILABLE`; textual

@@ -633,7 +633,9 @@ def validate_record(raw: dict, rec: dict, event_id: str, batch_id: str, n: int, 
 def cache_key(policy: M.PolicyModel, claim: M.ClaimModel, grounding: Dict[str, M.FactGrounding]) -> str:
     """The identity of a mapping's inputs: the mapping version, the whole policy model, the whole claim model
     (its events included) and the claim grounding. Any change -> another key (never keyed by the case)."""
-    blob = json.dumps({"v": MAPPING_VERSION, "p": policy.to_dict(), "c": claim.to_dict(),
+    # The documentary excess inventory is never part of a mapping request, so it never stales one.
+    pd = {k: v for k, v in policy.to_dict().items() if k != "policy_excess_candidates"}
+    blob = json.dumps({"v": MAPPING_VERSION, "p": pd, "c": claim.to_dict(),
                        "g": {k: g.to_dict() for k, g in sorted(grounding.items())},
                        "rules": hashlib.sha256(RULES.encode("utf-8")).hexdigest()},
                       sort_keys=True, ensure_ascii=False, default=str)

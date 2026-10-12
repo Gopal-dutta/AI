@@ -137,6 +137,10 @@ def _p1_1():
                  "observation_and_findings", "ila_occurrence"}
     derived = {"policy_reference_values", "basis_of_reserve", "is_different_than_intended",
                "liability_under_policy", "preliminary_reserve"}
+    # the recorded excess inventory and its applicability line: written by
+    # repo_fill.project_excess from the documentary excess inventory
+    from backend.rag.repo_fill import EXCESS_KEYS
+    derived |= set(EXCESS_KEYS)
     fsr_user_entered = {f.key for f in get_schema("Engineering", "FSR", "Erection")
                         if f.key.startswith("fsr_")}
     keys = {f.key for f in get_schema("Engineering", "FSR", "Erection")}

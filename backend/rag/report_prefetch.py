@@ -5151,6 +5151,8 @@ def _precompute_report_assets(
                 # property of this run's page reads.
                 from backend.rag.ingestion import sanitize_id as _sid_pk
                 repo["_page_kinds"] = _PAGE_KINDS.get(_sid_pk(session_id)) or {}
+                # the department whose report these fields are for (not persisted)
+                repo["_department"] = str(department or "Engineering").strip() or "Engineering"
                 if _pe_v2:
                     _prime_policy_v2(repo, session_id, all_pages, router)
                 log.info("⏱ [%.1fs] repo built (%d docs)", time.time()-start,
@@ -5361,14 +5363,19 @@ def _precompute_report_assets(
         # in the case does not trigger it either.
         # POLICY_ENGINE=v2: none of the v1 excess writers below runs — a blank
         # excess from the engine is "requires confirmation", never a hole.
-        if _defer_excess and not _fire and not _pe_v2 and _is_blankish(fields.get("policy_excess")):
+        # The repo's excess decision (repo_fill.project_excess) is final: a blank
+        # policy_excess then means "requires confirmation", never a hole to fill
+        # with every clause or a picked one (and never a paid call to do so).
+        _repo_excess = fields.get("_excess_decision") == "repo"
+        if (_defer_excess and not _fire and not _pe_v2 and not _repo_excess
+                and _is_blankish(fields.get("policy_excess"))):
             log.info("policy_excess not supplied by the repo pipeline — "
                      "running the legacy excess extraction as a fallback")
             _ai_policy_excess(fields, all_pages)
             _derive_deductible_excess(fields)
 
         # Smart policy excess selection (handles multi-tier excess tables)
-        if not _fire and not _pe_v2 and _is_blankish(fields.get("policy_excess")):
+        if not _fire and not _pe_v2 and not _repo_excess and _is_blankish(fields.get("policy_excess")):
             from backend.llm.router import get_router
             smart_excess = _smart_excess_selection(full_text, fields, get_router())
             if smart_excess:
@@ -5386,7 +5393,8 @@ def _precompute_report_assets(
             log.debug("date_of_appointment validation skipped: %s", e)
 
         # Liability mapping: when deductible is blank but policy excess exists, pick the applicable one
-        if not _pe_v2 and _is_blankish(fields.get("deductible_excess")) and not _is_blankish(fields.get("policy_excess")):
+        if (not _pe_v2 and not _repo_excess and _is_blankish(fields.get("deductible_excess"))
+                and not _is_blankish(fields.get("policy_excess"))):
             pe = fields.get("policy_excess", "")
             if "•" in pe or "➤" in pe:
                 # Multiple bullets — pick first material damage / general one

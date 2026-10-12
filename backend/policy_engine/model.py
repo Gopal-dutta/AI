@@ -679,6 +679,9 @@ class PolicyModel(_Rec):
     quarantine: List[QuarantineEntry] = L()
     incomplete_units: List[str] = L()
 
+    # Documentary inventory, independent of claim applicability and provider omissions.
+    policy_excess_candidates: List[Dict[str, Any]] = L()
+
     def ids(self) -> Dict[str, str]:
         out: Dict[str, str] = {}
         for kind, items, attr in (("section", self.sections, "sid"), ("value", self.values, "vid"),

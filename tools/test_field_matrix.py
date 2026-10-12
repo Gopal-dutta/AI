@@ -77,6 +77,12 @@ def nv(msg):
 M = [
     ('initial_estimate', 'doc', 'repo_fill', 'prefetch', 'both', True, 'blank'),
     ('policy_reference_values', 'doc', 'repo_fill', 'prefetch', 'both', True, 'blank'),
+    # the recorded excess inventory and its applicability line (repo_fill.project_excess)
+    ('policy_excess_inventory', 'doc', 'repo_fill', 'prefetch', 'both', True, 'blank'),
+    ('applicable_excess', 'doc', 'repo_fill', 'prefetch', 'both', True, 'blank'),
+    # amount roles, each in its own Loss Details row
+    ('repair_estimate', 'doc', 'repo_fill', 'prefetch', 'both', True, 'blank'),
+    ('claim_bill_amount', 'doc', 'repo_fill', 'prefetch', 'both', True, 'blank'),
     # ── 1. INSURED DETAIL ───────────────────────────────────────────────────
     ("insured", "api", "repo_fill", "common", "both", True, "blank"),
     ("insurer", "api", "repo_fill", "common", "both", True, "blank"),

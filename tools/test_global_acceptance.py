@@ -191,14 +191,24 @@ for number, name in enumerate(NAMES, 1):
         clipped = {'transcription_original': 'I saw the', 'translation_english': 'I saw the', 'source_language': 'English'}
         ck(statement_check(clipped, 'I saw the', True)['status'] != 'VERIFIED', 'cropped image transcription withheld')
     if number in (5, 6):
+        # Marine cargo ILA is its OWN profile (report_schema.ILA_MARINE): shipment
+        # particulars, never an Engineering project / security section. Any other
+        # Marine layout is still refused explicitly, never borrowed.
+        _ms = get_schema('Marine', 'ILA', 'Cargo')
+        _secs = {f.section for f in _ms}
+        ck('7. SHIPMENT PARTICULARS' in _secs and {'consignor', 'consignee', 'lr_no'} <= {f.key for f in _ms},
+           'Marine cargo ILA carries its own shipment particulars')
+        ck(not [x for x in _secs if 'PROJECT' in x or 'SECURITY' in x],
+           'Marine cargo ILA never borrows an Engineering project / security section')
         try:
-            get_schema('Marine', 'ILA', 'Cargo')
+            get_schema('Marine', 'FSR', 'Cargo')
         except ValueError as exc:
-            ck('REPORT_PROFILE_UNSUPPORTED' in str(exc), 'unsupported layout explicit')
+            ck('REPORT_PROFILE_UNSUPPORTED' in str(exc), 'an unimplemented Marine layout is refused explicitly')
         else:
-            raise AssertionError('Marine silently borrowed an Engineering layout')
-        ROWS.append({'case': name, 'status': 'SAFE_UNSUPPORTED', 'checks': CHECKS-start_checks,
-                     'limitation': 'Marine output is not implemented; shared cargo evidence tested, no output certification.'})
+            raise AssertionError('Marine FSR silently borrowed an Engineering layout')
+        ROWS.append({'case': name, 'status': 'MARINE_CARGO_PROFILE', 'checks': CHECKS-start_checks,
+                     'limitation': 'Marine cargo ILA output is certified end to end by test_final_blocker_e2e; '
+                                   'Marine FSR is not implemented.'})
         continue
     fields, prov = fill_exact_fields(repo, {}, {})
     fields.update(ref_no='SYN/CORPUS/%03d' % number, insured='Synthetic Corpus Ltd.',
@@ -219,8 +229,22 @@ for number, name in enumerate(NAMES, 1):
                 ('Section I AOG', '5% minimum Rs. 10,000'), ('Section I other', 'Rs. 5,000'),
                 ('Section II pollution', '5% minimum Rs. 10,000'),
                 ('Section II laden reefer', '5% minimum Rs. 10,000'), ('Section II other', 'Rs. 5,000'))]
-        fields['policy_reference_values'] = policy_reference_values(entries)
-        ck('requires confirmation' in fields['policy_reference_values'], name+' extracted value survives uncertainty')
+        if number == 19:
+            # an unresolved Sum Insured value prints labelled, its row says why
+            fields['policy_reference_values'] = policy_reference_values(entries)
+            ck('Recorded limit' in fields['policy_reference_values'] and '9,00,000' in fields['policy_reference_values'],
+               name+' extracted value survives uncertainty')
+        else:
+            # every recorded excess provision prints; applicability stays unresolved
+            from backend.rag.repo_fill import project_excess
+            fields['_policy_selection'] = json.dumps(entries)
+            project_excess(repo, fields, prov)
+            _inv = fields.get('policy_excess_inventory', '')
+            ck(fields.get('applicable_excess') == 'Requires confirmation'
+               and all(sec in _inv for sec, _w in (('Section I AOG', 0), ('Section I other', 0),
+                                                   ('Section II pollution', 0), ('Section II laden reefer', 0),
+                                                   ('Section II other', 0))),
+               name+' extracted value survives uncertainty')
     case = dict(fields=fields, prov=prov, repo=repo, department='Engineering', report_type='ILA',
                 sub_type='WTG' if number == 7 else 'Erection' if number == 9 else 'Solar', router=Answers(note))
     h = FX.Harness(case, 'synthetic_corpus_%03d' % number)
@@ -255,7 +279,7 @@ for number, name in enumerate(NAMES, 1):
     if number == 26:
         ck('Damaged unit 080' in dt and 'Damaged unit 080' in pt, 'long table final row survives')
     if number in (19, 20):
-        ck('applicability requires confirmation' in dt.lower() and 'applicability requires confirmation' in pt.lower(),
+        ck('requires confirmation' in dt.lower() and 'requires confirmation' in pt.lower(),
            name+' unselected policy reference renders')
     if number == 20:
         ck('laden reefer' in dt.lower() and 'laden reefer' in pt.lower(), 'all ambiguous excess contexts retained')

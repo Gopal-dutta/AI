@@ -54,6 +54,7 @@ FSR_DEFAULTS = {
 
 LONG_FIELDS = {
     "insured", "insurer", "insured_address", "insurer_address", "policy_excess", "policy_reference_values",
+    "policy_excess_inventory", "cargo_description", "cargo_condition", "shortage_details", "salvage_details",
     "location_of_loss", "affected_item_name", "security_guards", "cctv_detail",
     "item_description", "affected_items_specification", "erection_project_location",
     "page1_survey_brief", "project_description",
@@ -109,6 +110,8 @@ _SHARED = {
     ],
     "6. LOSS DETAILS": [
         ('initial_estimate', 'Initial estimate (documentary)'),
+        ("repair_estimate",   "Repairer's estimate (documentary)"),
+        ("claim_bill_amount", "Formal claim amount (documentary)"),
         ("date_of_loss",      "Date of Loss"),
         ("location_of_loss",  "Location of Loss"),
         ("affected_item_name", "Affected Item Name"),
@@ -156,6 +159,8 @@ _POLICY_FSR = [
     ("type_of_policy",    "Type of Policy"),
     ("policy_period",     "Policy Period"),
     ("policy_excess",     "Policy Excess"),
+    ("applicable_excess", "Applicable excess"),
+    ("policy_excess_inventory", "Excess provisions recorded in the policy"),
     ("co_insurance_rows", "Co-Insurance Details (Table)"),
     ("policy_clauses",      "Clauses"),
     ("policy_warranties",   "Warranties"),
@@ -186,6 +191,7 @@ _FIRE_CLAIM = [
     ("affected_items_rows", "Affected Items / Specification"),
     ("md_intimated_loss", "Estimated loss (as intimated)"),
     ("initial_estimate", "Initial estimate (documentary)"),
+    ("repair_estimate", "Repairer's estimate (documentary)"),
     ("claim_bill_amount", "Loss claimed (formal claim)"),
     ("fire_provision_amount", "Provision Amount"),
 ]
@@ -201,6 +207,7 @@ _FIRE_POLICY = [
     ("fire_total_sum_insured", "Total Sum Insured"),
     ("fire_si_rows", "Sum Insured Details"),
     ("fire_excess_rows", "Applicable Excess"),
+    ("policy_excess_inventory", "Excess provisions recorded in the policy"),
     ("fire_related_policies", "Related Policies"),
 ]
 
@@ -240,10 +247,40 @@ def fire_field_sections() -> dict:
     }
 
 
+# Marine cargo ILA: the shipment particulars a cargo loss turns on (backend
+# report_schema.SECTION_SHIPMENT), in place of project details; no security
+# section is asked of a cargo case.
+_SHIPMENT = [
+    ("consignor", "Consignor"), ("consignee", "Consignee"), ("transporter", "Carrier"),
+    ("lr_no", "Consignment note (GR / LR)"), ("lr_date", "Consignment note date"),
+    ("vehicle_no", "Vehicle"), ("invoice_no", "Invoice No."), ("invoice_date", "Invoice date"),
+    ("consignment_value", "Consignment value"), ("cargo_description", "Cargo description"),
+    ("packages", "Packages / quantity (as recorded)"), ("transit_from", "Transit from"),
+    ("transit_to", "Transit to"), ("cargo_condition", "Cargo condition (as recorded)"),
+    ("shortage_details", "Shortage (as recorded)"), ("salvage_details", "Salvage"),
+]
+
+
 def field_sections(report_type: str, sub_type: str, department: str = "Engineering") -> dict:
     """The editor's section map for this report type. Order mirrors the report."""
     if (department or "").strip().lower() == "fire":
         return fire_field_sections()
+    if (department or "").strip().lower() == "marine":
+        s = dict(_SHARED)
+        return {
+            "1. PREAMBLE": s["1. PREAMBLE"], "2. ABOUT THE INSURED": s["2. ABOUT THE INSURED"],
+            "3. INSURED DETAILS": s["3. INSURED DETAILS"], "4. POLICY PARTICULARS": list(_POLICY_ILA),
+            "5. APPOINTMENT DETAIL": s["5. APPOINTMENT DETAIL"], "6. LOSS DETAILS": s["6. LOSS DETAILS"],
+            "7. SHIPMENT PARTICULARS": list(_SHIPMENT), "9. SURVEY PARTICULARS": s["9. SURVEY PARTICULARS"],
+            "10. OCCURRENCE OF LOSS & OBSERVATIONS": list(_OCCURRENCE_ILA),
+            "11. POLICY LIABILITY": [
+                ("md_intimated_loss", "Intimated Loss Amount"), ("deductible_excess", "Deductible Excess"),
+                ("preliminary_reserve", "Preliminary Reserve Amount"), ("basis_of_reserve", "Basis of Reserve"),
+                ("liability_under_policy", "Liability Under Policy")],
+            "12. REMARKS": [("documents_collected", "Documents Collected"),
+                            ("documents_requested", "Documents Requested"),
+                            ("status", "Status (leave blank if not applicable)")],
+        }
 
     s = dict(_SHARED)
     s["4. POLICY PARTICULARS"] = list(_POLICY_FSR if report_type == "FSR" else _POLICY_ILA)
@@ -305,7 +342,7 @@ TAB_GROUPS = [
     ("Overview",        ["1. PREAMBLE", "2. ABOUT THE INSURED", "3. INSURED DETAILS",
                          "5. APPOINTMENT DETAIL"]),
     ("Policy",          ["4. POLICY PARTICULARS"]),
-    ("Loss & Project",  ["6. LOSS DETAILS", "7. PROJECT DETAILS",
+    ("Loss & Project",  ["6. LOSS DETAILS", "7. PROJECT DETAILS", "7. SHIPMENT PARTICULARS",
                          "8. DETAIL ABOUT THE SECURITY"]),
     ("Survey",          ["9. SURVEY PARTICULARS",
                          "10. OCCURRENCE OF LOSS & OBSERVATIONS"]),

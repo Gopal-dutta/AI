@@ -29,7 +29,7 @@ from views.report.context import RB
 from views.report.schema import FSR_DEFAULTS, TAB_GROUPS, field_sections
 
 DEPARTMENTS = ["Engineering", "Marine", "Fire", "MISC"]
-DEPARTMENT_READY = {"Engineering", "Fire"}
+DEPARTMENT_READY = {"Engineering", "Fire", "Marine"}
 REPORT_TYPES = {
     "ILA": "Immediate Loss Advice — first advice to underwriters: policy, loss "
            "details and reserve, concise narrative.",
@@ -42,6 +42,7 @@ SUB_TYPES = {
     "Erection": "Contractors' All Risk / Erection All Risk",
 }
 FIRE_SUB_TYPE = "Fire"
+MARINE_SUB_TYPE = "Cargo"
 
 POLICY_SECTION = "4. POLICY PARTICULARS"
 SURVEY_TAB = "Survey"
@@ -90,7 +91,7 @@ def _setup() -> None:
                 f"department this build covers.")
 
     st.markdown('<p class="eyebrow">Report type</p>', unsafe_allow_html=True)
-    report_options = ["ILA"] if dept == "Fire" else list(REPORT_TYPES)
+    report_options = ["ILA"] if dept in ("Fire", "Marine") else list(REPORT_TYPES)
     default_rtype = st.session_state.rb_report_type
     if default_rtype not in report_options:
         default_rtype = report_options[0]
@@ -99,14 +100,19 @@ def _setup() -> None:
         default=default_rtype, label_visibility="collapsed")
     if rtype:
         st.caption(REPORT_TYPES[rtype])
-    if dept == "Fire":
-        st.caption("Fire FSR is not enabled in this build.")
+    if dept in ("Fire", "Marine"):
+        st.caption(f"{dept} FSR is not enabled in this build.")
 
     if dept == "Fire":
         st.session_state.setup_sub = FIRE_SUB_TYPE
         sub = FIRE_SUB_TYPE
         st.markdown('<p class="eyebrow">Profile</p>', unsafe_allow_html=True)
         st.caption("Fire ILA profile")
+    elif dept == "Marine":
+        st.session_state.setup_sub = MARINE_SUB_TYPE
+        sub = MARINE_SUB_TYPE
+        st.markdown('<p class="eyebrow">Profile</p>', unsafe_allow_html=True)
+        st.caption("Marine cargo ILA profile: shipment particulars, cargo condition and shortage")
     else:
         st.markdown('<p class="eyebrow">Project type</p>', unsafe_allow_html=True)
         sub = st.segmented_control(
@@ -117,7 +123,7 @@ def _setup() -> None:
 
     st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
     ready = bool(dept in DEPARTMENT_READY and rtype and sub
-                 and not (dept == "Fire" and rtype == "FSR"))
+                 and not (dept in ("Fire", "Marine") and rtype == "FSR"))
     c1, _ = st.columns([2, 5])
     if c1.button("Open report workspace", type="primary", disabled=not ready,
                  use_container_width=True, key="setup_go"):

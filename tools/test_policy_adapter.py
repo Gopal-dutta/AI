@@ -912,7 +912,9 @@ q("M0 v2 defers the legacy excess AI call even when a run has no pages (it is th
   "unchanged",
   lambda: re.search(r"_defer_excess = \(\(\(os\.getenv\(\"USE_REPO_PIPELINE\", \"false\"\)\.lower\(\) == \"true\"\s+"
                     r"or _fire\) and bool\(all_pages\)\) or _pe_v2\)", _pf_src)
-  and re.search(r"if _defer_excess and not _fire and not _pe_v2 and _is_blankish", _pf_src))
+  # the v1 fallback also never runs once the repo decided the excess (repo_fill.project_excess:
+  # a blank policy_excess then means 'requires confirmation', never a hole to fill)
+  and re.search(r"if \(_defer_excess and not _fire and not _pe_v2 and not _repo_excess\s+and _is_blankish", _pf_src))
 _cases_m = [("AKG_MB_26-27_03986", "Engineering"), ("AKG_DL_26-27_03989", "Fire")]
 if os.environ.get("POLICY_ADAPTER_PREFETCH") == "0" or not all(
         os.path.isdir(os.path.join(_ROOT, "storage", "uploads", c)) for c, _d in _cases_m):

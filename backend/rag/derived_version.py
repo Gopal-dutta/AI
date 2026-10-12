@@ -62,7 +62,15 @@ from typing import Any, Dict, Iterable, Tuple
 #   * party_resolver: insurer / insured address by contractual relationship,
 #     INSURER_ADDRESS_CONFLICT / INSURED_IDENTITY_CONFLICT, _party_candidates
 # ---------------------------------------------------------------------------
-DERIVED_VERSION = "2026-10-10.global1"
+# 2026-10-12.global3  Final blocker closure:
+#   * the documentary excess inventory (policy_engine.excess, conservative scope)
+#     always prints; applicable excess separate (Requires confirmation)
+#   * an affected item's recorded condition reaches the items table; rows that are
+#     not affected property are Marine shipment fields or surveyor notes, never
+#     client-printed notes; a generic 'POLICY SCHEDULE' heading is no policy type
+#   * repair estimate is its own amount role; Marine cargo shipment particulars
+# ---------------------------------------------------------------------------
+DERIVED_VERSION = "2026-10-12.global3"
 
 # POLICY_ENGINE=v2 (P7) derives the policy fields with a DIFFERENT algorithm (the Policy
 # Intelligence Engine). Its stamp carries this suffix, so a field set derived by one
@@ -93,6 +101,7 @@ STAMP_KEY = "_derived_version"
 # version is not wrong data to keep around — it is data the current rules would
 # not have produced, so it must not be served as if the current rules had.
 VERSIONED_FIELDS: Tuple[str, ...] = (
+    "policy_excess_candidates", "policy_excess_inventory", "applicable_excess",
     "affected_items_specification", "affected_items_rows", "item_quantity",
     "fire_statement", "fire_eyewitness", "fire_time_of_loss",
     "policy_clauses", "policy_warranties", "policy_conditions",
@@ -105,6 +114,10 @@ VERSIONED_FIELDS: Tuple[str, ...] = (
     # 2026-10-06.f1: the policy's own particulars; the schedule-ranked Fire facts
     "policy_particulars", "fire_risk_location", "fire_policy_occupancy",
     "fire_time_intimated", "fire_statement_by",
+    # 2026-10-12.global3: SI-only reference values, Marine property relationships,
+    # and the client-printed material keys an earlier build wrote (now retired)
+    "policy_reference_values", "cargo_condition", "shortage_details",
+    "property_observations", "property_context", "fact_conflicts", "fact_confirmations",
 )
 
 STALE_NOTE = ("DERIVED_DATA_STALE: policy particulars were produced by an "

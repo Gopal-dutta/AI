@@ -201,6 +201,13 @@ def _tag(doc_id: str) -> str:
 # ═════════════════════════════════════════════════════════════════════════════
 # Routing and structural windows
 # ═════════════════════════════════════════════════════════════════════════════
+def source_excess_candidates(doc_id, pages):
+    """doc_repo's access to the deterministic excess inventory (policy_engine.excess):
+    every located excess / deductible clause of ONE document, no provider call."""
+    from backend.policy_engine.excess import extract_candidates
+    return extract_candidates(doc_id, pages)
+
+
 def layout_for(doc_id: str, pages: List[dict]) -> LY.LayoutDocument:
     """P2 over the page text the pipeline already holds ({page_no, text, method?})."""
     return LY.parse_document(doc_id, [{"page_no": int(p.get("page_no")), "text": p.get("text") or "",
@@ -2425,6 +2432,11 @@ def build_conversion(repo: dict, pages: Dict[str, List[dict]], loss_date: Option
                        values=values, provisions=provisions, subjects=subjects, locations=locations,
                        relations=relations, references=references, state=state, core=core,
                        quarantine=quarantine, incomplete_units=incomplete)
+    # The documentary excess inventory of every policy document in the model, located
+    # deterministically in its page text: never a reader output, so an older native read
+    # is never re-read (re-billed) to obtain it, and never a claim applicability.
+    from backend.policy_engine.excess import candidates_for
+    pm.policy_excess_candidates = candidates_for(repo, [r.doc_id for r in reads] + legacy, pages)
     try:
         conv.policy = M.PolicyModel.from_dict(json.loads(json.dumps(pm.to_dict())))
     except (M.ModelError, O.OntologyError) as e:

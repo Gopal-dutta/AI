@@ -324,7 +324,10 @@ def t_no_engineering():
     repo, fields, prov = built()
     # VALUES only: the Engineering key NAMES (solar_*, wtg_*) are the schema
     # carrier keys and are blank here, which is the point.
-    blob = json.dumps(list(fields.values()), ensure_ascii=False)
+    # (the fact ledger and its gates are machine records whose data names the
+    # report KEYS a fact may land in -- solar_* among them -- never a fact)
+    blob = json.dumps([v for k, v in fields.items()
+                       if k not in ("_canonical_fact_ledger", "_lifecycle_gates")], ensure_ascii=False)
     for w in PROJECT_WORDS:
         ck(w not in blob,
            f"the word {w!r} appears in the extracted fields of a case with no "
@@ -552,11 +555,13 @@ def t_report_type_separation():
                 ck(w not in txt,
                    f"{tag}: project-type word {w!r} manufactured")
             # Items, quantities and units survive to the page.
+            # (whitespace-normalised: a narrow table cell wraps a name across lines)
+            _flat = re.sub(r"\s+", " ", txt)
             for it in DOC_FACTS["Joint inspection report.pdf"][1]["item_quantities"]:
-                ck(it["name"] in txt, f"{tag}: item {it['name']!r} lost")
-                ck(it["specification"].split(",")[0] in txt,
+                ck(it["name"] in _flat, f"{tag}: item {it['name']!r} lost")
+                ck(it["specification"].split(",")[0] in _flat,
                    f"{tag}: specification for {it['name']!r} lost")
-                ck(it["quantity"] in txt,
+                ck(it["quantity"] in _flat,
                    f"{tag}: quantity for {it['name']!r} lost")
             # Money is canonical. Regarding quotes the CLAIM BILL when one is
             # supported (§5.6: the estimate and the bill are separate fields and

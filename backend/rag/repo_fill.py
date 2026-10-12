@@ -180,6 +180,9 @@ _FIELD_MAP: List[Tuple[str, str, List[str], str]] = [
     # the document itself labels it as claimed (see doc_repo claim_bill_amount);
     # a later document carrying some other amount changes nothing here.
     ("claim_bill_amount",      "claim_bill_amount",  ["INVOICE", "STATEMENT", "GENERAL"], "amount"),
+    # A repairer's estimate / quotation is its own amount role: never the initial
+    # estimate, the intimated loss or the formal claim (and never the reverse).
+    ("repair_estimate",        "repair_estimate",    ["INVOICE", "JIR", "GENERAL"],   "amount"),
 
     # Project details — Solar
     ("solar_project_capacity", "project_capacity",   ["JIR", "POLICY"],               "scalar"),
@@ -270,10 +273,14 @@ def _item_rows(value: Any) -> List[Dict[str, str]]:
                 "unit":     _s(it, "unit", "uom"),
                 "category": _s(it, "category", "group"),
                 "context":  _s(it, "context"),
+                # the row's own recorded damage / loss wording: the table's
+                # Observed Condition column, never dropped on the way
+                "condition": _s(it, "condition", "damage"),
             })
         elif str(it).strip():
             rows.append({"name": _normalize_lengths_to_km(str(it).strip()),
-                         "spec": "", "qty": "", "unit": "", "category": "", "context": ""})
+                         "spec": "", "qty": "", "unit": "", "category": "", "context": "",
+                         "condition": ""})
     return [r for r in rows if r["name"] or r["qty"]]
 
 
@@ -290,8 +297,12 @@ def _item_line(r: Dict[str, str]) -> str:
     else:
         qty = " ".join(x for x in (r["qty"], r["unit"]) if x).strip()
     line = f"{head} — {qty}" if head and qty else (head or qty)
-    ctx = str(r.get("context") or "").strip().rstrip(".")
-    if ctx and line and ctx.lower() not in line.lower():
+    # condition first: affected_items._split_body reads a parenthetical that
+    # states what happened to the item as the row's Observed Condition
+    ctx = "; ".join(x for x in dict.fromkeys(
+        str(r.get(k) or "").strip().rstrip(".") for k in ("condition", "context"))
+        if x and x.lower() not in line.lower())
+    if ctx and line:
         line = f"{line} ({ctx})"
     return line
 
@@ -764,6 +775,15 @@ def fill_exact_fields(
     # policy lists from doc_repo's structured extraction, then runs the
     # deterministic validators. Runs BEFORE the "As per Policy" fallback so a
     # structured list counts as present.
+    # Marine cargo shipment particulars; every recorded item row that is not
+    # affected property keeps its own relationship (material_projection).
+    _dept = report_department(repo)
+    if _dept == "Marine":
+        fill_marine_fields(repo, fields, prov)
+    from backend.rag.material_projection import project as _project_material
+    _project_material(repo, fields, prov, marine=_dept == "Marine")
+    from backend.rag.fact_audit import record_gate
+    record_gate(repo, fields, _dept, "POST_EXTRACTION")       # telemetry: never raises
     _apply_policy_structure(repo, fields, prov)
 
     # ── Surveyor-convention fallback ──────────────────────────────────────
@@ -835,6 +855,55 @@ def _is_protected(prov: Dict[str, Any], key: str) -> bool:
 
 def _digits(s: Any) -> str:
     return re.sub(r"[^\d]", "", str(s or ""))
+
+
+# Marine cargo SHIPMENT PARTICULARS: report key -> [(repo key, preferred doc types)],
+# first found wins. Only what a consignment note / invoice prints; nothing inferred.
+_SHIPMENT_MAP: List[Tuple[str, List[Tuple[str, List[str]]]]] = [
+    ("consignor", [("consignor", ["GR_LR"]), ("supplier", ["INVOICE"])]),
+    ("consignee", [("consignee", ["GR_LR"]), ("buyer", ["INVOICE"])]),
+    ("transporter", [("transporter", ["GR_LR"])]),
+    ("lr_no", [("lr_no", ["GR_LR"])]),
+    ("lr_date", [("lr_date", ["GR_LR"])]),
+    ("vehicle_no", [("vehicle_no", ["GR_LR"])]),
+    ("invoice_no", [("invoice_no", ["INVOICE"])]),
+    ("invoice_date", [("invoice_date", ["INVOICE"])]),
+    ("consignment_value", [("invoice_amount", ["INVOICE"])]),
+    ("cargo_description", [("cargo_description", ["GR_LR", "INVOICE"])]),
+    ("packages", [("packages", ["GR_LR", "INVOICE"])]),
+    ("transit_from", [("transit_from", ["GR_LR"])]),
+    ("transit_to", [("transit_to", ["GR_LR"])]),
+]
+
+
+def fill_marine_fields(repo: Dict[str, Any], fields: Dict[str, str], prov: Dict[str, Any]) -> None:
+    """The Marine cargo report's shipment particulars from the documents that
+    print them (consignment note, invoice). A website-API or surveyor value is
+    never replaced; a key no document supplies is left blank, never guessed."""
+    for fkey, sources in _SHIPMENT_MAP:
+        if str((prov.get(fkey) or {}).get("source") or "").lower() in ("website_api", "api", "manual"):
+            continue
+        for rkey, pref in sources:
+            got = repo_get(repo, rkey, prefer_doc_types=pref)
+            if got and not _blank(got[0]):
+                value, source = got
+                fields[fkey] = (_format_amount(value) or str(value)) if fkey == "consignment_value" \
+                    else str(value).strip()
+                prov[fkey] = {"source": f"repo:{source}"}
+                break
+        else:
+            if str((prov.get(fkey) or {}).get("source") or "").startswith("repo:"):
+                fields.pop(fkey, None)
+                prov.pop(fkey, None)
+
+
+def report_department(repo: Dict[str, Any]) -> str:
+    """The department whose report this repo's fields are filled for: the one
+    the prefetch named (repo['_department']), else the extraction profile's."""
+    d = str((repo or {}).get("_department") or "").strip()
+    if d:
+        return d
+    return "Fire" if (repo or {}).get("_profile") == "fire" else "Engineering"
 
 
 def _norm_name(s: Any) -> str:
@@ -1200,22 +1269,260 @@ def policy_selection_entry(row: Dict[str, Any], list_key: str, decision: str,
                if row.get("section_evidence") else {})}
 
 
-def policy_reference_values(selection):
-    """Recorded monetary provisions remain visible while selection is unresolved."""
-    lines = []
-    for entry in selection:
-        if entry.get('decision') != UNCERTAIN or entry.get('list') not in ('sum_insured', 'excess'):
+def _ws(v: Any) -> str:
+    return re.sub(r"\s+", " ", str(v or "")).strip()
+
+
+_SI_LIMIT_WORDS = [
+    (re.compile(r"\bAOA\b.*\bAOY\b|any\s+one\s+accident.*any\s+one\s+year", re.I),
+     "limit, any one accident / any one year"),
+    (re.compile(r"\bAOA\b|any\s+one\s+(?:accident|occurrence|event|loss)", re.I), "limit, any one accident"),
+    (re.compile(r"\bAOY\b|any\s+one\s+year|per\s+(?:year|annum)|\baggregate\b", re.I), "aggregate limit"),
+    (re.compile(r"\blocation\b", re.I), "location limit"),
+]
+
+
+def si_value_type(entry: Dict[str, Any]) -> str:
+    """What a recorded Sum Insured / limit value IS, in plain words, from the
+    row's own type and its printed label -- never inferred from the amount:
+    sum insured, declared value, sub-limit, limit (any one accident / any one
+    year / aggregate / location), limit of liability."""
+    kind = str(entry.get("value_kind") or "").strip().lower()
+    label = " ".join(str(entry.get(k) or "") for k in ("name", "description", "section"))
+    if re.search(r"\bdeclared\s+value\b|\bdeclaration\b", label, re.I):
+        return "declared value"
+    if kind in ("sub_limit", "sublimit") or re.search(r"\bsub[\s-]*limit\b|\bextension\b", label, re.I):
+        return "sub-limit"
+    if kind in ("limit", "limit_of_indemnity", "limit_of_liability") or re.search(r"\blimit", label, re.I):
+        for rx, words in _SI_LIMIT_WORDS:
+            if rx.search(label):
+                return words
+        return "limit of liability" if re.search(r"liabilit", label, re.I) else "limit"
+    return "sum insured" if kind in ("main_si", "") else kind.replace("_", " ")
+
+
+def policy_reference_values(selection) -> str:
+    """The Sum Insured values the policy records whose applicability to THIS loss
+    is unresolved: one plain line each (section, item, figure), never a file name
+    and never a machine state. Extraction and applicability are separate: a
+    value the selection could not decide stays visible, labelled, rather than
+    disappearing. Excess provisions have their own inventory (excess_projection)."""
+    lines: List[str] = []
+    for entry in selection or []:
+        if (not isinstance(entry, dict) or entry.get("decision") != UNCERTAIN
+                or entry.get("list") != "sum_insured"):
             continue
-        parts = [str(entry.get(k) or '').strip() for k in ('section', 'name', 'amount', 'wording')]
-        parts = list(dict.fromkeys(p for p in parts if p))
-        source = str(entry.get('source_file') or '')
-        pages = str(entry.get('source_pages') or '')
-        line = ' | '.join(parts) + ' — applicability requires confirmation'
-        if source:
-            line += f' ({source}' + (f', page {pages}' if pages else '') + ')'
+        name, sec, amt = _ws(entry.get("name")), _ws(entry.get("section")), _ws(entry.get("amount"))
+        if not (name or amt):
+            continue
+        label = (f"{sec} — {name}" if sec and name and _norm_name(sec) not in _norm_name(name)
+                 else name or sec)
+        label = f"{label} ({si_value_type(entry)})"
+        line = f"{BULLET} {label}: {fmt_money(amt) or amt}" if amt else f"{BULLET} {label}"
         if line not in lines:
             lines.append(line)
-    return '\n'.join(lines)
+    return "\n".join(lines)
+
+
+# ── The excess: what applies, and every provision the policy records ──────────
+# Two different things, never one field. APPLICABLE excess is a decision (an
+# explicit verdict, the surveyor, or the v2 derivation) and lives where it always
+# did: policy_excess / deductible_excess (Engineering), fire_excess_rows (Fire).
+# The RECORDED excess provisions are documentary: every clause located in a
+# contract document's own text (doc_repo excess_candidates, deterministic) plus
+# every clause the structured reader returned without a decision. They ALWAYS
+# print (policy_excess_inventory), decided or not; nothing here decides
+# applicability and no clause is chosen to fill a blank: with no decision,
+# applicable_excess says the applicability requires confirmation.
+EXCESS_REQUIRES_CONFIRMATION = "Requires confirmation"
+EXCESS_KEYS = ("policy_excess_candidates", "policy_excess_inventory", "applicable_excess")
+
+
+def _clause_signature(text: Any) -> Tuple[str, ...]:
+    """The figures a clause prints (amounts, percentages): two readings of ONE
+    printed clause share them whatever their wording or currency marker."""
+    t = re.sub(r"(?<=\d),(?=\d)", "", str(text or ""))
+    return tuple(sorted({re.sub(r"\s+", "", m) for m in re.findall(r"\d+(?:\.\d+)?\s*%?", t)}))
+
+
+def excess_section(row: Dict[str, Any]) -> str:
+    """The section a recorded excess provision belongs to, as printed and short:
+    its own reference ('Sec I', 'SECTION III - Machinery Breakdown'), else the
+    heading it sat under, cut at its first colon."""
+    ref = _ws(row.get("section_ref"))
+    if ref:
+        return ref
+    sec = _ws(row.get("policy_section")).split(":")[0].strip()
+    return sec if len(sec) <= 60 else " ".join(sec[:60].split()[:-1])
+
+
+def _excess_sec_id(section: Any) -> str:
+    """'Section I - Material Damage' / 'Sec I' / 'SECTION I' -> 'I'; any other
+    heading normalised; '' when none."""
+    # (word boundaries built without a backslash-b literal, which an editor once
+    # turned into a backspace character here)
+    m = re.search(r"(?<![A-Za-z])(?:sections?|sec\.?|part)\s+([IVXLC]{1,6}|\d{1,2}[A-Z]?)(?![A-Za-z0-9])", str(section or ""), re.I)
+    return m.group(1).upper() if m else _norm_name(section)
+
+
+def _excess_line(section: str, label: str, text: str) -> str:
+    text = _ws(text)
+    if label and _norm_name(label) not in _norm_name(text):
+        text = f"{label}: {text}"
+    if section and _norm_name(section) not in _norm_name(text):
+        text = f"{section} — {text}"
+    return f"{BULLET} {text}"
+
+
+def excess_inventory_lines(record: List[Dict[str, Any]]) -> List[str]:
+    """One plain line per distinct recorded excess provision. A clause the
+    policy prints twice (the schedule and the wording, '1 %' and '1%') prints
+    once; the same figures under two sections, or under two named categories of
+    one section ('For India claims' / 'For USA claims'), stay two lines."""
+    lines: List[str] = []
+    seen: List[Tuple[str, Tuple[str, ...], str]] = []
+    for r in record:
+        sec, sig = _norm_name(excess_section(r)), _clause_signature(r.get("condition"))
+        label = _norm_name(r.get("label"))
+        dup = False
+        for s2, g2, l2 in seen:
+            if s2 == sec and sig and g2 == sig and (not label or not l2 or label == l2):
+                dup = True
+                break
+        if dup:
+            continue
+        seen.append((sec, sig, label))
+        ln = _excess_line(excess_section(r), "", r.get("condition"))
+        if ln not in lines:
+            lines.append(ln)
+    return lines
+
+
+def project_excess(repo: Dict[str, Any], fields: Dict[str, str], prov: Dict[str, Any]) -> None:
+    """Applicable excess vs the recorded excess inventory, for both engines and
+    both departments. Mutates in place; owned (v2) and protected values are never
+    rewritten: they ARE decisions."""
+    import json as _json
+    from backend.policy_engine import engine_version as _pe_version
+    v2 = _pe_version() == "v2"
+    fire = repo.get("_profile") == "fire"
+    docs = repo.get("documents") or {}
+    found: List[Dict[str, Any]] = []
+    for fn in sorted(_schedule_docs(repo)):
+        for r in (docs.get(fn) or {}).get("excess_candidates") or []:
+            if isinstance(r, dict) and r.get("condition"):
+                found.append(dict(r))
+    selection = [e for e in _json_rows_any(fields.get("_policy_selection"))
+                 if isinstance(e, dict) and e.get("list") == "excess"]
+    reader_only: List[Tuple[str, str, str]] = []       # (section, label, wording) never decided
+    if fire:
+        decided = bool(_json_rows_any(fields.get("fire_excess_rows")))
+    else:
+        pe = str(fields.get("policy_excess") or "").strip()
+        src = str((prov.get("policy_excess") or {}).get("source") or "").lower()
+        if pe and not v2 and src not in _PROTECTED_SOURCES and src != "repo:policy_structure":
+            # A reader / regex list of EVERY clause is not the applicable excess
+            # (no verdict chose it): it joins the recorded provisions instead.
+            reader_only += [("", "", ln.lstrip("•➤◦-* ").strip())
+                            for ln in re.sub(r"</?b>", "", pe).splitlines() if ln.strip()]
+            fields.pop("policy_excess", None)
+            prov.pop("policy_excess", None)
+            pe = ""
+        decided = bool(pe)
+        if not v2 and not _is_protected(prov, "deductible_excess"):
+            # The deductible is the applicable excess, never a clause picked to
+            # fill the row: every applicable clause, or nothing.
+            app = [_ws(e.get("wording") or e.get("name")) for e in selection
+                   if e.get("decision") == APPLICABLE and e.get("printed")]
+            app = [a for a in dict.fromkeys(app) if a]
+            if decided and app:
+                fields["deductible_excess"] = (app[0] if len(app) == 1
+                                               else "\n".join(f"{BULLET} {a}" for a in app))
+                prov["deductible_excess"] = {"source": "repo:policy_structure"}
+            elif decided and src in _PROTECTED_SOURCES:
+                pass
+            else:
+                fields.pop("deductible_excess", None)
+                prov.pop("deductible_excess", None)
+    # Every provision the structured reader returned is a RECORDED provision,
+    # whatever its decision (the decision is its state, never its absence).
+    _state_of = {APPLICABLE: "APPLICABLE", NOT_APPLICABLE: "NOT_APPLICABLE"}
+    reader_only = [(sec, label, text, "REQUIRES_CONFIRMATION") for sec, label, text in reader_only]
+    for e in selection:
+        reader_only.append((_ws(e.get("section")), _ws(e.get("name")), _ws(e.get("wording") or e.get("name")),
+                            _state_of.get(e.get("decision"), "REQUIRES_CONFIRMATION")))
+    # Equal figures alone do not identify a clause. The section and source must
+    # agree too; conflicting readings remain unresolved rather than first-wins.
+    for r in found:
+        sig = _clause_signature(r.get("condition"))
+        sid = _excess_sec_id(excess_section(r))
+        source = _ws(r.get("source_file"))
+        decisions = {e.get("decision") for e in selection
+                     if sig and _clause_signature(e.get("wording") or e.get("name")) == sig
+                     and _excess_sec_id(e.get("section")) == sid
+                     and not (source and _ws(e.get("source_file"))
+                              and source != _ws(e.get("source_file")))}
+        st = next(iter(decisions)) if len(decisions) == 1 else None
+        r["applicability_state"] = _state_of.get(st, "REQUIRES_CONFIRMATION")
+    # a reader row is a located clause read again only when its figures AND its
+    # section agree: the same figures under another section are another provision
+    located = [(_excess_sec_id(excess_section(r)), _clause_signature(r.get("condition"))) for r in found]
+    extra = []
+    for sec, label, text, state in reader_only:
+        sig, sid = _clause_signature(text), _excess_sec_id(sec)
+        again = bool(sig) and any(lsig == sig and (not sid or not lsid or lsid == sid) for lsid, lsig in located)
+        if text and not again and not any(x[:3] == (sec, label, text) for x in extra):
+            extra.append((sec, label, text, state))
+    src = {"source": "repo:excess_inventory"}
+    record = found + [{"source": "policy_structure", "policy_section": sec, "label": label or None,
+                       "condition": (f"{label}: {text}" if label and _norm_name(label) not in _norm_name(text)
+                                     else text),
+                       "applicability_state": state}
+                      for sec, label, text, state in extra]
+    # Every recorded provision prints, decided or not: the inventory is what the
+    # policy says, the applicable excess what applies to THIS loss.
+    lines = excess_inventory_lines(record)
+    values = {"policy_excess_candidates": _json.dumps(record, ensure_ascii=False) if record else "",
+              "policy_excess_inventory": "\n".join(lines),
+              "applicable_excess": EXCESS_REQUIRES_CONFIRMATION if lines and not decided else ""}
+    for key, val in values.items():
+        if _is_protected(prov, key):
+            continue
+        if val:
+            fields[key] = val
+            prov[key] = dict(src, status="RECORDED_IN_DOCUMENT")
+        else:
+            fields.pop(key, None)
+            prov.pop(key, None)
+    if found or selection or reader_only:
+        # The repo decided the excess (or that it requires confirmation): a blank
+        # policy_excess is a decision, never a hole for a fallback writer to fill.
+        fields["_excess_decision"] = "repo"
+
+
+def _json_rows_any(v: Any) -> list:
+    import json as _json
+    try:
+        rows = _json.loads(v) if isinstance(v, str) else v
+    except (ValueError, TypeError):
+        return []
+    return rows if isinstance(rows, list) else []
+
+
+def project_policy_references(repo: Dict[str, Any], fields: Dict[str, str],
+                              prov: Dict[str, Any]) -> None:
+    """The documentary policy values beside the applicability decision, after
+    either engine wrote it: unresolved Sum Insured rows, the excess inventory."""
+    if not _is_protected(prov, "policy_reference_values"):
+        val = policy_reference_values(_json_rows_any(fields.get("_policy_selection")))
+        if val:
+            fields["policy_reference_values"] = val
+            prov["policy_reference_values"] = {"source": "repo:policy_structure",
+                                               "status": "RECORDED_IN_DOCUMENT"}
+        else:
+            fields.pop("policy_reference_values", None)
+            prov.pop("policy_reference_values", None)
+    project_excess(repo, fields, prov)
 
 
 def _si_row(desc: str, amount: str = "", sl_no: str = "", level: int = 1,
@@ -1994,7 +2301,17 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
     from backend.policy_engine import engine_version as _pe_version
     if _pe_version() == "v2":
         _apply_policy_v2(repo, fields, prov)
-        return
+    else:
+        _apply_policy_structure_v1(repo, fields, prov)
+    # Either engine decided applicability; the documentary values it could not
+    # decide stay visible beside that decision (never chosen to fill a blank).
+    project_policy_references(repo, fields, prov)
+    from backend.rag.fact_audit import record_gate
+    record_gate(repo, fields, report_department(repo), "POST_POLICY")   # telemetry: never raises
+
+
+def _apply_policy_structure_v1(repo: Dict[str, Any], fields: Dict[str, str],
+                               prov: Dict[str, Any]) -> None:
     import json as _json
     ps = _merge_policy_structures(repo)
     if repo.get("_profile") == "fire":
@@ -2374,9 +2691,6 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
     else:
         fields.pop("_policy_selection", None)
         prov.pop("_policy_selection", None)
-    if not _is_protected(prov, 'policy_reference_values'):
-        fields['policy_reference_values'] = policy_reference_values(_selection)
-        prov['policy_reference_values'] = {'source': src, 'status': 'RECORDED_IN_DOCUMENT'}
 
     # Everything discovered but not auto-inserted reaches the surveyor through
     # the existing Policy Particulars dropdown.
@@ -2876,6 +3190,7 @@ _NONPHYS_RE = re.compile(r"theft|stolen|steal|robber|burglar|dacoit|pilfer|snatc
                          r"infidelity|fidelity|house-?\s*breaking", re.I)
 _PHYS_RE = re.compile(r"fire|burn|smoke|flood|water|inundat|short[\s-]*circuit|breakdown|"
                       r"damag|crack|collapse|explosi|lightning|storm|cyclone|impact|burst|"
+                      r"\bhit\b|struck|collid|collision|"
                       r"leak|rain|earthquake|landslide|overheat|failure|broken|"
                       r"break-?in|lock\s+(?:was\s+)?broken", re.I)
 _LOSS_KIND_KEYS = ("cause_of_loss_brief", "cause_of_loss_short", "cause_of_loss",
@@ -3361,9 +3676,6 @@ def apply_fire_policy(repo: Dict[str, Any], ps: Dict[str, Any],
             for r in ps.get("property_definitions") or [] if isinstance(r, dict)]
     defs = [d for d in defs if d["name"] and d["definition"]]
 
-    if not _is_protected(prov, 'policy_reference_values'):
-        fields['policy_reference_values'] = policy_reference_values(selection)
-        prov['policy_reference_values'] = dict(src, status='RECORDED_IN_DOCUMENT')
     for key, val in (("fire_si_rows", si), ("fire_excess_rows", ex),
                      ("fire_property_definitions", defs), ("_fire_candidates", cands),
                      ("_policy_selection", selection)):

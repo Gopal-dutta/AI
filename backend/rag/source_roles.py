@@ -26,7 +26,12 @@ _SIGNALS = {
     'MEETING_RECORD': r'minutes\s+of\s+meeting',
     'DOCUMENT_REQUEST': r'letter\s+of\s+requirement|documents\s+(?:requested|required)',
 }
-_NEGATIVE = re.compile(r'\b(?:undamaged|unaffected|intact|safe|no\s+damage|not\s+damaged)\b', re.I)
+# Explicit 'nothing happened to this row' wording. 'kept in the safe' (where a
+# stolen item WAS) is a location, never negative evidence: the row's context
+# is not read for it, and 'safe' counts only as a state ('found safe').
+_NEGATIVE = re.compile(r'\b(?:undamaged|unaffected|intact|no\s+damage|not\s+damaged|sound\s+condition|'
+                       r'(?:found|remained|kept|is|was|were)\s+safe|safe\s+(?:and\s+sound|stock|condition))\b|'
+                       r'^\s*safe\s*$', re.I)
 _DAMAGE = re.compile(r'\b(?:damaged?|affected|bent|dented|cracked|broken|burnt|burned|charred|'
                      r'destroyed|stolen|loss\s+items?)\b', re.I)
 _SHORTAGE = re.compile(r'\b(?:shortage|short\s+received|missing)\b', re.I)
@@ -41,10 +46,11 @@ def property_evidence(row: dict[str, Any], document: dict[str, Any]) -> dict[str
     """Classify one row; never let a damaged sibling promote unrelated stock."""
     label = str(row.get('item') or row.get('name') or '').strip()
     context = ' '.join(str(row.get(k) or '') for k in ('category', 'item', 'name', 'condition', 'damage', 'specification', 'context'))
+    state = [str(row.get(k) or '') for k in ('condition', 'damage', 'category', 'item', 'name')]
     repair = re.search(r'\b(?:requires?|required|needs?)\s+(?:repair|replacement)|\b(?:repair|replacement)\s+(?:of|for|required)\b',
                        str(row.get('condition') or row.get('damage') or ''), re.I)
     category = str(row.get('category') or '').upper()
-    if _NEGATIVE.search(context):
+    if any(_NEGATIVE.search(s) for s in state):
         relationship, reason = 'UNAFFECTED_PROPERTY', 'row explicitly records safe/intact property'
     elif _SHORTAGE.search(context) and not _DAMAGE.search(context):
         relationship, reason = 'SHORTAGE', 'shortage alone is not physical damage'

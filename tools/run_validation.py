@@ -21,9 +21,9 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 FAMILIES = {
     'ocr': ('native_pdf', 'sarvam', 'strict_runtime', 'xlsx', 'document_agnostic'),
-    'policy': ('policy_', 'si_', 'applicability', 'claim_resolution'),
-    'narrative': ('narrative', 'statement', 'human_narrative', 'claim_amount'),
-    'builder': ('report_', 'frontend_', 'affected_items', 'fire_', 'dynamic_layout'),
+    'policy': ('policy_', 'si_', 'applicability', 'claim_resolution', 'excess_'),
+    'narrative': ('narrative', 'statement', 'human_narrative', 'claim_amount', 'fact_lifecycle'),
+    'builder': ('report_', 'frontend_', 'affected_items', 'fire_', 'dynamic_layout', 'final_blocker'),
     'cost': ('cost_', 'provider_', 'efficiency', 'optimization', 'integrity', 'llm_provider'),
 }
 SMOKE = ('test_global_hardening', 'test_report_text', 'test_native_pdf_routing')
@@ -148,7 +148,7 @@ def main():
                                       cwd=sandbox, env=env, stdout=stream, stderr=subprocess.STDOUT)
         result['compileall'] = compiled.returncode
     # Copy only task-produced JSON diagnostics, never user sources or storage.
-    for artifact in ('global_acceptance.json', 'global_field_trace.json'):
+    for artifact in ('global_acceptance.json', 'global_field_trace.json', 'final_blocker_acceptance.json'):
         candidate = sandbox/'audit'/artifact
         if candidate.is_file():
             shutil.copy2(candidate, output/artifact)

@@ -14,6 +14,7 @@ each stage. Nothing here calls a provider, embeds, or touches the real storage.
 from __future__ import annotations
 
 import os
+import re
 import sys
 import tempfile
 
@@ -256,6 +257,8 @@ def t_fields_and_report():
         for name, txt in (("PDF", ptxt), ("DOCX", dtxt)):
             ck("EX/XL/0000/00000001" in txt,
                f"{name}: the spreadsheet's policy number never printed")
+            # whitespace-normalised: a narrow table cell wraps a name across lines
+            txt = re.sub(r"\s+", " ", txt)
             for it in ITEM_ROWS:
                 ck(it[0] in txt, f"{name}: item {it[0]!r} never printed")
                 ck(it[1].split(",")[0] in txt,

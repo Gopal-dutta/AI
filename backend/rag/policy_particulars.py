@@ -486,9 +486,11 @@ def schedule_title(pages: List[Tuple[int, str]]) -> str:
     from the first page that prints one -- a proposal transcript or a cover letter
     in front of the schedule does not hide it."""
     for _, t in sorted(pages, key=lambda p: p[0]):
-        m = _SCHEDULE_TITLE_RE.search(_flat(t))
-        if m:
-            return re.sub(r"\s+", " ", m.group(1)).strip()
+        for m in _SCHEDULE_TITLE_RE.finditer(_flat(t)):
+            title = re.sub(r"\s+", " ", m.group(1)).strip()
+            # 'POLICY SCHEDULE' alone names no product: never 'Policy' as a type
+            if _type_tokens(title):
+                return title
     return ""
 
 

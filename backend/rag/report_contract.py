@@ -5,14 +5,24 @@ import re
 STAGES = ('PRE_INGEST', 'POST_INGEST', 'POST_EXTRACTION', 'POST_POLICY',
           'PRE_NARRATIVE', 'POST_NARRATIVE', 'PRE_RENDER', 'POST_RENDER')
 OWNERS = {
+    'policy_excess_inventory': 'policy', 'policy_excess_candidates': 'policy',
+    'applicable_excess': 'policy', 'fire_si_rows': 'policy', 'si_ai_rows': 'policy',
+    'fire_excess_rows': 'policy', 'render_page_count': 'renderer',
+    'fire_nature_extent': 'narrative', 'fire_observations': 'narrative',
+    'fire_pp_cause': 'narrative', 'incident_in_brief': 'narrative',
+    'occurrence_of_loss': 'narrative',
     'policy_no': 'policy', 'policy_period': 'policy', 'sum_insured_table': 'policy',
     'policy_excess': 'policy', 'date_of_loss': 'chronology', 'initial_estimate': 'amounts',
-    'md_intimated_loss': 'amounts', 'claim_bill_amount': 'amounts',
+    'md_intimated_loss': 'amounts', 'claim_bill_amount': 'amounts', 'repair_estimate': 'amounts',
     'affected_items_specification': 'affected_items', 'fire_eyewitness': 'statement',
     'preamble': 'narrative', 'fire_circumstances': 'narrative',
     'cause_of_loss': 'narrative', 'nature_extent_of_damage': 'narrative',
     'our_observations': 'narrative', 'insureds_claim': 'narrative',
 }
+OWNER_STAGE = {'policy': 'POST_POLICY', 'narrative': 'POST_NARRATIVE',
+               'statement': 'POST_NARRATIVE', 'renderer': 'POST_RENDER',
+               'chronology': 'POST_EXTRACTION', 'amounts': 'POST_EXTRACTION',
+               'affected_items': 'POST_EXTRACTION', 'extraction': 'POST_EXTRACTION'}
 
 
 def diagnostic(code, stage, source='', *, provider_called=False, cost_known=True,
@@ -32,7 +42,7 @@ def field_statuses(fields, supported, stage='PRE_RENDER', conflicts=(), withheld
             status = 'CONFLICT'
         elif key in withheld:
             status = 'SAFETY_WITHHELD'
-        elif owner == 'narrative' and STAGES.index(stage) < STAGES.index('POST_NARRATIVE'):
+        elif STAGES.index(stage) < STAGES.index(OWNER_STAGE[owner]):
             status = 'AWAITING_OWNER_STAGE'
         elif fields.get(key) not in (None, '', [], {}):
             status = 'SUPPORTED_AND_POPULATED' if key in supported else 'REQUIRES_CONFIRMATION'

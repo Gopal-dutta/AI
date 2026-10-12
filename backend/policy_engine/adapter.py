@@ -677,7 +677,12 @@ class _Converter:
 def convert_v1(repo: dict, pages: Dict[str, List[dict]], loss_date: Optional[str] = None) -> Conversion:
     """The stored / current v1 policy extraction of ONE case -> Conversion (PolicyModel + what v1 lacks).
     Deterministic; reads only its inputs; raises ConversionError when the model would be invalid."""
-    return _Converter(repo, pages, loss_date).run()
+    result = _Converter(repo, pages, loss_date).run()
+    # The documentary excess inventory (policy_engine.excess): every excess clause located in a contract
+    # document's own text, whatever the v1 reader returned. Applicability stays REQUIRES_CONFIRMATION.
+    from backend.policy_engine.excess import candidates_for, contract_names
+    result.policy.policy_excess_candidates = candidates_for(repo, contract_names(repo), pages)
+    return result
 
 
 # ═════════════════════════════════════════════════════════════════════════════

@@ -434,10 +434,28 @@ def _docx_checks(docx, si, ex, sections):
     for r in si:
         if str(r.get("amount") or "").strip():
             ok(r["description"] in text, "DOCX SI row " + r["description"])
-    ok("Burglary" not in text and "Money in Safe" not in text,
+    # the applicable EXCESS row and the recorded inventory are two rows (repo_fill.
+    # project_excess): the decision prints only the applicable provisions, the
+    # inventory every provision the policy records -- a Burglary / Money section's
+    # own excess provision included, which is no Sum Insured row
+    _rows = []
+
+    def _cells(tables):
+        for t in tables:
+            for row in t.rows:
+                _rows.append([c.text for c in row.cells])
+                for c in row.cells:
+                    _cells(c.tables)
+    _cells(d.tables)
+    from backend.api import report as _R
+    _ex = next((c[-1] for c in _rows if c and c[0].strip() == "EXCESS"), "")
+    _inv = next((c[-1] for c in _rows if c and c[0].strip() == _R.FIRE_EXCESS_INVENTORY_LABEL), "")
+    _not_inv = text.replace(_inv, "") if _inv else text
+    ok("Burglary" not in _not_inv and "Money in Safe" not in _not_inv,
        "DOCX prints no irrelevant SI row")
-    ok("Section I - Fire" in text and "2,500 for each and every claim" not in text,
+    ok("Section I - Fire" in _ex and "2,500 for each and every claim" not in _ex,
        "DOCX excess = applicable rows only")
+    ok(not _inv or "2,500" in _inv, "DOCX: a recorded provision not applied stays in the inventory row")
     q = [p for p in paras if p.text.strip() == "Quote"]
     uq = [p for p in paras if p.text.strip() == "Unquote"]
     ok(len(q) == 1 and len(uq) == 1, "DOCX Quote / Unquote once each")
@@ -536,8 +554,8 @@ def _run():
     ok("7. PROJECT DETAILS" not in field_sections("ILA", "Fire", "Fire"),
        "Fire frontend schema has no Engineering Project Details")
     setup_src = (ROOT / "frontend" / "views" / "report" / "__init__.py").read_text(encoding="utf-8")
-    ok('report_options = ["ILA"] if dept == "Fire"' in setup_src,
-       "Fire FSR is not enabled by frontend setup")
+    ok('report_options = ["ILA"] if dept in ("Fire", "Marine")' in setup_src,
+       "Fire FSR (and Marine FSR) is not enabled by frontend setup")
 
     ok(fields["date_of_loss"] == "08 Sep 2026", "API Date of Loss is preserved")
     ok(fields["date_of_intimation"] == "10 Sep 2026", "API intimation date is preserved")

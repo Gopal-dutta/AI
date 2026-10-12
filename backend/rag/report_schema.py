@@ -200,6 +200,8 @@ SECTION_INSURED_DETAIL: List[FieldDef] = [
 # No regex_hints / llm_question on purpose: these are produced by the
 # structured policy pass, never by a label regex or a per-field LLM question.
 SECTION_POLICY_PARTICULARS: List[FieldDef] = [
+    FieldDef(key="policy_excess_inventory", label="Excess provisions recorded in the policy", section="2. POLICY PARTICULARS"),
+    FieldDef(key="applicable_excess", label="Applicable excess", section="2. POLICY PARTICULARS"),
     FieldDef(key="policy_reference_values", label="Recorded policy values — applicability requires confirmation",
              section="2. POLICY PARTICULARS"),
     FieldDef(key="policy_clauses", label="Clauses",
@@ -245,7 +247,9 @@ SECTION_APPOINTMENT: List[FieldDef] = [
             #   "From: <Name>/<Location>/<Dept>/<Role> <name@insurer.com>"
             r"From:\s*([A-Za-z][A-Za-z\s\.]{3,40}?)\s*/[^<]*<([^>]+@[^>]+)>",
             r"From:\s*([A-Za-z][A-Za-z\s\.]{3,40}?)\s*<([^>]+@[^>]+)>",
-            r"(?:sent\s*by|from)\s*[:\-]?\s*([A-Z][a-z]+(?:\s+[A-Z][A-Za-z]+){1,3})[^\n]{0,30}",
+            # 'Sent by <Name>' only: a bare 'From:' is also a consignment note's
+            # place of dispatch ('From: <Port> To: <City>'), never an appointer.
+            r"\bsent\s*by\s*[:\-]?\s*([A-Z][a-z]+(?:\s+[A-Z][A-Za-z]+){1,3})[^\n]{0,30}",
         ],
         llm_question=(
             "Who appointed the surveyor? From the intimation email, get the sender name and email. "
@@ -270,6 +274,11 @@ SECTION_APPOINTMENT: List[FieldDef] = [
 # ─── 3. LOSS DETAILS ─────────────────────────────────────────────────────────
 SECTION_LOSS_DETAILS: List[FieldDef] = [
     FieldDef(key="initial_estimate", label="Initial estimate (documentary)", section="3. LOSS DETAILS", is_amount=True),
+    # Each amount role keeps its own field (report_contract owner 'amounts'):
+    # a repairer's estimate and the formal claim are never the initial estimate,
+    # the intimated loss or one another.
+    FieldDef(key="repair_estimate", label="Repairer's estimate (documentary)", section="3. LOSS DETAILS", is_amount=True),
+    FieldDef(key="claim_bill_amount", label="Formal claim amount (documentary)", section="3. LOSS DETAILS", is_amount=True),
     FieldDef(
         key="date_of_loss",
         label="Date of Loss",
@@ -588,6 +597,27 @@ ILA_ENGINEERING_SOLAR    = _build_schema(SECTION_PROJECT_SOLAR)
 ILA_ENGINEERING_WTG      = _build_schema(SECTION_PROJECT_WTG)
 ILA_ENGINEERING_ERECTION = _build_schema(SECTION_PROJECT_ERECTION)
 
+# ─── MARINE CARGO ILA ────────────────────────────────────────────────────────
+# Department Marine, report type ILA, sub-type Cargo. The common insured, policy,
+# appointment, loss, survey, occurrence, liability and remarks sections plus the
+# SHIPMENT PARTICULARS a cargo loss turns on -- who shipped what to whom, by which
+# carrier and consignment note, its value, and the cargo's recorded condition /
+# shortage (repo_fill.fill_marine_fields + material_projection, documents only).
+# No project or security section: no solar / WTG / erection fact, no guard or
+# CCTV count is ever asked of a cargo case. A shortage is not physical damage.
+SECTION_SHIPMENT: List[FieldDef] = [FieldDef(key=k, label=label, section='7. SHIPMENT PARTICULARS',
+                                             is_amount=(k == 'consignment_value')) for k, label in (
+    ('consignor', 'Consignor'), ('consignee', 'Consignee'), ('transporter', 'Carrier'),
+    ('lr_no', 'Consignment note (GR / LR)'), ('lr_date', 'Consignment note date'),
+    ('vehicle_no', 'Vehicle'), ('invoice_no', 'Invoice No.'), ('invoice_date', 'Invoice date'),
+    ('consignment_value', 'Consignment value'), ('cargo_description', 'Cargo description'),
+    ('packages', 'Packages / quantity (as recorded)'), ('transit_from', 'Transit from'),
+    ('transit_to', 'Transit to'), ('cargo_condition', 'Cargo condition (as recorded)'),
+    ('shortage_details', 'Shortage (as recorded)'), ('salvage_details', 'Salvage'))]
+ILA_MARINE = (SECTION_INSURED_DETAIL + SECTION_POLICY_PARTICULARS + SECTION_APPOINTMENT
+              + SECTION_LOSS_DETAILS + SECTION_SHIPMENT + SECTION_SURVEY
+              + SECTION_OBSERVATIONS + SECTION_LIABILITY + SECTION_REMARKS)
+
 # FSR = the ILA schema (sections 1-10 are identical) + the FSR-only
 # assessment sections. Section 9 POLICY LIABILITY / 10 REMARKS are ILA-only at
 # render time (_v2_regroup drops them for FSR); they stay in the extraction
@@ -703,6 +733,8 @@ def detect_sub_type(text):
     return best if scores[best] > 0 else "Solar"
 
 def get_schema(department, report_type, sub_type):
+    if department == 'Marine' and report_type == 'ILA' and sub_type == 'Cargo':
+        return ILA_MARINE
     if department not in ('Engineering', 'Fire') or (department == 'Fire' and report_type == 'FSR'):
         raise ValueError('REPORT_PROFILE_UNSUPPORTED: this department/report type has no implemented report schema')
     # FSR shares every extraction field with ILA and adds the FSR-only
@@ -733,7 +765,9 @@ CATEGORY_TREE = {
         "ILA": {"label":"ILA (Immediate Loss Advice)","sub_types":["Solar","WTG","Erection"],"implemented":True},
         "FSR": {"label":"FSR (Final Survey Report)","sub_types":["Solar","WTG","Erection"],"implemented":True},
     }},
-    "Marine": {"implemented":False,"message":"Marine coming soon."},
+    "Marine": {"implemented": True, "report_types": {
+        "ILA": {"label": "ILA (Immediate Loss Advice)", "sub_types": ["Cargo"], "implemented": True},
+    }},
     # Backend capability. The Report Builder's department picker
     # (frontend/views/report DEPARTMENT_READY) does not offer Fire yet.
     "Fire":   {"implemented": True, "report_types": {

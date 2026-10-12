@@ -1506,6 +1506,9 @@ _NARRATIVE_SPEC = [
 # other. generate_narrative() skips these unless the caller names them in
 # `keys`, so the case-level prefetch never pays for a report nobody asked for.
 _ON_DEMAND_FIELDS = {"ila_occurrence"} | set(FIRE_NARRATIVE_KEYS)
+# the sections a REPORT type owns (its narrative stage), never the common ones
+_REPORT_NARRATIVE_KEYS = _ON_DEMAND_FIELDS | {"incident_in_brief", "cause_of_loss",
+                                             "nature_extent_of_damage", "observation_and_findings"}
 
 
 @SR.boundary
@@ -1534,6 +1537,11 @@ def generate_narrative(
     Returns: {"fields": {...}, "detailed_observations": {...}}
     """
     from backend.rag.doc_repo import has_doc_type
+    # lifecycle telemetry (fact_audit.record_gate never raises, changes no value)
+    from backend.rag.fact_audit import record_gate
+    from backend.rag.repo_fill import report_department
+    _ledger_department = report_department(repo)
+    record_gate(repo, fields, _ledger_department, 'PRE_NARRATIVE')
     survey_present = has_doc_type(repo, "JIR") or has_doc_type(repo, "MOM")
     if not survey_present:
         # Scanned JIRs sometimes miss classification — fall back to filename
@@ -1904,4 +1912,14 @@ def generate_narrative(
 
     log.info("narrative generated: %d fields (survey_present=%s)",
              len(out_fields), survey_present)
+    # POST_NARRATIVE is the REPORT's narrative stage: the generation that wrote a
+    # report-type section (the ILA occurrence, the Fire sections, the FSR four).
+    # The case-level common narrative (About the Insured, the preamble context)
+    # is an input to it: the report-type sections' facts still await their owner.
+    if set(out_fields) & _REPORT_NARRATIVE_KEYS:
+        _ledger_fields = dict(fields, **out_fields)
+        record_gate(repo, _ledger_fields, _ledger_department, 'POST_NARRATIVE')
+        for _k in ('_canonical_fact_ledger', '_lifecycle_gates'):
+            if _ledger_fields.get(_k):
+                out_fields[_k] = _ledger_fields[_k]
     return {"fields": out_fields, "detailed_observations": detailed}

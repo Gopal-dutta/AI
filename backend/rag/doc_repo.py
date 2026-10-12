@@ -271,6 +271,7 @@ _DOC_FIELDS: Dict[str, Dict[str, str]] = {
         "held_in_presence_of": "Persons in whose presence the survey was held (designations if given).",
         "place_held_at": "Place where the survey/inspection was held.",
         "estimated_loss": "The INITIAL ESTIMATE of the loss — an amount the document itself labels as estimated / estimate / approximate / intimated loss. Keep all digits. This is NOT the amount later claimed: never put a figure labelled claim bill, claim amount, final claim or revised claim here, and never put an invoice total here.",
+        "repair_estimate": "The amount a REPAIRER / service provider quotes or estimates for repairing or replacing the damaged property (a repair estimate / repair quotation), exactly as printed. Never an initial loss estimate, an intimated loss, a claim bill, a reserve or an invoice for the original purchase. If the document states no repair estimate, return null.",
         "cause_of_loss_short": "Cause of loss as stated in the JIR (short, verbatim — not your own words).",
         "security_guards": "Security guard count if stated, e.g. 'Day: 11, Night: 11'. Verbatim. If not stated, null.",
         "cctv_detail": "Complete CCTV count AND functionality/footage status with all negations and attribution. Do not truncate after the camera count. If absent, null.",
@@ -310,6 +311,7 @@ _DOC_FIELDS: Dict[str, Dict[str, str]] = {
         "invoice_date": "Invoice date exactly as written.",
         "invoice_amount": "Invoice total / value. Keep all digits.",
         "claim_bill_amount": "The amount CLAIMED, taken only from a figure the document itself identifies as a claim bill, claim amount, amount claimed, final claim or revised claim. Keep all digits, exactly as printed. Never put an estimated / approximate / intimated loss figure here, and never infer this from an invoice total, a sum insured or any other amount that is not labelled as claimed. If the document does not label an amount that way, return null.",
+        "repair_estimate": "The amount a REPAIRER quotes or estimates for repairing or replacing the damaged property (a repair estimate / repair quotation), exactly as printed. Never the invoice for the original purchase, a claimed amount or an intimated loss. If this document is not a repair estimate / quotation, return null.",
         "supplier": "Supplier / seller / consignor name.",
         "buyer": "Buyer / consignee name.",
         "line_items": "Line items with quantity and amount. JSON array of {description, quantity, amount}.",
@@ -320,6 +322,11 @@ _DOC_FIELDS: Dict[str, Dict[str, str]] = {
         "transporter": "Transporter / carrier name.",
         "consignor": "Consignor name.",
         "consignee": "Consignee name.",
+        "vehicle_no": "Vehicle / truck registration number exactly as printed.",
+        "cargo_description": "Description of the goods / cargo as printed (nature of goods, packing).",
+        "packages": "Number of packages / quantity of the goods as printed, with its unit.",
+        "transit_from": "Place of dispatch / origin of the transit as printed.",
+        "transit_to": "Destination of the transit as printed.",
     },
     "STATEMENT": {
         "statement_by": "Designation of person giving the statement (NOT full name).",
@@ -1340,7 +1347,12 @@ def _ps_row_key(r: Dict[str, Any]) -> str:
         name = "%s %s %s" % (r.get("section") or "", r.get("kind") or "", r["text"])
     val = str(r.get("amount") or r.get("value") or r.get("limit")
               or r.get("share") or "")
-    return (re.sub(r"\s+", " ", name).strip().lower() + "|"
+    # The same wording under two SECTIONS (or interests) is two provisions. The
+    # window a row was read from is not part of its identity: overlapping
+    # windows read the same printed row twice.
+    context = "|".join(re.sub(r"\s+", " ", str(r.get(k) or "")).strip().lower()
+                       for k in ("section", "interest"))
+    return (context + "|" + re.sub(r"\s+", " ", name).strip().lower() + "|"
             + re.sub(r"[^\w.%]", "", val).lower())
 
 
@@ -2098,6 +2110,11 @@ def build_repo(
     """
     t0 = time.time()
     groups = _group_pages_by_file(pages)
+    ingest_gate = {'stage': 'POST_INGEST', 'documents': len(groups), 'accounted': 0,
+                   'material_facts': None, 'status': 'AWAITING_EXTRACTION',
+                   'source_pages': [{'source': fn, 'page': pn,
+                                    'sha256': hashlib.sha256(tx.encode('utf-8')).hexdigest()}
+                                   for fn, pn, tx in pages]}
     if not groups:
         # Nothing uploaded now — but if an incremental repo exists, keep it.
         if incremental and session_id:
@@ -2650,6 +2667,18 @@ def build_repo(
     for fn, data in documents.items():
         # ensure doc_types reflects every doc we kept
         doc_types.setdefault(fn, data.get("doc_type", "GENERAL"))
+        if str(doc_types[fn]).upper() in ("POLICY", "ENDORSEMENT"):
+            # The documentary excess inventory: every excess / deductible clause
+            # located in the document's own text, whatever the model returned.
+            # Deterministic and recomputed on every build, cached documents
+            # included, so it never re-bills an extraction. Kept OUT of the
+            # extracted fields: it is not a reader's answer, and a policy-typed
+            # claim document must not look like a read schedule.
+            from backend.policy_engine import extract as _excess_reader
+            data["excess_candidates"] = _excess_reader.source_excess_candidates(
+                fn, [{"page": pn, "text": tx} for _, pn, tx in groups.get(fn, [])])
+        else:
+            data.pop("excess_candidates", None)
         from backend.rag.source_roles import classify_source_roles, ROLE_VERSION
         data["source_roles"] = classify_source_roles("\n".join(tx for _, _, tx in groups.get(fn, [])))
         data["source_role_version"] = ROLE_VERSION
@@ -2683,6 +2712,7 @@ def build_repo(
             fire_narrative_groups(groups, _claim_groups, documents), doc_types=doc_types)
 
     repo = {
+        '_ingest_gate': ingest_gate,
         "documents": documents,
         "by_field": by_field,
         "doc_types": doc_types,

@@ -227,12 +227,42 @@ def _write_narrative_asset(session_id: str, report_type: str,
     payload = {k: str(fields[k]) for k in keys if str(fields.get(k) or "").strip()}
     payload[NARRATIVE_ASSET_KEY] = str(fields.get(NARRATIVE_ASSET_KEY) or "")
     payload['source_revision'] = str(fields.get('source_revision') or '')
+    gates = _narrative_gates(fields.get('_lifecycle_gates'))
+    if gates:
+        payload['_lifecycle_gates'] = json.dumps(gates, ensure_ascii=False)
     try:
         path = _narrative_asset_path(session_id, report_type)
         from backend.rag.atomic_state import write_json
         write_json(path, payload)
     except Exception as e:
         log.warning("narrative asset persist failed (%s): %s", report_type, e)
+
+
+_NARRATIVE_STAGES = ('PRE_NARRATIVE', 'POST_NARRATIVE')
+
+
+def _narrative_gates(raw) -> Dict[str, Any]:
+    """The narrative stages' lifecycle gates out of a `_lifecycle_gates` value."""
+    try:
+        gates = json.loads(raw) if isinstance(raw, str) else (raw or {})
+    except (TypeError, ValueError):
+        return {}
+    return {k: v for k, v in gates.items() if k in _NARRATIVE_STAGES} if isinstance(gates, dict) else {}
+
+
+def _merge_narrative_gates(fields: Dict[str, Any], raw) -> None:
+    """The narrative stages' gates (from a generation, or the asset that holds
+    them) joined to the gates the prefetch recorded -- never replacing those."""
+    new = _narrative_gates(raw)
+    if not new:
+        return
+    try:
+        cur = json.loads(fields.get('_lifecycle_gates') or '{}')
+    except (TypeError, ValueError):
+        cur = {}
+    cur = cur if isinstance(cur, dict) else {}
+    cur.update(new)
+    fields['_lifecycle_gates'] = json.dumps(cur, ensure_ascii=False)
 
 
 def _saved_narrative(session_id: str, report_type: str, keys,
@@ -262,6 +292,8 @@ def _saved_narrative(session_id: str, report_type: str, keys,
                         out[k] = str(v)
                 if str(sf.get(NARRATIVE_ASSET_KEY) or "").strip():
                     out[NARRATIVE_ASSET_KEY] = str(sf[NARRATIVE_ASSET_KEY]).strip()
+                    if _narrative_gates(sf.get('_lifecycle_gates')):
+                        out['_lifecycle_gates'] = sf['_lifecycle_gates']
     except Exception as e:
         log.debug("saved narrative read skipped (%s): %s", report_type, e)
     if NARRATIVE_ASSET_KEY in out:
@@ -280,6 +312,8 @@ def _saved_narrative(session_id: str, report_type: str, keys,
                             out[k] = str(v)
                     if NARRATIVE_ASSET_KEY not in out and str(snap.get(NARRATIVE_ASSET_KEY) or "").strip():
                         out[NARRATIVE_ASSET_KEY] = str(snap[NARRATIVE_ASSET_KEY]).strip()
+                    if _narrative_gates(snap.get('_lifecycle_gates')):
+                        out.setdefault('_lifecycle_gates', snap['_lifecycle_gates'])
         except Exception as e:
             log.debug("narrative asset read skipped (%s): %s", report_type, e)
     if NARRATIVE_ASSET_KEY in out:
@@ -321,6 +355,7 @@ def _gen_report_narrative(req: "ReportRequest", fields: Dict[str, Any],
             log.info("narrative gen skipped — no repo on disk for %s",
                      req.session_id)
             return {}
+        repo["_department"] = getattr(req, "department", "") or "Engineering"
         return generate_narrative(
             repo, fields, get_router(), sub_type=req.sub_type,
             cache_bundle=repo.get("_cache_bundle", ""),
@@ -460,6 +495,7 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
             ref_no=str(fields.get("ref_no") or fields.get("akg_ref") or ""),
             department=dept, source_revision=str(fields.get('source_revision') or ''))
         marker = saved.pop(NARRATIVE_ASSET_KEY, "")
+        _merge_narrative_gates(fields, saved.pop('_lifecycle_gates', ''))
         for k, v in saved.items():
             fields[k] = v
             prov[k] = {"source": f"{rtype.lower()}_saved"}
@@ -486,6 +522,7 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
                                  depth="fsr" if is_fsr else "ila")
     if not narr:
         return
+    _merge_narrative_gates(fields, (narr.get("fields") or {}).get("_lifecycle_gates"))
     src = f"{rtype.lower()}_narrative"
     for k, v in (narr.get("fields") or {}).items():
         if v and k in keys:
@@ -1678,7 +1715,7 @@ def _compose_preamble_paras(raw, report_type="ILA"):
 
 _V2_SECTION_ORDER = ["3. INSURED DETAILS", "4. POLICY PARTICULARS",
                      "5. APPOINTMENT DETAIL", "6. LOSS DETAILS",
-                     "7. PROJECT DETAILS", "8. DETAIL ABOUT THE SECURITY",
+                     "7. PROJECT DETAILS", "7. SHIPMENT PARTICULARS", "8. DETAIL ABOUT THE SECURITY",
                      "9. SURVEY PARTICULARS"]
 _V2_PREAMBLE = "1. PREAMBLE"
 _V2_ABOUT    = "2. ABOUT THE INSURED"
@@ -1866,8 +1903,15 @@ def _v2_regroup(all_secs, raw, report_type):
                        "Affected Items Name and Specification", spec_val)
         if _aff_row:
             _aff_row.pop("items_table", None)
+    # Each amount role in its own labelled row, never one role standing in for
+    # another: the initial estimate, the repair estimate, the formal claim (and,
+    # for an FSR that prints no Policy Liability section, the intimated loss).
     s6 = [x for x in (row("date_of_loss", "Date of Loss"),
                       row("initial_estimate", "Initial estimate (documentary)"),
+                      row("repair_estimate", "Repairer's estimate (documentary)"),
+                      row("claim_bill_amount", "Formal claim amount (documentary)"),
+                      (row("md_intimated_loss", "Intimated loss (documentary)")
+                       if str(report_type or "").upper() == "FSR" else None),
                       row("location_of_loss", "Location of Loss"),
                       (row("affected_items_description", "Description of Loss", _aff_desc)
                        if _aff_desc and _aff_rows else None),
@@ -1897,11 +1941,18 @@ def _v2_regroup(all_secs, raw, report_type):
             if (r or {}).get("key") != "project_description"]
     if proj:
         out["7. PROJECT DETAILS"] = proj
+    # A Marine cargo report prints its SHIPMENT PARTICULARS where an Engineering
+    # report prints the project, and no security section: no project or guard
+    # fact is ever asked of a cargo case (report_schema.ILA_MARINE).
+    shipment = sec_like('SHIPMENT PARTICULARS')
+    if shipment:
+        out.pop('7. PROJECT DETAILS', None)
+        out['7. SHIPMENT PARTICULARS'] = shipment
 
     # Security section — placed BEFORE Survey Particulars. Data is reused from
     # the schema-built "DETAIL ABOUT THE SECURITY" section (matched by substring,
     # so it works for both the ILA "5." and FSR "6." schema numbering).
-    secu = sec_or_fields("DETAIL ABOUT THE SECURITY", _SECURITY_FIELD_LABELS)
+    secu = [] if shipment else sec_or_fields("DETAIL ABOUT THE SECURITY", _SECURITY_FIELD_LABELS)
     if secu:
         out["8. DETAIL ABOUT THE SECURITY"] = secu
 
@@ -3804,6 +3855,10 @@ _JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
                       # POLICY_ENGINE=v2: the surveyor-only derivation and the
                       # applicable-limits block data (never money-formatted)
                       "_policy_derivation", "policy_applicable_limits",
+                      # the fact ledger, its lifecycle gates and the typed source
+                      # facts: machine records, never human text to format
+                      "_canonical_fact_ledger", "_lifecycle_gates", "_fact_dispositions",
+                      "policy_excess_candidates", "_event_facts", "_amount_facts",
                       # the policy's own particulars (policy_particulars.py)
                       "policy_particulars"}
 
@@ -3978,6 +4033,10 @@ def _compute_completeness(fields, schema):
 FIRE_USER_FILL = "To Be Filled By User"
 FIRE_NOT_FOUND = "Not found in the document."
 FIRE_EXCESS_NOT_EVIDENCED = "Not evidenced in the supplied policy documents."
+FIRE_EXCESS_UNDECIDED = ("Applicability to this loss requires confirmation; the excess provisions "
+                         "recorded in the policy are listed below.")
+FIRE_EXCESS_INVENTORY_LABEL = "EXCESS PROVISIONS RECORDED IN THE POLICY"
+FIRE_SI_RECORDED = "Applicability of these recorded values to this loss requires confirmation."
 _FIRE_SLOT = f"[{FIRE_USER_FILL}]"
 FIRE_USER_FILL_RE = re.compile(r"\[?To Be Filled By User\]?", re.I)
 FIRE_USER_FILL_HEX = "#C00000"
@@ -4020,21 +4079,11 @@ FIRE_ILA_TITLE = "IMMEDIATE LOSS ADVICE REPORT"
 FIRE_ILA_SUBTITLE = "(ISSUED WITHOUT PREJUDICE)"
 _FIRE_PP_INTRO = ("The relevant details of the Policy of Insurance procured by "
                   "the Insured are provided as under:")
-_FIRE_PREAMBLE_P2 = ("During the survey, we recorded the statement of the "
-                     "insured/representative, took photographs evidencing the "
-                     "damage, and explained the list of required documents.")
 _FIRE_PREAMBLE_P3 = ("Based on our inspection, preliminary verification, and "
                      "discussions held during the survey, we hereby submit this "
                      "Immediate Loss Advice Report (ILA).")
 # No physical damage evidenced (theft / cash / missing property), or the kind
 # of loss not established: nothing claims damage was inspected or photographed.
-_FIRE_PREAMBLE_P2_NONPHYS = ("During the survey, we recorded the statement of the "
-                             "insured/representative, reviewed the documents made "
-                             "available in support of the reported loss, and explained "
-                             "the list of required documents.")
-_FIRE_PREAMBLE_P2_NEUTRAL = ("During the survey, we recorded the statement of the "
-                             "insured/representative and explained the list of required "
-                             "documents.")
 _FIRE_PREAMBLE_P3_NONPHYS = ("Based on our survey, preliminary verification, and "
                              "discussions held during the survey, we hereby submit this "
                              "Immediate Loss Advice Report (ILA).")
@@ -4589,6 +4638,9 @@ def compose_fire_ila(report: dict) -> dict:
     if raw.get('initial_estimate'):
         claim_rows.append(['INITIAL ESTIMATE (DOCUMENTARY)',
                            rec('Initial estimate', fmt_money(raw['initial_estimate']), 'initial_estimate')])
+    if raw.get('repair_estimate'):
+        claim_rows.append(["REPAIRER'S ESTIMATE (DOCUMENTARY)",
+                           rec("Repairer's estimate", fmt_money(raw['repair_estimate']), 'repair_estimate')])
 
     # ── Policy particulars ───────────────────────────────────────────────────
     _per = _dates_in(raw.get("policy_period"))
@@ -4616,7 +4668,12 @@ def compose_fire_ila(report: dict) -> dict:
     prim_items = [r for r in prim.get("items") or [] if isinstance(r, dict) and r.get("description")]
     tsi_edit = edited("fire_total_sum_insured")
     total_txt = (fmt_money(tsi_edit) if tsi_edit else pol_total_txt or sel_total_txt)
-    V["fire_total_sum_insured"] = total_txt or FIRE_USER_FILL
+    unresolved_si = any(isinstance(e, dict) and e.get("list") == "sum_insured"
+                        and e.get("decision") == "uncertain" and str(e.get("amount") or "").strip()
+                        for e in (_fire_json(raw, "_policy_selection") or []))
+    total_display = total_txt or ("Requires confirmation; see the recorded policy values below."
+                                  if unresolved_si else FIRE_USER_FILL)
+    V["fire_total_sum_insured"] = total_display
     si_src = _fire_source(prov, "fire_si_rows")
     for r, c in zip(si_rows, counted):
         rec("Sum Insured: " + str(r.get("description") or ""),
@@ -4637,9 +4694,11 @@ def compose_fire_ila(report: dict) -> dict:
             kind="deterministic", evidence="the policy's own printed total (%s, page %s)"
             % (_pt.get("method") or "", _pt.get("page") or ""))
     else:
-        rec("Total Sum Insured", total_txt or FIRE_USER_FILL,
-            source="DETERMINISTIC" if total_txt else "",
-            doc="sum of the printed sum insured rows", kind="deterministic" if total_txt else "")
+        rec("Total Sum Insured", total_display,
+            source="DETERMINISTIC" if total_txt or unresolved_si else "",
+            doc=("recorded policy values; applicability unresolved" if unresolved_si and not total_txt
+                 else "sum of the printed sum insured rows"),
+            kind="deterministic" if total_txt or unresolved_si else "")
     ex_rows = [r for r in (_fire_json(raw, "fire_excess_rows") or []) if isinstance(r, dict)]
     def _ex_text(v):
         return money_in_text(style_prose(collapse_source_soft_wraps(_gc(v), phrase=True)))
@@ -4662,7 +4721,11 @@ def compose_fire_ila(report: dict) -> dict:
                    if isinstance(e, dict)}
     ex_empty = (FIRE_EXCESS_NOT_EVIDENCED if (_sel_lists or _cand_lists)
                 and "excess" not in (_sel_lists | _cand_lists) else FIRE_USER_FILL)
-    if not ex_rows and prim.get("excess"):
+    if raw.get('policy_excess_inventory'):
+        # the recorded provisions print in their own row; which one applies to
+        # THIS loss is not decided, and is never picked to fill this one
+        ex_empty = FIRE_EXCESS_UNDECIDED
+    if not ex_rows and prim.get("excess") and not raw.get('policy_excess_inventory'):
         ex_lines = [money_in_text(str(x)) for x in prim["excess"] if str(x).strip()]
         rec("Excess (policy deductible clause, as printed)", "\n".join(ex_lines), source="POLICY",
             doc=str(prim.get("source_document") or ""), kind="grounded_policy_wording")
@@ -4683,6 +4746,30 @@ def compose_fire_ila(report: dict) -> dict:
                     "rows": [[_fire_label(r["description"]), fmt_money(r.get("amount")), False]
                              for r in prim_items],
                     "total": pol_total_txt}
+    si_recorded = False
+    if si_table is None:
+        # No row judged applicable and no schedule table: the Sum Insured values the
+        # policy records, each labelled with its own section -- never a blank slot
+        # beside source-supported values, never one of them chosen as THE figure.
+        _rec = [e for e in (_fire_json(raw, "_policy_selection") or []) if isinstance(e, dict)
+                and e.get("list") == "sum_insured" and e.get("decision") == "uncertain"
+                and str(e.get("amount") or "").strip()]
+        _seen_si = set()
+        _rows_si = []
+        for e in _rec:
+            _sec = re.sub(r"\s+", " ", str(e.get("section") or "")).strip()
+            _nm = re.sub(r"\s+", " ", str(e.get("name") or "")).strip()
+            from backend.rag.repo_fill import si_value_type
+            _lbl = _fire_label(f"{_sec} — {_nm}" if _sec and _nm and _sec.lower() not in _nm.lower()
+                               else (_nm or _sec)) + f" ({si_value_type(e)})"
+            if (_lbl, str(e.get("amount"))) not in _seen_si:
+                _seen_si.add((_lbl, str(e.get("amount"))))
+                _rows_si.append([_lbl, fmt_money(e.get("amount")), False])
+        if _rows_si:
+            si_table = {"header": ["Insured Item / Section (as recorded in the policy; applicability "
+                                   "to this loss requires confirmation)", "Sum Insured"],
+                        "rows": _rows_si, "total": None}
+            si_recorded = True
     # RELATED POLICIES: every other policy supplied with, or named for, this loss --
     # each with its own number, claim, period and Sum Insured, never added to the
     # primary's; a cover the primary schedule also lists is flagged, not allocated.
@@ -4729,12 +4816,17 @@ def compose_fire_ila(report: dict) -> dict:
                      else "about_the_insured") + " (insured business as the documents state it)", kind="llm_phrase+deterministic_short")
             if shop else rec("Type of Shop", FIRE_NOT_FOUND))},
         {"label": "EXCESS", "value": "\n".join(ex_lines) or ex_empty},
-        {"label": "TOTAL SUM INSURED", "value": total_txt or FIRE_USER_FILL},
-        {"label": "SUM INSURED", "value": "" if si_table else FIRE_USER_FILL, "table": si_table},
+        {"label": "TOTAL SUM INSURED", "value": total_display},
+        {"label": "SUM INSURED", "value": (FIRE_SI_RECORDED if si_recorded else "") if si_table
+                                          else FIRE_USER_FILL, "table": si_table},
     ] + [{"label": "RELATED POLICY", "value": ln} for ln in rel_lines]
-    if raw.get('policy_reference_values'):
+    if raw.get('policy_reference_values') and not si_recorded:
         pol_rows.append({'label': 'RECORDED POLICY VALUES — APPLICABILITY REQUIRES CONFIRMATION',
                         'value': str(raw['policy_reference_values'])})
+    if raw.get('policy_excess_inventory'):
+        pol_rows.append({'label': FIRE_EXCESS_INVENTORY_LABEL, 'value': raw['policy_excess_inventory']})
+        rec("Excess provisions recorded in the policy", raw['policy_excess_inventory'],
+            "policy_excess_inventory")
     rec("Insured", "\n".join(insd_lines) or FIRE_USER_FILL, "insured")
 
     # ── Preamble ─────────────────────────────────────────────────────────────
@@ -4769,11 +4861,10 @@ def compose_fire_ila(report: dict) -> dict:
                f"We carried out the survey at {where} on ")
               + f"{dos}, in the presence of the insured. The formal appointment from your "
                 f"office was received vide email dated {doi}.")
-    p2, p3 = ((_FIRE_PREAMBLE_P2, _FIRE_PREAMBLE_P3) if physical else
-              (_FIRE_PREAMBLE_P2_NONPHYS if lkind == NON_PHYSICAL_LOSS
-               else _FIRE_PREAMBLE_P2_NEUTRAL, _FIRE_PREAMBLE_P3_NONPHYS))
+    p3 = _FIRE_PREAMBLE_P3 if physical else _FIRE_PREAMBLE_P3_NONPHYS
+    p2 = fire_survey_acts(raw, report, physical, lkind == NON_PHYSICAL_LOSS)
     pre_edit = edited("fire_preamble")
-    preamble = paras_of(pre_edit) if pre_edit else [p1, p2, p3]
+    preamble = paras_of(pre_edit) if pre_edit else [p for p in (p1, p2, p3) if p]
     V["fire_preamble"] = "\n\n".join(preamble)
     if pre_edit:
         rec("Preamble", V["fire_preamble"], source="USER", doc="Report Builder edit",
@@ -5710,6 +5801,8 @@ def _build_report(fields, obs, schema, department, report_type, sub_type, proven
                 pass
         # 5 bullet-style fields — pulled as long text, renderer handles bullets
         for _bkey, _blbl in [
+            ("policy_excess_inventory", "Excess provisions recorded in the policy"),
+            ("applicable_excess", "Applicable excess"),
             ("policy_reference_values", "Recorded policy values — applicability requires confirmation"),
             ("policy_clauses",      "Clauses"),
             ("policy_warranties",   "Warranties"),
@@ -6005,6 +6098,11 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
         except Exception as _e:
             log.warning("ILA occurrence finalisation skipped: %s", _e)
 
+    # PRE_RENDER: the canonical report state both renderers print (telemetry:
+    # record_gate never raises and never changes a printed value)
+    from backend.rag.doc_repo import load_repo as _ledger_repo
+    from backend.rag.fact_audit import record_gate
+    record_gate(_ledger_repo(req.session_id) or {}, fields, req.department, 'PRE_RENDER')
     report = _build_report(fields, clean_obs, schema, req.department, req.report_type, req.sub_type, prov, req.deleted_fields)
     report["quality"] = _compute_completeness(fields, schema)
     from backend.rag.report_contract import lint_text
@@ -6036,6 +6134,14 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
         # The ONE Fire ILA model both renderers print, and its provenance.
         # Deterministic, zero AI. Both renderers consume this saved model.
         report["fire_ila"] = compose_fire_ila(report)
+    try:
+        from backend.rag.fact_audit import evaluate_ledger, gate_summary
+        _ledger = json.loads(report['raw_fields'].get('_canonical_fact_ledger') or '[]')
+        report['quality']['fact_gate'] = gate_summary(evaluate_ledger(
+            _ledger, report['raw_fields'], 'PRE_RENDER',
+            dispositions=json.loads(report['raw_fields'].get('_fact_dispositions') or '[]')))
+    except Exception as _fg:                       # telemetry never blocks the report
+        report['quality']['fact_gate'] = {'stage': 'PRE_RENDER', 'error': type(_fg).__name__}
     reports_dir = os.getenv("REPORTS_DIR","./storage/generated_reports")
     if not os.path.isabs(reports_dir): reports_dir = os.path.join(PROJECT_ROOT, reports_dir)
     os.makedirs(reports_dir, exist_ok=True)
@@ -6517,6 +6623,31 @@ _FIRE_ROLE_WORD_RE = re.compile(
     r"witness|occupant|tenant)\b", re.I)
 
 
+def fire_survey_acts(raw: dict, report: dict, physical: bool, nonphysical: bool) -> str:
+    """The preamble's second paragraph: what WE did during the survey. A
+    statement is named only when one exists (verified, or the surveyor's own),
+    with the author the statement itself records -- a template never establishes
+    that a statement was recorded. The surveyor's own acts of the approved format
+    follow the kind of loss: photographs for physical damage, the documents
+    reviewed for a loss with no physical damage, and the required documents."""
+    from backend.rag.statement_fidelity import verified_statement
+    acts = []
+    if verified_statement(raw, report.get("field_provenance")):
+        srec = _fire_json(raw, "fire_statement")
+        srec = srec if isinstance(srec, dict) else {}
+        author = re.sub(r"^(?:the|a|an)\s+", "", str(srec.get("speaker_role") or
+                        _gc(raw.get("fire_statement_by")) or "").strip(), flags=re.I)
+        acts.append("obtained the statement of the " + (author.lower() if author and
+                    _FIRE_ROLE_WORD_RE.search(author) else "insured / insured's representative"))
+    if physical:
+        acts.append("took photographs evidencing the damage")
+    if nonphysical:
+        acts.append("reviewed the documents made available in support of the reported loss")
+    acts.append("explained the list of required documents")
+    body = acts[0] if len(acts) == 1 else ", ".join(acts[:-1]) + " and " + acts[-1]
+    return f"During the survey, we {body}."
+
+
 def fire_eyewitness_intro(person: str, is_insured: bool = True, author: str = "") -> str:
     """The Fire eyewitness opening. The pronoun comes ONLY from a title the
     name itself carries (Mr./Shri -> his, Mrs./Ms./Smt. -> her); a bare name
@@ -6954,6 +7085,8 @@ def _render_pdf(report: Dict, session_id: str) -> str:
         # Page 1 carries no number in the Fire layout; pages 2+ "Page X of Y".
         _stamp_page_numbers(pdf_path, first_page_y_mm=None, later_y_mm=8.0)
         _write_fire_provenance_json(report, _fire_model, pdf_path)
+        from backend.rag.render_fact_audit import audit_artifact
+        audit_artifact(report, pdf_path)
         return pdf_path
 
     # ── Header ────────────────────────────────────────────────────────────────
@@ -8114,6 +8247,8 @@ def _render_pdf(report: Dict, session_id: str) -> str:
     # Page 1: the number sits above the bottom border/footnote band.
     _stamp_page_numbers(pdf_path)
     _write_features_json(report, reports_dir, session_id)
+    from backend.rag.render_fact_audit import audit_artifact
+    audit_artifact(report, pdf_path)
     return pdf_path
 
 
@@ -9274,6 +9409,8 @@ def _render_docx(report: Dict, session_id: str) -> str:
                          _bullet_hang, _page_of_pages, NAVY, WHITE, NSTR)
         doc.save(path)
         _write_fire_provenance_json(report, _fire_model, path)
+        from backend.rag.render_fact_audit import audit_artifact
+        audit_artifact(report, path)
         return path
 
     # Ref / WP / Date
@@ -9665,6 +9802,8 @@ def _render_docx(report: Dict, session_id: str) -> str:
 
     doc.save(path)
     _write_features_json(report, reports_dir, session_id)
+    from backend.rag.render_fact_audit import audit_artifact
+    audit_artifact(report, path)
     return path
 
 

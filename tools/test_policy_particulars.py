@@ -380,8 +380,8 @@ _rep = {"raw_fields": R._apply_fmt(dict(_f)), "field_provenance": _p}
 M = R.compose_fire_ila(_rep)
 V = M["values"]
 _txt = json.dumps(M, ensure_ascii=False)
-ok("Cash — Rs. 3,40,000 (withdrawn by cheque" in V["fire_affected_items"],
-   "K5 affected item: money formatted, evidence context kept")
+ok("Cash — Rs. 3,40,000 (Reported stolen; withdrawn by cheque" in V["fire_affected_items"],
+   "K5 affected item: money formatted, the row's recorded condition first, evidence context kept")
 ok("physical inspection" not in V["fire_preamble"] and "photographs" not in V["fire_preamble"]
    and "survey at" in V["fire_preamble"], "K6 non-physical preamble: no inspection / photographs of damage")
 _stmt = next(s for s in M["sections"] if s["key"] == "eyewitness")

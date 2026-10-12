@@ -219,6 +219,8 @@ def case_report_profile(session_id: str) -> tuple:
         ct = ""
     if ct == "FIRE":
         return "Fire", "ILA", "Fire"
+    if ct.startswith("MARINE"):
+        return "Marine", "ILA", "Cargo"
     return "Engineering", "ILA", "Solar"
 
 
