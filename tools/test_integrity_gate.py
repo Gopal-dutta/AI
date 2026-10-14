@@ -440,7 +440,7 @@ def t_lock_tables_bounded_but_safe():
         def get_report_prefetch(self, department=None): return {"status": "running", "probe": 1}
     ING.IngestionPipeline = _P
     try:
-        out = RP.precompute_report_assets("busy_case")
+        out = RP.precompute_report_assets("busy_case", department="Engineering")
     finally:
         ING.IngestionPipeline = _real
         held.release()

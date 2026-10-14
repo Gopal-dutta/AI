@@ -18,7 +18,7 @@ from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 # only its rendering.
 from backend.rag.report_text import (canonical_report_text, fmt_money,
                                      MD_UNDERSCORE_RE as _MD_UNDERSCORE_RE,
-                                     NUM_UNIT_RE as _NUM_UNIT_RE)
+                                     space_number_units as _space_number_units)
 
 # One in-flight precompute per case/profile (see precompute_report_assets).
 _PREFETCH_LOCKS: Dict[Tuple[str, str], threading.Lock] = {}
@@ -173,7 +173,7 @@ def _strip_md(text: str) -> str:
 
 def _fix_spacing(text: str) -> str:
     if not text: return ""
-    text = _NUM_UNIT_RE.sub(r"\1 \2", text)
+    text = _space_number_units(text)
     for old, new in [("GROUNDMOUNTED","GROUND MOUNTED"),("SOLARPOWERPLANT","SOLAR POWER PLANT"),
                      ("WINDPOWERPLANT","WIND POWER PLANT"),("INDUSTRIALALLRISK","INDUSTRIAL ALL RISK")]:
         text = text.replace(old, new)
@@ -231,6 +231,23 @@ def _is_garbage(v: str) -> bool:
 def _is_blankish(v: Any) -> bool:
     s = str(v or "").strip().lower()
     return (not s) or s in {"n/a", "na", "none", "null", "awaited", "-"}
+
+
+def total_si_from_text(full_text: str) -> str:
+    """The total Sum Insured a policy text prints UNDER A SUM-INSURED LABEL
+    ('Total SI', 'Total S.I.', 'Total Sum Insured'), or ''. A bare 'Total' is a
+    premium / tax / receipt total (a schedule's premium 'Total' line was once
+    printed as the Total Sum Insured): it is never read here."""
+    lbl = r"Total\s*(?:Sum\s*Insured|S\.?\s*I\b\.?)"
+    for rx in (lbl + r"[^\n]{0,200}(?:\n|:)\s*[-–:]?\s*(?:Rs\.?|INR|₹)?\s*([\d,]{5,}(?:\.\d{1,2})?)",
+               lbl + r"\s*[:\-]?\s*[-–:]?\s*(?:Rs\.?|INR|₹)?\s*([\d,]{5,}(?:\.\d{1,2})?)",
+               lbl + r"[^\d\n]{0,140}([\d,]{5,}(?:\.\d{1,2})?)"):
+        m = re.search(rx, full_text or "", re.I)
+        if m:
+            v = m.group(1).strip().strip(",")
+            if v and len(v.replace(",", "")) >= 6:
+                return v
+    return ""
 
 
 # ─── API-AUTHORITATIVE FIELDS ────────────────────────────────────────────────
@@ -4701,9 +4718,9 @@ def precompute_report_assets(
     session_id: str,
     selected_docs: Optional[List[str]] = None,
     include_observation: bool = True,
-    department: str = "Engineering",
+    department: str = "",
     report_type: str = "ILA",
-    sub_type: str = "Solar",
+    sub_type: str = "",
 ) -> Dict[str,Any]:
     from backend.rag.report_schema import get_schema, detect_sub_type
     from backend.rag.ingestion import IngestionPipeline
@@ -4712,6 +4729,23 @@ def precompute_report_assets(
         from backend.rag.query_engine import _extract_report_fields_internal
     except ImportError:
         _extract_report_fields_internal = None
+
+    if not str(department or "").strip():
+        # No department named: the format the case's own claim record names, else
+        # NOTHING runs -- an unidentified claim is never prepared (and billed) on a
+        # guessed Engineering format. A named department is used as named.
+        from backend.api.upload import report_profile_state
+        _state = report_profile_state(session_id)
+        if _state.get("status") != "RESOLVED" or not _state.get("department"):
+            log.warning("prefetch for %s not started: %s", session_id, _state.get("reason"))
+            return {"status": "confirmation_required", "profile": _state}
+        department = _state["department"]
+        report_type = report_type or _state.get("report_type") or "ILA"
+        sub_type = sub_type or _state.get("sub_type") or ""
+    # an explicit department keeps the sub-type older clients relied on (Marine
+    # has no implicit one: its format is named by the case record or the caller)
+    sub_type = sub_type or {"engineering": "Solar", "fire": "Fire"}.get(
+        str(department).strip().lower(), "")
 
     pipeline = IngestionPipeline(session_id)
     profile = str(department or "Engineering").strip() or "Engineering"
@@ -4985,22 +5019,10 @@ def _precompute_report_assets(
                     prov["sum_insured_item"] = {"source": "regex_fallback"}
 
         if _is_blankish(fields.get("sum_insured_total")):
-            m = re.search(
-                r"Total\s*SI[^\n]{0,200}(?:\n|:)\s*[-–:]?\s*(?:Rs\.?|INR)?\s*([\d,]{5,}(?:\.\d{1,2})?)",
-                full_text, re.I)
-            if not m:
-                m = re.search(
-                    r"Total\s*SI\s*[:\-]?\s*[-–:]?\s*(?:Rs\.?|INR)?\s*([\d,]{5,}(?:\.\d{1,2})?)",
-                    full_text, re.I)
-            if not m:
-                m = re.search(
-                    r"Total(?:\s*Sum\s*Insured|\s*SI)?[^\d\n]{0,140}([\d,]{5,}(?:\.\d{1,2})?)",
-                    full_text, re.I)
-            if m:
-                v = m.group(1).strip().strip(",")
-                if v and len(v.replace(",","")) >= 6:
-                    fields["sum_insured_total"] = v
-                    prov["sum_insured_total"] = {"source": "regex_fallback"}
+            v = total_si_from_text(full_text)
+            if v:
+                fields["sum_insured_total"] = v
+                prov["sum_insured_total"] = {"source": "regex_fallback"}
 
         if _is_blankish(fields.get("sum_insured_loi")):
             # Require Limit of Indemnity to be followed closely by a currency+number
@@ -6585,8 +6607,11 @@ JSON:"""
             except Exception:
                 pass
             if _audit:
-                from backend.rag.fact_audit import unaccounted_notes
+                from backend.rag.fact_audit import unaccounted_notes, format_limitation_notes
                 _cov += unaccounted_notes(_audit)
+                # what this report FORMAT has no field for: named apart from missing
+                # evidence (a custody claim on a Fire ILA template, say)
+                _cov += format_limitation_notes(_audit)
             _cov += _pp_notes
             _obs_missing = (obs or {}).get('_incomplete_units') or []
             if _obs_missing:

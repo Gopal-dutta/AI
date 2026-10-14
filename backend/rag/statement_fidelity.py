@@ -39,6 +39,31 @@ PASS, FAIL = "PASS", "FAIL"
 UNVERIFIABLE = "REQUIRES_SOURCE_IMAGE_VERIFICATION"
 REQUIRES = "STATEMENT_REQUIRES_CONFIRMATION"
 VERIFIED = "VERIFIED"
+# The record's SOURCE is not a statement at all: an incident notice, a joint
+# inspection report, minutes, a tally -- documents that record facts, not anyone's
+# testimony. Never quoted, never a draft statement; the document stays claim evidence.
+NOT_A_STATEMENT = "NOT_A_STATEMENT"
+NOT_STATEMENT_TAG = "STATEMENT_SOURCE_NOT_A_STATEMENT"
+# Affirmative evidence of a non-statement form at the head of the source text.
+_FORM_HEAD = re.compile(r"^\W*(?:incident\s+notes?|incident\s+report|joint\s+inspection|"
+                        r"minutes\s+of\s+(?:the\s+)?meeting|container\s+movement|tally\s+sheet|"
+                        r"(?:lcl\s+)?container\s+de[\s-]*stuff\w*|survey\s+report|claim\s+form|"
+                        r"this\s+is\s+to\s+inform|we\s+(?:hereby\s+)?(?:wish\s+to\s+)?inform)",
+                        re.I)
+_STATEMENT_TITLE = re.compile(r"\bstatement\b|\bbayan\b|बयान|\bdeposition\b|\baffidavit\b", re.I)
+# First-person singular: what a witness / the insured says THEY saw or did.
+_FIRST_PERSON = re.compile(r"(?<![A-Za-z])I(?![A-Za-z])|\b(?:my|me|myself)\b|मैं|मैंने|मेरा|मेरी|"
+                           r"मुझे|আমি|আমার|હું|મેં")
+
+
+def statement_source_role(src: str) -> str:
+    """'' when the text may be a statement; else what it is instead ('notice').
+    Only AFFIRMATIVE evidence decides: a form / notice title at its head, no
+    statement title and no first-person account."""
+    head = str(src or "").strip()[:300]
+    if _STATEMENT_TITLE.search(head) or len(_FIRST_PERSON.findall(str(src or ""))) >= 2:
+        return ""
+    return "notice" if _FORM_HEAD.search(head) else ""
 COVERAGE_MIN = 1.0
 SUBSTITUTION_MAX = 0.0             # share of words the source does not carry: none -- a
                                    # "corrected" word is a guess the source never verified
@@ -171,20 +196,37 @@ def apply(fields: Dict[str, Any], prov: Dict[str, Any], repo: Dict[str, Any],
                 if (repo or {}).get("_session_id") else ""
         except Exception:
             upload_dir = ""
-    fid = check(rec, source_text(repo, rec), image_source(upload_dir or "", rec))
+    src_text = source_text(repo, rec)
+    manual = str(((prov or {}).get("fire_eyewitness") or {}).get("source") or "") in (
+        "manual", "user", "user_saved")
+    role = "" if manual else statement_source_role(src_text)
+    prev = [n.strip() for n in str(fields.get("_coverage_notes") or "").split(";")
+            if n.strip() and not n.strip().startswith((NOTE_TAG, NOT_STATEMENT_TAG))]
+    if role:
+        # an incident notice / form is not testimony: nothing is quoted from it and
+        # its pages stay evidence for the narrative (statement_pages names none)
+        fid = {"status": NOT_A_STATEMENT, "source_role": role,
+               "reason": "the source reads as an incident notice / form, not a statement"}
+        rec["fidelity"] = fid
+        fields["fire_statement"] = json.dumps(rec, ensure_ascii=False)
+        fields["fire_eyewitness"] = ""
+        prev.append("%s: %s reads as an incident notice / form (no statement title, no first-person "
+                    "account) - it is not quoted as testimony and its facts remain claim evidence"
+                    % (NOT_STATEMENT_TAG, rec.get("source_document") or "the source"))
+        fields["_coverage_notes"] = "; ".join(prev)
+        return fid
+    fid = check(rec, src_text, image_source(upload_dir or "", rec))
     if fid["status"] == REQUIRES:
         fid["draft_marked"] = _marked_draft(rec, fid)
     rec["fidelity"] = fid
     fields["fire_statement"] = json.dumps(rec, ensure_ascii=False)
-    prev = [n.strip() for n in str(fields.get("_coverage_notes") or "").split(";")
-            if n.strip() and not n.strip().startswith(NOTE_TAG)]
     if fid["status"] == REQUIRES:
         why = ", ".join("%s %s" % (k.replace("_", " "), fid.get(k)) for k in (
             "complete_source_coverage", "transcription_fidelity", "translation_fidelity"))
         prev.append("%s: the statement (%s) requires verification against its source before it "
                     "is quoted - %s" % (NOTE_TAG, rec.get("source_document") or "statement",
                                         why.replace(";", ",")))
-    if prev:
+    if prev or fields.get("_coverage_notes"):
         fields["_coverage_notes"] = "; ".join(prev)
     return fid
 
@@ -198,6 +240,8 @@ def statement_pages(fields: Dict[str, Any]) -> Tuple[str, set]:
     except ValueError:
         rec = {}
     rec = rec if isinstance(rec, dict) else {}
+    if (rec.get("fidelity") or {}).get("status") == NOT_A_STATEMENT:
+        return "", set()                  # not a statement: its pages are claim evidence
     pages = set()
     for x in (rec.get("pages") if isinstance(rec.get("pages"), list) else
               re.split(r"[,\s]+", str(rec.get("source_pages") or ""))):

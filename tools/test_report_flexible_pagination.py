@@ -263,8 +263,11 @@ def check_pages(pdf, label, n_obs=None, model=None):
 def check_pdf_text(model, pdf, label):
     # body blocks only: a paragraph split across pages has the running footer /
     # header between its halves
-    txt = norm("".join(b[4] for p in page_blocks(pdf) for b in p["body"]))
-    txt = re.sub(r"Page\d+of\d+|SYN/FLEX/0001", "", txt)   # a footer fitz merged in
+    # a footer fitz merged into a body block is removed per block, BEFORE the
+    # blocks are joined: stripped after joining, 'Page 6 of 8' + a next page that
+    # opens on '41-2' read as 'Page6of841' and ate the paragraph's own digits
+    txt = norm("".join(re.sub(r"Page \d+ of \d+|SYN/FLEX/0001", "", b[4])
+                       for p in page_blocks(pdf) for b in p["body"]))
     for sec in model["sections"]:
         if sec["kind"] == "table":
             continue

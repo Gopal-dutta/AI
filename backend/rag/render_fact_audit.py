@@ -32,6 +32,10 @@ ALIASES = {
     'fire_observations': ('Observations & Findings',),
     'fire_observations_final': ('Observations & Findings',),
     'fire_eyewitness': ('Statement of Eyewitness',),
+    # the Fire purview points (printed 'iii. PLACE (RISK LOCATION):') and STATUS
+    'fire_pp_place': ('Place (Risk Location)',),
+    'fire_pp_cause': ('Cause of Loss',),
+    'fire_status': ('Status',),
     'fire_insured_claim': ("Insured's Claim",),
     'insured_claim': ("Insured's Claim",),
     'ila_occurrence': ('Occurrence of Loss & Observations', 'Occurrence of Loss & Observation'),
@@ -104,7 +108,8 @@ def rendered_fields(report, text):
         # a label alone on its line; a label of two or more words may also carry
         # its value on the same line (a PDF table row with a short value)
         tail = r'(?:[^\w\n]*$|[^\w\n]*?[ \t]+(?=\S))' if len(words) >= 2 else r'[^\w\n]*$'
-        pattern = r'^[ \t]*(?:\d+[.)]\s*)?' + r'[\W_]+'.join(map(re.escape, words)) + tail
+        # numbered '9.' / '12)' or a roman purview point 'iii.'
+        pattern = r'^[ \t]*(?:(?:\d+|[ivxlc]+)[.)]\s*)?' + r'[\W_]+'.join(map(re.escape, words)) + tail
         for match in re.finditer(pattern, text, re.I | re.M):
             # A wrapped value such as "warehouse wiring (sum\ninsured)" is
             # not an INSURED heading. Its unmatched closing parenthesis belongs

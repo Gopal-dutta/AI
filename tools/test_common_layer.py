@@ -274,8 +274,12 @@ def t_audit():
     fire = FA.audit_facts(repo, fields, {}, "Fire", [x.key for x in get_schema("Fire", "ILA", "Fire")])
     eng = FA.audit_facts(repo, fields, {}, "Engineering",
                          [x.key for x in get_schema("Engineering", "ILA", "Solar")])
+    # five states: narrative evidence whose report narrative is not written yet AWAITS it
     ok(fire["counts"]["mapped"] + fire["counts"]["unresolved"] + fire["counts"]["not_applicable"]
-       + fire["counts"]["unaccounted"] == fire["material_facts"], "every material fact has ONE state")
+       + fire["counts"]["unaccounted"] + fire["counts"]["awaiting_owner_stage"] == fire["material_facts"],
+       "every material fact has ONE state")
+    ok(any(u["key"] == "statement_summary" and u["doc"] == "jir.pdf" for u in fire["awaiting_owner_stage"]),
+       "narrative evidence in the bundle AWAITS the on-demand report narrative (never a free pass)")
     ok("akg_ref" not in json.dumps(fire), "bookkeeping is not a material fact")
     ok("date_of_loss" in fire["mapped"], "a fact that reached its field is mapped")
     ok(any(u["key"] == "item_quantities" and u["doc"] == "quote.pdf" for u in fire["unresolved"]),

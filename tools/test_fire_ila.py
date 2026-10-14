@@ -332,7 +332,9 @@ def _value_chain(fields, prov, report, pdf, docx):
                     walk(c.tables)
     walk(D.tables)
     dtxt = n(" ".join(p.text for p in paras + list(D.paragraphs)))
-    shown = R.fire_builder_fields(fields, prov)          # what the Builder loads
+    # what the Builder loads -- handed the case's photographs, as the API does
+    # (the preamble names photographs only when the report carries them)
+    shown = R.fire_builder_fields(fields, prov, report.get("photo_paths"))
     chain = [  # (value, source, canonical key, printed form)
         ("policy no", FIRE_API_SUMMARY["policyNo"], "policy_no", FIRE_API_SUMMARY["policyNo"]),
         ("insured", FIRE_API_SUMMARY["insuredName"], "insured", FIRE_API_SUMMARY["insuredName"]),

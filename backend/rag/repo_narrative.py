@@ -1435,7 +1435,8 @@ def fire_cause_guard(text: str, evidence: str, close_open: bool = False) -> Tupl
     for line in str(text).split("\n"):
         m = re.match(r"^(\s*(?:[•◦➤*\-]|\d+[.)])\s*)", line)
         lead, body = (m.group(1), line[m.end():]) if m else ("", line)
-        sents = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9(“\"'])", body)
+        from backend.rag.report_text import split_sentences
+        sents = split_sentences(body)             # never cut after 'No.' / 'Ltd.'
         keep = []
         for s in sents:
             if any(rx.search(s) for rx in absent):
@@ -1849,23 +1850,36 @@ def generate_narrative(
         else:
             out_fields.pop("fire_eyewitness", None)
 
-    # Fire: the EVIDENCE CONTRACT (narrative_guard) on what is about to be stored --
-    # peril language, negative findings, totals / figures, physical conditions,
-    # document status, event times. The read path re-applies it to every saved asset.
-    if any(k in out_fields for k in _FIRE_PROSE_KEYS):
+    # EVERY report family: the EVIDENCE CONTRACT (narrative_guard) on what is about
+    # to be stored -- peril language, negative findings, totals / figures, physical
+    # conditions, document status, event times -- so no unchecked model text is ever
+    # persisted (prefetch blob, narrative asset) or handed on. The read path
+    # re-applies it to every saved asset. The department is never the peril.
+    from backend.rag import narrative_guard as _NG
+    # as on the read path, the contract needs the case's evidence bundle (the Fire
+    # sections are checked as before, whatever the bundle)
+    _gk = [k for k in _NG.MODEL_PROSE_KEYS if isinstance(out_fields.get(k), str)
+           and (k in _FIRE_PROSE_KEYS or str(cache_bundle or "").strip())]
+    if _gk:
         try:
-            from backend.rag import narrative_guard as _NG
             from backend.rag.repo_fill import _schedule_docs as _sd
             _tmp = dict(fields)
             _tmp.update(out_fields)
             _xd = _sd(repo or {})
             _NG.apply(_tmp, {}, _NG.evidence_for(dict(repo or {}, _cache_bundle=cache_bundle or ""),
-                                                 _tmp, _xd), keys=_FIRE_PROSE_KEYS)
-            for _k in _FIRE_PROSE_KEYS:
-                if _k in out_fields:
-                    out_fields[_k] = _tmp.get(_k, "")
+                                                 _tmp, _xd), keys=_gk)
+            for _k in _gk:
+                out_fields[_k] = _tmp.get(_k, "")
+                if _k in detailed:
+                    detailed[_k] = out_fields[_k]
+            # what this generation removed travels WITH the asset: the read path only
+            # ever sees the guarded text and could never name these removals itself
+            if _tmp.get(_NG.REMOVED_KEY):
+                out_fields[_NG.REMOVED_KEY] = _tmp[_NG.REMOVED_KEY]
         except Exception as _e:
-            log.warning("fire narrative evidence guard skipped at generation: %s", _e)
+            # the read path re-runs the contract and names a failure to the surveyor
+            # (NARRATIVE_GUARD_FAILED); it is never silently skipped there
+            log.warning("narrative evidence guard skipped at generation: %s", _e)
 
     # Fire: no section names a technical cause the claim documents never name
     # (fail closed: the cause section then says the cause is not established).

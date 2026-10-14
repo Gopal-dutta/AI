@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-ROLE_VERSION = 'source-roles-1'
+ROLE_VERSION = 'source-roles-2'   # -2: a document a text only LISTS is not its role
 _SIGNALS = {
     'POLICY_CONTRACT': r'\bpolicy\s+(?:schedule|period|number|no)|sum\s+insured',
     'POLICY_ENDORSEMENT': r'\bendorsement\b|terms\s+and\s+conditions\s+remain\s+unaltered',
@@ -37,9 +37,27 @@ _DAMAGE = re.compile(r'\b(?:damaged?|affected|bent|dented|cracked|broken|burnt|b
 _SHORTAGE = re.compile(r'\b(?:shortage|short\s+received|missing)\b', re.I)
 
 
+# A signal that only NAMES another document -- in a list of documents collected,
+# requested, enclosed or awaited ('Document Collected: Copy of Container movement
+# Report, tally Sheet', 'requested to provide the purchase invoice') -- is a
+# reference, not this document's role: minutes of a meeting are not a tally sheet.
+_REFERENCE_CTX = re.compile(r'(?:cop(?:y|ies)\s+of|collected|requested|request(?:ed)?\s+(?:to|for)|'
+                            r'provide|submit\w*|enclos\w*|attached|sought|awaited|pending|furnish\w*|'
+                            r'documents?\s+(?:required|requested|collected))[^.\n]{0,80}$', re.I)
+
+
 def classify_source_roles(text: str) -> list[str]:
-    """Content only; the filename is not proof of a role or statement body."""
-    return [role for role, pattern in _SIGNALS.items() if re.search(pattern, text or '', re.I)]
+    """Content only; the filename is not proof of a role or statement body. A
+    signal counts wherever it is not a mention of a document the text lists as
+    collected / requested / enclosed -- a title is never such a mention."""
+    t = text or ''
+    roles = []
+    for role, pattern in _SIGNALS.items():
+        for m in re.finditer(pattern, t, re.I):
+            if not _REFERENCE_CTX.search(t[max(0, m.start() - 120):m.start()]):
+                roles.append(role)
+                break
+    return roles
 
 
 def property_evidence(row: dict[str, Any], document: dict[str, Any]) -> dict[str, Any]:

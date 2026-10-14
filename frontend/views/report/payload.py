@@ -81,7 +81,7 @@ def _si_rows_for_payload(merged: dict, deleted_si: set) -> str | None:
     return json.dumps(rebuilt, ensure_ascii=False) if rebuilt else None
 
 
-def build(ctx, output_fmt: str, force_regenerate: bool = False) -> dict:
+def build(ctx, output_fmt: str, force_regenerate: bool = False, finalize: bool = False) -> dict:
     merged = dict(st.session_state.rb_fields)
     merged.update(ctx.edited)
 
@@ -127,6 +127,8 @@ def build(ctx, output_fmt: str, force_regenerate: bool = False) -> dict:
                             if p.get("path")],
             "header_overrides": st.session_state.rb_header,
             "force_regenerate": force_regenerate,
+            # FINAL issue: refused by the backend while a critical conflict is open
+            "finalize": bool(finalize),
         },
         "output_format": output_fmt,
     }

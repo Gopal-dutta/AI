@@ -615,6 +615,10 @@ _LOSS_CTX_FIELDS: List[Tuple[str, Tuple[str, ...]]] = [
     # Fire ILA only (repo_fill composes it from claim evidence, no AI). The
     # key is absent on every other case, so no other brief changes.
     ("Reported loss (claim evidence)", ("_fire_loss_brief",)),
+    # Whose property the affected property is, ONLY when a claim document names
+    # another owner (evidence_reconcile.property_interest). Absent otherwise, so
+    # no other brief -- and no other relevance cache key -- changes.
+    ("Insured interest in the affected property", ("_insured_interest",)),
 ]
 _LOSS_CTX_FIELD_MAX = 900
 _LOSS_CTX_MAX = 6000
@@ -657,7 +661,7 @@ _LOSS_CONTEXT_STABLE_KEYS = (
     "type_of_policy", "sum_insured", "policy_excess", "deductible_excess",
     "cause_of_loss", "nature_of_loss", "affected_item_name",
     "item_description", "affected_item_spec", "affected_items_specification",
-    "_fire_loss_brief",
+    "_fire_loss_brief", "_insured_interest",
 )
 
 
@@ -1625,6 +1629,19 @@ word in it matches a word in the case.
 CLAUSES, WARRANTIES and CONDITIONS apply when they are materially connected to
 this loss, the affected property, the coverage that responds or the assessment
 of this claim; administrative boilerplate with no bearing on it does not.
+
+INSURED INTEREST. A section that insures the insured's OWN property (material
+damage, machinery breakdown, the insured's equipment, stock or building) is
+connected to a loss only when the damaged property is the insured's own, or the
+section's own wording extends to property of others (held in trust, in the
+insured's care, custody or control). When the reported loss records the damaged
+property as another party's -- its owner named apart from the insured, a
+customer's, carrier's or shipping line's goods, equipment or container held by
+the insured -- an own-property section is "uncertain", and a liability or
+care-and-custody section is true only when its own trigger (the insured's legal
+or contractual liability) is established, otherwise "uncertain". A row label
+that merely resembles the damaged property ("equipment", "container",
+"handling") is never by itself a connection.
 
 Return STRICT JSON only, no commentary:
 {"rows": [{"id": "<id exactly as given>",

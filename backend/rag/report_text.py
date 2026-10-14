@@ -504,6 +504,22 @@ MD_UNDERSCORE_RE = re.compile(
 # ordinal ("1ST").
 NUM_UNIT_RE = re.compile(
     r"(?<![A-Za-z0-9])(\d[\d.,]*)(?!(?:ST|ND|RD|TH)\b)([A-Z][A-Za-z]*)(?![A-Za-z0-9])")
+# A token right after an identifier LABEL is an identifier, never a quantity: a
+# voyage number's direction letter ('voyage 41207N'), 'Model No. 3KW', 'Seal No.
+# 778AB' keep their form.
+_ID_LABEL_BEFORE = re.compile(
+    r"\b(?:voy(?:age)?|igm|seal|serial|s/?n|model|part|job|ref(?:erence)?|container|vehicle|"
+    r"reg(?:istration|n)?|invoice|bill|b/?l|lr|gr|challan|docket|awb|flight|tally\s+sheet|"
+    r"no|number)\b\.?(?:\s*(?:no\b\.?|number\b))?\s*[:#.\-–]*\s*$", re.I)
+
+
+def space_number_units(text: str) -> str:
+    """'20MW' -> '20 MW' (NUM_UNIT_RE); a token right after an identifier label stays whole."""
+    def sub(m: "re.Match") -> str:
+        if _ID_LABEL_BEFORE.search(text[max(0, m.start() - 32):m.start()]):
+            return m.group(0)
+        return m.group(1) + " " + m.group(2)
+    return NUM_UNIT_RE.sub(sub, text or "")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -757,6 +773,32 @@ def style_prose(text, keep=()) -> str:
 _ABBREV_END_RE = re.compile(
     r"(?:\b(?:pvt|ltd|co|no|nos|mr|mrs|ms|dr|shri|smt|sr|jr|st|rs|vs|etc|m/s|inc|corp)\.|"
     r"\b[A-Za-z]\.)$", re.I)
+
+# ONE sentence splitter for every pass that removes, keeps or compares sentences
+# (narrative_guard, the cause guard). A full stop after an abbreviation or an
+# initial ('bearing No. ABCU 1234567', 'X Ltd. CFS', 'M/s. X', 'Rs. 500')
+# never ends a sentence: splitting there let a pass remove the middle of one
+# sentence and print 'bearing No.' / an address tail as fragments.
+# 'etc.' is left out on purpose: it usually does end a sentence.
+_SENT_BOUNDARY_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(“\"'‘])")
+# 'No.' / 'Nos.' after a NUMBER is a quantity ('found 12 Nos.') and may end a
+# sentence; before a value ('bearing No. X') it never does.
+_NO_SPLIT_END_RE = re.compile(
+    r"(?:\b(?:pvt|ltd|co|mr|mrs|ms|dr|shri|smt|sr|jr|st|rs|vs|m/s|inc|corp|govt|"
+    r"dept|ref|sl|approx|viz|i\.e|e\.g|s/o|d/o|w/o|c/o)\.|(?<!\d)(?<!\d\s)\b(?:no|nos)\.|"
+    r"(?<![\w.])[A-Za-z]\.)$", re.I)
+
+
+def split_sentences(text) -> List[str]:
+    """The sentences of one line / paragraph, never cut after an abbreviation or
+    an initial. Joining them with single spaces restores the text."""
+    out: List[str] = []
+    for part in _SENT_BOUNDARY_RE.split(str(text or "")):
+        if out and _NO_SPLIT_END_RE.search(out[-1].rstrip()):
+            out[-1] = out[-1].rstrip() + " " + part
+        else:
+            out.append(part)
+    return [s for s in out if s.strip()]
 
 
 # ─────────────────────────────────────────────────────────────────────────────

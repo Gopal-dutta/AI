@@ -82,10 +82,21 @@ def _setup() -> None:
     st.markdown('<div style="height:6px"></div>', unsafe_allow_html=True)
 
     st.markdown('<p class="eyebrow">Department</p>', unsafe_allow_html=True)
+    # The format the case record names; when it names none, the surveyor is told
+    # so -- a default is only a starting point, never the case's own choice.
+    profile = ws.report_profile()
+    unconfirmed = profile.get("status") == "CONFIRMATION_REQUIRED"
+    if unconfirmed:
+        st.warning(profile.get("reason") or "Choose the report format that fits this loss.")
+    # A case whose record names no format gets NO preselected department: one click
+    # on a default would start a billed run framed by a template that may not fit.
+    # A failed or unknown profile lookup is not a choice either: no Engineering fallback.
+    resolved = profile.get("department") if profile.get("status") == "RESOLVED" else None
+    default_dept = next((d for d in (st.session_state.rb_department, resolved)
+                         if d in DEPARTMENT_READY), None)
     dept = st.segmented_control(
         "Department", DEPARTMENTS, key="setup_dept",
-        default=st.session_state.rb_department or "Engineering",
-        label_visibility="collapsed")
+        default=default_dept, label_visibility="collapsed")
     if dept and dept not in DEPARTMENT_READY:
         st.info(f"{dept} reports are not available yet — Engineering is the "
                 f"department this build covers.")
@@ -117,7 +128,9 @@ def _setup() -> None:
         st.markdown('<p class="eyebrow">Project type</p>', unsafe_allow_html=True)
         sub = st.segmented_control(
             "Project type", list(SUB_TYPES), key="setup_sub",
-            default=st.session_state.rb_sub_type, label_visibility="collapsed")
+            default=(st.session_state.rb_sub_type
+                     if st.session_state.rb_sub_type in SUB_TYPES else None),
+            label_visibility="collapsed")
         if sub:
             st.caption(SUB_TYPES[sub])
 
@@ -139,7 +152,7 @@ def _setup() -> None:
         # reusable and must not trigger a billed re-extraction.
         prefetch = ws.ready_prefetch(rtype, sub, dept, ws.get_prefetch(rtype, sub, dept))
         if prefetch.get("status") == "ready":
-            st.session_state.rb_fields = prefetch.get("fields", {})
+            ws.adopt_prefetch(prefetch)
             st.session_state.rb_prefetch_status = "ready"
         else:
             ws.start_prefetch(dept, rtype, sub)
@@ -147,6 +160,10 @@ def _setup() -> None:
         st.rerun()
     if not ready:
         st.caption("Choose the available report options to continue.")
+    else:
+        st.caption("Opening the workspace prepares this report's narrative once (an AI "
+                   "step) when none is saved. A saved narrative is reused; one written "
+                   "from earlier evidence is rewritten only when you ask.")
 
 
 # ── Waiting room ─────────────────────────────────────────────────────────────
@@ -161,7 +178,7 @@ def _await_prefetch(dept: str, rtype: str, sub: str) -> None:
     if prefetch.get("status") == "ready":
         # The poll only READS; the narrative is asked for once, explicitly.
         prefetch = ws.ready_prefetch(rtype, sub, dept, prefetch)
-        st.session_state.rb_fields = prefetch.get("fields", {})
+        ws.adopt_prefetch(prefetch)
         st.session_state.rb_prefetch_status = "ready"
         st.rerun(scope="app")
         return
@@ -199,6 +216,7 @@ def _reconciliation(ctx) -> None:
         val = str(ctx.fields.get(key, "") or "").strip()
         for part in [p.strip() for p in val.split(";") if p.strip()]:
             notes.append((label, part))
+    _conflict_confirmation()
     if not notes:
         return
     with st.expander(f"Points for reconciliation ({len(notes)}) — review before "
@@ -208,6 +226,44 @@ def _reconciliation(ctx) -> None:
                    "for the report to state as unreconciled.")
         for label, part in notes:
             st.markdown(f"- **{label}:** {part}")
+
+
+def _conflict_confirmation() -> None:
+    """The documents disagree on a material fact: show every reading with its
+    sources and let the surveyor record how the value was established. A draft
+    may be issued with these open; a FINAL report needs each one confirmed or
+    acknowledged. Typing a value into a field never confirms a conflict."""
+    critical = [c for c in st.session_state.get("rb_conflicts") or [] if c.get("critical")]
+    if not critical:
+        return
+    recs, open_ = ws.confirmations(), ws.open_conflicts()
+    with st.expander(f"Material conflicts — {len(open_)} of {len(critical)} awaiting your "
+                     f"confirmation before a FINAL report", expanded=bool(open_)):
+        st.caption("A draft can be issued while these are open. Record how each value was "
+                   "established, or acknowledge it as unresolved. A value typed into a "
+                   "field is your edit, not a confirmation.")
+        for c in critical:
+            st.markdown(f"**{c.get('tag', '')}** — {c.get('note', '')}")
+            rec = recs.get(c.get("id"))
+            if rec:
+                st.caption("Recorded: %s — %s, by %s on %s" % (
+                    rec.get("confirmed_value") or "(no value)",
+                    ws.CONFIRMATION_BASES.get(rec.get("basis"), rec.get("basis")),
+                    rec.get("confirmed_by"), rec.get("confirmed_at")))
+            with st.form(f"cc_{c.get('id')}"):
+                v = st.text_input("Confirmed value", value=(rec or {}).get("confirmed_value", ""),
+                                  key=f"cc_v_{c.get('id')}")
+                b = st.selectbox("How it was established", list(ws.CONFIRMATION_BASES),
+                                 format_func=lambda x: ws.CONFIRMATION_BASES[x],
+                                 key=f"cc_b_{c.get('id')}")
+                n = st.text_input("Note (optional)", key=f"cc_n_{c.get('id')}")
+                who = st.text_input("Confirmed by", key=f"cc_w_{c.get('id')}")
+                if st.form_submit_button("Record confirmation"):
+                    err = ws.record_confirmation(c, v, b, n, who)
+                    if err:
+                        st.error(err)
+                    else:
+                        st.rerun()
 
 
 # ── Workspace ────────────────────────────────────────────────────────────────
@@ -227,6 +283,42 @@ def _setup_bar(dept: str, rtype: str, sub: str) -> None:
         st.rerun()
 
 
+_NARRATIVE_REASON = {
+    "SOURCE_REVISION_CHANGED": "the case evidence changed after it was written",
+    "NARRATIVE_RULES_CHANGED": "it was written under earlier narrative rules",
+}
+
+
+def _narrative_notice(dept: str, rtype: str, sub: str) -> None:
+    """When the saved narrative cannot be used: say why, and let the surveyor
+    choose to rewrite it -- an explicit, billed action, never triggered by
+    opening the case. Edited sections are kept."""
+    if st.session_state.rb_prefetch_status != "ready":
+        return
+    if st.session_state.get("_narrative_kept"):
+        st.caption("Narrative rewritten. Your edited sections were kept: "
+                   + ", ".join(st.session_state.pop("_narrative_kept")))
+    nar = st.session_state.get("rb_narrative") or {}
+    status = nar.get("status")
+    if status not in ("stale", "missing"):
+        return
+    if status == "stale":
+        st.warning("The saved report narrative is not used: "
+                   + _NARRATIVE_REASON.get(nar.get("reason"), "it is out of date")
+                   + ". Its sections stay empty until you regenerate it.")
+    else:
+        st.info("This report's narrative has not been prepared yet.")
+    c1, _ = st.columns([2, 5])
+    if c1.button("Regenerate narrative (AI)" if status == "stale" else "Prepare narrative (AI)",
+                 key="rb_narrative_regen", use_container_width=True,
+                 help="One billed AI step. Sections you edited are kept as you wrote them."):
+        with st.spinner("Writing the report narrative..."):
+            kept = ws.refresh_narrative(rtype, sub, dept)
+        if kept:
+            st.session_state["_narrative_kept"] = kept
+        st.rerun()
+
+
 def _workspace() -> None:
     dept = st.session_state.rb_department
     rtype = st.session_state.rb_report_type
@@ -235,8 +327,12 @@ def _workspace() -> None:
     if not st.session_state.rb_overrides_loaded and \
             st.session_state.rb_prefetch_status == "ready":
         ws.load_overrides()
+        # a saved value that is only an autosave of a superseded narrative shows
+        # the current one (the backend names them; the surveyor's text is kept)
+        ws.restore_superseded()
 
     _setup_bar(dept, rtype, sub)
+    _narrative_notice(dept, rtype, sub)
 
     if st.session_state.rb_prefetch_status != "ready":
         _await_prefetch(dept, rtype, sub)

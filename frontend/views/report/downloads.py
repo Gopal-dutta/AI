@@ -19,15 +19,17 @@ _DOCX_MIME = ("application/vnd.openxmlformats-officedocument"
               ".wordprocessingml.document")
 
 
-def _format_column(ctx, fmt: str, label: str, mime: str, primary: bool) -> None:
+def _format_column(ctx, fmt: str, label: str, mime: str, primary: bool,
+                   finalize: bool = False, blocked: bool = False) -> None:
     job_key = f"{ctx.sub}:{fmt}"
     job_id = st.session_state.rb_jobs.get(job_key)
     kind = "primary" if primary else "secondary"
     if not job_id:
-        if st.button(f"Generate {label}", key=f"gen_{fmt}_{ctx.sub}",
+        if st.button(f"Generate {label}" + (" (final)" if finalize else ""),
+                     key=f"gen_{fmt}_{ctx.sub}", disabled=blocked,
                      use_container_width=True, type=kind):
             save_overrides()
-            resp = ws.start_job(payload_mod.build(ctx, fmt))
+            resp = ws.start_job(payload_mod.build(ctx, fmt, finalize=finalize))
             if resp.get("job_id"):
                 st.session_state.rb_jobs[job_key] = resp["job_id"]
                 st.rerun()
@@ -101,11 +103,22 @@ def render(ctx) -> None:
                 unsafe_allow_html=True)
     st.caption("Renders the report data as it stands. No AI runs, so the PDF "
                "and the Word file always carry identical content.")
+    # A preliminary draft may carry unresolved material conflicts; the FINAL issue
+    # waits until each is confirmed or acknowledged (Points for reconciliation).
+    finalize = st.checkbox("Issue as the FINAL report", key="rb_finalize")
+    open_ = ws.open_conflicts()
+    blocked = bool(finalize and open_)
+    if blocked:
+        st.warning("%d material conflict(s) are not yet confirmed or acknowledged. "
+                   "Record them under Points for reconciliation, or generate a draft."
+                   % len(open_))
     c1, c2 = st.columns(2)
     with c1:
-        _format_column(ctx, "pdf", "PDF", _PDF_MIME, primary=True)
+        _format_column(ctx, "pdf", "PDF", _PDF_MIME, primary=True,
+                       finalize=finalize, blocked=blocked)
     with c2:
-        _format_column(ctx, "docx", "Word (.docx)", _DOCX_MIME, primary=False)
+        _format_column(ctx, "docx", "Word (.docx)", _DOCX_MIME, primary=False,
+                       finalize=finalize, blocked=blocked)
     _job_watcher()
 
     with st.expander("Advanced — these spend AI credit or discard edits",
@@ -117,23 +130,16 @@ def render(ctx) -> None:
                        "documents. This is the only button here that spends credit.")
             if st.button("Regenerate narrative (AI)", key=f"regen_content_{ctx.sub}"):
                 save_overrides()
-                with st.spinner("Rewriting Preamble and Occurrence of Loss…"):
-                    gen = ws.api_post_generate(
-                        payload_mod.build(ctx, "pdf", force_regenerate=True)["request"])
-                    try:
-                        rf = (gen or {}).get("report", {}).get("raw_fields", {}) or {}
-                        for k in ("preamble", "incident_in_brief", "cause_of_loss",
-                                  "our_observations", "nature_extent_of_damage",
-                                  "observation_and_findings"):
-                            if rf.get(k):
-                                st.session_state.rb_fields[k] = rf[k]
-                    except Exception:
-                        pass
+                # the ONE explicit narrative action (report generation never calls a
+                # provider): sections the surveyor edited are kept as written
+                with st.spinner("Rewriting the report narrative…"):
+                    kept = ws.refresh_narrative(ctx.rtype, ctx.sub, ctx.dept, regenerate=True)
                 st.session_state.rb_jobs = {}
                 st.session_state["_jobs_finished"] = set()
                 st.session_state.rb_preview = None
                 st.success("Narrative regenerated. Generate the files again to "
-                           "pick it up.")
+                           "pick it up." + (" Your edited sections were kept: "
+                                            + ", ".join(kept) if kept else ""))
                 time.sleep(1)
                 st.rerun()
             st.divider()

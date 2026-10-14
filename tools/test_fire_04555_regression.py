@@ -536,8 +536,10 @@ write_prefetch(SID3, dict(FIELDS, ref_no="AKG/QZ/26-27/99903", akg_ref="AKG/QZ/2
 GEN.clear()
 _pf3 = R.get_prefetch_status(SID3, "ILA", "Fire", "Fire")["prefetch"]
 ok("short circuit" not in str(_pf3["fields"].get("fire_pp_cause") or "")
-   and _pf3.get("narrative_status") == "missing" and not GEN,
-   "G9 a stale (unmarked) Fire narrative is not served as current, and the read generates nothing")
+   and _pf3.get("narrative_status") == "stale"
+   and _pf3.get("narrative_reason") == "NARRATIVE_RULES_CHANGED" and not GEN,
+   "G9 a stale (unmarked) Fire narrative is not served as current, the read says why "
+   "(STALE, older rules) and generates nothing")
 # DOCX + PDF of one report share ONE narrative, also when both jobs run at once
 SID4 = "ZQX_FIRE_REG_D"
 write_prefetch(SID4, dict(FIELDS, ref_no="AKG/QZ/26-27/99904", akg_ref="AKG/QZ/26-27/99904"), dict(PROV))

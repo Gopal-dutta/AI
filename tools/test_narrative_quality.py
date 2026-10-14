@@ -258,7 +258,9 @@ text, _ = NG.guard_text("The insured stated that flood water entered the shop.",
 ok(not text, "pending-only fact excluded")
 ev = NG.evidence_for({}, {Q.QUALITY_KEY: json.dumps({"text": "Invented flood level 99 feet."})})
 ok("99 feet" not in " ".join(ev.values), "quality findings excluded from evidence")
-ok(NG.VERSION == "ng3", "ng3 authority unchanged")
+# ng4 (2026-10-12): abbreviation-safe sentences, negation-aware document status, disputed
+# identifiers / event dates / scanned amounts, attribution checked, dangling sentences.
+ok(NG.VERSION == "ng4", "ng4 authority (the post-real-test guard rules)")
 
 # Prompt wiring through the real generation dispatcher; all calls are stubbed.
 class Router:

@@ -429,8 +429,18 @@ _rep2 = {"raw_fields": R._apply_fmt(dict(_f, cause_of_loss_brief="Fire due to sh
                                          fire_semantic=json.dumps({"loss_nature": "fire damage"}),
                                          item_quantities="")), "field_provenance": _p}
 _V2 = R.compose_fire_ila(_rep2)["values"]
-ok("physical inspection" in _V2["fire_preamble"] and "photographs evidencing the damage" in _V2["fire_preamble"],
-   "K18 a physical loss keeps the approved preamble wording")
+# CLAUDE.md 6.7: photographs only when the report CARRIES them -- a template never
+# establishes that any were taken (the post-real-test contract; the approved
+# wording is kept whenever a photograph is in the report).
+ok("physical inspection" in _V2["fire_preamble"] and "photographs" not in _V2["fire_preamble"],
+   "K18 a physical loss with no photograph in the report claims none")
+import tempfile as _tf
+from PIL import Image as _Img
+_ph = Path(_tf.mkdtemp(prefix="k18_")) / "k18.jpg"
+_Img.new("RGB", (8, 8), "white").save(_ph)
+_V3 = R.compose_fire_ila(dict(_rep2, photo_paths=[str(_ph)]))["values"]
+ok("physical inspection" in _V3["fire_preamble"] and "photographs evidencing the damage" in _V3["fire_preamble"],
+   "K18 a physical loss whose report carries photographs keeps the approved preamble wording")
 
 # ═══ Z — safety ═════════════════════════════════════════════════════════════
 print("\nZ. Safety")

@@ -178,7 +178,17 @@ def _run_ingestion(session_id: str, file_paths: list[str], filenames: list[str])
         try:
             from backend.rag.report_prefetch import precompute_report_assets
             include_obs = os.getenv("REPORT_PREFETCH_OBSERVATION", "true").lower() == "true"
-            _dept, _rtype, _sub = case_report_profile(session_id)
+            _profile = case_report_profile(session_id)
+            if not _profile:
+                # No format the case record names: nothing billed runs until the
+                # surveyor chooses one in the Report Builder (which starts the ONE
+                # prefetch of that format) -- never a guessed department.
+                save_message(
+                    session_id, "assistant",
+                    "✅ Documents indexed. Open Report Builder and choose the report format "
+                    "for this claim.", model="ReportPrefetch")
+                return
+            _dept, _rtype, _sub = _profile
             out = precompute_report_assets(
                 session_id, None, include_observation=include_obs,
                 department=_dept, report_type=_rtype, sub_type=_sub)
@@ -201,27 +211,46 @@ def _run_ingestion(session_id: str, file_paths: list[str], filenames: list[str])
     t.start()
 
 
-def case_report_profile(session_id: str) -> tuple:
-    """(department, report_type, sub_type) of the upload-time prefetch, from the
-    case's OWN claim record (_api_fields.json): claim type FIRE is the Fire ILA
-    profile; anything else, or no record, keeps the Engineering default. A
-    prefetch of the wrong department is a whole billed run nobody asked for -- and
-    it ran beside the Report Builder's own run of the right one, each extracting
-    the same documents."""
+def report_profile_state(session_id: str) -> dict:
+    """Which report format the case's OWN claim record (_api_fields.json) names:
+    {status, department, report_type, sub_type, claim_type, reason}. A claim type
+    a dedicated format covers resolves (FIRE -> Fire ILA, MARINE* -> Marine cargo
+    ILA, ENGINEERING -> Engineering ILA). Anything else -- MISC. (burglary, package,
+    contingency policies ...), an unknown type, no record -- is CONFIRMATION_REQUIRED:
+    no format is chosen for the surveyor, because a template that does not fit the
+    loss (a container claim on a solar-plant template) frames a misleading report."""
     try:
         from backend.rag.ingestion import session_upload_dir
         with open(os.path.join(session_upload_dir(session_id), "_api_fields.json"),
                   encoding="utf-8") as f:
             api = json.load(f) or {}
-        ct = str((api.get("mapped_fields") or {}).get("_api_claim_type")
-                 or (api.get("raw_summary") or {}).get("claimType") or "").strip().upper()
+        raw = str((api.get("mapped_fields") or {}).get("_api_claim_type")
+                  or (api.get("raw_summary") or {}).get("claimType") or "").strip()
     except Exception:
-        ct = ""
-    if ct == "FIRE":
-        return "Fire", "ILA", "Fire"
-    if ct.startswith("MARINE"):
-        return "Marine", "ILA", "Cargo"
-    return "Engineering", "ILA", "Solar"
+        raw = ""
+    ct = raw.upper()
+    profile = (("Fire", "ILA", "Fire") if ct == "FIRE" else
+               ("Marine", "ILA", "Cargo") if ct.startswith("MARINE") else
+               ("Engineering", "ILA", "Solar") if ct.startswith("ENGINEERING") else None)
+    if profile:
+        return {"status": "RESOLVED", "department": profile[0], "report_type": profile[1],
+                "sub_type": profile[2], "claim_type": raw,
+                "reason": "the case record's claim type %s" % raw}
+    return {"status": "CONFIRMATION_REQUIRED", "department": "", "report_type": "", "sub_type": "",
+            "claim_type": raw,
+            "reason": ("The case record's claim type %s names no dedicated report format. Choose "
+                       "the format that fits the loss; nothing is prepared from a format that "
+                       "does not fit it." % (repr(raw) if raw else "(none)"))}
+
+
+def case_report_profile(session_id: str) -> tuple:
+    """(department, report_type, sub_type) of the upload-time prefetch, or () when
+    the case record names no format (report_profile_state). A prefetch of the wrong
+    department is a whole billed run nobody asked for -- and it ran beside the
+    Report Builder's own run of the right one, each extracting the same documents."""
+    st = report_profile_state(session_id)
+    return ((st["department"], st["report_type"], st["sub_type"])
+            if st["status"] == "RESOLVED" else ())
 
 
 @router.post("/upload")

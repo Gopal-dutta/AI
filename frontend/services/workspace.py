@@ -145,9 +145,11 @@ def clear_history() -> dict:
 # ── Overrides ───────────────────────────────────────────────────────────────
 def load_overrides() -> None:
     """Load saved user overrides from the backend into session state."""
+    if not st.session_state.get('rb_department'):
+        return  # overrides are filed per department; none chosen yet -> nothing to load
     try:
         from urllib.parse import urlencode
-        query = urlencode({'department': st.session_state.get('rb_department') or 'Engineering',
+        query = urlencode({'department': st.session_state.get('rb_department'),
                            'report_type': st.session_state.get('rb_report_type') or 'ILA'})
         resp = api_get(f"/overrides/{sid()}?{query}")
         if resp.get("ok"):
@@ -184,7 +186,9 @@ def save_overrides(patch: dict | None = None) -> None:
                 "photos":           st.session_state.rb_selected_photos,
                 "header_overrides": st.session_state.rb_header,
             }
-        patch = dict(patch, department=st.session_state.get('rb_department') or 'Engineering',
+        if not st.session_state.get('rb_department'):
+            return  # never file a case's edits under a department nobody chose
+        patch = dict(patch, department=st.session_state.get('rb_department'),
                      report_type=st.session_state.get('rb_report_type') or 'ILA')
         api_post(f"/overrides/{sid()}", json=patch)
     except Exception:
@@ -277,8 +281,14 @@ def photo_url(photo: dict) -> str:
 
 
 # ── Report prefetch / jobs ──────────────────────────────────────────────────
-def get_prefetch(rtype: str = "", sub: str = "Solar",
-                 dept: str = "Engineering") -> dict:
+def report_profile() -> dict:
+    """The report format the case record names, or why the surveyor must choose
+    one (GET /report/profile/{sid}, a read). {} when it cannot be read."""
+    r = api_get(f"/report/profile/{sid()}")
+    return r if isinstance(r, dict) and r.get("status") else {}
+
+
+def get_prefetch(rtype: str = "", sub: str = "", dept: str = "") -> dict:
     """The case's report data. A READ — it never starts a billed extraction.
 
     `rtype` names the report type being built, so the backend can hand back
@@ -294,16 +304,124 @@ def get_prefetch(rtype: str = "", sub: str = "Solar",
     return pf.get("prefetch", {}) if isinstance(pf, dict) else {}
 
 
-def prepare_narrative(rtype: str, sub: str, dept: str) -> dict:
+def prepare_narrative(rtype: str, sub: str, dept: str, regenerate: bool = False) -> dict:
     """EXPLICIT: the report-type narrative (ILA occurrence / the Fire ILA sections)
     is generated once when nothing reusable is saved -- the only billed step of
     opening a report. Called once per report opened, never from a poll; the
     backend reuses a saved asset, so a repeat costs nothing. Returns the same
     prefetch the GET returns."""
     pf = api_post(f"/report/prefetch/{sid()}/narrative",
-                  params={"report_type": rtype, "sub_type": sub, "department": dept},
+                  params={"report_type": rtype, "sub_type": sub, "department": dept,
+                          "regenerate": bool(regenerate)},
                   timeout=300)
     return pf.get("prefetch", {}) if isinstance(pf, dict) else {}
+
+
+def _same(a, b) -> bool:
+    return " ".join(str(a or "").split()) == " ".join(str(b or "").split())
+
+
+def adopt_prefetch(prefetch: dict) -> None:
+    """A READY prefetch into the Builder: its fields, and the narrative as the
+    backend states it -- ready / stale / missing, why, its keys, the values
+    handed, and which SAVED values are superseded model copies (autosaves)."""
+    fields = dict(prefetch.get("fields", {}) or {})
+    st.session_state.rb_fields = fields
+    st.session_state.rb_narrative = {
+        "status": prefetch.get("narrative_status", ""),
+        "reason": prefetch.get("narrative_reason", ""),
+        "keys": list(prefetch.get("narrative_keys") or []),
+        # every value as handed: what the surveyor has not touched follows a refresh
+        "handed": dict(fields),
+        "superseded": list(prefetch.get("narrative_superseded_keys") or [])}
+    st.session_state.rb_conflicts = list(prefetch.get("material_conflicts") or [])
+
+
+# ── Material conflicts: the surveyor's confirmation records ─────────────────
+CONFIRMATIONS_KEY = "_conflict_confirmations"
+CONFIRMATION_BASES = {
+    "PHYSICAL_VERIFICATION": "Verified physically at the survey",
+    "ORIGINAL_DOCUMENT_SIGHTED": "Original document sighted",
+    "WRITTEN_CONFIRMATION": "Written confirmation received",
+    "ACKNOWLEDGED_UNRESOLVED": "Acknowledge as unresolved (the report states the readings)",
+}
+
+
+def confirmations() -> dict:
+    """{conflict id: record} the surveyor has made (the backend re-validates each)."""
+    import json
+    try:
+        recs = json.loads(st.session_state.rb_fields.get(CONFIRMATIONS_KEY) or "[]")
+    except (TypeError, ValueError):
+        recs = []
+    return {r.get("conflict_id"): r for r in recs if isinstance(r, dict) and r.get("conflict_id")}
+
+
+def open_conflicts() -> list:
+    """The critical conflicts with no confirmation record: a FINAL report waits on them."""
+    recs = confirmations()
+    return [c for c in st.session_state.get("rb_conflicts") or []
+            if c.get("critical") and c.get("id") not in recs]
+
+
+def record_confirmation(conflict: dict, value: str, basis: str, basis_note: str, by: str) -> str:
+    """Add the surveyor's attributed confirmation of ONE conflict. Returns an error
+    text, or "" when recorded. Typing in a field never does this."""
+    import json
+    from datetime import datetime
+    if basis not in CONFIRMATION_BASES:
+        return "Choose how the value was established."
+    if basis != "ACKNOWLEDGED_UNRESOLVED" and not str(value or "").strip():
+        return "State the confirmed value."
+    if not str(by or "").strip():
+        return "State who confirmed it."
+    recs = confirmations()
+    recs[conflict["id"]] = {"conflict_id": conflict["id"], "readings": conflict.get("note", ""),
+                            "confirmed_value": str(value or "").strip(), "basis": basis,
+                            "basis_note": str(basis_note or "").strip(),
+                            "confirmed_by": str(by).strip(),
+                            "confirmed_at": datetime.now().isoformat(timespec="seconds")}
+    st.session_state.rb_fields[CONFIRMATIONS_KEY] = json.dumps(list(recs.values()), ensure_ascii=False)
+    save_overrides()
+    return ""
+
+
+def restore_superseded() -> None:
+    """After the saved overrides are loaded: a saved value the backend identifies
+    as a superseded model copy (an autosave, never the surveyor's text) shows the
+    current narrative instead."""
+    nar = st.session_state.get("rb_narrative") or {}
+    for k in nar.get("superseded") or []:
+        st.session_state.rb_fields[k] = (nar.get("handed") or {}).get(k, "")
+
+
+def refresh_narrative(rtype: str, sub: str, dept: str, regenerate: bool = False) -> list:
+    """EXPLICIT and billed: write the report narrative again and show it, keeping
+    every section the surveyor edited. Returns the keys whose edits were kept."""
+    before = st.session_state.get("rb_narrative") or {}
+    handed = before.get("handed") or {}
+    pf = prepare_narrative(rtype, sub, dept, regenerate=regenerate)
+    if not pf.get("fields"):
+        return []
+    new = pf["fields"]
+    # a superseded autosave was already reset to the handed value (restore_superseded),
+    # so an untouched value equals what was handed and follows the new narrative --
+    # its sections AND what is composed from them (a Fire derived key, its seed);
+    # anything else is the surveyor's and is never replaced
+    cur, kept = st.session_state.rb_fields, []
+    for k in set(new) | set(handed):
+        mine = cur.get(k, "")
+        # equal to what was handed (blank included) = untouched; a section the
+        # surveyor emptied is their state and stays empty
+        if _same(mine, handed.get(k)):
+            cur[k] = new.get(k, "")
+        elif not _same(mine, new.get(k)) and k in (pf.get("narrative_keys") or []):
+            kept.append(k)
+    st.session_state.rb_narrative = {
+        "status": pf.get("narrative_status", ""), "reason": pf.get("narrative_reason", ""),
+        "keys": list(pf.get("narrative_keys") or []), "handed": dict(new), "superseded": []}
+    st.session_state.rb_conflicts = list(pf.get("material_conflicts") or [])
+    return sorted(kept)
 
 
 def ready_prefetch(rtype: str, sub: str, dept: str, prefetch: dict) -> dict:

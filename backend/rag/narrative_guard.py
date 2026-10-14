@@ -62,8 +62,12 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 SUPPORT_KEY = "_narrative_support"
 EVENT_TIMES_KEY = "_event_times"
+# Removals a generation already made: persisted WITH the narrative asset, so the read
+# path (which only ever sees the already-guarded text) still names them.
+REMOVED_KEY = "_narrative_removed"
 NOTE_TAG = "NARRATIVE_CLAIM_REMOVED"
-VERSION = "ng3"   # ng3: every SUPPORTED claim located; unverified statement out of the evidence
+VERSION = "ng4"   # ng4: abbreviation-safe sentences; disputed identifiers / dates / OCR
+#                   amounts; attribution checked; a sentence left dangling goes too
 
 # ── Perils ──────────────────────────────────────────────────────────────────
 _PERIL_CAUSE = {
@@ -130,8 +134,23 @@ class Evidence:
                  testimony: Sequence[Tuple[str, Optional[int], str]] = (),
                  intimation_dates: Iterable[Any] = (), statement_text: str = "",
                  doc_types: Optional[Dict[str, str]] = None,
-                 statement_pending: bool = False):
+                 statement_pending: bool = False,
+                 identifiers: Sequence[Dict[str, Any]] = (),
+                 event_conflicts: Optional[Dict[str, Dict[str, Any]]] = None,
+                 unverified_amounts: Iterable[Any] = (),
+                 doc_labels: Optional[Dict[str, str]] = None):
         times = list(times)
+        # the same identifier / event date read differently by the claim documents
+        # (evidence_reconcile): a superseded reading is replaced, a disputed one or
+        # an uncorroborated date is never printed as fact
+        self.identifiers = [r for r in identifiers or () if isinstance(r, dict)]
+        self.event_conflicts = dict(event_conflicts or {})
+        # documentary amounts read only from a scanned page and stated by no other
+        # source: they require confirmation before any sentence states them
+        self.unverified_amounts = {int(a) for a in unverified_amounts or ()
+                                   if str(a).strip().lstrip("-").isdigit()}
+        # {document: client-facing label} -- how an attribution names a document
+        self.doc_labels = dict(doc_labels or {})
         values = [str(v) for v in values if v]
         # the case record's own values: a figure / date they state is located there
         self.values = [_clean(v) for v in values]
@@ -184,7 +203,7 @@ class Evidence:
             if re.match(r"[^\n]{0,25}?(?:</td>\s*<td>|:|\|)\s*(?:n/?a|nil|none|no)\b", tail, re.I):
                 continue
             ls, le = self.text.rfind("\n", 0, m.start()) + 1, self.text.find("\n", m.end())
-            if _ADDRESS_LINE.search(self.text[ls:le if le >= 0 else len(self.text)]):
+            if _in_address(self.text[ls:le if le >= 0 else len(self.text)], m.start() - ls):
                 continue             # a postal address (a letterhead) records no loss fact
             return True
         return False
@@ -239,6 +258,37 @@ class Evidence:
 # Fail-closed: a loss fact printed inside an address line is not read as a finding.
 _ADDRESS_LINE = re.compile(r"(?=.*\b\d+\b)(?=.*\b(?:road|street|marg|lane|nagar|sector|"
                            r"plot|near|opp\.?|hospital|colony|enclave|phase)\b)", re.I)
+_STREET_WORD = re.compile(r"\b(?:road|street|marg|lane|nagar|sector|plot|near|opp\.?|hospital|"
+                          r"colony|enclave|phase)\b", re.I)
+
+
+def _in_address(line: str, pos: int) -> bool:
+    """Is the term at `pos` part of a postal address? Decided on the SENTENCE that
+    holds it, never the whole line: OCR prints a whole handwritten paragraph as one
+    line, and one address inside it ('12, Station Road, near ...') used to disqualify
+    every fact the paragraph records. A short sentence with a number and a street
+    word is an address (a letterhead); in a long one only a term inside an address
+    span is -- a number, the street word that follows it within a few words, and
+    the locality words after it ('12, Station Road, near ...')."""
+    from backend.rag.report_text import split_sentences
+    cur = 0
+    for sent in split_sentences(line):
+        start = line.find(sent, cur)
+        start = cur if start < 0 else start
+        end = start + len(sent)
+        cur = end
+        if start <= pos < end or end >= len(line):
+            if not _ADDRESS_LINE.search(sent):
+                return False
+            if len(sent.split()) <= 30:
+                return True
+            rel = pos - start
+            for n in re.finditer(r"\b\d+[A-Za-z]?\b", sent):
+                w = _STREET_WORD.search(sent, n.end(), n.end() + 30)
+                if w and n.start() <= rel < w.end() + 40:
+                    return True
+            return False
+    return bool(_ADDRESS_LINE.search(line))
 
 
 def _clean(t: str) -> str:
@@ -306,11 +356,12 @@ def _doc_tokens(name: str) -> frozenset:
 
 # ── Sentences ───────────────────────────────────────────────────────────────
 _LEAD_RE = re.compile(r"^(\s*(?:[•◦➤*\-]|\d+[.)])\s*)")
-_SENT_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(“\"'])")
 
 
 def _sentences(body: str) -> List[str]:
-    return [s for s in _SENT_SPLIT.split(body) if s.strip()]
+    # report_text's ONE splitter: never after 'No.' / 'Ltd.' / 'M/s.' / an initial
+    from backend.rag.report_text import split_sentences
+    return split_sentences(body)
 
 
 def _balanced(s: str) -> bool:
@@ -361,6 +412,22 @@ _RECEIPT_RE = re.compile(
     r"made\s+available|obtained|verified|enclosed|shared)\b", re.I)
 _DOC_WORD_RE = re.compile(r"\b(?:certificate|copy|copies|document|documents|bill|card|form|"
                           r"registration|proof|statement|list|lists|invoice|kyc)\b", re.I)
+# A receipt verb that states NON-receipt: negated ("were not provided", "yet to be
+# submitted") or still to come ("would be provided by email").
+_NOT_RECEIVED_PRE = re.compile(r"(?:\b(?:not|never|yet\s+to(?:\s+be)?|no\s+longer)\b(?:\s+\w+){0,2}|"
+                               r"\b(?:will|would|shall|to|may|might|could)\s+(?:be\s+)?(?:\w+\s+)?)\s*$",
+                               re.I)
+
+
+def _not_received(s: str) -> bool:
+    """True when EVERY receipt verb in `s` is negated or prospective."""
+    hits = list(_RECEIPT_RE.finditer(s))
+    return bool(hits) and all(_NOT_RECEIVED_PRE.search(s[max(0, m.start() - 40):m.start()])
+                              for m in hits)
+
+
+# A figure written AS money: 'Rs. 2,40,000', 'INR 50000', '₹ 1,000', '2,40,000/-'.
+_MONEY_RE = re.compile(r"(?:\brs\.?|\binr\b|₹)\s*(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s*/-", re.I)
 
 _TIME_RE = re.compile(r"\b(\d{1,2})[:.](\d{2})\s*(?:hrs?|hours)?\s*(am|pm|a\.m\.|p\.m\.)?|"
                       r"\b(\d{1,2})\s*(am|pm|a\.m\.|p\.m\.)", re.I)
@@ -540,6 +607,32 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: boo
                                  "same-unit sum)" % tm.group(1))
         if summed and not printed:
             srcs.append({"claim": "total", "derived": "same-unit sum of the item quantities"})
+    # an AMOUNT read only from a scanned page and stated by no other source is not
+    # printed as a definite figure until the surveyor confirms it
+    for mm in _MONEY_RE.finditer(s):
+        v = _num((mm.group(1) or mm.group(2) or "").rstrip(",."))
+        if v is not None and int(round(v)) in ev.unverified_amounts:
+            types.append("amount")
+            return types, srcs, ("AMOUNT_UNVERIFIED (%s is read only from a scanned page and no "
+                                 "other source states it)" % mm.group(0).strip())
+    # an EVENT DATE the documents state differently: no reading is stated as fact;
+    # a dispute is never resolved here
+    if ev.event_conflicts:
+        # the date each clause's EVENT governs (evidence_reconcile.clause_events, the
+        # association the reconciliation itself read) -- never every date in the
+        # sentence: 'the note dated X records that it arrived on Y' dates the arrival Y
+        from backend.rag.evidence_reconcile import clause_events
+        for evt, d, _t in clause_events(s):
+            c = ev.event_conflicts.get(evt) or {}
+            dated = {r["date"]: len(r.get("docs") or []) for r in c.get("readings") or []}
+            if d not in dated:
+                continue
+            types.append("event:" + evt.lower())
+            # every reading of a date the documents disagree on is disputed -- a
+            # stored record from an older rule that 'corroborated' one is no different
+            if len(dated) >= 2:
+                return types, srcs, ("EVENT_DATE_DISPUTED (the documents state different %s "
+                                     "dates - requires confirmation)" % evt.lower())
     for nm in _NUM_RE.finditer(s):
         v = _num(nm.group(0).rstrip(",."))
         if v is None:
@@ -576,12 +669,15 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: boo
             return types, srcs, ("DOCUMENT_STATUS_OUT_OF_SECTION (About the Insured describes "
                                  "the insured)")
         low = _stems(re.findall(r"[a-z]+", s.lower()))
-        for req in ev.requested:
-            rq = _stems(req)
-            if rq and rq <= low and not any(rq <= _stems(r) or _stems(r) <= rq
-                                            for r in ev.received if r):
-                return types, srcs, ("DOCUMENT_STATUS_UNSUPPORTED (%s is recorded as requested, "
-                                     "not received)" % " ".join(sorted(req)))
+        # "were NOT provided" / "would be provided by email" states that a requested
+        # document has NOT been received -- exactly what the record says
+        if not _not_received(s):
+            for req in ev.requested:
+                rq = _stems(req)
+                if rq and rq <= low and not any(rq <= _stems(r) or _stems(r) <= rq
+                                                for r in ev.received if r):
+                    return types, srcs, ("DOCUMENT_STATUS_UNSUPPORTED (%s is recorded as requested, "
+                                         "not received)" % " ".join(sorted(req)))
         srcs.append({"claim": "document_status", "document": "case record",
                      "excerpt": "documents collected / requested"})
     # EVENTS: a time / date is stated only as the event it was recorded for
@@ -877,6 +973,160 @@ def _verbatim_statement(s: str, ev: "Evidence") -> bool:
     return False
 
 
+# A sentence that only makes sense with the one before it: an anaphor whose referent
+# was in a removed sentence. Expletive 'it' ("It was stated that ...") refers back to
+# nothing and is not one.
+_ANAPHOR_START = re.compile(
+    r"^\s*(?:(?:however|thereafter|also),?\s+)?(?:they|them|these|those|such|the\s+same|the\s+said|"
+    r"the\s+above|which)\b", re.I)
+_BACKREF = re.compile(r"\b(?:the\s+same|the\s+said)\b", re.I)
+_THEY = re.compile(r"\b(?:they|them)\b", re.I)
+_NOT_PLURAL = {"this", "was", "has", "does", "his", "hers", "its", "premises", "address", "process",
+               "business", "access", "basis", "analysis", "status", "gross", "loss", "glass",
+               "class", "less", "unless", "across", "thus", "plus", "bonus", "versus", "focus"}
+
+
+# Who 'they' can be without a plural: a group or an organisation ('the insured
+# informed that they would submit ...', 'the CFS staff stated that they ...').
+_COLLECTIVE = {"insured", "staff", "people", "police", "team", "crew", "management", "personnel",
+               "company", "firm", "family", "department", "insurer", "insurers", "authority",
+               "administration", "office", "branch", "union", "committee", "board", "society"}
+
+
+_REFERENT = re.compile(r"\b(?:the\s+same|the\s+said|the\s+above|such|these|those)\s+"
+                       r"(?:[a-z]+\s+){0,2}?([a-z]{4,})\b", re.I)
+
+
+def _dangling(s: str, prior: str = "") -> bool:
+    """A sentence whose referent went with the removed sentence before it. 'The said
+    container' / 'these items' still has a referent when the KEPT text before it
+    names that noun (the whole word, singular or plural -- 'containment' is not
+    'container'); it is not removed then."""
+    m = _REFERENT.search(s)
+    if m:
+        noun = re.sub(r"(?<=[a-z]{3})(?:es|s)$", "", m.group(1).lower())
+        if re.search(r"\b" + re.escape(noun) + r"(?:es|e|s)?\b", prior or "", re.I):
+            return False
+    if _ANAPHOR_START.match(s) or _BACKREF.search(s):
+        return True
+    m = _THEY.search(s)
+    if not m:
+        return False
+    head = s[:m.start()]
+    plural = [w for w in re.findall(r"\b[A-Za-z]{4,}s\b(?!['’])", head)
+              if w.lower() not in _NOT_PLURAL and not re.search(r"(?:ss|us|is)$", w.lower())]
+    group = [w for w in re.findall(r"\b([A-Za-z]+)\b(?!['’]s)", head) if w.lower() in _COLLECTIVE]
+    return not (plural or group)
+
+
+def _fragment(s: str) -> bool:
+    """A sentence left incomplete: it ends on an abbreviation that announces a value
+    with no value after it ('bearing No.', 'by M/s.', 'Rs.'). A quantity is not one
+    ('found 12 Nos.'), and neither is a short sentence ('No casualty.')."""
+    m = re.search(r"(\S*)\s+(?:no|nos|m/s|rs|dated)\.?\s*$", " " + s.strip(), re.I)
+    return bool(m) and not re.fullmatch(r"[\d.,/()\-]+", m.group(1) or "")
+
+
+# An attribution to a NAMED document: "as recorded in the destuffing tally report, ..."
+_ATTR_LEAD = re.compile(r"\b(?:as\s+(?:recorded|stated|mentioned|noted|reflected|shown)\s+in|as\s+per|"
+                        r"according\s+to)\s+(?:the\s+)?", re.I)
+_DOC_WORDS = {"report", "sheet", "note", "notes", "minutes", "record", "form", "letter", "statement",
+              "survey", "tally", "challan", "invoice", "estimate", "certificate", "receipt"}
+
+
+def _attr_doc(s: str) -> Optional[Tuple[int, int, str]]:
+    """(start, end, name) of the document an attribution names: up to six words
+    after the lead, ending at the last document word ('destuffing tally report')."""
+    m = _ATTR_LEAD.search(s)
+    if not m:
+        return None
+    words = list(re.finditer(r"[A-Za-z][A-Za-z'’-]*", s[m.end():m.end() + 80]))[:6]
+    last = None
+    for i, w in enumerate(words):
+        if i and s[m.end() + words[i - 1].end():m.end() + w.start()].strip():
+            break                                    # a comma / stop ends the name
+        if w.group(0).lower() in _DOC_WORDS:
+            last = w
+    if not last:
+        return None
+    return m.end(), m.end() + last.end(), s[m.end():m.end() + last.end()]
+_ATTR_STOP = {"were", "was", "been", "have", "has", "had", "that", "this", "with", "from", "into",
+              "items", "item", "found", "condition", "recorded", "stated", "noted", "inside", "also",
+              "both", "there", "their", "which", "said", "subject", "being", "they", "them", "then",
+              "than", "such", "only", "each", "other", "after", "before", "under", "over", "about",
+              "were", "there", "these", "those", "would", "could", "should", "shall", "will", "made",
+              "same", "while", "where", "when", "upon", "all", "the"}
+_GENERIC_DOC = {"report", "sheet", "note", "notes", "minutes", "record", "form", "letter",
+                "copy", "document", "documents", "the", "of", "and"}
+
+
+def _check_attribution(s: str, ev: "Evidence") -> Tuple[str, Optional[str]]:
+    """(sentence, reason). A sentence attributing a claim to a NAMED claim document
+    that does not record it, while another claim document records all of it, names
+    the document that does. Anything less certain is left as written."""
+    hit = _attr_doc(s)
+    if not hit or not ev.passages:
+        return s, None
+    d0, d1, name = hit
+    want = {_stem5(w) for w in re.findall(r"[a-z]+", name.lower()) if w not in _GENERIC_DOC and len(w) > 2}
+    if not want:
+        return s, None
+    docs = sorted({d for d, _, _ in ev.passages})
+
+    def tokens(d):
+        return {_stem5(t) for t in _doc_tokens(d) | {
+            w for w in re.findall(r"[a-z]+", str(ev.doc_labels.get(d) or "").lower())
+            if w not in _GENERIC_DOC and len(w) > 2}}
+    named = [d for d in docs if want & tokens(d)]
+    if len(named) != 1:
+        return s, None
+    claim = s[d1:] if len(s[d1:].split()) >= 3 else s[:d0]
+    words = {w for w in re.findall(r"[a-z]{4,}", claim.lower()) if w not in _ATTR_STOP}
+    if not words:
+        return s, None
+    text_of = {d: " ".join(t for dd, _, t in ev.passages if dd == d).lower() for d in docs}
+    has = lambda d: {w for w in words if re.search(r"\b" + re.escape(w[:6]), text_of[d])}
+    if has(named[0]) == words:
+        return s, None
+    other = [d for d in docs if d != named[0] and has(d) == words]
+    if len(other) != 1 or not ev.doc_labels.get(other[0]):
+        return s, None
+    new = s[:d0] + ev.doc_labels[other[0]] + s[d1:]
+    return new, ("ATTRIBUTION_CORRECTED (the %s does not record it; the %s does)"
+                 % (ev.doc_labels.get(named[0]) or named[0], ev.doc_labels[other[0]]))
+
+
+def _stem5(w: str) -> str:
+    return str(w or "")[:5]
+
+
+def _strip_disputed_dates(sent: str, ev: "Evidence") -> Tuple[str, str]:
+    """(sentence, reason): 'destuffed on <date> [at <time>]' where the documents date
+    that event differently loses only the date phrase -- the event and the rest of
+    the sentence are not in dispute. A date not in that form is left to _check."""
+    if not ev.event_conflicts:
+        return sent, ""
+    from backend.rag.evidence_reconcile import clause_events
+    out, cut = sent, []
+    for evt, d, _t in clause_events(sent):
+        c = ev.event_conflicts.get(evt) or {}
+        if d not in {r.get("date") for r in c.get("readings") or [] if isinstance(r, dict)} \
+                or len(c.get("readings") or []) < 2:
+            continue
+        dd, mm, yy = d.split("-")
+        date = (r"0?%d[-/.]0?%d[-/.](?:%s|%s)" % (int(dd), int(mm), yy, yy[2:]))
+        rx = re.compile(r",?\s+on\s+" + date + r"(?!\d)(?:\s*(?:at|@)?\s*\d{1,2}[:.]\d{2}"
+                        r"(?:\s*(?:hrs?|hours)\b)?)?", re.I)
+        new = rx.sub("", out, count=1)
+        if new != out:
+            out = new
+            cut.append("%s %s" % (evt.lower(), d))
+    if not cut:
+        return sent, ""
+    return out, ("EVENT_DATE_DISPUTED (%s - the documents state different dates, the date "
+                 "is removed, requires confirmation)" % ", ".join(cut))
+
+
 def guard_text(text: str, ev: "Evidence", perils: set, section: str
                ) -> Tuple[str, List[Dict[str, Any]]]:
     """(guarded text, sentence records). Bullet markers and paragraphs kept; a
@@ -884,15 +1134,42 @@ def guard_text(text: str, ev: "Evidence", perils: set, section: str
     record of each atomic claim it holds (`claims`); `evidence` lists their sources."""
     recs: List[Dict[str, Any]] = []
     out_lines = []
+    kept_before: List[str] = []          # sentences kept on earlier lines of the section
     for line in str(text or "").split("\n"):
         m = _LEAD_RE.match(line)
         lead, body = (m.group(1), line[m.end():]) if m else ("", line)
         if not body.strip():
             out_lines.append(line)
             continue
+        if ev.identifiers:
+            # an identifier the documents read differently: the corroborated reading
+            # replaces one that fails its format check; a disputed one never prints
+            from backend.rag.evidence_reconcile import apply_identifiers
+            body, _chg = apply_identifiers(body, ev.identifiers)
+            for c in _chg:
+                recs.append({"section": section, "text": c, "status": "identifier",
+                             "reason": "IDENTIFIER_RECONCILED (%s)" % c})
         keep = []
+        removed_before = False
         for sent in _sentences(body):
             sent = sent.strip()
+            if removed_before and _dangling(sent, " ".join(keep + kept_before)):
+                # its subject went with the sentence before it ("they would be provided
+                # by email" after the documents sentence was removed): no orphan
+                recs.append({"section": section, "text": sent, "status": "removed",
+                             "reason": "DEPENDS_ON_REMOVED_SENTENCE (its referent was removed)",
+                             "claims": [assess(sent, ev, perils, section)]})
+                continue
+            removed_before = False
+            _orig = sent
+            sent, _why_date = _strip_disputed_dates(sent, ev)
+            if _why_date:
+                recs.append({"section": section, "text": sent, "status": "kept", "trimmed": _orig,
+                             "reason": _why_date})
+            sent, _why_attr = _check_attribution(sent, ev)
+            if _why_attr:
+                recs.append({"section": section, "text": sent, "status": "attribution",
+                             "reason": _why_attr})
             # With a pending statement, deal with its explicit or bare
             # testimonial attribution before the no-verbatim rule.  Otherwise an
             # exact statement-only fact would be removed for the wrong reason
@@ -906,6 +1183,11 @@ def guard_text(text: str, ev: "Evidence", perils: set, section: str
                 new, why = "", "TESTIMONY_VERBATIM_REPEAT (a statement sentence copied outside the quote)"
             else:
                 new, why = _guard_sentence(sent, ev, perils, section)
+            if new and _fragment(new):
+                new, why = "", (why or "") + ("; " if why else "") + \
+                    "FRAGMENT (an incomplete sentence is never printed)"
+            if not new or why:
+                removed_before = True
             if new:
                 keep.append(new)
                 cl = [assess(c.strip(), ev, perils, section, _attributed_head(new))
@@ -925,12 +1207,35 @@ def guard_text(text: str, ev: "Evidence", perils: set, section: str
                              "reason": why, "claims": [assess(sent, ev, perils, section)]})
         if keep:
             out_lines.append(lead + " ".join(keep))
+            kept_before.extend(keep)
     out = re.sub(r"\n{3,}", "\n\n", "\n".join(out_lines)).strip()
     return out, recs
 
 
 GUARDED_KEYS = ("fire_circumstances", "fire_nature_extent", "fire_observations",
                 "fire_pp_cause", "about_the_insured")
+# The model-written prose of the OTHER report families: the case-level narrative
+# every report shares (repo_narrative's prefetch pass) and each report type's own
+# sections. Exact fields are never model-written and never listed here.
+COMMON_PROSE_KEYS = ("page1_survey_brief", "preamble", "about_the_insured",
+                     "project_description", "item_description")
+_REPORT_PROSE = {"ILA": ("ila_occurrence",),
+                 "FSR": ("incident_in_brief", "cause_of_loss", "nature_extent_of_damage",
+                         "observation_and_findings", "our_observations")}
+# every key the contract may be asked to check, whatever wrote it
+MODEL_PROSE_KEYS = tuple(dict.fromkeys(GUARDED_KEYS + COMMON_PROSE_KEYS
+                                       + _REPORT_PROSE["ILA"] + _REPORT_PROSE["FSR"]))
+
+
+def prose_keys(report_type: str = "ILA", department: str = "") -> Tuple[str, ...]:
+    """The model-written prose a report of this family prints, in reading order:
+    the Fire ILA's own sections for a Fire ILA, else the common narrative plus the
+    report type's sections. ONE contract for every family; what is checked never
+    depends on the department (the peril comes from the recorded cause, perils_of)."""
+    rt = str(report_type or "ILA").strip().upper()
+    if str(department or "").strip().lower() == "fire" and rt != "FSR":
+        return GUARDED_KEYS
+    return COMMON_PROSE_KEYS + _REPORT_PROSE.get(rt, _REPORT_PROSE["ILA"])
 
 
 def _norm_words(s: str) -> List[str]:
@@ -1003,6 +1308,24 @@ def apply(fields: Dict[str, Any], prov: Dict[str, Any], ev: Evidence,
             fields[k] = new
     removed = [r for r in recs if (r["status"] == "removed" or r.get("trimmed"))
                and not str(r.get("reason") or "").startswith(REPEAT_TAG)]
+    # what a generation already removed (persisted with the asset) stays named: the
+    # text read back is the guarded text, so this run alone would find nothing
+    try:
+        _prev_removed = json.loads(fields.get(REMOVED_KEY) or "[]")
+    except (TypeError, ValueError):
+        _prev_removed = []
+    _seen_rm = set()
+    removed_all = []
+    for r in [x for x in _prev_removed if isinstance(x, dict)] + [
+            {"section": r["section"], "text": r.get("trimmed") or r["text"],
+             "reason": str(r.get("reason") or "")} for r in removed]:
+        k = (r.get("section"), r.get("text"), r.get("reason"))
+        if k not in _seen_rm:
+            _seen_rm.add(k)
+            removed_all.append(r)
+    if removed_all:
+        fields[REMOVED_KEY] = json.dumps(removed_all, ensure_ascii=False)
+    removed = removed_all
     fields[SUPPORT_KEY] = json.dumps({"version": VERSION, "perils": sorted(perils),
                                       "sentences": recs}, ensure_ascii=False)
     prev = [n.strip() for n in str(fields.get("_coverage_notes") or "").split(";")
@@ -1082,7 +1405,11 @@ def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
                                      "page1_survey_brief", "project_description",
                                      "item_description", "fire_insured_claim",
                                      "fire_provision_text", "insured_claim",
-                                     "fire_semantic", "_fire_seed", "_regarding_full"}
+                                     "fire_semantic", "_fire_seed", "_regarding_full",
+                                     # reconciliation findings and removal records are
+                                     # surveyor notes about the evidence, not evidence
+                                     "_identifier_readings", "_event_readings",
+                                     "_unverified_amounts", "_insured_interest", REMOVED_KEY}
     values = [str(v) for k, v in (fields or {}).items()
               if k not in narrative and k != "_narrative_quality" and isinstance(v, (str, int, float))
               and not str(k).startswith("fire_pp_")]
@@ -1097,10 +1424,23 @@ def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
     intim = [str((fields or {}).get(k) or "") for k in INTIMATION_DATE_KEYS]
     from backend.rag.statement_fidelity import verified_statement
     testimony = verified_statement(fields, prov)
+    # the cross-document reconciliation's findings (repo_fill.reconcile_facts)
+    from backend.rag import evidence_reconcile as _ER
+    idents = _json_list((fields or {}).get(_ER.IDENTIFIER_KEY))
+    try:
+        econf = json.loads((fields or {}).get(_ER.EVENT_KEY) or "{}")
+    except (TypeError, ValueError):
+        econf = {}
+    unver = [x.get("amount") for x in _json_list((fields or {}).get(_ER.UNVERIFIED_AMOUNTS_KEY))
+             if isinstance(x, dict)]
+    labels = {d: _ER.doc_label(repo, d) for d in {d for d, _, _ in passages}}
     return Evidence(passages, values, qty, received, requested, times,
                     testimony=testimony, intimation_dates=intim,
                     statement_text=str((fields or {}).get("fire_eyewitness") or ""),
-                    doc_types=doc_types, statement_pending=bool(s_doc) and not testimony)
+                    doc_types=doc_types, statement_pending=bool(s_doc) and not testimony,
+                    identifiers=[r for r in idents if isinstance(r, dict)],
+                    event_conflicts=econf if isinstance(econf, dict) else {},
+                    unverified_amounts=unver, doc_labels=labels)
 
 
 # The case-record keys that hold the date the loss was intimated to the insurer.

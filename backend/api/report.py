@@ -26,7 +26,7 @@ from backend.rag.query_engine import extract_report_fields, extract_report_field
 from backend.rag.report_text import (
     fmt_money, money_in_text, normalize_list_text, is_list_text,
     to_english_text, parse_list, BULLET, SUB_BULLET, canonical_party,
-    strip_extraction_language, MD_UNDERSCORE_RE, NUM_UNIT_RE,
+    strip_extraction_language, MD_UNDERSCORE_RE, space_number_units,
     collapse_source_soft_wraps, smart_title, style_prose, is_shouting,
     strip_heading_for, strip_section_heading, clean_address, is_cause_phrase, cause_core,
     CLIENT_DOC_LABELS,
@@ -189,7 +189,13 @@ NARRATIVE_ASSET_KEY = "narrative_asset"
 #            a record, verified statement facts only ATTRIBUTED with their meaning
 #            locked, never copied outside the quote; observations are findings,
 #            never an item inventory (the affected-items table carries that)
-_NARRATIVE_ASSET_VERSION = {"fire_ila": "fire-n6"}
+#   fire-n7  2026-10-12: the generation-time guard no longer cuts a sentence after
+#            'No.' / 'Ltd.', reads a fact inside an OCR paragraph that also holds an
+#            address, keeps "were not provided", drops a sentence left dangling,
+#            reconciles identifiers / event dates / scanned amounts, and records
+#            its removals with the asset (an n6 asset holds sentences cut by the old
+#            rules: it is regenerated on the next EXPLICIT request, never on a read)
+_NARRATIVE_ASSET_VERSION = {"fire_ila": "fire-n7"}
 
 
 def _narrative_profile(report_type: str, department: str = "") -> str:
@@ -230,6 +236,9 @@ def _write_narrative_asset(session_id: str, report_type: str,
     gates = _narrative_gates(fields.get('_lifecycle_gates'))
     if gates:
         payload['_lifecycle_gates'] = json.dumps(gates, ensure_ascii=False)
+    if str(fields.get(_NARRATIVE_REMOVED_KEY) or "").strip():
+        # the generation's own guard removals: the read path names them from here
+        payload[_NARRATIVE_REMOVED_KEY] = str(fields[_NARRATIVE_REMOVED_KEY])
     try:
         path = _narrative_asset_path(session_id, report_type)
         from backend.rag.atomic_state import write_json
@@ -239,6 +248,7 @@ def _write_narrative_asset(session_id: str, report_type: str,
 
 
 _NARRATIVE_STAGES = ('PRE_NARRATIVE', 'POST_NARRATIVE')
+_NARRATIVE_REMOVED_KEY = "_narrative_removed"     # narrative_guard.REMOVED_KEY
 
 
 def _narrative_gates(raw) -> Dict[str, Any]:
@@ -294,6 +304,8 @@ def _saved_narrative(session_id: str, report_type: str, keys,
                     out[NARRATIVE_ASSET_KEY] = str(sf[NARRATIVE_ASSET_KEY]).strip()
                     if _narrative_gates(sf.get('_lifecycle_gates')):
                         out['_lifecycle_gates'] = sf['_lifecycle_gates']
+                    if str(sf.get(_NARRATIVE_REMOVED_KEY) or "").strip():
+                        out[_NARRATIVE_REMOVED_KEY] = str(sf[_NARRATIVE_REMOVED_KEY])
     except Exception as e:
         log.debug("saved narrative read skipped (%s): %s", report_type, e)
     if NARRATIVE_ASSET_KEY in out:
@@ -314,6 +326,8 @@ def _saved_narrative(session_id: str, report_type: str, keys,
                         out[NARRATIVE_ASSET_KEY] = str(snap[NARRATIVE_ASSET_KEY]).strip()
                     if _narrative_gates(snap.get('_lifecycle_gates')):
                         out.setdefault('_lifecycle_gates', snap['_lifecycle_gates'])
+                    if str(snap.get(_NARRATIVE_REMOVED_KEY) or "").strip():
+                        out.setdefault(_NARRATIVE_REMOVED_KEY, str(snap[_NARRATIVE_REMOVED_KEY]))
         except Exception as e:
             log.debug("narrative asset read skipped (%s): %s", report_type, e)
     if NARRATIVE_ASSET_KEY in out:
@@ -449,17 +463,135 @@ def _resolve_narrative(req: "ReportRequest", fields: Dict[str, Any],
                                               keys, rtype == "FSR", generate)
         finally:
             _release_narrative_lock(_key)
-    if _is_fire_ila(dept, rtype):
-        _guard_fire_narrative(req.session_id, fields, prov)
+    _guard_report_narrative(req.session_id, fields, prov, rtype, dept, obs)
+
+
+def _guard_report_narrative(session_id: str, fields: Dict[str, Any], prov: Dict[str, Any],
+                            report_type: str, department: str, obs=None) -> None:
+    """The ONE read-path evidence contract for every report family: the Fire ILA's
+    sections (with the statement gate), else the report type's sections AND the
+    common case narrative (narrative_guard.prose_keys) -- before the Builder, the
+    report data or a renderer sees them. A value the guard changes keeps the
+    fingerprint of the text it rejected (`superseded_fp`), so an older Builder
+    autosave of that text is never mistaken for the surveyor's own edit."""
+    from backend.rag.narrative_guard import prose_keys
+    fire = _is_fire_ila(department, report_type)
+    keys = prose_keys(report_type, department)
+    before = {k: fields.get(k) for k in keys if isinstance(fields.get(k), str)}
+    if fire:
+        _guard_fire_narrative(session_id, fields, prov)
+    else:
+        # the deterministic composition (finalise_ila_occurrence) is added after this
+        _guard_fire_narrative(session_id, fields, prov, keys=keys)
+    for k, old in before.items():
+        if fields.get(k) != old:
+            _mark_superseded(prov, k, [old])
+    for k in list(obs or {}):
+        if k in keys:
+            obs[k] = fields.get(k, "")
+
+
+def _text_fps(key: str, texts) -> set:
+    """Fingerprints of model texts as stored AND as the Builder was handed them
+    (styled): formatting never changes a fingerprint, an edit of the words does."""
+    out = set()
+    for t in texts or ():
+        if isinstance(t, str) and t.strip():
+            out.add(_fire_fp(t))
+            out.add(_fire_fp(_report_style_fields({key: t}).get(key, t)))
+    return {x for x in out if x}
+
+
+def _mark_superseded(prov: Optional[Dict[str, Any]], key: str, texts) -> None:
+    """Record model texts that are NOT the current narrative of `key` (rejected by
+    the evidence contract, or a saved copy older rules / earlier evidence wrote):
+    a Builder autosave equal to one is never the surveyor's own edit."""
+    fps = _text_fps(key, texts)
+    if prov is None or not fps:
+        return
+    cur = set((prov.get(key) or {}).get("superseded_fp") or ())
+    prov[key] = dict(prov.get(key) or {}, superseded_fp=sorted(cur | fps))
+
+
+def _narrative_copies(session_id: str, report_type: str, department: str,
+                      ref_no: str = "") -> List[Dict[str, Any]]:
+    """Every saved copy of this report type's narrative, UNFILTERED (the workspace
+    report, the case's asset file, the field-cache snapshot). A read."""
+    rt = str(report_type or "ILA").strip().upper()
+    out: List[Dict[str, Any]] = []
+    try:
+        path = _workspace_report_path(session_id, rt)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                doc = json.load(f) or {}
+            if (not doc.get("department")
+                    or str(doc["department"]).casefold() == str(department).casefold()):
+                vals = dict(doc.get("detailed_observations") or {})
+                vals.update(doc.get("fields") or {})
+                out.append(vals)
+    except Exception as e:
+        log.debug("workspace narrative copy unreadable: %s", e)
+    try:
+        path = _narrative_asset_path(session_id, rt)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                out.append(json.load(f) or {})
+    except Exception as e:
+        log.debug("narrative asset copy unreadable: %s", e)
+    if ref_no:
+        try:
+            from backend.rag.field_cache import load_report_type_fields
+            out.append(load_report_type_fields(ref_no, rt) or {})
+        except Exception as e:
+            log.debug("field-cache narrative copy unreadable: %s", e)
+    return [c for c in out if isinstance(c, dict)]
+
+
+def narrative_state(session_id: str, report_type: str, department: str,
+                    fields: Dict[str, Any]) -> Tuple[str, str, Dict[str, List[str]]]:
+    """(state, reason, superseded) of this report type's narrative -- a READ.
+
+    state      'ready' when the fields carry a current asset; 'stale' when a saved
+               asset exists but older narrative rules (NARRATIVE_RULES_CHANGED) or an
+               earlier source revision (SOURCE_REVISION_CHANGED) wrote it -- it is
+               never served, and regenerating it is the surveyor's explicit, billed
+               decision; 'missing' when none was ever written.
+    superseded {key: [fingerprint]} of every saved copy that is not current, so an
+               autosave of one is never taken for the surveyor's edit."""
+    rt = str(report_type or "ILA").strip().upper()
+    keys = _narrative_keys(rt, department)
+    ready = bool(str(fields.get(NARRATIVE_ASSET_KEY) or "").strip()
+                 or all(str(fields.get(k) or "").strip() for k in keys))
+    rev = str(fields.get("source_revision") or "")
+    reason, superseded = "", {}
+    for vals in _narrative_copies(session_id, rt, department,
+                                  str(fields.get("ref_no") or fields.get("akg_ref") or "")):
+        texts = {k: vals.get(k) for k in keys if str(vals.get(k) or "").strip()}
+        if not (texts or str(vals.get(NARRATIVE_ASSET_KEY) or "").strip()):
+            continue
+        why = ("" if _marker_ok(vals.get(NARRATIVE_ASSET_KEY), rt, department)
+               else "NARRATIVE_RULES_CHANGED")
+        if not why and rev and str(vals.get("source_revision") or "") not in ("", rev):
+            why = "SOURCE_REVISION_CHANGED"
+        if not why:
+            continue                       # a current copy
+        reason = reason or why
+        for k, t in texts.items():
+            if t != fields.get(k):
+                superseded.setdefault(k, set()).update(_text_fps(k, [t]))
+    state = "ready" if ready else ("stale" if reason else "missing")
+    return state, (reason if state == "stale" else ""), {k: sorted(v) for k, v in superseded.items()}
 
 
 def _guard_fire_narrative(session_id: str, fields: Dict[str, Any],
-                          prov: Dict[str, Any]) -> None:
-    """The EVIDENCE CONTRACT over the Fire narrative AS READ (saved or new), before
+                          prov: Dict[str, Any], keys=None) -> None:
+    """The EVIDENCE CONTRACT over a report's narrative AS READ (saved or new), before
     the Builder or a renderer sees it: every material claim of a model-written
-    section is checked against the case's claim evidence (narrative_guard) and the
-    statement passes its fidelity gate (statement_fidelity). Deterministic, zero AI,
-    idempotent; a surveyor's own edit is applied after this and is never touched."""
+    section is checked against the case's claim evidence (narrative_guard) and, for
+    Fire, the statement passes its fidelity gate (statement_fidelity). `keys` names
+    another report family's sections (Engineering / Marine ILA occurrence, the FSR
+    sections). Deterministic, zero AI, idempotent; a surveyor's own edit is applied
+    after this and is never touched."""
     try:
         from backend.rag import narrative_guard as NG
         from backend.rag import statement_fidelity as SF
@@ -471,6 +603,9 @@ def _guard_fire_narrative(session_id: str, fields: Dict[str, Any],
         contracts = _schedule_docs(repo)
         passages = NG.passages_from_bundle(repo["_cache_bundle"], contracts)
         fields[NG.EVENT_TIMES_KEY] = json.dumps(NG.event_times(passages), ensure_ascii=False)
+        if keys:
+            NG.apply(fields, prov, NG.evidence_for(repo, fields, contracts, prov), keys=keys)
+            return
         # the statement's gate first: only VERIFIED testimony may support a fact
         # elsewhere (attributed), so the guard reads the gated record
         from backend.rag.ingestion import session_upload_dir
@@ -489,6 +624,13 @@ def _guard_fire_narrative(session_id: str, fields: Dict[str, Any],
 def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
                               is_fsr, generate: bool = True) -> None:
     dept = getattr(req, "department", "") or ""
+    try:
+        # saved copies older rules or earlier evidence wrote: never an "edit"
+        for _k, _fps in narrative_state(req.session_id, rtype, dept, fields)[2].items():
+            cur = set((prov.get(_k) or {}).get("superseded_fp") or ())
+            prov[_k] = dict(prov.get(_k) or {}, superseded_fp=sorted(cur | set(_fps)))
+    except Exception as _e:
+        log.debug("superseded narrative copies not read: %s", _e)
     if not force:
         saved = _saved_narrative(
             req.session_id, rtype, keys,
@@ -523,6 +665,8 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
     if not narr:
         return
     _merge_narrative_gates(fields, (narr.get("fields") or {}).get("_lifecycle_gates"))
+    if (narr.get("fields") or {}).get(_NARRATIVE_REMOVED_KEY):
+        fields[_NARRATIVE_REMOVED_KEY] = narr["fields"][_NARRATIVE_REMOVED_KEY]
     src = f"{rtype.lower()}_narrative"
     for k, v in (narr.get("fields") or {}).items():
         if v and k in keys:
@@ -574,6 +718,7 @@ def _ensure_report_type_narrative(session_id: str, fields: Dict[str, Any],
                                   sub_type: str = "Solar",
                                   department: str = "Engineering",
                                   generate: bool = True,
+                                  regenerate: bool = False,
                                   ) -> Dict[str, Any]:
     """Return `fields` carrying the occurrence family of THIS report type.
 
@@ -590,16 +735,19 @@ def _ensure_report_type_narrative(session_id: str, fields: Dict[str, Any],
     keys = _narrative_keys(rtype, department)
     _fire = _is_fire_ila(department, rtype)
     out = dict(fields or {})
-    if (all(str(out.get(k) or "").strip() for k in keys)
+    if (not (regenerate and generate) and all(str(out.get(k) or "").strip() for k in keys)
             and not _NARRATIVE_ASSET_VERSION.get(_narrative_profile(rtype, department))):
-        # Nothing to generate — but the asset still has to be FINAL before the
-        # Report Builder shows it, or the Builder holds the model's bullets
-        # while the report prints the composed section. Idempotent.
+        # Nothing to generate — but the evidence contract still runs (an FSR's
+        # sections come from the prefetch: unchecked, the Builder was handed text
+        # the report then removed, and its autosave printed it as an "edit"), and
+        # the asset has to be FINAL before the Report Builder shows it. Idempotent.
+        _guard_report_narrative(session_id, out, {}, rtype, department)
         return (finalise_ila_occurrence(out) if rtype != "FSR" and not _fire
                 else out)
     try:
         req = ReportRequest(session_id=session_id, department=department,
-                            report_type=rtype, sub_type=sub_type)
+                            report_type=rtype, sub_type=sub_type,
+                            force_regenerate=bool(regenerate and generate))
         prov: Dict[str, Any] = {}
         # The on-demand occurrence narrative is a billed call made OUTSIDE the
         # prefetch; without its own scope it reached no case ledger at all.
@@ -689,9 +837,11 @@ class ReportRequest(BaseModel):
     hidden_sections: Optional[list] = None            # ["1. INSURED DETAIL", ...]
     photo_paths: Optional[list] = None                # absolute paths for Section 10
     header_overrides: Optional[Dict[str, str]] = None # {ref_no, date, regarding}
-    department: str = "Engineering"
+    # Blank = the format the case's own claim record names (resolve_report_profile);
+    # a claim no format covers is CONFIRMATION_REQUIRED -- never a silent Engineering.
+    department: str = ""
     report_type: str = "ILA"
-    sub_type: str = "Solar"
+    sub_type: str = ""
     insurer_name: str = ""
     include_observation: bool = True
     # When False (default), FSR will NOT re-run the expensive Sonnet narrative
@@ -699,6 +849,10 @@ class ReportRequest(BaseModel):
     # downloads are fast and cost no tokens). The UI sets this True only on an
     # explicit "Regenerate" action after the user edits fields.
     force_regenerate: bool = False
+    # FINAL issue (True) vs a preliminary draft (False): a final report is refused
+    # while a critical material conflict is neither confirmed nor acknowledged by
+    # the surveyor (evidence_reconcile.confirmation_status). A draft never is.
+    finalize: bool = False
 
 class ReportJobStartRequest(BaseModel):
     request: ReportRequest
@@ -709,9 +863,48 @@ class ReportFieldsRequest(BaseModel):
     selected_documents: Optional[list] = None
     use_cached: bool = True
     force_refresh: bool = False
-    department: str = "Engineering"
+    department: str = ""
     report_type: str = "ILA"
-    sub_type: str = "Solar"
+    sub_type: str = ""
+
+
+# An explicitly requested department keeps the sub-type an older client relied on.
+_DEFAULT_SUB_TYPE = {"engineering": "Solar", "fire": "Fire"}
+
+
+def resolve_report_profile(session_id: str, department: str = "", report_type: str = "",
+                           sub_type: str = "") -> Tuple[Optional[Tuple[str, str, str]], Dict[str, Any]]:
+    """((department, report_type, sub_type), {}) for a report request, or (None, the
+    profile state) when the request names no department and the case's own claim
+    record names no format (upload.report_profile_state: CONFIRMATION_REQUIRED). A
+    department the request names is used as named -- an explicit Engineering client
+    is unchanged -- and nothing ever falls back to Engineering. A read: no provider."""
+    dept = str(department or "").strip()
+    rtype = str(report_type or "").strip().upper()
+    sub = str(sub_type or "").strip()
+    if not dept:
+        from backend.api.upload import report_profile_state
+        state = report_profile_state(session_id)
+        if state.get("status") != "RESOLVED" or not state.get("department"):
+            return None, state
+        dept = state["department"]
+        rtype = rtype or str(state.get("report_type") or "")
+        sub = sub or str(state.get("sub_type") or "")
+    return (dept, rtype or "ILA", sub or _DEFAULT_SUB_TYPE.get(dept.lower(), "")), {}
+
+
+def _profile_or_409(session_id: str, department: str = "", report_type: str = "",
+                    sub_type: str = "") -> Tuple[str, str, str]:
+    """resolve_report_profile, or HTTP 409 REPORT_PROFILE_CONFIRMATION_REQUIRED: an
+    unidentified claim is never prepared, billed or rendered on a guessed format."""
+    prof, state = resolve_report_profile(session_id, department, report_type, sub_type)
+    if prof is None:
+        from backend.rag.report_contract import diagnostic
+        raise HTTPException(409, dict(diagnostic(
+            "REPORT_PROFILE_CONFIRMATION_REQUIRED", "PRE_INGEST",
+            detail=str(state.get("reason") or "choose the report format that fits this loss"),
+            confirmation_required=True), profile=state))
+    return prof
 
 
 def _set_job(jid,p): set_report_job(jid,p)
@@ -1206,8 +1399,24 @@ def _smart_caps(v: str, word_wise: bool = False) -> str:
         return w.capitalize() if len(w) > 2 else (w.capitalize() if w.isalpha() else w)
     # split on any run of whitespace (nbsp included) but keep it, so odd
     # OCR spacing does not glue a whole line into one "word"
-    return "".join(p if p.isspace() else fix_word(p)
-                   for p in re.split(r"(\s+)", s))
+    out, prev = [], ""
+    for p in re.split(r"(\s+)", s):
+        if p.isspace() or not p:
+            out.append(p)
+            continue
+        core = p.strip(",.:;")
+        # an office / block / sector NUMBER in roman numerals stays one ('Business
+        # Office XIX', 'Phase II'), never 'Xix'
+        out.append(p.upper() if len(core) >= 2 and _ROMAN_RE.fullmatch(core.upper())
+                   and prev.upper().strip(",.:;") in _ROMAN_AFTER else fix_word(p))
+        prev = p
+    return "".join(out)
+
+
+_ROMAN_RE = re.compile(r"M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})")
+_ROMAN_AFTER = frozenset(("OFFICE", "BLOCK", "SECTOR", "PHASE", "WARD", "UNIT", "FLOOR", "WING",
+                          "DIVISION", "DIVN", "BRANCH", "ZONE", "STAGE", "PART", "SECTION", "SEC",
+                          "LANE", "CELL", "GATE", "PLANT", "DO", "BO", "RO"))
 
 # ── Annexure numbering ────────────────────────────────────────────────────────
 # Citations are written by the narrative model as document NAMES (a model cannot
@@ -2035,11 +2244,27 @@ def _v2_regroup(all_secs, raw, report_type):
 _FEATURES_EMPTY = "EMPTY"
 
 
+def _case_ref(report: dict, raw: Optional[dict] = None, default: str = "") -> str:
+    """The case reference a report prints and is filed under: the Builder's header
+    edit, else the CASE RECORD's reference (ref_no, the job number), else one a
+    document prints (akg_ref). A document's reference is read by OCR from a
+    handwritten form (one digit misread) and never outranks the case record's."""
+    raw = (report.get("raw_fields") or {}) if raw is None else raw
+    hdr = report.get("header_overrides") or raw.get("_header_overrides") or {}
+    if isinstance(hdr, str):
+        try:
+            hdr = json.loads(hdr) or {}
+        except ValueError:
+            hdr = {}
+    hdr = hdr if isinstance(hdr, dict) else {}
+    # report["ref_no"] is the insurer's CLAIM number (_build_report): a last resort only
+    return _gc(hdr.get("ref_no") or raw.get("ref_no") or raw.get("akg_ref")
+               or report.get("ref_no") or default).strip()
+
+
 def _case_slug(report: dict) -> str:
     """AKG/DL/26-27/02569 -> AKG_26-27_02569 (report-type independent)."""
-    raw_f = report.get("raw_fields", {}) or {}
-    hdr = report.get("header_overrides") or raw_f.get("_header_overrides") or {}
-    ref = str(hdr.get("ref_no") or raw_f.get("akg_ref") or report.get("ref_no") or "")
+    ref = _case_ref(report)
     m = re.search(r"(\d{2}-\d{2})[/\\](\d{3,6})", ref)
     if m:
         return f"AKG_{m.group(1)}_{m.group(2).zfill(5)}"
@@ -2386,7 +2611,7 @@ def _write_features_json(report: dict, reports_dir: str,
         sections.update(_build_features(report))
 
         payload.update({
-            "case": str(raw.get("akg_ref", "") or report.get("ref_no", "")),
+            "case": _case_ref(report, raw),
             "case_no": slug,
             "report_types": types + [rt],
             "latest_report_type": rt,
@@ -2447,7 +2672,7 @@ def _strip_md(text):
     return _gc(text).strip()
 def _fix_spacing(text):
     if not text: return ""
-    text = NUM_UNIT_RE.sub(r"\1 \2", text)
+    text = space_number_units(text)
     for o,n in [("GROUNDMOUNTED","GROUND MOUNTED"),("SOLARPOWERPLANT","SOLAR POWER PLANT")]:
         text = text.replace(o,n)
     return text
@@ -3404,7 +3629,23 @@ def _name_in_spec(name: str, spec: str) -> bool:
     n = _norm_item_text(name)
     if not n:
         return True
-    return any(_norm_item_text(ln) == n for ln in str(spec or "").split("\n"))
+    if any(_norm_item_text(ln) == n for ln in str(spec or "").split("\n")):
+        return True
+    # The name IS one line's item, up to an OCR spelling variant (one letter
+    # misread): every word of the name is in the line and every word of the
+    # line's ITEM part (before its bracketed / dashed specification) is in the
+    # name. 'Theft/DC cable got Theft' over 'DC Cable 4 sq mm' is still two facts.
+    from difflib import SequenceMatcher
+    words = lambda s: [w for w in re.findall(r"[a-z0-9]+", _norm_item_text(s)) if len(w) > 2]
+    has = lambda ws, pool: all(any(w == x or (min(len(w), len(x)) >= 5 and
+                                              SequenceMatcher(None, w, x).ratio() >= 0.84)
+                                   for x in pool) for w in ws)
+    nw = words(name)
+    for ln in str(spec or "").split("\n"):
+        item = re.split(r"\(|\s[-–—]\s", re.sub(r"^\s*[•◦➤*\-]\s*", "", ln), 1)[0]
+        if nw and has(nw, words(ln)) and has(words(item), nw):
+            return True
+    return False
 
 
 def _compose_affected_items(raw, is_fsr=False):
@@ -4037,6 +4278,10 @@ FIRE_EXCESS_UNDECIDED = ("Applicability to this loss requires confirmation; the 
                          "recorded in the policy are listed below.")
 FIRE_EXCESS_INVENTORY_LABEL = "EXCESS PROVISIONS RECORDED IN THE POLICY"
 FIRE_SI_RECORDED = "Applicability of these recorded values to this loss requires confirmation."
+# The applicable values the policy records are LIMITS of indemnity (any one
+# accident / any one year / liability), not sums insured: no total is stated.
+FIRE_TOTAL_SI_LIMITS = ("The policy records limits of indemnity for this cover, not a total "
+                        "insured amount; see the values below.")
 _FIRE_SLOT = f"[{FIRE_USER_FILL}]"
 FIRE_USER_FILL_RE = re.compile(r"\[?To Be Filled By User\]?", re.I)
 FIRE_USER_FILL_HEX = "#C00000"
@@ -4381,6 +4626,30 @@ def _client_doc_refers(doc_type) -> str:
     return f"The {lbl} refers" if lbl else "The documents on record refer"
 
 
+def _event_dispute_line(raw: dict) -> str:
+    """The deterministic Observations point for an event the documents DATE
+    differently (evidence_reconcile): every date with the kind of document that
+    states it, none chosen -- no reading is ever settled by digital text or a count."""
+    try:
+        ev = json.loads(raw.get("_event_readings") or "{}")
+    except (TypeError, ValueError):
+        return ""
+    names = {"DESTUFF": "destuffing", "ARRIVAL": "arrival", "SEAL_CUT": "seal cut",
+             "DELIVERY": "delivery"}
+    parts = []
+    for e, c in sorted((ev or {}).items()) if isinstance(ev, dict) else []:
+        if not isinstance(c, dict):
+            continue
+        vals = ["%s (%s)" % (r.get("date"), ", ".join(r.get("labels") or ["documents on record"]))
+                for r in c.get("readings") or [] if isinstance(r, dict)]
+        if len(vals) > 1:
+            parts.append("%s: %s" % (names.get(e, str(e).lower()), " / ".join(vals)))
+    if not parts:
+        return ""
+    return ("The documents record differing dates - " + "; ".join(parts)
+            + ". The correct date is subject to verification.")
+
+
 def _fire_conflict_line(conflicts) -> str:
     """The deterministic Observations point for ratings the documents state
     differently: every value with the document it came from, none chosen."""
@@ -4457,7 +4726,7 @@ def compose_fire_ila(report: dict) -> dict:
         e = edited(key)
         V[key] = e or computed
         if not e:
-            return [computed]
+            return paras_of(computed) or [computed]
         for i in range(len(P) - 1, -1, -1):
             if P[i]["field"] == label:
                 del P[i]
@@ -4611,7 +4880,10 @@ def compose_fire_ila(report: dict) -> dict:
     # The estimate is not a claim: LOSS CLAIMED prints only a figure a claim bill /
     # claim form labels as claimed (claim_bill_amount, never inferred), beside it.
     _bill = _gc(raw.get("claim_bill_amount")).strip()
-    loss_bill = fmt_money(_bill) if re.search(r"\d", _bill) else ""
+    from backend.rag.evidence_reconcile import AMOUNT_REQUIRES_CONFIRMATION as _ARC
+    # a figure, or the confirmation state a scanned-only figure carries -- never
+    # the Builder's placeholder text
+    loss_bill = fmt_money(_bill) if re.search(r"\d", _bill) else (_bill if _bill == _ARC else "")
     claim_rows = [
         ["DATE OF LOSS", rec("Date of Loss", dol or FIRE_USER_FILL, k_dol)],
         ["DATE OF INTIMATION TO US", rec("Date of Intimation", doi or FIRE_USER_FILL, k_doi)],
@@ -4671,7 +4943,13 @@ def compose_fire_ila(report: dict) -> dict:
     unresolved_si = any(isinstance(e, dict) and e.get("list") == "sum_insured"
                         and e.get("decision") == "uncertain" and str(e.get("amount") or "").strip()
                         for e in (_fire_json(raw, "_policy_selection") or []))
-    total_display = total_txt or ("Requires confirmation; see the recorded policy values below."
+    from backend.rag.repo_fill import LIMIT_KINDS as _LK
+    # the applicable values are all LIMITS of indemnity (or a declared value): a
+    # limit is never a sum insured and never adds up to a total
+    limits_only = bool(si_rows) and total is None and all(
+        str(r.get("value_kind") or "") in _LK for r in si_rows if str(r.get("amount") or "").strip())
+    total_display = total_txt or (FIRE_TOTAL_SI_LIMITS if limits_only else
+                                  "Requires confirmation; see the recorded policy values below."
                                   if unresolved_si else FIRE_USER_FILL)
     V["fire_total_sum_insured"] = total_display
     si_src = _fire_source(prov, "fire_si_rows")
@@ -4735,8 +5013,12 @@ def compose_fire_ila(report: dict) -> dict:
             kind="deterministic" if ex_empty != FIRE_USER_FILL else "")
     si_table = None
     if si_rows:
+        # a row whose figure is a LIMIT / declared value says so beside its label
         si_table = {"header": ["Insured Item", "Sum Insured"],
-                    "rows": [[_fire_label(r.get("description")), fmt_money(r.get("amount")), not c]
+                    "rows": [[_fire_label(r.get("description")) + (
+                        " (%s)" % r["value_type"] if r.get("value_type")
+                        and str(r.get("value_kind") or "") in _LK else ""),
+                        fmt_money(r.get("amount")), not c]
                              for r, c in zip(si_rows, counted)],
                     "total": sel_total_txt}
     elif prim_items:
@@ -4982,6 +5264,12 @@ def compose_fire_ila(report: dict) -> dict:
             doc="the claim documents' own item values (fire_spec_conflicts)"
                 + ("; ratings verified by the surveyor applied" if aff_edit else ""),
             kind="deterministic")
+    date_line = _event_dispute_line(raw)
+    if date_line:
+        obs.append(date_line)
+        rec("Observations: differing event dates", date_line, source="DETERMINISTIC",
+            doc="the claim documents' own dates of the same event (_event_readings)",
+            kind="deterministic")
     # The FINAL list is the section: a bullet the surveyor deleted (or a
     # deterministic line they corrected) must not come back.
     obs_edit = edited("fire_observations_final")
@@ -5139,6 +5427,17 @@ def compose_fire_ila(report: dict) -> dict:
                      "documents to be submitted by the insured.")
         prop_src = ("POLICY+DETERMINISTIC", "policy schedule items (policy_particulars) matched "
                     "to the affected items on words of their own names", "deterministic_template")
+    elif si_recorded and (items or affected_names):
+        # The policy's values are known, which of them responds is not: say so,
+        # never a red placeholder beside source-supported values.
+        # (body prose never repeats a section LABEL: a wrapped line that starts with
+        # it is read back by the artifact audit as that section)
+        prop_txt = (f"The claim has been lodged for {items or affected_names}. The policy records "
+                    f"the covers listed in the table above; which of them responds to this "
+                    f"loss, and whether the claimed property comes within its definition and "
+                    f"terms, requires confirmation.")
+        prop_src = ("POLICY+DETERMINISTIC", "recorded sum insured values; applicability "
+                    "unresolved (_policy_selection)", "deterministic_template")
     else:
         prop_txt = FIRE_USER_FILL
     _has = prop_txt != FIRE_USER_FILL
@@ -5215,6 +5514,21 @@ def compose_fire_ila(report: dict) -> dict:
                 "never asserted", kind="deterministic_template")
     else:
         rec("Purview: Insurable Interest", FIRE_USER_FILL, source="STATIC", kind="static")
+    # The claim documents name ANOTHER owner of the affected property (repo_fill's
+    # interest finding): the report says the interest is open -- never that it
+    # exists, never that it does not.
+    _oth = re.search(r"the affected ([\w -]{2,40}?) as another party's",
+                     str(raw.get("_insured_interest") or ""))
+    if _oth:
+        _sent = (f"The claim documents record the affected {_oth.group(1).strip()} as the "
+                 f"property of another party; the insured's insurable interest in it, and the "
+                 f"section of the policy that responds to this loss, require confirmation.")
+        interest_txt = (_sent if interest_txt == FIRE_USER_FILL and insured_name in ("", FIRE_USER_FILL)
+                        else (f"The policy stands in the name of {insured_name}. {_sent}"
+                              if interest_txt == FIRE_USER_FILL else interest_txt + " " + _sent))
+        rec("Purview: Insurable Interest", interest_txt, source="CLAIM DOCUMENT+DETERMINISTIC",
+            doc="claim evidence naming another owner (_insured_interest); ownership never asserted",
+            kind="deterministic_template")
     purview = [
         {"num": "i.", "title": "CAUSE OF LOSS", "paras": ppc or [FIRE_USER_FILL]},
         {"num": "ii.", "title": "POLICY VALIDITY",
@@ -5286,6 +5600,16 @@ def compose_fire_ila(report: dict) -> dict:
         total_si_sentence = (f"The total Sum Insured under the policy is {pol_total_txt}; the Sum "
                              f"Insured applicable to the affected property is subject to its "
                              f"allocation against the items of the policy schedule.")
+    elif limits_only:
+        _lims = ["%s (%s)" % (fmt_money(r.get("amount")), r.get("value_type") or "limit")
+                 for r in si_rows if str(r.get("value_kind") or "") in _LK
+                 and str(r.get("amount") or "").strip()]
+        total_si_sentence = ("The cover applicable to this loss carries "
+                             + " and ".join(_lims) + "; the policy states no separate insured "
+                             "amount for it.")
+    elif si_recorded:
+        total_si_sentence = ("The insured amount applicable to this loss requires confirmation; "
+                             "the values the policy records are listed in the table above.")
     else:
         total_si_sentence = (f"The applicable Sum Insured under the relevant sections is "
                              f"Rs. {_FIRE_SLOT}.")
@@ -5316,6 +5640,14 @@ def compose_fire_ila(report: dict) -> dict:
         status = FIRE_LOR_PENDING
         rec("Status", status, source="DETERMINISTIC",
             doc="no LOR date on record (lorDate / LOR date blank): the LOR is not stated as shared",
+            kind="deterministic")
+    # The documents as the case RECORDS them: collected, requested and still awaited,
+    # requested and recorded as not available. A request is never a receipt.
+    _docs_txt = fire_document_status_text(raw, prov)
+    if _docs_txt:
+        status = status + "\n\n" + _docs_txt
+        rec("Status: documents", _docs_txt, source="CLAIM DOCUMENT",
+            doc="documents_collected / documents_requested as recorded (repo_fill.document_status)",
             kind="deterministic")
 
     # No eyewitness statement in the documents -> no section (not a placeholder).
@@ -5494,16 +5826,31 @@ def _fire_builder_structure(sections: List[Dict[str, Any]], raw: dict,
     return sections
 
 
+def _case_photos(session_id: str) -> List[str]:
+    """The photographs selected for this case in the Report Builder -- what a
+    generation prints when the request names none (user_overrides 'photos')."""
+    try:
+        from backend.db.user_overrides_db import get_overrides
+        return [p.get("path") for p in (get_overrides(session_id) or {}).get("photos", [])
+                if isinstance(p, dict) and p.get("path")]
+    except Exception:
+        return []
+
+
 def fire_builder_fields(fields: Dict[str, Any],
-                        prov: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                        prov: Optional[Dict[str, Any]] = None,
+                        photo_paths: Optional[List[str]] = None) -> Dict[str, Any]:
     """The Fire ILA fields the Report Builder is handed: for every key the
     Fire editor shows, the value THIS report prints (compose_fire_ila), plus
     `_fire_seed` so an untouched derived value keeps following the facts and
     an edited one prints verbatim. SCREEN == REPORT; zero AI."""
     out = {k: v for k, v in (fields or {}).items() if k not in FIRE_DERIVED_KEYS}
     try:
+        # the case's photographs: the preamble names photographs only when the
+        # report carries them, so the Builder is handed the same fact
         vals = compose_fire_ila({"raw_fields": _apply_fmt(dict(out)),
-                                 "field_provenance": prov or {}})["values"]
+                                 "field_provenance": prov or {},
+                                 "photo_paths": list(photo_paths or [])})["values"]
     except Exception as e:
         log.warning("Fire builder values skipped: %s", e)
         return dict(fields or {})
@@ -5942,7 +6289,8 @@ def _builder_handed(req: "ReportRequest", fields: Dict[str, Any],
             finalise_ila_occurrence(handed)
         handed = _with_regarding_full(handed, prov)
         if _is_fire_ila(req.department, rtype):
-            handed = fire_builder_fields(handed, prov)
+            handed = fire_builder_fields(handed, prov, req.photo_paths if req.photo_paths is not None
+                                         else _case_photos(req.session_id))
     except Exception as e:
         log.debug("builder baseline composition skipped: %s", e)
     return handed
@@ -5974,6 +6322,10 @@ def _apply_builder_edits(req: "ReportRequest", fields: Dict[str, Any],
             # exactly what the Builder was handed when it seeded this value: an
             # autosave of an older composition / narrative, not an edit
             continue
+        if _fire_fp(v) in ((prov.get(k) or {}).get("superseded_fp") or ()):
+            # the model text the evidence contract rejected, as an older Builder held
+            # it: an autosave, never the surveyor's own reading -- it never prints
+            continue
         original = fields.get(k)
         original_provenance = dict(prov.get(k) or {})
         fields[k] = v
@@ -6000,6 +6352,8 @@ def _fill_from_field_cache(fields, prov, cached):
 def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     from backend.rag.ingestion import IngestionPipeline
     from backend.rag.report_schema import get_schema
+    req.department, req.report_type, req.sub_type = _profile_or_409(
+        req.session_id, req.department, req.report_type, req.sub_type)
     try:
         schema = get_schema(req.department, req.report_type, req.sub_type)
     except ValueError as exc:
@@ -6013,6 +6367,9 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     # NEVER re-run AI here — use cached prefetch or empty fields.
     # manual_fields from the UI always contain the user-edited values which take precedence.
     fields = dict(prefetch.get("fields") or {})
+    # The conflicts as the RECONCILIATION reported them: the release gate reads this
+    # copy, never one a client posts back (an emptied list would hide a conflict).
+    _reported_conflicts = str(fields.get("_fact_conflicts") or "")
     prov   = dict(prefetch.get("field_provenance") or {})
     obs    = prefetch.get("detailed_observations") or {}
 
@@ -6098,6 +6455,22 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
         except Exception as _e:
             log.warning("ILA occurrence finalisation skipped: %s", _e)
 
+    # RELEASE GATE: a draft may carry unresolved material conflicts; a FINAL issue
+    # needs every critical one confirmed or acknowledged by the surveyor -- an
+    # attributed record, never a value typed into a field.
+    from backend.rag.evidence_reconcile import confirmation_status, CONFIRMATIONS_KEY
+    _release = confirmation_status({"_fact_conflicts": _reported_conflicts},
+                                   fields.get(CONFIRMATIONS_KEY))
+    if req.finalize and _release["unconfirmed_critical"]:
+        from backend.rag.report_contract import diagnostic
+        raise HTTPException(409, dict(diagnostic(
+            "CONFLICT_CONFIRMATION_REQUIRED", "PRE_RENDER",
+            detail="%d material conflict(s) are neither confirmed nor acknowledged; the "
+                   "report can be issued as a draft" % len(_release["unconfirmed_critical"]),
+            confirmation_required=True),
+            conflicts=[{k: c[k] for k in ("id", "tag", "note")}
+                       for c in _release["unconfirmed_critical"]]))
+
     # PRE_RENDER: the canonical report state both renderers print (telemetry:
     # record_gate never raises and never changes a printed value)
     from backend.rag.doc_repo import load_repo as _ledger_repo
@@ -6119,6 +6492,15 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
             narrative_asset=str(fields.get(NARRATIVE_ASSET_KEY) or ""))
     except Exception as _e:
         log.debug("generation metadata skipped: %s", _e)
+    # surveyor / audit record of the release decision -- never printed
+    report["release"] = {
+        "state": "FINAL" if req.finalize else (
+            "DRAFT" if not _release["unconfirmed_critical"] else "DRAFT_UNRESOLVED_CONFLICTS"),
+        "unconfirmed_critical": [{k: c[k] for k in ("id", "tag", "note")}
+                                 for c in _release["unconfirmed_critical"]],
+        "confirmations": [dict(c["confirmation"], note=c["note"]) for c in _release["conflicts"]
+                          if c.get("confirmation")],
+        "rejected_confirmations": _release["rejected"]}
     report["custom_fields"]    = custom_fields
     report["custom_sections"]  = custom_sections
     report["hidden_sections"]  = hidden_sections
@@ -6564,7 +6946,12 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths):
             E += [CondPageBreak(30 * mm)] + parts + [Spacer(1, 3 * mm)]
             continue
         if kind == "paras":
-            flows = [Paragraph(t(p), st_j) for p in sec["paras"]]
+            # a line break is a paragraph of its own (the DOCX twin does the same);
+            # a list line hangs its marker like every other list
+            flows = [bullet_para(t(ln), S["obsb_bullet"], S["obsb"]) if _is_marker_line(ln)
+                     else Paragraph(t(ln), st_j)
+                     for p in sec["paras"]
+                     for ln in ([y.strip() for y in str(p).split("\n") if y.strip()] or [""])]
         elif kind == "bullets":
             flows = [bullet_para("• " + t(x), S["obsb_bullet"], S["obsb"])
                      for x in sec["items"]]
@@ -6639,13 +7026,42 @@ def fire_survey_acts(raw: dict, report: dict, physical: bool, nonphysical: bool)
                         _gc(raw.get("fire_statement_by")) or "").strip(), flags=re.I)
         acts.append("obtained the statement of the " + (author.lower() if author and
                     _FIRE_ROLE_WORD_RE.search(author) else "insured / insured's representative"))
-    if physical:
+    if physical and _valid_photos(report.get("photo_paths")):
+        # only when the report carries photographs: a template never establishes
+        # that any were taken
         acts.append("took photographs evidencing the damage")
     if nonphysical:
         acts.append("reviewed the documents made available in support of the reported loss")
-    acts.append("explained the list of required documents")
+    if _json_list_value(raw.get("documents_requested")):
+        # only when the survey record lists documents requested from the insured
+        acts.append("explained the list of required documents")
+    if not acts:
+        return ""                      # nothing evidenced: no paragraph
     body = acts[0] if len(acts) == 1 else ", ".join(acts[:-1]) + " and " + acts[-1]
     return f"During the survey, we {body}."
+
+
+def _json_list_value(v) -> list:
+    """A recorded list value (JSON list, bullet lines or a plain list), items stripped."""
+    from backend.rag.narrative_guard import _json_list
+    return [str(x).strip() for x in _json_list(v) if str(x).strip()]
+
+
+def fire_document_status_text(raw: dict, prov: Optional[dict] = None) -> str:
+    """The STATUS lines on documents, from repo_fill.document_status: what was
+    collected, what was requested and is awaited, and what was requested but is
+    recorded as not available -- each list as recorded, nothing called received
+    because it was requested. "" when the case records none."""
+    from backend.rag.repo_fill import document_status
+    st = document_status(raw, prov)
+    blocks = []
+    for title, items in (("Documents collected:", st["received"]),
+                         ("Documents requested from the insured and awaited:", st["awaited"]),
+                         ("Documents requested and recorded as not available:",
+                          ["%s (as recorded: %s)" % (d, s.rstrip(".")) for d, s in st["not_provided"]])):
+        if items:
+            blocks.append("\n".join([title] + ["• " + str(x).rstrip(".;, ") for x in items]))
+    return "\n\n".join(blocks)
 
 
 def fire_eyewitness_intro(person: str, is_insured: bool = True, author: str = "") -> str:
@@ -6778,10 +7194,7 @@ def _render_pdf(report: Dict, session_id: str) -> str:
 
     # Build filename: AKG_{ILA|FSR}_{FY}_{case5}  e.g. AKG_FSR_26-27_00464
     def _ref_to_filename(report_data):
-        raw_f = report_data.get("raw_fields", {})
-        hdr   = report_data.get("header_overrides") or raw_f.get("_header_overrides") or {}
-        ref   = (hdr.get("ref_no") or raw_f.get("akg_ref")
-                 or (raw_f.get("ref_no") if _fire else "") or "")
+        ref   = _case_ref(report_data)
         rtype = report_data.get("report_type", "ILA").upper()
         # AKG/DL/26-27/00464 or AKG/25-26/00050
         m = re.search(r"(\d{2}-\d{2})[/\\](\d{3,6})", str(ref))
@@ -7106,7 +7519,7 @@ def _render_pdf(report: Dict, session_id: str) -> str:
     # ── Ref / WP / Date ───────────────────────────────────────────────────────
     _hdr_override = report.get("header_overrides") or {}
     raw["_header_overrides"] = _hdr_override  # make available to field renderers
-    akg_ref = _hdr_override.get("ref_no") or _gc(raw.get("akg_ref","AKG/26-27/"))
+    akg_ref = _case_ref(report, raw, "AKG/26-27/")
     _akg_ref_for_header[0] = akg_ref  # Store for later-page headers
     date    = _hdr_override.get("date")   or _gc(report.get("generated_at",datetime.now().strftime("%d-%m-%Y")))
     _akg_date_for_header[0] = date  # Store for later-page running header
@@ -8600,7 +9013,12 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
             # inside a justified paragraph (Word stretches the line it ends).
             for x in s["paras"]:
                 for ln in [y for y in str(x).split("\n") if y.strip()] or [""]:
-                    runs(cp(), ln.strip())
+                    ln = ln.strip()
+                    if _is_marker_line(ln):
+                        p = cp(after=3)
+                        runs(p, _bullet_hang(p, ln, 0.5))
+                    else:
+                        runs(cp(), ln)
         elif s["kind"] == "bullets":
             for x in s["items"]:
                 p = cp(after=3)
@@ -8684,10 +9102,7 @@ def _render_docx(report: Dict, session_id: str) -> str:
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
 
     # AKG_{ILA|FSR}_{FY}_{case5}
-    raw_f = report.get("raw_fields", {})
-    hdr   = report.get("header_overrides") or raw_f.get("_header_overrides") or {}
-    ref   = (hdr.get("ref_no") or raw_f.get("akg_ref")
-             or (raw_f.get("ref_no") if _fire else "") or "")
+    ref   = _case_ref(report)
     _rtype_d = report.get("report_type", "ILA").upper()
     _rm   = re.search(r"(\d{2}-\d{2})[/\\](\d{3,6})", str(ref))
     if _rm:
@@ -8894,7 +9309,7 @@ def _render_docx(report: Dict, session_id: str) -> str:
         _sec.bottom_margin = Cm(REPORT_MARGIN_CM)
         _sec.left_margin   = Cm(REPORT_MARGIN_CM); _sec.right_margin = Cm(REPORT_MARGIN_CM)
         _sec.header_distance = Cm(0.4); _sec.footer_distance = Cm(0.4)
-        _ref_h  = _hdr_override.get("ref_no") or _gc(raw.get("akg_ref", "AKG/26-27/"))
+        _ref_h  = _case_ref(report, raw, "AKG/26-27/")
         _date_h = _hdr_override.get("date")   or _gc(report.get("generated_at", ""))
         _logo_h = os.path.join(PROJECT_ROOT, "Logo AKG.jpeg")
         # ── Header: a borderless 3-col x 2-row table ─────────────────────────
@@ -9434,7 +9849,7 @@ def _render_docx(report: Dict, session_id: str) -> str:
     rt.columns[0].width = Cm(6.2); rt.columns[1].width = Cm(6.2); rt.columns[2].width = Cm(6.2)
     _hdr_override = report.get("header_overrides") or {}
     raw["_header_overrides"] = _hdr_override
-    akg_ref = _hdr_override.get("ref_no") or _gc(raw.get("akg_ref","AKG/26-27/"))
+    akg_ref = _case_ref(report, raw, "AKG/26-27/")
     date    = _hdr_override.get("date")   or _gc(report.get("generated_at",""))
     _cell_text(rt.rows[0].cells[0], f"Ref: {akg_ref}", size=10, bold=True)
     _cell_text(rt.rows[0].cells[1], "Without Prejudice", size=10, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
@@ -9887,6 +10302,8 @@ def _with_regarding_full(fields: Dict[str, Any],
 async def get_report_fields(req: ReportFieldsRequest):
     from backend.rag.ingestion import IngestionPipeline
     from backend.rag.report_prefetch import precompute_report_assets
+    req.department, req.report_type, req.sub_type = _profile_or_409(
+        req.session_id, req.department, req.report_type, req.sub_type)
     pipeline = IngestionPipeline(req.session_id)
     prefetch = pipeline.get_report_prefetch(req.department) or {}
     if req.force_refresh:
@@ -9899,15 +10316,27 @@ async def get_report_fields(req: ReportFieldsRequest):
         _prov = prefetch.get("field_provenance", {})
         _f = _with_regarding_full(_f, _prov)
         if _is_fire_ila(req.department, req.report_type):
-            _f = fire_builder_fields(_f, _prov)
+            _f = fire_builder_fields(_f, _prov, _case_photos(req.session_id))
         return {"fields":_f,"field_provenance":_prov,"from_cache":True}
     merged = extract_report_fields_with_provenance(req.session_id, req.selected_documents)
-    return {"fields":_with_regarding_full(merged.get("fields",{}) if isinstance(merged,dict) else {}),"from_cache":False}
+    _lf = dict(merged.get("fields", {}) if isinstance(merged, dict) else {})
+    # the legacy path's prose passes the same evidence contract before anyone sees it
+    _guard_report_narrative(req.session_id, _lf, {}, req.report_type, req.department)
+    return {"fields":_with_regarding_full(_lf),"from_cache":False}
+
+@router.get("/report/profile/{session_id}")
+def get_report_profile(session_id: str):
+    """The report format the case's own claim record names (RESOLVED), or that the
+    surveyor must choose because none fits (CONFIRMATION_REQUIRED). A READ: no
+    extraction, no provider call."""
+    from backend.api.upload import report_profile_state
+    return report_profile_state(session_id)
+
 
 @router.get("/report/prefetch/{session_id}")
 def get_prefetch_status(session_id: str, report_type: str = "",
-                        sub_type: str = "Solar",
-                        department: str = "Engineering"):
+                        sub_type: str = "",
+                        department: str = ""):
     """The case-level prefetch, plus — when a report type is named — the
     occurrence family that belongs to THAT report type.
 
@@ -9918,6 +10347,12 @@ def get_prefetch_status(session_id: str, report_type: str = "",
     (see _ensure_report_type_narrative); the renderers then reuse it.
     """
     from backend.rag.ingestion import IngestionPipeline
+    prof, state = resolve_report_profile(session_id, department, report_type, sub_type)
+    if prof is None:
+        # a READ: the case names no format and the request chose none -- say so,
+        # never hand back another department's data
+        return {"prefetch": {"status": "confirmation_required", "profile": state}}
+    department, _rtype, sub_type = prof
     pf = IngestionPipeline(session_id).get_report_prefetch(department) or {"status":"not_started"}
     if pf.get("fields"):
         _f = pf["fields"]
@@ -9926,37 +10361,66 @@ def get_prefetch_status(session_id: str, report_type: str = "",
             # never pay for anything. It hands back the SAVED narrative asset when
             # there is one; generating it is an explicit action
             # (POST /report/prefetch/{sid}/narrative, or report generation).
+            from backend.rag.narrative_guard import prose_keys as _pk
+            _pre = {k: _f.get(k) for k in _pk(report_type, department)}
             _f = _ensure_report_type_narrative(session_id, _f, report_type,
                                                sub_type, department, generate=False)
-            pf = dict(pf, narrative_status=(
-                "ready" if (str(_f.get(NARRATIVE_ASSET_KEY) or "").strip()
-                            or all(str(_f.get(k) or "").strip()
-                                   for k in _narrative_keys(report_type, department)))
-                else "missing"))
+            _state, _why, _sup = narrative_state(session_id, report_type, department, _f)
+            for k, old in _pre.items():          # what the evidence contract rejected
+                if isinstance(old, str) and old != _f.get(k):
+                    _sup.setdefault(k, [])
+                    _sup[k] = sorted(set(_sup[k]) | _text_fps(k, [old]))
+            from backend.rag.evidence_reconcile import material_conflicts as _mc
+            pf = dict(pf, material_conflicts=_mc(_f),
+                      narrative_status=_state, narrative_reason=_why,
+                      narrative_keys=list(dict.fromkeys(
+                          list(_pk(report_type, department))
+                          + list(_narrative_keys(report_type, department)))),
+                      narrative_superseded_keys=_saved_superseded_keys(
+                          session_id, department, report_type, _sup))
         _f = _with_regarding_full(_f, pf.get("field_provenance") or {})
         if pf.get("status") == "ready" and _is_fire_ila(department, report_type):
             # SCREEN == REPORT: the Fire editor shows what the report prints.
-            _f = fire_builder_fields(_f, pf.get("field_provenance") or {})
+            _f = fire_builder_fields(_f, pf.get("field_provenance") or {}, _case_photos(session_id))
         pf = dict(pf, fields=_f)
     return {"prefetch": pf}
 
+def _saved_superseded_keys(session_id: str, department: str, report_type: str,
+                           superseded: Dict[str, List[str]]) -> List[str]:
+    """Keys whose value the Builder SAVED is a superseded model copy (an autosave,
+    not the surveyor's text): the Builder shows the current narrative there."""
+    if not superseded:
+        return []
+    try:
+        from backend.db.user_overrides_db import get_overrides, report_fields
+        saved = report_fields(get_overrides(session_id) or {}, department, report_type)
+    except Exception:
+        return []
+    return sorted(k for k, fps in superseded.items()
+                  if isinstance(saved.get(k), str) and _fire_fp(saved[k]) in set(fps))
+
+
 @router.post("/report/prefetch/{session_id}/narrative")
 def prepare_report_narrative(session_id: str, report_type: str = "ILA",
-                             sub_type: str = "Solar", department: str = "Engineering"):
+                             sub_type: str = "", department: str = "",
+                             regenerate: bool = False):
     """EXPLICIT: make sure the report-type narrative asset exists -- generate it
     once (billed) when nothing reusable is saved, then answer like the GET. A
     second call, or a concurrent one, finds the marked asset and pays nothing."""
     from backend.rag.ingestion import IngestionPipeline
+    department, report_type, sub_type = _profile_or_409(session_id, department, report_type, sub_type)
     pf = IngestionPipeline(session_id).get_report_prefetch(department) or {}
     if pf.get("status") == "ready" and pf.get("fields"):
+        # `regenerate`: the surveyor's explicit rewrite of a CURRENT narrative (a
+        # stale or missing one is written by this call anyway); billed, never a read
         _ensure_report_type_narrative(session_id, pf["fields"], report_type, sub_type,
-                                      department, generate=True)
+                                      department, generate=True, regenerate=regenerate)
     return get_prefetch_status(session_id, report_type, sub_type, department)
 
 
 @router.post("/report/prefetch/{session_id}/refresh")
 def refresh_prefetch(session_id: str, background_tasks: BackgroundTasks,
-                     department: str="Engineering", report_type: str="ILA", sub_type: str="Solar",
+                     department: str="", report_type: str="ILA", sub_type: str="",
                      force: bool = False):
     """Start the prefetch for this case.
 
@@ -9969,6 +10433,8 @@ def refresh_prefetch(session_id: str, background_tasks: BackgroundTasks,
     """
     from backend.rag.report_prefetch import precompute_report_assets
     from backend.rag.ingestion import IngestionPipeline
+    # a billed run is never started on a guessed format
+    department, report_type, sub_type = _profile_or_409(session_id, department, report_type, sub_type)
     if not force:
         cur = IngestionPipeline(session_id).get_report_prefetch(department) or {}
         if cur.get("status") == "ready":
@@ -9980,6 +10446,9 @@ def refresh_prefetch(session_id: str, background_tasks: BackgroundTasks,
 def start_report_job(req: ReportJobStartRequest, background_tasks: BackgroundTasks):
     output = (req.output_format or "pdf").lower()
     if output not in {"pdf","docx","json"}: raise HTTPException(400,"output_format: pdf/docx/json")
+    _r = req.request
+    _r.department, _r.report_type, _r.sub_type = _profile_or_409(
+        _r.session_id, _r.department, _r.report_type, _r.sub_type)
     _expire_stale(req.request.session_id)
     for j in list_report_jobs_by_session(req.request.session_id, limit=20):
         if j.get("output_format")==output and j.get("status") in {"queued","running"}:

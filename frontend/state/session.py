@@ -33,6 +33,11 @@ DEFAULTS = {
     "rb_header": dict(EMPTY_HEADER),
     "rb_overrides_loaded": False,
     "rb_preview": None,          # last report object returned by /report/generate
+    # the report narrative as the backend states it: status (ready / stale /
+    # missing), reason, its keys, the values handed, the superseded autosaves
+    "rb_narrative": {},
+    # material conflicts the reconciliation reported (id, tag, note, critical)
+    "rb_conflicts": [],
     # website API integration
     "api_fields_loaded": False,
     "api_fields": {},
@@ -68,7 +73,7 @@ DOC_CODE = {
 CASE_WIDGET_PREFIXES = (
     "fld_", "cf_", "hdr_", "_coi_", "_rn_", "ins_", "cs_", "clause_",
     "_deleted_fields_", "_inserted_fields_", "_render_gen_", "_renaming_field_",
-    "chat_ro_", "ph_del_", "sugg_", "follow_", "doc_", "si_",
+    "chat_ro_", "ph_del_", "sugg_", "follow_", "doc_", "si_", "cc_",
 )
 
 
@@ -100,7 +105,13 @@ def reset_rb() -> None:
     st.session_state.rb_header = dict(EMPTY_HEADER)
     st.session_state.rb_overrides_loaded = False
     st.session_state.rb_preview = None
+    st.session_state.rb_narrative = {}
+    st.session_state.rb_conflicts = []
+    st.session_state.pop("rb_finalize", None)
     st.session_state.pop("_clause_cache", None)
+    # Setup widgets keep their own state; a previous case's choice must not survive.
+    for key in ("setup_dept", "setup_rtype", "setup_sub"):
+        st.session_state.pop(key, None)
 
 
 def clear_case_state() -> None:

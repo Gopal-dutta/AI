@@ -350,7 +350,7 @@ def t_lock_tables_are_bounded():
     _real_inner = RP._precompute_report_assets
     RP._precompute_report_assets = lambda *a, **k: {"status": "stubbed"}
     try:
-        RP.precompute_report_assets("case_0", None)  # triggers the sweep only
+        RP.precompute_report_assets("case_0", None, department="Engineering")  # triggers the sweep only
         ok(len(RP._PREFETCH_LOCKS) < 80,
            f"idle case locks are dropped (now {len(RP._PREFETCH_LOCKS)})")
         ok("busy_case" in RP._PREFETCH_LOCKS,
