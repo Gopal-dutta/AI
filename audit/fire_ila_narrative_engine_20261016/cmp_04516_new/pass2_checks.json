@@ -1,0 +1,96 @@
+{
+ "saved_asset_source_revision": "72a0d020040c0a23cbe3e540fea685eb04c2ea8deaeec643f8f487d1e6bc5545",
+ "recomputed_source_revision": "72a0d020040c0a23cbe3e540fea685eb04c2ea8deaeec643f8f487d1e6bc5545",
+ "narrative_stale_by_revision": false,
+ "doc_types": {
+  "DocScanner Oct 6_ 2026 5-35 PM.pdf": "GENERAL",
+  "GST REGISTRATION CERTIFICATE.pdf": "GENERAL",
+  "PRATYUSH  TRADERS.pdf": "POLICY",
+  "deputation mail.pdf": "INTIMATION",
+  "safe stock.pdf": "GENERAL",
+  "statement ara.pdf": "GENERAL"
+ },
+ "doc_type_review": {},
+ "type_review_notes": [],
+ "consistency_findings": [
+  {
+   "check": 5,
+   "code": "ALLEGATION_AS_FINDING",
+   "section": "nature",
+   "detail": "'The Insured attributed the fire to a short circuit.' rests only on a reported account (deputation mail.pdf) and is not attributed to it"
+  },
+  {
+   "check": 5,
+   "code": "ALLEGATION_AS_FINDING",
+   "section": "observations",
+   "detail": "'The survey was conducted on 06-10-2026 at the insured's outlet located at A/C NO- 508/2, AT- ARA BUXAR ROAD, FLAT NO - 03, ROHIT COMPLEX, PAKRI, ARRAH, BHOJPUR,' rests only on a reported account (deputation mail.pdf) and is not attributed to it"
+  },
+  {
+   "check": 5,
+   "code": "ALLEGATION_AS_FINDING",
+   "section": "observations",
+   "detail": "'GST registration certificate in the name of NISHANT KUMAR NIRAJ trading as PRATYUSH TRADERS, with GSTIN 10AEXPN8541E3ZA, was collected.' rests only on a reported account (GST REGISTRATION CERTIFICATE.pdf, deputation mail.pdf) and is not attributed to it"
+  },
+  {
+   "check": 8,
+   "code": "INVENTORY_REPEATED",
+   "section": "nature",
+   "detail": "the nature names 9 of the 13 affected items the table already lists"
+  },
+  {
+   "check": 8,
+   "code": "INVENTORY_REPEATED",
+   "section": "observations",
+   "detail": "the observations names 7 of the 13 affected items the table already lists"
+  },
+  {
+   "check": 8,
+   "code": "INVENTORY_REPEATED",
+   "section": "cause",
+   "detail": "the cause names 4 of the 13 affected items the table already lists"
+  }
+ ],
+ "package_summary": {
+  "version": "fe1",
+  "chronology": 8,
+  "mechanism": 3,
+  "statements": 1,
+  "inventory": 13,
+  "other_damage": 0,
+  "policy": {
+   "scope_restrictions": [],
+   "location_scope": {
+    "annexure": false,
+    "count": 5230,
+    "page": 8,
+    "text": "Risk Location 1 Occupancy Motor Vehicle showroom including sales and service Risk Type Section Simple III Construction PUCCA Address A/C NO- 508/2, AT- ARA BUXAR ROAD , FLAT NO - 03 ,, ROHIT COMPLEX, PAKRI , ARRAH, BHOJPUR, BIHAR, 802301 Exclude STFI/RSMD No/No Items wise covers : Item Item Description Sum Insured (INR) Building Including Plinth & Foundation 0.00 Plinth and Foundation 0.00 Contents 0.00 Stocks E- RICKSHAW SHOWROOM (NO BASEMENT AND NO ELECTRIC CHARGING POINT ) 18,00,000.00 Furniture, Fitting and Fixtures 0.00 Stock in Process 0.00 Plant and Machinery 0.00 Electrical Installations 0.00 Total Sum Insured (INR) 18,00,000.00 Add-on Covers Details (Location Level): Sr."
+   },
+   "coinsurance": [],
+   "financiers": [
+    "UNION BANK PAKRI CHOWK ARA"
+   ],
+   "applicable_terms": [],
+   "limits": []
+  },
+  "conflicts": 4
+ },
+ "package_survey": {
+  "records": [
+   {
+    "document": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+    "label": "claim form",
+    "page": null,
+    "kind": "our survey record",
+    "reliable": true
+   }
+  ],
+  "our_observation_allowed": true,
+  "attendees": "",
+  "dates": "2026-10-06",
+  "place_of_loss_case_record": "A/C NO- 508/2, AT- ARA BUXAR ROAD , FLAT NO - 03 ,, ROHIT COMPLEX, PAKRI , ARRAH, BHOJPUR, BIHAR, 802301",
+  "place_of_loss_documents": "",
+  "survey_site": "",
+  "repair_site": "",
+  "notes": []
+ }
+}

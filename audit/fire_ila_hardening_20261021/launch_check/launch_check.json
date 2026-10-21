@@ -1,0 +1,375 @@
+{
+ "steps": {
+  "backend_normal_launch": {
+   "health_status": 200,
+   "health": {
+    "status": "ok",
+    "llm_available": null,
+    "mode": "cloud",
+    "provider": "anthropic",
+    "degraded": false,
+    "policy_engine": null,
+    "engine": null
+   },
+   "root": "running"
+  },
+  "frontend_normal_launch": {
+   "status": 200,
+   "body": "ok"
+  },
+  "builder_reads": {
+   "AKG_DL_26-27_04508": {
+    "status": "ready",
+    "narrative_status": "ready",
+    "revision_enabled": false,
+    "review_items": [
+     {
+      "code": "REPLACEMENT_REFERENCE",
+      "severity": "major",
+      "section": "observations",
+      "status": "open"
+     },
+     {
+      "code": "NATURE_COMPONENT_NOT_IN_TABLE",
+      "severity": "major",
+      "section": "nature",
+      "status": "open"
+     },
+     {
+      "code": "OBSERVATION_WITHOUT_SURVEY_RECORD",
+      "severity": "critical",
+      "section": "observations",
+      "status": "open"
+     },
+     {
+      "code": "OBSERVATION_WITHOUT_SURVEY_RECORD",
+      "severity": "critical",
+      "section": "observations",
+      "status": "open"
+     },
+     {
+      "code": "OBSERVATION_WITHOUT_SURVEY_RECORD",
+      "severity": "critical",
+      "section": "nature",
+      "status": "open"
+     },
+     {
+      "code": "OBSERVATION_WITHOUT_SURVEY_RECORD",
+      "severity": "critical",
+      "section": "cause",
+      "status": "open"
+     },
+     {
+      "code": "ALLEGATION_AS_FINDING",
+      "severity": "major",
+      "section": "nature",
+      "status": "open"
+     },
+     {
+      "code": "ALLEGATION_AS_FINDING",
+      "severity": "major",
+      "section": "nature",
+      "status": "open"
+     },
+     {
+      "code": "ALLEGATION_AS_FINDING",
+      "severity": "major",
+      "section": "nature",
+      "status": "open"
+     },
+     {
+      "code": "ALLEGATION_AS_FINDING",
+      "severity": "major",
+      "section": "observations",
+      "status": "open"
+     },
+     {
+      "code": "ALLEGATION_AS_FINDING",
+      "severity": "critical",
+      "section": "cause",
+      "status": "open"
+     },
+     {
+      "code": "ALLEGATION_AS_FINDING",
+      "severity": "critical",
+      "section": "cause",
+      "status": "open"
+     },
+     {
+      "code": "ALLEGATION_AS_FINDING",
+      "severity": "critical",
+      "section": "cause",
+      "status": "open"
+     },
+     {
+      "code": "ALLEGATION_AS_FINDING",
+      "severity": "critical",
+      "section": "cause",
+      "status": "open"
+     },
+     {
+      "code": "CHRONOLOGY_REPEATED",
+      "severity": "major",
+      "section": "nature",
+      "status": "open"
+     },
+     {
+      "code": "CHRONOLOGY_REPEATED",
+      "severity": "major",
+      "section": "observations",
+      "status": "open"
+     },
+     {
+      "code": "INVENTORY_REPEATED",
+      "severity": "major",
+      "section": "nature",
+      "status": "open"
+     },
+     {
+      "code": "INVENTORY_REPEATED",
+      "severity": "major",
+      "section": "observations",
+      "status": "open"
+     },
+     {
+      "code": "INVENTORY_REPEATED",
+      "severity": "major",
+      "section": "cause",
+      "status": "open"
+     },
+     {
+      "code": "NARRATIVE_EDIT_REVIEW",
+      "severity": "major",
+      "section": "fire_observations",
+      "status": "open"
+     },
+     {
+      "code": "NARRATIVE_EDIT_REVIEW",
+      "severity": "major",
+      "section": "fire_pp_cause",
+      "status": "open"
+     },
+     {
+      "code": "NARRATIVE_EDIT_REVIEW",
+      "severity": "major",
+      "section": "fire_observations_final",
+      "status": "open"
+     },
+     {
+      "code": "STATEMENT_REVIEW_REQUIRED",
+      "severity": "critical",
+      "section": "statement",
+      "status": "statement_review"
+     }
+    ],
+    "material_conflicts": [
+     {
+      "tag": "INSURER_ADDRESS_CONFLICT",
+      "critical": true
+     },
+     {
+      "tag": "POLICY_TYPE_CONFLICT",
+      "critical": true
+     }
+    ],
+    "ledger_total_usd": 0.335327,
+    "ledger_calls": 14,
+    "ledger_unknown": 0,
+    "ocr": {
+     "provider": "sarvam",
+     "jobs": 0,
+     "pages": 0,
+     "cost_inr_known": "0",
+     "unknown_cost_jobs": 0,
+     "documents": [],
+     "currency": "INR"
+    },
+    "profile": "RESOLVED"
+   },
+   "AKG_DL_26-27_04516": {
+    "status": "ready",
+    "narrative_status": "ready",
+    "revision_enabled": false,
+    "review_items": [
+     {
+      "code": "ALLEGATION_AS_FINDING",
+      "severity": "major",
+      "section": "nature",
+      "status": "open"
+     },
+     {
+      "code": "ALLEGATION_AS_FINDING",
+      "severity": "major",
+      "section": "observations",
+      "status": "open"
+     },
+     {
+      "code": "ALLEGATION_AS_FINDING",
+      "severity": "major",
+      "section": "observations",
+      "status": "open"
+     },
+     {
+      "code": "ALLEGATION_AS_FINDING",
+      "severity": "major",
+      "section": "observations",
+      "status": "open"
+     },
+     {
+      "code": "ALLEGATION_AS_FINDING",
+      "severity": "critical",
+      "section": "cause",
+      "status": "open"
+     },
+     {
+      "code": "CHRONOLOGY_REPEATED",
+      "severity": "major",
+      "section": "nature",
+      "status": "open"
+     },
+     {
+      "code": "CHRONOLOGY_REPEATED",
+      "severity": "major",
+      "section": "observations",
+      "status": "open"
+     },
+     {
+      "code": "INVENTORY_REPEATED",
+      "severity": "major",
+      "section": "nature",
+      "status": "open"
+     },
+     {
+      "code": "INVENTORY_REPEATED",
+      "severity": "major",
+      "section": "observations",
+      "status": "open"
+     },
+     {
+      "code": "INVENTORY_REPEATED",
+      "severity": "major",
+      "section": "cause",
+      "status": "open"
+     },
+     {
+      "code": "NARRATIVE_EDIT_REVIEW",
+      "severity": "major",
+      "section": "fire_circumstances",
+      "status": "open"
+     },
+     {
+      "code": "NARRATIVE_EDIT_REVIEW",
+      "severity": "major",
+      "section": "fire_nature_extent",
+      "status": "open"
+     },
+     {
+      "code": "NARRATIVE_EDIT_REVIEW",
+      "severity": "major",
+      "section": "fire_observations",
+      "status": "open"
+     },
+     {
+      "code": "NARRATIVE_EDIT_REVIEW",
+      "severity": "major",
+      "section": "fire_pp_cause",
+      "status": "open"
+     },
+     {
+      "code": "NARRATIVE_EDIT_REVIEW",
+      "severity": "major",
+      "section": "fire_observations_final",
+      "status": "open"
+     },
+     {
+      "code": "STATEMENT_COMPLETENESS_UNACCOUNTED",
+      "severity": "critical",
+      "section": "statement",
+      "status": "statement_review"
+     },
+     {
+      "code": "STATEMENT_REVIEW_REQUIRED",
+      "severity": "critical",
+      "section": "statement",
+      "status": "statement_review"
+     },
+     {
+      "code": "STATEMENT_UNREADABLE_UNRESOLVED",
+      "severity": "critical",
+      "section": "statement",
+      "status": "statement_review"
+     }
+    ],
+    "material_conflicts": [
+     {
+      "tag": "AMOUNT_UNVERIFIED",
+      "critical": false
+     }
+    ],
+    "ledger_total_usd": 0.497402,
+    "ledger_calls": 16,
+    "ledger_unknown": 0,
+    "ocr": {
+     "provider": "sarvam",
+     "jobs": 0,
+     "pages": 0,
+     "cost_inr_known": "0",
+     "unknown_cost_jobs": 0,
+     "documents": [],
+     "currency": "INR"
+    },
+    "profile": "RESOLVED"
+   }
+  },
+  "frontend_open": {
+   "AKG_DL_26-27_04508": {
+    "exception": [],
+    "prefetch_status": "ready",
+    "release_review_panel": [
+     "Release review — 22 of 22 finding(s) awaiting your review before a FINAL report"
+    ],
+    "review_items": 23,
+    "attempts_during_open": 0
+   },
+   "AKG_DL_26-27_04516": {
+    "exception": [],
+    "prefetch_status": "ready",
+    "release_review_panel": [
+     "Release review — 15 of 15 finding(s) awaiting your review before a FINAL report"
+    ],
+    "review_items": 18,
+    "attempts_during_open": 0
+   }
+  },
+  "reopen_and_generate": {
+   "saves": [
+    200,
+    200
+   ],
+   "edit_saved_and_reopened": true,
+   "edit_printed": true,
+   "record_shown_resolved_on_reopen": true,
+   "record_counted_at_generation": true,
+   "release_state": "DRAFT_UNRESOLVED_CONFLICTS",
+   "open_after": 6
+  },
+  "jobs": {
+   "docx": {
+    "job": true,
+    "status": "completed",
+    "error": "",
+    "bytes": 558547
+   },
+   "pdf": {
+    "job": true,
+    "status": "completed",
+    "error": "",
+    "bytes": 986402
+   }
+  }
+ },
+ "attempts": [],
+ "real_storage_unchanged": true,
+ "changed": [],
+ "provider_or_network_attempts": 0
+}

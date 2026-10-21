@@ -409,24 +409,30 @@ def r13():
            "R13 %s: no misread container number" % name)
         ok(CC.CONTAINER not in t.replace(" ", ""),
            "R13 %s: a disputed container number prints no reading at all" % name)
-        ok("1,80,000" not in t and "INITIAL ESTIMATE (DOCUMENTARY) Requires confirmation" in t,
-           "R13 %s: the scanned-only estimate requires confirmation" % name)
+        # 2026-10-14 (Fire ILA presentation): Claim Details carries no estimate row (it
+        # used to print INITIAL ESTIMATE (DOCUMENTARY) Requires confirmation); the
+        # scanned-only figure still never prints, its state stays in its own field
+        ok("1,80,000" not in t and "INITIAL ESTIMATE (DOCUMENTARY)" not in t,
+           "R13 %s: the scanned-only estimate never prints" % name)
         ok("08-09-2026 at 09:30" not in t, "R13 %s: the outlier arrival date never prints" % name)
         ok("which is not the place of loss" not in t, "R13 %s: no false 'not the place of loss'" % name)
         ok("took photographs" not in t, "R13 %s: no photograph claimed without one" % name)
+        _i = t.find("all cargo")
         ok("as recorded in the incident note, all cargo items were found intact" in t
-           and "Destuffing Tally Report, all cargo" not in t, "R13 %s: the attribution is corrected" % name)
+           and "Destuffing Tally Report, all cargo" not in t, "R13 %s: the attribution is corrected (%r)" % (
+               name, t[max(0, _i - 160):_i + 60] if _i >= 0 else "no 'all cargo' sentence"))
         ok("This is to inform you" not in t and "Unquote" not in t and "EYEWITNESS" not in t.upper().replace(
             "EYEWITNESS ACCOUNT", "EYEWITNESS"),
            "R13 %s: no quotation from an incident notice" % name)
         ok("limit, any one accident / any one year" in t and "declared value" in t
            and "TOTAL SUM INSURED Requires confirmation" in t,
            "R13 %s: typed recorded policy values, the total requires confirmation" % name)
-        ok("To Be Filled By User" not in t.split("SUM INSURED")[1].split("EXCESS PROVISIONS")[0],
+        ok("To Be Filled By User" not in t.split("SUM INSURED")[1].split("EXCESS")[0],
            "R13 %s: no placeholder beside the recorded policy values" % name)
         ok("qz-0" not in t.lower(), "R13 %s: no uploaded file name prints in the client report" % name)
-        ok("Other than AOG: Rs. 25,000" in t and "Laden Reefer Container" in t,
-           "R13 %s: every recorded excess provision keeps its own category" % name)
+        # the approved Fire ILA prints no 'Excess provisions recorded in the policy' row
+        ok("EXCESS PROVISIONS RECORDED IN THE POLICY" not in t,
+           "R13 %s: no recorded-provisions inventory row in the Fire ILA" % name)
         ok("bearing No." not in t.replace("bearing No.- ", "").replace("bearing No. " + CC.CONTAINER, "")
            or t.count("bearing No.") == t.count("bearing No.- ") + t.count("bearing No. " + CC.CONTAINER),
            "R13 %s: no sentence ends at 'bearing No.'" % name)
@@ -436,6 +442,12 @@ def r13():
               "fire_provision_text"):
         v = FX.flat(shown.get(k))
         ok(v and v[:80] in pt and v[:80] in dt, "R13 Builder == PDF == DOCX: %s" % k)
+    raw = rep["raw_fields"]
+    ok(raw.get("initial_estimate") == "Requires confirmation",
+       "R13 the scanned-only estimate keeps its confirmation state internally")
+    ok("Other than AOG: Rs. 25,000" in str(raw.get("policy_excess_inventory") or "")
+       and "Laden Reefer Container" in str(raw.get("policy_excess_inventory") or ""),
+       "R13 every recorded excess provision keeps its own category (retained internally)")
     ok(FX.NET["calls"] == 0, "R13 zero network")
 
 

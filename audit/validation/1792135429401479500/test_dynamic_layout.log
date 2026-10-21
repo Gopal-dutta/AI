@@ -1,0 +1,28 @@
+Fire ILA
+2026-10-16 12:54:43.624 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-16 12:54:43.630 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-16 12:54:43.630 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-16 12:54:43.631 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-16 12:54:43.631 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_67sh230p\tools\test_dynamic_layout.py", line 132, in <module>
+    base = HF.generate(dict(H0))
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_67sh230p\tools\_report_quality_fixture.py", line 437, in generate
+    return self.R._generate_report_impl(req)["report"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_67sh230p\backend\api\report.py", line 7348, in _generate_report_impl
+    _ws_path = _save_workspace_report(req, report, fields, prov)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_67sh230p\backend\api\report.py", line 65, in _save_workspace_report
+    with state_lock(_workspace_report_path(req.session_id, req.report_type)):
+  File "C:\Program Files\Python311\Lib\contextlib.py", line 137, in __enter__
+    return next(self.gen)
+           ^^^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_67sh230p\backend\rag\atomic_state.py", line 20, in state_lock
+    with lockpath.open('a+b') as stream:
+         ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python311\Lib\pathlib.py", line 1044, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 28] No space left on device: 'C:\\Users\\hp\\AppData\\Local\\Temp\\dynlayout_sahmj_1_\\uploads\\zqx_dyn_fire\\reports\\ILA.json.lock'

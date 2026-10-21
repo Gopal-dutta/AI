@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\tools\test_fact_lifecycle.py", line 34, in <module>
+    ck(evaluate_ledger(ledger, right, 'POST_RENDER')['accounted'] == 0, 'raw fields do not prove rendered output')
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\tools\test_fact_lifecycle.py", line 12, in ck
+    assert value, message
+           ^^^^^
+AssertionError: raw fields do not prove rendered output

@@ -1,0 +1,58 @@
+
+1. Report Builder selection flow
+  ok   A clauses: extracted + relevant appears on its own
+  ok   B clauses: extracted + not relevant stays out
+  ok   A warranties: extracted + relevant appears on its own
+  ok   B warranties: extracted + not relevant stays out
+  ok   A conditions: extracted + relevant appears on its own
+  ok   B conditions: extracted + not relevant stays out
+  ok   A exclusions: extracted + relevant appears on its own
+  ok   B exclusions: extracted + not relevant stays out
+  ok   A addon_covers: extracted + relevant appears on its own
+  ok   B addon_covers: extracted + not relevant stays out
+  ok   A excess: extracted + relevant appears on its own
+  ok   B excess: extracted + not relevant stays out
+  ok   A sum_insured: a relevant row is in the table
+  ok   B sum_insured: an irrelevant row is not printed
+  ok   C clauses: an explicitly selected item reaches the report
+  ok   C warranties: an explicitly selected item reaches the report
+  ok   C conditions: an explicitly selected item reaches the report
+  ok   C exclusions: an explicitly selected item reaches the report
+  ok   C addon_covers: an explicitly selected item reaches the report
+  ok   C excess: an explicitly selected item reaches the report
+  ok   C sum_insured: an explicitly selected row reaches the report
+  ok   C: selecting never removes what extraction already inserted
+  ok   E: a selection survives regeneration
+  ok   D clauses: an unselected item disappears
+  ok   D warranties: an unselected item disappears
+  ok   D conditions: an unselected item disappears
+  ok   D exclusions: an unselected item disappears
+  ok   D addon_covers: an unselected item disappears
+  ok   D excess: an unselected item disappears
+  ok   D sum_insured: an unselected row disappears
+  ok   F: removal survives regeneration
+  ok   G: a stale `selected` mark in the posted rows cannot re-add a row
+  ok   H: a selection in case A never appears in case B
+  ok   H: case B still shows its own auto-inserted items
+  ok   I: an ILA honours the selection
+  ok   I: an FSR honours the same selection
+
+2. PDF / DOCX rendering
+  ok   J clauses: the selected item is in the PDF
+  ok   K clauses: the selected item is in the DOCX
+  ok   J warranties: the selected item is in the PDF
+  ok   K warranties: the selected item is in the DOCX
+  ok   J conditions: the selected item is in the PDF
+  ok   K conditions: the selected item is in the DOCX
+  ok   J exclusions: the selected item is in the PDF
+  ok   K exclusions: the selected item is in the DOCX
+  ok   J addon_covers: the selected item is in the PDF
+  ok   K addon_covers: the selected item is in the DOCX
+  ok   J excess: the selected item is in the PDF
+  ok   K excess: the selected item is in the DOCX
+  ok   J sum_insured: the selected row is in the PDF
+  ok   K sum_insured: the selected row is in the DOCX
+  ok   PDF renders no literal <b> markup
+  ok   DOCX renders no literal <b> markup
+  ok   PDF renders no NUL boxes
+  ok   J: an unselected item is absent from the rendered PDF

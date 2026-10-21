@@ -1,0 +1,247 @@
+diff --git a/backend/env_loader.py b/backend/env_loader.py
+index 4e2e69f..fcfbff0 100644
+--- a/backend/env_loader.py
++++ b/backend/env_loader.py
+@@ -21,7 +21,8 @@ def load_project_env() -> str:
+                 "STRICT_PROVIDER_SINGLE_ATTEMPT", "STRICT_RUN_MAX_COST_USD",
+                 "SARVAM_OCR_LANGUAGE", "POLICY_ENGINE", "LLM_MODE", "OCR_CLOUD_PROVIDER",
+                 "SARVAM_DIGITISE_COST_INR_PER_PAGE", "STRICT_SARVAM_RUN_MAX_INR",
+-                "SARVAM_OCR_TIMEOUT", "SARVAM_OCR_CONTENT_TYPE") if strict_process and k in os.environ}
++                "SARVAM_OCR_TIMEOUT", "SARVAM_OCR_CONTENT_TYPE",
++                "NARRATIVE_WORKERS", "LLM_MAX_CONCURRENT_CALLS") if strict_process and k in os.environ}
+             # .env is the source of truth for this app: a stale shell variable
+             # must not shadow it (an old AKG_WEBSITE_API IP did exactly that).
+             load_dotenv(str(p), override=True)
+diff --git a/backend/ocr/sarvam_doc_ai.py b/backend/ocr/sarvam_doc_ai.py
+index 2847921..8a87b8f 100644
+--- a/backend/ocr/sarvam_doc_ai.py
++++ b/backend/ocr/sarvam_doc_ai.py
+@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
+ CACHE_DIR = ROOT / 'storage/ocr_cache/sarvam_doc_ai'
+ LEDGER_DIR = ROOT / 'storage/ocr_ledger/sarvam'
+ BASE = 'https://api.sarvam.ai/doc-ai/v1/job'
+-VERSION = 'doc-ai-strict-2'
++VERSION = 'doc-ai-strict-3'
+ MAX_ARTIFACT_BYTES = 50 * 1024 * 1024
+ # Observed on the authorized synthetic probe; unknown hosts fail closed.
+ DOWNLOAD_HOSTS = frozenset({'appsprodaksharpublicsa.blob.core.windows.net'})
+@@ -203,8 +203,8 @@ def _page_content(archive, filename, indices, terminal, usage, language):
+     """Observed ZIP: manifest documents.folder + metadata.page_num/blocks.
+ 
+     Page text comes from ordered metadata blocks, NOT split Markdown. The
+-    primary Markdown must contain the same complete block text; unobserved
+-    layouts/transformations that cannot be checked fail closed.
++    primary Markdown is a non-empty source artifact, not a page-boundary
++    oracle. Its headings/tables/bullets may differ from metadata block text.
+     """
+     if len(archive) > MAX_ARTIFACT_BYTES: raise ValueError('archive too large')
+     with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+@@ -263,10 +263,10 @@ def _page_content(archive, filename, indices, terminal, usage, language):
+                     raise ValueError('unlocated block')
+                 orders.add(order); texts.append((order, text.strip()))
+             out[number] = '\n\n'.join(text for _, text in sorted(texts))
+-        # Whitespace normalization only: no invented Markdown-to-page separators.
+-        combined = ' '.join(('\n\n'.join(out.values())).split())
+-        if not out or combined != ' '.join(markdown.split()):
+-            raise ValueError('Markdown/metadata mismatch')
++        if not out or len(out) != usage['pages_succeeded']:
++            raise ValueError('metadata/status page disagreement')
++        if terminal == 'completed' and set(out) != set(range(1, len(indices) + 1)):
++            raise ValueError('missing metadata page')
+         return out
+ 
+ 
+@@ -414,14 +414,12 @@ def _extract_document(file_path, language=None, source_quality_flags=()):
+     native = []
+     try:
+         if Path(file_path).suffix.lower() == '.pdf':
+-            import pdfplumber
+             from pypdf import PdfReader, PdfWriter
+-            from backend.ocr.engine import _scanned_page_set, _is_text_usable, _text_confidence
+-            scans = _scanned_page_set(file_path)
+-            with pdfplumber.open(io.BytesIO(raw)) as pdf:
+-                for i, page in enumerate(pdf.pages):
+-                    text = (page.extract_text() or '').strip()
+-                    native.append(text if i not in scans and _is_text_usable(text) and _text_confidence(text) >= .6 else '')
++            from backend.ocr.native_pdf import inspect_pdf_routing
++            routing = inspect_pdf_routing(file_path)
++            if routing['source_hash'] != source_hash:
++                raise ValueError('source changed during routing')
++            native = [page['native_text'] for page in routing['pages']]
+             mime = 'application/pdf'
+         else:
+             from PIL import Image
+diff --git a/docs/sarvam-strict-ocr.md b/docs/sarvam-strict-ocr.md
+index 439767b..899f666 100644
+--- a/docs/sarvam-strict-ocr.md
++++ b/docs/sarvam-strict-ocr.md
+@@ -7,6 +7,9 @@ no vendor rate is embedded in code. Optional `STRICT_SARVAM_RUN_MAX_INR=20`
+ caps observed INR and conservative next-document preflight. Keep the separate
+ `STRICT_RUN_MAX_COST_USD` for LLM calls; there is no FX conversion.
+ These explicit process controls survive project `.env` loading in strict mode.
++`NARRATIVE_WORKERS` and `LLM_MAX_CONCURRENT_CALLS` also remain process-authoritative
++in strict mode (set both to `1` for a sequential pilot). Ordinary `.env`
++precedence is unchanged when strict mode is off.
+ Default/non-strict mode retains the legacy SDK compatibility behavior.
+ 
+ The adapter uses a single multipart `POST /doc-ai/v1/job/digitise`, explicit
+@@ -37,17 +40,32 @@ Page metadata contains page_num and blocks with reading_order/text plus layout
+ coordinates and confidence. The parser uses explicit page_num and ordered block
+ text, validates the manifest against status usage, and remaps subset page numbers
+ back to original source pages. It never splits Markdown on guessed separators.
+-The observed paragraphs concatenate exactly to the primary Markdown (whitespace
+-only normalization). Other layouts must satisfy the same check or fail closed;
+-one paragraph-only probe does not certify every table/handwritten output shape.
++Primary Markdown must exist, be valid UTF-8, non-empty and in the correct source
++folder. It need not equal block text: headings, bullets and table formatting
++legitimately differ. Metadata page identities, complete successful page counts
++and unique reading orders remain authoritative; Markdown never determines pages.
+ 
+ Archives are read in memory with bounded compressed/decompressed/member sizes.
+ Traversal, absolute paths, symlinks, duplicate members/JSON keys, unexpected
+-members, missing manifest/metadata, unlocated pages and content disagreement fail
++members, missing manifest/metadata and unlocated/incomplete pages fail
+ closed. Old results-envelope caches are invalidated by the adapter version.
+ The sanitized non-case example is `tools/fixtures/sarvam_digitise_probe.json`.
+ 
+-Native PDF pages use the existing pdfplumber/structural-scan/quality checks.
++Before any paid operation call `backend.ocr.native_pdf.inspect_pdf_routing(path)`.
++This local-only helper imports no provider and writes no cache, case or ledger.
++Its `total_pages`, `native_pages`, `sarvam_pages_required`, original
++`ocr_page_numbers` and per-page signals are the SAME decisions consumed by the
++strict adapter. Do not use provider-capable `extract_document` as a precheck.
++
++Native eligibility combines Unicode-aware text coherence, visible rendering and
++agreement between pdfplumber/PyMuPDF. A large image is a structural signal, not
++an unconditional veto. Invisible, sparse, corrupt or ambiguous text still needs
++OCR. Legitimate script letters in bilingual schedules are not garbage. Where
++extractors differ only in glyph spacing, matching glyph content AND identical
++numeric values can corroborate them; the coherent source extractor is used
++without rewriting any value. `NATIVE_TEXT_ACCEPTED`, `SCAN_OCR_REQUIRED` and
++`NATIVE_TEXT_AMBIGUOUS` expose routing decisions. Normal/non-strict routing is
++unchanged. Adapter `doc-ai-strict-3` invalidates earlier-routing caches.
+ Only pages needing OCR are packed into one submission, with results mapped back
+ to original source page numbers. Source limits (10 OCR pages, 50 MB) refuse
+ before dispatch instead of decomposing. Image ingestion sends original JPEG/PNG
+@@ -86,3 +104,14 @@ Official wire references:
+ Offline tests: `venv\Scripts\python.exe tools\test_sarvam_doc_ai.py` and
+ `tools\test_strict_runtime.py`. All transports/costs/documents are synthetic.
+ No real case ingestion is authorized by running these tests.
++
++The first stopped real pilot's ZIP was not retained. Its exact archive failure
++is NOT proven. LIKELY_ARCHIVE_FAILURE_CAUSE = over-strict Markdown/metadata
++equivalence or another parser-shape mismatch. Structured synthetic fixtures
++demonstrate compatibility, not recovery or reproduction of that missing ZIP.
++
++Offline routing/env tests: `tools/test_native_pdf_routing.py`. Optional
++`--source-folder <folder> --audit <directory>` reads the supplied PDFs locally;
++it never ingests them or dispatches OCR. Future paid validation order is local
++routing/precheck, native extraction, required OCR, evidence validation, policy
++analysis, narrative, then rendering. Any strict-fatal OCR result stops that order.
+diff --git a/tools/test_sarvam_doc_ai.py b/tools/test_sarvam_doc_ai.py
+index 34855a0..70afd4a 100644
+--- a/tools/test_sarvam_doc_ai.py
++++ b/tools/test_sarvam_doc_ai.py
+@@ -58,12 +58,13 @@ def pdf(path, count=2, digital=False, mixed=False):
+     doc.save(path); doc.close()
+ 
+ class Wire:
+-    def __init__(self, n=1, status='completed', polls=1, fail=None, usage=True, bad_pages=False):
++    def __init__(self, n=1, status='completed', polls=1, fail=None, usage=True, bad_pages=False, structured=None):
+         self.n, self.status, self.polls, self.fail, self.have_usage = n,status,polls,fail,usage
+         self.bad_pages = bad_pages
+         self.posts = self.gets = self.poll_count = self.results = 0
+         self.requests = []
+         self.filename = None
++        self.structured = structured
+     def __call__(self, request):
+         self.requests.append(request)
+         path = request.url.path
+@@ -116,6 +117,8 @@ class Wire:
+             page=copy.deepcopy(metadata); page['page_num']=i+1
+             page['blocks']=[dict(page['blocks'][0],block_id=f'p{i+1}-b1',reading_order=1,
+                                  text=f'Independent source content on page {i+1}.')]
++            if self.structured:
++                page['blocks']=[dict(metadata['blocks'][0],**b) for b in self.structured['pages'][i]]
+             pages.append(page)
+         if self.bad_pages: pages=pages[:-1]
+         if self.fail=='empty_page': pages[0]['blocks'][0]['text']=''
+@@ -123,7 +126,8 @@ class Wire:
+         stream=io.BytesIO()
+         with zipfile.ZipFile(stream,'w') as archive:
+             if self.fail!='missing_manifest': archive.writestr('manifest.json',json.dumps(manifest))
+-            archive.writestr(primary,'\n\n'.join(p['blocks'][0]['text'] for p in pages))
++            archive.writestr(primary,self.structured['markdown'] if self.structured else
++                             '\n\n'.join(p['blocks'][0]['text'] for p in pages))
+             for i,page in enumerate(pages):
+                 if self.fail!='missing_metadata': archive.writestr(f'{self.filename}/metadata/page_{i+1:03d}.json',json.dumps(page))
+             if self.fail=='duplicate_page': archive.writestr(f'{self.filename}/metadata/page_001.json',json.dumps(pages[0]))
+@@ -167,6 +171,59 @@ with tempfile.TemporaryDirectory() as directory:
+         sorted_content=D._page_content(reversed_archive.getvalue(),'synthetic.pdf',[0],'completed',
+             {'pages_total':1,'pages_processed':1,'pages_succeeded':1,'pages_failed':0},'en-IN')
+         check(sorted_content==content,'reading_order, not JSON array order, determines page text')
++        structured=json.loads((Path(__file__).parent/'fixtures/sarvam_digitise_structured.json').read_text())
++        def structured_zip(case, fault=None):
++            item=copy.deepcopy(observed['manifest.json'])
++            n=len(case['pages'])
++            for record in (item,item['documents'][0]):
++                record.update(page_count=n,pages_succeeded=n,pages_failed=0,pages_discarded=0)
++            if fault=='count': item['page_count']+=1
++            if fault=='folder': item['documents'][0]['folder']='wrong.pdf'
++            out=io.BytesIO()
++            with zipfile.ZipFile(out,'w') as zipped:
++                zipped.writestr('manifest.json',json.dumps(item))
++                zipped.writestr('synthetic.pdf/synthetic.md','' if fault=='markdown' else case['markdown'])
++                for i,blocks in enumerate(case['pages'],1):
++                    if fault=='missing' and i==n: continue
++                    page=copy.deepcopy(observed['synthetic.pdf/metadata/page_001.json'])
++                    page['page_num']=99 if fault=='number' and i==1 else i
++                    page['blocks']=[dict(page['blocks'][0],**b) for b in blocks]
++                    if fault=='empty' and i==1: page['blocks'][0]['text']=''
++                    if fault=='order' and i==1: page['blocks'][1]['reading_order']=page['blocks'][0]['reading_order']
++                    name=f'synthetic.pdf/metadata/page_{i:03d}.json'
++                    zipped.writestr(name,json.dumps(page))
++                    if fault=='duplicate' and i==1:
++                        import warnings
++                        with warnings.catch_warnings():
++                            warnings.simplefilter('ignore',UserWarning)
++                            zipped.writestr(name,json.dumps(page))
++                if fault=='path': zipped.writestr('../outside.txt','not source evidence')
++            return out.getvalue()
++        def parse_structured(case,fault=None):
++            n=len(case['pages'])
++            return D._page_content(structured_zip(case,fault),'synthetic.pdf',list(range(n)),
++                'completed',dict(pages_total=n,pages_processed=n,pages_succeeded=n,pages_failed=0),'en-IN')
++        for case in structured:
++            parsed=parse_structured(case)
++            expected={i:'\n\n'.join(b['text'] for b in sorted(blocks,key=lambda b:b['reading_order']))
++                      for i,blocks in enumerate(case['pages'],1)}
++            check(parsed==expected,'formatted Markdown accepts metadata provenance: '+case['name'])
++            reset_cache()
++            n=len(case['pages'])
++            wire=Wire(n=n,structured=case)
++            with S.new_run('formatted-'+case['name']),use_wire(wire):
++                result=D.extract_document(jpg if n==1 else multi)
++                check([p['text'] for p in result['pages']]==list(expected.values()),
++                      'formatted wire preserves original-page text: '+case['name'])
++                check(wire.posts==1 and wire.results==1 and result['accounting']['artifact_download_count']==1,
++                      'formatted wire is single attempt: '+case['name'])
++        for fault in ('missing','duplicate','number','count','empty','path','folder','markdown','order'):
++            try:
++                parse_structured(structured[-1],fault)
++            except (ValueError,KeyError):
++                check(True,'structured archive fails closed: '+fault)
++            else:
++                raise AssertionError('Invalid structured archive accepted: '+fault)
+         original_filters=list(HTTP_LOGGER.filters)
+         try:
+             with D._private_artifact_logs():
+@@ -231,7 +288,7 @@ with tempfile.TemporaryDirectory() as directory:
+             stopped(lambda:D.extract_document(jpg),'USAGE_UNKNOWN')
+         reset_cache()
+         with S.new_run('missing-page'),use_wire(Wire(n=2,bad_pages=True)):
+-            stopped(lambda:D.extract_document(multi),'RESULT_INCOMPLETE')
++            stopped(lambda:D.extract_document(multi),'ARCHIVE_FAILED')
+         reset_cache()
+         with patch.dict(os.environ,{'SARVAM_DIGITISE_COST_INR_PER_PAGE':''}), S.new_run('missing-rate'), use_wire(Wire()) as transport:
+             stopped(lambda:D.extract_document(jpg),'CONFIG_SARVAM_DIGITISE_COST_INR_PER_PAGE')

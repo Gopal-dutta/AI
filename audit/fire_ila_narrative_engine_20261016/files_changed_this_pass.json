@@ -1,0 +1,50 @@
+{
+ "baseline_snapshot": "056b6a3b (pass 1 final)",
+ "final_snapshot": "267a033e",
+ "files": [
+  {
+   "path": "CLAUDE.md",
+   "change": "modified"
+  },
+  {
+   "path": "backend/api/report.py",
+   "change": "modified"
+  },
+  {
+   "path": "backend/rag/doc_repo.py",
+   "change": "modified"
+  },
+  {
+   "path": "backend/rag/fire_evidence.py",
+   "change": "new"
+  },
+  {
+   "path": "backend/rag/narrative_guard.py",
+   "change": "modified"
+  },
+  {
+   "path": "backend/rag/repo_fill.py",
+   "change": "modified"
+  },
+  {
+   "path": "backend/rag/repo_narrative.py",
+   "change": "modified"
+  },
+  {
+   "path": "backend/rag/report_prefetch.py",
+   "change": "modified"
+  },
+  {
+   "path": "frontend/views/report/__init__.py",
+   "change": "modified"
+  },
+  {
+   "path": "tools/test_fire_ila_corrections.py",
+   "change": "modified"
+  },
+  {
+   "path": "tools/test_fire_ila_narrative_engine.py",
+   "change": "new"
+  }
+ ]
+}

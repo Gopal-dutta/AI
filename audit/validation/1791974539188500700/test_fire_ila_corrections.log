@@ -1,0 +1,9 @@
+FAIL: a surveyor-confirmed statement still prints, with the title logic
+2026-10-14 16:14:20.632 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-14 16:14:20.638 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-14 16:14:20.643 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-14 16:14:20.646 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-14 16:14:20.646 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+real case 04118 not present - skipped
+Fire ILA corrections: 197 checks, 1 failed
+network calls: 0  provider calls: 0

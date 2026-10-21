@@ -1,0 +1,21 @@
+  PASS  ILA first: exactly one model call
+  PASS  ILA first: the call asks ONLY for the ILA occurrence section
+  PASS  ILA first: no common section is regenerated
+  PASS  ILA first: the ILA occurrence section exists
+  PASS  ILA again: zero model calls
+  PASS  ILA again: the persisted ILA occurrence is reused
+  PASS  FSR after ILA: zero model calls (common sections reused)
+  PASS  FSR after ILA: no common section changed
+  PASS  FSR NEVER receives the ILA occurrence section
+  PASS  FSR keeps its own four occurrence sections
+  PASS  ILA after FSR: still zero calls (its own section is persisted)
+  PASS  ILA does not take the FSR's Observation & Findings
+  PASS  regenerate ILA: one call, ILA section only
+  PASS  regenerate ILA: common sections are NOT regenerated
+  PASS  regenerate FSR: one call at FSR depth, occurrence only
+  PASS  case B does not reuse case A's ILA occurrence
+  PASS  the field cache never serves an occurrence value as common
+  PASS  load_common_fields returns no report-specific field
+  PASS  load_report_type_fields is scoped to its own report type
+
+19 checks, 0 failed

@@ -110,6 +110,17 @@ def llm_calls():
         return None
 
 
+def cost_ledger():
+    """The per-case AI cost ledger (GET /llm/ledger/{sid}: totals, per-operation, the last
+    rows), or None. A read of the backend's own ledger file -- it calls no model and
+    starts no work."""
+    try:
+        data = api_get(f"/llm/ledger/{sid()}", timeout=8)
+        return data if isinstance(data, dict) and "error" not in data else None
+    except Exception:
+        return None
+
+
 def ask(question: str) -> dict:
     r = api_post("/query", json={
         "session_id": sid(),
@@ -335,6 +346,20 @@ def adopt_prefetch(prefetch: dict) -> None:
         "handed": dict(fields),
         "superseded": list(prefetch.get("narrative_superseded_keys") or [])}
     st.session_state.rb_conflicts = list(prefetch.get("material_conflicts") or [])
+    st.session_state.rb_review_items = list(prefetch.get("review_items") or [])
+    st.session_state.rb_revision = {"enabled": bool(prefetch.get("revision_enabled")),
+                                    "cap": float(prefetch.get("revision_cap_usd") or 0.0)}
+
+
+def revise_section(section: str, by: str, max_cost_usd: float, rtype: str, sub: str, dept: str) -> dict:
+    """EXPLICIT and billed: ONE AI correction attempt of a failed narrative section, within
+    the stated cost cap (the backend refuses when revision is off, the text is the
+    surveyor's, or this text was already attempted). Returns the backend's answer."""
+    r = api_post(f"/report/prefetch/{sid()}/narrative/revise",
+                 json={"section": section, "authorized": True, "authorized_by": str(by or "").strip(),
+                       "max_cost_usd": float(max_cost_usd or 0.0), "department": dept,
+                       "report_type": rtype, "sub_type": sub}, timeout=300)
+    return r if isinstance(r, dict) else {"error": "no answer"}
 
 
 # ── Material conflicts: the surveyor's confirmation records ─────────────────
@@ -386,6 +411,168 @@ def record_confirmation(conflict: dict, value: str, basis: str, basis_note: str,
     return ""
 
 
+# ── The release review (Fire ILA): narrative findings, the surveyor's own text ──
+# The backend states each item (id, severity, the exact text, evidence, action, status);
+# the surveyor's resolution is the SAME attributed record as a conflict confirmation,
+# stored under CONFIRMATIONS_KEY. The backend re-validates every record at generation.
+FINDING_BASES = {
+    "PHYSICAL_VERIFICATION": "Verified physically at the survey",
+    "ORIGINAL_DOCUMENT_SIGHTED": "Original document sighted",
+    "WRITTEN_CONFIRMATION": "Written confirmation received",
+    "EVIDENCE_LOCATED": "Supporting evidence located (name the document and page)",
+    "REVIEWED_NOT_MATERIAL": "Reviewed - not material to this loss (state why)",
+    "ACKNOWLEDGED_AS_WRITTEN": "Reviewed - the text stands as written",
+}
+SEVERITY_ORDER = {"critical": 0, "major": 1, "minor": 2}
+
+
+def review_items() -> list:
+    """The handed release review, most severe first."""
+    items = [i for i in st.session_state.get("rb_review_items") or [] if isinstance(i, dict)]
+    return sorted(items, key=lambda i: (SEVERITY_ORDER.get(i.get("severity"), 3), i.get("section") or ""))
+
+
+def finding_bases(item: dict) -> dict:
+    """The bases that can resolve this item: a CRITICAL finding is never resolved by
+    'the text stands' -- the text is corrected, or the evidence for it is recorded."""
+    if item.get("severity") == "critical":
+        return {k: v for k, v in FINDING_BASES.items() if k != "ACKNOWLEDGED_AS_WRITTEN"}
+    return dict(FINDING_BASES)
+
+
+def open_review_items() -> list:
+    """The CRITICAL / MAJOR items with no resolution record: a FINAL report waits on them
+    (a record made here is re-validated by the backend; opening or saving the Builder
+    never makes one)."""
+    recs = confirmations()
+    return [i for i in review_items() if i.get("resolution") == "confirmation"
+            and i.get("severity") in ("critical", "major") and i.get("id") not in recs]
+
+
+def record_resolution(item: dict, basis: str, basis_note: str, by: str) -> str:
+    """Add the surveyor's attributed resolution of ONE review item. Returns an error
+    text, or "" when recorded. Typing in a field never does this."""
+    import json
+    from datetime import datetime
+    if basis not in finding_bases(item):
+        return ("A critical finding is resolved by correcting the text or recording the evidence for it."
+                if basis == "ACKNOWLEDGED_AS_WRITTEN" else "Choose how the finding was resolved.")
+    if basis != "ACKNOWLEDGED_AS_WRITTEN" and not str(basis_note or "").strip():
+        return "Name the evidence (document and page) or the reason in the note."
+    if not str(by or "").strip():
+        return "State who reviewed it."
+    recs = confirmations()
+    recs[item["id"]] = {"conflict_id": item["id"], "readings": item.get("note", ""), "confirmed_value": "",
+                        "basis": basis, "basis_note": str(basis_note or "").strip(),
+                        "confirmed_by": str(by).strip(),
+                        "confirmed_at": datetime.now().isoformat(timespec="seconds")}
+    st.session_state.rb_fields[CONFIRMATIONS_KEY] = json.dumps(list(recs.values()), ensure_ascii=False)
+    save_overrides()
+    return ""
+
+
+def withdraw_resolution(item_id: str) -> None:
+    import json
+    recs = confirmations()
+    recs.pop(item_id, None)
+    st.session_state.rb_fields[CONFIRMATIONS_KEY] = json.dumps(list(recs.values()), ensure_ascii=False)
+    save_overrides()
+
+
+# ── Fire ILA: an explicit override of a case-record (API) value ──────────────
+API_OVERRIDES_KEY = "_api_display_overrides"
+
+
+def api_overrides() -> dict:
+    """{field key: override record} (the backend re-validates each against the API value)."""
+    import json
+    try:
+        recs = json.loads(st.session_state.rb_fields.get(API_OVERRIDES_KEY) or "{}")
+    except (TypeError, ValueError):
+        recs = {}
+    return recs if isinstance(recs, dict) else {}
+
+
+def record_api_override(key: str, api_value: str, value: str, basis: str, by: str) -> str:
+    """Record ONE attributed override of the displayed case-record value of `key`. Returns
+    an error text, or "" when recorded. Typing into the field never does this."""
+    import json
+    from datetime import datetime
+    if not str(value or "").strip():
+        return "State the value to print."
+    if not str(basis or "").strip():
+        return "State the basis for overriding the case record."
+    if not str(by or "").strip():
+        return "State who authorised it."
+    recs = api_overrides()
+    recs[key] = {"value": str(value).strip(), "api_value": str(api_value or ""),
+                 "basis": str(basis).strip(), "by": str(by).strip(),
+                 "at": datetime.now().isoformat(timespec="seconds")}
+    st.session_state.rb_fields[API_OVERRIDES_KEY] = json.dumps(recs, ensure_ascii=False)
+    save_overrides()
+    return ""
+
+
+def withdraw_api_override(key: str) -> None:
+    import json
+    recs = api_overrides()
+    recs.pop(key, None)
+    st.session_state.rb_fields[API_OVERRIDES_KEY] = json.dumps(recs, ensure_ascii=False)
+    save_overrides()
+
+
+# ── The statement review (Fire ILA): the surveyor's explicit approvals ──────
+STATEMENT_APPROVALS_KEY = "_statement_approval"
+STATEMENT_BASIS = "SOURCE_COMPARED"     # backend statement_fidelity.APPROVAL_BASES
+
+
+def statement_approvals() -> dict:
+    """{statement id: approval record} the surveyor has made (the backend
+    re-validates each against the source and the exact text)."""
+    import json
+    try:
+        recs = json.loads(st.session_state.rb_fields.get(STATEMENT_APPROVALS_KEY) or "[]")
+    except (TypeError, ValueError):
+        recs = []
+    recs = [recs] if isinstance(recs, dict) else recs
+    return {r.get("statement_id"): r for r in recs if isinstance(r, dict) and r.get("statement_id")}
+
+
+def record_statement_approval(record: dict) -> None:
+    """Store ONE explicit review record (replacing an earlier one of the same
+    statement) and persist it. Only the Approve action calls this."""
+    import json
+    recs = statement_approvals()
+    recs[record["statement_id"]] = record
+    st.session_state.rb_fields[STATEMENT_APPROVALS_KEY] = json.dumps(list(recs.values()), ensure_ascii=False)
+    save_overrides()
+
+
+def withdraw_statement_approval(statement_id: str) -> None:
+    import json
+    recs = statement_approvals()
+    recs.pop(statement_id, None)
+    st.session_state.rb_fields[STATEMENT_APPROVALS_KEY] = json.dumps(list(recs.values()), ensure_ascii=False)
+    save_overrides()
+
+
+def statement_page_image(document: str, page: int, source_hash: str = "") -> bytes | None:
+    """One source page of a case document as PNG (a local render on the backend;
+    no OCR, no provider). Memoised per case + document version + page."""
+    key = (sid(), document, int(page), source_hash)
+    memo = st.session_state.setdefault("_stmt_page_png", {})
+    if key in memo:
+        return memo[key]
+    try:
+        r = requests.get(f"{API}/report/statement/{quote(sid(), safe='')}/page",
+                         params={"document": document, "page": int(page)}, timeout=30)
+        data = r.content if r.status_code == 200 else None
+    except Exception:
+        data = None
+    memo[key] = data
+    return data
+
+
 def restore_superseded() -> None:
     """After the saved overrides are loaded: a saved value the backend identifies
     as a superseded model copy (an autosave, never the surveyor's text) shows the
@@ -421,6 +608,7 @@ def refresh_narrative(rtype: str, sub: str, dept: str, regenerate: bool = False)
         "status": pf.get("narrative_status", ""), "reason": pf.get("narrative_reason", ""),
         "keys": list(pf.get("narrative_keys") or []), "handed": dict(new), "superseded": []}
     st.session_state.rb_conflicts = list(pf.get("material_conflicts") or [])
+    st.session_state.rb_review_items = list(pf.get("review_items") or [])
     return sorted(kept)
 
 

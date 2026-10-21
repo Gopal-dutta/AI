@@ -155,7 +155,12 @@ def translation_requires_review():
     src = 'मैंने 12 बजे टक्कर नहीं देखी।'
     rec = dict(transcription_original=src, translation_english='I saw a collision at 12.', source_language='Hindi')
     assert check(rec, src, False)['status'] != 'VERIFIED'
-    assert verified_statement({'fire_statement': rec, 'fire_eyewitness': 'I did not see a collision at 12.'},
+    # 2026-10-15: a statement supports attributed testimony only while its completeness is
+    # ESTABLISHED; a surveyor's edit of the English is never that (nor an approval)
+    assert not verified_statement({'fire_statement': rec, 'fire_eyewitness': 'I did not see a collision at 12.'},
+                                  {'fire_eyewitness': {'source': 'manual'}})
+    assert verified_statement({'fire_statement': dict(rec, completeness='COMPLETE'),
+                               'fire_eyewitness': 'I did not see a collision at 12.'},
                               {'fire_eyewitness': {'source': 'manual'}})
 
 

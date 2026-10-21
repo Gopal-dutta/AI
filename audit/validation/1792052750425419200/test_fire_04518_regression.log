@@ -1,0 +1,118 @@
+
+A1. Total Sum Insured labels
+  ok   A1 'Total Sum Insured : Rs. 12,50,000' -> 1250000
+  ok   A1 'Total SI Rs. 12,50,000' -> 1250000
+  ok   A1 'Total S.I. : 4,00,000' -> 400000
+  ok   A1 'Total S. I. 75,00,000/-' -> 7500000
+  ok   A1 'Total Sum Insured (INR) 12,50,000.00' -> 1250000
+  ok   A1 never a total SI: 'Total Limit of Liability Rs. 5,00,000'
+  ok   A1 never a total SI: 'Total claim amount Rs. 9,00,000'
+  ok   A1 never a total SI: 'Total Estimated Loss 9,00,000'
+  ok   A1 never a total SI: 'Total Excess 25,000'
+  ok   A1 never a total SI: 'Total Sub-limit 2,00,000'
+  ok   A1 never a total SI: 'Total Premium 1,503'
+  ok   A1 the short form needs schedule context (callers pass contract pages only)
+  ok   A1 'SI' inside a word is not SI
+
+A2. Schedule rows from table geometry (1 / 2 / 7 rows, ambiguity, totals, limits)
+  ok   A2 ONE insured-interest row accepted
+  ok   A2 two rows
+  ok   A2 seven rows
+  ok   A2 an ambiguous single row is refused
+  ok   A2 a 'Total' row alone is never an item
+  ok   A2 a limit row below the total is never an item
+  ok   A2 claim-amount rows are never SI items
+
+A3. Authority: case record vs contract (policy type)
+  ok   A3 different products -> conflict
+  ok   A3 formatting / 'policy' never a conflict
+  ok   A3 POLICY_TYPE_CONFLICT states both values
+  ok   A3 policy particulars print the contract's own product
+  ok   A3 no contract in the case -> the case record
+
+A4. Perils: the department is not the peril
+  ok   A4 flood sourced from the cause
+  ok   A4 flood never becomes fire ('burnt')
+  ok   A4 a form option list records nothing
+  ok   A4 flood words stay in a flood
+  ok   A4 fire never becomes flood
+  ok   A4 fire words in a fire
+  ok   A4 burglary never becomes fire damage
+  ok   A4 storm sourced
+  ok   A4 stock line word by peril
+
+A5. Event times (typed, never relabelled)
+  ok   A5 discovered / noticed
+  ok   A5 occurrence
+  ok   A5 witness noticed
+  ok   A5 insurer intimation
+  ok   A5 surveyor appointment
+  ok   A5 a notice time is never an intimation time
+  ok   A5 the real intimation time may be stated as intimation
+  ok   A5 the relabelled time is restated under its own event
+
+A6. Document status
+  ok   A6 requested -> never received
+  ok   A6 pending -> never furnished
+  ok   A6 received may be stated
+  ok   A6 requested stated as requested
+  ok   A6 About the Insured carries no document-receipt status
+
+A7. Quantities: unit-aware
+  ok   A7 20 packets + 124 pieces never 144 units
+  ok   A7 same unit may sum
+  ok   A7 an invented total is removed
+  ok   A7 a same-unit sum is an authorised calculation
+  ok   A7 a figure nowhere in the evidence is removed
+
+A8. Negative findings
+  ok   A8 a recorded negative may print
+  ok   A8 silence never becomes a negative finding
+
+A9. Physical conditions
+  ok   A9 'elevated' needs evidence
+  ok   A9 'moisture penetration' needs evidence
+  ok   A9 'segregated / dried' need evidence
+
+A10. Statement fidelity gate
+  ok   A10 clean English passes
+  ok   A10 typed Hindi translation requires semantic review
+  ok   A10 a statement read from an IMAGE never passes automatically (OCR uncertainty)
+  ok   A10 conflicting OCR / transcription: the guessed word is named, never quoted
+  ok   A10 the uncertain word becomes [unclear] in the draft
+  ok   A10 a dropped figure fails translation
+
+A11. Property policies are not Marine
+  ok   A11 property: STANDARD FIRE AND SPECIAL PERILS POLICY 
+  ok   A11 property: Bharat Sookshma Udyam Suraksha Policy Sc
+  ok   A11 property: Transcript of Proposal for FLEXI COMMERC
+  ok   A11 property: BHARAT LAGHU UDYAM SURAKSHA POLICY SCHED
+  ok   A11 marine stays marine: Marine Open Inland Declaration Policy li
+  ok   A11 marine stays marine: MARINE CARGO INSURANCE POLICY institute 
+
+A12. Case lookup: a bare number is a job-number suffix first
+  ok   A12 '04518' -> the job ending /04518
+  ok   A12 '4518' -> the job suffix before the raw caseId
+  ok   A12 full job number
+  ok   A12 an ambiguous suffix shows choices
+  ok   A12 a leading-zero suffix with no hit is not a caseId
+  ok   A12 a plain number with no job hit is the raw caseId
+  ok   A12 an explicit caseId stays the caseId
+
+A13. PDF: a page-split fragment never stretches a short line
+  ok   A13 a short last line of a split part is set ragged
+  ok   A13 a full last line stays justified
+
+A14. Frontend views (pure)
+2026-10-15 14:01:50.456 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 14:01:50.458 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 14:01:50.458 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 14:01:50.458 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 14:01:50.460 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+  ok   A14 the Builder labels an unverified statement
+  ok   A14 a verified statement shows no warning
+  ok   A14 the schedule row exists in the Builder, applicability requires confirmation
+
+PART B SKIPPED (real 04518 evidence not in storage)
+
+fire 04518 regression: 81 checks, 0 failed

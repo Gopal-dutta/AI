@@ -1,0 +1,136 @@
+P8 raw-response crash/replay and native payload reuse: PASS; outbound guard fake-only checks: PASS
+Production DOCX/PDF render seams with poisoned network and leak scan: PASS
+11-point synthetic checkpoint/restart matrix: PASS (zero repeated P8/P9 calls)
+
+PRODUCTION-WIRED CRASH MATRIX
+#   crash point                restart stage          P8 first P8 restart P9 first P9 restart P8 repeat P9 repeat DOCX       PDF        final 
+1   p8_raw_saved               P8_POLICY_DOCS                1          2        0          1         0         0 generated  generated  DONE  
+2   p8_all_raw_before_native   P8_POLICY_DOCS                2          1        0          1         0         0 generated  generated  DONE  
+3   p8_native_saved            P8_POLICY_DOCS                2          1        0          1         0         0 generated  generated  DONE  
+4   p8_document_complete       P8_POLICY_DOCS                2          1        0          1         0         0 generated  generated  DONE  
+5   p8_all_documents_complete  P8_POLICY_DOCS                3          0        0          1         0         0 generated  generated  DONE  
+6   p9_raw_saved               P9_MAPPING                    3          0        1          0         0         0 generated  generated  DONE  
+7   p9_mapping_saved           P9_MAPPING                    3          0        1          0         0         0 generated  generated  DONE  
+8   derive_project             DERIVE_PROJECT                3          0        1          0         0         0 generated  generated  DONE  
+9   report_snapshot_saved      REPORT_INPUT_SNAPSHOT         3          0        1          0         0         0 generated  generated  DONE  
+10  docx_saved                 DOCX_RENDER                   3          0        1          0         0         0 reused     generated  DONE  
+11  pdf_saved                  PDF_RENDER                    3          0        1          0         0         0 reused     reused     DONE  
+C' crash before DONE -> restart ran only ['PRECHECK', 'DONE'] (PRECHECK = offline pre-network summary)
+usage: test_policy_validation_runner.py [-h] --case CASE [--engine {v1,v2}]
+                                        [--run-real] [--authorized CASE]
+                                        [--allowed-operations ALLOWED_OPERATIONS]
+                                        [--dry-run]
+                                        [--max-new-cost-usd MAX_NEW_COST_USD]
+                                        --audit-dir AUDIT_DIR
+                                        [--through-report]
+                                        [--report-type {ILA,FSR}]
+                                        [--department DEPARTMENT]
+                                        [--acknowledge-unknown REQUEST_IDENTITY]
+                                        [--provider-request-id PROVIDER_REQUEST_ID]
+                                        [--evidence EVIDENCE]
+                                        [--acknowledged-by ACKNOWLEDGED_BY]
+test_policy_validation_runner.py: error: --run-real requires explicit --authorized CASE; no provider call was made
+usage: test_policy_validation_runner.py [-h] --case CASE [--engine {v1,v2}]
+                                        [--run-real] [--authorized CASE]
+                                        [--allowed-operations ALLOWED_OPERATIONS]
+                                        [--dry-run]
+                                        [--max-new-cost-usd MAX_NEW_COST_USD]
+                                        --audit-dir AUDIT_DIR
+                                        [--through-report]
+                                        [--report-type {ILA,FSR}]
+                                        [--department DEPARTMENT]
+                                        [--acknowledge-unknown REQUEST_IDENTITY]
+                                        [--provider-request-id PROVIDER_REQUEST_ID]
+                                        [--evidence EVIDENCE]
+                                        [--acknowledged-by ACKNOWLEDGED_BY]
+test_policy_validation_runner.py: error: --authorized names a different case than --case; no provider call was made
+usage: test_policy_validation_runner.py [-h] --case CASE [--engine {v1,v2}]
+                                        [--run-real] [--authorized CASE]
+                                        [--allowed-operations ALLOWED_OPERATIONS]
+                                        [--dry-run]
+                                        [--max-new-cost-usd MAX_NEW_COST_USD]
+                                        --audit-dir AUDIT_DIR
+                                        [--through-report]
+                                        [--report-type {ILA,FSR}]
+                                        [--department DEPARTMENT]
+                                        [--acknowledge-unknown REQUEST_IDENTITY]
+                                        [--provider-request-id PROVIDER_REQUEST_ID]
+                                        [--evidence EVIDENCE]
+                                        [--acknowledged-by ACKNOWLEDGED_BY]
+test_policy_validation_runner.py: error: disallowed provider operation; allowed: policy_read, policy_mapping; no provider call was made
+usage: test_policy_validation_runner.py [-h] --case CASE [--engine {v1,v2}]
+                                        [--run-real] [--authorized CASE]
+                                        [--allowed-operations ALLOWED_OPERATIONS]
+                                        [--dry-run]
+                                        [--max-new-cost-usd MAX_NEW_COST_USD]
+                                        --audit-dir AUDIT_DIR
+                                        [--through-report]
+                                        [--report-type {ILA,FSR}]
+                                        [--department DEPARTMENT]
+                                        [--acknowledge-unknown REQUEST_IDENTITY]
+                                        [--provider-request-id PROVIDER_REQUEST_ID]
+                                        [--evidence EVIDENCE]
+                                        [--acknowledged-by ACKNOWLEDGED_BY]
+test_policy_validation_runner.py: error: --through-report requires an explicit --report-type ILA or FSR; no provider call was made
+usage: test_policy_validation_runner.py [-h] --case CASE [--engine {v1,v2}]
+                                        [--run-real] [--authorized CASE]
+                                        [--allowed-operations ALLOWED_OPERATIONS]
+                                        [--dry-run]
+                                        [--max-new-cost-usd MAX_NEW_COST_USD]
+                                        --audit-dir AUDIT_DIR
+                                        [--through-report]
+                                        [--report-type {ILA,FSR}]
+                                        [--department DEPARTMENT]
+                                        [--acknowledge-unknown REQUEST_IDENTITY]
+                                        [--provider-request-id PROVIDER_REQUEST_ID]
+                                        [--evidence EVIDENCE]
+                                        [--acknowledged-by ACKNOWLEDGED_BY]
+test_policy_validation_runner.py: error: --acknowledge-unknown requires --authorized CASE equal to --case; nothing was written
+usage: test_policy_validation_runner.py [-h] --case CASE [--engine {v1,v2}]
+                                        [--run-real] [--authorized CASE]
+                                        [--allowed-operations ALLOWED_OPERATIONS]
+                                        [--dry-run]
+                                        [--max-new-cost-usd MAX_NEW_COST_USD]
+                                        --audit-dir AUDIT_DIR
+                                        [--through-report]
+                                        [--report-type {ILA,FSR}]
+                                        [--department DEPARTMENT]
+                                        [--acknowledge-unknown REQUEST_IDENTITY]
+                                        [--provider-request-id PROVIDER_REQUEST_ID]
+                                        [--evidence EVIDENCE]
+                                        [--acknowledged-by ACKNOWLEDGED_BY]
+test_policy_validation_runner.py: error: --acknowledge-unknown requires --authorized CASE equal to --case; nothing was written
+usage: test_policy_validation_runner.py [-h] --case CASE [--engine {v1,v2}]
+                                        [--run-real] [--authorized CASE]
+                                        [--allowed-operations ALLOWED_OPERATIONS]
+                                        [--dry-run]
+                                        [--max-new-cost-usd MAX_NEW_COST_USD]
+                                        --audit-dir AUDIT_DIR
+                                        [--through-report]
+                                        [--report-type {ILA,FSR}]
+                                        [--department DEPARTMENT]
+                                        [--acknowledge-unknown REQUEST_IDENTITY]
+                                        [--provider-request-id PROVIDER_REQUEST_ID]
+                                        [--evidence EVIDENCE]
+                                        [--acknowledged-by ACKNOWLEDGED_BY]
+test_policy_validation_runner.py: error: --acknowledge-unknown is its own step (no --run-real / --dry-run / --through-report)
+
+full production-wired fake end-to-end = PASS
+multi-document runner resume = PASS
+production-wired crash matrix = 11/11 PASS
+completed P8 request repeats = 0
+completed P9 repeats = 0
+DOCX resume = PASS
+PDF resume = PASS
+report identity negative tests = PASS
+report provider delta = 0
+leak scan = PASS
+--run-real fake transport guard = PASS
+pre-network summary ordering = PASS
+--dry-run = PASS
+report readiness = PASS
+semantic then report resume P8 / P9 repeats = 0 / 0
+incomplete mapping never installed, no retry; p9.5 completes (P8 0, P9 1, cache 0/0) = PASS
+immutable install evidence (attempt-001 unchanged after attempt-002) = PASS
+historical unknown-cost acknowledgement = PASS
+runner acceptance = PASS

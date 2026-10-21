@@ -98,7 +98,10 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_statement_fidelity.py` | the Fire statement record and its guards (English = its own transcription, summary refused, speaker name only from the statement, [illegible] / [unclear]); English and Hindi synthetic statements end to end: complete, ordered, first person, dates / times / numbers / names / negations / uncertainty kept, Quote -> statement -> Unquote in DOCX and PDF, Builder = model = DOCX = PDF, statement edit 1 / edit 2 round trip, GET x20 and DOCX / PDF make zero provider calls |
 
 | `test_narrative_grounding.py` | the proposition-level narrative guard: atomic claims, SUPPORTED / DERIVED / ATTRIBUTED_TESTIMONY / UNSUPPORTED (never word overlap), event times AND dates (noticed / occurred / intimated / appointed), requested vs received (stemmed; a held file is not furnished), weather / floor / floor material / storage arrangement, the support record, the escaped real-pilot shapes, the REAL saved 04518 narrative (`NARRATIVE_04518_REAL=0` skips) |
-| `test_statement_bridge.py` | verified statement facts outside Quote / Unquote: `statement_fidelity.statement_facts`, attribution required, the semantic lock (approximation, negation, knowledge type, noticed vs occurred, never our observation), only verified / surveyor-confirmed testimony, no verbatim copy, the quotation untouched |
+| `test_statement_bridge.py` | statement facts outside Quote / Unquote: `statement_fidelity.statement_facts`, attribution required, the semantic lock (approximation, negation, knowledge type, noticed vs occurred, never our observation), a complete statement (verified or awaiting review) supports only ATTRIBUTED clauses, an incomplete one supports nothing, no verbatim copy, the quotation untouched |
+| `test_fire_ila_statement_contract.py` | the Fire ILA statement contract `fire-stmt-2` through the real path (scripted page-by-page transcription, prepare -> GET -> generation -> DOCX + PDF, the REAL Builder via AppTest): multi-page handwritten Hindi with first / last page facts, hearsay, negation, uncertainty, money and the declaration; metadata segments apart; the quotation in the Builder, saved asset, model, DOCX and PDF == the approved translation; section order; the AKG introduction before Quote with no printed draft label (the draft state in the record); the maker from the record; saving / editing / manual provenance / a case record's FINAL never approve; an explicit approval of the exact text does, persists, and is withdrawn by an edit, a new transcription or a replaced source; hidden / deleted / emptied sections block FINAL; English typed auto-verified; bilingual; several makers never merged; no statement -> no section; an incomplete window decomposed and its hole marked in place; detected-but-not-transcribed keeps its section; summary / duplicated / reordered segments fail the full-statement contract, a summary-shaped answer is refused; sanitizers never touch the quote; attributed summaries elsewhere, stale after an edit; zero provider calls on reads / renders |
+| `test_fire_ila_display_rules.py` | the Fire ILA display rules (2026-10-15): API DISPLAY PRECEDENCE (a present case-record value stays in its designated field -- period, type, place, dates, cause, estimate, claim number -- whatever a document, a cached field, a Builder value or a header echo says; the documentary reading kept in provenance / the policy analysis / a conflict; only an attributed `_api_display_overrides` record bound to the API value prints another; blank API locks nothing; amounts never cross roles; Engineering keeps the schedule's period); inline capitalisation of a shouted address / name / bank SEGMENT in Fire prose (identifiers, acronyms, units, the quote untouched; Builder == model == DOCX == PDF); left-aligned Fire narrative bodies in DOCX and PDF (no stretched word gap), Engineering still justified; statement attribution by FIGURE (a bill-only / API-only figure, a range, conflicting timings), UNACCOUNTED / INCOMPLETE statements support nothing but keep their labelled section, COMPLETE pending ones support attributed drafts, the quote untouched by cleanup, FINAL refused; the API place of loss is never taken as where the loss occurred or as proof of cover; the Fire presentation of About the Insured (stored value and Engineering unchanged); STATEMENT-ONLY claims with no figure (withheld / attributed / never our observation, one shared word or two place names never decide, a statement-only clock time, a surveyor edit named for review on the Builder read and at generation) |
+| `test_fire_ila_presentation.py` | the Fire ILA presentation: Claim Details end LOSS CLAIMED + PROVISION AMOUNT (the formal claim or a status; never the estimate / gross / assessed / reserve; arithmetic discrepancy / scan-only -> Requires confirmation; a typed figure as typed); ONE Insured's Claim sentence; no excess inventory row (held internally), the undecided / conditional excess; no Sum Insured total counted twice; structured affected-item rows (two of one name, group headings with the verification status, no default quantity, no status as a specification, conditions as recorded / attributed, review issues); the claim bill's exact-decimal arithmetic; API values kept beside documentary readings (peril, place, appointment mail vs intimation date) and the API payload file untouched; location conflicts qualified; LOR status; the Fire-only narrative rules (and none outside Fire); Builder == model == DOCX == PDF, table values not justified, group headings kept with their first row |
 | `test_human_narrative.py` | evidence-driven points in both departments, natural opener/attribution retention, micro-bullet grouping, cross-section repeat removal (never a section's last sentence, never the cause section's cited evidence) |
 | `test_narrative_quality.py` | the shared AKG Human Surveyor Writing Contract, read-only quality gate, 12 loss/technical/evidence fixtures with owner/table/safety fact inventory, generation dispatcher with injected answers, bad/good wording examples, conservative repetition flags, manual text unchanged, no client metadata leakage |
 | `test_affected_items_table.py` | the FULL-WIDTH affected-items table: column choice (2-5, chosen once), '—' for a missing cell, conservative legacy conversion, inventory out of observations; the real path for Fire ILA + Engineering ILA / FSR at 1 / 2 / 5 / 10 / 30 rows, first / second edit, add / remove, long cells, acronyms; DOCX top-level table with repeating header rows, a paragraph on each side, full width; PDF header repeated, full width |
@@ -116,6 +119,9 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_fact_lifecycle_semantics.py` | material-fact retention by KIND (dates in any format, periods, companies with / without legal form or 'M/s.', people with / without honorific, places, dash style), a contrast per kind (a different value stays unaccounted), the five audit states incl. `awaiting_owner_stage`, an outranked value stating the same fact mapped and a contradicting one named, a withheld statement's bare date vs its text in an artefact |
 | `test_global_review_safety.py` | uncertainty never becomes a fact: digital text / a document count / a passing check digit never settle an event date or identifier, a disputed identifier is withheld without a rival, a schedule item or section term is never excluded by word overlap or one row's verdict, a surname alone never retains a person, a noun prefix is not a referent, the shared guard per section AND on the real read path for Engineering + Marine ILA, `source_revision` follows every narrative input (facts, roles, case record) but never a relevance re-judge |
 | `test_report_profile_ui.py` | the REAL Streamlit setup: no department for a missing / unconfirmed / unsupported profile, explicit Fire / Engineering + sub-type selection, Fire -> Engineering never reuses the Fire sub-type, `reset_rb` drops the previous case's setup widgets, resolved Fire / Marine / Engineering render |
+| `test_fire_ila_narrative_engine.py` | TASK 10A / 10B, synthetic: content-only document types under misleading / swapped names, the type review note, reused types kept, the Fire legacy selectors on content (other families on keywords), OUR survey record by content and the observation rule in every Fire case, attributions by content label, the rating line by kind; the REAL prefetch -> narrative -> GET -> generation -> DOCX + PDF under honest vs swapped names (same types, same printed report, no file name printed); the evidence package (chronology with sources, statements, survey, inventory ours vs reported, other damage, policy terms, conflicts) and its prompts; the eight consistency checks (each fires on its defect, silent on a clean report, notes never printed); claimed vs recorded source, surveyor edits reviewed by the whole guard; six scenarios (transformer impact, MB-related loss, fire stock, flood, several assets / locations, conflicting accounts) |
+| `test_fire_ila_rootcause.py` | the 2026-10-15 root-cause pass, synthetic: damage linkage by the row's own state (stems, names, inventory contrasts, unreadable condition in a damage column), group parents, two equipment groups with every component, [unclear] marking and spelling-variant issues; a glued total row is never an item, total-only Sum Insured; schedule scope restrictions / location statement / co-insurance / hypothecation banks (never the wording); excess identity by figures AND scope and the EXCESS row naming an undecided unscoped deductible; the SFSP peril set, documented peril first, the peril FACT_CONFLICT; OCR reliability (uncorroborated / anchor misreading), the survey site withheld or kept; document names; the AKG statement introduction variants and the attendee record; statement review hints; guard ng6 (names, our observations, one attribution); SFSP display; the cost view |
+| `test_fire_ila_release_hardening.py` | the Fire ILA release review and file-name independence: severity and version-bound finding ids (presentation-proof, re-opened by a changed sentence / evidence / narrative), attributed evidence-linked resolutions on the conflict record (a critical one never by 'the text stands'), DRAFT vs FINAL 409 `NARRATIVE_REVIEW_REQUIRED` on the real path with the Builder's ids, autosave never resolves, Engineering untouched; the new consistency checks (replacement, event dates, place vs survey site, amount roles, verification status, dropped rows, persons met, API display, quotation); content-ordered documents and the explicit pickers (formal claim conflict, earliest appointment, every statement maker, equal damage lists, schedule order), the content-only insurer address, the legacy insured fill; the REAL path under honest / misleading / reversed names prints identical DOCX + PDF; the one controlled AI correction (off by default, authorised, capped, single attempt, validated, recorded, superseded copy, ledger op); the OCR ledger read and cost stages; the Builder's release review panel (AppTest) |
 | `test_global_blocker_closure.py` | documents received / awaited / not provided (`repo_fill.document_status`) in the Fire STATUS and the Engineering REMARKS, both renderers, a STATUS edit as typed; every distinct recorded condition of the same item; the ledger's bookkeeping (placeholders, '/-' / zero fraction / punctuation, typed key/value entries, tally lines as property rows, Fire printable destinations, the roman purview re-read) and a `review_class` on every unaccounted fact (never a credit); `REPORT_FORMAT_LIMITATION`; the Fire template is never a Fire peril; profile selection at every API entry point (409 `REPORT_PROFILE_CONFIRMATION_REQUIRED` before any read / run / job, explicit Engineering unchanged); the evidence contract at generation, persistence, GET (the FSR / common-narrative bypass) and Builder autosave, never on a surveyor's own text; material conflicts (critical vs settled, attributed confirmations, the FINAL release gate, drafts allowed); narrative ready / stale / missing, zero calls on a read, explicit regeneration, superseded autosaves never an edit |
 
 `tools/report_final_quality_offline.py [OUT_DIR]` is not a test -- it writes the STRESS
@@ -292,6 +298,19 @@ website API  >  user manual edits  >  repo filler  >  field cache
 DELIBERATELY overrides the field cache. That is what unsticks a stale cached
 value after an OCR fix.
 
+**Fire ILA: API DISPLAY PRECEDENCE** (`report.fire_api_display`, at the Builder hand-over, at
+generation after every edit / cache fill / selection, and inside `compose_fire_ila`): a present
+case-record value of a designated key (`FIRE_API_DISPLAY_KEYS`: claim no., policy no. / period /
+type, dates of loss / intimation / survey, place of loss, cause, intimated estimate) IS the
+displayed value. A value a document writer, the field cache, a Builder edit or a header echo put in
+its place stays in provenance (`displaced_value`; the API value is recovered through `replaced_value`
+/ `original_value`), a typed one is named (`API_DISPLAY_KEPT`, surveyor-only), and a documentary
+disagreement is a conflict for the release gate (period / type / claim number / place of loss).
+Only an explicit attributed record in `_api_display_overrides` (`value`, `api_value` it overrides,
+`basis`, `by`, `at`; the Builder's 'Case record values' panel) prints another value. Display is
+not contractual evidence: the policy analysis keeps the contract's own period / product and the
+documents' place of loss, and states both readings. Other report families are unchanged.
+
 `_API_AUTHORITATIVE` keys are re-asserted once at the END of
 `precompute_report_assets`, because ~2,000 lines of regex and several cleanup
 passes mutate `fields` after the API load and any of them can clobber. A blankish
@@ -395,6 +414,17 @@ outranks the case record's (`FACT_CONFLICT: case reference`).
 **One tagged line per note.** Notes are joined and split on ';': a ';' inside one
 leaves an untagged fragment its writer no longer recognises, and it accumulates.
 
+**A raster transcription's own names need corroboration** (`evidence_reconcile.document_reliability`):
+an image / all-OCR document is UNRELIABLE when most of its name / place readings are repeated by no other
+document and not by the case record, when the extraction marks it `transcription_quality: garbled`, or when
+it misreads the case record's own insured name (`_anchor_misreading`: 'Qzorb Power Supply' for the
+record's name). Its survey location never prints (`FIRE_OCR_UNCORROBORATED`, named to the surveyor), its
+attendee names only as far as another source corroborates them, and its passages support no proper name in
+the Fire narrative. Corroboration comes from OTHER documents and the case record (`repo_fill.case_record`)
+only: a field derived from the same document never corroborates it. A survey site is compared with the place
+of loss AND the claim documents' own reading of it (a coarse case-record place never makes the documented
+incident site 'not the place of loss').
+
 **Material conflicts and the release gate** (`evidence_reconcile.material_conflicts` /
 `confirmation_status`): each `_fact_conflicts` note is one conflict, its id a hash of the
 note (changed readings = a new conflict; an old confirmation never carries over). IDENTIFIER /
@@ -407,7 +437,9 @@ basis -- physical verification / original document sighted / written confirmatio
 acknowledged unresolved -- who, when, made against the current readings). The gate reads the
 reconciliation's own copy of the notes, never one a client posts back. Typing a value into a
 field is an edit, never a confirmation; a confirmation never rewrites a reading and never
-becomes a document's value.
+becomes a document's value. The Fire ILA's narrative findings join the SAME gate and the SAME
+record (the release review, §6.7): severity-ruled, version-bound, 409
+`NARRATIVE_REVIEW_REQUIRED` for a FINAL issue while a critical / major one is open.
 
 ### 5.5 Evidence fails open, AUTOMATIC INCLUSION fails closed
 
@@ -527,6 +559,13 @@ print two, none print none, and an unused slot is never filled. Sum Insured is
 NOT capped. What the cap held back is a candidate with that reason, and
 `POLICY_ITEMS_CAPPED` says how many.
 
+**Excess clause identity is figures AND scope** (`repo_fill._same_clause`): the schedule's '5% of each
+claim, minimum 10,000' is not the wording's '5% ... of Act of God perils, minimum 10,000'; a located
+provision inherits a decision, and the inventory drops a duplicate, only for the same clause. When a
+provision was selected while the policy also prints an UNDECIDED provision naming no scope
+(`undecided_general_excess` -- on its face it applies to every claim), the Fire EXCESS row prints both and
+`FIRE_EXCESS_WHICH` -- never the selected (or the lower) one alone.
+
 **The documentary excess inventory is separate from the applicable excess.**
 `policy_engine/excess.py` locates every excess / deductible clause a CONTRACT
 document prints in its own page text, deterministically (no provider call;
@@ -540,7 +579,8 @@ keeps source file, page, section, interest, peril, percentage, minimum, maximum,
 fixed amount, the clause and an applicability state (REQUIRES_CONFIRMATION until a
 decision says otherwise). `repo_fill.project_excess` prints EVERY recorded provision
 (located + every reader row, decided or not, one line per distinct provision) as
-"Excess provisions recorded in the policy"; the applicable excess stays where it
+"Excess provisions recorded in the policy" (the Fire ILA holds that inventory in the
+Builder and the audit instead of printing it, §6.7); the applicable excess stays where it
 always was (policy_excess / deductible_excess / fire_excess_rows), and with no
 decision `applicable_excess` reads "Requires confirmation" -- no clause is ever
 picked to fill a blank, and once the repo decided, no legacy excess writer runs.
@@ -662,6 +702,16 @@ list's row carries each DISTINCT damage condition another document records for t
 (same name). Lists are still never merged -- no row, quantity or specification comes from
 another document -- and a condition another one already contains is not repeated.
 
+**Damage linkage reads the row's own state** (`source_roles.property_evidence`): a row's condition /
+damage cell in any common damage-state word, stem-matched (`_STATE_DAMAGE`: bend, leaked, tilted, burn ...),
+or a damage participle in its name ('Oil Leaked'); an inventory 'Pipe Bend' / 'Burner' / 'Smoke Detector'
+never. A filled but unreadable condition cell in a list whose condition column records damage and nothing
+safe (`_damage_column`) is kept (`CONDITION_UNREADABLE`), never silently dropped. The equipment a list's
+damaged parts are listed under is their `GROUP_PARENT` (its group heading -- never a duplicate row, never
+'not affected'). A condition that states no condition, or a word the extraction flags as a misreading
+(`reading_uncertain`), prints marked `[unclear]` (`affected_items.mark_unclear`); one item spelled two ways
+in one list is a Builder review issue; a cell starts with a capital.
+
 **An OCR-garbled specification never prints** (`affected_items.spec_is_ocr_noise`, in `rows_from_text`): a price
 OCR misread inside a money context ('@ S RS', 'Q 10 RS', 'O SRS', '025 RS') is never guessed at -- the cell is '—',
 the read stays internal (`specification_unverified`, `requires_confirmation`), the item name is kept; a surveyor's
@@ -753,7 +803,9 @@ primary policy, else one plausible address (a registered office only when alone)
 differ are `INSURER_ADDRESS_CONFLICT`, never guessed; a held address of the same place is
 never shortened. A schedule naming a materially different insured is
 `INSURED_IDENTITY_CONFLICT`. A risk location is never the insured's address. A related
-policy never reaches the header. **The claim number** is the one the correspondence pairs
+policy never reaches the header. **The claim number** (Fire ILA: the case record's whenever it
+has one -- `report_claim_no(api_first=True)`, `CLAIM_API_DISPLAYED` naming a document's other
+number as a `CLAIM_NO_CONFLICT`) is the one the correspondence pairs
 with the primary policy, else the case record's tied to it, else a one-policy case's sole
 unpaired claim; anything else is `CLAIM_NO_CONFLICT` (the Builder lists the candidates, the
 pick goes into the one claim widget) -- `policy_particulars.claim_resolution`, applied by
@@ -808,10 +860,15 @@ file as `<file>.facts.json`); a gate keeps a summary, never the ledger again, an
 SHOWS: STRUCTURED_FIELD / OWNER_NARRATIVE (its value under its own labelled
 destination; at POST_RENDER read from the artifact), CONFLICT_SURFACED (a
 reconciliation note naming the value and its source in the Builder's panel),
-SAFETY_WITHHELD (deliberately not printed -- unverified testimony, a row that is
-not affected property, a policy row not judged to apply -- and named where the
-surveyor decides; a withheld value printed in an artifact is a FAILURE),
-or an explicit fact-specific disposition with visible wording. **A policy fact is never
+SAFETY_WITHHELD (deliberately not printed -- a row that is not affected property, a
+policy row not judged to apply -- and named where the surveyor decides),
+PRESENTATION_EXCLUDED (a value the approved Fire ILA presentation deliberately does not
+print -- the estimate rows of Claim Details, the recorded excess inventory -- credited
+only while its OWN canonical field holds it and no printed destination of this report
+holds the same value; never credited as printed), or an explicit fact-specific
+disposition with visible wording. A genuine statement is never withheld: it prints (a
+labelled draft until approved), so its facts are accounted where the artefact prints
+them under the statement's own section. **A policy fact is never
 excluded by inference**: a schedule item sharing no word with the affected property, or
 a section's terms after one of its monetary rows was found not to apply, stays
 UNACCOUNTED (named to the surveyor) until printed, surfaced or explicitly disposed --
@@ -1080,6 +1137,14 @@ cached values (`report.py::_gc`).
   glued "a,b,c" run is one unbreakable token that stretches the line before it;
   the Fire DOCX therefore never puts a line break inside a paragraph (each line
   its own row). Never applied to an address.
+- **INLINE SEGMENTS (Fire ILA prose keys only).** After `style_prose`, `report_text.deshout_segments`
+  gives natural capitalisation to a run of upper-case tokens holding >= 2 shouted words inside a
+  mixed-case sentence (an address, a person / business / bank name); acronyms, identifier labels
+  (GSTIN, IFSC ...), units, identifiers glued to a digit and vowel-less tokens stay; never the quoted
+  statement, never a surveyor's typed text, never another report family's keys. The COMMON
+  `about_the_insured` gets it only in the Fire ILA's PRESENTATION (`compose_fire_ila` and the Fire
+  Builder hand-over copy, which `_builder_handed` reproduces, so its autosave is no edit); the stored
+  value and every other family's report keep the whole-sentence rule.
 - **CASING.** Only SHOUTING text (>= 70% upper case) is restyled -- `style_prose`
   (sentence case, abbreviation-safe sentences) for prose keys, `smart_title`
   (per item for a comma list) for item / SI labels; protected acronyms
@@ -1211,12 +1276,13 @@ report.
   survives). The Insured keeps `M/s.`.
 - Every date prints `dd-mm-yyyy`.
 - **Date of Survey** — the FIELD prints as `<dd-mm-yyyy> (As per Instruction
-  received by the Insured Representative)` in every department
-  (`report.survey_date_display`, applied in `_v2_regroup._fix_rows` and in the
-  Fire Claim Details row). Only a real date gets it — never a blank, a
-  placeholder or an unparseable value; never twice; the misspelling
-  "recieved" is normalised away. The stored field stays a plain date, and a
-  sentence quoting the date (a preamble) carries no attribution.
+  received by the Insured Representative)` in every department except the Fire
+  ILA (`report.survey_date_display`, applied in `_v2_regroup._fix_rows`). Only a
+  real date gets it — never a blank, a placeholder or an unparseable value; never
+  twice; the misspelling "recieved" is normalised away. The stored field stays a
+  plain date, and a sentence quoting the date (a preamble) carries no attribution.
+  The Fire ILA prints the case record's survey date as it stands: no unsupported
+  explanation is appended to an API date.
 - The page-1 cover photograph is FSR-only, decided from the report type and never
   inferred from document content.
 - **The case reference** a report prints, is filed under (file name) and is saved to
@@ -1242,6 +1308,11 @@ bullets AND ordered items.
 A line break in a paragraph section is a paragraph of its own in BOTH renderers, and a
 list line in it hangs its marker (the Fire STATUS document lists).
 
+**Fire ILA narrative alignment** — the Fire ILA's narrative bodies (paragraphs, bullet bodies,
+purview prose, the statement's attribution and quoted paragraphs) are LEFT-aligned with a ragged
+right edge in both renderers; headings, titles, page 1, tables, amounts and the sign-off keep their
+alignment. Every other report family keeps the rule below.
+
 **Justification** — long body text is justified; a short single-line value is
 never stretched. A list item's marker stays outside the justified body.
 
@@ -1250,6 +1321,12 @@ columns must set `table.autofit = False` AND a width on every cell.
 
 Photographs: one fixed 2×2 grid in both renderers, each photo contain-fitted;
 the band is suppressed when no photo path exists on disk.
+
+The sign-off ("Issued Without Prejudice" ... "For: AKG ...") is kept whole. In the Fire
+PDF a SHORT last section travels with it (the two together under
+`_SIGNOFF_TIE_MAX_MM`, so the move never leaves more blank than the flexible page flow
+allows); a longer one flows. The DOCX ties no section to it: Word lays the page out
+itself and a tie moved whole sections.
 
 `Cases/ILA FORMAT FOR SOFTWARE.docx` is the layout reference. Output lands in
 `storage/generated_reports/`.
@@ -1281,6 +1358,10 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
   is a `_JSON_PAYLOAD_KEYS` member (money formatting would corrupt it). Never
   seed a Fire value into a COMMON key (`preamble` is in the field cache's
   COMMON_FIELDS and would reach an Engineering report of the same case).
+- **PLACE OF LOSS prints the case record's place of loss** whenever it has one (API display
+  precedence); the documents' place of loss below (`fire_loss_location`) is the place every
+  analysis compares, stated beside it in the place purview, and `FACT_CONFLICT: place of loss
+  (case record / claim documents)` while they differ.
 - **Place of loss ≠ survey location ≠ repair location** — three facts, never
   substituted (`repo_fill._fire_locations`; the claim menu asks
   `repair_location`). A recorded loss address that is really where the survey
@@ -1318,12 +1399,16 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
   compared. An AFFECTED ITEMS text the surveyor typed is a human reading: printed
   as typed, and it settles its rating for the documents that carry it.
 - **Preamble paragraph 2 states only evidenced acts** (`report.fire_survey_acts`):
-  a statement only when one exists (verified, or the surveyor's own), naming the
-  author the statement records; photographs only when the report carries them and
-  the loss is physical damage; the documents reviewed for a loss with no physical
-  damage; the required documents only when documents were requested. Nothing
-  evidenced -> no paragraph. A template never establishes that a statement was
-  recorded.
+  photographs only when the report carries them and the loss is physical damage; the
+  documents reviewed for a loss with no physical damage; the required documents only
+  when documents were requested. Nothing evidenced -> no paragraph. A statement is
+  introduced in its own section by its own record, never "we met ... and recorded".
+- **The instruction / appointment** in the preamble: 'vide email dated' only with the
+  appointing mail's OWN date (`repo_fill.appointment_evidence`, the mail header of a
+  claim document that appoints the surveyor). The case record's `date_of_appointment`
+  is the legacy name of its INTIMATION date (`case_api`): never an appointment date
+  (composer, narrative guard); a document's or the surveyor's value is. A mail dated
+  after the survey is stated in date order (below).
 - **SUM INSURED with no applicable row and no schedule table** prints the values
   the policy records, each labelled with its own section, applicability to this
   loss requiring confirmation -- never a blank slot beside source-supported
@@ -1334,20 +1419,40 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
   insurable interest, reserve, the LOR date slot. They never stand in for an
   evidence failure: an evidence-dependent section with nothing to say (no
   eyewitness statement) is OMITTED.
-- **STATUS documents**: after the LOR sentence, the documents as the case records them
+- **STATUS documents** (names normalised, `repo_fill.normalise_doc_name`: an OCR misreading of a usual name prints under that name, contrasting names never swap): after the LOR sentence, the documents as the case records them
   (`report.fire_document_status_text` over `repo_fill.document_status`): collected,
   requested and awaited, requested and recorded as not available (a claim document's own
   recorded statement naming it). A request is never a receipt.
 - **STATUS** is `FIRE_LOR_STATUS` with the LOR's own date (API `lorDate`, or the
-  date the surveyor enters) only; no LOR date -> `FIRE_LOR_PENDING` ("… is yet to be
-  shared"). A mail saying the LOR "will be shared" is never "we have shared".
-- **Insured's Claim never enumerates the inventory**: more than `_AFFECTED_NAMES_MAX` names (the model's
-  `damaged_items` included) become '<category>, comprising the N items listed under Affected Items /
-  Specification' (N = table rows); the Property purview sentence uses the same rule.
-- **Insured's Claim** says "estimated loss", never "provisional". The Claim
-  Details row of the API `estimatedLoss` is `ESTIMATED LOSS (AS INTIMATED)`;
-  `LOSS CLAIMED` prints only a figure a claim bill / claim form labels as claimed
-  (`claim_bill_amount`), beside it, neither replacing the other.
+  date the surveyor enters) only; no LOR date -> `FIRE_LOR_PENDING` (its status "is
+  not on record and requires confirmation" -- a missing date is not proof it was never
+  sent). A mail saying the LOR "will be shared" is never "we have shared".
+- **Insured's Claim is ONE amount sentence**, composed (never asked of a model): "The
+  insured has intimated an estimated loss of Rs. X towards the affected items mentioned
+  above." with the case record's `estimatedLoss`; else "The insured has lodged a formal
+  claim of Rs. X ..." from a supported formal claim figure; else the pending status. No
+  item names, specifications, quantities, rates or claimed-contents breakdown are
+  appended (`fire_claimed_contents` is held for assessment); "estimated", never
+  "provisional". The Property purview names at most `_AFFECTED_NAMES_MAX` items.
+- **Claim Details end with LOSS CLAIMED, then PROVISION AMOUNT** -- no estimate row
+  (`ESTIMATED LOSS (AS INTIMATED)`, `INITIAL ESTIMATE (DOCUMENTARY)`, `REPAIRER'S
+  ESTIMATE`): those values stay in their fields and the provenance
+  (`presentation_excluded`, fact audit `PRESENTATION_EXCLUDED`). LOSS CLAIMED is the
+  FORMAL claim (`claim_bill_amount`) or a status, never the estimate, the gross /
+  assessed loss, a quotation or the reserve: `FIRE_LOSS_CLAIMED_NONE` (no formal claim
+  document), `FIRE_LOSS_CLAIMED_AWAITED` (a claim bill / form recorded as requested),
+  "Requires confirmation" for a figure read only from a scan or a bill whose arithmetic
+  does not reconcile (`repo_fill.claim_bill_check`: every written line, quantity x rate
+  and (sub)total kept, exact decimals, differences named in `_amount_discrepancies` as
+  `CLAIM_BILL_ARITHMETIC`, nothing replaced; arithmetic that agrees is not a verified
+  source). A surveyor's figure prints as typed. PROVISION AMOUNT is never computed.
+- **EXCESS**: the documentary excess inventory (`policy_excess_inventory`, §5.5) is not a
+  row of the Fire ILA -- every provision stays in the Builder and the audit; with no
+  decided provision the EXCESS row is `FIRE_EXCESS_UNDECIDED` ("The applicability of the
+  excess provisions recorded in the policy to this loss requires confirmation."); an
+  applicable provision under a peril / place-of-loss conflict carries
+  `FIRE_EXCESS_CONDITIONAL`. A printed TOTAL row of the Sum Insured table is never
+  counted into a total (`repo_fill.fire_si_counted`).
 - **Policy particulars** (`backend/rag/policy_particulars.py`, deterministic, zero
   AI, either engine, `fields["policy_particulars"]`): TOTAL SUM INSURED is the
   policy's OWN printed total (its "Total Sum Insured In Words" agreeing with the
@@ -1398,6 +1503,33 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
   Nos. totally damaged and 9 Nos. partially damaged", never 45); "might have been
   affected / requires inspection" is printed as written. In a theft the item IS
   the loss and "kept in …" is never a reason to drop it.
+- **Structured affected-item rows** (`repo_fill._fire_source_item_rows` ->
+  `fire_item_rows_source`, at read time): when the printed list is the documents'
+  structured list, the table is built from its rows AS EXTRACTED, never re-parsed from
+  text -- one row per source entry (two entries of one name stay two; 'E. Rikshaw' is an
+  item, never a list marker), the source's group headings with the verification status
+  the rows carry ('Godown stock — not physically verified'), a quantity as recorded with
+  its unit named once and blank when missing (never 1), a verification status never a
+  specification, the condition column labelled "as recorded", another document's
+  recorded condition of the same item attributed, the same OCR / identifier / rating
+  reconciliation as the text. A layout-only autosave of the list is not an edit; a real
+  edit replaces the rows. Review issues (`affected_items.validate_rows`) are shown in the
+  Builder, nothing dropped.
+- **Read-time evidence** (`repo_fill.fire_read_evidence`, zero AI, idempotent, on every
+  Fire read): the structured rows, statement detection, appointment evidence, the
+  documents' incident locations, the claim bill's arithmetic. The case record's (API)
+  values are never changed: a peril or incident site the claim documents record
+  differently is kept beside it (`FACT_CONFLICT: cause of loss (peril)` / `place of loss
+  (incident site)`, critical for FINAL); the place purview states both readings and leaves
+  the match open, the applicable Sum Insured / excess are stated with their applicability
+  to this loss open, and an address the case record copies into both fields never
+  'matches the incident site'.
+- **Fire-only narrative rules** (`narrative_guard.Evidence(fire_ila=True)`): a document is
+  never 'not furnished' unless the case records it as requested; no 'accidental' / 'no foul
+  play' conclusion no claim document records; no damage detail (charring, melting,
+  deformation ...) beyond the recorded condition; 'the same day' only beside the dated
+  event it compares with; our inspection never placed at an incident site the documents
+  give elsewhere. Other report families are untouched by them.
 - **Property (item covered) / insurable interest** with schedule items: affected
   property is related to a schedule item only through a word of its own name that
   ONE schedule item prints (`policy_particulars.match_items`); everything else is
@@ -1412,21 +1544,61 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
   it hands the Builder (derived keys and narrative sections); a value posted back
   with its own fingerprint is untouched — never an edit in front of a newer
   narrative or a corrected fact. DB-saved field overrides go through the same rule.
-- **STATEMENT = TESTIMONY.** Between Quote and Unquote prints the COMPLETE
-  statement: its own words when it is English (the transcription itself, visual
-  wraps / OCR spaces cleaned only -- never a grammar fix), else its complete,
-  faithful English translation; never a summary, never third person, nothing
-  added or dropped, [illegible] / [unclear] for the unreadable span only. The
-  statement call (`_p_fire_eyewitness`) is a transcription task returning a RECORD
-  (`repo_narrative.statement_record` -> `fire_statement`: source document, pages,
-  speaker role, speaker name ONLY when the statement itself gives it, language,
-  original transcription, English text, unreadable spans); `fire_eyewitness` is
-  its English text, which the Builder shows and the surveyor may edit (the edit
-  prints). A summary-shaped answer is refused (no section rather than a summary in
-  a quote). Testimony is never edited by the cause guard, the measurement
-  reconciliation, casing or money formatting, and other sections never copy it --
-  "the guard reported noticing smoke" is never "the fire started". The record is
-  part of the narrative asset (`fire-n7`): GET polls and both renderers reuse it.
+- **STATEMENT = TESTIMONY, contract `fire-stmt-2`** (`backend/rag/statement_fidelity.py`).
+  Three questions kept apart: PRESENCE (a statement record, or a document whose own
+  extraction records one: `_statement_detected`), CONTENT (COMPLETE / INCOMPLETE /
+  UNACCOUNTED) and VERIFICATION (AUTO_VERIFIED -- an English statement read word for
+  word from digital text / HUMAN_APPROVED / PENDING_REVIEW); a pending answer never
+  removes the section. STATEMENT OF EYEWITNESS sits after Circumstances, before Nature &
+  Extent: the AKG introduction (`statement_fidelity.introduction`) -- "During our survey, we
+  met with {attendees} and recorded the statement[ of {maker}], as per which the sequence of
+  loss is quoted as under:" ONLY for persons a meeting / inspection record documents as met
+  (`repo_fill.survey_attendees`: never the case record's loss contact, never anyone a mail /
+  FIR names; a name from an unreliable transcription only as far as another source
+  corroborates it) and 'recorded' only when the maker is one of them and the statement was
+  dated on a survey day or listed as collected; else "The written statement of {maker} was
+  obtained, as per which ..."; a later statement "We also recorded ..." / "... was also
+  obtained ..."; the maker as the statement records them, in Latin script only
+  (`maker_name_latin`), no pronoun guessed, no date / language / draft line printed. The
+  specific incompleteness / unreadable notes still print; the generic draft label does NOT
+  (the AKG layout): the draft / pending state stays in the block, the Builder's Statement
+  review and the release gate. Then the COMPLETE statement between Quote and Unquote: its own words
+  when English (never a grammar fix), else a complete faithful translation; never a
+  summary, never third person, [illegible] / [unclear] for the unreadable span only.
+  Several makers are separate blocks (`fire_eyewitness`, `fire_eyewitness_1` ...), never
+  merged; a statement on record but not transcribed keeps its section with that status;
+  no statement -> no section, never an empty Quote / Unquote.
+- **The full-statement path** (`repo_narrative.statement_path`): the statement
+  document's OWN stored pages (OCR cache / bundle, never retrieval excerpts or another
+  report) in ordered page windows; a window the provider did not complete is decomposed
+  to single pages and a page still incomplete is MISSING, marked where it stands
+  (`[source page N not transcribed]`), never 'ready'; segments typed body / declaration /
+  heading / addressee / date / signature / letterhead (only body + declaration are
+  quoted; the rest is metadata, never missing testimony); a name or date the statement
+  does not print is not its maker / date; the automated checks run before the other
+  sections are written. A document is a statement candidate by its own extraction, a
+  testimony title (`statement_fidelity.testimony_title`: never a statement of accounts /
+  stock / loss) or a first-person account. An explicit regeneration whose statement read
+  fails or comes back INCOMPLETE never replaces a COMPLETE statement already on record
+  (`report._keep_complete_statement`; every read names it, `STATEMENT_REGENERATION_KEPT`). `statement_fidelity.structure_findings` fails the full-statement
+  contract for a duplicated or reordered segment, an untranslated segment or an English
+  text far shorter than its source (a summary naming every headline fact still fails).
+- **Review and release**: saving, autosaving, editing, reopening or downloading never
+  approves a statement, and manual provenance is no proof. Only an explicit, attributed
+  review record (`_statement_approval`, the Builder's Statement review panel, basis
+  `SOURCE_COMPARED`) approves, bound to the source content hash, the transcription and
+  the English text (`text_sha`, layout-only changes keep it); any of them changing
+  withdraws it (`STATEMENT_SOURCE_CHANGED` when the document was replaced). A marked
+  unreadable passage needs its explicit acceptance (the marker stays). A FINAL issue
+  (`ReportRequest.finalize`) is refused with 409 `STATEMENT_REVIEW_REQUIRED` and the
+  blockers (`STATEMENT_REVIEW_REQUIRED`, `STATEMENT_INCOMPLETE`,
+  `STATEMENT_UNREADABLE_UNRESOLVED`, `STATEMENT_NOT_TRANSCRIBED`,
+  `STATEMENT_SECTION_REMOVED` -- hiding or emptying the section never satisfies it,
+  `STATEMENT_SOURCE_CHANGED`); the case record's own status never bypasses it. The
+  statement RECORD (`fire_statement`) is derived from the source, never a Builder edit.
+  Testimony is never edited by the cause guard, the measurement reconciliation, casing
+  or money formatting. A statement edit marks the summaries written from the earlier
+  text stale (`summaries_basis`).
 - **The department is not the peril; the narrative is evidence-bound.**
   `backend/rag/narrative_guard.py` (zero AI, idempotent) checks every sentence of
   the model-written Fire sections (circumstances, nature, observations, purview cause)
@@ -1453,27 +1625,48 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
   that depend on it. Weather, floor level / material and storage arrangement need the same
   term recorded; an intimation DATE must be the recorded one; a postal-address line records
   no loss fact. A sentence repeating an earlier section near word for word is dropped there.
-- **An unverified statement is evidence for nothing**: its own pages (`statement_fidelity.statement_pages`) are never
-  a guard passage (verified, it is TESTIMONY, attributed use only). While it requires confirmation a sentence citing
-  it ('According to the insured's statement, ...') is re-attributed to the claim document that records the fact ('As
-  recorded in the joint inspection report, ...', `TESTIMONY_REATTRIBUTED`) or removed (`TESTIMONY_UNVERIFIED`), and
-  it is dropped from a stated basis list ('Based on ..., the statement recorded and ...').
+- **A statement's own pages are never claim evidence** (`statement_fidelity.statement_page_map`): its
+  facts reach other sections only as ATTRIBUTED testimony. A statement known to be INCOMPLETE (or removed) supports
+  nothing: a sentence citing it is re-attributed to the claim document that records the fact ('As recorded in the
+  joint inspection report, ...', `TESTIMONY_REATTRIBUTED`) or removed (`TESTIMONY_UNVERIFIED`), and it is dropped
+  from a stated basis list. A fact the statement carries and a named document does not is re-attributed to "the
+  written statement on record" (Fire).
 - **Support is located** (guard `ng3`): every SUPPORTED / ATTRIBUTED_TESTIMONY claim carries source document, page and
   excerpt (`Evidence.locate`: the passage recording its date / time / figure, else the case record); none locatable
   -> `SUPPORT_INSUFFICIENT`, never an invented file. DERIVED carries `derivation` (basis, source facts, unit totals).
-- **Statement facts outside the quote**: only VERIFIED testimony (fidelity PASS or the
-  surveyor's own statement) supports another section's clause, and only while it stays
-  attributed; the semantic lock (`narrative_guard._testimony_lock` over
+- **Attribution by figure (Fire ILA)**: a sentence citing the statement carries only figures the
+  statement states (`narrative_guard.claim_figures`; a bill's / the case record's figure is restated
+  on the ONE document holding every figure, else removed: `TESTIMONY_FIGURE_*`); a claim is credited
+  to the statement or a document only with its figures (never by word share); a numeric RANGE ('5 to
+  10 minutes') needs that range on record (`RANGE_UNSUPPORTED`). COMPLETE means completeness
+  ESTABLISHED: an UNACCOUNTED record supports nothing, keeps its section, is labelled ('Completeness
+  not established', the unclear passages) and blocks FINAL (`STATEMENT_COMPLETENESS_UNACCOUNTED`).
+- **Statement facts outside the quote**: a COMPLETE statement on record (verified, or a
+  draft awaiting its translation review) supports another section's clause only while it
+  stays attributed ('The insured stated that ...', 'According to the written statement on
+  record, ...'); the semantic lock (`narrative_guard._testimony_lock` over
   `statement_fidelity.statement_facts`) keeps its event, time, approximation, negation and
-  kind of knowledge; never "we observed", never a verbatim copy; the quotation is complete.
+  kind of knowledge; never "we observed", never a verbatim copy; a translation review never
+  makes the account true; the quotation is complete.
+- **Statement-only content, figures or not** (`narrative_guard.testimony_only`, Fire ILA): a model
+  clause restating what ONLY the statement records -- two or more of its fact words (not only place
+  names; a godown is a warehouse) in ONE statement sentence and in no claim-document passage or
+  case-record value (`CASE_RECORD_KEYS` / API provenance; never a derived note or the policy
+  wording, which can quote the statement; About the Insured may also read the policy), or a clock
+  time only the statement states -- rests on the statement. Statement supports nothing ->
+  withheld (`TESTIMONY_ONLY_UNVERIFIED`, removal record + surveyor note); usable -> stands only
+  attributed ('According to the written statement on record, ...', `TESTIMONY_ATTRIBUTED`), never
+  as our observation. One shared word never decides; a figure found elsewhere never supports a time.
+  The surveyor's own text is never rewritten: it is named (`NARRATIVE_EDIT_REVIEW`, `review_edits`)
+  on the Builder read (saved edits, `_saved_edit_review`) and at generation (`release.narrative_edit_review`).
 - **A surveyor-edited narrative section prints as typed** (the composer never re-cases it).
-- **Statement quality gate** (`backend/rag/statement_fidelity.py`): a statement is
-  QUOTED only when source coverage, transcription fidelity (no word the stored source
-  text does not carry) and translation fidelity all PASS; a statement read from an
-  IMAGE (scan / photo / handwriting) never passes automatically. Otherwise the record
-  is `STATEMENT_REQUIRES_CONFIRMATION`: the Builder shows the draft as "Requires
-  statement verification" with the unverified words, the report omits the unverified
-  quotation, and the surveyor's confirmed edit becomes the quotation.
+- **Automated statement checks** (`statement_fidelity.check`, evidence for the reviewer,
+  never a verification): source coverage (every segment incl. metadata accounts for the
+  source), transcription fidelity (no word the stored source text does not carry; a
+  statement read from an IMAGE never passes automatically), translation fidelity (English:
+  the translation IS the transcription; otherwise human review) and the structure
+  findings. A failed check leaves a labelled DRAFT, still printed.
+- **The schedule as printed** (`policy_particulars`, deterministic): a text layer that glues 'TotalSumInsured' is still the total row (never an insured item); a schedule printing its total only prints `FIRE_SI_TOTAL_ONLY` (with its location count), never the total as the affected property's Sum Insured; the schedule's own scope restrictions (`scope_restrictions`: 'Warranted that X are not covered') are stated in the Property purview with their applicability open; its location statement and area clause (`location_scope`) in the Place purview; its co-insurance shares (`coinsurance`, own share = the issuing insurer) as the CO-INSURANCE row; a numbered bank hypothecation list as financiers. The standard wording (and every page after its first page) is never read for these. A case-record product abbreviation ('SFSP') displays as the product's name (`expand_product`; the record keeps its value) and is no type conflict.
 - **Policy content follows the contract** (`policy_particulars`): the printed total
   ('Total Sum Insured' / 'Total SI' / 'Total S.I.' with or without '(INR)', on a
   contract page only), a schedule of ONE row anchored on its own total row, the
@@ -1503,6 +1696,7 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
   LOSS CLAIMED / INITIAL ESTIMATE print "Requires confirmation" for a scanned-only
   figure (§5.4). The Builder is handed the case's selected photographs, so the
   preamble on screen states photographs exactly when the report carries them.
+- **Fire guard, ng6**: a proper name only as a reliable claim passage, the case record, the statement, the policy or the item table writes it (`PROPER_NAME_UNSUPPORTED`); OUR observation ('we inspected', 'exhibited', 'was evident', 'it was found that') only with a reliable survey record of ours, in EVERY Fire case (`narrative_guard.our_survey_records`, by CONTENT: a JIR / minutes of meeting by its classified type, or a claim document recording what was physically verified during our visit -- never a mail asking for a joint inspection, never an unreliable transcription, never a file name), else the whole sentence goes (`OBSERVATION_UNSUPPORTED`); one attribution, never 'According to the written statement on record, the statement records that'; the documented peril outranks the case record's display value (`perils_of`); the peril set is the SFSP named perils (impact, explosion, riot / malicious, aircraft, landslide / subsidence, missile; oil leakage is not water damage) and a case-record peril the claim documents contradict is `FACT_CONFLICT: cause of loss (peril)`; the loss brief and the narrative facts label the case record's cause a display value beside the documented mechanism (`_fire_documented_cause`) and the case record's loss contact as never an attendee.
 - **Narrative guard sentence rules** (`narrative_guard.VERSION` ng4): sentences come
   from ONE abbreviation-safe splitter (`report_text.split_sentences`: 'No.' before a
   value, 'Ltd.', 'M/s.', 'Rs.', initials never end a sentence -- a split there printed
@@ -1513,6 +1707,117 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
   attributed to a document that does not record it names the one that does
   (`ATTRIBUTION_CORRECTED`); identifiers, event dates and scanned-only amounts follow
   §5.4.
+- **The evidence package** (`backend/rag/fire_evidence.py`, zero AI): every Fire prose prompt
+  (circumstances, nature, observations, purview cause) gets `render(package(...), key)` --
+  the chronology (each dated / timed event under its own name with its source: case record,
+  claim documents, labelled event times, the appointing mail's own date, the statement's
+  date), the statements (maker, content, verification, what they may support), OUR survey
+  record and its reliability (no record = no observation of ours), the inventory (the
+  printed list as extracted, ours vs reported) and other documents' damage (attributed,
+  never merged), the mechanism as recorded (the case record's cause a display value), the
+  policy terms, the unresolved conflicts -- each source named by its KIND, a file name
+  only as a `file '...'` provenance tag -- and its SECTION RESPONSIBILITY
+  (`fire_evidence.RESPONSIBILITY`, one text the prompts and the check share). The read
+  path stores it as `_fire_evidence_package` (the Builder's surveyor view); it and the
+  findings are a digest, never a source a claim is located in (`evidence_for`).
+- **Cross-section consistency** (`fire_evidence.check`, on the report AS COMPOSED, inside
+  `compose_fire_ila` -> `_narrative_consistency`; named, never rewritten): a capacity /
+  identifier read differently across sections (a disputed rating is a recorded conflict,
+  not a finding); a Nature component no table row carries and no attribution sources; a
+  component another claim document records as damaged missing from the table (an
+  inflection is the same row); our observation with no survey record of ours; a sentence
+  resting only on a REPORTED account (its located support and the documents whose own text
+  records it -- `_narrative_support` `recorded_docs`) stated unattributed; a schedule
+  restriction / an applicable exclusion the purview never addresses; an occurrence dated
+  off the date of loss (a document's own 'dated' date and a disputed date excluded) or a
+  quantity differing from the table; the dated incident retold outside Circumstances (never
+  a replacement or a document dated that day), the table re-listed (>= 4 rows) in a section;
+  REPLACEMENT equipment (a unit installed in place of the damaged one) stated with its own
+  rating (`REPLACEMENT_REFERENCE`) or listed as an affected item (`REPLACEMENT_IN_TABLE`); an
+  intimation / survey / appointment sentence given another event's date
+  (`DATE_ROLE_MISMATCH`); the occurrence placed at the survey site (`LOCATION_MERGED`); a
+  figure stated under another amount role -- estimate / formal claim / reserve / sum insured
+  (`MONEY_ROLE_MISMATCH`); an item the record lists as not physically verified stated as
+  observed (`VERIFICATION_STATUS_CONFLICT`); a damaged source row the untouched table no
+  longer prints (`AFFECTED_ROW_DROPPED`); a person named as met / as a statement's maker that
+  no meeting record or statement names (`PERSON_UNSUPPORTED`); a case-record display value
+  the report does not print (`API_DISPLAY_CHANGED`); a quotation that differs from its
+  statement record (`QUOTATION_ALTERED`). Every finding carries its SEVERITY, category, the
+  exact sentence, the values that disagree, the evidence (document label / page) and the
+  surveyor's action (`fire_evidence._RULES`). One '; '-free `NARRATIVE_CONSISTENCY` surveyor
+  note each in the Builder hand-over's `_coverage_notes`, the generation's
+  `release.narrative_consistency`; never printed. Headings / fragments are no claim.
+- **The release review** (`evidence_reconcile.release_items` / `confirmation_status(review=)`,
+  `report._release_review` at generation, `fire_review_items` on the Builder's read): every
+  narrative finding and every `NARRATIVE_EDIT_REVIEW` point of the surveyor's own text is an
+  item with a stable id (`finding_id`: code + section + the sentence's words and figures +
+  values, a sentence-less finding bound to its section's text, AND the evidence revision
+  `source_revision|narrative_asset` -- a changed sentence, changed evidence or a new
+  narrative is a new item; a presentation pass is not). CRITICAL (unsupported observation /
+  cause, identity, policy term, amount role, case-record display, quotation, persons,
+  replacement in the table) blocks a FINAL issue until the text is corrected or the
+  surveyor's attributed, evidence-linked record (the SAME `_conflict_confirmations` record:
+  basis, note naming the document / page or the reason, who, when) supports it -- 'the text
+  stands as written' never resolves one; MAJOR needs a documented review (any basis); MINOR
+  never blocks. A draft is issued as `DRAFT_NARRATIVE_REVIEW_PENDING`; a FINAL issue with an
+  open item is refused with 409 `NARRATIVE_REVIEW_REQUIRED` (after the conflict and statement
+  gates, before anything is written). Statement blockers are listed but resolved only by the
+  statement review. Opening, saving or autosaving the Builder never writes a record.
+- **One controlled AI correction** (`report.revise_fire_narrative`, `POST
+  /report/prefetch/{sid}/narrative/revise`): OFF unless `FIRE_NARRATIVE_REVISION_ENABLED=true`;
+  only on the surveyor's explicit, named authorisation; only a model-written section with a
+  CRITICAL / MAJOR finding (never the statement, never a section the surveyor saved); one
+  attempt per section text (`_narrative_revisions` in the asset, under the narrative lock);
+  refused before any call when the estimate (`router.task_model` + `estimate_token_cost`)
+  exceeds `min(request cap, FIRE_NARRATIVE_REVISION_MAX_USD)`; ONE deep call ledgered as
+  `narrative_revision`; the reply is KEPT only when the read-path guard cuts nothing and no
+  critical / major finding remains in the section or appears in another -- else the original
+  stays and the surveyor reviews. The replaced text is a superseded copy (never an edit).
+- **Narrative verification**: a kept sentence that names its source carries
+  `claimed_source` beside `recorded_in` (the documents whose own text records its terms and
+  figures -- a term-level check, never proof of meaning) and `located_in`; a surveyor's own
+  section is reviewed by the WHOLE guard on a copy (every removal / trim / attribution
+  reason becomes `NARRATIVE_EDIT_REVIEW`), the typed text never changed.
+- **A file name is never evidence (Fire ILA, 10B)**: under build_repo's Fire profile a
+  document's type is its CONTENT's alone (`doc_repo.classify_document(content_only=True)`:
+  its own title / mail header block / structure first, then content patterns; a tie by the
+  fixed signal order, no signal = GENERAL) -- the same document under any name gets the
+  same type, facts and report; `filename_type_hint` is provenance only; the Fire extraction
+  question says the name is no evidence. Every other family keeps the original
+  name-assisted classifier (`_classify_with_name`) and question byte-for-byte. Under the
+  Fire profile a document already extracted keeps the type it was extracted under (its
+  bundle header and every saved narrative's source revision unchanged; a re-extraction
+  re-types it); a disagreement between the type, the content reading and the name is
+  `repo["_doc_type_review"]` -> one `DOCUMENT_TYPE_REVIEW` surveyor note each (the name is
+  never rewritten). The Fire legacy page selectors (survey particulars, survey pages, JIR
+  regex fields, appointing official, affected item) ask the content
+  (`report_prefetch._legacy_kind` over `_doc_kinds`), and so does the legacy insured-address
+  fill; every other family keeps its file-name keywords. The legacy INSURER-address fill keeps
+  its file-name page selection for every family (its value is appended to the case record's
+  name and hashed into every saved narrative's source revision) but decides nothing a Fire ILA
+  prints: `party_resolver.apply(fire=True)` adds the insurer offices each document's own text
+  LABELS (`office_candidates`: registered / issuing / correspondence, a label only with its own
+  separator, a letterhead) and prints only an address the documents' content supports, by
+  authority (issuing, then plausible, a registered office only alone; two that differ are
+  `INSURER_ADDRESS_CONFLICT`), never the held legacy wording; none supported prints none. A
+  Fire attribution names a document by its content label first (the name only a candidate
+  hint, the claim checked against the document's TEXT); the rating-conflict line names each
+  document by its kind; the Fire prose prompts say a name is no evidence and an insured's
+  account is what the insured reported.
+- **Upload order and file names never pick a value (Fire ILA)**: `doc_repo.build_repo` (Fire
+  profile) orders `documents` -- so every first-wins reader of `by_field` -- by CONTENT
+  (`src_hash`; a name breaks a tie only between identical copies); the narrative bundle keeps
+  its own order, so no saved narrative goes stale. Explicit tie-breaks use
+  `repo_fill.content_key`, never a name: schedule order, stock / claimed-contents lists,
+  statement makers (`fire_statement_by` names every maker), survey attendees, statement
+  detection. Equal-authority readings that DISAGREE are named, never chosen silently: two
+  formal claim figures (`claim_figure_readings`) -> LOSS CLAIMED "Requires confirmation" +
+  `FACT_CONFLICT: formal claim amount` (critical); several appointing mails -> the earliest
+  is cited and `APPOINTMENT_DATE_DIFFERS` names them all; two equally ranked damage lists ->
+  the one with more damaged rows, then content order, and `AFFECTED_LIST_TIE`. A stored
+  report's own list (its `AFFECTED_ITEMS_STRUCTURED_KEY` marker) stays its list until the
+  report is prepared again (`pick_loss_item_list(prefer_source=)`). Proven on the real path
+  under honest, misleading and reversed names (`test_fire_ila_release_hardening` F8).
 
 ## 7. Extraction rules
 
@@ -1796,6 +2101,8 @@ function — **the frontend holds no second extraction or report-data path.**
   Fire ILA stays an explicit surveyor choice for any loss and never makes it a Fire
   peril. `reset_rb` drops the setup widgets' own state, and overrides are never saved or
   loaded under a department nobody chose.
+- The Download tab carries a READ-ONLY AI processing cost view (`views/report/cost.py` over GET /llm/ledger/{sid}, uncached): total recorded USD, calls, tokens, the latest run (activity with no 30-minute gap), stages grouped (extraction, OCR clean-up, policy analysis, narrative, AI correction, chat), provider / model, unknown-cost attempts apart (never $0), the OCR charges the case's Sarvam Digitise runs recorded (`sarvam_doc_ai.case_ocr_ledger`, native INR; none recorded = unknown, not zero); USD is labelled an ESTIMATE from the ledger's rates, never an invoice.
+- **The release review panel** (`_release_review`, Fire ILA): every narrative finding / surveyor-text review item with its severity, section, the exact sentence, the values, the evidence (document / page, the page on request), the required action and its status; a form records the attributed resolution (bases by severity) into `_conflict_confirmations`; the Download tab blocks a FINAL issue while one is open (a draft never); the one AI correction attempt is offered only when the backend says it is enabled. A preview refreshes the items from the report as posted.
 - Report Builder shows Selected vs Available candidates per category with the
   reason each was held back, and a Sum Insured summary stating rows extracted /
   printed / held back and why. Candidate names are shown in full.
@@ -1826,7 +2133,8 @@ call time by `repo_fill.policy_item_cap()`, so it needs no restart),
 `REPO_WINDOW_OVERLAP_PAGES`, `REPO_MAX_CONCURRENT_CALLS`,
 `LLM_MAX_CONCURRENT_CALLS`, `LLM_CONTEXT_TOKENS`, `LLM_CONTEXT_RESERVE_TOKENS`,
 `TOKEN_CHARS_PER_TOKEN`, `EMBED_CACHE_ENABLED`, `LLM_LEDGER_ENABLED`,
-`CHAT_EXTERNAL_LOOKUP`.
+`CHAT_EXTERNAL_LOOKUP`, `FIRE_NARRATIVE_REVISION_ENABLED` (default off) /
+`FIRE_NARRATIVE_REVISION_MAX_USD` (default 0.05; the one controlled AI correction's cap).
 
 ## 13. Verify cheaply (zero provider cost)
 

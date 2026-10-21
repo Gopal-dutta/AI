@@ -1,0 +1,155 @@
+G  the release gate: severity, version-bound ids, attributed resolutions
+  ok   G1 unsupported observations, identity conflicts, policy terms and amount roles are CRITICAL
+  ok   G1 an unsupported cause conclusion is CRITICAL, a reported account elsewhere MAJOR
+  ok   G1 repetition / capacities are MAJOR; an unknown code is reviewed
+  ok   G2 a presentation pass (spacing, casing, date format) is the same item -- the Builder's record still counts
+  ok   G2 a changed word or figure is a NEW item
+  ok   G2 changed evidence (source revision) or a new narrative (asset) re-opens every item
+  ok   G3 narrative findings, the surveyor-edit review and the statement blockers are ONE list: ['CAPACITY_DIFFERS', 'NARRATIVE_EDIT_REVIEW', 'OBSERVATION_WITHOUT_SURVEY_RECORD', 'STATEMENT_REVIEW_REQUIRED', 'X_MINOR']
+  ok   G3 minor never blocks; the surveyor's own text is reviewed (MAJOR); a statement is approved in its own review
+  ok   G4 a record that only acknowledges a CRITICAL finding does not resolve a critical item
+  ok   G4 a record that names no evidence does not resolve a critical item
+  ok   G4 a record that is not attributed does not resolve a critical item
+  ok   G4 a record that states no review basis does not resolve a critical item
+  ok   G4 an item without its own record stays open (the surveyor's text review)
+  ok   G4 an evidence-linked record resolves the critical item, a documented review the major one
+  ok   G4 a record never resolves a statement (its own review does)
+  ok   G4 a record made on earlier evidence names no current item and resolves nothing
+  ok   G4 the conflict gate is unchanged (a confirmed conflict releases, an open one blocks)
+K  cross-section consistency: the new checks fire on their defect, never on a clean report
+  ok   K0 a consistent report: no finding []
+  ok   K1 a replacement unit's rating is a REPLACEMENT_REFERENCE (major), never a capacity conflict or a retold incident: ['REPLACEMENT_REFERENCE']
+  ok   K1 the finding carries its sentence, the values, the evidence (table source) and the action
+  ok   K1 a capacity the table does not state (no replacement) is still named
+  ok   K2 replacement equipment listed as an affected item is CRITICAL
+  ok   K3 the intimation given the survey's date is named (four events, four dates)
+  ok   K3 the intimation on its own date: silent
+  ok   K4 the occurrence placed at the survey site is named (two places stay two)
+  ok   K4 the occurrence at the place of loss: silent
+  ok   K5 the estimate's figure stated as the formal claim is a CRITICAL amount-role finding
+  ok   K5 each figure under its own role: silent
+  ok   K6 an item recorded as NOT physically verified, stated as observed
+  ok   K6 stated as not verified: silent
+  ok   K7 a damaged source row the table lost is named
+  ok   K7 the surveyor's own table is theirs (never compared)
+  ok   K8 a person named as met that no meeting record names is CRITICAL
+  ok   K8 the recorded attendee, the designation and the insured: silent
+  ok   K10 a section opening by answering a sentence that is not there ('However, ...') is named (MAJOR)
+  ok   K10 a connective answering the section's own earlier sentence: silent
+  ok   K11 a party's own attributed account, a document collected and our survey's own date are no allegation; the unattributed reported account still is: ['The truck hit the pole at full speed.']
+  ok   K9 a case-record display value the report does not print is CRITICAL (API display precedence)
+  ok   K9 the case record's values printed (formatting aside): silent
+F  file names and upload order never decide a fact
+  ok   F2 two claim documents stating different formal claim figures: neither prints (Requires confirmation), whatever the names or order
+  ok   F2 the FACT_CONFLICT names both readings (critical for FINAL), the same under any naming: ['FACT_CONFLICT: formal claim amount stated as Rs. 4,20,000 (02-claim_1.pdf) / Rs. 4,35,000 (03-claim_2.pdf) - requires confirmation']
+  ok   F3 the appointing mails in date order (earliest first), never the file names' order: {'A': [('03-10-2026', 'MAIL_A'), ('05-10-2026', 'MAIL_B')], 'B': [('03-10-2026', 'MAIL_A'), ('05-10-2026', 'MAIL_B')], 'C': [('03-10-2026', 'MAIL_A'), ('05-10-2026', 'MAIL_B')]}
+  ok   F3 several appointment dates are named to the surveyor
+  ok   F4 every statement maker, in content order, the same under any naming: {'A': 'Store Manager / Security Guard', 'B': 'Store Manager / Security Guard', 'C': 'Store Manager / Security Guard'}
+  ok   F5 two equally ranked damage lists: the same list is chosen under any naming / order (by rows, then content): {'A': 'LIST_1', 'B': 'LIST_1', 'C': 'LIST_1'}
+  ok   F5 the tie is named to the surveyor (never a silent choice)
+  ok   F5 a stored report's own list (its marker) stays its list until refreshed
+  ok   F5 equally ranked schedule documents keep their CONTENT order: {'A': ['MAIL_A', 'MAIL_B'], 'B': ['MAIL_A', 'MAIL_B'], 'C': ['MAIL_A', 'MAIL_B']}
+  ok   F6 labelled offices are candidates typed by their label; a label wrapped into another column captures no fragment: [('issuing', '4th Floor, Qz Towers, Station Road, Qzpu'), ('registered', 'Qz House, Nariman Point, Mumbai 400021')]
+  ok   F6 Fire: the claims team's labelled office (issuing) prints, never the held legacy address: '4th Floor, Qz Towers, Station Road, Qzpur 800001'
+  ok   F6 Fire: no address the documents' content supports prints no address (the legacy fill never decides)
+  ok   F6 other report families: unchanged (the held address stays)
+  ok   F6 the same address under misleading names
+  ok   F7 Fire: the insured's address from the document whose CONTENT is a JIR (named 'Claim Bill'): 'M/s. QZETA TRADERS PRIVATE LIMITED\n12, Qz Road, Qzpur - 800001'
+  ok   F7 other families: the legacy file-name keyword, unchanged
+  ok   F1 build_repo (Fire) orders documents by CONTENT: the same sequence under other names and the reverse upload order: ['MAIL_A', 'STMT_2', 'CLAIM_1', 'STMT_1', 'CLAIM_2', 'LIST_1', 'LIST_2', 'MAIL_B']
+  ok   F1 every first-wins reader (by_field) follows the same content order
+  ok   F1 the narrative bundle keeps its own (upload) order -- a saved narrative's revision is unchanged
+G  the release gate on the REAL path (prepare -> GET -> Builder -> generation)
+  ok   G5 the Builder is handed the release review (id, severity, section, problem, action, status): [('INVENTORY_REPEATED', 'observations')]
+  ok   G5 a draft is issued with open narrative findings, its state naming them: DRAFT_NARRATIVE_REVIEW_PENDING
+  ok   G5 the generation names the SAME ids the Builder was handed (an untouched report): a record made on screen counts at generation
+  ok   G5 a FINAL issue is refused (409 NARRATIVE_REVIEW_REQUIRED) with every open item named
+  ok   G5 emptying the posted notes never releases it (the server composes the report)
+  ok   G5 every open item reviewed by an attributed record -> FINAL, the records in the release record
+  ok   G6 the surveyor's edit of a reviewed section is a NEW finding (its sentence changed): the old record no longer counts
+  ok   G7 changed evidence (source revision) re-opens every item: earlier records no longer count
+  ok   G8 an autosave / reopen of the Builder writes no record (nothing is resolved by opening or saving)
+  ok   G8 GET, drafts and FINAL attempts made zero provider calls
+  ok   G9 the release review is never printed in the client's report
+  ok   G11 the surveyor's saved text is reviewed as ONE item per section, every flagged sentence named: [('fire_observations_final', 1)]
+  ok   G11 reopened, the saved records resolve the items the read named: [('INVENTORY_REPEATED', 'resolved'), ('NARRATIVE_EDIT_REVIEW', 'resolved'), ('STATEMENT_UNREADABLE_UNRESOLVED', 'statement_review')]
+  ok   G11 generation names the SAME ids as the read: the records made on screen release the FINAL issue, the surveyor's text printed as typed
+  ok   G10 Engineering: no narrative review items, FINAL as before
+R  ONE controlled AI correction: off by default, explicit, capped, validated, recorded
+  ok   R1 the read says AI revision is OFF by default
+  ok   R0 the fixture has a failed model-written section to correct: fire_observations
+  ok   R1 disabled -> refused before anything is called
+  ok   R2 an attempt nobody named authorised is refused
+  ok   R2 the statement quotation is never revised
+  ok   R3 an estimate over the cap is refused before the call
+  ok   R5 a section with no critical / major finding is never sent
+  ok   R4 the surveyor's own text is never rewritten
+  ok   R7 a revision adding an unsupported claim is REJECTED (one call): ['1 critical / major finding(s) remain in the section']
+  ok   R7 the original text stays in the asset
+  ok   R7 the attempt is recorded (who, estimate, cap, outcome, reasons)
+  ok   R8 ONE attempt per text: a second is refused, nothing called
+  ok   R10 the request carries the section, its problems and its evidence -- never the statement
+  ok   R6 a correction the guard and the check pass is KEPT: applied []
+  ok   R6 the next read hands the corrected text (asset + workspace copy)
+  ok   R6 the replaced text is a superseded copy: a Builder autosave of it is never an edit
+  ok   R9 the production call is ledgered to the case as 'narrative_revision': ['narrative_revision']
+C  cost: the OCR ledger read, stages, unknown never zero
+  ok   C1 the case's recorded OCR charges: known INR summed exactly, an unknown job counted apart (never 0), another case ignored: {'provider': 'sarvam', 'jobs': 3, 'pages': 4, 'cost_inr_known': '2.00', 'unknown_cost_jobs': 1, 'documents': ['a.pdf', 'b.pdf', 'c.pdf'], 'currency': 'INR'}
+  ok   C2 the ledger read adds the OCR summary and writes nothing
+2026-10-21 15:22:32.511 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-21 15:22:32.515 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-21 15:22:32.515 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-21 15:22:32.515 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-21 15:22:32.516 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+  ok   C3 stages grouped (extraction, policy analysis, narrative, AI correction); an unknown attempt apart
+  ok   C4 a revision's cost is estimated from the configured deep model before any call
+F8 the REAL path (prefetch -> narrative -> GET -> generation -> DOCX + PDF) under honest, misleading and reversed names, with equal-authority documents that disagree
+relevance re-judge answer for 03-Policy Schedule.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+  ok   F8 honest: prefetch ready, only scripted prompts [], GET / generation / rendering call nothing
+relevance re-judge answer for Statement of guard.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+  ok   F8 swapped: prefetch ready, only scripted prompts [], GET / generation / rendering call nothing
+relevance re-judge answer for x-Policy Schedule.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+  ok   F8 reversed: prefetch ready, only scripted prompts [], GET / generation / rendering call nothing
+  ok   F8 insurer_address: identical under honest, misleading and reversed names / upload order: 4th Floor, Qz Towers, Station Road, Qzpur 800001
+  ok   F8 claim_bill_amount: identical under honest, misleading and reversed names / upload order: Requires confirmation
+  ok   F8 statement_by: identical under honest, misleading and reversed names / upload order: Security Guard / Store Manager
+  ok   F8 appointment: identical under honest, misleading and reversed names / upload order: ['03-10-2026', '05-10-2026']
+  ok   F8 rows: identical under honest, misleading and reversed names / upload order: [('Biscuit boxes', '60'), ('Oil tins', '24'), ('Rice bags', '18')]
+  ok   F8 notes: identical under honest, misleading and reversed names / upload order: ['AFFECTED_LIST_TIE: the damaged-item lists of <LIST2> and <LIST1> rank equally - the table prints the list of <LIST2> (most damaged-property rows, then the content order, never a file name) - confirm
+  ok   F8 doc_types: identical under honest, misleading and reversed names / upload order: [('CLAIM1', 'GENERAL'), ('CLAIM2', 'INVOICE'), ('JIR', 'JIR'), ('LIST1', 'GENERAL'), ('LIST2', 'GENERAL'), ('MAIL', 'INTIMATION'), ('MAIL2', 'INTIMATION'), ('POLICY', 'POLICY'), ('STMT1', 'GENERAL'), 
+  ok   F8 review: identical under honest, misleading and reversed names / upload order: [('COMPONENT_NOT_IN_TABLE', 'affected items', ''), ('COMPONENT_NOT_IN_TABLE', 'affected items', ''), ('COMPONENT_NOT_IN_TABLE', 'affected items', ''), ('STATEMENT_COMPLETENESS_UNACCOUNTED', 'statement
+  ok   F8 the content decides: the claims team's office, the formal claim requiring confirmation, the earliest appointment first
+  ok   F8 the DOCX prints the same report under every naming / order (first difference near '')
+  ok   F8 the DOCX prints no file name
+  ok   F8 the PDF prints the same report under every naming / order (first difference near '')
+  ok   F8 the PDF prints no file name
+B  the Report Builder (AppTest of the real frontend): the release review panel
+2026-10-21 15:22:37.443 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 15:22:37.443 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 15:22:37.443 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 15:22:37.443 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 15:22:37.443 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 15:22:37.443 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 15:22:37.443 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 15:22:37.443 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 15:22:37.443 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 15:22:37.443 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 15:22:37.443 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 15:22:37.443 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 15:22:37.443 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 15:22:37.443 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+  ok   B the Fire Builder renders: []
+  ok   B1 each finding: severity, section, the exact sentence, evidence (document / page), values, action, status
+  ok   B3 a CRITICAL finding cannot be resolved by 'the text stands as written'
+  ok   B6 no AI correction is offered while it is switched off
+  ok   B4 a FINAL issue waits on the open findings (draft never blocked)
+  ok   B4 a draft is never blocked
+  ok   B2 the form records an attributed, evidence-linked resolution and saves it
+  ok   B4 every finding reviewed: the FINAL issue is available
+2026-10-21 15:22:39.846 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 15:22:39.846 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+  ok   B6 with AI correction switched on, ONE explicit, attributed, capped attempt is offered
+  ok   B6 offering it calls nothing (never automatic)
+  ok   zero network / provider calls
+
+fire ila release hardening: 121 checks, 0 failed

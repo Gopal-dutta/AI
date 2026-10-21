@@ -1,0 +1,316 @@
+
+A  the policy reader has ZERO claim context
+  PASS  A1 every rendered request carries NO claim input: its header names no loss cause, peril, damaged / affected item, loss location, claim / estimated / assessed amount, incident, observation, stage or relevance, and every body line is the document's OWN printed text (or fixed render markup) — nothing else is injected
+  PASS  A2 the cached rules prefix asks for NO applicability / relevance / engagement / claim output key
+  PASS  A3 build_prompt / read_document take no claim argument (the signature is the contract)
+  PASS  A4 the uploaded FILE NAME never reaches the request (a name can say anything)
+  PASS  A5 the request prefix is the rules only — never the case digest / bundle (doc_repo passes READ_RULES + SYSTEM)
+  PASS  A6 doc_repo's P8 read passes no digest, bundle, loss context or other document to the reader (its code, not its docstring, is checked)
+
+B  document-role routing (P2 is authoritative)
+  PASS  B1 schedule / endorsement / annexure / wording are READ (full / full / full / index)
+  PASS  B2 a claim form, an identity certificate, a not_policy and an unknown document are NEVER read as a contract (zero calls, no model) — whatever policy numbers they quote
+  PASS  B3 a policy_candidate is read (full) but its policy-side figures are NEVER confirmed policy evidence (POLICY_SOURCE_UNCONFIRMED, quarantined — P3's role -> source rule)
+  PASS  B4 a declaration-signal document P2 cannot confirm stays a policy_candidate (never promoted by its title)
+  PASS  B5 the model never changes the S0 role: a reply proposing another role is a ROLE_DISAGREEMENT note, the route and the evidence source stay P2's
+  PASS  B6 role -> evidence source: a certificate / claim form / not_policy is claim-side, a policy_candidate unconfirmed
+
+C  the structural window contract
+  PASS  C1 unit ids are deterministic (two layouts of the same text -> the same parts, the same rendering)
+  PASS  C2 the render carries page markers, headings, table ids with caption / path, cell-addressed rows, key: value lines
+  PASS  C3 every part of the request is named in its UNITS line and has its own === UNIT === block
+  PASS  C4 every rendered cell id the prompt shows is a real cell of the layout
+  PASS  C5 windows are bounded: every window <= max_chars unless it is ONE part that cannot be split further; every part in exactly one window, in document order
+  PASS  C6 an oversize TABLE unit is split at whole rows (u<k>#1, #2 ...) — never inside a row; every body row rendered once
+  PASS  C7 the file name has no structural meaning: two names, the same text -> the same units and the same request
+  PASS  C8 a unit that renders nothing (letterhead noise only) is no part; a container 'section' unit is never a part
+
+D  strict JSON and response admission
+  PASS  D1 valid JSON in the contract shape parses (one code fence tolerated)
+  PASS  D2 refused: empty
+  PASS  D2 refused: malformed
+  PASS  D2 refused: extra text
+  PASS  D2 refused: wrong root (list)
+  PASS  D2 refused: unknown key
+  PASS  D2 refused: missing units_completed
+  PASS  D2 refused: units_completed not ids
+  PASS  D2 refused: record key not a list
+  PASS  D2 refused: document_role not an object
+  PASS  D3 an unusable reply puts NOTHING in the model: every unit named incomplete, no value / provision / core
+  PASS  D4 VALID JSON with the provider incomplete (finish_reason=length) is an unfinished answer: nothing enters
+  PASS  D5 an unknown unit id in units_completed is ignored (P8_UNIT_UNKNOWN), a duplicated completion counts once
+  PASS  D6 records from a unit the reply did NOT complete never enter the model (u6's table values absent, u6 incomplete)
+  PASS  D7 a record citing evidence OUTSIDE its request (another document's cell) is quarantined, never admitted
+  PASS  D8 a record whose unit is in the request but not completed is left out (read again or named incomplete)
+
+E  completion and bounded recovery
+  PASS  E1 an unusable reply is DECOMPOSED (halved by units), never re-sent as is; every unit then completed
+  PASS  E2 only the MISSING unit is read again (the second request carries exactly u6)
+  PASS  E3 recovery is BOUNDED: an always-unusable reply stops at the per-window call budget (max_calls), all units named
+  PASS  E4 no infinite recursion: decomposition halves blocks until ONE block remains, then stops — at most 2B-1 calls for B blocks, and every leaf is named incomplete
+  PASS  E5 a single oversized unit is DECOMPOSED by table rows; a completed child survives its failed sibling; the failed child stays named incomplete (never the whole unit marked complete)
+  PASS  E6 an incomplete document is NEVER marked complete: the model names the missing unit, the case limitation says so
+  PASS  E7 incomplete input FAILS CLOSED in the projection: nothing auto-prints, POLICY_READ_INCOMPLETE names the hole
+  PASS  E8 the serial prime: the first window is read alone before the rest fan out (the rules prefix cached once)
+
+F  cell grounding (the model chooses meaning; the CODE reads the figure)
+  PASS  F1 the correct cell: the figure is READ FROM THE CELL (amount, raw, cell origin, verified)
+  PASS  F2 no figure proposed at all: the cell still supplies it (a model number is never needed, never the authority)
+  PASS  F3 a figure the cell does not print is refused (NUMERIC_CONFLICT / mismatch), never kept
+  PASS  F4 a cell that does not exist -> GROUNDING_CELL_MISMATCH
+  PASS  F5 a cell of ANOTHER table carrying another figure is refused (wrong table)
+  PASS  F6 a cell cited with the wrong page -> GROUNDING_PAGE_MISMATCH
+  PASS  F7 a label that is not the cell's own printed label -> GROUNDING_LABEL_MISMATCH
+  PASS  F8 the SAME figure in two cells is two values (each its own cell, concept and label — equal amount != same value)
+  PASS  F9 ONE printed cell read twice with two meanings is ONE value whose meaning is not established (unknown)
+  PASS  F10 TABLE CELL > DUPLICATE FLOWING TEXT: a quote in flowing text that restates the table grounds to the ONE cell
+
+G  quote grounding
+  PASS  G1 an exact quote on the cited page is VERIFIED and the figure is read from it
+  PASS  G2 a quote differing only in representation (spacing / case) is FUZZY, the stored slice the page's own text
+  PASS  G3 a quote printed on another page than cited -> GROUNDING_PAGE_MISMATCH
+  PASS  G4 a quote printed nowhere -> UNGROUNDED_VALUE (quarantined)
+  PASS  G5 a hallucinated NUMBER inside a real quote is refused (the figure must be printed in the quote)
+  PASS  G6 an over-broad quote (two printed figures, none chosen) never yields an amount — kept as wording only
+  PASS  G7 the same text printed twice (two elements) does not identify ONE element -> quarantined, never guessed
+  PASS  G8 a quote from a unit the reply did not complete never enters the model
+
+H  anchor / wording grounding (the stored wording is sliced from SOURCE text)
+  PASS  H1 valid anchors: the wording is the page's own text between them (an exact source slice)
+  PASS  H2 ANCHOR_UNGROUNDED: a start anchor not printed
+  PASS  H2 ANCHOR_UNGROUNDED: an end anchor not printed
+  PASS  H2 ANCHOR_UNGROUNDED: anchors cited on a page that does not print them
+  PASS  H2 ANCHOR_UNGROUNDED: a one-word start anchor
+  PASS  H3 anchors SPANNING another indexed provision do not locate ONE provision -> ANCHOR_UNGROUNDED; the provision it ran over keeps its own record
+  PASS  H4 a start anchor printed TWICE does not locate one provision -> ANCHOR_UNGROUNDED
+  PASS  H5 a TRUNCATED provision (start anchor only, stopping mid-line, no end anchor) is never stored as whole wording
+  PASS  H6 a one-line provision (the anchor IS the whole printed line) is stored as that line
+  PASS  H7 a provision REFERENCED but not printed here is 'referenced_unavailable' with NO wording — never supplied
+  PASS  H8 a model paraphrase / wording field in the reply is never stored (only the source slice is)
+  PASS  H9 ANCHOR_UNGROUNDED is an ontology reason code (the model validates it)
+
+I  value concepts (classified by the read, never by amount / position / arithmetic)
+  PASS  I1 every concept the reply stated survives: policy_si, liability_limit, addon_limit, sublimit, deductible, premium_tax, cover_indicator
+  PASS  I2 premium != SI, deductible != SI, add-on limit != SI: none is a sum-insured row of the projection
+  PASS  I3 a sublimit / liability limit keeps its own value_kind (sub_limit / loi), never main_si
+  PASS  I4 the LARGEST amount is never promoted to a sum insured (unknown stays unknown)
+  PASS  I5 an unlisted concept is kept as 'unknown' with a note — never coerced to the nearest listed one
+  PASS  I6 the reader decides no operative value, no latest-wins and no arithmetic relation: no identifier names one, and no max / min / sorted / sum is taken over an amount
+  PASS  I7 equal amounts (civil works 10 crore, owner's surrounding property 10 crore) are NOT related as the same value
+  PASS  I8 a component relation needs P4's STRUCTURAL evidence (the section total's own table): components of the printed total are strong, and only then re-classified si_component
+  PASS  I9 the model's concept is 'llm_classification' at MEDIUM confidence — never a rule, never high
+
+J  value states are kept distinct
+  PASS  J1 0 / 0.00 = declared_zero, NIL = nil, blank = blank, NOT COVERED, NOT SELECTED, Not Applicable (na), Included, YES, No, As per Annexure, a figure — twelve printed states, none normalised into another
+  PASS  J2 a state is never an amount (only the figure carries one; a declared zero is 0, never blank)
+  PASS  J3 a wording / reference state ('as per Memo 6') is a wording value, never a figure
+
+K  currency (missing != INR; never converted)
+  PASS  K1 explicit INR / USD / EUR are each read from the evidence; an unmarked figure's currency stays UNKNOWN
+  PASS  K2 a currency the reader PROPOSES but the evidence does not print is never taken (A76): the grounded amount is KEPT with currency unknown, CURRENCY_UNGROUNDED named — never INR, never quarantined for it
+  PASS  K3 no conversion anywhere: the USD figure stays 1,500,000 USD (no rate, no INR amount)
+  PASS  K4 extract.py holds no default currency (no 'INR' fallback in code)
+
+L  program, document role, section family, interest and subject matter stay separate
+  PASS  L1 an unfamiliar program is kept VERBATIM as unknown (never forced into a known family)
+  PASS  L2 unfamiliar SECTION families survive verbatim; the interest is its own dimension
+  PASS  L3 a KNOWN family the printed title does not name is refused (PROGRAM_FAMILY_UNSUPPORTED, kept unknown)
+  PASS  L4 a printed heading is NOT cover: the wording's section heading has no status evidence -> insuring_status unknown
+  PASS  L5 a status whose ONLY evidence is the heading itself is refused (unknown + INSURING_STATUS_UNEVIDENCED)
+  PASS  L6 'granted' never rests on evidence printing 'NOT COVERED'
+  PASS  L7 a program family creates NO section: a reply naming none leaves the model sectionless (program still read)
+  PASS  L8 a KNOWN section family does not prove insuring status (family and status are separate fields)
+  PASS  L9 a known program family the grounded title names is kept (the deterministic S1 pass agrees)
+
+M  scopes are only what the wording STATES
+  PASS  M1 a stage scope the evidence does not state (construction_erection) is DROPPED with a note
+  PASS  M2 a stage scope the evidence prints (testing, commissioning) is kept
+  PASS  M3 family knowledge never manufactures scope: 'storage and erection' does not become testing; an unprinted peril / location / territory is dropped
+  PASS  M4 an unlisted stage the wording prints stays an UNKNOWN term verbatim (never mapped to a known stage)
+  PASS  M5 a debris-removal expense scope printed in its evidence is kept (expense_scope)
+
+N  the policy core (as printed; absent facts stay absent)
+  PASS  N1 insured / insurer (name + address), policy number, period, type, risk location — each grounded on the page
+  PASS  N2 facts the document does not print are ABSENT (no occupancy, base policy, extended-from invented)
+  PASS  N3 CORE_FIELDS carries the v1 POLICY-menu keys with a reader + the plan 7.1 core, each mapped to a model attribute or a named fact (nothing dropped)
+  PASS  N4 an unprinted core value is quarantined, a wrong page is GROUNDING_PAGE_MISMATCH, an unknown field is ignored
+  PASS  N5 the co-insurance table is part of the core (100% risk basis, shares as printed)
+  PASS  N6 two different readings of one core fact are both reported (FACT_CONFLICT), the first stays — never silently merged
+
+O  subjects and identifiers
+  PASS  O1 every scheduled item with its grounded identifiers: item no, serial, make (capacity stays where printed)
+  PASS  O2 two items with the SAME description and the SAME value stay two items with two values
+  PASS  O3 an item's value is bound through ITS cell (never by amount)
+  PASS  O4 an identifier the item's row does not print (serial / WTG / machine / asset / model / location) is quarantined
+  PASS  O5 two printed rows with identical description, no identifier and equal value remain TWO items
+  PASS  O6 machine / WTG identifier, make, model, capacity and location are each grounded in the item's own row
+
+P  co-insurance
+  PASS  P1 shares are READ from the printed row; leader / follower only where printed
+  PASS  P2 a share the reader misstates keeps the PRINTED share (NUMERIC_CONFLICT); an insurer not printed is quarantined
+  PASS  P3 a role the row does not print is not kept (the reader said leader, the row prints Follower)
+  PASS  P4 a share never reduces a sum insured: the 60 crore section total stays 60 crore (the 100% risk value)
+
+Q  limits, durations, percentages
+  PASS  Q1 a printed DURATION (6 months) is a time limit, never an amount
+  PASS  Q2 '30 days' is a time value even when the reader proposes the figure 30 — never an amount of 30
+  PASS  Q3 money PER DAY stays monetary (an amount with a currency where printed)
+  PASS  Q4 a percentage is a percentage, never money
+  PASS  Q5 a limit is monetary only when its evidence prints a figure (the location limit), else wording
+
+R  references
+  PASS  R1 a clause-code reference resolves ONLY to a provision of THIS case printing its wording (ENG 001 -> the wording)
+  PASS  R2 'as per Memo 6' with no printed memo stays MISSING — its wording is never filled (no catalogue)
+  PASS  R3 a clause the case never prints (ENG 004) stays missing — the clause catalogue is never consulted
+  PASS  R4 a reference two printed provisions could answer is AMBIGUOUS (every candidate kept) — never a pick
+  PASS  R5 the same printed reference named by a value AND the reference list is ONE record
+  PASS  R6 the same words printed TWICE are two references; an endorsement reference is kept verbatim, unresolved
+  PASS  R7 'As per Annexure' in a schedule cell is a value STATE (as_per_annexure) — never resolved to an annexure figure
+
+S  the wording booklet: an exhaustive structural index
+  PASS  S1 the index request asks for EVERY provision exhaustively and carries no claim / relevance input
+  PASS  S2 every provision of the booklet is indexed, typed and addressable (page + anchors + source-sliced wording)
+  PASS  S3 a completed unit printing wording with NO provision anchored in it (and not declared provision-free) is a GAP: read again, then named incomplete — never a silently partial index
+  PASS  S4 no provision disappears because of the claim: two different claims -> the SAME provisions and values
+  PASS  S5 no whole-booklet dump: each window request carries ONLY its own units' text (and the rules prefix no text)
+
+T  endorsements: evidence for P4, never an effect decided here
+  PASS  T1 the effect evidence is kept: target, original / revised values (grounded), effective date, scope, policy number, the modifying words verbatim
+  PASS  T2 every read effect is a CANDIDATE (strength candidate) — a strong effect is P4's alone
+  PASS  T3 a change with no target / date / revised value names what is missing
+  PASS  T4 in the case model the endorsement's relation is UNRESOLVED (P4) — same policy number + a later document + a date never make it strong; latest never wins
+  PASS  T5 an endorsement DATE alone is no modification: a target / revised value it does not print are dropped
+  PASS  T6 an effective date / policy number is kept only where the effect's OWN page prints it
+
+U  the native PolicyModel
+  PASS  U1 every fixture read is a VALID model that round-trips through JSON unchanged
+  PASS  U2 a DocumentRead round-trips (the stored policy_read IS the model — nothing re-derived on load)
+  PASS  U3 unknown domain terms survive the round trip verbatim
+  PASS  U4 the case model derives and every derivation link resolves (check_links clean)
+  PASS  U5 P4 reconcile / state ran over the native reads: the graph exists and every relation end is a model value
+  PASS  U6 no native record depends on the legacy shape: the model is built from policy_read alone (fields emptied -> same)
+
+V  the ONE-WAY legacy compatibility projection
+  PASS  V1 native -> legacy: the flat core keys and policy_structure lists are written from the model
+  PASS  V2 changing the projection never changes the native model
+  PASS  V3 NO native -> legacy -> convert_v1 loop: an all-native case never calls the P7 converter, and a stale / tampered legacy policy_structure beside the native read changes nothing
+  PASS  V4 the projection carries no claim decision: no applicable excess / deductible_excess / chosen SI / relevance key
+  PASS  V5 a key the policy does not state is ABSENT from the projection (never filled)
+
+W  routing: native model authoritative; the P7 converter a migration fallback only
+  PASS  W1 a stored case with NO v2 record is 'legacy' -> the P7 converter (convert_v1) unchanged
+  PASS  W2 an all-native case is 'native'; native + a v1-era policy document is 'partial'
+  PASS  W3 partial: ONLY the v1-era document goes through the P7 converter (on its own), merged with the native read
+  PASS  W4 apply_v2 on a legacy-only case uses the P7 converter (named V1_CONVERSION), the fallback is not deleted
+  PASS  W5 apply_v2 on a native case derives from the NATIVE model directly (the P7 converter poisoned: never called)
+  PASS  W6 native data OUTRANKS a stale legacy policy_structure on the same document (the stale figure never enters)
+  PASS  W7 a policy-typed document S0 does not read is claim evidence under v2 ('claim'), never part of the policy model
+  PASS  W8 doc_repo: under v2 a policy-class document read natively gets NO v1 flat-menu, structure or Fire policy call (the native read returns before them); under v1 the engine's reader is never imported
+  PASS  W9 a v1-era record is REUSED under v2 (converted by P7; a re-read is the billed rebuild decision) and a native record is re-extracted under v1 (it is not v1's own extraction)
+
+X  provider / network isolation
+  PASS  X1 extract.py imports no provider, router, embedding, OCR, network or env module — it calls only the injected `call`
+  PASS  X2 the integration boundary holds: only the approved modules / names import the engine []
+  PASS  X3 the echo reader is a TOOL (tools/ only) — nothing under backend/ imports it
+  PASS  X4 this suite made no provider / network call (the poisoned entry points were never reached)
+  PASS  X5 POLICY_ENGINE still defaults to v1
+
+Y  the P9 boundary: extract.py decides nothing about THIS claim
+  PASS  Y1 no identifier, function or record key of claim mapping / applicability / engagement / breach / admissibility / operative value / trigger graph in extract.py
+  PASS  Y2 extract.py never imports the derivation, the claim model or a mapping module
+  PASS  Y3 the P9 boundary: the mapping (mapping.py) reuses ONLY P8's quote locator (find_spans) — it never calls the policy reader, and the reader never reads a claim (Y2)
+
+Z  hard-coding
+  PASS  Z1 no case / insurer / fixture literal in extract.py or the echo reader's logic
+  PASS  Z2 no case / insurer literal in doc_repo's P8 integration
+
+SI  section identity: title + grounded P2 path + interest + subject matter (never the title alone)
+  PASS  SI1 GUARD: two contractually distinct sections with the SAME printed title under different parents NEVER collapse (two sections, each parent's value on its own section)
+  PASS  SI2 the stored path is P2's heading structure above the title (never the reader's text)
+  PASS  SI3 same_section: same title + different non-empty paths -> distinct; a path one side does not know never splits
+  PASS  SI4 a path the reader INVENTS is not trusted: the stored path is P2's, SECTION_PATH_UNGROUNDED names it
+  PASS  SI5 the reader's path only SELECTS among printed prints: B1 (path PART B) grounds to PART B's heading even when listed first
+  PASS  SI6 same title + same path, two PRINTED headings for different subject matters -> two sections (the second proposal takes the unclaimed print)
+  PASS  SI7 same title, different INTEREST -> two sections
+  PASS  SI8 the same title reprinted on a CONTINUATION page (same P2 parents) is the SAME section — never duplicated
+  PASS  SI9 the same section named again by ANOTHER window's reply is de-duplicated (one section, windows > 1)
+  PASS  SI10 JSON round-trip keeps the path (Section and the whole DocumentRead)
+  PASS  SI11 an old model JSON without 'path' still loads (path [] = no structural context); an empty path is never written
+  PASS  SI12 the P7 converter fabricates no path (a legacy section carries [] — unknown structural context)
+  PASS  SI13 schedule + wording: the ONE genuine section each prints stays linkable (merged; the wording's section id is mapped onto the schedule's)
+  PASS  SI14 across documents an AMBIGUOUS identity keeps both: a wording section that could be either of two same-title schedule sections is never merged into one of them
+  PASS  SI15 across documents the SAME printed path identifies the section: two documents printing both same-title sections -> two sections, each document's values on the right one
+  PASS  SI16 an endorsement naming the same section is linked, never a supersession: the schedule's status and every schedule value survive, no effect becomes operative through identity
+  PASS  SI17 equal monetary values never make one section: equal figures under two parents -> still two sections; the identity code reads no amount
+  PASS  SI18 no case / insurer / fixture literal in the identity code
+  PASS  SI19 a scope naming a printed title two sections carry is dropped (named), never resolved to the first one
+
+CORPUS  local storage / Cases/ structural sweep (echo reader — structure, never model quality)
+  SKIP  local corpus (storage/ absent or POLICY_EXTRACT_CORPUS=0) — never counted as run
+
+R86  03986 structural regression (deterministic structure + echo; no operative SI, no claim relevance)
+  SKIP  03986 is not in local storage — never counted as run
+
+A72  native read version identity
+  PASS  A72-1 a stored native read of THIS reader's version is current; a v1-era record is not judged
+  PASS  A72-2 a stored native read of ANOTHER reader version is not current (doc_repo reads it again)
+  PASS  A72-3 build_conversion never merges an old-version native read as current (fails closed, named)
+  PASS  A72-3b the refusal names the document and both versions
+  PASS  A72-4 doc_repo's reuse test asks the reader whether a stored native read is current (version, not profile alone)
+
+A75  a malformed native read fails closed, never through the P7 converter
+  PASS  A75-1 a valid native read of this reader's version is current
+  PASS  A75-2 a valid native read of an old reader version is not current
+  PASS  A75-3/4/5 a native record with its policy payload missing / None / {} is NOT current (was: current)
+  PASS  A75-5b a structurally malformed native record (policy not a dict / unloadable, no doc id, the record a string / None) is NOT current
+  PASS  A75-6 a malformed native record is 'native' (refused), never 'legacy' — a native read's presence is not v1-era
+  PASS  A75-6b with no policy_route beside it, a native record still keeps the case off the all-legacy converter route
+  PASS  A75-7 build_conversion REFUSES every malformed native record (fails closed, 'malformed', the document named)
+  PASS  A75-8 convert_v1 received ZERO calls for every malformed native document (no native -> legacy round trip)
+  PASS  A75-9 a genuine v1-era document with NO policy_read: current (never re-read / re-billed by v2), 'legacy', and still through convert_v1
+  PASS  A75-10 partial: the native document stays native, ONLY the v1-era document is converted
+  PASS  A75-10b the claim-side split keeps a malformed native record policy-side (never claim evidence)
+  PASS  A75-11 doc_repo reuse under v2 (its read_current clause, A72-4): valid current reused; old-version and every malformed native re-extracted; a genuine v1-era record reused (P7 migration unchanged, nothing billed)
+  PASS  A75-12 the integrated v2 path prints NOTHING automatically for a malformed native read (every SI row a candidate; no excess / deductible / provision list / applicable limit written)
+  PASS  A75-13 the failure is named: a POLICY_ENGINE_V2_FAILED surveyor note and a fail-closed `_policy_derivation` carrying the malformed-read error
+  PASS  A75-14 no v1 policy AI stage and no P7 conversion ran in its place (providers and sockets poisoned at import)
+  PASS  A75-15 POLICY_ENGINE still defaults to v1 (unset / v1 / unknown)
+  PASS  A75-16 v1 unchanged: the same repo under v1 runs the v1 selection (no engine output, no v2 failure note)
+
+A76  a grounded amount survives an ungrounded / conflicting currency (the evidence decides, never the reader)
+  PASS  A76-1 amount + explicit currency in the same cell -> amount and currency kept
+  PASS  A76-2 amount + currency in the column header -> the header grounds the currency (P3 bound context)
+  PASS  A76-3 no printed currency anywhere -> amount kept, currency unknown
+  PASS  A76-4 an unsupported reader-proposed INR -> amount kept, currency unknown, CURRENCY_UNGROUNDED noted (never quarantined)
+  PASS  A76-5 an ambiguous header glyph ('(In `)') grounds nothing -> amount kept, currency unknown
+  PASS  A76-6 two currencies in the surrounding structure -> neither chosen: amount kept, currency unknown, conflict named
+  PASS  A76-7 explicit USD stays USD, even against a proposed INR (the proposal is named, never taken)
+  PASS  A76-8 explicit EUR stays EUR
+  PASS  A76-9 no default INR: no unmarked figure in A76 is ever INR, and neither P8 nor P3 holds an INR fallback
+  PASS  A76-10 a kept unknown-currency value survives the JSON round trip unchanged
+  PASS  A76-11 the project schedule regression: ALL FOUR values (three components + the completed value) survive with their printed amounts and currency unknown; nothing is quarantined for currency
+  PASS  A76-12 an unknown currency keeps the amount available to the deterministic SI logic: the components are components of the declared value, the completed value keeps its own role, the extension limit is a distinct limit and NEVER the primary SI (derivation links clean)
+  PASS  A76-13 no value becomes primary merely because its currency was recovered: the same schedule with a grounded INR header derives the same roles and the same operative-value decision
+
+A78  an uncertain MEANING or a percentage never removes / fabricates a grounded amount
+  PASS  A78-1 a grounded figure whose printed context reads as another concept is KEPT with concept unknown (never the proposed meaning), VALUE_CONCEPT_DISAGREEMENT named
+  PASS  A78-2 a percentage figure in a cell is never a monetary amount and never a NUMERIC_CONFLICT with itself
+  PASS  A78-3 a quoted percentage figure is read as the printed percentage wording, never as the amount 30
+
+A79  a header printed alone at the foot of a page binds the headerless figure row that opens the next
+  PASS  A79-1 the next-page figure row takes the lone label row as its header (HEADER_FROM_PREVIOUS_PAGE), every cell on its own page
+  PASS  A79-2 a lone row is never a header over a next-page row of TEXT (only a figure row binds)
+
+A77  normalize_scope: a scalar scope is ONE entry, never its characters (every dimension)
+  PASS  A77-1 'rail / road transit' -> ['rail / road transit']
+  PASS  A77-2 a list keeps its entries in order
+  PASS  A77-3 '' / None / whitespace-only -> []
+  PASS  A77-4 whitespace is normalised inside one element
+  PASS  A77-5 a tuple -> list; a set -> a stable sorted list
+  PASS  A77-6 duplicate entries are kept as given (the caller dedupes by what an entry resolves to — unchanged behaviour)
+  PASS  A77-7 a dict / a number / a nested entry is not a stated scope: refused through the callback, contributes nothing
+  PASS  A77-8 through the reader, a SCALAR in every scope dimension is one entry — no dimension holds a single-character entry (transit, territorial, location, item, time, peril, stage, expense, property, interest)
+  PASS  A77-9 a dict scope is refused and named (SCOPE_UNSUPPORTED); an unmatched scalar section scope is dropped whole — never iterated into letters that could match a one-letter section
+  PASS  A77-10 ONE normaliser: the reader reads every scope dimension through normalize_scope (no per-field `sc.get(dim) or []` iteration left)
+
+242 checks, 0 failed

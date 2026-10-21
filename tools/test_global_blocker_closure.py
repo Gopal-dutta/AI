@@ -253,14 +253,19 @@ check(not any('consignees' in n for n in FA.unaccounted_notes(_audit))
       'missing evidence (an empty place of loss) stays a MATERIAL_FACT_UNACCOUNTED note, apart')
 _maud = FA.audit_facts(_crepo, {}, {}, 'Marine', ['consignee'])
 check(_maud['department'] == 'Marine', 'the audit names the Marine department as Marine')
-check(NG.perils_of({'cause_of_loss_brief': 'Impact damage - container hit by a trailer'}) == set()
+# 2026-10-15 (root-cause pass): IMPACT is one of the SFSP named perils the guard knows
+check(NG.perils_of({'cause_of_loss_brief': 'Impact damage - container hit by a trailer'}) == {'impact'}
       and NG.damage_word({'cause_of_loss_brief': 'Impact damage'}) == 'damaged',
-      'the Fire ILA template is not a Fire peril: an impact loss reads "damaged"')
+      'the Fire ILA template is not a Fire peril: an impact loss is the impact peril and reads "damaged"')
 _custody = copy.deepcopy(rep)
 _custody['raw_fields'].update(cause_of_loss_brief='Impact damage', fire_semantic='{}')
 _m = R.compose_fire_ila(_custody)
 _claim_txt = ' '.join(p for s in _m['sections'] if s['key'] == 'insured_claim' for p in s['paras'])
-check('fire damage' not in _claim_txt.lower() and 'towards damage' in _claim_txt,
+# 2026-10-14 (Fire ILA pass): the Insured's Claim is ONE amount sentence naming no
+# peril at all ('towards the affected items mentioned above'), so the template's
+# department can never word the loss as fire damage
+check('fire damage' not in _claim_txt.lower()
+      and _claim_txt.endswith('towards the affected items mentioned above.'),
       'an impact loss on the Fire template is never "fire damage": %r' % _claim_txt[:120])
 
 # ═════════════════════════════════════════════════════════════════════════════

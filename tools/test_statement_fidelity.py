@@ -99,11 +99,20 @@ def run(answer, sid):
         from backend.rag.statement_fidelity import requires_confirmation
         ok(requires_confirmation(handed.get('fire_statement')),
            'a translated draft requires verification, even when every figure agrees')
-        # The rest of this renderer test exercises the surveyor-confirmed path.
-        # Keep original OCR and translation in the record; confirm the exact text.
+        # The rest of this renderer test exercises the APPROVED path. 2026-10-14
+        # (statement contract fire-stmt-2): an edit is never an approval -- the
+        # surveyor's explicit review record, bound to this source, transcription and
+        # English text, is (it used to append a line and count the edit as one).
+        from backend.rag import statement_fidelity as SFC
+        _rec = SFC.container(handed.get('fire_statement'))['statements'][0]
         confirmed = dict(handed)
-        confirmed['fire_eyewitness'] = str(handed.get('fire_eyewitness') or '') + '\nVerified against the source by the surveyor.'
+        # the fixture's [unclear] passage is accepted as unreadable in the source
+        confirmed[SFC.APPROVAL_KEY] = json.dumps([SFC.make_approval(
+            _rec, handed.get('fire_eyewitness'), 'QA Reviewer', '2026-10-14T10:00:00',
+            accept_marked_unreadable=True)])
         rep = H.generate(confirmed)
+        ok(not (rep.get('release') or {}).get('statement_blockers'),
+           'the explicit approval of the exact text clears the statement for a FINAL issue')
     docx, pdf = H.render(rep)
     ok(len(r.calls) == n_gen, "85 generation + DOCX + PDF make no provider call (%s)" % sid)
     stmt_calls = [c for c in r.calls if "TRANSCRIBE" in c["head"] or c["max_tokens"] >= 6000]
@@ -118,10 +127,10 @@ for variant, answer, expected in (("EN", FX.STATEMENT_EN_ANSWER, FX.STATEMENT_EN
     ok(handed.get("fire_eyewitness") == want,
        f"{variant} 81 the Builder shows the complete English statement (not JSON, not a summary)")
     ok(not str(handed.get("fire_eyewitness")).lstrip().startswith("{"), f"{variant} Builder statement is not JSON")
-    rec2 = json.loads(handed.get("fire_statement") or "{}")
+    # fire-stmt-2: the stored value is a CONTAINER of statement records (one per maker)
+    from backend.rag import statement_fidelity as SFC
+    rec2 = (SFC.container(handed.get("fire_statement"))["statements"] or [{}])[0]
     ok(rec2.get("source_document") == FX.FIRE_STMT_FILE, f"{variant} provenance: the record keeps its source")
-    if variant == 'HI':
-        want += '\nVerified against the source by the surveyor.'
     model = rep["fire_ila"]
     st = next(s for s in model["sections"] if s.get("kind") == "statement")
     ok([q for q in st["quote"]] == [x.strip() for x in want.split("\n") if x.strip()],
@@ -180,6 +189,21 @@ for variant, answer, expected in (("EN", FX.STATEMENT_EN_ANSWER, FX.STATEMENT_EN
         st_e = next(s for s in rep_e["fire_ila"]["sections"] if s.get("kind") == "statement")
         ok(FX.flat(" ".join(st_e["quote"])) == FX.flat(want + extra),
            f"{variant} edit {n}: no hidden summary overwrites the edited statement")
+        # fire-stmt-2: saving an edit is never the approval -- a FINAL issue waits for the
+        # explicit review; the AKG layout (2026-10-15) prints no draft label: the review state
+        # stays in the statement block and the release gate
+        from backend.rag import statement_fidelity as SFC
+        ok(any(b["code"] == "STATEMENT_REVIEW_REQUIRED"
+               for b in (rep_e.get("release") or {}).get("statement_blockers") or []),
+           f"{variant} edit {n}: an edit is never an approval (FINAL waits for the review)")
+        _blk = (st_e.get("blocks") or [{}])[0]
+        ok(_blk.get("draft") is True and _blk.get("verification") == SFC.PENDING_REVIEW,
+           f"{variant} edit {n}: the block keeps its draft / pending review state")
+        for _nm, _t in (("DOCX", dt), ("PDF", pt)):
+            _note = SFC.DRAFT_NOTE if variant == "HI" else SFC.DRAFT_NOTE_EN
+            ok(_t.find(FX.flat(_note)) < 0 and 0 <= _t.find("as per which the sequence of loss is quoted as under")
+               < _t.find("Quote "),
+               f"{variant} edit {n} {_nm}: the AKG introduction before Quote, no draft label printed")
         ok(case["router"].calls and all(c["max_tokens"] for c in case["router"].calls),
            "router bookkeeping")
 

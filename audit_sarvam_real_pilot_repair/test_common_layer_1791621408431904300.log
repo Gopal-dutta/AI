@@ -1,0 +1,36 @@
+  DROP  prefetch slots report_prefetch, report_prefetches.engineering, report_prefetches.fire   C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\uploads\CASE_B-2\.ingestion_meta.json
+  MOVE  field cache record       C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\field_cache\CASE_B-2.json -> C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\field_cache\CASE_B-2.json.pre_rebuild
+  MOVE  document extraction      C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\doc_repo\CASE_B-2.json.pre_rebuild  (BILLED to rebuild)
+  MOVE  workspace report assets  C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\uploads\CASE_B-2\reports.pre_rebuild
+  KEEP  OCR entry shared with another case  C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\ocr_cache\3f74db34f1df1639aeaa2857e78731de.json
+  MOVE  OCR cache entry          C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\ocr_cache\dafbb40a1704d951f353207ccce52789.json  (BILLED to re-OCR)
+  KEEP  2 uploaded document(s), other cases, the user overrides, the vector index,
+        the field memory, the embedding/table caches, the LLM ledger
+  (dry run -- nothing was changed. Re-run with --apply.)
+  DROP  prefetch slots report_prefetch, report_prefetches.engineering, report_prefetches.fire   C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\uploads\CASE_B-2\.ingestion_meta.json
+  KEEP  the dropped slots at    C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\uploads\CASE_B-2\.ingestion_meta.json.pre_rebuild
+  MOVE  field cache record       C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\field_cache\CASE_B-2.json -> C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\field_cache\CASE_B-2.json.pre_rebuild
+  MOVE  document extraction      C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\doc_repo\CASE_B-2.json.pre_rebuild  (BILLED to rebuild)
+  MOVE  workspace report assets  C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\uploads\CASE_B-2\reports.pre_rebuild
+  KEEP  OCR entry shared with another case  C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\ocr_cache\3f74db34f1df1639aeaa2857e78731de.json
+  MOVE  OCR cache entry          C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\ocr_cache\dafbb40a1704d951f353207ccce52789.json  (BILLED to re-OCR)
+  KEEP  2 uploaded document(s), other cases, the user overrides, the vector index,
+        the field memory, the embedding/table caches, the LLM ledger
+  Done. Re-upload the same files in Chat (fresh OCR + index), then:
+        POST /api/report/prefetch/CASE_B-2/refresh?force=true
+  Then verify:  tools\rebuild_case.py CASE/B-2 --verify
+  DROP  prefetch slots report_prefetch, report_prefetches.engineering, report_prefetches.fire   C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\uploads\CASE_A-1\.ingestion_meta.json
+  KEEP  the dropped slots at    C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\uploads\CASE_A-1\.ingestion_meta.json.pre_rebuild
+  DROP  0 derived key(s) from     C:\Users\hp\AppData\Local\Temp\common_layer_m5y81owc\field_cache\CASE_A-1.json
+  KEEP  2 uploaded document(s), other cases, the user overrides, the vector index,
+        the field memory, the embedding/table caches, the LLM ledger, the document extraction
+  Done. Now re-extract:
+        POST /api/report/prefetch/CASE_A-1/refresh?force=true
+  Then verify:  tools\rebuild_case.py CASE/A-1 --verify
+2026-10-10 14:06:53.334 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-10 14:06:53.334 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-10 14:06:53.336 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-10 14:06:53.336 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-10 14:06:53.336 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+Common layer: 171 checks, 0 failed
+network calls: 0  provider calls: 0

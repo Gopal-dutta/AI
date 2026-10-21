@@ -1,0 +1,23 @@
+{
+  "starting_head": "cb50005cd230bbd1f037c044e3f5e4e523d593d4",
+  "backup_matches_current_tree": "working_tree_before.patch / staged_before.patch / head_before.txt byte-identical at session start; status_before differs only by this folder",
+  "tier3_run": "audit/validation/1791799079954749800",
+  "tier3_action": "neither resumed nor restarted: the run had already completed (83/83 PASS, failures 0); its 331-file source manifest equals the current tree",
+  "tier3": {"suites": 83, "passed": 83, "failed": 0, "safety_refusals": 0, "runner_checks": 10263,
+            "explicit_checks_incl_fire_ila_and_pagination": 13202, "duration_s": 1076.297},
+  "excess_corpus_rerun": {"cache_files": 69, "documents_swept": 68, "checks": 315, "failed": 0, "refusals": 0},
+  "clean_checkout_smoke_of_commit": {"test_final_blocker_e2e": "1518 checks, 0 failed", "test_policy_model": "83/0",
+                                     "test_excess_decision_scope": "5/0", "test_render_fact_destinations": "5/0",
+                                     "test_fact_lifecycle": "21/0", "test_excess_completeness": "79/0",
+                                     "test_global_hardening": "22/0"},
+  "commit": "99662231a2effe5fde3221cf6c709c47a5a68afa",
+  "commit_files": 36,
+  "commit_vs_validated_tree": "330/331 manifest blobs identical; tools/test_policy_model.py differs only by the excluded stray docstring backtick",
+  "pushed_branch": "global-final-report-hardening-review",
+  "remote_sha_after_push": "99662231a2effe5fde3221cf6c709c47a5a68afa",
+  "protected_policy_engine_cloud_remote": "86c5041ac293130c3acd758581f1a0b4f86ed040",
+  "not_staged": ["requirements.txt (blob identical to HEAD)", "tools/test_policy_model.py (stray backtick)",
+                 "tools/test_policy_hardening.py, test_policy_structured_output.py, test_policy_windowing.py (blob identical to HEAD)",
+                 "audit/global_acceptance.json (generated evidence)", "04727 - Sonu - AI/", "audit_* folders", "audit/* evidence"],
+  "live_ledger_note": "storage/llm_ledger/_system.jsonl gained 4 synthetic rows at 2026-10-12 13:49:06 (3 ms apart, model from .env, httpx stubbed, spend stubbed, credit_spend.json untouched since 2026-10-10) from a direct run of tools/test_plan_guards.py Y-1..Y-3 (_oa_stub does not redirect R._LEDGER_DIR); inherited: identical in cb50005 and 86c5041; no ledger/storage change during the Tier-3 or this session"
+}

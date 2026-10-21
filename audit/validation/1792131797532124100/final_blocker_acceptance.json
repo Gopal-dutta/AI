@@ -1,0 +1,1040 @@
+{
+  "scenarios": [
+    {
+      "name": "Fire accidental impact",
+      "department": "Fire",
+      "sub_type": "Fire",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\6db7dfa79d5340dfaad67eb13aef72dd\\AKG_ILA_20261016_115356_532b595e51bb.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\de9bca1edcf742f29be68b2a9b02f281\\AKG_ILA_20261016_115357_532b595e51bb.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_001.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt"
+      ],
+      "excess_candidates": 4,
+      "canonical_gate": {
+        "material_facts": 21,
+        "accounted": 21,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 20,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 21,
+          "accounted": 21,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 21,
+          "accounted": 21,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 33
+    },
+    {
+      "name": "Fire actual fire",
+      "department": "Fire",
+      "sub_type": "Fire",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\c41c0070891346b594830d5603ae97c8\\AKG_ILA_20261016_115400_3018eab80c7c.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\dc377182dd9f421bb8cdb4a1af9f7d91\\AKG_ILA_20261016_115400_3018eab80c7c.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_002.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt"
+      ],
+      "excess_candidates": 1,
+      "canonical_gate": {
+        "material_facts": 11,
+        "accounted": 11,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 10,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 10
+    },
+    {
+      "name": "Marine cargo road accident",
+      "department": "Marine",
+      "sub_type": "Cargo",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\2b9b368f63184c0e90b8d10b6d7a145f\\AKG_ILA_20261016_115402_2104bf839af0.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\110bca63548f4842bf5d6cd212d3edba\\AKG_ILA_20261016_115402_2104bf839af0.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_003.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt",
+        "consignment_note_gr.txt",
+        "invoice.txt"
+      ],
+      "excess_candidates": 1,
+      "canonical_gate": {
+        "material_facts": 23,
+        "accounted": 23,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 22,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 23,
+          "accounted": 23,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 23,
+          "accounted": 23,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 17
+    },
+    {
+      "name": "Wet cargo",
+      "department": "Marine",
+      "sub_type": "Cargo",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\0375637c0bc64245bbe0af7ca2da69e0\\AKG_ILA_20261016_115404_6c65fd7a7251.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\7cc05f157eee4ac0b224a20c719e8d54\\AKG_ILA_20261016_115405_6c65fd7a7251.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_004.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt",
+        "consignment_note_gr.txt",
+        "invoice.txt"
+      ],
+      "excess_candidates": 1,
+      "canonical_gate": {
+        "material_facts": 23,
+        "accounted": 23,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 22,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 23,
+          "accounted": 23,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 23,
+          "accounted": 23,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 17
+    },
+    {
+      "name": "WTG machinery breakdown",
+      "department": "Engineering",
+      "sub_type": "WTG",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\1908a47a6d9a40a290dd199d67f40344\\AKG_ILA_20261016_115406_c4060245c192.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\2feaabbcfeb74fe2adfecbdd06e2cc28\\AKG_ILA_20261016_115407_c4060245c192.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_005.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt"
+      ],
+      "excess_candidates": 1,
+      "canonical_gate": {
+        "material_facts": 11,
+        "accounted": 11,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 10,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 10
+    },
+    {
+      "name": "Solar electrical damage",
+      "department": "Engineering",
+      "sub_type": "Solar",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\2367501a82bb4b52afbe29885897605d\\AKG_ILA_20261016_115408_20f8bb5cf0f3.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\0e20266b827e4b62ab348262a68c5093\\AKG_ILA_20261016_115409_20f8bb5cf0f3.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_006.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt"
+      ],
+      "excess_candidates": 1,
+      "canonical_gate": {
+        "material_facts": 11,
+        "accounted": 11,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 10,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 10
+    },
+    {
+      "name": "Erection accident",
+      "department": "Engineering",
+      "sub_type": "Erection",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\70b0fc508c6540b7829975fd909851f4\\AKG_ILA_20261016_115410_7fb5b18428ef.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\b115914b9850408bb9519eb06e50cc16\\AKG_ILA_20261016_115411_7fb5b18428ef.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_007.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt"
+      ],
+      "excess_candidates": 1,
+      "canonical_gate": {
+        "material_facts": 11,
+        "accounted": 11,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 10,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 10
+    },
+    {
+      "name": "Theft",
+      "department": "Engineering",
+      "sub_type": "Solar",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\66c1963adf2c41fda53a8f8accd8cbee\\AKG_ILA_20261016_115412_ab0e0510d35f.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\de6ac95d86f94a59a70e1b35ec59b01c\\AKG_ILA_20261016_115412_ab0e0510d35f.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_008.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt"
+      ],
+      "excess_candidates": 1,
+      "canonical_gate": {
+        "material_facts": 11,
+        "accounted": 11,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 10,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 10
+    },
+    {
+      "name": "Data-centre equipment damage",
+      "department": "Engineering",
+      "sub_type": "Solar",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\a900994a59d64559ae0fb2d794e7a31c\\AKG_ILA_20261016_115414_3441deea8740.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\f2e4b440b7b0438389ca78e5a2a43e2c\\AKG_ILA_20261016_115414_3441deea8740.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_009.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt"
+      ],
+      "excess_candidates": 5,
+      "canonical_gate": {
+        "material_facts": 15,
+        "accounted": 15,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 14,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 15,
+          "accounted": 15,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 15,
+          "accounted": 15,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 10
+    },
+    {
+      "name": "Multiple SI and excess sections",
+      "department": "Engineering",
+      "sub_type": "WTG",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\75afea6664494980b3799f7a46191242\\AKG_ILA_20261016_115416_f47848a6fd0b.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\677531c744c844efb902f5dcf5640b2e\\AKG_ILA_20261016_115417_f47848a6fd0b.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_010.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt"
+      ],
+      "excess_candidates": 5,
+      "canonical_gate": {
+        "material_facts": 16,
+        "accounted": 16,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 15,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 16,
+          "accounted": 16,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 16,
+          "accounted": 16,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 13
+    },
+    {
+      "name": "Actual statement",
+      "department": "Fire",
+      "sub_type": "Fire",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\32a8c2d4f981436d98dc91edc0de3e36\\AKG_ILA_20261016_115418_cf431765a4c5.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\94ad849f1d4c42798c2fc16e89ab90f8\\AKG_ILA_20261016_115419_cf431765a4c5.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_011.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt",
+        "statement.txt"
+      ],
+      "excess_candidates": 1,
+      "canonical_gate": {
+        "material_facts": 13,
+        "accounted": 13,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 10,
+          "OWNER_NARRATIVE": 3
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 13,
+          "accounted": 13,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 13,
+          "accounted": 13,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 11
+    },
+    {
+      "name": "No statement",
+      "department": "Fire",
+      "sub_type": "Fire",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\9a6d7d825a99428f95bca41439d27045\\AKG_ILA_20261016_115421_00be14d33d48.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\a1f4bb126d8b4c7aa11c76078d08be44\\AKG_ILA_20261016_115421_00be14d33d48.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_012.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt"
+      ],
+      "excess_candidates": 1,
+      "canonical_gate": {
+        "material_facts": 11,
+        "accounted": 11,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 10,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 10
+    },
+    {
+      "name": "Container damage intact cargo shortage",
+      "department": "Marine",
+      "sub_type": "Cargo",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\f5f04a38ddee4bdfaac966b6ce7b62a0\\AKG_ILA_20261016_115423_b58ab057e94e.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\6ed5143f99b24b4b836ccc536fc1008b\\AKG_ILA_20261016_115423_b58ab057e94e.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_013.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt",
+        "consignment_note_gr.txt",
+        "invoice.txt"
+      ],
+      "excess_candidates": 1,
+      "canonical_gate": {
+        "material_facts": 25,
+        "accounted": 25,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 24,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 25,
+          "accounted": 25,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 25,
+          "accounted": 25,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 19
+    },
+    {
+      "name": "Mixed native and scanned policy",
+      "department": "Engineering",
+      "sub_type": "WTG",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\49c16c87eb82484486ccc804744d00f2\\AKG_ILA_20261016_115426_5d386e84bd71.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\785ab26dfec04448bea200d75f5f468b\\AKG_ILA_20261016_115426_5d386e84bd71.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_014.json",
+      "source_documents": [
+        "policy.pdf",
+        "jir.txt"
+      ],
+      "excess_candidates": 2,
+      "canonical_gate": {
+        "material_facts": 12,
+        "accounted": 12,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 11,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 12,
+          "accounted": 12,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 12,
+          "accounted": 12,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 10
+    },
+    {
+      "name": "Bilingual policy",
+      "department": "Engineering",
+      "sub_type": "Solar",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\ad32c77d23994e02bdd348bd5745274f\\AKG_ILA_20261016_115428_714ceb1024f0.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\74ab6d29f82e4d758c8da465c8837e96\\AKG_ILA_20261016_115428_714ceb1024f0.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_015.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt"
+      ],
+      "excess_candidates": 1,
+      "canonical_gate": {
+        "material_facts": 11,
+        "accounted": 11,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 10,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 10
+    },
+    {
+      "name": "Cropped statement source",
+      "department": "Fire",
+      "sub_type": "Fire",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\37a0f5eac82342bfbc4df65c89db118c\\AKG_ILA_20261016_115429_b2fa91c80322.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\5d3cbd0973724effafec8436f8c87fe2\\AKG_ILA_20261016_115430_b2fa91c80322.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_016.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt",
+        "cropped_statement.png"
+      ],
+      "excess_candidates": 1,
+      "canonical_gate": {
+        "material_facts": 12,
+        "accounted": 12,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "OWNER_NARRATIVE": 2,
+          "STRUCTURED_FIELD": 10
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 12,
+          "accounted": 12,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 12,
+          "accounted": 12,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 10
+    },
+    {
+      "name": "Conflicting dates",
+      "department": "Engineering",
+      "sub_type": "WTG",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\68da8724156640358df4a415058e346d\\AKG_ILA_20261016_115431_4a1c64625576.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\d72b452fdcaa41499bcf3cdb95ec717a\\AKG_ILA_20261016_115432_4a1c64625576.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_017.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt",
+        "intimation.txt"
+      ],
+      "excess_candidates": 1,
+      "canonical_gate": {
+        "material_facts": 12,
+        "accounted": 12,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "CONFLICT_SURFACED": 1,
+          "STRUCTURED_FIELD": 10,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 12,
+          "accounted": 12,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 12,
+          "accounted": 12,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 10
+    },
+    {
+      "name": "Third-party property uncertain interest",
+      "department": "Fire",
+      "sub_type": "Fire",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\5daae401b7e24d63bcf77f430868e09d\\AKG_ILA_20261016_115434_5d126ada3ffd.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\f291fcd39ff74ae39bce27f7aba413d7\\AKG_ILA_20261016_115434_5d126ada3ffd.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_018.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt"
+      ],
+      "excess_candidates": 1,
+      "canonical_gate": {
+        "material_facts": 11,
+        "accounted": 11,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 10,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 11
+    },
+    {
+      "name": "Preliminary estimate, repair estimate and formal claim",
+      "department": "Engineering",
+      "sub_type": "WTG",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\7b2e59cecdc44109bbd7455ae4d1fa28\\AKG_ILA_20261016_115436_b19e08b9a747.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\0d640170495241e9a1a1b93ae374164f\\AKG_ILA_20261016_115436_b19e08b9a747.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_019.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt",
+        "repair_quotation_invoice.txt",
+        "intimation.txt"
+      ],
+      "excess_candidates": 1,
+      "canonical_gate": {
+        "material_facts": 15,
+        "accounted": 15,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 14,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 15,
+          "accounted": 15,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 15,
+          "accounted": 15,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 18
+    },
+    {
+      "name": "Long affected-items table",
+      "department": "Engineering",
+      "sub_type": "WTG",
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\eba82174dfc744788c33856c533469be\\AKG_ILA_20261016_115442_c0c75e0c004a.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\reports\\a8d61e75bcaf4124a67936879e88ccca\\AKG_ILA_20261016_115443_c0c75e0c004a.pdf",
+      "state_evidence": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_vt1m7ikr\\scenario_020.json",
+      "source_documents": [
+        "policy.txt",
+        "jir.txt"
+      ],
+      "excess_candidates": 1,
+      "canonical_gate": {
+        "material_facts": 90,
+        "accounted": 90,
+        "unaccounted": 0,
+        "supported_fields_missing": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 89,
+          "OWNER_NARRATIVE": 1
+        }
+      },
+      "artifacts": {
+        "docx": {
+          "material_facts": 90,
+          "accounted": 90,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        },
+        "pdf": {
+          "material_facts": 90,
+          "accounted": 90,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "withheld_but_printed": 0,
+          "passed": true
+        }
+      },
+      "gates": [
+        "POST_EXTRACTION",
+        "POST_INGEST",
+        "POST_NARRATIVE",
+        "POST_POLICY",
+        "PRE_NARRATIVE",
+        "PRE_RENDER"
+      ],
+      "destination_checks": 9
+    }
+  ],
+  "checks": 1525,
+  "failures": 0,
+  "metrics": {
+    "EXCESS_SOURCE_CANDIDATES": 32,
+    "EXCESS_SOURCE_CANDIDATES_MISSING": 0,
+    "MATERIAL_FACTS": 365,
+    "MATERIAL_FACTS_ACCOUNTED": 365,
+    "MATERIAL_FACTS_UNACCOUNTED": 0,
+    "SUPPORTED_FIELDS_MISSING": 0,
+    "FABRICATED_STATEMENT_COUNT": 0,
+    "FALSE_STATEMENT_PREAMBLE": 0,
+    "UNRELATED_INVENTORY_IN_AFFECTED_ITEMS": 0,
+    "UNSUPPORTED_CROSS_PERIL_COUNT": 0,
+    "DOCX_PDF_FACTUAL_MISMATCH": 0,
+    "READ_TIME_PAID_CALLS": 0,
+    "WRONG_AMOUNT_ROLE": 0,
+    "WITHHELD_VALUE_PRINTED": 0,
+    "CASE_CROSS_TALK": 0,
+    "SCENARIOS_COMPLETED": 20,
+    "SUPPORTED_SI_MISSING": 0,
+    "WRONG_DESTINATION_FACTS": 0,
+    "SHORTAGE_PROMOTED_TO_DAMAGE": 0,
+    "BUILDER_FACTS_MISSING": 0
+  }
+}

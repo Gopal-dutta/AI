@@ -1,0 +1,81 @@
+Sarvam pre-pass skipped: network / provider call attempted (offline replay)
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p1: Sarvam OCR empty — sarvam-only mode, no local OCR
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p2: Sarvam OCR empty — sarvam-only mode, no local OCR
+Sarvam pre-pass skipped: network / provider call attempted (offline replay)
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p2: Sarvam OCR empty — sarvam-only mode, no local OCR
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p4: Sarvam OCR empty — sarvam-only mode, no local OCR
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p1: Sarvam OCR empty — sarvam-only mode, no local OCR
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p3: Sarvam OCR empty — sarvam-only mode, no local OCR
+Sarvam pre-pass skipped: network / provider call attempted (offline replay)
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p2: Sarvam OCR empty — sarvam-only mode, no local OCR
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p1: Sarvam OCR empty — sarvam-only mode, no local OCR
+Sarvam pre-pass skipped: network / provider call attempted (offline replay)
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p1: Sarvam OCR empty — sarvam-only mode, no local OCR
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p2: Sarvam OCR empty — sarvam-only mode, no local OCR
+repo extract failed for Deputation mail.pdf: provider call attempted (offline replay)
+repo extract failed for Deputation mail.pdf: provider call attempted (offline replay)
+repo extract failed for Deputation mail.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read call failed for SUDHA  DEVI.pdf: provider call attempted (offline replay)
+policy read of SUDHA  DEVI.pdf: unit(s) u1, u2, u4, u5, u6, u8, u10, u12, u14, u16, u18, u20, u21, u22, u23, u24, u25, u26, u27, u28, u29, u30, u31, u32, u33/1, u33/2, u34, u35/1, u35/2, u36, u37, u38, u39/1, u39/2/1, u39/2/2/1, u39/2/2/2, u40, u41 NOT completed — their content is not in the model
+prefetch ready 51 fields 24.5 s
+rendered AKG_ILA_26-27_04518.docx
+rendered AKG_ILA_26-27_04518.pdf
+provider / network attempts: 63
+real storage unchanged: True
+narrative stale by source revision: False
+consistency findings: 1 ['ALLEGATION_AS_FINDING']

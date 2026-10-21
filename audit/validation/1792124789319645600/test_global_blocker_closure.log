@@ -1,0 +1,158 @@
+PASS collected documents are the received list
+PASS requested documents with no receipt are awaited, never received: ['purchase invoice of the plant', 'estimate of loss']
+PASS a requested document a claim document records as not available is not provided
+PASS a non-availability sentence counts only when a claim document recorded it (provenance)
+PASS a statement that does not name the document (CCTV) never marks it not provided
+PASS a requested document the collected list names too is received, the rest awaited
+PASS one shared generic word never turns a request into a receipt
+PASS the STATUS document lines state each list as recorded
+PASS no recorded documents: no document lines
+PASS the preamble states the required documents only when documents were requested (before: always; after: '')
+PASS SCREEN: the Fire Builder is handed the document status it will print
+PASS the report model prints the requested list
+PASS DOCX and PDF print 'purchase invoice of the plant'
+PASS DOCX and PDF print 'estimate of loss'
+PASS DOCX and PDF print 'CCTV footage confirming the impact'
+PASS DOCX and PDF print 'Copy of movement register'
+PASS DOCX and PDF print 'Tally sheet'
+PASS DOCX never lists a requested-only document as collected
+PASS PDF never lists a requested-only document as collected
+PASS PDF prints the list one item per line (a line break is a paragraph, as in the DOCX)
+PASS a surveyor edit of STATUS prints as typed (SCREEN == REPORT)
+PASS Engineering ILA REMARKS prints the requested and collected documents (DOCX + PDF)
+PASS one list prints; another document's rows are never merged in
+PASS before: the other document's condition was dropped; after: it is carried ('damaged both internally and externally; bent, dented and damaged')
+PASS a condition another one already contains is not repeated
+PASS quantity and specification stay the chosen document's own
+PASS an item the chosen list does not name is not added
+PASS the affected-items table row carries the condition
+PASS an extractor placeholder is not a fact; a recorded non-availability is
+PASS '/-' is presentation
+PASS a zero fraction is presentation
+PASS a different figure is never retained
+PASS punctuation is presentation
+PASS a dropped word (a negation) is never retained
+PASS a key/value record is one typed fact per entry: ['event_record', 'identifier', 'shipment_detail']
+PASS the record's own furniture is not a fact
+PASS one printed entry never credits its siblings
+PASS a tally / movement record's lines are property rows; a claim bill's lines are the claim
+PASS on a Marine report the tally lines are the cargo condition
+PASS Fire destinations are the places the Fire ILA prints: {'affected_item_name': ['fire_affected_items', 'affected_items_rows', 'affected_items_specification'], 'risk_location': ['fire_risk_location', 'fire_pp_place'], 'documents_requested': ['fire_status'], 'cctv_detail': ['fire_circumstances', 'fire_observations', 'fire_observations_final'], 'held_in_presence_of': []}
+PASS Engineering keeps its own rows (survey particulars, the items table)
+PASS the artifact re-reader finds a roman purview point and STATUS
+PASS every unaccounted fact is classified and NONE is credited: {'a': ('UNACCOUNTED', 'POLICY_RELEVANCE_UNRESOLVED'), 'b': ('UNACCOUNTED', 'PROFILE_UNSUPPORTED'), 'c': ('UNACCOUNTED', 'SOURCE_INCOMPLETE'), 'd': ('UNACCOUNTED', 'PARAPHRASE_REVIEW'), 'e': ('UNACCOUNTED', 'REPORT_OMISSION')}
+PASS facts the Fire format has no field for are ONE format-limitation note, not missing evidence: ['REPORT_FORMAT_LIMITATION: tally.jpg records consignees, igm no - the Fire report format has no field for them (a format limitation, not missing evidence) - add a custom field if material']
+PASS missing evidence (an empty place of loss) stays a MATERIAL_FACT_UNACCOUNTED note, apart
+PASS the audit names the Marine department as Marine
+PASS the Fire ILA template is not a Fire peril: an impact loss is the impact peril and reads "damaged"
+PASS an impact loss on the Fire template is never "fire damage": 'The insured has intimated an estimated loss of Rs. 10,40,00,000 towards the affected items mentioned above.'
+PASS an unidentified claim resolves to no format
+PASS a blank request takes the format the case record names
+PASS an explicit Engineering client is unchanged
+PASS endpoint GET /report/prefetch/{session_id} is served by these handlers
+PASS endpoint POST /report/prefetch/{session_id}/narrative is served by these handlers
+PASS endpoint POST /report/prefetch/{session_id}/refresh is served by these handlers
+PASS endpoint POST /report/generate is served by these handlers
+PASS endpoint POST /report/pdf is served by these handlers
+PASS endpoint POST /report/docx is served by these handlers
+PASS endpoint POST /report/fields is served by these handlers
+PASS endpoint POST /report/jobs/start is served by these handlers
+PASS GET /report/prefetch (blocker_misc): confirmation required, no department slot read
+PASS POST /prefetch/narrative (blocker_misc): 409 confirmation required before any read, run or job
+PASS POST /prefetch/refresh (blocker_misc): 409 confirmation required before any read, run or job
+PASS POST /report/generate (blocker_misc): 409 confirmation required before any read, run or job
+PASS POST /report/pdf (blocker_misc): 409 confirmation required before any read, run or job
+PASS POST /report/docx (blocker_misc): 409 confirmation required before any read, run or job
+PASS POST /report/fields (blocker_misc): 409 confirmation required before any read, run or job
+PASS POST /report/jobs/start (blocker_misc): 409 confirmation required before any read, run or job
+PASS GET /report/prefetch (blocker_no_record): confirmation required, no department slot read
+PASS POST /prefetch/narrative (blocker_no_record): 409 confirmation required before any read, run or job
+PASS POST /prefetch/refresh (blocker_no_record): 409 confirmation required before any read, run or job
+PASS POST /report/generate (blocker_no_record): 409 confirmation required before any read, run or job
+PASS POST /report/pdf (blocker_no_record): 409 confirmation required before any read, run or job
+PASS POST /report/docx (blocker_no_record): 409 confirmation required before any read, run or job
+PASS POST /report/fields (blocker_no_record): 409 confirmation required before any read, run or job
+PASS POST /report/jobs/start (blocker_no_record): 409 confirmation required before any read, run or job
+PASS an explicit Engineering request on the same case reads the Engineering slot
+PASS a case record naming FIRE reads the Fire slot
+prefetch for blocker_misc not started: The case record's claim type 'MISC.' names no dedicated report format. Choose the format that fits the loss; nothing is prepared from a format that does not fit it.
+PASS precompute_report_assets with no department starts no (billed) run on a guessed format
+PASS one key family per report: Fire ILA its own; every other family the common narrative + its sections
+PASS GENERATION: an unsupported Engineering claim is never persisted in the narrative asset (its removal travels with it)
+PASS BUILDER: the Engineering occurrence is handed guarded
+PASS GET (FSR sections from the prefetch, the common narrative): handed guarded -- the old bypass
+PASS the read pays nothing
+PASS an autosave of the rejected model text is not an edit and never prints
+PASS DOCX and PDF never print the unsupported claim
+PASS a surveyor's own text prints as typed (the contract never edits it)
+PASS no Fire-specific record (statement gate) is applied to a non-Fire report
+PASS an identifier conflict is critical; a rule-settled difference is reported, never blocking
+PASS changed readings are a NEW conflict (an old confirmation never carries over)
+PASS a confirmation with no basis does not count
+PASS a confirmation with no value does not count
+PASS a confirmation with not attributed does not count
+PASS a confirmation with not a current conflict does not count
+PASS a confirmation with different readings does not count
+PASS an attributed confirmation (value, basis, who, when) settles the gate
+PASS an explicit acknowledgement (no value) also releases it -- the report states the readings
+PASS the Builder is handed the conflicts with their readings
+PASS a draft is issued with the conflict open
+PASS a FINAL report with an open critical conflict is refused (409, the conflict named)
+PASS emptying the posted notes or typing the value never releases the gate
+PASS a confirmed conflict issues FINAL, with the auditable confirmation record
+PASS an immaterial (rule-settled) difference never blocks a FINAL report
+PASS the explicit preparation generates once
+PASS GET x5: ready, zero calls
+PASS changed evidence: STALE, the old text not served, zero calls
+2026-10-16 09:59:57.192 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-16 09:59:57.192 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-16 09:59:57.192 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-16 09:59:57.192 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-16 09:59:57.192 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+PASS opening the Builder on a STALE narrative never triggers a billed generation
+PASS older narrative rules: STALE with its reason
+PASS a saved autosave of the stale text is named superseded; the surveyor's own text is not
+PASS generation: the stale autosave is not an edit; the surveyor's own edit is kept
+PASS report generation never calls a provider
+PASS the explicit action regenerates once; then ready
+PASS a second explicit request reuses the current asset (no charge)
+PASS regenerate=True rewrites a CURRENT narrative only when asked
+2026-10-16 10:00:00.949 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:00.951 WARNING streamlit.runtime.state.session_state_proxy: Session state does not function when running a script without `streamlit run`
+2026-10-16 10:00:00.951 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:00.952 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:00.952 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:00.952 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:00.952 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:00.952 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:00.952 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:00.952 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:00.952 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:00.952 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:00.952 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:00.952 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:00.952 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+PASS BUILDER refresh: untouched sections and what is composed from them follow the new narrative
+PASS BUILDER refresh: an edited section and an emptied section are kept, and named: ['fire_nature_extent', 'fire_observations']
+2026-10-16 10:00:01.064 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:01.064 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:01.064 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:01.064 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:01.064 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:01.064 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:01.064 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:01.064 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:01.064 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:01.064 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:01.064 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-16 10:00:01.064 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+PASS the Builder renders: []
+PASS BUILDER: a stale narrative is shown with its reason and an explicit regenerate action
+PASS BUILDER: opening the workspace on a stale narrative makes no narrative request (nothing billed)
+PASS BUILDER: a FINAL issue waits on the open critical conflict
+PASS BUILDER: a draft is never blocked by an open conflict
+PASS BUILDER: the confirmation form records value, basis, who, when and the readings, and saves it
+PASS BUILDER: once confirmed, the FINAL issue is available
+PASS BUILDER: the explicit click makes ONE narrative request and shows the new narrative
+PASS zero network attempts
+124 checks, 0 failed

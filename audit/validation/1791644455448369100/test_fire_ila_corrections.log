@@ -1,0 +1,8 @@
+2026-10-10 20:36:44.157 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-10 20:36:44.163 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-10 20:36:44.163 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-10 20:36:44.168 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-10 20:36:44.171 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+real case 04118 not present - skipped
+Fire ILA corrections: 198 checks, 0 failed
+network calls: 0  provider calls: 0

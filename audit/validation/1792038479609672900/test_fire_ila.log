@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_vdnxie2q\tools\test_fire_ila.py", line 895, in <module>
+    _run()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_vdnxie2q\tools\test_fire_ila.py", line 790, in _run
+    ok(len(stmt_calls) == 1 and _stmt_docs == ["Statement of Insured.txt"],
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_vdnxie2q\tools\test_fire_ila.py", line 45, in ok
+    assert cond, msg
+           ^^^^
+AssertionError: exactly 1 statement read, of the statement document (['Statement of Insured.txt', 'Stock Statement.txt'])

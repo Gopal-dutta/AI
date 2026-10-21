@@ -1,0 +1,15 @@
+FAIL: survey location kept apart
+FAIL: preamble: inspection at the survey location
+FAIL: ... labelled a draft until it is explicitly approved (saving is not approval)
+2026-10-15 20:40:51.529 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 20:40:51.530 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 20:40:51.531 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 20:40:51.531 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 20:40:51.532 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+FAIL: Builder shows fire_survey_location
+FAIL: repair location kept: None
+FAIL: the narrative is told where the repair was
+FAIL: facts carry the survey location apart
+real case 04118 not present - skipped
+Fire ILA corrections: 196 checks, 7 failed
+network calls: 0  provider calls: 0

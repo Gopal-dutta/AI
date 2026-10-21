@@ -1,0 +1,458 @@
+{
+  "tier": "component",
+  "subsystem": "policy",
+  "suites": [
+    {
+      "suite": "test_applicability",
+      "return_code": 0,
+      "duration_s": 13.5,
+      "checks": 85,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_applicability.log",
+      "passed": true
+    },
+    {
+      "suite": "test_claim_resolution",
+      "return_code": 0,
+      "duration_s": 35.891,
+      "checks": 29,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_claim_resolution.log",
+      "passed": true
+    },
+    {
+      "suite": "test_global_hardening",
+      "return_code": 0,
+      "duration_s": 6.578,
+      "checks": 8,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_global_hardening.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_adapter",
+      "return_code": 0,
+      "duration_s": 22.078,
+      "checks": 104,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_adapter.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_claim",
+      "return_code": 0,
+      "duration_s": 3.578,
+      "checks": 159,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_claim.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_controlled_repairs",
+      "return_code": 0,
+      "duration_s": 0.813,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_controlled_repairs.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_derivation_panel",
+      "return_code": 0,
+      "duration_s": 29.562,
+      "checks": 70,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_derivation_panel.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_derive",
+      "return_code": 0,
+      "duration_s": 104.156,
+      "checks": 326,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_derive.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_extract",
+      "return_code": 0,
+      "duration_s": 26.11,
+      "checks": 242,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_extract.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_golden_spec",
+      "return_code": 0,
+      "duration_s": 5.328,
+      "checks": 421,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_golden_spec.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_hardening",
+      "return_code": 0,
+      "duration_s": 44.125,
+      "checks": 130,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_hardening.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_layout",
+      "return_code": 0,
+      "duration_s": 1.515,
+      "checks": 108,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_layout.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_mapping",
+      "return_code": 0,
+      "duration_s": 12.938,
+      "checks": 179,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_mapping.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_model",
+      "return_code": 0,
+      "duration_s": 2.828,
+      "checks": 83,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_model.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_numbers",
+      "return_code": 0,
+      "duration_s": 1.734,
+      "checks": 255,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_numbers.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_particulars",
+      "return_code": 1,
+      "duration_s": 9.25,
+      "checks": 71,
+      "failed_checks": 1,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_particulars.log",
+      "passed": false
+    },
+    {
+      "suite": "test_policy_reconcile",
+      "return_code": 0,
+      "duration_s": 2.578,
+      "checks": 166,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_reconcile.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_report_data",
+      "return_code": 0,
+      "duration_s": 13.063,
+      "checks": 86,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_report_data.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_structured_output",
+      "return_code": 1,
+      "duration_s": 7.453,
+      "checks": 94,
+      "failed_checks": 1,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_structured_output.log",
+      "passed": false
+    },
+    {
+      "suite": "test_policy_validation_runner",
+      "return_code": 1,
+      "duration_s": 22.984,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_validation_runner.log",
+      "passed": false
+    },
+    {
+      "suite": "test_policy_windowing",
+      "return_code": 0,
+      "duration_s": 2.781,
+      "checks": 28,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_windowing.log",
+      "passed": true
+    },
+    {
+      "suite": "test_si_extraction",
+      "return_code": 0,
+      "duration_s": 6.36,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [
+        "PROTECTED_WORKSPACE_MUTATION",
+        "PROTECTED_WORKSPACE_MUTATION",
+        "PROTECTED_WORKSPACE_MUTATION"
+      ],
+      "log": "audit\\validation\\1791644006168658500\\test_si_extraction.log",
+      "passed": false
+    },
+    {
+      "suite": "test_si_workflow_end_to_end",
+      "return_code": 1,
+      "duration_s": 7.453,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [
+        "PROTECTED_WORKSPACE_MUTATION"
+      ],
+      "log": "audit\\validation\\1791644006168658500\\test_si_workflow_end_to_end.log",
+      "passed": false
+    }
+  ],
+  "static": [],
+  "real_provider_calls": 0,
+  "note": "isolated source copy; no saved real cases are available to these suites",
+  "diff_check": 0,
+  "python_files_parsed": 221,
+  "sandbox": "C:\\Users\\hp\\AppData\\Local\\Temp\\akg_validation_aav1ck3x",
+  "duration_s": 389.25,
+  "failures": 5,
+  "top_20_slowest": [
+    {
+      "suite": "test_policy_derive",
+      "return_code": 0,
+      "duration_s": 104.156,
+      "checks": 326,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_derive.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_hardening",
+      "return_code": 0,
+      "duration_s": 44.125,
+      "checks": 130,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_hardening.log",
+      "passed": true
+    },
+    {
+      "suite": "test_claim_resolution",
+      "return_code": 0,
+      "duration_s": 35.891,
+      "checks": 29,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_claim_resolution.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_derivation_panel",
+      "return_code": 0,
+      "duration_s": 29.562,
+      "checks": 70,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_derivation_panel.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_extract",
+      "return_code": 0,
+      "duration_s": 26.11,
+      "checks": 242,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_extract.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_validation_runner",
+      "return_code": 1,
+      "duration_s": 22.984,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_validation_runner.log",
+      "passed": false
+    },
+    {
+      "suite": "test_policy_adapter",
+      "return_code": 0,
+      "duration_s": 22.078,
+      "checks": 104,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_adapter.log",
+      "passed": true
+    },
+    {
+      "suite": "test_applicability",
+      "return_code": 0,
+      "duration_s": 13.5,
+      "checks": 85,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_applicability.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_report_data",
+      "return_code": 0,
+      "duration_s": 13.063,
+      "checks": 86,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_report_data.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_mapping",
+      "return_code": 0,
+      "duration_s": 12.938,
+      "checks": 179,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_mapping.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_particulars",
+      "return_code": 1,
+      "duration_s": 9.25,
+      "checks": 71,
+      "failed_checks": 1,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_particulars.log",
+      "passed": false
+    },
+    {
+      "suite": "test_policy_structured_output",
+      "return_code": 1,
+      "duration_s": 7.453,
+      "checks": 94,
+      "failed_checks": 1,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_structured_output.log",
+      "passed": false
+    },
+    {
+      "suite": "test_si_workflow_end_to_end",
+      "return_code": 1,
+      "duration_s": 7.453,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [
+        "PROTECTED_WORKSPACE_MUTATION"
+      ],
+      "log": "audit\\validation\\1791644006168658500\\test_si_workflow_end_to_end.log",
+      "passed": false
+    },
+    {
+      "suite": "test_global_hardening",
+      "return_code": 0,
+      "duration_s": 6.578,
+      "checks": 8,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_global_hardening.log",
+      "passed": true
+    },
+    {
+      "suite": "test_si_extraction",
+      "return_code": 0,
+      "duration_s": 6.36,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [
+        "PROTECTED_WORKSPACE_MUTATION",
+        "PROTECTED_WORKSPACE_MUTATION",
+        "PROTECTED_WORKSPACE_MUTATION"
+      ],
+      "log": "audit\\validation\\1791644006168658500\\test_si_extraction.log",
+      "passed": false
+    },
+    {
+      "suite": "test_policy_golden_spec",
+      "return_code": 0,
+      "duration_s": 5.328,
+      "checks": 421,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_golden_spec.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_claim",
+      "return_code": 0,
+      "duration_s": 3.578,
+      "checks": 159,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_claim.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_model",
+      "return_code": 0,
+      "duration_s": 2.828,
+      "checks": 83,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_model.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_windowing",
+      "return_code": 0,
+      "duration_s": 2.781,
+      "checks": 28,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_windowing.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_reconcile",
+      "return_code": 0,
+      "duration_s": 2.578,
+      "checks": 166,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644006168658500\\test_policy_reconcile.log",
+      "passed": true
+    }
+  ]
+}

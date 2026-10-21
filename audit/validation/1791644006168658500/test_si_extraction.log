@@ -1,0 +1,29 @@
+
+======================================================================
+TESTING WORKSPACE: my_workspace
+======================================================================
+Consolidated rich-content generation failed: OFFLINE_VALIDATION_REFUSED: PROTECTED_WORKSPACE_MUTATION
+✅ Prefetch completed in 0.7s
+📊 Total fields extracted: 8
+📄 SI rows extracted: 0
+⚠️  No SI rows extracted from AI
+
+======================================================================
+TESTING WORKSPACE: 00095
+======================================================================
+Consolidated rich-content generation failed: OFFLINE_VALIDATION_REFUSED: PROTECTED_WORKSPACE_MUTATION
+✅ Prefetch completed in 0.1s
+📊 Total fields extracted: 8
+📄 SI rows extracted: 0
+⚠️  No SI rows extracted from AI
+
+======================================================================
+TESTING WORKSPACE: newcase
+======================================================================
+Consolidated rich-content generation failed: OFFLINE_VALIDATION_REFUSED: PROTECTED_WORKSPACE_MUTATION
+✅ Prefetch completed in 0.0s
+📊 Total fields extracted: 8
+📄 SI rows extracted: 0
+⚠️  No SI rows extracted from AI
+
+======================================================================

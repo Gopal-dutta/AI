@@ -222,10 +222,18 @@ def schedule_item_rows(pdf_path: str, total: int,
 
 # Any printed figure (a "0.00" row included) starts a new row, never a wrapped label.
 _FIGURE_WORD_RE = re.compile(r"^(?:rs\.?|inr|₹)?\d[\d,]*(?:\.\d{1,2})?(?:/-)?$", re.I)
-_SI_ONLY_LABEL_RE = re.compile(r"^\s*(?:total\s+)?(?:sum\s+insured|s\.?\s?i\.?)\s*"
+_SI_ONLY_LABEL_RE = re.compile(r"^\s*(?:total\s*)?(?:sum\s*insured|s\.?\s?i\.?)\s*"
                                r"(?:\(\s*(?:rs\.?|inr|₹)\s*\))?\s*[:\-|]?\s*(?:rs\.?|inr|₹)?\s*$",
                                re.I)
-_TOTAL_ROW_RE = re.compile(r"^\s*(?:grand\s+|sub[\s-]*)?total\b", re.I)
+# 'Total', 'Grand Total', and a text layer that prints no spaces ('TotalSumInsured',
+# 'TOTALSUMINSURED'): a glued label is still the total row, never an insured item
+_TOTAL_ROW_RE = re.compile(r"^\s*(?:grand\s*|sub[\s-]*)?total(?:\b|(?=\s*(?:sum|s\.?\s?i\b|insured|value|amount)))",
+                           re.I)
+
+
+def _unglue(label: str) -> str:
+    """'TotalSumInsured' -> 'Total Sum Insured' (a text layer that drops the spaces)."""
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", str(label or ""))
 
 
 def _rows_on_page(words: List[Dict[str, Any]], total: int) -> List[Dict[str, Any]]:
@@ -248,7 +256,7 @@ def _rows_on_page(words: List[Dict[str, Any]], total: int) -> List[Dict[str, Any
     money = [(li, w, v) for li, w, v in money if v and v >= 1000]
 
     def label_of(li, mw):
-        return " ".join(w["text"] for w in lines[li] if w["x1"] < mw["x0"] - 4)
+        return _unglue(" ".join(w["text"] for w in lines[li] if w["x1"] < mw["x0"] - 4))
 
     def is_total(t):
         # 'Total ...', and a row labelled only 'Sum Insured' / 'SI' (the policy's
@@ -321,9 +329,9 @@ def _rows_on_page(words: List[Dict[str, Any]], total: int) -> List[Dict[str, Any
                 break
             text.append(" ".join(w["text"] for w in lw))
             prev_top = lines[lj][0]["top"]
-        desc = re.sub(r"\s+", " ", " ".join(text)).strip().rstrip(",;")
+        desc = re.sub(r"\s+", " ", _unglue(" ".join(text))).strip().rstrip(",;")
         desc = re.sub(r",(?=\S)", ", ", desc)
-        if re.match(r"^\s*(?:grand\s+)?total\b", desc, re.I):
+        if _TOTAL_ROW_RE.match(desc) or _SI_ONLY_LABEL_RE.match(desc):
             return []
         out.append({"description": desc, "amount": mw["text"].rstrip("/-"), "value": v})
     return out
@@ -396,11 +404,15 @@ def claim_for_policy(refs: List[Dict[str, Any]], policy_no: str,
 
 
 CLAIM_RESOLVED, CLAIM_CONFLICT, CLAIM_MISSING = "resolved", "conflict", "missing"
+# Fire ILA (API display precedence): the case record's claim number is displayed while a
+# document states another for this policy -- the disagreement is named, never resolved
+CLAIM_API_DISPLAYED = "api_displayed"
 CLAIM_CONFLICT_TAG = "CLAIM_NO_CONFLICT"
 
 
 def claim_resolution(refs: List[Dict[str, Any]], primary_policy: str, api_claim: str = "",
-                     api_policy: str = "", n_policies: int = 1) -> Dict[str, Any]:
+                     api_policy: str = "", n_policies: int = 1,
+                     api_first: bool = False) -> Dict[str, Any]:
     """THE claim number for the PRIMARY policy, by relationship -- never the first,
     last, latest, largest or a model's preference:
       1. the one claim number the correspondence pairs with the primary policy;
@@ -410,6 +422,10 @@ def claim_resolution(refs: List[Dict[str, Any]], primary_policy: str, api_claim:
       4. otherwise CLAIM_NO_CONFLICT (the surveyor selects) -- including a
          correspondence pairing that disagrees with the case record.
     A claim paired with ANOTHER policy belongs to that policy and is never borrowed.
+    `api_first` (the Fire ILA's API display precedence): a present case-record claim
+    number IS the displayed value; a document pairing another number with this policy (or
+    an unpaired one) makes it CLAIM_API_DISPLAYED with the CLAIM_NO_CONFLICT basis naming
+    every number -- never a blank, never a document's number in its place.
     {'claim_no', 'status', 'basis', 'candidates': [{claim_no, policy_no, source,
     relationship, reason}]}. Pure."""
     pn = _norm_no(primary_policy)
@@ -441,6 +457,17 @@ def claim_resolution(refs: List[Dict[str, Any]], primary_policy: str, api_claim:
     paired = distinct(c for c in cands if c["relationship"] == "primary" and c["source"] != "case record")
     api_tied = [c for c in cands if c["source"] == "case record" and c["relationship"] == "primary"]
     out = {"claim_no": "", "status": CLAIM_MISSING, "basis": "", "candidates": cands}
+    if api_first and str(api_claim or "").strip():
+        api_c = str(api_claim).strip()
+        other = [c for c in cands if c["source"] != "case record" and c["relationship"] != "related"
+                 and _norm_no(c["claim_no"]) != _norm_no(api_c)]
+        out.update(claim_no=api_c, status=CLAIM_API_DISPLAYED if other else CLAIM_RESOLVED,
+                   basis=("%s: %s - the case record's claim number is displayed, the documents' "
+                          "reading requires confirmation" % (CLAIM_CONFLICT_TAG, " / ".join(
+                              c["claim_no"] + " (" + c["source"] + ")" for c in cands
+                              if c["relationship"] != "related")))
+                   if other else "the case record's claim number")
+        return out
     if len(paired) == 1 and not (api_tied and _norm_no(api_tied[0]["claim_no"]) != paired[0][0]):
         out.update(claim_no=paired[0][1], status=CLAIM_RESOLVED,
                    basis="paired with the policy number in the claim correspondence")
@@ -504,22 +531,162 @@ _ACCOUNT_RE = re.compile(r"\s+A/?C\b.*$|\s+(?:ACCOUNT|LOAN)\s+NO\b.*$", re.I)
 _BANK_CLAUSE_RE = re.compile(r"agreed\s+bank\s+clause", re.I)
 
 
+# 'Bank Hypothecation Details:- 1. ICICI Bank Limited, Address- ... 2. RBL Bank Limited, ...'
+_HYPOTHECATION_RE = re.compile(r"hypothecat\w*\s*(?:details?)?\s*[:\-]*\s*(.{0,900})", re.I)
+_HYPO_ENTRY_RE = re.compile(r"(?:^|\s|\.)\d{1,2}\s*[.)]\s*([A-Z][A-Za-z0-9&.'\- ]{2,70}?"
+                            r"(?:bank|financ\w*)[A-Za-z.' ]{0,25}?)\s*(?:,|address\b|-)", re.I)
+
+
 def financiers(pages: List[Tuple[int, str]]) -> List[str]:
-    """Financial institutions the policy names (account numbers dropped)."""
+    """Financial institutions the policy names (account numbers dropped): a financier
+    table, or a numbered bank hypothecation list."""
     out: List[str] = []
     for _, t in sorted(pages, key=lambda p: p[0]):
-        for m in _FINANCIER_RE.finditer(_flat(t)):
-            nm = _ACCOUNT_RE.sub("", m.group(1)).strip(" ,.-/")
-            if len(nm) >= 3 and nm not in out:
+        ft = _flat(t)
+        names = [_ACCOUNT_RE.sub("", m.group(1)).strip(" ,.-/") for m in _FINANCIER_RE.finditer(ft)]
+        for h in _HYPOTHECATION_RE.finditer(ft):
+            names += [re.sub(r"\s+", " ", m.group(1)).strip(" ,.-/") for m in _HYPO_ENTRY_RE.finditer(h.group(1))]
+        for nm in names:
+            if len(nm) >= 3 and nm.lower() not in {x.lower() for x in out}:
                 out.append(nm)
     return out
 
 
+# ── What the SCHEDULE itself says about its scope (deterministic, as printed) ──
+# The standard policy WORDING is not the schedule: its general exclusions and
+# conditions apply to every policy of the product and are never read here.
+_WORDING_PAGE_RE = re.compile(r"in\s+consideration\s+of\s+the\s+insured|\bgeneral\s+exclusions\b|"
+                              r"\bgeneral\s+conditions\b|grievance\s+redressal|insurance\s+ombudsman", re.I)
+# a class of property the schedule removes from cover: 'Warranted that T&D lines are
+# not covered under this policy', 'Basement stock is excluded'
+_SCOPE_OUT_RE = re.compile(r"^\s*(?:(?:it\s+is\s+)?warr\w*\s+that\s+)?(?P<x>[^,;:]{2,60}?)\s+"
+                           r"(?:is|are)\s+(?:not\s+covered|excluded)\b(?P<rest>[^,;]*)", re.I)
+_LOC_COUNT_RE = re.compile(r"(?:total\s+)?(\d{1,4})\s*(?:no\.?\s*(?:of\s*)?)?(?:risk\s+)?locations?\b", re.I)
+_AREA_CLAUSE_RE = re.compile(r"(?:\bthe\s+)?\b(?:entire|whole)\b[^.;]{0,80}?\b(?:area|city|district|jurisdiction|town)\b"
+                             r"[^.;]{0,160}?\bcover\w*[^.;]*", re.I)
+# a sentence ends at '.' / ';' before a capital -- never after the abbreviation 'No.'
+_SENTENCE_RE = re.compile(r"(?<!\bNo)(?<!\bno)(?<!\bNO)[.;]\s+(?=[A-Z])")
+_COINS_RE = re.compile(r"co[\s-]*insurance\s*(?:details?|share)?\s*[:\-]?\s*(.{0,400})", re.I)
+_COINS_SHARE_RE = re.compile(r"([A-Za-z][A-Za-z0-9&.,'()\- ]{1,120}?)\s*[:\-]\s*(\d{1,3}(?:\.\d+)?)\s*%")
+
+
+def _schedule_page_texts(pages: List[Tuple[int, str]]) -> List[Tuple[int, str]]:
+    """The schedule's pages: every page before the standard wording begins, and a later
+    page that heads itself as a schedule / annexure. The wording runs on from its first
+    page (its continuation pages carry no heading of their own)."""
+    out, wording = [], False
+    for p, t in sorted(pages, key=lambda x: x[0]):
+        ft = _flat(t)
+        wording = wording or bool(_WORDING_PAGE_RE.search(ft))
+        if not wording or re.search(r"\b(?:schedule|annexure)\b", ft[:200], re.I):
+            out.append((p, ft))
+    return out
+
+
+def _clauses(text: str) -> List[str]:
+    """Schedule cells split into their own clauses (',' ';' '.' and 'Warranties-' /
+    'Clauses -' list heads), an ampersand kept ('T&D')."""
+    t = re.sub(r"\b(?:warranties|clauses|exclusions|conditions)\s*[-:]\s*", ". ", text, flags=re.I)
+    return [c.strip() for c in re.split(r"[.;,](?=\s|$)", t) if c.strip()]
+
+
+def scope_restrictions(pages: List[Tuple[int, str]]) -> List[Dict[str, Any]]:
+    """Classes of property the SCHEDULE says are not covered, verbatim, with page:
+    [{'subject', 'text', 'page'}]. A statement of the policy, never a decision that it
+    applies to a loss."""
+    out: List[Dict[str, Any]] = []
+    for p, t in _schedule_page_texts(pages):
+        for c in _clauses(t):
+            m = _SCOPE_OUT_RE.match(c)
+            if not m:
+                continue
+            subj = re.sub(r"\s+", " ", m.group("x")).strip(" -")
+            if len(subj.split()) > 7 or re.search(r"\b(?:loss|claim|damage|premium|policy)\b", subj, re.I):
+                continue
+            text = re.sub(r"\s+", " ", c).strip()
+            text = re.sub(r"^\s*warr\w*\s+that", "Warranted that", text, flags=re.I)
+            if not any(o["subject"].lower() == subj.lower() for o in out):
+                out.append({"subject": subj, "text": text, "page": p})
+    return out
+
+
+def location_scope(pages: List[Tuple[int, str]]) -> Dict[str, Any]:
+    """What the schedule prints about WHERE it covers: a number of locations (and an
+    annexure for their details) and an area clause, verbatim. {} when it prints neither."""
+    out: Dict[str, Any] = {}
+    for p, t in _schedule_page_texts(pages):
+        for c in _SENTENCE_RE.split(t):
+            if "count" not in out and re.search(r"\blocations?\b", c, re.I) and re.search(
+                    r"risk\s+location|locations?\s+covered|annexure", c, re.I):
+                m = _LOC_COUNT_RE.search(c)
+                if m and int(m.group(1)) >= 2:
+                    seg = re.split(r"(?<=annexure)", c, maxsplit=1, flags=re.I)[0]
+                    seg = re.sub(r"^.*?(?=risk\s+location|total\s+\d)", "", seg, flags=re.I | re.S).strip()
+                    out.update(count=int(m.group(1)), text=seg.rstrip(" .") + ".", page=p,
+                               annexure=bool(re.search(r"annexure", c, re.I)))
+            if "area_clause" not in out:
+                m = _AREA_CLAUSE_RE.search(c)
+                if m:
+                    out["area_clause"] = re.sub(r"\s+", " ", m.group(0)).strip(" .-") + "."
+                    out.setdefault("page", p)
+    return out
+
+
+def coinsurance(pages: List[Tuple[int, str]], insurer: str = "") -> List[Dict[str, Any]]:
+    """The co-insurance shares the schedule prints: [{'insurer', 'share'}]; 'Own Share'
+    is the issuing insurer. [] unless at least two shares are printed."""
+    for p, t in _schedule_page_texts(pages):
+        m = _COINS_RE.search(t)
+        if not m:
+            continue
+        seg = re.split(r"\b(?:policy\s+status|invoice\s+no|email\s+id|gstin|premium|sum\s+insured)\b",
+                       m.group(1), maxsplit=1, flags=re.I)[0]
+        rows = []
+        for part in re.split(r"\s*&\s*|\s*;\s*|\s+and\s+(?=[A-Z])", seg):
+            sm = _COINS_SHARE_RE.search(part)
+            if not sm:
+                continue
+            name = re.sub(r"^\s*\d+\s+", "", sm.group(1)).strip(" .,-")
+            name = re.sub(r"(?<=\w)-\s+(?=[a-z])", "", name)               # 'In- surance'
+            # 'X Company Limited.-Delhi Branch' -> 'X Company Limited (Delhi Branch)'
+            name = re.sub(r"^(.*?\b(?:limited|ltd))\.?\s*-\s*(\S.*)$", r"\1 (\2)", name, flags=re.I)
+            own = bool(re.match(r"^own\s+share$", name, re.I))
+            rows.append({"insurer": (str(insurer).split("\n")[0].strip() or "Own share") if own else name,
+                         "share": sm.group(2) + "%", "own_share": own, "page": p})
+        if len(rows) >= 2:
+            return rows
+    return []
+
+
 _TYPE_GENERIC = {"policy", "insurance", "the", "of", "and", "cover", "schedule", "plan"}
+# Standard Indian product abbreviations a case record uses for the product's own name
+# (display only: the case record's value is kept as it is; the expansion is the SAME product).
+PRODUCT_ABBREVIATIONS = {
+    "SFSP": "Standard Fire and Special Perils Policy",
+    "BLUS": "Bharat Laghu Udyam Suraksha Policy",
+    "BSUS": "Bharat Sookshma Udyam Suraksha Policy",
+    "BGRP": "Bharat Griha Raksha Policy",
+    "IAR": "Industrial All Risks Policy",
+    "EAR": "Erection All Risks Policy",
+    "CAR": "Contractor's All Risks Policy",
+    "MBD": "Machinery Breakdown Policy",
+    "FLOP": "Fire Loss of Profit Policy",
+    "MLOP": "Machinery Loss of Profit Policy",
+    "EEI": "Electronic Equipment Insurance Policy",
+    "CPM": "Contractor's Plant and Machinery Policy",
+}
+
+
+def expand_product(v: Any) -> str:
+    """'SFSP' / 'SFSP Policy' / 'Sfsp' -> 'Standard Fire and Special Perils Policy'; any
+    other value unchanged."""
+    t = re.sub(r"\s+", " ", str(v or "")).strip()
+    key = re.sub(r"(?i)\s*(?:insurance\s+)?polic(?:y|ies)\s*$", "", t).strip().upper()
+    return PRODUCT_ABBREVIATIONS.get(key, t)
 
 
 def _type_tokens(v: str) -> set:
-    return {w for w in re.findall(r"[a-z0-9]+", str(v or "").lower())
+    return {w for w in re.findall(r"[a-z0-9]+", expand_product(v).lower())
             if w not in _TYPE_GENERIC and len(w) > 1}
 
 
@@ -532,13 +699,28 @@ def policy_type_conflict(api_value: str, document_value: str) -> bool:
 
 
 _API_SOURCES = ("website_api", "api")
+_PLACEHOLDERS: Optional[set] = None
+
+
+def api_placeholder(v: Any) -> bool:
+    """A case-record value that carries no information ('Other', 'NA', 'Unknown', blank)
+    -- the same list and comparison as the policy engine's (policy_v1_conversion.json),
+    read as reference data so this module imports no engine code."""
+    global _PLACEHOLDERS
+    if _PLACEHOLDERS is None:
+        with open(os.path.join(os.path.dirname(__file__), "..", "data", "policy_v1_conversion.json"),
+                  encoding="utf-8") as fh:
+            _PLACEHOLDERS = set(json.load(fh)["api_placeholders"]["values"])
+    t = re.sub(r"[^a-z/ ]+", " ", str(v if v is not None else "").lower()).strip()
+    return re.sub(r"\s+policy$", "", re.sub(r"\s+", " ", t)).strip() in _PLACEHOLDERS
 
 
 def type_conflict_note(fields: Dict[str, Any], prov: Dict[str, Any],
-                       pp: Dict[str, Any]) -> str:
+                       pp: Dict[str, Any], api_display: bool = False) -> str:
     """'POLICY_TYPE_CONFLICT: ...' (one '; '-free surveyor note) when the case
     record names a different product from the one the contract prints; ''
-    otherwise. Both values and the document are stated; requires confirmation."""
+    otherwise. Both values and the document are stated; requires confirmation.
+    `api_display` (Fire ILA): the case record's product is the displayed one."""
     prim = (pp or {}).get("primary") or {}
     doc_v = str(prim.get("policy_type") or "").strip()
     api_v = str((fields or {}).get("type_of_policy") or "").strip()
@@ -546,13 +728,23 @@ def type_conflict_note(fields: Dict[str, Any], prov: Dict[str, Any],
     if not (doc_v and api_v and src in _API_SOURCES and policy_type_conflict(api_v, doc_v)):
         return ""
     return ("POLICY_TYPE_CONFLICT: case record (API) '%s' / policy document '%s' (%s) - "
-            "the policy document's printed product is used for the policy particulars, "
-            "requires confirmation" % (api_v, doc_v, prim.get("source_document") or "policy"))
+            "%s, requires confirmation" % (
+                api_v, doc_v, prim.get("source_document") or "policy",
+                "the case record's product is displayed" if api_display else
+                "the policy document's printed product is used for the policy particulars"))
 
 
-def report_policy_type(fields: Dict[str, Any], pp: Dict[str, Any]) -> str:
+def report_policy_type(fields: Dict[str, Any], pp: Dict[str, Any],
+                       prov: Optional[Dict[str, Any]] = None, api_first: bool = False) -> str:
     """The policy type the report's POLICY particulars print: the contract's own
-    printed product when the case carries the contract, else the case record."""
+    printed product when the case carries the contract, else the case record.
+    `api_first` (the Fire ILA's API display precedence): a case-record (API) product that
+    is not a placeholder ('Other', 'NA' ...) is displayed; the contract's product stays in
+    the particulars and a difference is POLICY_TYPE_CONFLICT."""
+    api_v = str((fields or {}).get("type_of_policy") or "").strip()
+    if api_first and api_v and str(((prov or {}).get("type_of_policy") or {}).get("source")
+                                   or "") in _API_SOURCES and not api_placeholder(api_v):
+        return expand_product(api_v)
     prim = (pp or {}).get("primary") or {}
     return (str(prim.get("policy_type") or "").strip()
             if prim.get("source_document") else "") or str(
@@ -651,6 +843,9 @@ def build_policy_particulars(repo: Dict[str, Any],
                "source_document": fn,
                "financiers": financiers(pgs),
                "bank_clause": any(_BANK_CLAUSE_RE.search(_flat(t)) for _, t in pgs),
+               "scope_restrictions": scope_restrictions(pgs),
+               "location_scope": location_scope(pgs),
+               "coinsurance": coinsurance(pgs, str((d.get("fields") or {}).get("insurer") or "")),
                "total_si": None, "items": [], "excess": excess_wording(d)}
         if tot:
             rec["total_si"] = dict(tot, figure=indian_grouping(tot["amount"]), document=fn)

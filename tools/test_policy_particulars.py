@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import os
 import sys
 import tempfile
@@ -312,6 +313,25 @@ i5, _, _ = ident(SCH, {"Qzz mail.pdf": ("INTIMATION", {"policy_no": "QZ-11-2222-
 ok(not i5["references"], "P6 a renewal/endorsement suffix is the same policy")
 _, f6, _ = ident(dict(SCH, policy_no="QZ-99-0000-0000"), {}, API)
 ok(f6["policy_period"] == API["policy_period"], "P7 a schedule of ANOTHER policy never supplies the period")
+# P9 the Fire ILA's API display precedence (api_display=True; P1 above stays the rule of
+# every other report family): the API period stays in its field, the schedule's is kept
+# beside it, and validity is still decided on the contract's period
+_d = make_repo({"Qzz schedule.pdf": ("POLICY", dict(SCH, policy_structure={"sum_insured_rows": []})),
+                "Qzz mail.pdf": ("INTIMATION", {"policy_no": "QZ-12-3333-0009"})})
+f9, p9 = dict(API), {k: {"source": "website_api"} for k in API}
+i9 = RF.apply_policy_identity(_d, f9, p9, api_display=True)
+ok(f9["policy_period"] == API["policy_period"] and p9["policy_period"]["source"] == "website_api"
+   and p9["policy_period"]["document_value"] == "From 01-07-2025 To 30-06-2026"
+   and i9["document_period"] == "From 01-07-2025 To 30-06-2026" and not i9["replaced_period"],
+   "P9 Fire: the API period stays displayed, the schedule's period kept beside it")
+ok("FACT_CONFLICT: policy period" in f9["_fact_conflicts"] and "case record's period is displayed"
+   in f9["_fact_conflicts"] and "schedule's period is printed" not in f9["_fact_conflicts"],
+   "P9 Fire: the differing period is a conflict naming what is displayed")
+ok(i9["validity"] == RF.POLICY_UNRESOLVED and i9["period"] == ["01-07-2025", "30-06-2026"],
+   "P9 Fire: validity is decided on the contract's period, never on the displayed API value")
+f9b = dict(f9)
+RF.apply_policy_identity(_d, f9b, p9, api_display=True)
+ok(f9b == f9, "P9 Fire: idempotent")
 ok(R._dates_in("From 01-JUL-25 To 30-JUN-26")[-1].isoformat() == "2026-06-30"
    and RF._date_key("01-JUL-25") == (2025, 7, 1) and R._parse_dmy("27 Aug 2026").day == 27,
    "P8 'dd-MON-yy' schedule dates parse; existing formats unchanged")
@@ -395,8 +415,12 @@ _stmt7 = next(s for s in R.compose_fire_ila({"raw_fields": R._apply_fmt(_f7), "f
               ["sections"] if s["key"] == "eyewitness")
 ok("Qzra Pal Singh" in _stmt7["intro"],
    "K7 the survey contact is named when the statement itself records them as its author")
-ok("insured's representative" in R.fire_eyewitness_intro("Qzz Rep", False)
-   and "insured Qzz Owner" in R.fire_eyewitness_intro("Qzz Owner", True),
+# 2026-10-15 (root-cause pass): the AKG introduction (statement_fidelity.introduction) --
+# the maker as the statement records them; "we met" only for a meeting record's attendees
+from backend.rag.statement_fidelity import introduction as _intro  # noqa: E402
+ok(_intro({"speaker_role": "Representative of the insured"}).startswith(
+       "The written statement of the representative of the insured was obtained")
+   and _intro({"speaker_role": "Insured"}).startswith("The written statement of the insured was obtained"),
    "K7 the role follows the evidence (insured vs representative)")
 ok(V["fire_total_sum_insured"] == "Rs. 3,00,000", "K8 applicable SI total from the section's own figure")
 ok("Not evidenced in the supplied policy documents" in _txt, "K9 no excess in the policy -> 'not evidenced'")
@@ -409,8 +433,13 @@ ok("Qzz Money Insurance" in V["fire_pp_property"] and "Rs. 3,00,000" in V["fire_
 ok("bank customer service point" in V["fire_pp_occupancy"] and "not established" in V["fire_pp_occupancy"]
    and R.FIRE_USER_FILL not in V["fire_pp_occupancy"],
    "K12 actual use from evidence; conformity 'not established', never concluded")
-ok("theft of Cash" in V["fire_insured_claim"] and "contents of the" not in V["fire_insured_claim"],
-   "K13 insured's claim names the actual affected property")
+# 2026-10-14 (Fire ILA pass): the Insured's Claim is ONE amount sentence; the affected
+# property is the AFFECTED ITEMS row it refers to, never appended (it used to read
+# 'towards theft of Cash')
+ok(re.fullmatch(r"The insured has intimated an estimated loss of Rs\. [\d,]+ towards the affected items "
+                r"mentioned above\.", V["fire_insured_claim"]) and "contents of the" not in V["fire_insured_claim"]
+   and "Cash" in V["fire_affected_items"],
+   "K13 insured's claim: one amount sentence referring to the affected items (Cash)")
 ok("exceeds the applicable Sum Insured" in V["fire_provision_text"] and "physical inspection" not in V["fire_provision_text"]
    and R.FIRE_USER_FILL in V["fire_provision_text"],
    "K14 claim > SI stated; reserve stays the surveyor's; no physical wording")

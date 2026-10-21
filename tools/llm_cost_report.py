@@ -27,6 +27,7 @@ figure the provider charged.
 from __future__ import annotations
 
 import collections
+import time
 import glob
 import io
 import json
@@ -226,10 +227,29 @@ def report(rows, title, per_call=False):
         print("NOTE: at least one row uses an ESTIMATED price basis; "
               "provider token counts are observed, dollars are rate estimates.")
 
+def _since(argv):
+    """--since=EPOCH or --since=YYYY-MM-DDTHH:MM (local time): the baseline a test run is
+    measured from. Rows before it are the historical spend, rows from it the new spend."""
+    v = next((a.split("=", 1)[1] for a in argv if a.startswith("--since=")), "")
+    if not v:
+        return None
+    try:
+        return float(v)
+    except ValueError:
+        import datetime
+        return datetime.datetime.fromisoformat(v).timestamp()
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     per_call = "--calls" in sys.argv[1:]
     rows = load(set(args))
+    since = _since(sys.argv[1:])
+    if since is not None:
+        old = [r for r in rows if float(r.get("ts") or 0) < since]
+        print("BASELINE %s: %d historical row(s) before it are excluded; NEW spend follows" % (
+            time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(since)), len(old)))
+        rows = [r for r in rows if float(r.get("ts") or 0) >= since]
     by_case = collections.defaultdict(list)
     for r in rows:
         by_case[str(r.get("case") or "?")].append(r)

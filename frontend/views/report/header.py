@@ -124,6 +124,14 @@ def _claim_candidates() -> None:
     """Competing claim numbers for this policy: the surveyor picks one; the pick
     goes into the ONE claim-number widget above (never a second input)."""
     status, rows = claim_choices(st.session_state.rb_fields.get("_claim_resolution"))
+    if status == "api_displayed" and rows:
+        # Fire ILA: the case record's number prints; the documents' reading is listed, and
+        # printing another number needs an authorised override (Case record values)
+        st.warning("The documents state a different claim number for this policy. The case "
+                   "record's number is printed; record an authorised override to print another.")
+        for cn, pn, src, why in rows:
+            st.caption(f"{cn} — policy {pn} — {src} — {why}")
+        return
     if status != "conflict" or not rows:
         return
     st.warning("Claim numbers compete for this policy — select the one this report is for.")

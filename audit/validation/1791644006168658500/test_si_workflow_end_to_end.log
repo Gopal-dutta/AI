@@ -1,0 +1,25 @@
+
+================================================================================
+TESTING SI WORKFLOW: EXTRACT → MODIFY → GENERATE PDF
+================================================================================
+
+📋 STEP 1: Extract SI rows from my_workspace
+--------------------------------------------------------------------------------
+Consolidated rich-content generation failed: OFFLINE_VALIDATION_REFUSED: PROTECTED_WORKSPACE_MUTATION
+✅ Extracted 0 SI rows:
+
+✏️  STEP 2: Simulate UI modifications (insert/delete/edit)
+--------------------------------------------------------------------------------
+➕ Inserted new row: NEW COVERAGE [INSERTED VIA UI] ➕
+
+📊 Modified SI rows (1 total):
+   1. ➕ NEW COVERAGE [INSERTED VIA UI] ➕                   → 5,50,00,000.00
+
+📄 STEP 3: Generate PDF with modified SI rows
+--------------------------------------------------------------------------------
+❌ Failed to generate report: _generate_report_impl() takes 1 positional argument but 2 were given
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_aav1ck3x\tools\test_si_workflow_end_to_end.py", line 124, in test_si_workflow
+    report_data = _generate_report_impl(report_request, router)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: _generate_report_impl() takes 1 positional argument but 2 were given

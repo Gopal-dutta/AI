@@ -1,0 +1,136 @@
+
+A  POLICY_ENGINE: v1 default / explicit / unknown, v2 behind the flag
+  PASS  A1 v1 default: POLICY_ENGINE unset runs the v1 selection — the engine's adapter / derivation are never imported, no v2 key is written
+  PASS  A2 explicit v1 and an unknown value produce EXACTLY the unset result (policy fields and the whole exact fill)
+  PASS  A3 v1 keeps its own behaviour: the legacy flat Sum Insured key survives and 'As per Policy' still fills an absent list
+  PASS  A4 v2: the engine writes the projection (_policy_derivation) — v1 and v2 are mutually exclusive (the v2 run imports the adapter, the v1 run never does)
+  PASS  A5 v2: no 'As per Policy' placeholder — a list the engine left empty is a decision, never refilled
+  PASS  A6 v2: the legacy flat Sum Insured key is cleared (a v1 figure never stands in for a v2 'no operative value')
+  PASS  A7 v2: the flat v1 reader's policy_excess / deductible_excess never survive beside the projection
+  PASS  A8 the derived stamp is engine-aware: v1 stays exactly DERIVED_VERSION, v2 carries the engine suffix, and a field set of one engine is never current for the other
+  PASS  A9 ... and back under v1 the v2 stamp is stale
+
+B  the v1 -> model converter
+  PASS  B1 a v1 figure the page prints is a GROUNDED value (verified, with its page)
+  PASS  B2 a v1 figure the page does NOT print is QUARANTINED with its reason code — kept, never a value
+  PASS  B3 the table is authoritative for a value: a figure read from its CELL (never the duplicate flowing text)
+  PASS  B4 a STRONG P4 component relation (structure + arithmetic) re-classifies the addends as si_component; the total stays
+  PASS  B5 without a structural total no component is inferred (arithmetic alone never re-classifies)
+  PASS  B6 v1's own classification is only an input: every converted value carries method llm_classification or a stronger rule, never a relevance verdict
+  PASS  B7 the converted model is VALID (round-trips through JSON) and names what v1 never extracted
+  PASS  B8 incomplete converter input stays UNCERTAIN: incomplete windows named, no insuring wording -> coverage is never 'covered', the operative value is never printed
+  PASS  B9 no stored page text: NOTHING is grounded — every v1 figure is quarantined, the document is named
+  PASS  B10 a policy document v1 never structured: named (NO_V1_STRUCTURE), nothing is filled in for it
+  PASS  B11 a figure the policy does not print (a claim-side amount v1 filed as a sum insured) never becomes a policy value
+  PASS  B12 a figure printed at several places the v1 label cannot tell apart is quarantined (GROUNDING_CELL_MISMATCH), never guessed
+  PASS  B13 the converter is deterministic (same input -> identical model)
+  PASS  B14 a memo / clause the policy cites in text v1 never extracted is NAMED (UNLINKED_REFERENCE), kept out of the model and never filled
+
+C  the Sum Insured projection
+  PASS  C1 a RESOLVED operative value of HIGH confidence prints — and only it
+  PASS  C2 over every golden: a printed Sum Insured row IS the resolved, high-confidence operative value (never another row)
+  PASS  C3 components are shown as NOT applicable with the structural reason; the section heading is level 0 and prints only under a printed row
+  PASS  C4 the confidence gate: a MEDIUM operative value is shown for confirmation, never printed (CONFIDENCE_GATE)
+  PASS  C5 SI conflict (ex_uncertain_base_vs_extension_si): NO automatic winner — neither value prints, both are candidates, SI_CONFLICT names both
+  PASS  C5 SI conflict (syn_endorsement_unevidenced): NO automatic winner — neither value prints, both are candidates, SI_CONFLICT names both
+  PASS  C6 an item that cannot be matched: nothing prints (ITEM_MATCH_UNRESOLVED); the candidate values stay candidates
+  PASS  C7 every SI row keeps the section 5.7 metadata the Builder / renderers read
+  PASS  C8 a claim-side amount is never a Sum Insured row (the claim-value trap)
+
+D  Applicable Limits / Sub-limits
+  PASS  D1 a TRIGGERED high-confidence sub-limit prints in its own block — never as a Sum Insured row
+  PASS  D2 an unresolved (location / transit) limit is never printed as definite: not in the block, LIMIT_REQUIRES_CONFIRMATION
+  PASS  D3 an add-on's own limit follows the ADD-ON (plan 8.9): a triggered but UNCLAIMED debris limit never prints
+  PASS  D4 ... the same over the identical-amounts trap: no debris limit printed while its add-on is not claimed
+  PASS  D5 ... and once the add-on is APPLICABLE (claimed, supported), its triggered limit prints in the block
+  PASS  D6 the block carries no Sum Insured concept, and the renderer text is one bullet per limit
+
+E  excess + deductible_excess
+  PASS  E1 a SELECTED high-confidence excess prints verbatim (its own wording, nothing computed)
+  PASS  E2 deductible_excess is the SAME decision, verbatim
+  PASS  E3 excess requires confirmation: policy_excess AND deductible_excess are BLANK, never guessed
+  PASS  E4 ... the surveyor gets 'Applicable excess requires confirmation' and every excess candidate
+  PASS  E5 over every golden: deductible_excess is blank exactly when policy_excess is, and is contained in it
+  PASS  E6 a selected excess below the print confidence is not printed (03986 golden: selected, low -> blank + note)
+
+F  add-on / exclusion / warranty / condition states
+  PASS  F1 an add-on prints only 'applicable'; every other lifecycle state is a candidate carrying its state
+  PASS  F2 ... an applicable add-on prints by name
+  PASS  F3 an exclusion whose facts are insufficient is never printed (candidate with engagement / effect)
+  PASS  F4 ... a present, DIRECTLY engaged exclusion with a known effect prints
+  PASS  F5 a warranty applicable to this loss prints; one not applicable (flood erected) or unknown (transit) does not
+  PASS  F6 a breach is never stated: no printed list carries a breach / non-compliance conclusion
+  PASS  F7 the list cap is a ceiling: never more than `cap` bullets, the rest are candidates (POLICY_ITEMS_CAPPED)
+
+G  BI / MD + BI / transit / liability / floater / co-insurance / currency
+  PASS  G1 BI-only claim on a policy with no BI grant: nothing printed (no SI, no excess, no limit)
+  PASS  G2 transit: the per-conveyance transit limit is an APPLICABLE LIMIT, never the Sum Insured; the medium operative value is held (CONFIDENCE_GATE)
+  PASS  G3 a liability limit is never a primary Sum Insured (it prints in the limits block only)
+  PASS  G4 floater: the shared floater value prints as the 100% value and is never allocated to a location
+  PASS  G5 co-insurance: the shares print as the policy states them; the Sum Insured stays the 100% value
+  PASS  G6 multi-currency: a USD value prints as printed WITH its currency — never converted, never shown as Rs.
+  PASS  G7 ... an INR / unknown-currency value keeps the report's own convention (no marker added)
+
+H  mixed results and event isolation
+  PASS  H1 a claim whose parts have different definite results stays 'mixed' — never collapsed to covered / not covered
+  PASS  H2 ... the surveyor note says no overall answer is stated, every part keeps its own result
+  PASS  H3 event isolation: _policy_derivation keeps one derivation per event, each with its own result
+  PASS  H4 nothing printed claims an overall result the derivation does not have (no client field says 'covered' / 'mixed')
+  PASS  H5 MD + BI (BI not insured): 'mixed' kept, the BI part never lends the MD value a BI meaning
+
+I  _policy_derivation / _policy_selection / notes / JSON
+  PASS  I1 _policy_derivation is COMPLETE: the whole derivation (round-trips), an id index covering every value / provision / section, the conversion summary
+  PASS  I2 _policy_selection is ADDITIVE: every entry carries the v1 keys plus the v2 metadata (engine, state, confidence, value_concept / provision_type, origin)
+  PASS  I3 every JSON field the adapter writes parses (the payload keys are JSON, never money-formatted)
+  PASS  I4 _policy_derivation and policy_applicable_limits are JSON payload keys (never money-formatted by _apply_fmt)
+  PASS  I5 notes are idempotent: a second run replaces this writer's notes (no accumulation, no untagged fragment)
+  PASS  I6 ... and another writer's note is kept
+  PASS  I7 every note code the projection emits is a declared code (surveyor-only, never printed)
+
+J  protected sources, API placeholders, field cache, reassert, fail closed
+  PASS  J1 a MANUAL / website-API value of an owned key is never overwritten or removed
+  PASS  J2 v2: an API PLACEHOLDER ('Other', 'NA', 'Unknown') of a policy-core key does not lock it; a real value does
+  PASS  J3 ... the exception is NARROW: a placeholder of any other API key still locks it; blankish never does
+  PASS  J4 v1: the placeholder exception does not exist (every non-blank API value locks, exactly as before)
+  PASS  J5 a website-API placeholder type of policy ranks below the schedule's GROUNDED policy-type wording (noted)
+  PASS  J6 a genuine API value / any manual value of the type of policy is never replaced (website_api 'Contractors All Risk')
+  PASS  J6 a genuine API value / any manual value of the type of policy is never replaced (manual 'Other')
+  PASS  J7 an UNGROUNDED document policy type never outranks even a placeholder
+  PASS  J8 report time: the field cache never refills a key the v2 engine owns (a blank excess stays blank); other keys fill
+  PASS  J9 ... a v1 field set fills from the cache exactly as before
+  PASS  J10 reassert: whatever a later writer did to an owned key is undone (and named); a protected key is left alone
+  PASS  J11 ... a manual edit made after the projection survives the reassert
+  PASS  J12 a v2 failure FAILS CLOSED: nothing auto-printed, every row a candidate, POLICY_ENGINE_V2_FAILED named — no v1 call
+  PASS  J13 v2 clears the legacy flat SI keys, so the SI table never falls back to a v1 figure
+  PASS  J14 display cleanup at the WRITE boundary: the projection is the fixed point of the global display passes, so reassert restores nothing and the cleaned value stands
+  PASS  J15 ... '■' is an OCR artefact P3 reads as NO currency: removed, never turned into INR (the unmarked figure keeps the report convention); '₹' is the explicit rupee marker and becomes its code; the excess reads cleanly
+  PASS  J16 the prefetch order J14 mirrors still holds (Fix 0b / 0c / 7 before the v2 reassert)
+
+K  Fire and Engineering compatibility
+  PASS  K1 Fire: the Fire keys carry the projection; the Engineering-shaped keys are cleared (one projection, both departments)
+  PASS  K2 Engineering: the Fire keys are cleared
+  PASS  K3 the Fire composer takes the v2 rows unchanged: its total is the printed operative value
+  PASS  K4 Fire, excess requires confirmation: the red manual slot — never a guessed excess
+  PASS  K5 Engineering: the SI normalizer prints exactly the projected operative row(s)
+  PASS  K6 PDF + DOCX render a v2 field set (temp REPORTS_DIR only)
+  PASS  K7 _policy_derivation / _policy_selection / surveyor notes NEVER reach the client report (PDF and DOCX)
+  PASS  K8 the separate 'Applicable Limits / Sub-limits' row prints the triggered limit in BOTH formats, apart from the Sum Insured table
+  PASS  K10 surveyor selections always win: a v2 Sum Insured candidate the surveyor picks prints (report-time merge, unchanged mechanism); the conflict is otherwise never resolved automatically
+  PASS  K9 a report with no applicable limit prints no limits row (v1 never writes the field)
+
+L  stored v1 extraction replay (local storage only)
+  SKIP  storage/doc_repo is absent in this checkout — nothing replayed (never counted as run)
+
+M  the prefetch under v2: one projection, no v1 policy writer or call after it
+  PASS  M0 v2 defers the legacy excess AI call even when a run has no pages (it is then never made); the v1 expression is unchanged
+  SKIP  real prefetch runs (storage/uploads absent or POLICY_ADAPTER_PREFETCH=0) — never counted as run
+
+Z  isolation, provider poison, P8 + P9 present, no case literal
+  PASS  Z1 only the approved P7 integration points name the engine, through their approved names (plan 15.1) []
+  PASS  Z2 the adapter / converter imports no provider, router, embedding, network or cloud-OCR module
+  PASS  Z3 the checker itself refuses an unapproved name and an unapproved module (self-test)
+  PASS  Z4 P8 + P9 present: the native read (extract.py) is the v2 policy model and the P7 converter its migration fallback only (apply_v2 routes on extract.native_status); the P9 mapping (mapping.py) runs only through the adapter's injected call and derive receives its validated result — no provider call inside the adapter
+  PASS  Z5 no case / insurer literal in the adapter or its reference data
+  PASS  Z6 POLICY_ENGINE still defaults to v1
+
+104 checks, 0 failed

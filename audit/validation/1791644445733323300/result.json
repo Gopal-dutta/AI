@@ -1,0 +1,136 @@
+{
+  "tier": "component",
+  "subsystem": "ocr",
+  "suites": [
+    {
+      "suite": "test_document_agnostic",
+      "return_code": 0,
+      "duration_s": 15.343,
+      "checks": 361,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644445733323300\\test_document_agnostic.log",
+      "passed": true
+    },
+    {
+      "suite": "test_global_hardening",
+      "return_code": 0,
+      "duration_s": 6.75,
+      "checks": 12,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644445733323300\\test_global_hardening.log",
+      "passed": true
+    },
+    {
+      "suite": "test_native_pdf_routing",
+      "return_code": 1,
+      "duration_s": 3.125,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644445733323300\\test_native_pdf_routing.log",
+      "passed": false
+    },
+    {
+      "suite": "test_sarvam_doc_ai",
+      "return_code": 0,
+      "duration_s": 10.407,
+      "checks": 309,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644445733323300\\test_sarvam_doc_ai.log",
+      "passed": true
+    },
+    {
+      "suite": "test_strict_runtime",
+      "return_code": 0,
+      "duration_s": 7.109,
+      "checks": 70,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644445733323300\\test_strict_runtime.log",
+      "passed": true
+    },
+    {
+      "suite": "test_xlsx_path",
+      "return_code": 0,
+      "duration_s": 9.484,
+      "checks": 196,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644445733323300\\test_xlsx_path.log",
+      "passed": true
+    }
+  ],
+  "static": [],
+  "real_provider_calls": 0,
+  "note": "isolated source copy; no saved real cases are available to these suites",
+  "diff_check": 0,
+  "python_files_parsed": 223,
+  "sandbox": "C:\\Users\\hp\\AppData\\Local\\Temp\\akg_validation_opa3tam_",
+  "duration_s": 56.718,
+  "failures": 1,
+  "top_20_slowest": [
+    {
+      "suite": "test_document_agnostic",
+      "return_code": 0,
+      "duration_s": 15.343,
+      "checks": 361,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644445733323300\\test_document_agnostic.log",
+      "passed": true
+    },
+    {
+      "suite": "test_sarvam_doc_ai",
+      "return_code": 0,
+      "duration_s": 10.407,
+      "checks": 309,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644445733323300\\test_sarvam_doc_ai.log",
+      "passed": true
+    },
+    {
+      "suite": "test_xlsx_path",
+      "return_code": 0,
+      "duration_s": 9.484,
+      "checks": 196,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644445733323300\\test_xlsx_path.log",
+      "passed": true
+    },
+    {
+      "suite": "test_strict_runtime",
+      "return_code": 0,
+      "duration_s": 7.109,
+      "checks": 70,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644445733323300\\test_strict_runtime.log",
+      "passed": true
+    },
+    {
+      "suite": "test_global_hardening",
+      "return_code": 0,
+      "duration_s": 6.75,
+      "checks": 12,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644445733323300\\test_global_hardening.log",
+      "passed": true
+    },
+    {
+      "suite": "test_native_pdf_routing",
+      "return_code": 1,
+      "duration_s": 3.125,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644445733323300\\test_native_pdf_routing.log",
+      "passed": false
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+P8 raw-response crash/replay and native payload reuse: PASS; outbound guard fake-only checks: PASS
+Production DOCX/PDF render seams with poisoned network and leak scan: PASS
+11-point synthetic checkpoint/restart matrix: PASS (zero repeated P8/P9 calls)
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_aav1ck3x\tools\test_policy_validation_runner.py", line 532, in <module>
+    outcomes = run(case, audit, t)
+               ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_aav1ck3x\tools\test_policy_validation_runner.py", line 516, in run
+    return run_production(case_name, audit, engine="v2", max_cost_usd=1.0, through_report=through_report,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_aav1ck3x\tools\policy_validation_runner.py", line 1546, in run_production
+    outcomes = machine.run(handlers, reusable=reusable, input_identities=input_identities)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_aav1ck3x\tools\policy_validation_runner.py", line 432, in run
+    result = handlers[name]()
+             ^^^^^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_aav1ck3x\tools\policy_validation_runner.py", line 1262, in do_precheck
+    summary = build_dry_run_summary(case_id, cp, max_new_cost_usd=max_cost_usd, engine=engine,
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_aav1ck3x\tools\policy_validation_runner.py", line 1093, in build_dry_run_summary
+    summary = {"repository_head": subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python311\Lib\subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['git', 'rev-parse', 'HEAD']' returned non-zero exit status 128.

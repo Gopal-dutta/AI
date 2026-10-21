@@ -1,0 +1,94 @@
+
+A. Policy applicability: section evidence
+  ok   A1 the section's cover wording and condition reach the relevance call
+  ok   A2 terms of a section no judged row belongs to are not sent
+  ok   A3 section terms are evidence, never rows to judge
+  ok   A4 no declared amount reaches the classifier
+  ok   A5 evidence-supported section judged applicable
+  ok   A6 genuinely undecided stays uncertain
+  ok   A7 unrelated section stays excluded
+  ok   A8 three states preserved through si_decision
+  ok   A9 provenance: each term the verdict used, with document and pages
+  ok   A10 no evidence stamped where none was shown
+  ok   A11 the evidence travels into _policy_selection
+  ok   A12 a policy with no section terms (Engineering) sends the prompt unchanged
+  ok   A13 the Fire read keeps section terms and still drops general clauses (no dump)
+  ok   A14 the Fire question asks for section terms and section sub-limits
+  ok   A15 distinct section terms survive the window merge
+
+B. Affected items: a long structured line stays a specification
+  ok   B1 the structured builder wrote a long, context-rich line
+  ok   B2 marked as structured, with its source
+  ok   B3 not demoted to narrative
+  ok   B4 Engineering cell prints the item
+  ok   B5 Fire AFFECTED ITEMS prints the item, not the user-fill placeholder
+  ok   B6 unmarked model prose keeps the old narrative split
+  ok   B7 a user edit is never replaced and never marked structured
+
+C. Person-name completion
+  ok   C1 honorific + S/O + address
+  ok   C2 W/O
+  ok   C3 D/O
+  ok   C4 stacked honorifics, parenthesis
+  ok   C5 a name starting like an honorific is kept
+  ok   C6 short name completed despite relation/address context
+  ok   C7 one document is not enough support
+  ok   C8 conflicting completions refuse
+  ok   C9 provenance: the supporting document values are returned
+  ok   C10 trade names untouched
+  ok   C11 explicit user edit overrides completion
+
+D. Report Builder provenance
+  ok   D1 unchanged value keeps its document provenance
+  ok   D2 formatting-only difference (bullets, CRLF, spaces) is not an edit
+  ok   D3 JSON spacing / key order is not an edit
+  ok   D4 a meaningful difference is a user edit and wins
+  ok   D5 a field the user added is a user edit
+  ok   D6 an empty value for a missing field is no edit
+  ok   D7 Builder metadata carried, never an edit
+  ok   D8 exactly the real edits reported
+  ok   D9 digits are business content; None == empty
+
+E. Sarvam OCR page alignment
+  ok   E1 one page
+  ok   E2 three pages split on separators
+  ok   E3 four pages split on separators
+  ok   E4 a blank page keeps its own slot
+sarvam OCR returned 1 text(s) for 4 page(s) and its page separators do not match -- page ALIGNMENT UNCERTAIN; the text is kept and the missing slot(s) recorded blank
+  ok   E5 separator count mismatch -> uncertain, text kept
+  ok   E6 per-page JSON output taken as is
+  ok   E7 a markdown table rule is not a page separator
+  ok   E8 an old padded cache entry is re-split for free
+  ok   E9 an old cache entry that cannot be placed is marked uncertain
+  ok   E10 a 4-page scanned PDF returned as one text lands on pages 1-4
+sarvam OCR returned 1 text(s) for 4 page(s) of tmpiqgwleqx.pdf and its page separators do not match -- page ALIGNMENT UNCERTAIN; the text is kept and the missing slot(s) recorded blank
+  ok   E11 ambiguous alignment is marked on the original page indices
+
+F. LLM cost ledger attribution
+  ok   F1 a scoped call is in its case ledger
+  ok   F2 unscoped / ambiguous calls are recorded as SYSTEM, not dropped
+  ok   F3 an ambiguous worker call is never attributed to either case
+  ok   F4 attributed + unattributed reconcile with process total
+  ok   F5 costs reconcile, nothing counted twice
+  ok   F6 one ledger row per call
+  ok   F7 on-demand report narrative is attributed to its case
+  ok   F8 ingestion, background prefetch and chat open a case scope
+
+G. Report text normalisation
+  ok   G1 extraction lead-in removed, fact kept
+  ok   G2 inside a list item
+  ok   G3 legitimate source attribution untouched
+  ok   G4 empty annexure removed
+  ok   G5 valid annexure kept, render backstop too
+  ok   G6 identifiers never split; number+unit still spaced
+  ok   G7 underscores inside identifiers survive markdown stripping
+  ok   G8 client text names the document type, never the uploaded file name
+  ok   G9 duplicate discrepancy entries stated once
+  ok   G10 the Fire writer recognises its own notes, old mangled form included
+
+Z. Safety
+  ok   Z1 no case literal in production code
+  ok   Z1b no section name hardcoded in the applicability / text layers
+  ok   Z2 zero network and provider calls: {'net': 0, 'provider': 0}
+
+74 checks, 0 failed

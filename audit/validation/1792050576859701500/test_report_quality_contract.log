@@ -1,0 +1,19 @@
+2026-10-15 13:21:49.711 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 13:21:49.713 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 13:21:49.713 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 13:21:49.713 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 13:21:49.714 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+  FAIL Fire edit 1: 'SYN-CLM-QA1' printed in DOCX
+  FAIL Fire edit 1: 'SYN-CLM-QA1' printed in PDF
+  FAIL Fire edit 1: '05-10-2026' printed in DOCX
+  FAIL Fire edit 1: '05-10-2026' printed in PDF
+  FAIL Fire edit 2: 'SYN-CLM-QA2' printed in DOCX
+  FAIL Fire edit 2: 'SYN-CLM-QA2' printed in PDF
+  FAIL Fire edit 2: 'SYN/BLUS/2026/1112' printed in DOCX
+  FAIL Fire edit 2: 'SYN/BLUS/2026/1112' printed in PDF
+  FAIL Fire edit 2: stale 'SYN/BLUS/2026/1111' gone
+  FAIL Fire edit 2: '06-10-2026' printed in DOCX
+  FAIL Fire edit 2: '06-10-2026' printed in PDF
+  FAIL 17 untouched Fire derived value recomposes from the corrected fact
+
+report quality contract: 279 checks, 12 failed

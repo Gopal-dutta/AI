@@ -38,6 +38,11 @@ DEFAULTS = {
     "rb_narrative": {},
     # material conflicts the reconciliation reported (id, tag, note, critical)
     "rb_conflicts": [],
+    # the release review of the handed report (Fire ILA): narrative findings, the review
+    # of the surveyor's own text, statement blockers -- id, severity, evidence, status
+    "rb_review_items": [],
+    # whether the backend offers ONE explicit AI correction attempt, and its cap (USD)
+    "rb_revision": {},
     # website API integration
     "api_fields_loaded": False,
     "api_fields": {},
@@ -107,6 +112,8 @@ def reset_rb() -> None:
     st.session_state.rb_preview = None
     st.session_state.rb_narrative = {}
     st.session_state.rb_conflicts = []
+    st.session_state.rb_review_items = []
+    st.session_state.rb_revision = {}
     st.session_state.pop("rb_finalize", None)
     st.session_state.pop("_clause_cache", None)
     # Setup widgets keep their own state; a previous case's choice must not survive.

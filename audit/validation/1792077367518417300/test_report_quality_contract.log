@@ -1,0 +1,13 @@
+2026-10-15 20:50:46.093 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 20:50:46.093 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 20:50:46.093 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 20:50:46.093 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 20:50:46.093 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_4nzl_h5_\tools\test_report_quality_contract.py", line 200, in <module>
+    pay, hdr, extra = fire_edit(n)
+                      ^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_4nzl_h5_\tools\test_report_quality_contract.py", line 161, in fire_edit
+    "fire_circumstances": H0["fire_circumstances"] + f" QANARR{n} was recorded.",
+                          ~~^^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'fire_circumstances'

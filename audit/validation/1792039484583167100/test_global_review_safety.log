@@ -1,0 +1,38 @@
+PASS transport medium and corroboration counts cannot adjudicate an event conflict
+PASS transport medium and corroboration counts cannot adjudicate an event conflict
+PASS agreement is not manufactured into a conflict
+PASS a passing checksum cannot establish which object was damaged
+PASS conflicting identifiers are withheld without substituting a different object
+PASS an undisputed valid identifier is retained
+PASS lexical mismatch cannot exclude schedule item: Plant and machinery
+PASS lexical mismatch cannot exclude schedule item: Property held in trust
+PASS lexical mismatch cannot exclude schedule item: All contents
+PASS lexical mismatch cannot exclude schedule item: Forklift truck
+PASS an actually printed schedule item is accounted
+PASS one inapplicable monetary row does not adjudicate every contractual duty in a section
+PASS an explicit visible fact-specific disposition remains available
+PASS a retained exact referent survives
+PASS a noun prefix is not the same referent
+PASS a shared surname alone cannot account for a named survey participant
+PASS removing an honorific preserves the complete person name
+PASS supported sentence survives shared guard: fire_observations
+PASS unsupported amount is removed by shared guard: fire_observations
+PASS supported sentence survives shared guard: ila_occurrence
+PASS unsupported amount is removed by shared guard: ila_occurrence
+PASS supported sentence survives shared guard: observation_and_findings
+PASS unsupported amount is removed by shared guard: observation_and_findings
+PASS Engineering ILA occurrence: an unsupported amount is removed on the real read path
+PASS Engineering ILA occurrence: supported points are kept
+PASS Marine ILA occurrence: an unsupported amount is removed on the real read path
+PASS Marine ILA occurrence: supported points are kept
+PASS a relevance re-judge of the same facts does not stale the narrative
+PASS a re-extraction that changes a fact (same bytes) stales the narrative
+PASS a changed document type, source role or incomplete window stales the narrative
+PASS a changed case-record (API) value stales the narrative
+PASS a value outside the source and the case record (e.g. a later edit) is not a source revision
+PASS changed document bytes or bundle text stale the narrative
+PASS the revision is deterministic
+PASS conflict release: a manual section keeps the disputed identifier / date: 'Container No. CSQU3054383 arrived on 02-09-2026 and was found dented.'
+PASS conflict release: a repo:narrative section never states the disputed identifier / date: 'Container arrived and was found dented.'
+PASS zero network attempts
+37 checks, 0 failed

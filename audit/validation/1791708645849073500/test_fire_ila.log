@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation___8wkclk\tools\test_fire_ila.py", line 820, in <module>
+    _run()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation___8wkclk\tools\test_fire_ila.py", line 606, in _run
+    _ew_intro = sections["STATEMENT OF EYEWITNESS"]["intro"]
+                ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'STATEMENT OF EYEWITNESS'

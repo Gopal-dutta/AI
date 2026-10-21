@@ -1,0 +1,81 @@
+narrative for cause_of_loss was TRUNCATED — one retry at 2800 completion tokens (was 1600)
+PASS normal narrative retains larger-budget retry
+PASS normal observation retains decomposition
+PASS normal Sarvam auto compatibility retry
+Google Vision OCR failed: fake
+PASS normal cloud OCR failure still returns blank for existing recovery
+PASS normal local/offline OCR routing preserved without performing OCR
+narrative gen failed for cause_of_loss: STOPPED_STRICT_PROVIDER_FAILURE: STRICT_SINGLE_ATTEMPT_TRUNCATED
+PASS TRUNCATED
+PASS strict narrative one attempt and no partial result
+PASS TRUNCATED
+PASS later narrative refused
+PASS strict complete narrative accepted once
+narrative gen failed for cause_of_loss: STOPPED_STRICT_PROVIDER_FAILURE: STRICT_SINGLE_ATTEMPT_TRUNCATED
+narrative gen failed for preamble: STOPPED_STRICT_PROVIDER_FAILURE: STRICT_SINGLE_ATTEMPT_TRUNCATED
+PASS TRUNCATED
+PASS later queued narrative field refused after first fatal result
+Obs LLM call failed: STOPPED_STRICT_PROVIDER_FAILURE: STRICT_OBSERVATION_INCOMPLETE
+PASS OBSERVATION_INCOMPLETE
+PASS strict missing observation no decomposition
+PASS strict complete observation once
+PASS genuine absent evidence valid empty
+PASS LEGACY_SDK_DISABLED
+PASS strict legacy SDK refused; metered direct HTTP owns English submissions
+PASS EXPLICIT_LANGUAGE_REQUIRED
+PASS strict auto rejected before transport
+PASS LEGACY_SDK_DISABLED
+PASS LEGACY_SDK_DISABLED
+PASS legacy SDK refusal latches and cannot retry
+PASS SOURCE_UNREADABLE
+PASS strict file path never uses legacy SDK transport
+PASS SOURCE_PATH_REQUIRED
+PASS SOURCE_PATH_REQUIRED
+PASS valid empty JSON distinct from failed empty
+PASS TRUNCATED
+PASS TRUNCATED
+PASS A successful B fatal C refused: exactly two attempts
+PASS synthetic run ledger retains refused operation
+SYNTHETIC_LEDGER=[{"operation": "A", "attempt": 1, "usage_status": "observed", "cost_usd": 0.25, "truncated": false, "status": "ok", "run_id": "f83a778fbb374ee89fa62ffb43f244dd", "strict_reason": ""}, {"operation": "B", "attempt": 1, "usage_status": "observed", "cost_usd": 0.25, "truncated": true, "status": "ok", "run_id": "f83a778fbb374ee89fa62ffb43f244dd", "strict_reason": "STRICT_SINGLE_ATTEMPT_TRUNCATED"}, {"operation": "paid", "status": "refused_before_transport", "reason": "STRICT_SINGLE_ATTEMPT_TRUNCATED", "run_id": "f83a778fbb374ee89fa62ffb43f244dd"}]
+PASS unrelated case unaffected by fatal latch
+PASS CASE_SCOPE_REQUIRED
+PASS unscoped strict provider refused before transport
+PASS metered OCR then narrative each exactly one attempt
+PASS STILL_ACTIVE
+PASS TRUNCATED
+PASS explicit new run isolated from old stop
+PASS CAP_REACHED
+PASS observed cap refuses next transport
+PASS CAP_EXCEEDED
+PASS APPLICATION_BUDGET_EXHAUSTED
+PASS existing application budget authoritative before transport
+PASS COST_UNKNOWN
+PASS unknown never treated as successful zero cost
+PASS COST_UNKNOWN
+PASS TRANSPORT_OR_MALFORMED
+PASS TRANSPORT_OR_MALFORMED
+PASS strict actual adapter successful result
+PASS actual Claude adapter one attempt: complete
+Claude [deep] answer TRUNCATED at max_tokens — caller must treat it as incomplete
+PASS STRICT_
+PASS actual Claude adapter one attempt: truncated
+PASS STRICT_
+PASS actual Claude adapter one attempt: unknown
+Claude API [deep] returned no text block (usage recorded)
+PASS STRICT_
+PASS actual Claude adapter one attempt: malformed
+OpenAI API [deep] failed after 1 attempts: TimeoutError
+PASS COST_UNKNOWN
+PASS OpenAI transport failure disables retries
+PASS TRANSPORT_OR_MALFORMED
+PASS embedding retry disabled
+PASS POLICY_READ_INCOMPLETE
+PASS P8 parse failure never decomposed into additional attempts
+PASS refresh surfaces deterministic stopped status
+PASS refresh does not persist silent empty ready
+PASS future process configuration accepted without provider
+PASS future config retains process-only v2 engine
+PASS late dotenv imports preserve explicit process controls
+PASS reference and workspace alias share stop latch
+PASS OFF ignores strict latch and preserves normal runtime
+70 checks, 0 failed

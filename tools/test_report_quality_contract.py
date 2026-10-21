@@ -170,6 +170,12 @@ def fire_edit(n: int):
         "fire_related_policies": f"QARELATED{n} policy, a separate cover.",
         "_label_fire_type_of_shop": f"QALABEL{n} TYPE",
     })
+    # 2026-10-15 (Fire ILA API display precedence): a case-record (API) value prints in
+    # its field; a typed one prints only through an explicit attributed override record
+    # (test_fire_ila_display_rules covers a plain edit being kept out and named)
+    pay["_api_display_overrides"] = json.dumps({k: {
+        "value": pay[k], "api_value": H0.get(k, ""), "basis": "QA override", "by": "QA surveyor",
+        "at": "2026-10-15T09:00:00"} for k in ("insurer_claim_no", "policy_no", "date_of_survey")})
     rows = POL.json_rows(H0["fire_si_rows"])
     rows = POL.fire_rows_with_edit(rows, 1, f"QASIDESC{n} New Cars", f"5,0{n},00,000", "fire_si_rows")
     pay["fire_si_rows"] = json.dumps(rows, ensure_ascii=False)
@@ -210,6 +216,9 @@ for n in (1, 2):
 # untouched derived value recomposes from current facts; an edit wins
 pay = dict(H0)
 pay["date_of_loss"] = "29-09-2026"                         # a corrected fact
+pay["_api_display_overrides"] = json.dumps({"date_of_loss": {   # (an API value: through its override)
+    "value": "29-09-2026", "api_value": H0["date_of_loss"], "basis": "QA correction", "by": "QA surveyor",
+    "at": "2026-10-15T09:00:00"}})
 rep = HF.generate(pay)
 V = rep["fire_ila"]["values"]
 ok("29-09-2026" in V["fire_pp_validity"], "17 untouched Fire derived value recomposes from the corrected fact")

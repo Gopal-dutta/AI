@@ -1,0 +1,55 @@
+======================================================================
+O-pass optimizations — offline, zero provider cost
+======================================================================
+
+O1. no provider call is made for a field nothing reads
+LLM answer was not valid JSON — recovering individual fields; the result is PARTIAL and any key the model never reached is absent, not empty
+consolidated report fields incomplete; decomposing 1 requested unit(s)
+consolidated field affected_item_name remains INCOMPLETE
+  PASS  the prefetch still completes
+  PASS  no call asks for the Regarding lead sentence (found 0)
+  PASS  and _regarding_line is not produced
+  PASS  the Regarding block still carries its deterministic policy sentence
+
+O2. the structured policy pass runs on a schedule, not on a certificate
+  PASS  a real schedule scores 7 >= 3
+  PASS  a registration certificate scores 1
+  PASS  the schedule passes the gate
+  PASS  the certificate does not
+  PASS  a case's ONLY policy-classified document always passes
+LLM answer was not valid JSON — recovering individual fields; the result is PARTIAL and any key the model never reached is absent, not empty
+consolidated report fields incomplete; decomposing 1 requested unit(s)
+consolidated field affected_item_name remains INCOMPLETE
+  PASS  one structured policy call for two policy-ish documents (got 1)
+  PASS  and it is the schedule that was structured
+
+O3. the narrative bundle caps the policy; extraction keeps every page
+  PASS  the capped bundle is smaller (3,056 < 13,280)
+  PASS  the evidence documents are still carried in full
+  PASS  the policy's HEAD survives (About the Insured reads the occupancy there)
+LLM answer was not valid JSON — recovering individual fields; the result is PARTIAL and any key the model never reached is absent, not empty
+consolidated report fields incomplete; decomposing 1 requested unit(s)
+consolidated field affected_item_name remains INCOMPLETE
+  PASS  both stages ran
+  PASS  extraction still reads the policy's own text in full
+  PASS  the narrative never carries MORE policy text than extraction does
+
+O4. measured values are pinned from the FULL text, not the bundle
+  PASS  the measurement is pinned from the document ({'water_level': '1.5 ft'})
+  PASS  a starved bundle on its own carries no measurement
+  PASS  the pinned value still reaches the prompt from a starved bundle
+
+O5. survey detection sees a JIR that is not a PDF
+  PASS  a non-PDF survey document IS detected
+  PASS  and its pages are returned for survey extraction
+  PASS  the shared text map covers it too
+
+O6. the per-case lock tables are bounded
+  PASS  idle case locks are dropped (now 2)
+  PASS  a lock that is HELD is never dropped
+  PASS  the coverage notes of a swept case go with it
+  PASS  narrative locks are bounded too (now 1)
+
+======================================================================
+27 checks, 0 failed
+======================================================================

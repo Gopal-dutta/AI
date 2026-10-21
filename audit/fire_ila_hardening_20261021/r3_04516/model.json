@@ -1,0 +1,1045 @@
+{
+ "profile": "fire_ila",
+ "page1": {
+  "title": "IMMEDIATE LOSS ADVICE REPORT",
+  "subtitle": "(ISSUED WITHOUT PREJUDICE)",
+  "ref_no": "AKG/DL/26-27/04516",
+  "date": "14-10-2026",
+  "insurer_lines": [
+   "Bajaj General Insurance Limited",
+   "6th Floor, Alankar Place, Boring Road Crossing,",
+   "Patna 800001"
+  ],
+  "claim_no": "OC-27-2416-4056-00000133",
+  "box": [
+   [
+    "NAME OF THE INSURED",
+    "M/s. Pratyush Traders"
+   ],
+   [
+    "POLICY TYPE & NO.",
+    "Bharat Sookshma Udyam Suraksha Policy\nOG-27-2450-4056-00005230"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "key": "claim_details",
+   "title": "CLAIM DETAILS",
+   "kind": "table",
+   "rows": [
+    {
+     "label": "DATE OF LOSS",
+     "value": "04-10-2026"
+    },
+    {
+     "label": "DATE OF INTIMATION TO US",
+     "value": "04-10-2026"
+    },
+    {
+     "label": "DATE OF SURVEY",
+     "value": "06-10-2026"
+    },
+    {
+     "label": "PLACE OF LOSS",
+     "value": "A/C No- 508/2, At-Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301"
+    },
+    {
+     "label": "CAUSE OF LOSS",
+     "value": "Flood"
+    },
+    {
+     "label": "AFFECTED ITEMS",
+     "value": "<b>Damage list claimed by Insured which was Physically not verified</b>\n• Damage Acceserios — 30 Pcs\n• Battery — 6 Pcs\n• Charger — 15 Pcs\n• Wire clip — 200 Pcs\n<b>Physically verified damage list during our visit</b>\n• E. Rikshaw — 1 Pcs (Partially damage)\n• E. Rikshaw — 1 Pcs (Partially damage)\n• Komaki X-one (1.75) — 3 Pcs (Fully Burnt)\n• Komaki X-one (1.5 - 25A. with Black - HFC) — 1 Pcs (Partially damage)\n• & Scooty £4 — 3 Pcs (Partially damage)\n• & Scooty (loader) — 1 Pcs (Fully Burned)\n• Disk Pad — 12 Pcs (Partially damage)\n• Bearing — 12 Pcs (Damage)\n• Side mirror — 6 Pcs (Partially damage)",
+     "items_table": {
+      "title": "AFFECTED ITEMS / SPECIFICATION",
+      "columns": [
+       "sno",
+       "item",
+       "specification",
+       "quantity",
+       "condition"
+      ],
+      "headers": [
+       "S. No.",
+       "Affected Item",
+       "Specification / Particulars",
+       "Quantity / Extent",
+       "Condition / Damage (as recorded)"
+      ],
+      "widths": [
+       0.09,
+       0.25,
+       0.32,
+       0.14,
+       0.2
+      ],
+      "align": [
+       "center",
+       "left",
+       "left",
+       "center",
+       "left"
+      ],
+      "body": [
+       {
+        "group": "Damage list claimed by Insured which was Physically not verified"
+       },
+       {
+        "cells": [
+         "1",
+         "Damage Acceserios",
+         "—",
+         "30 Pcs",
+         "—"
+        ]
+       },
+       {
+        "cells": [
+         "2",
+         "Battery",
+         "—",
+         "6 Pcs",
+         "—"
+        ]
+       },
+       {
+        "cells": [
+         "3",
+         "Charger",
+         "—",
+         "15 Pcs",
+         "—"
+        ]
+       },
+       {
+        "cells": [
+         "4",
+         "Wire clip",
+         "—",
+         "200 Pcs",
+         "—"
+        ]
+       },
+       {
+        "group": "Physically verified damage list during our visit"
+       },
+       {
+        "cells": [
+         "5",
+         "E. Rikshaw",
+         "—",
+         "1 Pcs",
+         "Partially damage"
+        ]
+       },
+       {
+        "cells": [
+         "6",
+         "E. Rikshaw",
+         "—",
+         "1 Pcs",
+         "Partially damage"
+        ]
+       },
+       {
+        "cells": [
+         "7",
+         "Komaki X-one",
+         "1.75",
+         "3 Pcs",
+         "Fully Burnt"
+        ]
+       },
+       {
+        "cells": [
+         "8",
+         "Komaki X-one",
+         "1.5 - 25A. with Black - HFC",
+         "1 Pcs",
+         "Partially damage"
+        ]
+       },
+       {
+        "cells": [
+         "9",
+         "& Scooty £4",
+         "—",
+         "3 Pcs",
+         "Partially damage"
+        ]
+       },
+       {
+        "cells": [
+         "10",
+         "& Scooty (loader)",
+         "—",
+         "1 Pcs",
+         "Fully Burned"
+        ]
+       },
+       {
+        "cells": [
+         "11",
+         "Disk Pad",
+         "—",
+         "12 Pcs",
+         "Partially damage"
+        ]
+       },
+       {
+        "cells": [
+         "12",
+         "Bearing",
+         "—",
+         "12 Pcs",
+         "Damage"
+        ]
+       },
+       {
+        "cells": [
+         "13",
+         "Side mirror",
+         "—",
+         "6 Pcs",
+         "Partially damage"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "label": "LOSS CLAIMED",
+     "value": "Requires confirmation"
+    },
+    {
+     "label": "PROVISION AMOUNT",
+     "value": "To Be Filled By User"
+    }
+   ]
+  },
+  {
+   "key": "policy_particulars",
+   "title": "POLICY PARTICULARS",
+   "kind": "table",
+   "intro": "The relevant details of the Policy of Insurance procured by the Insured are provided as under:",
+   "rows": [
+    {
+     "label": "POLICY TYPE & NO.",
+     "value": "Bharat Sookshma Udyam Suraksha Policy\nOG-27-2450-4056-00005230"
+    },
+    {
+     "label": "INSURER",
+     "value": "Bajaj General Insurance Limited\n6th Floor, Alankar Place, Boring Road Crossing,\nPatna 800001",
+     "bold_first": true
+    },
+    {
+     "label": "INSURED",
+     "value": "M/s. Pratyush Traders\nAc No 508/2 At Ara Buxar Road Flat No 3 Rohit Complex Pakri Ara Bhojpur,\nBihar",
+     "bold_first": true
+    },
+    {
+     "label": "PERIOD OF INSURANCE",
+     "value": "From 26-09-2026 To 25-09-2027"
+    },
+    {
+     "label": "TYPE OF SHOP",
+     "value": "Motor Vehicle showroom including sales and service"
+    },
+    {
+     "label": "EXCESS",
+     "value": "Excess of Rs. 5,000 (Rupees Five Thousand) for each claim\nIts applicability to this loss is subject to confirmation of the peril and the place of loss."
+    },
+    {
+     "label": "TOTAL SUM INSURED",
+     "value": "Rs. 18,00,000"
+    },
+    {
+     "label": "SUM INSURED",
+     "value": "",
+     "table": {
+      "header": [
+       "Insured Item",
+       "Sum Insured"
+      ],
+      "rows": [
+       [
+        "Stocks E- Rickshaw Showroom (No Basement and No Electric Charging Point )",
+        "Rs. 18,00,000",
+        false
+       ]
+      ],
+      "total": "Rs. 18,00,000"
+     }
+    }
+   ]
+  },
+  {
+   "key": "preamble",
+   "title": "PREAMBLE",
+   "kind": "paras",
+   "paras": [
+    "Pursuant to the instructions received from your office vide email dated 05-10-2026, we contacted the insured and upon mutual confirmation, we carried out physical inspection of the affected property at “A/C No- 508/2, At-Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301” on 06-10-2026, in the presence of the insured.",
+    "Based on our inspection, preliminary verification, and discussions held during the survey, we hereby submit this Immediate Loss Advice Report (ILA)."
+   ]
+  },
+  {
+   "key": "about",
+   "title": "ABOUT THE INSURED",
+   "kind": "paras",
+   "paras": [
+    "Pratyush Traders is a proprietorship concern registered under GST as 10AEXPN8541E3ZA (attached as Annexure: GST Registration Certificate), with its principal place of business at Flat No. 3, Rohit Complex, Arrah Buxar Road, Pakri, Arrah, Bhojpur, Bihar 802301. The proprietor is the Insured's representative. The firm carries on the business of trading in electric vehicles and related accessories, including electric scooters, electric rickshaws, batteries, motors, controllers, chargers and spare parts such as disc pads, brake shoes, bearings, sensors, converters and shock absorbers."
+   ]
+  },
+  {
+   "key": "circumstances",
+   "title": "CIRCUMSTANCES OF LOSS",
+   "kind": "paras",
+   "paras": [
+    "To Be Filled By User"
+   ]
+  },
+  {
+   "key": "eyewitness",
+   "title": "STATEMENT OF EYEWITNESS",
+   "kind": "statement",
+   "blocks": [
+    {
+     "intro": [
+      "The written statement of Nishant Kumar Niraj, Proprietor of the insured, M/s. Pratyush Traders, was obtained, as per which the sequence of loss is quoted as under:"
+     ],
+     "note": [
+      "Completeness not established — whether the text below covers the whole source has not been checked.",
+      "1 passage(s) of the source are marked unreadable or unclear in the text below."
+     ],
+     "quote": [
+      "I am Nishant Kumar Niraj son of late Janardan Pandey, resident of Road No.-2 Mahavir Nagar, Laugh of J. J. College Chandwa, Ara, Ara Bhojpur Bihar 802301. I am the proprietor of Pratyush Traders firm. My firm is situated at Ara Buxar Road Chandwa, Ara. My showroom and godown are situated at approximately 100 meters distance, on one side of the road is the showroom and on the other side is the godown. I have one outlet situated at Pakri Chowk Ara which is approximately 2 kilometers away from the showroom. At the Chandwa situated showroom my friend Gyan Prakash Tiwari is looking after and at the Pakri outlet my brother-in-law Rohit Kumar is in [unclear] charge ~ I Nishant Kumar Niraj keep visiting both places occasionally. On date 04/10/2026 evening approximately 5 o'clock due to electrical short circuit fire broke out in the Chandwa situated godown. At the time of fire the godown was closed and information was given by the neighbors. At this time I was at my second outlet Pakri Chowk, Ara or after getting the call I reached there in 5 to 3 minutes. After that I saw that fire had broken out in the godown and a large cloud of smoke was rising. Many local people were present. Then the fire department was called. The fire department came immediately in 10, 15 minutes and started the work of extinguishing the fire. In approximately 30 to 40 minutes the fire was brought under control. By then my vehicles had burnt to ashes. The estimated cost of the burnt goods is 974135 rupees, the list of which I am giving to the surveyor.",
+      "I want to inform that my showroom, godown and outlet all are operated from rented premises. Fire extinguisher is installed in the showroom. A small fire extinguisher was also installed in the godown which got burnt in the process of fire and fire extinguisher is also installed in the outlet Pakri Chowk, Ara.",
+      "I have taken CC loan from Union Bank of India branch Pakri Chowk, Ara. Apart from this I have also taken loan for Pratyush Traders from Bajaj Finance."
+     ],
+     "content": "UNACCOUNTED",
+     "verification": "PENDING_REVIEW",
+     "draft": true,
+     "statement_id": "7399959fe1ab"
+    }
+   ],
+   "intro": "The written statement of Nishant Kumar Niraj, Proprietor of the insured, M/s. Pratyush Traders, was obtained, as per which the sequence of loss is quoted as under:",
+   "quote": [
+    "I am Nishant Kumar Niraj son of late Janardan Pandey, resident of Road No.-2 Mahavir Nagar, Laugh of J. J. College Chandwa, Ara, Ara Bhojpur Bihar 802301. I am the proprietor of Pratyush Traders firm. My firm is situated at Ara Buxar Road Chandwa, Ara. My showroom and godown are situated at approximately 100 meters distance, on one side of the road is the showroom and on the other side is the godown. I have one outlet situated at Pakri Chowk Ara which is approximately 2 kilometers away from the showroom. At the Chandwa situated showroom my friend Gyan Prakash Tiwari is looking after and at the Pakri outlet my brother-in-law Rohit Kumar is in [unclear] charge ~ I Nishant Kumar Niraj keep visiting both places occasionally. On date 04/10/2026 evening approximately 5 o'clock due to electrical short circuit fire broke out in the Chandwa situated godown. At the time of fire the godown was closed and information was given by the neighbors. At this time I was at my second outlet Pakri Chowk, Ara or after getting the call I reached there in 5 to 3 minutes. After that I saw that fire had broken out in the godown and a large cloud of smoke was rising. Many local people were present. Then the fire department was called. The fire department came immediately in 10, 15 minutes and started the work of extinguishing the fire. In approximately 30 to 40 minutes the fire was brought under control. By then my vehicles had burnt to ashes. The estimated cost of the burnt goods is 974135 rupees, the list of which I am giving to the surveyor.",
+    "I want to inform that my showroom, godown and outlet all are operated from rented premises. Fire extinguisher is installed in the showroom. A small fire extinguisher was also installed in the godown which got burnt in the process of fire and fire extinguisher is also installed in the outlet Pakri Chowk, Ara.",
+    "I have taken CC loan from Union Bank of India branch Pakri Chowk, Ara. Apart from this I have also taken loan for Pratyush Traders from Bajaj Finance."
+   ]
+  },
+  {
+   "key": "nature",
+   "title": "NATURE & EXTENT OF DAMAGE",
+   "kind": "paras",
+   "paras": [
+    "The Insured operates an electric vehicle showroom and service business at the risk location. On 04-10-2026, a fire reportedly occurred at the godown premises situated near the showroom. The Insured attributed the fire to a short circuit. The affected property comprised electric vehicles, batteries and spare parts stored in the godown. During our joint inspection on 06-10-2026, we observed two electric rickshaws that were partially damaged, three Komaki X-one (1.75) electric scooters that were fully burnt, one Komaki X-one (1.5 - 25 A) electric scooter that was partially damaged, three E-Scooty E4 vehicles that were partially damaged, one E-Scooty (loader) that was fully burnt, 12 pieces of disc pads that were partially damaged, 12 pieces of bearings that were damaged, and 6 pieces of side mirrors that were partially damaged. The Insured also claimed damage to 30 pieces of accessories, 6 pieces of batteries, 15 pieces of chargers and 200 pieces of wire clips, which were not physically verified during our inspection."
+   ]
+  },
+  {
+   "key": "observations",
+   "title": "OBSERVATIONS & FINDINGS",
+   "kind": "bullets",
+   "items": [
+    "The survey was conducted on 06-10-2026 at the insured's outlet located at A/C No- 508/2, At- Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301, in the presence of the insured's representative.",
+    "During our inspection at the Pakri outlet, several electric scooters, e-rickshaws and spare parts were observed to be damaged; no inspection was conducted at the Chandwa godown where the fire is stated to have originated.",
+    "Three units of Komaki X-one (1.75) electric scooters and one unit of a loader-type scooty were observed to be fully burnt.",
+    "Twelve units of disc pads, twelve units of bearings and six units of side mirrors were found damaged.",
+    "A list of safe stock as on 03-10-2026 was furnished by the insured, showing 32 categories of items including electric scooters, batteries, controllers, bearings, disc pads, brake shoes and other spare parts stored at the showroom and godown.",
+    "GST registration certificate in the name of Nishant Kumar Niraj trading as Pratyush Traders, with GSTIN 10AEXPN8541E3ZA, was collected.",
+    "The stock statement indicated stock valued at Rs. 15,24,710 as safe/unaffected."
+   ]
+  },
+  {
+   "key": "purview",
+   "title": "POLICY PURVIEW",
+   "kind": "subsections",
+   "subsections": [
+    {
+     "num": "i.",
+     "title": "CAUSE OF LOSS",
+     "paras": [
+      "However, the documents and evidence available point to a different peril.",
+      "During the joint inspection conducted on 06-10-2026, physical evidence of fire damage was observed. The affected items list submitted by the Insured records electric rickshaws, Komaki X-one electric scooters, other electric scooters, and spare parts such as disk pads, bearings and side mirrors. The list describes the condition of the items as 'Fully Burnt', 'Fully Burned' and 'Partially damage'. The claim bill records three units of Komaki X-one (1.75) as 'Fully Burnt' and one unit of electric scooter (loader) as 'Fully Burned'.",
+      "The exact cause of the fire has not been conclusively established from the documents available and remains subject to further investigation."
+     ]
+    },
+    {
+     "num": "ii.",
+     "title": "POLICY VALIDITY",
+     "paras": [
+      "The subject incident of loss occurred on 04-10-2026, while the policy period is valid from 26-09-2026 to 25-09-2027. Hence, the date of loss falls within the policy period and the policy was valid and in force as on the date of loss."
+     ]
+    },
+    {
+     "num": "iii.",
+     "title": "PLACE (RISK LOCATION)",
+     "paras": [
+      "The risk location was printed in the policy schedule as “A/C No- 508/2, At-Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301”. The place of loss recorded in the case record is “A/C No- 508/2, At-Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301”, while the written statement on record records the incident at “warehouse located at Chandwa”. Whether the loss occurred at the insured risk location requires confirmation."
+     ]
+    },
+    {
+     "num": "iv.",
+     "title": "PROPERTY (ITEM COVERED)",
+     "paras": [
+      "The claim has been lodged for the 13 affected items listed under Affected Items / Specification. The policy schedule records ‘Stocks E- Rickshaw Showroom (No Basement and No Electric Charging Point )’ (Sum Insured Rs. 18,00,000) at the insured risk location. As the documents place the incident at a location other than the place of loss recorded in the case record, whether this cover responds to the loss, and whether the claimed property comes within its definition and terms, requires confirmation."
+     ]
+    },
+    {
+     "num": "v.",
+     "title": "RISK OCCUPANCY",
+     "paras": [
+      "As per the policy, the type of premises/shop is described as ‘Motor Vehicle showroom including sales and service’. As per the available documents, the affected premises is used for storage of electric vehicles, e-rickshaws, e-scooters and related parts. Conformity of this use with the occupancy mentioned in the policy is not established from the documents available and is subject to verification."
+     ]
+    },
+    {
+     "num": "vi.",
+     "title": "INSURABLE INTEREST",
+     "paras": [
+      "The policy stands in the name of M/s. Pratyush Traders, and its schedule includes ‘Stocks E- Rickshaw Showroom (No Basement and No Electric Charging Point )’ as an insured interest. Union Bank Pakri Chowk Ara is named in the policy as the financial institution, under the Agreed Bank Clause. The insured's insurable interest in the affected property remains subject to verification of the relevant ownership and stock records to be submitted by the insured."
+     ]
+    }
+   ]
+  },
+  {
+   "key": "insured_claim",
+   "title": "INSURED’S CLAIM",
+   "kind": "paras",
+   "paras": [
+    "The insured has intimated an estimated loss of Rs. 13,00,000 towards the affected items mentioned above."
+   ]
+  },
+  {
+   "key": "provision",
+   "title": "PROVISION AMOUNT",
+   "kind": "paras",
+   "paras": [
+    "The Insured estimated their loss at Rs. 13,00,000. The Sum Insured recorded for Stocks E- Rickshaw Showroom is Rs. 18,00,000; its applicability to this loss requires confirmation of the peril and the place of loss. Based on our physical inspection and preliminary verification, the underwriters are advised to maintain a precautionary reserve of Rs. [To Be Filled By User] at this stage, subject to the policy terms and revision on receipt of the required documents."
+   ]
+  },
+  {
+   "key": "status",
+   "title": "STATUS",
+   "kind": "paras",
+   "paras": [
+    "The status of our List of preliminary required documents (LOR) to the insured is not on record and requires confirmation."
+   ]
+  }
+ ],
+ "values": {
+  "fire_affected_items": "<b>Damage list claimed by Insured which was Physically not verified</b>\n• Damage Acceserios — 30 Pcs\n• Battery — 6 Pcs\n• Charger — 15 Pcs\n• Wire clip — 200 Pcs\n<b>Physically verified damage list during our visit</b>\n• E. Rikshaw — 1 Pcs (Partially damage)\n• E. Rikshaw — 1 Pcs (Partially damage)\n• Komaki X-one (1.75) — 3 Pcs (Fully Burnt)\n• Komaki X-one (1.5 - 25A. with Black - HFC) — 1 Pcs (Partially damage)\n• & Scooty £4 — 3 Pcs (Partially damage)\n• & Scooty (loader) — 1 Pcs (Fully Burned)\n• Disk Pad — 12 Pcs (Partially damage)\n• Bearing — 12 Pcs (Damage)\n• Side mirror — 6 Pcs (Partially damage)",
+  "affected_items_rows": "[{\"item\": \"Damage Acceserios\", \"specification\": \"\", \"quantity\": \"30 Pcs\", \"condition\": \"\", \"location\": \"\", \"category\": \"Damage list claimed by Insured which was Physically not verified\", \"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#1\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"verification_status\": \"NOT_PHYSICALLY_VERIFIED\", \"quantity_raw\": \"30\", \"unit_raw\": \"Pcs\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"Battery\", \"specification\": \"\", \"quantity\": \"6 Pcs\", \"condition\": \"\", \"location\": \"\", \"category\": \"Damage list claimed by Insured which was Physically not verified\", \"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#2\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"verification_status\": \"NOT_PHYSICALLY_VERIFIED\", \"quantity_raw\": \"6\", \"unit_raw\": \"PC\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"Charger\", \"specification\": \"\", \"quantity\": \"15 Pcs\", \"condition\": \"\", \"location\": \"\", \"category\": \"Damage list claimed by Insured which was Physically not verified\", \"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#3\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"verification_status\": \"NOT_PHYSICALLY_VERIFIED\", \"quantity_raw\": \"15\", \"unit_raw\": \"pcs\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"Wire clip\", \"specification\": \"\", \"quantity\": \"200 Pcs\", \"condition\": \"\", \"location\": \"\", \"category\": \"Damage list claimed by Insured which was Physically not verified\", \"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#4\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"verification_status\": \"NOT_PHYSICALLY_VERIFIED\", \"quantity_raw\": \"200\", \"unit_raw\": \"Pcs\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"E. Rikshaw\", \"specification\": \"\", \"quantity\": \"1 Pcs\", \"condition\": \"Partially damage\", \"location\": \"\", \"category\": \"Physically verified damage list during our visit\", \"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#5\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"quantity_raw\": \"1\", \"unit_raw\": \"PC\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"E. Rikshaw\", \"specification\": \"\", \"quantity\": \"1 Pcs\", \"condition\": \"Partially damage\", \"location\": \"\", \"category\": \"Physically verified damage list during our visit\", \"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#6\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"quantity_raw\": \"1\", \"unit_raw\": \"PC\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"Komaki X-one\", \"specification\": \"1.75\", \"quantity\": \"3 Pcs\", \"condition\": \"Fully Burnt\", \"location\": \"\", \"category\": \"Physically verified damage list during our visit\", \"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#7\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"quantity_raw\": \"3\", \"unit_raw\": \"PC\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"Komaki X-one\", \"specification\": \"1.5 - 25A. with Black - HFC\", \"quantity\": \"1 Pcs\", \"condition\": \"Partially damage\", \"location\": \"\", \"category\": \"Physically verified damage list during our visit\", \"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#8\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"quantity_raw\": \"1\", \"unit_raw\": \"PC\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"& Scooty £4\", \"specification\": \"\", \"quantity\": \"3 Pcs\", \"condition\": \"Partially damage\", \"location\": \"\", \"category\": \"Physically verified damage list during our visit\", \"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#9\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"quantity_raw\": \"3\", \"unit_raw\": \"PC\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"& Scooty (loader)\", \"specification\": \"\", \"quantity\": \"1 Pcs\", \"condition\": \"Fully Burned\", \"location\": \"\", \"category\": \"Physically verified damage list during our visit\", \"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#10\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"quantity_raw\": \"1\", \"unit_raw\": \"PC\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"Disk Pad\", \"specification\": \"\", \"quantity\": \"12 Pcs\", \"condition\": \"Partially damage\", \"location\": \"\", \"category\": \"Physically verified damage list during our visit\", \"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#11\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"quantity_raw\": \"12\", \"unit_raw\": \"PC\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"Bearing\", \"specification\": \"\", \"quantity\": \"12 Pcs\", \"condition\": \"Damage\", \"location\": \"\", \"category\": \"Physically verified damage list during our visit\", \"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#12\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"quantity_raw\": \"12\", \"unit_raw\": \"PC\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"Side mirror\", \"specification\": \"\", \"quantity\": \"6 Pcs\", \"condition\": \"Partially damage\", \"location\": \"\", \"category\": \"Physically verified damage list during our visit\", \"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#13\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"quantity_raw\": \"6\", \"unit_raw\": \"PC\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}]",
+  "_affected_items_issues": "[{\"row\": \"9\", \"code\": \"ITEM_READING_UNCERTAIN\", \"detail\": \"'& Scooty £4' reads like an OCR misreading - printed as recorded, confirm it against the source\"}, {\"row\": \"10\", \"code\": \"ITEM_READING_UNCERTAIN\", \"detail\": \"'& Scooty (loader)' reads like an OCR misreading - printed as recorded, confirm it against the source\"}]",
+  "fire_type_of_shop": "Motor Vehicle showroom including sales and service",
+  "fire_total_sum_insured": "Rs. 18,00,000",
+  "fire_related_policies": "",
+  "fire_preamble": "Pursuant to the instructions received from your office vide email dated 05-10-2026, we contacted the insured and upon mutual confirmation, we carried out physical inspection of the affected property at “A/C No- 508/2, At-Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301” on 06-10-2026, in the presence of the insured.\n\nBased on our inspection, preliminary verification, and discussions held during the survey, we hereby submit this Immediate Loss Advice Report (ILA).",
+  "about_the_insured": "Pratyush Traders is a proprietorship concern registered under GST as 10AEXPN8541E3ZA (attached as Annexure: GST Registration Certificate), with its principal place of business at Flat No. 3, Rohit Complex, Arrah Buxar Road, Pakri, Arrah, Bhojpur, Bihar 802301. The proprietor is the Insured's representative. The firm carries on the business of trading in electric vehicles and related accessories, including electric scooters, electric rickshaws, batteries, motors, controllers, chargers and spare parts such as disc pads, brake shoes, bearings, sensors, converters and shock absorbers.",
+  "fire_eyewitness_intro": "The written statement of Nishant Kumar Niraj, Proprietor of the insured, M/s. Pratyush Traders, was obtained, as per which the sequence of loss is quoted as under:",
+  "_statement_review": "[{\"index\": 0, \"key\": \"fire_eyewitness\", \"intro_key\": \"fire_eyewitness_intro\", \"content\": \"UNACCOUNTED\", \"verification\": \"PENDING_REVIEW\", \"markers\": [\"[unclear]\"], \"holes\": [], \"removed\": false, \"stale_summaries\": false, \"approval\": null, \"approval_rejected\": [], \"draft\": true, \"statement_id\": \"7399959fe1ab\", \"source_document\": \"statement ara.pdf\", \"source_pages\": \"1-2\", \"page_count\": \"\", \"source_language\": \"Hindi\", \"speaker_role\": \"Proprietor\", \"statement_date\": \"06-10-2026\", \"contract\": \"\", \"missing_pages\": [], \"transcription_original\": \"मैं निशांत कुमार नीरज बिपुला स्व जनार्दन पाण्डेय पता रोड नं०-2 महावीर नगर, लाउघ ऑफ जे. जे. कालेज चंदवा, आर, आरा योजपुर बिहार 802301 का निवासी हूँ मैं प्रत्युष ट्रेडर्स फर्म का प्रोप्राइटर हूँ मेरी फर्म आर बक्सर रोड चंदवा, आर में स्थित है। मेरा शोरूम और गोदाम लगभग 100 मीटर की दूरी पर स्थित है सड़क के एक तरफ शो रूम दूसरी तरफ गोहोम है। मेरा एक आउट लेट पकड़ी पॉकी आर में स्थित है जिसकी दूरी शोरुम से लगभग 2 किलोमीटर दूर है। चंदवा स्थित शोरुम पर मेरे मित्र ज्ञान प्रकाश तिवारी को देख देख रहे हैं और पकडी आऊट लेट पर मेरा साला रोहित कुमार शिक्षा के होरख रेल में है ~ निशांत कुमार नीरज दोनों जगह कभी कभी जाता रहता हूँ। दिनांक 04/10/2026 संध्या लगभग 5 बजे बिजली शार्ट सर्किट होने के कारण चंदवा स्थित गोदाम में आग लग गयी आग लगने के समय गोहोम बंद था जिसकी सूचना पड़ोसियो द्वारा दी गई इस समय में अपने दूसरे आऊट लेट पकडी लौक, आर में या झुलना मिलने के बाद मैं 5 से 3 मिनट में वहाँ पहुँच गया उसके बाद मैंने देखा की गोदाम में आग लगी थी और धुएं का बड़ा अंबार उठ रहा था बहुत से स्थानीय लोग मौजूद थे फिर अग्निसुरक्षा को बुलाया गया अग्निसुरक्षा तुरंत 10,15 मिनट में आ गयी और आग बुझाने का काम स्टार्ट कर दिया लगभग 30 से 40 मिनट में आग पर काबू पा लिया गया तब तक मेरी गाडियाँ जल कर राख हो चुकी भी जले हुए सामानों की अनुमानित कीमत 974135 रुपये है जिसकी लिस्ट सर्वेयर को दे रहा हूँ\\n\\nमैं सूचित करना चाहता हूँ कि मेरा शोरूम, गोहाम एवं आउट लेट सभी किराए के मकान से संचालित होते हैं। शो हम में अग्नि सामक यंत्र लगा हुआ है। गोहाम में भी छोटा अग्नि सामक यंत्र लगा हुआ था जो आग लगने के क्रम में जल गया था एवं आउट लेट पकड़ी चौक, आरा में भी अग्नि सामक यंत्र लगा हुआ है।\\n\\nमैंने यूनियन बैंक ऑफ इंडिया की शाखा पकड़ी चौक, आरा से CC लोन लिया हुआ है इसके अलावा बजाज finance से भी प्रयुक्त ट्रेडर्स के लिए लोन लिया हुआ है।\", \"unreadable_spans\": [\"शिक्षा के होरख रेल में है\", \"unclear\"], \"source_hash\": \"bec2b267515d685911296593173c1dd7\", \"transcription_sha\": \"6059aedb624b4eec\", \"translation_sha\": \"ad308a881f73b6de\", \"blockers\": [{\"code\": \"STATEMENT_COMPLETENESS_UNACCOUNTED\", \"detail\": \"whether the text of the statement in statement ara.pdf covers its whole source has never been established (a record from before the source-coverage check) - compare it with the source pages and approve it, or prepare it again\"}, {\"code\": \"STATEMENT_REVIEW_REQUIRED\", \"detail\": \"the English text of the statement in statement ara.pdf has not been verified against its source pages - review it under Statement review and approve it\"}, {\"code\": \"STATEMENT_UNREADABLE_UNRESOLVED\", \"detail\": \"the statement in statement ara.pdf carries 1 unreadable / unclear passage(s) - resolve them from the source or accept them as unreadable when approving\"}], \"fidelity\": {\"unverified\": [], \"coverage\": 0.813, \"complete_source_coverage\": \"FAIL\", \"transcription_fidelity\": \"REQUIRES_SOURCE_IMAGE_VERIFICATION\", \"translation_fidelity\": \"REQUIRES_SOURCE_IMAGE_VERIFICATION\", \"structure\": [], \"status\": \"STATEMENT_REQUIRES_CONFIRMATION\", \"source_not_in_transcription\": [\"gstin 10aexpn8541e3za mob 9308208326 7903572509 pratyush traders ev scooty showroom address ara buxar road chandwa ara bhojpur email cardvatika ara@gmail com re\", \"pratyush traders nishant kumar niraj proprietor n 10aexpn8541e3za mob 9308208326 7903572509 pratyush traders ev scooty showroom address ara buxar road chandwa a\", \"pratyush traders nishant kumar nishat proprietor\"]}}]",
+  "fire_observations_final": "• The survey was conducted on 06-10-2026 at the insured's outlet located at A/C No- 508/2, At- Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301, in the presence of the insured's representative.\n• During our inspection at the Pakri outlet, several electric scooters, e-rickshaws and spare parts were observed to be damaged; no inspection was conducted at the Chandwa godown where the fire is stated to have originated.\n• Three units of Komaki X-one (1.75) electric scooters and one unit of a loader-type scooty were observed to be fully burnt.\n• Twelve units of disc pads, twelve units of bearings and six units of side mirrors were found damaged.\n• A list of safe stock as on 03-10-2026 was furnished by the insured, showing 32 categories of items including electric scooters, batteries, controllers, bearings, disc pads, brake shoes and other spare parts stored at the showroom and godown.\n• GST registration certificate in the name of Nishant Kumar Niraj trading as Pratyush Traders, with GSTIN 10AEXPN8541E3ZA, was collected.\n• The stock statement indicated stock valued at Rs. 15,24,710 as safe/unaffected.",
+  "fire_pp_validity": "The subject incident of loss occurred on 04-10-2026, while the policy period is valid from 26-09-2026 to 25-09-2027. Hence, the date of loss falls within the policy period and the policy was valid and in force as on the date of loss.",
+  "fire_pp_place": "The risk location was printed in the policy schedule as “A/C No- 508/2, At-Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301”. The place of loss recorded in the case record is “A/C No- 508/2, At-Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301”, while the written statement on record records the incident at “warehouse located at Chandwa”. Whether the loss occurred at the insured risk location requires confirmation.",
+  "fire_pp_property": "The claim has been lodged for the 13 affected items listed under Affected Items / Specification. The policy schedule records ‘Stocks E- Rickshaw Showroom (No Basement and No Electric Charging Point )’ (Sum Insured Rs. 18,00,000) at the insured risk location. As the documents place the incident at a location other than the place of loss recorded in the case record, whether this cover responds to the loss, and whether the claimed property comes within its definition and terms, requires confirmation.",
+  "fire_pp_occupancy": "As per the policy, the type of premises/shop is described as ‘Motor Vehicle showroom including sales and service’. As per the available documents, the affected premises is used for storage of electric vehicles, e-rickshaws, e-scooters and related parts. Conformity of this use with the occupancy mentioned in the policy is not established from the documents available and is subject to verification.",
+  "fire_pp_interest": "The policy stands in the name of M/s. Pratyush Traders, and its schedule includes ‘Stocks E- Rickshaw Showroom (No Basement and No Electric Charging Point )’ as an insured interest. Union Bank Pakri Chowk Ara is named in the policy as the financial institution, under the Agreed Bank Clause. The insured's insurable interest in the affected property remains subject to verification of the relevant ownership and stock records to be submitted by the insured.",
+  "fire_insured_claim": "The insured has intimated an estimated loss of Rs. 13,00,000 towards the affected items mentioned above.",
+  "fire_provision_text": "The Insured estimated their loss at Rs. 13,00,000. The Sum Insured recorded for Stocks E- Rickshaw Showroom is Rs. 18,00,000; its applicability to this loss requires confirmation of the peril and the place of loss. Based on our physical inspection and preliminary verification, the underwriters are advised to maintain a precautionary reserve of Rs. [To Be Filled By User] at this stage, subject to the policy terms and revision on receipt of the required documents.",
+  "fire_status": "The status of our List of preliminary required documents (LOR) to the insured is not on record and requires confirmation.",
+  "_narrative_consistency": "[{\"check\": 5, \"code\": \"ALLEGATION_AS_FINDING\", \"section\": \"nature\", \"detail\": \"'The Insured attributed the fire to a short circuit.' rests only on a reported account (deputation mail.pdf) and is not attributed to it\", \"severity\": \"major\", \"category\": \"Source attribution\", \"action\": \"Attribute the sentence to the document that reports it, or record the evidence that establishes it.\", \"text\": \"The Insured attributed the fire to a short circuit.\", \"values\": [], \"evidence\": [{\"document\": \"deputation mail.pdf\", \"label\": \"reported account\", \"page\": null}]}, {\"check\": 5, \"code\": \"ALLEGATION_AS_FINDING\", \"section\": \"observations\", \"detail\": \"'The survey was conducted on 06-10-2026 at the insured's outlet located at A/C NO- 508/2, AT- ARA BUXAR ROAD, FLAT NO - 03, ROHIT COMPLEX, PAKRI, ARRAH, BHOJPUR,' rests only on a reported account (deputation mail.pdf) and is not attributed to it\", \"severity\": \"major\", \"category\": \"Source attribution\", \"action\": \"Attribute the sentence to the document that reports it, or record the evidence that establishes it.\", \"text\": \"The survey was conducted on 06-10-2026 at the insured's outlet located at A/C NO- 508/2, AT- ARA BUXAR ROAD, FLAT NO - 03, ROHIT COMPLEX, PAKRI, ARRAH, BHOJPUR, BIHAR, 802301, in the presence of the insured's representative.\", \"values\": [], \"evidence\": [{\"document\": \"deputation mail.pdf\", \"label\": \"reported account\", \"page\": 1}]}, {\"check\": 5, \"code\": \"ALLEGATION_AS_FINDING\", \"section\": \"observations\", \"detail\": \"'GST registration certificate in the name of NISHANT KUMAR NIRAJ trading as PRATYUSH TRADERS, with GSTIN 10AEXPN8541E3ZA, was collected.' rests only on a reported account (GST REGISTRATION CERTIFICATE.pdf, deputation mail.pdf) and is not attributed to it\", \"severity\": \"major\", \"category\": \"Source attribution\", \"action\": \"Attribute the sentence to the document that reports it, or record the evidence that establishes it.\", \"text\": \"GST registration certificate in the name of NISHANT KUMAR NIRAJ trading as PRATYUSH TRADERS, with GSTIN 10AEXPN8541E3ZA, was collected.\", \"values\": [], \"evidence\": [{\"document\": \"GST REGISTRATION CERTIFICATE.pdf\", \"label\": \"reported account\", \"page\": null}, {\"document\": \"deputation mail.pdf\", \"label\": \"reported account\", \"page\": 2}]}, {\"check\": 8, \"code\": \"INVENTORY_REPEATED\", \"section\": \"nature\", \"detail\": \"the nature names 9 of the 13 affected items the table already lists\", \"severity\": \"major\", \"category\": \"Repetition\", \"action\": \"Group the items instead of re-listing the affected-items table.\", \"text\": \"\", \"values\": [], \"evidence\": []}, {\"check\": 8, \"code\": \"INVENTORY_REPEATED\", \"section\": \"observations\", \"detail\": \"the observations names 7 of the 13 affected items the table already lists\", \"severity\": \"major\", \"category\": \"Repetition\", \"action\": \"Group the items instead of re-listing the affected-items table.\", \"text\": \"\", \"values\": [], \"evidence\": []}, {\"check\": 8, \"code\": \"INVENTORY_REPEATED\", \"section\": \"cause\", \"detail\": \"the cause names 4 of the 13 affected items the table already lists\", \"severity\": \"major\", \"category\": \"Repetition\", \"action\": \"Group the items instead of re-listing the affected-items table.\", \"text\": \"\", \"values\": [], \"evidence\": []}]",
+  "fire_loss_location": "A/C No- 508/2, At-Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301",
+  "fire_survey_location": "",
+  "fire_risk_location": "A/C No- 508/2, At-Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301"
+ },
+ "provenance": [
+  {
+   "field": "Ref. No.",
+   "value": "AKG/DL/26-27/04516",
+   "source": "USER",
+   "source_document": "header override",
+   "deterministic_or_llm": "user_edit",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Date",
+   "value": "14-10-2026",
+   "source": "DETERMINISTIC",
+   "source_document": "report date / header override",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Insurer",
+   "value": "Bajaj General Insurance Limited\n6th Floor, Alankar Place, Boring Road Crossing,\nPatna 800001",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Insurers' Claim No.",
+   "value": "OC-27-2416-4056-00000133",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Name of the Insured",
+   "value": "M/s. Pratyush Traders",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Policy Type & No.",
+   "value": "Bharat Sookshma Udyam Suraksha Policy\nOG-27-2450-4056-00005230",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Affected Items: review row 9",
+   "value": "'& Scooty £4' reads like an OCR misreading - printed as recorded, confirm it against the source",
+   "source": "DETERMINISTIC",
+   "source_document": "affected_items.validate_rows",
+   "deterministic_or_llm": "review_issue",
+   "evidence_reference": "ITEM_READING_UNCERTAIN"
+  },
+  {
+   "field": "Affected Items: review row 10",
+   "value": "'& Scooty (loader)' reads like an OCR misreading - printed as recorded, confirm it against the source",
+   "source": "DETERMINISTIC",
+   "source_document": "affected_items.validate_rows",
+   "deterministic_or_llm": "review_issue",
+   "evidence_reference": "ITEM_READING_UNCERTAIN"
+  },
+  {
+   "field": "Date of Loss",
+   "value": "04-10-2026",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Date of Intimation",
+   "value": "04-10-2026",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Date of Survey",
+   "value": "06-10-2026",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Place of Loss",
+   "value": "A/C No- 508/2, At-Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Cause of Loss (claim details)",
+   "value": "Flood",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Affected Items",
+   "value": "<b>Damage list claimed by Insured which was Physically not verified</b>\n• Damage Acceserios — 30 Pcs\n• Battery — 6 Pcs\n• Charger — 15 Pcs\n• Wire clip — 200 Pcs\n<b>Physically verified damage list during our visit</b>\n• E. Rikshaw — 1 Pcs (Partially damage)\n• E. Rikshaw — 1 Pcs (Partially damage)\n• Komaki X-one (1.75) — 3 Pcs (Fully Burnt)\n• Komaki X-one (1.5 - 25A. with Black - HFC) — 1 Pcs (Partially damage)\n• & Scooty £4 — 3 Pcs (Partially damage)\n• & Scooty (loader) — 1 Pcs (Fully Burned)\n• Disk Pad — 12 Pcs (Partially damage)\n• Bearing — 12 Pcs (Damage)\n• Side mirror — 6 Pcs (Partially damage)",
+   "source": "DOCUMENT",
+   "source_document": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+   "deterministic_or_llm": "llm_extraction_verbatim",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Loss Claimed (formal claim)",
+   "value": "Requires confirmation",
+   "source": "DETERMINISTIC",
+   "source_document": "claim bill arithmetic does not reconcile (_claim_bill_check)",
+   "deterministic_or_llm": "status",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Provision Amount",
+   "value": "To Be Filled By User",
+   "source": "missing",
+   "source_document": "",
+   "deterministic_or_llm": "user_fill",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Estimated loss (as intimated) (retained, not printed in Claim Details)",
+   "value": "Rs. 13,00,000",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "presentation_excluded",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Initial estimate (documentary) (retained, not printed in Claim Details)",
+   "value": "Rs. 13,00,000",
+   "source": "DOCUMENT",
+   "source_document": "deputation mail.pdf",
+   "deterministic_or_llm": "presentation_excluded",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Sum Insured: Stocks E- RICKSHAW SHOWROOM (NO BASEMENT AND NO ELECTRIC CHARGING POINT )",
+   "value": "Rs. 18,00,000",
+   "source": "POLICY",
+   "source_document": "PRATYUSH  TRADERS.pdf",
+   "deterministic_or_llm": "llm_extraction+deterministic_selection",
+   "evidence_reference": "E-rickshaws, stock damaged by flood, showroom inventory"
+  },
+  {
+   "field": "Total Sum Insured",
+   "value": "Rs. 18,00,000",
+   "source": "POLICY",
+   "source_document": "PRATYUSH  TRADERS.pdf",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": "the policy's own printed total (labelled_total, page 8)"
+  },
+  {
+   "field": "Excess: Standard",
+   "value": "Excess of Rs. 5,000 (Rupees Five Thousand) for each claim",
+   "source": "POLICY",
+   "source_document": "PRATYUSH  TRADERS.pdf",
+   "deterministic_or_llm": "llm_extraction+deterministic_selection",
+   "evidence_reference": "Fire section responds to flood loss; standard excess applies"
+  },
+  {
+   "field": "Period of Insurance",
+   "value": "From 26-09-2026 To 25-09-2027",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Type of Shop",
+   "value": "Motor Vehicle showroom including sales and service",
+   "source": "DOCUMENT",
+   "source_document": "PRATYUSH  TRADERS.pdf",
+   "deterministic_or_llm": "llm_extraction_verbatim",
+   "evidence_reference": "pages 1-12"
+  },
+  {
+   "field": "Excess provisions recorded in the policy (retained, not printed)",
+   "value": "• Standard Excess Excess of Rs. 5,000 (Rupees Five Thousand) for each claim\n• Shops & Residential Risks: 1% of the claim amount for each and every claim subject to Minimum of Rs. 10,000 and Maximum of Rs. 5,00,000\n• Non-Industrial Risks: 1% of the claim amount for each and every claim subject to Minimum of Rs. 25,000 and Maximum of Rs. 10,00,000\n• Industrial Risks: 5% of the claim amount for each and every claim subject to Minimum of Rs. 1,00,000 and Maximum of Rs. 25,00,000",
+   "source": "DOCUMENT",
+   "source_document": "excess_inventory",
+   "deterministic_or_llm": "presentation_excluded",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Insured",
+   "value": "M/s. Pratyush Traders\nAc No 508/2 At Ara Buxar Road Flat No 3 Rohit Complex Pakri Ara Bhojpur,\nBihar",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Preamble paragraph 1",
+   "value": "Pursuant to the instructions received from your office vide email dated 05-10-2026, we contacted the insured and upon mutual confirmation, we carried out physical inspection of the affected property at “A/C No- 508/2, At-Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301” on 06-10-2026, in the presence of the insured.",
+   "source": "DETERMINISTIC",
+   "source_document": "template + the appointing mail's own date (deputation mail.pdf, page 1), survey date, place of loss + affected premises (LLM); wording for loss kind PHYSICAL_DAMAGE (cause / loss nature / affected items)",
+   "deterministic_or_llm": "deterministic+llm_phrase",
+   "evidence_reference": ""
+  },
+  {
+   "field": "About the Insured",
+   "value": "Pratyush Traders is a proprietorship concern registered under GST as 10AEXPN8541E3ZA (attached as Annexure: GST Registration Certificate), with its principal place of business at Flat No. 3, Rohit Complex, Arrah Buxar Road, Pakri, Arrah, Bhojpur, Bihar 802301. The proprietor is the Insured's representative. The firm carries on the business of trading in electric vehicles and related accessories, including electric scooters, electric rickshaws, batteries, motors, controllers, chargers and spare parts such as disc pads, brake shoes, bearings, sensors, converters and shock absorbers.",
+   "source": "CACHE",
+   "source_document": "field cache (earlier run of this case)",
+   "deterministic_or_llm": "cached",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Circumstances of Loss",
+   "value": "To Be Filled By User",
+   "source": "missing",
+   "source_document": "",
+   "deterministic_or_llm": "user_fill",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Statement given by",
+   "value": "Proprietor",
+   "source": "DOCUMENT",
+   "source_document": "statement ara.pdf",
+   "deterministic_or_llm": "llm_extraction_verbatim",
+   "evidence_reference": "pages 1-2"
+  },
+  {
+   "field": "Statement of Eyewitness",
+   "value": "I am Nishant Kumar Niraj son of late Janardan Pandey, resident of Road No.-2 Mahavir Nagar, Laugh of J. J. College Chandwa, Ara, Ara Bhojpur Bihar 802301. I am the proprietor of Pratyush Traders firm. My firm is situated at Ara Buxar Road Chandwa, Ara. My showroom and godown are situated at approximately 100 meters distance, on one side of the road is the showroom and on the other side is the godown. I have one outlet situated at Pakri Chowk Ara which is approximately 2 kilometers away from the showroom. At the Chandwa situated showroom my friend Gyan Prakash Tiwari is looking after and at the Pakri outlet my brother-in-law Rohit Kumar is in [unclear] charge ~ I Nishant Kumar Niraj keep visiting both places occasionally. On date 04/10/2026 evening approximately 5 o'clock due to electrical short circuit fire broke out in the Chandwa situated godown. At the time of fire the godown was closed and information was given by the neighbors. At this time I was at my second outlet Pakri Chowk, Ara or after getting the call I reached there in 5 to 3 minutes. After that I saw that fire had broken out in the godown and a large cloud of smoke was rising. Many local people were present. Then the fire department was called. The fire department came immediately in 10, 15 minutes and started the work of extinguishing the fire. In approximately 30 to 40 minutes the fire was brought under control. By then my vehicles had burnt to ashes. The estimated cost of the burnt goods is 974135 rupees, the list of which I am giving to the surveyor.\n\nI want to inform that my showroom, godown and outlet all are operated from rented premises. Fire extinguisher is installed in the showroom. A small fire extinguisher was also installed in the godown which got burnt in the process of fire and fire extinguisher is also installed in the outlet Pakri Chowk, Ara.\n\nI have taken CC loan from Union Bank of India branch Pakri Chowk, Ara. Apart from this I have also taken loan for Pratyush Traders from Bajaj Finance.",
+   "source": "CLAIM DOCUMENT",
+   "source_document": "statement ara.pdf",
+   "deterministic_or_llm": "complete_translation; draft - pending source verification",
+   "evidence_reference": "pages 1-2; language Hindi; maker Proprietor; content UNACCOUNTED; unreadable: [unclear]"
+  },
+  {
+   "field": "Statement attribution",
+   "value": "The written statement of Nishant Kumar Niraj, Proprietor of the insured, M/s. Pratyush Traders, was obtained, as per which the sequence of loss is quoted as under:",
+   "source": "DETERMINISTIC",
+   "source_document": "the statement record (maker / role / date as the statement itself records them)",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Nature & Extent of Damage",
+   "value": "The Insured operates an electric vehicle showroom and service business at the risk location. On 04-10-2026, a fire reportedly occurred at the godown premises situated near the showroom. The Insured attributed the fire to a short circuit. The affected property comprised electric vehicles, batteries and spare parts stored in the godown. During our joint inspection on 06-10-2026, we observed two electric rickshaws that were partially damaged, three Komaki X-one (1.75) electric scooters that were fully burnt, one Komaki X-one (1.5 - 25 A) electric scooter that was partially damaged, three E-Scooty E4 vehicles that were partially damaged, one E-Scooty (loader) that was fully burnt, 12 pieces of disc pads that were partially damaged, 12 pieces of bearings that were damaged, and 6 pieces of side mirrors that were partially damaged. The Insured also claimed damage to 30 pieces of accessories, 6 pieces of batteries, 15 pieces of chargers and 200 pieces of wire clips, which were not physically verified during our inspection.",
+   "source": "LLM",
+   "source_document": "claim documents (policy text excluded)",
+   "deterministic_or_llm": "llm_narrative",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Observations: item inventory moved to the Affected Items table",
+   "value": "As recorded in the claim form, 30 pieces of damaged accessories, 6 pieces of batteries, 15 pieces of chargers and 200 pieces of wire clips were also affected, but these items were not physically present or verified during our inspection at the Pakri outlet.",
+   "source": "DETERMINISTIC",
+   "source_document": "affected_items.drop_inventory",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Observations & Findings (LLM bullets)",
+   "value": "The survey was conducted on 06-10-2026 at the insured's outlet located at A/C No- 508/2, At- Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301, in the presence of the insured's representative.\nDuring our inspection at the Pakri outlet, several electric scooters, e-rickshaws and spare parts were observed to be damaged; no inspection was conducted at the Chandwa godown where the fire is stated to have originated.\nThree units of Komaki X-one (1.75) electric scooters and one unit of a loader-type scooty were observed to be fully burnt.\nTwelve units of disc pads, twelve units of bearings and six units of side mirrors were found damaged.\nA list of safe stock as on 03-10-2026 was furnished by the insured, showing 32 categories of items including electric scooters, batteries, controllers, bearings, disc pads, brake shoes and other spare parts stored at the showroom and godown.\nGST registration certificate in the name of Nishant Kumar Niraj trading as Pratyush Traders, with GSTIN 10AEXPN8541E3ZA, was collected.",
+   "source": "LLM",
+   "source_document": "claim documents (policy text excluded)",
+   "deterministic_or_llm": "llm_narrative",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Observations: stock comparison",
+   "value": "The stock statement indicated stock valued at Rs. 15,24,710 as safe/unaffected.",
+   "source": "DETERMINISTIC",
+   "source_document": "",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Purview: Cause of Loss",
+   "value": "However, the documents and evidence available point to a different peril.\n\nDuring the joint inspection conducted on 06-10-2026, physical evidence of fire damage was observed. The affected items list submitted by the Insured records electric rickshaws, Komaki X-one electric scooters, other electric scooters, and spare parts such as disk pads, bearings and side mirrors. The list describes the condition of the items as 'Fully Burnt', 'Fully Burned' and 'Partially damage'. The claim bill records three units of Komaki X-one (1.75) as 'Fully Burnt' and one unit of electric scooter (loader) as 'Fully Burned'.\n\nThe exact cause of the fire has not been conclusively established from the documents available and remains subject to further investigation.",
+   "source": "LLM",
+   "source_document": "claim documents (policy text excluded)",
+   "deterministic_or_llm": "llm_narrative",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Purview: Policy Validity",
+   "value": "The subject incident of loss occurred on 04-10-2026, while the policy period is valid from 26-09-2026 to 25-09-2027. Hence, the date of loss falls within the policy period and the policy was valid and in force as on the date of loss.",
+   "source": "DETERMINISTIC",
+   "source_document": "date of loss vs policy period (_policy_identity: schedule period, policy references)",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Purview: Place (Risk Location)",
+   "value": "The risk location was printed in the policy schedule as “A/C No- 508/2, At-Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301”. The place of loss recorded in the case record is “A/C No- 508/2, At-Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301”, while the written statement on record records the incident at “warehouse located at Chandwa”. Whether the loss occurred at the insured risk location requires confirmation.",
+   "source": "DETERMINISTIC",
+   "source_document": "loc_match(policy risk location, loss location)",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Purview: Property (Item Covered)",
+   "value": "The claim has been lodged for the 13 affected items listed under Affected Items / Specification. The policy schedule records ‘Stocks E- Rickshaw Showroom (No Basement and No Electric Charging Point )’ (Sum Insured Rs. 18,00,000) at the insured risk location. As the documents place the incident at a location other than the place of loss recorded in the case record, whether this cover responds to the loss, and whether the claimed property comes within its definition and terms, requires confirmation.",
+   "source": "POLICY+DETERMINISTIC",
+   "source_document": "applicable sum insured rows (si_decision) + affected items; incident-site conflict (_incident_locations)",
+   "deterministic_or_llm": "deterministic_template",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Purview: Risk Occupancy",
+   "value": "As per the policy, the type of premises/shop is described as ‘Motor Vehicle showroom including sales and service’. As per the available documents, the affected premises is used for storage of electric vehicles, e-rickshaws, e-scooters and related parts. Conformity of this use with the occupancy mentioned in the policy is not established from the documents available and is subject to verification.",
+   "source": "POLICY+LLM",
+   "source_document": "policy occupancy + fire_semantic.actual_premises_use / occupancy_conforms (else insured business evidence; conformity 'not established' when undetermined)",
+   "deterministic_or_llm": "deterministic_template+llm_judgement",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Purview: Insurable Interest",
+   "value": "The policy stands in the name of M/s. Pratyush Traders, and its schedule includes ‘Stocks E- Rickshaw Showroom (No Basement and No Electric Charging Point )’ as an insured interest. Union Bank Pakri Chowk Ara is named in the policy as the financial institution, under the Agreed Bank Clause. The insured's insurable interest in the affected property remains subject to verification of the relevant ownership and stock records to be submitted by the insured.",
+   "source": "POLICY+DETERMINISTIC",
+   "source_document": "insured named on the policy + schedule items (policy_particulars); ownership never asserted",
+   "deterministic_or_llm": "deterministic_template",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Insured's Claim",
+   "value": "The insured has intimated an estimated loss of Rs. 13,00,000 towards the affected items mentioned above.",
+   "source": "DETERMINISTIC",
+   "source_document": "template: estimatedLoss (case record)",
+   "deterministic_or_llm": "deterministic_template",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Insured's Claim: claimed contents (retained, not printed)",
+   "value": "Damage Acceserios - 30Pcn3ro: Rs. 9,000; Battery 6 PC x 2550: Rs. 15,300; charger 15pcs 2250: Rs. 33,750; wire clip 200 Pcs190: Rs. 38,000; E. Rikshaw - 1 PC: Rs. 11,500; E. Rikshaw - 1 PC: Rs. 1,20,000; Komaki X-one - 1.75 - 3PC - Fully Burnt: Rs. 2,28,060; Komaki X-one 1.5 - 25A. with Black - HFC: Rs. 40,428; & Scooty £4 - 3PC - 58300/-: Rs. 1,74,900; & Scooty (loader) 1PC: Rs. 44,000; Disk Pad - 12PC to 235: Rs. 2,820; Bearing - 12PC to 250: Rs. 3,000; Side mirror - 6PC to 230: Rs. 1,380",
+   "source": "CLAIM DOCUMENT",
+   "source_document": "fire_claimed_contents (claim bill lines as extracted; see _claim_bill_check)",
+   "deterministic_or_llm": "presentation_excluded",
+   "evidence_reference": "lines total Rs. 7,22,138"
+  },
+  {
+   "field": "Provision Amount paragraph",
+   "value": "The Insured estimated their loss at Rs. 13,00,000. The Sum Insured recorded for Stocks E- Rickshaw Showroom is Rs. 18,00,000; its applicability to this loss requires confirmation of the peril and the place of loss. Based on our physical inspection and preliminary verification, the underwriters are advised to maintain a precautionary reserve of Rs. [To Be Filled By User] at this stage, subject to the policy terms and revision on receipt of the required documents.",
+   "source": "DETERMINISTIC",
+   "source_document": "template: estimatedLoss + total sum insured + user input",
+   "deterministic_or_llm": "deterministic_template",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Status",
+   "value": "The status of our List of preliminary required documents (LOR) to the insured is not on record and requires confirmation.",
+   "source": "DETERMINISTIC",
+   "source_document": "no LOR date on record (lorDate / LOR date blank): the LOR is stated neither as shared nor as not shared - its status requires confirmation",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": ""
+  }
+ ],
+ "source_map": [
+  {
+   "value": "Ref. No.",
+   "source_class": "API",
+   "rule": "jobNo"
+  },
+  {
+   "value": "Insurers' Claim No.",
+   "source_class": "API",
+   "rule": "insuranceClaimNo; else the claim number the correspondence pairs with THIS policy number (policy_particulars); 'Awaited' is a display fallback only"
+  },
+  {
+   "value": "Insurer name + address",
+   "source_class": "API",
+   "rule": "insurerName + insAdd; policy issuing office when the API has no address; page markers / policy wording never an address"
+  },
+  {
+   "value": "Insured name + address",
+   "source_class": "API",
+   "rule": "insuredName + insuredAddress; the name ends at its legal form; a document supplies the address only when the API has none"
+  },
+  {
+   "value": "Policy type / number",
+   "source_class": "API",
+   "rule": "policyType / policyNo"
+  },
+  {
+   "value": "Period of insurance",
+   "source_class": "POLICY",
+   "rule": "the policy schedule's own period when the schedule is the printed policy number; else policyFrom / policyTo (API). A difference is a FACT_CONFLICT"
+  },
+  {
+   "value": "Date of loss",
+   "source_class": "API",
+   "rule": "dateLoss"
+  },
+  {
+   "value": "Date of intimation",
+   "source_class": "API",
+   "rule": "intimationDate"
+  },
+  {
+   "value": "Date of survey",
+   "source_class": "API",
+   "rule": "surveyDate (else survey notes) -- every survey day, printed as the case record states it (nothing appended)"
+  },
+  {
+   "value": "Place of loss",
+   "source_class": "API",
+   "rule": "lossAddress (else claim documents); a loss address that is where the survey was held is replaced by the claim documents' place of loss"
+  },
+  {
+   "value": "Survey location",
+   "source_class": "CLAIM DOCUMENT",
+   "rule": "where the survey was held, only when it is not the place of loss"
+  },
+  {
+   "value": "Cause of loss (claim)",
+   "source_class": "API",
+   "rule": "causeLoss, one line"
+  },
+  {
+   "value": "Estimated loss (as intimated)",
+   "source_class": "API",
+   "rule": "estimatedLoss ONLY; LOSS CLAIMED only from a claim bill / claim form amount (claim_bill_amount)"
+  },
+  {
+   "value": "Statement given by",
+   "source_class": "CLAIM DOCUMENT",
+   "rule": "the author the statement itself records (statement_by); the survey contact (held_in_presence_of) only when the statement names that person; never intematePerson"
+  },
+  {
+   "value": "LOR date (status)",
+   "source_class": "API",
+   "rule": "lorDate (or the LOR date the surveyor enters); none -> the LOR is not said to have been shared"
+  },
+  {
+   "value": "Type of shop",
+   "source_class": "POLICY",
+   "rule": "occupancy printed in the policy; else the insured's business as the documents state it (1-3 words)"
+  },
+  {
+   "value": "Risk location",
+   "source_class": "POLICY",
+   "rule": "risk location printed in the policy schedule"
+  },
+  {
+   "value": "Sum insured rows",
+   "source_class": "POLICY",
+   "rule": "applicable rows (explicit verdict); none -> the schedule's own items, read from the table geometry and accepted only when they add up to the printed total"
+  },
+  {
+   "value": "Excess",
+   "source_class": "POLICY",
+   "rule": "applicable excess rows; none -> the policy's own deductible clause as printed (grounded native read)"
+  },
+  {
+   "value": "Property definition",
+   "source_class": "POLICY",
+   "rule": "the policy's own definition of the insured category"
+  },
+  {
+   "value": "Property (item covered)",
+   "source_class": "POLICY",
+   "rule": "insured item the policy lists, matched to the claim documents by identifier"
+  },
+  {
+   "value": "Affected items",
+   "source_class": "CLAIM DOCUMENT",
+   "rule": "item name + specification (same logic as Engineering)"
+  },
+  {
+   "value": "Stock figures",
+   "source_class": "CLAIM DOCUMENT",
+   "rule": "stock statement: total / damaged / safe"
+  },
+  {
+   "value": "Claimed contents",
+   "source_class": "CLAIM DOCUMENT",
+   "rule": "claim letter / bill, never the policy"
+  },
+  {
+   "value": "Time of loss",
+   "source_class": "CLAIM DOCUMENT",
+   "rule": "statement / survey notes / fire report"
+  },
+  {
+   "value": "About the insured",
+   "source_class": "LLM",
+   "rule": "common narrative, generated once per case"
+  },
+  {
+   "value": "Circumstances of loss",
+   "source_class": "LLM",
+   "rule": "fire_circumstances (claim documents only)"
+  },
+  {
+   "value": "Eyewitness statement",
+   "source_class": "CLAIM DOCUMENT",
+   "rule": "fire_statement record: the COMPLETE statement (English source verbatim, else its complete English translation), never a summary; section omitted when there is none"
+  },
+  {
+   "value": "Nature & extent",
+   "source_class": "LLM",
+   "rule": "fire_nature_extent"
+  },
+  {
+   "value": "Observations (bullets)",
+   "source_class": "LLM",
+   "rule": "fire_observations"
+  },
+  {
+   "value": "Purview: cause of loss",
+   "source_class": "LLM",
+   "rule": "fire_pp_cause"
+  },
+  {
+   "value": "Premises / use / business / property match / occupancy conformity",
+   "source_class": "LLM",
+   "rule": "fire_semantic (judged against structured policy facts)"
+  },
+  {
+   "value": "Total sum insured",
+   "source_class": "POLICY",
+   "rule": "the policy's own printed total (in words AND digits, or a grounded native total); else the sum of printed rows"
+  },
+  {
+   "value": "Related policies",
+   "source_class": "POLICY",
+   "rule": "every other policy supplied with / named for this loss: its own number, claim, period, Sum Insured -- never added to the primary's; a duplicated cover flagged as possible concurrent cover"
+  },
+  {
+   "value": "Policy validity",
+   "source_class": "DETERMINISTIC",
+   "rule": "date of loss vs the policy schedule's period (repo_fill.apply_policy_identity); UNRESOLVED, with the evidence required, when a different policy reference or period conflicts"
+  },
+  {
+   "value": "Risk location match",
+   "source_class": "DETERMINISTIC",
+   "rule": "loc_match.location_match"
+  },
+  {
+   "value": "Time of day",
+   "source_class": "DETERMINISTIC",
+   "rule": "hour of the time of loss"
+  },
+  {
+   "value": "Stock comparison bullet",
+   "source_class": "DETERMINISTIC",
+   "rule": "stock statement figures, only when stated"
+  },
+  {
+   "value": "Differing ratings bullet",
+   "source_class": "DETERMINISTIC",
+   "rule": "item ratings the documents state differently, each with its source; a reading the same document's digital text disproves, or a rating the surveyor typed into Affected Items, settles that document's value"
+  },
+  {
+   "value": "Report Builder edits",
+   "source_class": "USER",
+   "rule": "a derived value the surveyor changed prints verbatim; an untouched one is recomposed from the current facts (_fire_seed)"
+  },
+  {
+   "value": "Insured's claim / Provision / Status sentences",
+   "source_class": "DETERMINISTIC",
+   "rule": "fixed templates, interpolated"
+  },
+  {
+   "value": "Preamble P2/P3, headings, labels",
+   "source_class": "STATIC",
+   "rule": "fixed report wording"
+  },
+  {
+   "value": "Status",
+   "source_class": "DETERMINISTIC",
+   "rule": "fixed LOR wording + the LOR date; no LOR date -> 'yet to be shared'"
+  },
+  {
+   "value": "Provision amount",
+   "source_class": "STATIC",
+   "rule": "To Be Filled By User (printed red) until the surveyor enters a reserve"
+  },
+  {
+   "value": "Insurable interest",
+   "source_class": "POLICY",
+   "rule": "the insured named on the policy + the schedule's interests; ownership never asserted, property of others named for confirmation; no policy facts -> To Be Filled By User"
+  }
+ ]
+}

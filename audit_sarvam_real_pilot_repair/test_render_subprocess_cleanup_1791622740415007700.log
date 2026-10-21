@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "D:\New_2.0\tools\test_render_subprocess_cleanup.py", line 82, in <module>
+    assert_clean("Fire ILA", fh, fh.generate(fh.handed()))
+  File "D:\New_2.0\tools\test_render_subprocess_cleanup.py", line 66, in assert_clean
+    before = owned(processes())
+                   ^^^^^^^^^^^
+  File "D:\New_2.0\tools\test_render_subprocess_cleanup.py", line 43, in processes
+    result = subprocess.run(["powershell.exe", "-NoProfile", "-Command", command],
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files\Python311\Lib\subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['powershell.exe', '-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'python|soffice|libreoffice|winword' } | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress"]' returned non-zero exit status 1.

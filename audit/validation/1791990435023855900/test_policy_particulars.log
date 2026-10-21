@@ -1,0 +1,84 @@
+
+S. Sum Insured (classified, then applicable, never the largest)
+  ok   S1 Engineering: one clear section SI prints
+  ok   S1 Fire: one clear section SI prints
+  ok   S2/S6 several sections: the applicable one, not the largest figure
+  ok   S3 section SI + its relevant sub-limit keep the hierarchy
+  ok   S3 Fire total counts the nested sub-limit once
+  ok   S4 a relevant add-on limit joins as a sub-limit; an unrelated one does not
+  ok   S5 money-in-transit loss: the transit limit, never the cash-in-safe limit
+  ok   S5 a section's own applicable SI on the section line prints (both departments)
+  ok   S5 the unrelated section SIs are candidates, never silently lost (Engineering)
+  ok   S5 ... and in Fire
+  ok   S5 Fire total = the applicable section figure
+  ok   S5 a breakup line and its own section row are not added twice
+  ok   S8/S9 liability and annual-estimated limits do not print unjudged-applicable
+  ok   S8/S9 every candidate carries an explicit type from its label, not its size
+  ok   S10 an excess / percentage in the SI column is never a Sum Insured
+  ok   S11 an unjudged row of an unengaged section never prints
+  ok   S12 Engineering: engaged section + row; the other heading gone
+  ok   S13 Fire: section figure + its component counted once
+  ok   S13 a schedule TOTAL line is never a section Sum Insured (no double count)
+  ok   S14 the same label + figure under two sections are two covers, not a duplicate
+
+X. Excess / deductible (explicit, classified, applicable only)
+  ok   X1/X9 explicit percentage excess of the engaged section prints (Engineering)
+  ok   X3/X4 an excess of an unengaged section does not print
+  ok   X5 an extension percentage is never an excess
+  ok   X5 classification: role named without excess wording -> not an excess; AOG '% of SI' stays one
+  ok   X8 Fire: only the applicable excess
+  ok   X5 the misclassified row stays a candidate with its reason
+  ok   X7 conflicting applicable excess values: both kept, conflict reported (Engineering)
+  ok   X7 ... and Fire
+  ok   X2 explicit fixed excess prints
+  ok   X10 excess of an engaged add-on section prints
+  ok   X6 no excess in the policy -> none printed
+
+P. Policy identity / period / validity (common)
+  ok   P1 the schedule's own period prints; the API value kept in provenance
+  ok   P1 the differing period is reported
+  ok   P2 loss outside the supplied period + another policy reference -> UNRESOLVED
+  ok   P2 the other reference is never adopted as the policy number
+  ok   P3 outside the period, nothing pointing elsewhere -> not valid
+  ok   P4 inside the period: valid, the other reference still recorded
+  ok   P5 a surveyor's own period is never replaced
+  ok   P6 a renewal/endorsement suffix is the same policy
+  ok   P7 a schedule of ANOTHER policy never supplies the period
+  ok   P8 'dd-MON-yy' schedule dates parse; existing formats unchanged
+
+N. Party names (common)
+  ok   N1 a person's shortened name is completed on agreeing documents
+  ok   N2 one document is not enough
+  ok   N3 two different completions -> unchanged
+  ok   N4 a trade name is another party
+  ok   N5 an entity's legal name is never altered
+  ok   N6 a too-short name is never extended
+  ok   N7 prefetch: completed name, the API's address, provenance names the API value
+
+K. Kind of loss and the Fire composer
+  ok   K1 cash robbery -> NON_PHYSICAL_LOSS
+  ok   K2 fire -> PHYSICAL_DAMAGE
+  ok   K3 burglary with a broken lock -> MIXED_LOSS
+  ok   K4 no evidence -> UNRESOLVED
+  ok   K4 narrative prose never flips the classification
+  ok   K5 affected item: money formatted, the row's recorded condition first, evidence context kept
+  ok   K6 non-physical preamble: no inspection / photographs of damage
+  ok   K7 a statement that records no author names nobody -- not the survey contact, never the intimating official
+  ok   K7 the survey contact is named when the statement itself records them as its author
+  ok   K7 the role follows the evidence (insured vs representative)
+  ok   K8 applicable SI total from the section's own figure
+  ok   K9 no excess in the policy -> 'not evidenced'
+  ok   K10 validity UNRESOLVED names the supplied period, the other reference and what is required
+  ok   K11 property covered: the applicable cover, definition question left open
+  ok   K12 actual use from evidence; conformity 'not established', never concluded
+  ok   K13 insured's claim: one amount sentence referring to the affected items (Cash)
+  ok   K14 claim > SI stated; reserve stays the surveyor's; no physical wording
+  ok   K15 non-physical section title
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_swze4z9b\tools\test_policy_particulars.py", line 426, in <module>
+    ok(all(_prov[k]["source"] not in ("", "missing") for k in (
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_swze4z9b\tools\test_policy_particulars.py", line 426, in <genexpr>
+    ok(all(_prov[k]["source"] not in ("", "missing") for k in (
+           ~~~~~^^^
+KeyError: 'Statement given by'

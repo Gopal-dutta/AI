@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_8bt1g0mz\tools\test_fire_ila.py", line 895, in <module>
+    _run()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_8bt1g0mz\tools\test_fire_ila.py", line 674, in _run
+    ok(_ew_intro.startswith("Written statement of the proprietor of the insured, M/s. Demo Garments "
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_8bt1g0mz\tools\test_fire_ila.py", line 45, in ok
+    assert cond, msg
+           ^^^^
+AssertionError: Eyewitness intro: the maker and date the statement records: 'The written statement of the proprietor of the insured, M/s. Demo Garments Showroom, was obtained, as per which the sequence of loss is quoted as under:'

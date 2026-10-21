@@ -1,0 +1,25 @@
+PASS Indian grouping normalizes losslessly
+PASS grounded amount comes from the cited evidence
+PASS provider-changed digits never enter the grounded result
+PASS identical table/flow representations produce one grounded number
+PASS conflicting table/flow representations fail closed
+PASS unrelated same-page generic words are not a representation conflict
+PASS an unresolved standalone invoice meaning stays unknown
+PASS Material Damage never overrides an invoice semantic conflict
+PASS Engineering fabrication wording never overrides an invoice semantic conflict
+PASS percentage digits remain parseable independently
+PASS component reconciliation is exact arithmetic only
+PASS unknown + strong P4 component relation + grounded policy-SI target refines to si_component
+PASS policy-SI source becomes a component only under a grounded policy-SI total
+PASS unknown component of unknown remains unknown
+PASS unknown component of invoice_value remains unknown
+PASS unknown component of sublimit remains unknown
+PASS invoice value never becomes an SI component through P4
+PASS exact arithmetic alone never creates SI semantics
+PASS 03986-shaped unknown Indigenous Machinery row refines under grounded CEV policy-SI
+PASS 03986-shaped component remains unknown when CEV is unknown
+PASS mapping transport wrapper/prefix/truncation stays failed closed
+PASS mapping transport wrapper/prefix/truncation stays failed closed
+PASS mapping transport wrapper/prefix/truncation stays failed closed
+PASS mapping transport wrapper/prefix/truncation stays failed closed
+controlled offline repairs: PASS

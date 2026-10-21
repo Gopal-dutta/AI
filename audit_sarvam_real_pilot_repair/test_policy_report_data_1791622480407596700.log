@@ -1,0 +1,111 @@
+
+A. Full policy extraction is preserved internally
+  PASS  A  every extracted row is still in the policy structure after the fill
+  PASS  A  what the report does not carry is offered as a candidate
+  PASS  A  every candidate states WHY it was held back
+
+B-C. The cap is a ceiling, never a target
+  PASS  B  the centralized cap is 6 (POLICY_REPORT_ITEM_CAP)
+  PASS  B  more than 6 relevant conditions -> at most 6 printed
+  PASS  B  ... and the section is not emptied (conditions)
+  PASS  B  more than 6 relevant exclusions -> at most 6 printed
+  PASS  B  ... and the section is not emptied (exclusions)
+  PASS  B  more than 6 relevant clauses -> at most 6 printed
+  PASS  B  ... and the section is not emptied (clauses)
+  PASS  B  more than 6 relevant add-on covers -> at most 6 printed
+  PASS  B  ... and the section is not emptied (add-on covers)
+  PASS  B  more than 6 relevant excess provisions -> at most 6 printed
+  PASS  B  ... and the section is not emptied (excess provisions)
+  PASS  C  three relevant warranties print three — the cap never pads
+  PASS  C  zero relevant exclusions -> an empty section, never a filler list
+  PASS  B  what the cap held back is reported to the surveyor
+  PASS  B  and each capped provision is offered back with that reason
+  PASS  B  the cap is ONE configurable, honoured without a code change
+  PASS  B  and it returns to its default when unset
+
+D. FALSE / NO VERDICT / truncated never leak back
+  PASS  D  a FALSE verdict is not printed
+  PASS  D  NO verdict is not printed either (fail closed)
+  PASS  D  the same rule on conditions
+  PASS  D  the one predicate still requires an EXPLICIT true verdict
+  PASS  D  'never judged' stays distinguishable from 'judged false'
+relevance re-judge answer for  was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+  PASS  D  a TRUNCATED relevance answer applies no verdict at all
+  PASS  D  ... and an unjudged row is therefore not printed
+  PASS  D  the structured-list marker is cleared BEFORE the rebuild, never after (popping it after re-opened the legacy regex refill)
+
+E. Repeated boilerplate is collapsed before the cap is spent
+  PASS  E  a condition the policy reprints appears once
+  PASS  E  the collapse is reported, not silent
+  PASS  E  headings are structure and are never collapsed
+
+F. Claim-aware section gating
+  PASS  F  a section is applicable only where a COVERAGE row engages this loss
+  PASS  F  a provision of an unengaged section does not reach the report even with a true verdict
+  PASS  F  that section's sum insured is kept as EVIDENCE with a false verdict
+  PASS  F  ... and is not printed in the Sum Insured table
+  PASS  F  the reason given is the section, not the row
+  PASS  F  a single-section policy is never gated — there is nothing to gate
+  PASS  F  gating with no evidence to act on does nothing, it never empties a case
+
+G. Sum Insured applicability
+  PASS  G  Qzz Stocks: the declared schedule value stays in the DATA
+  PASS  G  Qzz Contents: the declared schedule value stays in the DATA
+  PASS  G  Qzz Plant and Machinery: the declared schedule value stays in the DATA
+  PASS  G  the value the loss engages is APPLICABLE
+  PASS  G  an explicit FALSE beside a tied section-mate is NOT APPLICABLE
+  PASS  G  an UNDECIDED row beside a tied section-mate is UNCERTAIN, not promoted
+  PASS  G  the pass's own reason is preserved beside the row
+  PASS  G  both are Sum Insured candidates, one click away
+  PASS  G  the renderer keeps exactly what the pipeline marked, no more, no less
+  PASS  G  only the applicable value reaches the rendered table
+  PASS  G  engaged section: undecided preserved, explicit false held, other section out: {'Qzz Machinery': 'applicable', 'Qzz Building': 'not_applicable', 'Qzz Marine Stock': 'not_applicable'}
+  PASS  G  no section established: undecided schedule values are UNCERTAIN, not dumped
+  PASS  G  a surveyor selection always prints
+
+H. Sum Insured typing
+  PASS  H  a percentage is not a sum insured
+  PASS  H  'Market Value' is a basis, not a value — held as a candidate
+  PASS  H  ... and the candidate says so
+  PASS  H  'Not Applicable' does not reach the table as a value
+  PASS  H  a condition's wording can never become a Sum Insured row
+  PASS  H  ... and it is reported as provision wording, not as a missing value
+  PASS  H  an unjudged row with no figure is not printed (nothing to state)
+  PASS  H  a declared ZERO is recognised as a real, stated policy value
+  PASS  H  ... and a genuine figure is never mistaken for one
+  PASS  H  a RELEVANT declared zero prints, and prints as the policy wrote it
+  PASS  H  0 and blank are rendered as different things
+  PASS  H  the one qualifier decides, at build time and at render time
+
+I. One authoritative final policy dataset
+  PASS  I  the Builder's policy data IS the report's policy data
+  PASS  I  the applicable sum insured reaches BOTH renderers
+  PASS  I  Qzz Contents (not tied to this loss) reaches NEITHER renderer
+  PASS  I  Qzz Plant and Machinery (not tied to this loss) reaches NEITHER renderer
+  PASS  I  a held-back provision reaches neither
+  PASS  I  an unengaged section reaches neither
+  PASS  I  PDF and DOCX print the SAME capped set
+  PASS  I  no renderer re-reads raw policy text (structural: both take raw_fields)
+
+J. Repeated prefetch is idempotent
+  PASS  J  the same evidence produces byte-identical policy lists
+  PASS  J  ... and byte-identical Sum Insured rows
+  PASS  J  re-running over its own output does not duplicate candidates
+  PASS  J  regenerating the report changes no policy content
+
+K. Diagnostics are surveyor data, not report content and not a dump
+  PASS  K  POLICY_ITEMS_NOT_RELEVANT is never printed for the client
+  PASS  K  SI_NON_MONETARY_ROWS is never printed for the client
+  PASS  K  ADDON_LIMIT_NOT_TABULATED is never printed for the client
+  PASS  K  POLICY_ITEMS_CAPPED is never printed for the client
+  PASS  K  DUPLICATE_POLICY_ITEM is never printed for the client
+  PASS  K  a diagnostic names a few examples and COUNTS the rest
+  PASS  K  ... and never carries a whole clause's wording
+
+L. Case isolation and document-agnostic behaviour
+  PASS  L  a case with no policy document invents no policy content
+  PASS  L  and nothing leaks from the other case built in this process
+  PASS  L  a policy with no sections at all still reports its relevant provision
+  PASS  L  ... and no Sum Insured table is invented for it
+
+86 checks, 0 failed

@@ -1,0 +1,241 @@
+{
+ "saved_asset_source_revision": "99d918e93af5e77b02ed640824899d42a449f4185b130fbf2691203420b57d59",
+ "recomputed_source_revision": "99d918e93af5e77b02ed640824899d42a449f4185b130fbf2691203420b57d59",
+ "narrative_stale_by_revision": false,
+ "doc_types": {
+  "Statement.jpg": "GENERAL",
+  "MOM.jpg": "MOM",
+  "Policy.pdf": "POLICY",
+  "List of Damaged Items.jpg": "GENERAL",
+  "Intimation Mail.pdf": "INTIMATION"
+ },
+ "doc_type_review": {
+  "Statement.jpg": {
+   "type": "GENERAL",
+   "content": "STATEMENT",
+   "name_hint": ""
+  }
+ },
+ "type_review_notes": [
+  " DOCUMENT_TYPE_REVIEW: 'Statement.jpg' is treated as GENERAL, its content now reads as STATEMENT (it was extracted as GENERAL - a re-extraction re-types it)"
+ ],
+ "consistency_findings": [
+  {
+   "check": 1,
+   "code": "REPLACEMENT_REFERENCE",
+   "section": "observations",
+   "detail": "the observations states 160 kVA for what it describes as replacement equipment; the affected-items table states 63 kVA, 100 kVA",
+   "severity": "major",
+   "category": "Replacement equipment",
+   "action": "Confirm the sentence describes replacement equipment and never presents it as the damaged unit.",
+   "text": "The statement further records that the damaged pole and transformers were replaced on the same day (28-09-2026) with a 160 kVA and a 100 kVA transformer to restore electricity supply.",
+   "values": [
+    "160 kVA (observations)",
+    "63 kVA, 100 kVA (affected-items table)"
+   ],
+   "evidence": [
+    {
+     "document": "List of Damaged Items.jpg",
+     "label": "",
+     "page": "1"
+    }
+   ]
+  },
+  {
+   "check": 5,
+   "code": "ALLEGATION_AS_FINDING",
+   "section": "nature",
+   "detail": "'On 28-09-2026 at approximately 08:00 AM, an incident occurred at Bikaner City, Bikaner, Rajasthan.' rests only on a reported account (Intimation Mail.pdf, MOM.jpg) and is not attributed to it",
+   "severity": "major",
+   "category": "Source attribution",
+   "action": "Attribute the sentence to the document that reports it, or record the evidence that establishes it.",
+   "text": "On 28-09-2026 at approximately 08:00 AM, an incident occurred at Bikaner City, Bikaner, Rajasthan.",
+   "values": [],
+   "evidence": [
+    {
+     "document": "Intimation Mail.pdf",
+     "label": "reported account",
+     "page": null
+    },
+    {
+     "document": "MOM.jpg",
+     "label": "reported account",
+     "page": 1
+    }
+   ]
+  },
+  {
+   "check": 5,
+   "code": "ALLEGATION_AS_FINDING",
+   "section": "nature",
+   "detail": "'The affected property comprises one 100 kVA transformer bearing serial number 120333 and one 63 kVA transformer bearing serial number 120325.' rests only on a reported account (Intimation Mail.pdf) and is not attributed to it",
+   "severity": "major",
+   "category": "Source attribution",
+   "action": "Attribute the sentence to the document that reports it, or record the evidence that establishes it.",
+   "text": "The affected property comprises one 100 kVA transformer bearing serial number 120333 and one 63 kVA transformer bearing serial number 120325.",
+   "values": [],
+   "evidence": [
+    {
+     "document": "Intimation Mail.pdf",
+     "label": "reported account",
+     "page": 6
+    }
+   ]
+  },
+  {
+   "check": 5,
+   "code": "ALLEGATION_AS_FINDING",
+   "section": "nature",
+   "detail": "'The 63 kVA transformer sustained damage to the following parts: Fim Damage on one side, which is bent; the HT Bushing; the LT Terminal Box, which is bent; the B' rests only on a reported account (Intimation Mail.pdf, List of Damaged Items.jpg) and is not attributed to it",
+   "severity": "major",
+   "category": "Source attribution",
+   "action": "Attribute the sentence to the document that reports it, or record the evidence that establishes it.",
+   "text": "The 63 kVA transformer sustained damage to the following parts: Fim Damage on one side, which is bent; the HT Bushing; the LT Terminal Box, which is bent; the Breather; and oil leakage.",
+   "values": [],
+   "evidence": [
+    {
+     "document": "Intimation Mail.pdf",
+     "label": "reported account",
+     "page": 6
+    },
+    {
+     "document": "List of Damaged Items.jpg",
+     "label": "reported account",
+     "page": null
+    }
+   ]
+  },
+  {
+   "check": 5,
+   "code": "ALLEGATION_AS_FINDING",
+   "section": "cause",
+   "detail": "'On 28-09-2026 at approximately 08:00 AM, an incident occurred near Sahitya Academy, Murlidhar Vyas Colony, Bikaner.' rests only on a reported account (Intimation Mail.pdf, MOM.jpg) and is not attributed to it",
+   "severity": "critical",
+   "category": "Source attribution",
+   "action": "Attribute the sentence to the document that reports it, or record the evidence that establishes it.",
+   "text": "On 28-09-2026 at approximately 08:00 AM, an incident occurred near Sahitya Academy, Murlidhar Vyas Colony, Bikaner.",
+   "values": [],
+   "evidence": [
+    {
+     "document": "Intimation Mail.pdf",
+     "label": "reported account",
+     "page": null
+    },
+    {
+     "document": "MOM.jpg",
+     "label": "reported account",
+     "page": 1
+    }
+   ]
+  },
+  {
+   "check": 8,
+   "code": "CHRONOLOGY_REPEATED",
+   "section": "nature",
+   "detail": "the nature restates the dated incident the Circumstances of Loss already narrates",
+   "severity": "major",
+   "category": "Repetition",
+   "action": "Keep the incident chronology in Circumstances of Loss and remove it from this section.",
+   "text": "On 28-09-2026 at approximately 08:00 AM, an incident occurred at Bikaner City, Bikaner, Rajasthan.",
+   "values": [],
+   "evidence": []
+  },
+  {
+   "check": 8,
+   "code": "CHRONOLOGY_REPEATED",
+   "section": "observations",
+   "detail": "the observations restates the dated incident the Circumstances of Loss already narrates",
+   "severity": "major",
+   "category": "Repetition",
+   "action": "Keep the incident chronology in Circumstances of Loss and remove it from this section.",
+   "text": "According to the written statement dated 04-10-2026 by the Senior Executive, on 28-09-2026 at approximately 08:00 AM, information was received through mobile that transformers had fallen near Sahitya Academy, Murlidhar Vyas Colony, Bikaner, reportedly due to an overloaded vehicle hitting the overhead line.",
+   "values": [],
+   "evidence": []
+  },
+  {
+   "check": 8,
+   "code": "INVENTORY_REPEATED",
+   "section": "nature",
+   "detail": "the nature names 10 of the 12 affected items the table already lists",
+   "severity": "major",
+   "category": "Repetition",
+   "action": "Group the items instead of re-listing the affected-items table.",
+   "text": "",
+   "values": [],
+   "evidence": []
+  }
+ ],
+ "package_summary": {
+  "version": "fe2",
+  "chronology": 7,
+  "mechanism": 3,
+  "statements": 1,
+  "inventory": 12,
+  "other_damage": 0,
+  "policy": {
+   "scope_restrictions": [
+    {
+     "page": 1,
+     "subject": "T&D lines",
+     "text": "Warranted that T&D lines are not covered under this policy"
+    }
+   ],
+   "location_scope": {
+    "annexure": true,
+    "area_clause": "The entire city area under the DFA jurisdiction- Covered basis the SI and location details given accordingly.",
+    "count": 51,
+    "page": 1,
+    "text": "Risk location- Total 51 No. of locations covered details as per attached annexure."
+   },
+   "coinsurance": [
+    {
+     "insurer": "Bajaj General Insurance Limited",
+     "own_share": true,
+     "page": 1,
+     "share": "50%"
+    },
+    {
+     "insurer": "ICICI Lombard General Insurance Company Limited (Delhi Branch)",
+     "own_share": false,
+     "page": 1,
+     "share": "40%"
+    },
+    {
+     "insurer": "SBI General Insurance Company Limited (Ahmedabad)",
+     "own_share": false,
+     "page": 1,
+     "share": "10%"
+    }
+   ],
+   "financiers": [
+    "ICICI Bank Limited",
+    "RBL Bank Limited",
+    "Axis bank Limited"
+   ],
+   "applicable_terms": [],
+   "limits": []
+  },
+  "conflicts": 4
+ },
+ "package_survey": {
+  "records": [
+   {
+    "document": "MOM.jpg",
+    "label": "minutes of meeting",
+    "page": null,
+    "kind": "reported",
+    "reliable": false
+   }
+  ],
+  "our_observation_allowed": false,
+  "attendees": "Dilip Kumar, Senior Executive (representative of the insured)",
+  "dates": "2026-10-04",
+  "place_of_loss_case_record": "Bikaner City Bikaner Rajasthan",
+  "place_of_loss_documents": "",
+  "survey_site": "",
+  "repair_site": "",
+  "notes": [
+   "FIRE_OCR_UNCORROBORATED: MOM.jpg reads the survey location as 'Colony Bikram' - 'bikram' is stated by no other source and the document's handwriting transcription is unreliable - not printed, verify against the source"
+  ]
+ }
+}

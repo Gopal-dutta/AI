@@ -1,0 +1,128 @@
+
+1/2/3/8. Case selected, documents indexed, Chat answers
+Reranker unavailable, falling back to lexical/vector fusion only: 'NoneType' object has no attribute 'endswith'
+  PASS  HTTP 200 for a case with indexed documents
+  PASS  an answer string is returned
+  PASS  the response names the case it answered for
+  PASS  an answered question carries its sources
+  PASS  each source names its file
+  PASS  each source names a page
+  PASS  every cited file really belongs to this case
+  PASS  more than one document available for the selection scenario
+  PASS  the stub is what answered (no provider call was made)
+
+4. Empty query
+  PASS  an empty question is refused at the edge ('')
+  PASS  and it is not a 500
+  PASS  an empty question is refused at the edge ('   ')
+  PASS  and it is not a 500
+  PASS  an empty question is refused at the edge ('\n\t ')
+  PASS  and it is not a 500
+
+5. Unknown case
+  PASS  an unknown case is answered, not an exception
+  PASS  the answer is the not-found sentence
+  PASS  and it cites nothing
+
+6/7. Case A -> case B, and the same insured in two cases
+Reranker unavailable, falling back to lexical/vector fusion only: 'NoneType' object has no attribute 'endswith'
+Reranker unavailable, falling back to lexical/vector fusion only: 'NoneType' object has no attribute 'endswith'
+  PASS  both cases answer with HTTP 200
+  PASS  case A cites only its own documents
+  PASS  case A cites nothing from the other case
+  PASS  case B cites only its own documents
+  PASS  case B cites nothing from the other case
+Reranker unavailable, falling back to lexical/vector fusion only: 'NoneType' object has no attribute 'endswith'
+  PASS  returning to case A still answers for case A
+  PASS  no document from case B leaked into the answer for case A
+  PASS  policy_no is never remembered across cases for the same insured
+  PASS  date_of_loss is never remembered across cases for the same insured
+  PASS  location_of_loss is never remembered across cases for the same insured
+  PASS  si_ai_rows is never remembered across cases for the same insured
+  PASS  incident_in_brief is never remembered across cases for the same insured
+  PASS  claim_bill_amount is never remembered across cases for the same insured
+  PASS  cctv_detail is never remembered across cases for the same insured
+  PASS  policy_period is never remembered across cases for the same insured
+  PASS  insurer_claim_no is never remembered across cases for the same insured
+  PASS  insured is a company fact and may be remembered
+  PASS  insured_address is a company fact and may be remembered
+
+9. Chat -> Report -> Chat
+Reranker unavailable, falling back to lexical/vector fusion only: 'NoneType' object has no attribute 'endswith'
+  PASS  the report prefetch read answers without an exception
+Reranker unavailable, falling back to lexical/vector fusion only: 'NoneType' object has no attribute 'endswith'
+  PASS  chat still answers after a report read
+  PASS  the case context is unchanged across the round trip
+  PASS  query_engine never imports precompute_report_assets
+  PASS  query_engine never imports build_repo
+  PASS  query_engine never imports extract_pdf_text
+  PASS  query_engine never imports ingest_files
+
+10/11/12. Provider error, malformed answer, truncated answer
+Reranker unavailable, falling back to lexical/vector fusion only: 'NoneType' object has no attribute 'endswith'
+  PASS  provider error: a controlled HTTP status, never an unhandled crash
+  PASS  provider error: a failure is reported with a message
+Reranker unavailable, falling back to lexical/vector fusion only: 'NoneType' object has no attribute 'endswith'
+  PASS  malformed answer: a controlled HTTP status, never an unhandled crash
+  PASS  malformed answer: an answer string is returned
+  PASS  malformed answer: the case is still named correctly
+  PASS  malformed: the completion helper still reports an outcome for the call
+  PASS  malformed: the answer is a plain string, never a parsed structure the report could read
+Reranker unavailable, falling back to lexical/vector fusion only: 'NoneType' object has no attribute 'endswith'
+  PASS  empty answer: a controlled HTTP status, never an unhandled crash
+  PASS  empty answer: an answer string is returned
+  PASS  empty answer: the case is still named correctly
+  PASS  empty answer: the user is told, not handed a blank answer
+Reranker unavailable, falling back to lexical/vector fusion only: 'NoneType' object has no attribute 'endswith'
+  PASS  truncated answer: a controlled HTTP status, never an unhandled crash
+  PASS  truncated answer: an answer string is returned
+  PASS  truncated answer: the case is still named correctly
+  PASS  truncated: the cut-off text is not served as the answer
+
+Frontend: every backend outcome renders, none raises
+2026-10-12 13:55:31.713 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-12 13:55:31.713 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-12 13:55:31.713 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-12 13:55:31.713 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-12 13:55:31.713 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+  PASS  an answer with sources: the composer does not raise
+  PASS  an answer with sources: the question and an answer are both stored
+  PASS  an answer with sources: the assistant message is never blank (a blank bubble is the white screen)
+  PASS  an answer with sources: sources are a list, whatever arrived
+  PASS  an answer with sources: the citation rows render
+  PASS  an answer with no sources (the /history reload shape): the composer does not raise
+  PASS  an answer with no sources (the /history reload shape): the question and an answer are both stored
+  PASS  an answer with no sources (the /history reload shape): the assistant message is never blank (a blank bubble is the white screen)
+  PASS  an answer with no sources (the /history reload shape): sources are a list, whatever arrived
+  PASS  an answer with no sources (the /history reload shape): the citation rows render
+  PASS  the not-found sentence: the composer does not raise
+  PASS  the not-found sentence: the question and an answer are both stored
+  PASS  the not-found sentence: the assistant message is never blank (a blank bubble is the white screen)
+  PASS  the not-found sentence: sources are a list, whatever arrived
+  PASS  the not-found sentence: the citation rows render
+  PASS  a backend error payload: the composer does not raise
+  PASS  a backend error payload: the question and an answer are both stored
+  PASS  a backend error payload: the assistant message is never blank (a blank bubble is the white screen)
+  PASS  a backend error payload: sources are a list, whatever arrived
+  PASS  a backend error payload: the citation rows render
+  PASS  an empty payload: the composer does not raise
+  PASS  an empty payload: the question and an answer are both stored
+  PASS  an empty payload: the assistant message is never blank (a blank bubble is the white screen)
+  PASS  an empty payload: sources are a list, whatever arrived
+  PASS  an empty payload: the citation rows render
+  PASS  a payload with an unexpected shape, narrowed at the boundary: the composer does not raise
+  PASS  a payload with an unexpected shape, narrowed at the boundary: the question and an answer are both stored
+  PASS  a payload with an unexpected shape, narrowed at the boundary: the assistant message is never blank (a blank bubble is the white screen)
+  PASS  a payload with an unexpected shape, narrowed at the boundary: sources are a list, whatever arrived
+  PASS  a payload with an unexpected shape, narrowed at the boundary: the citation rows render
+  PASS  sources with missing keys: the composer does not raise
+  PASS  sources with missing keys: the question and an answer are both stored
+  PASS  sources with missing keys: the assistant message is never blank (a blank bubble is the white screen)
+  PASS  sources with missing keys: sources are a list, whatever arrived
+  PASS  sources with missing keys: the citation rows render
+  PASS  switching case clears state without raising
+  PASS  case A's messages are gone after the switch
+  PASS  case A's file list is gone after the switch
+
+96 checks, 0 failed
+provider calls: 13 (all stubbed, zero cost)

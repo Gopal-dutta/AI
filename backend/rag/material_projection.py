@@ -54,7 +54,7 @@ def project(repo, fields, prov=None, *, marine=False):
     prov = prov if prov is not None else {}
     shortage, cargo, notes = [], [], []
     for source, row, rel, reason in relationships(repo):
-        if rel == 'DAMAGED_PROPERTY':
+        if rel in ('DAMAGED_PROPERTY', 'GROUP_PARENT'):     # a parent prints as its parts' group heading
             continue
         text = row_text(row).replace(';', ',')
         if marine and rel == 'SHORTAGE':

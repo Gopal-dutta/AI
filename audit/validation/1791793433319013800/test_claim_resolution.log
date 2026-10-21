@@ -1,0 +1,43 @@
+C1. The matrix
+  ok   C1 one policy + one paired claim
+  ok   C1 one policy + two claims paired with it -> CLAIM_NO_CONFLICT
+  ok   C1 two policies + two claims: each policy gets its own, never swapped
+  ok   C1 paired beats unpaired
+  ok   C1 the case record's claim for the primary policy
+  ok   C1 the case record's claim for a RELATED policy is never borrowed
+  ok   C1 nothing -> missing
+  ok   C1 one policy + one unpaired claim
+  ok   C1 two policies + one unpaired claim -> conflict
+  ok   C1 duplicate references are one claim
+  ok   C1 correspondence and case record disagree -> conflict, both named
+  ok   C1 every candidate: claim, policy, source, relationship, reason
+
+C2. The surveyor's selection
+  ok   C2 untouched conflict: nothing printed as settled
+  ok   C2 header selection wins
+  ok   C2 an echoed 'Awaited' is not a selection
+  ok   C2 a Builder edit (manual) wins
+
+C3. The real path
+  ok   C3 Fire ILA a conflict hands the Builder candidates and no pre-chosen number
+  ok   C3 Fire ILA untouched: the user slot prints, neither candidate
+  ok   C3 Fire ILA selection QZCLM-CORR-0001 prints identically in DOCX and PDF, the other never
+  ok   C3 Fire ILA selection SYN-CLM-0001 prints identically in DOCX and PDF, the other never
+  ok   C3 Fire ILA no competition: the case record's claim number prints as before
+  ok   C3 Engineering ILA a conflict hands the Builder candidates and no pre-chosen number
+  ok   C3 Engineering ILA untouched: the user slot prints, neither candidate
+  ok   C3 Engineering ILA selection QZCLM-CORR-0001 prints identically in DOCX and PDF, the other never
+  ok   C3 Engineering ILA selection SYN-ENG-CLM-9 prints identically in DOCX and PDF, the other never
+  ok   C3 Engineering ILA no competition: the case record's claim number prints as before
+
+C4. The Builder's candidate view
+2026-10-12 13:55:52.150 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-12 13:55:52.150 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-12 13:55:52.150 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-12 13:55:52.152 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-12 13:55:52.153 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+  ok   C4 claim / policy / source / reason, plain
+  ok   C4 a malformed value shows nothing
+  ok   zero provider / network calls
+
+claim resolution: 29 checks, 0 failed

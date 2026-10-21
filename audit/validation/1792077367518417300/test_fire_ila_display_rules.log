@@ -1,0 +1,116 @@
+A. API display precedence (Fire ILA)
+  ok   A1 the Builder is handed the API period in its field: '01-04-2026 To 31-03-2027'
+  ok   A1 type / place / cause handed as the case record's
+  ok   A1 the documents' place of loss is a conflict on the Builder's screen
+  ok   A2 PERIOD OF INSURANCE prints the case record's period: 'From 01-04-2026 To 31-03-2027'
+  ok   A2 ... in DOCX and PDF
+  ok   A3 validity states both periods, never 'the policy states' an API value: 'The subject incident of loss occurred on 30-09-2026. The case record states the period of insurance as 01-04-2026 to 31-03-2027, while the policy schedule supplied (Policy No. SYN/BLUS/2026/1111) states it as 01-07-2025 to 30-06-2026. The d'
+  ok   A3 the schedule's period kept in provenance
+  ok   A4 POLICY TYPE & NO. shows the case record's product: 'Bharat Laghu Udyam Suraksha Policy\nSYN/BLUS/2026/1111'
+  ok   A5 PLACE OF LOSS prints the case record's place: 'Qzz Rewinding Works, Plot 77, Qzz Industrial Area, Faridabad'
+  ok   A5 the place purview states both readings and concludes nothing
+  ok   A6 FLOOD stays in the designated API cause field
+  ok   A7 place conflict kept for the gate
+  ok   A7 FINAL refused while the place of loss is unreconciled
+  ok   A8 Builder values never displace the case record's date / cause / period
+  ok   A8 a header echo never displaces the case record's policy number / type
+  ok   A8 each typed value is named to the surveyor (API_DISPLAY_KEPT)
+  ok   A8 the typed value kept in provenance
+  ok   A9 an explicit attributed override prints, auditable
+  ok   A10 idempotent
+  ok   A11 a blank API value locks nothing (blank is not zero, nothing invented)
+  ok   A11 a cached value with no API behind it is not 'restored' from guesswork
+  ok   A12 no value crosses amount roles (estimate vs formal claim)
+  ok   A13 the prefetch / API payload is never changed
+  ok   A zero provider / network calls
+  ok   A14 Engineering ILA unchanged: the schedule's period prints
+  ok   A15 the case record's place is displayed, never taken as where the loss occurred (a document records another site): ' while a claim document records the incident at “Qzz Godown, Plot 44, Qzz Nagar, Faridabad”. Whether the loss occurred at the insured risk location requires confirmation.'
+  ok   A15 ... and display precedence is never proof of cover: 'rded in the case record, whether this cover responds to the loss, and whether the claimed property comes within its definition and terms, requires confirmation.'
+  ok   A15 the case record's place is displayed, never taken as where the loss occurred (no document records the site): '“Plot 9, Sector 4, Faridabad, Haryana 121004”. The case record gives the same address as the place of loss; no claim document separately records the site of the incident.'
+  ok   A15 ... and display precedence is never proof of cover: ' (Sum Insured Rs. 10,00,000). Whether the claimed property comes within the definition and terms of this cover is subject to verification of the policy wording.'
+
+B. Inline capitalisation (Fire ILA)
+  ok   B1 an uppercase address under 70% of its sentence takes natural capitalisation
+  ok   B2 names restyled; GSTIN, identifier, acronym, rating kept: 'The invoices are in the name of Qznish Kumar Qziraj trading as Qztyush Traders, with GSTIN 10AEXPN8541E3ZA and a SGL MAKE 2100 KW generator.'
+  ok   B3 a bank / branch name
+  ok   B4 untouched: 'The CCTV DVR and HDFC BANK record were seen.'
+  ok   B4 untouched: 'A lone SHOUT stays.'
+  ok   B4 untouched: 'Policy No. 12345/11/2026/000123 issued.'
+  ok   B4 untouched: 'Mixed Case Stays Mixed.'
+  ok   B5 idempotent
+  ok   B6 Builder == model == DOCX == PDF for the restyled address
+  ok   B6 ... and the business name, its GSTIN untouched
+  ok   B7 the quoted statement is untouched
+  ok   B8 upper-case headings kept
+  ok   B9 non-Fire prose keys keep the whole-sentence rule (no segment restyle)
+  ok   B10 a surveyor's own edit prints as typed
+  ok   B11 the Fire Builder is handed About the Insured in natural capitalisation, GSTIN / acronym untouched: 'e of electric scooters, with its principal place of business at Flat No - 03, Qzzit Complex, Pakri, Qzzrah, Bihar 802301, and is registered '
+  ok   B11 Builder == model == DOCX == PDF
+  ok   B11 the handed copy posted back is not a surveyor edit
+  ok   B11 the shared stored narrative is not re-cased (prefetch / report data keep the source text)
+  ok   B11 a surveyor's own About the Insured prints as typed
+  ok   B11 the Engineering ILA of the same text is unchanged (the whole-sentence rule only)
+
+C. Alignment
+  ok   C1 Fire DOCX: no narrative body paragraph is justified (37 checked)
+  ok   C2 band headings keep their alignment
+  ok   C3 no repeated spaces in DOCX paragraphs
+  ok   C4 PDF: no stretched word gap in a narrative line (max 0.34 em over 825 gaps)
+  ok   C5 Fire PDF narrative styles are left-aligned (paragraphs, bullets, purview, quote)
+  ok   C6 the Engineering DOCX keeps its justified body
+
+D. Statement attribution and completeness
+  ok   D1 a bill-only amount is never the statement's: ''
+  ok   D2 an API-only number is never attributed to the statement
+  ok   D3 a timing the statement does not state: ''
+  ok   D3 an unattributed range no document states is removed (5 and 10 found apart are not '5 to 10')
+  ok   D4 the statement's own timing, attributed, stays
+  ok   D5 never moved onto the statement by word share: ''
+  ok   D5b a wrong attribution moves to the ONE document that records the figures and words (OCR spelling / plural tolerated): 'As recorded in the claim form, 30 pieces of accessories, 6 batteries, '
+  ok   D6 a figure the statement does state stays attributed: 'According to the written statement on record, the loss is about Rs. 9,74,135.'
+  ok   D6a an unusable statement supplies nothing, however cited: 'He further stated that the godown was engulfed in '
+  ok   D6a an unusable statement supplies nothing, however cited: 'The statement records that several vehicles had be'
+  ok   D6a an unusable statement supplies nothing, however cited: 'According to the written statement on record, the '
+  ok   D6b re-attributed to the document that records the whole fact: 'As recorded in the documents on record, the owner was at the Pakri outlet about '
+  ok   D6c never credited to a document holding only one of its figures: ''
+  ok   D6d '100 metres' with only an amount / count 100 on record: removed
+  ok   D6d ... kept where a document records 100 metres
+  ok   D6e the ledger's statement entries never become case-record evidence
+  ok   D7 UNACCOUNTED statement supports no attributed summaries
+  ok   D7 INCOMPLETE statement supports no attributed summaries
+  ok   D7 COMPLETE statement supports attributed summaries
+  ok   D8 an UNACCOUNTED statement blocks FINAL with its own reason
+  ok   D9 CIRCUMSTANCES -> STATEMENT OF EYEWITNESS -> NATURE & EXTENT
+  ok   D9 the full English statement between Quote and Unquote, never a summary
+  ok   D9 labelled: completeness not established, the unclear passage; a draft in its record: ['Completeness not established — whether the text below covers the whole source has not been checked.', '1 passage(s) of the source are marked unreadable or unclear in the text below.']
+  ok   D10 FINAL refused for an UNACCOUNTED statement
+  ok   D11 the quotation survives ordinary narrative cleanup unchanged
+  ok   D zero provider / network calls
+
+E. Statement-only narrative claims (no numbers, no technical units)
+  ok   E1 a figure-free sentence only the unusable statement records is withheld: 'On arrival, thick black smoke was seen r' -> "TESTIMONY_ONLY_UNVERIFIED (only the written statement on record records 'thick', 'black', 'smoke', 'rising', '"
+  ok   E1 a figure-free sentence only the unusable statement records is withheld: 'The shed had a small fire extinguisher, ' -> "TESTIMONY_ONLY_UNVERIFIED (only the written statement on record records 'shed', 'small', 'extinguisher'; its c"
+  ok   E1 the same fact in other words (a godown IS a warehouse) is still the statement's
+  ok   E2 a claim document recording the same fact keeps the sentence
+  ok   E3 never decided by one shared word: 'Smoke was seen near the ceiling of the shop during our inspection.'
+  ok   E3 never decided by two place names only: "The insured's shop and store were not part of our inspection."
+  ok   E4 a clock time only the statement states is withheld -- 9 and 30 found elsewhere (a carton / packet count) do not support it
+  ok   E4 ... and kept where a claim document records that time
+  ok   E5 a vague attribution ('reportedly') to an unusable statement supports nothing
+  ok   E6 a usable (COMPLETE / verified) statement: the unattributed fact stands only as its account: 'According to the written statement on record, on arrival, thick black smoke was seen rising from the rear shed.'
+  ok   E6 an attributed statement fact stays as written
+  ok   E6 a statement-only fact is never 'our observation', and never 'the statement says we observed'
+  ok   E1 the policy's own particulars support About the Insured, never a loss section
+  ok   E7 other report families are unchanged (no statement contract there)
+  ok   E8 a surveyor's edit is never rewritten; each statement-only sentence is named for review
+  ok   E8 ... its notes replaced, never accumulated
+  ok   E8 ... the Builder's Observations text too
+  ok   E9 withheld everywhere: Builder, model, DOCX, PDF
+  ok   E9 ... and recorded for review (removal record, surveyor note)
+  ok   E9 the statement section keeps the complete candidate translation, a draft in its record
+  ok   E10 a usable statement: printed attributed to it, Builder == DOCX == PDF
+  ok   E11 a saved surveyor edit stating a statement-only fact is named in the Builder's reconciliation notes
+  ok   E11 at generation: printed as typed, recorded for review (release record + surveyor note)
+  ok   E zero provider / network calls
+
+fire ila display rules: 105 checks, 0 failed

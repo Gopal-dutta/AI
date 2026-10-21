@@ -1,0 +1,266 @@
+{
+ "review_items": [
+  {
+   "id": "b35e6c5b2959acdb",
+   "kind": "narrative",
+   "code": "CAPACITY_DIFFERS",
+   "severity": "major",
+   "category": "Equipment capacity",
+   "section": "observations",
+   "note": "the observations states 160 kva; the affected-items table states 63 kva, 100 kva",
+   "text": "The statement further records that the damaged pole and transformers were replaced on the same day (28-09-2026) with a 160 kVA and a 100 kVA transformer to restore electricity supply.",
+   "values": [
+    "160 kva (observations)",
+    "63 kva, 100 kva (affected-items table)"
+   ],
+   "evidence": [
+    {
+     "document": "List of Damaged Items.jpg",
+     "label": "",
+     "page": "1"
+    }
+   ],
+   "action": "Reconcile the rating with the affected-items table, or state both readings with their sources.",
+   "resolution": "confirmation",
+   "record": null,
+   "status": "open"
+  },
+  {
+   "id": "f92c1816345ccd48",
+   "kind": "narrative",
+   "code": "ALLEGATION_AS_FINDING",
+   "severity": "major",
+   "category": "Source attribution",
+   "section": "nature",
+   "note": "'On 28-09-2026 at approximately 08:00 AM, an incident occurred at Bikaner City, Bikaner, Rajasthan.' rests only on a reported account (Intimation Mail.pdf, MOM.jpg) and is not attributed to it",
+   "text": "On 28-09-2026 at approximately 08:00 AM, an incident occurred at Bikaner City, Bikaner, Rajasthan.",
+   "values": [],
+   "evidence": [
+    {
+     "document": "Intimation Mail.pdf",
+     "label": "reported account",
+     "page": null
+    },
+    {
+     "document": "MOM.jpg",
+     "label": "reported account",
+     "page": 1
+    }
+   ],
+   "action": "Attribute the sentence to the document that reports it, or record the evidence that establishes it.",
+   "resolution": "confirmation",
+   "record": null,
+   "status": "open"
+  },
+  {
+   "id": "4e5ff05b0920cbee",
+   "kind": "narrative",
+   "code": "ALLEGATION_AS_FINDING",
+   "severity": "major",
+   "category": "Source attribution",
+   "section": "nature",
+   "note": "'The affected property comprises one 100 kVA transformer bearing serial number 120333 and one 63 kVA transformer bearing serial number 120325.' rests only on a reported account (Intimation Mail.pdf) and is not attributed to it",
+   "text": "The affected property comprises one 100 kVA transformer bearing serial number 120333 and one 63 kVA transformer bearing serial number 120325.",
+   "values": [],
+   "evidence": [
+    {
+     "document": "Intimation Mail.pdf",
+     "label": "reported account",
+     "page": 6
+    }
+   ],
+   "action": "Attribute the sentence to the document that reports it, or record the evidence that establishes it.",
+   "resolution": "confirmation",
+   "record": null,
+   "status": "open"
+  },
+  {
+   "id": "c19f4e5ad52e910c",
+   "kind": "narrative",
+   "code": "ALLEGATION_AS_FINDING",
+   "severity": "major",
+   "category": "Source attribution",
+   "section": "nature",
+   "note": "'The 63 kVA transformer sustained damage to the following parts: Fim Damage on one side, which is bent; the HT Bushing; the LT Terminal Box, which is bent; the B' rests only on a reported account (Intimation Mail.pdf, List of Damaged Items.jpg) and is not attributed to it",
+   "text": "The 63 kVA transformer sustained damage to the following parts: Fim Damage on one side, which is bent; the HT Bushing; the LT Terminal Box, which is bent; the Breather; and oil leakage.",
+   "values": [],
+   "evidence": [
+    {
+     "document": "Intimation Mail.pdf",
+     "label": "reported account",
+     "page": 6
+    },
+    {
+     "document": "List of Damaged Items.jpg",
+     "label": "reported account",
+     "page": null
+    }
+   ],
+   "action": "Attribute the sentence to the document that reports it, or record the evidence that establishes it.",
+   "resolution": "confirmation",
+   "record": null,
+   "status": "open"
+  },
+  {
+   "id": "4de8df739e7f7dda",
+   "kind": "narrative",
+   "code": "ALLEGATION_AS_FINDING",
+   "severity": "critical",
+   "category": "Source attribution",
+   "section": "cause",
+   "note": "'On 28-09-2026 at approximately 08:00 AM, an incident occurred near Sahitya Academy, Murlidhar Vyas Colony, Bikaner.' rests only on a reported account (Intimation Mail.pdf, MOM.jpg) and is not attributed to it",
+   "text": "On 28-09-2026 at approximately 08:00 AM, an incident occurred near Sahitya Academy, Murlidhar Vyas Colony, Bikaner.",
+   "values": [],
+   "evidence": [
+    {
+     "document": "Intimation Mail.pdf",
+     "label": "reported account",
+     "page": null
+    },
+    {
+     "document": "MOM.jpg",
+     "label": "reported account",
+     "page": 1
+    }
+   ],
+   "action": "Attribute the sentence to the document that reports it, or record the evidence that establishes it.",
+   "resolution": "confirmation",
+   "record": null,
+   "status": "open"
+  },
+  {
+   "id": "ff8e900cf2d79652",
+   "kind": "narrative",
+   "code": "CHRONOLOGY_REPEATED",
+   "severity": "major",
+   "category": "Repetition",
+   "section": "nature",
+   "note": "the nature restates the dated incident the Circumstances of Loss already narrates",
+   "text": "",
+   "values": [],
+   "evidence": [],
+   "action": "Keep the incident chronology in Circumstances of Loss and remove it from this section.",
+   "resolution": "confirmation",
+   "record": null,
+   "status": "open"
+  },
+  {
+   "id": "b3bf0c134e8b8080",
+   "kind": "narrative",
+   "code": "CHRONOLOGY_REPEATED",
+   "severity": "major",
+   "category": "Repetition",
+   "section": "observations",
+   "note": "the observations restates the dated incident the Circumstances of Loss already narrates",
+   "text": "",
+   "values": [],
+   "evidence": [],
+   "action": "Keep the incident chronology in Circumstances of Loss and remove it from this section.",
+   "resolution": "confirmation",
+   "record": null,
+   "status": "open"
+  },
+  {
+   "id": "e341f930bba69c5c",
+   "kind": "narrative",
+   "code": "INVENTORY_REPEATED",
+   "severity": "major",
+   "category": "Repetition",
+   "section": "nature",
+   "note": "the nature names 10 of the 12 affected items the table already lists",
+   "text": "",
+   "values": [],
+   "evidence": [],
+   "action": "Group the items instead of re-listing the affected-items table.",
+   "resolution": "confirmation",
+   "record": null,
+   "status": "open"
+  },
+  {
+   "id": "statement:STATEMENT_REVIEW_REQUIRED:7d332e99",
+   "kind": "statement",
+   "code": "STATEMENT_REVIEW_REQUIRED",
+   "severity": "critical",
+   "category": "Witness statement",
+   "section": "statement",
+   "note": "the English text of the statement in Statement.jpg has not been verified against its source pages - review it under Statement review and approve it",
+   "text": "",
+   "values": [],
+   "evidence": [],
+   "action": "Complete the statement review in the Statement panel.",
+   "resolution": "statement_review",
+   "record": null,
+   "status": "statement_review"
+  }
+ ],
+ "by_severity": {
+  "major": [
+   "CAPACITY_DIFFERS",
+   "ALLEGATION_AS_FINDING",
+   "ALLEGATION_AS_FINDING",
+   "ALLEGATION_AS_FINDING",
+   "CHRONOLOGY_REPEATED",
+   "CHRONOLOGY_REPEATED",
+   "INVENTORY_REPEATED"
+  ],
+  "critical": [
+   "ALLEGATION_AS_FINDING",
+   "STATEMENT_REVIEW_REQUIRED"
+  ]
+ },
+ "compare": {
+  "insurer": {
+   "saved": "M/s. Bajaj General Insurance Limited",
+   "now": "M/s. Bajaj General Insurance Limited"
+  },
+  "insurer_address": {
+   "saved": "",
+   "now": ""
+  },
+  "insured": {
+   "saved": "M/s. Bikaner Electricity Supply Limited\nBikaner/Rajasthan",
+   "now": "M/s. Bikaner Electricity Supply Limited\nBikaner/Rajasthan"
+  },
+  "insured_address": {
+   "saved": "Bikaner/Rajasthan",
+   "now": "Bikaner/Rajasthan"
+  },
+  "claim_bill_amount": {
+   "saved": null,
+   "now": null
+  },
+  "fire_statement_by": {
+   "saved": "Senior Executive",
+   "now": "Senior Executive"
+  },
+  "fire_time_of_loss": {
+   "saved": "approximately 08:00 AM",
+   "now": "approximately 08:00 AM"
+  },
+  "fire_loss_location": {
+   "saved": null,
+   "now": null
+  },
+  "fire_survey_location": {
+   "saved": "Colony Bikram",
+   "now": null
+  },
+  "_survey_attendees_text": {
+   "saved": null,
+   "now": "Dilip Kumar, Senior Executive (representative of the insured)"
+  },
+  "affected_items_specification": {
+   "saved": "<b>Transformer 100 kVA Serial No: 120333 Damage Parts</b>\n• Fim Damage — 1 side (Bend)\n• Conservator Tank — 1 (Bend/Broken)\n• Air Pipe — 1 (Bend)\n• Tap Cover — 1 (Range)\n• Tap Changer — 1 (Broken)\n• Breather — 1 (Range & next Shauum)\n• oil Leaked (All)\n<b>Transformer 63kVA Serial No: 120325</b>\n• Fim Damage — 1 side (Bend)\n• HT Bushing stodd — 1 (Damage)\n• Brether — 1 (Damage (motor shaft))",
+   "now": "<b>Transformer 100 kVA Serial No: 120333 Damage Parts</b>\n• Fim Damage — 1 side (Bend)\n• Conservator Tank — 1 (Bend/Broken)\n• Air Pipe — 1 (Bend)\n• Tap Cover — 1 (Range)\n• Tap Changer — 1 (Broken)\n• Breather — 1 (Range & next Shauum)\n• oil Leaked (All) <b>Transformer 63kVA Serial No: 120325</b>\n• Oil Leaked (All)\n• Fim Damage — 1 side (Bend)\n• HT Bushing stodd — 1 (Damage)\n• LT Terminal Box — 1 (Bend)\n• Brether — 1 (Damage (motor shaft))"
+  },
+  "fire_item_rows_source": {
+   "saved": null,
+   "now": "[{\"row_id\": \"List of Damaged Items.jpg#1\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"source_index\": 1, \"group\": \"Transformer 100 kVA Serial No: 120333 Damage Parts\", \"item\": \"Fim Damage\", \"specification\": \"\", \"quantity\": \"1\", \"unit\": \"side\", \"condition\": \"Bend\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Transformer 100 kVA Serial No: 120333 Damage Parts\\\", \\\"condition\\\": \\\"Bend\\\", \\\"context\\\": null, \\\"item\\\": \\\"Fim Damage\\\", \\\"quantity\\\": \\\"1\\\", \\\"specification\\\": null, \\\"unit\\\": \\\"side\\\"}\"}, {\"row_id\": \"List of Damaged Items.jpg#2\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"source_index\": 2, \"group\": \"Transformer 100 kVA Serial No: 120333 Damage Parts\", \"item\": \"Conservator Tank\", \"specification\": \"\", \"quantity\": \"1\", \"unit\": \"\", \"condition\": \"Bend/Broken\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Transformer 100 kVA Serial No: 120333 Damage Parts\\\", \\\"condition\\\": \\\"Bend/Broken\\\", \\\"context\\\": null, \\\"item\\\": \\\"Conservator Tank\\\", \\\"quantity\\\": \\\"1\\\", \\\"specification\\\": null, \\\"unit\\\": null}\"}, {\"row_id\": \"List of Damaged Items.jpg#3\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"source_index\": 3, \"group\": \"Transformer 100 kVA Serial No: 120333 Damage Parts\", \"item\": \"Air Pipe\", \"specification\": \"\", \"quantity\": \"1\", \"unit\": \"\", \"condition\": \"Bend\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Transformer 100 kVA Serial No: 120333 Damage Parts\\\", \\\"condition\\\": \\\"Bend\\\", \\\"context\\\": null, \\\"item\\\": \\\"Air Pipe\\\", \\\"quantity\\\": \\\"1\\\", \\\"specification\\\": null, \\\"unit\\\": null}\"}, {\"row_id\": \"List of Damaged Items.jpg#4\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"source_index\": 4, \"group\": \"Transformer 100 kVA Serial No: 120333 Damage Parts\", \"item\": \"Tap Cover\", \"specification\": \"\", \"quantity\": \"1\", \"unit\": \"\", \"condition\": \"Range\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Transformer 100 kVA Serial No: 120333 Damage Parts\\\", \\\"condition\\\": \\\"Range\\\", \\\"context\\\": null, \\\"item\\\": \\\"Tap Cover\\\", \\\"quantity\\\": \\\"1\\\", \\\"specification\\\": null, \\\"unit\\\": null}\"}, {\"row_id\": \"List of Damaged Items.jpg#5\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"source_index\": 5, \"group\": \"Transformer 100 kVA Serial No: 120333 Damage Parts\", \"item\": \"Tap Changer\", \"specification\": \"\", \"quantity\": \"1\", \"unit\": \"\", \"condition\": \"Broken\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Transformer 100 kVA Serial No: 120333 Damage Parts\\\", \\\"condition\\\": \\\"Broken\\\", \\\"context\\\": null, \\\"item\\\": \\\"Tap Changer\\\", \\\"quantity\\\": \\\"1\\\", \\\"specification\\\": null, \\\"unit\\\": null}\"}, {\"row_id\": \"List of Damaged Items.jpg#6\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"source_index\": 6, \"group\": \"Transformer 100 kVA Serial No: 120333 Damage Parts\", \"item\": \"Breather\", \"specification\": \"\", \"quantity\": \"1\", \"unit\": \"\", \"condition\": \"Range & next Shauum\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Transformer 100 kVA Serial No: 120333 Damage Parts\\\", \\\"condition\\\": \\\"Range & next Shauum\\\", \\\"context\\\": null, \\\"item\\\": \\\"Breather\\\", \\\"quantity\\\": \\\"1\\\", \\\"specification\\\": null, \\\"unit\\\": null}\"}, {\"row_id\": \"List of Damaged Items.jpg#7\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"source_index\": 7, \"group\": \"Transformer 100 kVA Serial No: 120333 Damage Parts\", \"item\": \"oil Leaked (All)\", \"specification\": \"\", \"quantity\": \"\", \"unit\": \"\", \"condition\": \"\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Transformer 100 kVA Serial No: 120333 Damage Parts\\\", \\\"condition\\\": null, \\\"context\\\": null, \\\"item\\\": \\\"oil Leaked (All)\\\", \\\"quantity\\\": null, \\\"specification\\\": null, \\\"unit\\\": null}\"}, {\"row_id\": \"List of Damaged Items.jpg#8\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"source_index\": 8, \"group\": \"Transformer 63kVA Serial No: 120325\", \"item\": \"Oil Leaked (All)\", \"specification\": \"\", \"quantity\": \"\", \"unit\": \"\", \"condition\": \"\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Transformer 63kVA Serial No: 120325\\\", \\\"condition\\\": null, \\\"context\\\": null, \\\"item\\\": \\\"Oil Leaked (All)\\\", \\\"quantity\\\": null, \\\"specification\\\": null, \\\"unit\\\": null}\"}, {\"row_id\": \"List of Damaged Items.jpg#9\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"source_index\": 9, \"group\": \"Transformer 63kVA Serial No: 120325\", \"item\": \"Fim Damage\", \"specification\": \"\", \"quantity\": \"1\", \"unit\": \"side\", \"condition\": \"Bend\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Transformer 63kVA Serial No: 120325\\\", \\\"condition\\\": \\\"Bend\\\", \\\"context\\\": null, \\\"item\\\": \\\"Fim Damage\\\", \\\"quantity\\\": \\\"1\\\", \\\"specification\\\": null, \\\"unit\\\": \\\"side\\\"}\"}, {\"row_id\": \"List of Damaged Items.jpg#10\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"source_index\": 10, \"group\": \"Transformer 63kVA Serial No: 120325\", \"item\": \"HT Bushing stodd\", \"specification\": \"\", \"quantity\": \"1\", \"unit\": \"\", \"condition\": \"Damage\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Transformer 63kVA Serial No: 120325\\\", \\\"condition\\\": \\\"Damage\\\", \\\"context\\\": null, \\\"item\\\": \\\"HT Bushing stodd\\\", \\\"quantity\\\": \\\"1\\\", \\\"specification\\\": null, \\\"unit\\\": null}\"}, {\"row_id\": \"List of Damaged Items.jpg#11\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"source_index\": 11, \"group\": \"Transformer 63kVA Serial No: 120325\", \"item\": \"LT Terminal Box\", \"specification\": \"\", \"quantity\": \"1\", \"unit\": \"\", \"condition\": \"Bend\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Transformer 63kVA Serial No: 120325\\\", \\\"condition\\\": \\\"Bend\\\", \\\"context\\\": null, \\\"item\\\": \\\"LT Terminal Box\\\", \\\"quantity\\\": \\\"1\\\", \\\"specification\\\": null, \\\"unit\\\": null}\"}, {\"row_id\": \"List of Damaged Items.jpg#12\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"source_index\": 12, \"group\": \"Transformer 63kVA Serial No: 120325\", \"item\": \"Brether\", \"specification\": \"\", \"quantity\": \"1\", \"unit\": \"\", \"condition\": \"Damage (motor shaft)\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Transformer 63kVA Serial No: 120325\\\", \\\"condition\\\": \\\"Damage (motor shaft)\\\", \\\"context\\\": null, \\\"item\\\": \\\"Brether\\\", \\\"quantity\\\": \\\"1\\\", \\\"specification\\\": null, \\\"unit\\\": null}\"}]"
+  },
+  "_appointment_evidence": {
+   "saved": null,
+   "now": "[{\"date\": \"01-10-2026\", \"document\": \"Intimation Mail.pdf\", \"page\": 2, \"excerpt\": \"hereby appoint you to carry out the survey and advise us with preliminary report and lette\"}]"
+  }
+ },
+ "party_candidates": "[{\"party_role\": \"insured\", \"legal_name\": \"Bikaner Electricity Supply Limited\", \"address\": \"Bikaner/Rajasthan\", \"address_type\": \"case_record\", \"source_document\": \"case record\", \"source_page\": null, \"policy_no\": \"OG-26-1113-4004-00000087\", \"claim_no\": \"\", \"document_role\": \"api\", \"confidence\": \"authoritative\", \"relationship\": \"case_record\"}, {\"party_role\": \"insurer\", \"legal_name\": \"Bajaj General Insurance Limited\", \"address\": \"\", \"address_type\": \"\", \"source_document\": \"case record\", \"source_page\": null, \"policy_no\": \"OG-26-1113-4004-00000087\", \"claim_no\": \"\", \"document_role\": \"api\", \"confidence\": \"authoritative\", \"relationship\": \"case_record\"}, {\"party_role\": \"insured\", \"legal_name\": \"Bikram Supply Limited\", \"address\": \"Electricity colony Bikram Register them\", \"address_type\": \"unspecified\", \"source_document\": \"MOM.jpg\", \"source_page\": \"1\", \"policy_no\": \"\", \"claim_no\": \"\", \"document_role\": \"mom\", \"confidence\": \"extracted\", \"relationship\": \"unpaired\"}, {\"party_role\": \"insured\", \"legal_name\": \"BIKANER ELECTRICITY SUPPLY LIMITED\", \"address\": \"A36, NEMI NAGAR NEAR GANDHI PATH\\nJAIPUR, PO Area - -, JAIPUR, RAJASTHAN\\n302021\", \"address_type\": \"correspondence\", \"source_document\": \"Policy.pdf\", \"source_page\": \"1-11\", \"policy_no\": \"OG-26-1113-4004-00000087\", \"claim_no\": \"\", \"document_role\": \"policy_schedule\", \"confidence\": \"extracted\", \"relationship\": \"primary_schedule\"}, {\"party_role\": \"insurer\", \"legal_name\": \"Bajaj General Insurance Limited\", \"address\": \"2F-09, Second Floor, JMD Galleria\\nSector - 48, Sohna Road., GURGAON, GURGAON-122002 Phone No :0124-4507560\", \"address_type\": \"correspondence\", \"source_document\": \"Policy.pdf\", \"source_page\": \"1-11\", \"policy_no\": \"OG-26-1113-4004-00000087\", \"claim_no\": \"\", \"document_role\": \"policy_schedule\", \"confidence\": \"extracted\", \"relationship\": \"primary_schedule\"}, {\"party_role\": \"insured\", \"legal_name\": \"BIKANER ELECTRICITY SUPPLY LIMITED\", \"address\": \"\", \"address_type\": \"\", \"source_document\": \"Intimation Mail.pdf\", \"source_page\": \"1-6\", \"policy_no\": \"OG-26-1113-4004-00000087\", \"claim_no\": \"\", \"document_role\": \"intimation\", \"confidence\": \"extracted\", \"relationship\": \"primary_policy\"}, {\"party_role\": \"insurer\", \"legal_name\": \"Bajaj General Insurance Limited\", \"address\": \"Block No. 4, 7th Floor, DLF Tower – 15, Shivaji Marg, New Delhi – 110015\", \"address_type\": \"unspecified\", \"source_document\": \"Intimation Mail.pdf\", \"source_page\": \"1-6\", \"policy_no\": \"OG-26-1113-4004-00000087\", \"claim_no\": \"\", \"document_role\": \"intimation\", \"confidence\": \"extracted\", \"relationship\": \"primary_policy\"}, {\"party_role\": \"insurer\", \"legal_name\": \"\", \"address\": \"Bajaj Insurance House, Airport Road, Yerwada, Pune - 411006 (India)\", \"address_type\": \"registered\", \"source_document\": \"Policy.pdf\", \"source_page\": null, \"policy_no\": \"OG-26-1113-4004-00000087\", \"claim_no\": \"\", \"document_role\": \"labelled_office\", \"confidence\": \"labelled\", \"relationship\": \"primary_schedule\"}, {\"party_role\": \"insurer\", \"legal_name\": \"\", \"address\": \"laim, service request, notice, summons, etc.</th>\", \"address_type\": \"issuing\", \"source_document\": \"Policy.pdf\", \"source_page\": null, \"policy_no\": \"OG-26-1113-4004-00000087\", \"claim_no\": \"\", \"document_role\": \"labelled_office\", \"confidence\": \"labelled\", \"relationship\": \"primary_schedule\"}, {\"party_role\": \"insurer\", \"legal_name\": \"\", \"address\": \"or claim, service request, notice, summons, etc.</th>\", \"address_type\": \"issuing\", \"source_document\": \"Policy.pdf\", \"source_page\": null, \"policy_no\": \"OG-26-1113-4004-00000087\", \"claim_no\": \"\", \"document_role\": \"labelled_office\", \"confidence\": \"labelled\", \"relationship\": \"primary_schedule\"}, {\"party_role\": \"insurer\", \"legal_name\": \"Bajaj General Insurance Limited\", \"address\": \"F-09, Second Floor, JMD Galleria,<br/>Sector - 48, Sohna Road., GURGAON, GURGAON-122002\", \"address_type\": \"correspondence\", \"source_document\": \"Policy.pdf\", \"source_page\": null, \"policy_no\": \"OG-26-1113-4004-00000087\", \"claim_no\": \"\", \"document_role\": \"labelled_office\", \"confidence\": \"labelled\", \"relationship\": \"primary_schedule\"}, {\"party_role\": \"insurer\", \"legal_name\": \"\", \"address\": \"14 A, Factory Road, C Block Basement, Near Safdarjung Hospital, Ring Road, New Delhi – 110029\", \"address_type\": \"registered\", \"source_document\": \"Intimation Mail.pdf\", \"source_page\": null, \"policy_no\": \"OG-26-1113-4004-00000087\", \"claim_no\": \"\", \"document_role\": \"labelled_office\", \"confidence\": \"labelled\", \"relationship\": \"primary_policy\"}]"
+}

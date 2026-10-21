@@ -1,0 +1,47 @@
+{
+ "saved_asset_source_revision": "",
+ "recomputed_source_revision": "8291e7a47e1151222d10ea2a863f9a51e0ab2f51826e8a00fac4676bf987fd07",
+ "narrative_stale_by_revision": false,
+ "doc_types": {
+  "Deputation mail.pdf": "INTIMATION",
+  "SUDHA  DEVI.pdf": "POLICY"
+ },
+ "doc_type_review": {},
+ "type_review_notes": [],
+ "consistency_findings": [
+  {
+   "check": 5,
+   "code": "ALLEGATION_AS_FINDING",
+   "section": "observations",
+   "detail": "'On 06-10-2026, we carried out a joint inspection of the insured's premises located at Narayanpur, Block - Taraiya, District Saran, Bihar - 841401, in the presen' rests only on a reported account (Deputation mail.pdf) and is not attributed to it"
+  }
+ ],
+ "package_summary": {
+  "version": "fe1",
+  "chronology": 4,
+  "mechanism": 1,
+  "statements": 1,
+  "inventory": 0,
+  "other_damage": 0,
+  "policy": {
+   "scope_restrictions": [],
+   "location_scope": {},
+   "coinsurance": [],
+   "financiers": [],
+   "applicable_terms": [],
+   "limits": []
+  },
+  "conflicts": 0
+ },
+ "package_survey": {
+  "records": [],
+  "our_observation_allowed": false,
+  "attendees": "",
+  "dates": "2026-10-06",
+  "place_of_loss_case_record": "NARAYANPUR, BLOCK-TARAIYA, -, NARAYANPUR, SARAN, BIHAR, 841401",
+  "place_of_loss_documents": "",
+  "survey_site": "",
+  "repair_site": "",
+  "notes": []
+ }
+}

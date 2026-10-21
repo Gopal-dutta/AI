@@ -174,6 +174,24 @@ class FireStubRouter:
                 rows.append(verdict)
             return json.dumps({"rows": rows}, ensure_ascii=False)
 
+        if "Split the text into SEGMENTS" in prompt:
+            # 2026-10-14 (statement contract fire-stmt-2): the statement is read from the
+            # statement document's OWN pages, segmented -- never a narrative prompt
+            doc = re.search(r"(?m)^DOCUMENT: (.+)$", prompt).group(1).strip()
+            pages = re.findall(r"(?ms)^\[PAGE (\d+)\]\n(.*?)(?=^\[PAGE \d+\]|\n\nReturn ONLY|\Z)", prompt)
+            if doc != "Statement of Insured.txt" or not pages:
+                return json.dumps({"found": False})
+            segs = []
+            for pg, txt in pages:
+                lines = [ln.strip() for ln in txt.strip().split("\n") if ln.strip()]
+                segs += [{"page": int(pg), "kind": "heading", "original": lines[0], "english": lines[0]},
+                         {"page": int(pg), "kind": "date", "original": lines[1], "english": lines[1]},
+                         {"page": int(pg), "kind": "body", "original": " ".join(lines[2:]),
+                          "english": " ".join(lines[2:])}]
+            return json.dumps({"found": True, "statements": [{
+                "maker_name": "", "maker_role": "Proprietor", "statement_date": "10/09/2026",
+                "source_language": "English", "segments": segs}], "pages_without_statement_text": []})
+
         is_narrative = "VERIFIED FACTS:" in prompt
         if is_narrative and "Write 'About the Insured'" in prompt:
             return FIRE_NARRATIVE_ANSWERS["about_the_insured"]
@@ -274,10 +292,9 @@ def _build_fire_report():
     PF._restore_api_authoritative(fields, prov, _api)
     PF._canonical_parties(fields, prov, _api)
 
-    # Actual synthetic testimony is separate from the incident summary. The
-    # renderer test must pass the same source-fidelity gate as production.
-    repo['_cache_bundle'] += ('\n===== DOCUMENT: typed-statement.txt (TYPE: STATEMENT) =====\n[p1]\n'
-                              + FIRE_NARRATIVE_ANSWERS['fire_eyewitness'] + '\n')
+    # The statement is the claim document's own (Statement of Insured.txt), read by
+    # the full-statement path and checked against its own stored text -- the same
+    # source-fidelity gate as production (no testimony is injected for the test).
 
     narr = RN.generate_narrative(
         repo, fields, router, sub_type="Fire", cache_bundle=repo.get("_cache_bundle", ""),
@@ -286,6 +303,10 @@ def _build_fire_report():
     fields.update(narr.get("fields", {}))
     for k in narr.get("fields", {}):
         prov[k] = {"source": "fire_narrative"}
+    # the Fire read path's evidence (report._guard_fire_narrative): structured item
+    # rows, statement detection, appointment evidence, the documents' incident sites,
+    # the claim bill's arithmetic -- zero AI, as production computes it on every read
+    RF.fire_read_evidence(repo, fields, prov)
     from backend.rag.statement_fidelity import apply as verify_statement
     verify_statement(fields, prov, repo)
 
@@ -339,8 +360,9 @@ def _value_chain(fields, prov, report, pdf, docx):
         ("policy no", FIRE_API_SUMMARY["policyNo"], "policy_no", FIRE_API_SUMMARY["policyNo"]),
         ("insured", FIRE_API_SUMMARY["insuredName"], "insured", FIRE_API_SUMMARY["insuredName"]),
         ("loss claimed", FIRE_API_SUMMARY["estimatedLoss"], "md_intimated_loss", "Rs. 14,50,000"),
-        ("survey date", FIRE_API_SUMMARY["surveyDate"], "date_of_survey",
-         "10-09-2026 (As per Instruction received by the Insured Representative)"),
+        # 2026-10-14 (Fire ILA pass): the case record's date as it stands -- no
+        # unsupported explanation is appended to an API date in the Fire ILA
+        ("survey date", FIRE_API_SUMMARY["surveyDate"], "date_of_survey", "10-09-2026"),
         ("total sum insured", "policy rows", "fire_total_sum_insured", shown.get("fire_total_sum_insured")),
         ("type of shop", "policy / business evidence", "fire_type_of_shop", shown.get("fire_type_of_shop")),
         ("place of loss", FIRE_API_SUMMARY["lossAddress"], "fire_loss_location",
@@ -354,10 +376,13 @@ def _value_chain(fields, prov, report, pdf, docx):
            f"chain {label}: the Builder shows the canonical value")
         ok(n(printed) in ptxt, f"chain {label}: PDF prints {printed!r}")
         ok(n(printed) in dtxt, f"chain {label}: DOCX prints {printed!r}")
+    ok("As per Instruction" not in ptxt and "As per Instruction" not in dtxt,
+       "chain survey date: no explanation appended to the API date in either artefact")
     ok(shown.get("fire_total_sum_insured"), "chain: Total Sum Insured is on screen (was blank)")
     model = R.compose_fire_ila(dict(report, raw_fields=R._apply_fmt(dict(shown))))
-    ok(all(n(model["values"][k]) == n(shown[k]) for k in R.FIRE_DERIVED_KEYS),
-       "chain: every derived value on screen is the value the report prints")
+    _diff = [k for k in R.FIRE_DERIVED_KEYS if n(model["values"][k]) != n(shown[k])]
+    ok(not _diff, "chain: every derived value on screen is the value the report prints %s" % (
+        [(k, n(shown[k])[:160], n(model["values"][k])[:160]) for k in _diff]))
 
 
 def _digits_or_text(v):
@@ -436,10 +461,9 @@ def _docx_checks(docx, si, ex, sections):
     for r in si:
         if str(r.get("amount") or "").strip():
             ok(r["description"] in text, "DOCX SI row " + r["description"])
-    # the applicable EXCESS row and the recorded inventory are two rows (repo_fill.
-    # project_excess): the decision prints only the applicable provisions, the
-    # inventory every provision the policy records -- a Burglary / Money section's
-    # own excess provision included, which is no Sum Insured row
+    # the applicable EXCESS row prints only the applicable provisions. 2026-10-14
+    # (Fire ILA presentation): the recorded-provisions inventory is no longer a row of
+    # the Fire ILA -- every provision stays in policy_excess_inventory (Builder, audit)
     _rows = []
 
     def _cells(tables):
@@ -451,13 +475,13 @@ def _docx_checks(docx, si, ex, sections):
     _cells(d.tables)
     from backend.api import report as _R
     _ex = next((c[-1] for c in _rows if c and c[0].strip() == "EXCESS"), "")
-    _inv = next((c[-1] for c in _rows if c and c[0].strip() == _R.FIRE_EXCESS_INVENTORY_LABEL), "")
-    _not_inv = text.replace(_inv, "") if _inv else text
-    ok("Burglary" not in _not_inv and "Money in Safe" not in _not_inv,
+    _inv = next((c[-1] for c in _rows if c and c[0].strip() == "EXCESS PROVISIONS RECORDED IN THE POLICY"), None)
+    ok("Burglary" not in text and "Money in Safe" not in text,
        "DOCX prints no irrelevant SI row")
     ok("Section I - Fire" in _ex and "2,500 for each and every claim" not in _ex,
        "DOCX excess = applicable rows only")
-    ok(not _inv or "2,500" in _inv, "DOCX: a recorded provision not applied stays in the inventory row")
+    ok(_inv is None and "2,500 for each and every claim" not in text,
+       "DOCX: no recorded-provisions inventory row; a provision not applied is not printed")
     q = [p for p in paras if p.text.strip() == "Quote"]
     uq = [p for p in paras if p.text.strip() == "Unquote"]
     ok(len(q) == 1 and len(uq) == 1, "DOCX Quote / Unquote once each")
@@ -585,11 +609,17 @@ def _run():
     ok(claim_rows["DATE OF LOSS"] == "08-09-2026", "Claim Details date of loss formatted")
     ok(claim_rows["DATE OF INTIMATION TO US"] == "10-09-2026",
        "Claim Details intimation date formatted")
-    # A valid Date of Survey prints with the fixed attribution (common rule).
-    ok(claim_rows["DATE OF SURVEY"] == "10-09-2026 (As per Instruction received by the "
-       "Insured Representative)", "Claim Details survey date formatted, with the attribution")
+    # The Fire ILA prints the case record's survey date as it stands (no explanation
+    # appended to an API date); the attribution suffix stays an Engineering / Marine rule.
+    ok(claim_rows["DATE OF SURVEY"] == "10-09-2026",
+       "Claim Details survey date formatted, nothing appended to the API date")
     ok(claim_rows["CAUSE OF LOSS"] == "Fire", "Claim Details cause is one-line API value")
-    ok(claim_rows["LOSS CLAIMED"] == "Rs. 14,50,000", "Claim Details loss claimed from API")
+    # LOSS CLAIMED is the FORMAL claim (the fixture's claim bill, which happens to
+    # equal the intimated estimate); the estimate itself is the Insured's Claim sentence
+    ok(claim_rows["LOSS CLAIMED"] == "Rs. 14,50,000" and list(claim_rows)[-2:] == ["LOSS CLAIMED",
+                                                                                 "PROVISION AMOUNT"]
+       and "ESTIMATED LOSS (AS INTIMATED)" not in claim_rows,
+       "Claim Details: LOSS CLAIMED (the claim bill) then PROVISION AMOUNT, no estimate row")
     ok(claim_rows["PROVISION AMOUNT"] == "To Be Filled By User",
        "Claim Details provision placeholder")
 
@@ -619,8 +649,14 @@ def _run():
     ok("Burglary" not in ex_text and "2,500 for each and every claim" not in ex_text,
        "Irrelevant excess row hidden")
 
-    ok("vide email dated 10-09-2026" in sections["PREAMBLE"]["paras"][0],
-       "Preamble interpolates intimation date")
+    # 2026-10-14 (Fire ILA pass): the fixture's mail INTIMATES the claim ('Kindly
+    # appoint a surveyor'); no mail appoints us and the case record's date of
+    # appointment is its intimation date -- so the preamble names no mail date (it used
+    # to print the intimation date as 'vide email dated 10-09-2026')
+    ok(sections["PREAMBLE"]["paras"][0].startswith(
+        "Pursuant to the instructions received from your office, we contacted")
+       and "vide email dated" not in sections["PREAMBLE"]["paras"][0],
+       "Preamble: no intimation date stated as an appointment mail's date")
     ok("readymade garments" in "\n".join(sections["ABOUT THE INSURED"]["paras"]).lower(),
        "About the Insured generated")
     ok(len(sections["CIRCUMSTANCES OF LOSS"]["paras"]) == 2,
@@ -630,33 +666,42 @@ def _run():
     # WHO gave the statement is held_in_presence_of (the insured or the
     # insured's representative present at the survey) -- never intematePerson,
     # the official who intimated the claim.
+    # 2026-10-14 (statement contract fire-stmt-2): the statement is introduced by its
+    # own RECORD -- its maker and date as the statement records them -- never "During
+    # our Survey, we met ... and took his statement" (the removed fire_eyewitness_intro
+    # named the survey contact and guessed a pronoun from a title)
     _ew_intro = sections["STATEMENT OF EYEWITNESS"]["intro"]
-    _presence = re.sub(r"\s*\([^)]*\)\s*$", "", str(raw.get("held_in_presence_of") or "")
-                       .split("\n")[0]).strip().rstrip(",;")
-    ok(_presence and _presence in _ew_intro,
-       "Eyewitness intro names the held_in_presence_of person")
-    ok(FIRE_API_SUMMARY["intematePerson"] not in _ew_intro,
-       "Eyewitness intro never names the intimating person")
-    from backend.api.report import fire_eyewitness_intro as _ew
-    ok(_ew("Mr. Kalp Modi") == "During our Survey, we met with the insured Mr. Kalp Modi "
-       "and took his statement, as per which the sequence of loss is quoted as under:-",
-       "eyewitness: Mr. -> his statement")
-    ok("took her statement" in _ew("Ms. Priya Sharma") and "Ms. Priya Sharma" in _ew("Ms. Priya Sharma"),
-       "eyewitness: Ms. -> her statement")
-    ok("took her statement" in _ew("Mrs. Asha Rao"), "eyewitness: Mrs. -> her statement")
-    for nm in ("Priya Sharma", "Demo Kumar", "Mrinal Sen", "Msc Traders"):
-        t = _ew(nm)
-        ok("recorded the statement" in t and not re.search(r"(?<![a-z])(his|her)(?![a-z])", t),
-           f"eyewitness: {nm!r} -> neutral, no invented gender")
-    # No person the statement itself names: nobody is named and nobody is "met"
-    # (2026-10-06: a survey contact is never assumed to be the statement's author);
-    # the statement's own record of its author is used as written.
-    _t0 = _ew("")
-    ok("statement" in _t0 and "we met with" not in _t0
-       and not re.search(r"(?<![a-z])(his|her)(?![a-z])", _t0),
-       "eyewitness: no named author -> neutral, nobody named or met")
-    ok("the statement of the security guard" in _ew("", True, "Security Guard"),
-       "eyewitness: the statement's own author (a role) is used as written")
+    # 2026-10-15 (root-cause pass): the AKG introduction -- 'we met' only for the persons a
+    # meeting / inspection record documents (none here), else the written statement 'was
+    # obtained'; the maker as the statement records them; no date / translation / draft line
+    ok(_ew_intro.startswith("The written statement of the proprietor of the insured, M/s. Demo Garments "
+                            "Showroom, was obtained, as per which the sequence of loss is quoted as under:"),
+       "Eyewitness intro: the maker the statement records, obtained: %r" % _ew_intro[:160])
+    ok(FIRE_API_SUMMARY["intematePerson"] not in _ew_intro and "we met" not in _ew_intro
+       and "During our survey" not in _ew_intro,
+       "Eyewitness intro never names the intimating person, never 'we met' without a meeting record")
+    ok("Full English translation" not in _ew_intro and "Draft English" not in _ew_intro,
+       "Eyewitness intro: no translation / draft line printed")
+    from backend.rag.statement_fidelity import introduction as _intro
+    _Q = ", as per which the sequence of loss is quoted as under:"
+    ok(_intro({"speaker_role": "Security Guard"}) == "The written statement of the security guard was obtained" + _Q,
+       "introduction: a role as the statement records it")
+    ok(_intro({"speaker_role": "Proprietor", "speaker_name": "Qzz Kumar",
+               "translation_english": "I am the proprietor of Qzz Traders."}, [], "M/s. Qzz Traders")
+       == "The written statement of Qzz Kumar, Proprietor of the insured, M/s. Qzz Traders, was obtained" + _Q,
+       "introduction: a name only as the statement gives it, the insured only as it names it")
+    ok(_intro({"speaker_role": "Proprietor", "translation_english": "I own a shop."}, [], "M/s. Qzz Traders")
+       == "The written statement of the proprietor was obtained" + _Q,
+       "introduction: never the insured the statement does not name")
+    for _r in ({"speaker_name": "Mr. Kalp Modi"}, {"speaker_name": "Ms. Priya Sharma"}, {}):
+        _t = _intro(_r)
+        ok(not re.search(r"(?<![a-z])(his|her)(?![a-z])", _t) and "we met" not in _t,
+           "introduction: no pronoun guessed from a title, nobody 'met': %r" % _t)
+    ok(_intro({}) == "A written statement was obtained (its maker is not named in the statement)" + _Q,
+       "introduction: no maker recorded -> nobody named")
+    _hi = _intro({"speaker_role": "Insured", "source_language": "Hindi", "statement_date": "06/10/2026"})
+    ok(_hi == "The written statement of the insured was obtained" + _Q and "06-10-2026" not in _hi,
+       "introduction: the date and the language stay in the record, never a printed line")
     ok("his/her" not in json.dumps(sections, ensure_ascii=False), "no literal his/her in the report")
     ok("instructions received" in sections["PREAMBLE"]["paras"][0]
        and "intimation received" not in sections["PREAMBLE"]["paras"][0],
@@ -677,8 +722,12 @@ def _run():
        "Conditional stock comparison bullet added")
 
     purview = {p["title"]: p for p in sections["POLICY PURVIEW"]["subsections"]}
-    ok("accidental" in " ".join(purview["CAUSE OF LOSS"]["paras"]).lower(),
-       "Policy Purview cause is evidence grounded")
+    # 2026-10-14 (Fire ILA pass): a cause CONCLUSION no claim document records ('the
+    # loss appears to be accidental in nature') is never stated; the recorded cause
+    # stays (it used to require the model's 'accidental' conclusion)
+    _cause = " ".join(purview["CAUSE OF LOSS"]["paras"]).lower()
+    ok("short circuit" in _cause and "fire service" in _cause and "accidental" not in _cause,
+       "Policy Purview cause is evidence grounded, no unrecorded 'accidental' conclusion: %r" % _cause[:200])
     ok("within the policy period" in " ".join(purview["POLICY VALIDITY"]["paras"]).lower(),
        "Policy validity deterministic comparison")
     ok("match" in " ".join(purview["PLACE (RISK LOCATION)"]["paras"]).lower(),
@@ -737,10 +786,15 @@ def _run():
                for c in later for ph in raw_policy),
        "no later provider request carries any raw policy text")
     # Every provider call accounted for: 1 policy read, 6 claim documents,
-    # 1 relevance batch, 7 narrative asks. Preamble, validity, risk location,
-    # SI total, stock line and status are deterministic -- no call of their own.
+    # 1 relevance batch, 6 narrative asks and 1 full-statement read of the statement
+    # document (fire-stmt-2: the statement is no narrative ask). Preamble, validity,
+    # risk location, SI total, stock line and status are deterministic -- no call.
     narr = [c for c in later if "VERIFIED FACTS:" in c["prompt"]]
-    ok(len(narr) == 7, f"exactly 7 Fire narrative calls ({len(narr)})")
+    ok(len(narr) == 6, f"exactly 6 Fire narrative calls ({len(narr)})")
+    stmt_calls = [c for c in later if "Split the text into SEGMENTS" in c["prompt"]]
+    _stmt_docs = [re.search(r"(?m)^DOCUMENT: (.+)$", c["prompt"]).group(1).strip() for c in stmt_calls]
+    ok(len(stmt_calls) == 1 and _stmt_docs == ["Statement of Insured.txt"],
+       f"exactly 1 statement read, of the statement document ({_stmt_docs})")
     ok(not any(w in c["prompt"][-600:] for c in narr
                for w in ("Write the PREAMBLE", "POLICY VALIDITY", "RISK LOCATION")),
        "no narrative call is spent on a deterministic section")

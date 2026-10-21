@@ -1,0 +1,152 @@
+
+A  rollout state (A, AG, AH)
+  PASS  A  POLICY_ENGINE unset / v1 / blank / unknown -> v1; only an explicit v2 is v2 ({None: True, 'v1': True, '': True, 'V2 ': True, 'v3': True, 'true': True})
+  PASS  AG the package default is v1 and the engine is not enabled by default
+  PASS  AG no production module sets POLICY_ENGINE ([])
+  PASS  AG the local .env does not switch v2 on (key checked, value never printed)
+  PASS  AH v1 retained: the v1 policy reads, relevance re-judge, excess / SI fallbacks, selection and the P7 migration converter all present ([])
+
+B  boundaries (B - E)
+  PASS  B  isolation: only the approved integration points name the engine, with their approved names ([])
+  PASS  C  no frontend module imports backend.policy_engine ([])
+  PASS  C  the P10 panel imports nothing from backend
+  PASS  D  no engine module imports a provider SDK, the router, a network client or a pipeline module; the one exception is the adapter's local OCR-cache / pdfplumber READ ({})
+  PASS  E  the P8 read and the P9 mapping take their provider as an INJECTED call
+  PASS  E  the adapter reaches the mapping only through the injected repo call (none injected -> the P6 rules alone)
+  PASS  E  the prefetch injects ONE classify-tier mapping call, in its own ledger operation
+  PASS  E  doc_repo injects the P8 read call (deep tier, its own ledger operation) — the reader never imports the router
+
+H  hard-coding (F - I, K)
+  PASS  H  the audit reads its literals from the goldens / stored cases, not a hand list (7 case numbers, 18 names, 8 source files)
+  PASS  F/H no real case / claim number (golden or stored) in engine code, engine data or the panel ({})
+  PASS  F/H no case number in the code (not the comments) of the integration points ({})
+  PASS  G  no insurer / insured company name in engine code, engine data or the panel ({})
+  PASS  H  no golden / real source-file name in engine code ({})
+  PASS  I  no unreviewed money-sized numeric literal in engine code (every one is a named size bound) ([])
+  PASS  I  no golden monetary figure and no grouped money figure in engine code ([] [])
+  PASS  K  'INR' is never SUPPLIED as a value in engine code (no fallback / default / assignment) ({})
+  PASS  K  an unmarked figure carries NO currency; only a printed marker yields one (no default currency)
+
+R  contract registry (J, L - U) and the family-blind probe
+  PASS  L  no latest-endorsement-wins — live guard in test_policy_derive.py
+  PASS  M  no amount-equality identity — live guard in test_policy_derive.py
+  PASS  M2 no selection by value — live guard in test_policy_derive.py
+  PASS  N  a section is not its title — live guard in test_policy_extract.py
+  PASS  O  mapping keyed by sid, never title — live guard in test_policy_mapping.py
+  PASS  P  claim amount never policy SI — live guard in test_policy_derive.py
+  PASS  Q  exclusion presence != effect — live guard in test_policy_derive.py
+  PASS  R  warranty applicable != breach — live guard in test_policy_derive.py
+  PASS  S  physical damage != MD claimed — live guard in test_policy_derive.py
+  PASS  T  no cross-event flattening — live guard in test_policy_mapping.py
+  PASS  T2 events kept apart in derive — live guard in test_policy_derive.py
+  PASS  U  no catalogue wording substitution — live guard in test_policy_derive.py
+  PASS  V  no v1 re-judge beside P9 — live guard in test_policy_mapping.py
+  PASS  Y  mapping incomplete fails closed — live guard in test_policy_mapping.py
+  PASS  Z  P10 view only — live guard in test_policy_derivation_panel.py
+  PASS  AA surveyor data never printed — live guard in test_policy_adapter.py
+  PASS  C1 forcible entry (bent fencing) stays open — live guard in test_policy_derive.py
+  PASS  C4 site storage vs a Location Clause — live guard in test_policy_derive.py
+  PASS  C5 storage & erection vs testing — live guard in test_policy_derive.py
+  PASS  C6 consequential-loss exclusion effect — live guard in test_policy_derive.py
+  PASS  C7 '% of claim amount' base — live guard in test_policy_derive.py
+  PASS  C7 formula base never a figure — live guard in test_policy_derive.py
+  PASS  DD/MM ambiguity kept — live guard in test_policy_derive.py
+  PASS  A76 an ungrounded currency keeps the amount — live guard in test_policy_extract.py
+  PASS  A76 no default INR — live guard in test_policy_extract.py
+  PASS  A76 currency recovery never makes a primary — live guard in test_policy_extract.py
+  PASS  A77 one scope normaliser — live guard in test_policy_extract.py
+  PASS  A78 a percentage is never an amount — live guard in test_policy_extract.py
+  PASS  A79 lone header row binds overleaf — live guard in test_policy_extract.py
+  PASS  H2 request-aware bounded read timeout — live guard in test_provider_accounting.py
+  PASS  H3 every attempt ledgered, unknown != $0 — live guard in test_provider_accounting.py
+  PASS  H3 cost report separates unknown attempts — live guard in test_provider_accounting.py
+  PASS  H3 retries bounded — live guard in test_provider_accounting.py
+  PASS  J/U family-blind: on every normative golden (17) an UNKNOWN program family yields the same coverage, admissibility, operative value and excess — no definite result rests on a family shortcut ([])
+
+F  the integrated v2 failure-mode matrix (V - Y)
+  PASS  F0 baseline (package schedule, fire, stock): the resolved operative value prints — the matrix below is not vacuous
+  PASS  F  no claim document: fails closed (nothing auto-printed), evidence kept (11), uncertainty named (OPERATIVE_VALUE_REQUIRES_CONFIRMATION)
+  PASS  F  no policy document: fails closed (nothing auto-printed), evidence kept (0), uncertainty named (COVERAGE_REQUIRES_CONFIRMATION)
+  PASS  F  malformed native policy read: fails closed (nothing auto-printed), evidence kept (7), uncertainty named (POLICY_ENGINE_V2_FAILED)
+  PASS  F  A75 native read with its policy payload removed: not current (re-read by doc_repo), never 'legacy'
+  PASS  F  A75 native read, policy payload removed: fails closed (nothing auto-printed), evidence kept (7), uncertainty named (POLICY_ENGINE_V2_FAILED)
+  PASS  F  A75 native read with its policy payload None: not current (re-read by doc_repo), never 'legacy'
+  PASS  F  A75 native read, policy payload None: fails closed (nothing auto-printed), evidence kept (7), uncertainty named (POLICY_ENGINE_V2_FAILED)
+  PASS  F  A75 native read with its policy payload {}: not current (re-read by doc_repo), never 'legacy'
+  PASS  F  A75 native read, policy payload {}: fails closed (nothing auto-printed), evidence kept (7), uncertainty named (POLICY_ENGINE_V2_FAILED)
+  PASS  F  A75 convert_v1 received ZERO calls for a malformed native read (no native -> legacy round trip)
+  PASS  F  incomplete native read (the read record names the hole): fails closed (nothing auto-printed), evidence kept (11), uncertainty named (POLICY_READ_INCOMPLETE)
+  PASS  F  policy read failure (provider down on every unit): fails closed (nothing auto-printed), evidence kept (0), uncertainty named (POLICY_READ_INCOMPLETE)
+  PASS  F  legacy-only policy repo (v1-era extraction): fails closed (nothing auto-printed), evidence kept (11), uncertainty named (V1_LIMITATION)
+  PASS  F  the legacy-only repo goes through the P7 migration converter
+  PASS  F  partial native + legacy repo: the native read is kept native, the legacy document converted on its own, named
+  PASS  F  missing referenced wording: a cited memo / clause never printed stays MISSING (never filled)
+  PASS  F  no loss date: fails closed (['SI:Stock']), evidence kept (10), uncertainty named (LOSS_DATE_MISSING)
+  PASS  F  ambiguous loss date (05/06 day-month): fails closed (['SI:Stock']), evidence kept (10), uncertainty named (DATE_PARSE_AMBIGUOUS)
+  PASS  F  no loss date: admissibility never concluded
+  PASS  F  report projection failure: fails closed (nothing auto-printed), evidence kept (7), uncertainty named (POLICY_ENGINE_V2_FAILED)
+  PASS  F  mapping provider failure: fails closed (nothing auto-printed), evidence kept (11), uncertainty named (MAPPING_INCOMPLETE)
+  PASS  F  mapping provider failure: the call was made, nothing complete persisted
+  PASS  F  mapping malformed reply: fails closed (nothing auto-printed), evidence kept (11), uncertainty named (MAPPING_INCOMPLETE)
+  PASS  F  mapping malformed reply: the call was made, nothing complete persisted
+  PASS  F  mapping truncated (finish_reason=length): fails closed (nothing auto-printed), evidence kept (11), uncertainty named (MAPPING_INCOMPLETE)
+  PASS  F  mapping truncated (finish_reason=length): the call was made, nothing complete persisted
+  PASS  F  mapping omits a record: fails closed (nothing auto-printed), evidence kept (11), uncertainty named (MAPPING_INCOMPLETE)
+  PASS  F  mapping omits a record: the call was made, nothing complete persisted
+  PASS  V  no v1 policy AI stage (relevance re-judge, structure read, excess / SI fallback) ran in any v2 scenario ([])
+  PASS  W  a native P8 read never round-trips through the v1 converter; in a partial case only the legacy document does ([['syn_p8_schedule.pdf']])
+  PASS  X  an incomplete read leaves incomplete_units on the case model (the projection's gate)
+
+C  cache / version / staleness identities
+  PASS  C0 the mapping key is stable for identical inputs
+  PASS  C1 a policy source change (a document added / removed) -> another mapping key
+  PASS  C2 a claim fact change -> another mapping key
+  PASS  C3 / C7 changed claim page text -> the grounding is recomputed (never reused) and the key changes
+  PASS  C4 a mapping version change -> another key
+  PASS  C  a complete mapping is persisted on the repo
+  PASS  C  unchanged inputs: the persisted mapping is reused (zero calls)
+  PASS  C  a stale persisted mapping (claim changed) is never reused: mapped afresh under the new key
+  PASS  C  derive is handed an EMPTY 'stale' result for a mapping of other facts
+  PASS  C4 a persisted mapping of an older MAPPING_VERSION is never reused
+  PASS  C6 an endorsement added to the case changes the policy identity the mapping is keyed on
+  PASS  C  P8: a stored native read is current only for THIS reader version (EXTRACT_VERSION p8.7)
+  PASS  C  P8 reuse identity = source text hash + extraction profile (+p8) + reader version; C5 a removed document is never carried (only `reused` current documents are copied)
+  PASS  C5 build_repo carries forward only documents still present
+  PASS  C  the v2 derived stamp (+policy_engine.v2.p9.a87) is the one recorded for reader p8.7 / mapping p9.5 — a version change needs a stamp decision
+  PASS  C  v1 stamp unchanged; a v2 field set carries the engine stamp; `_policy_derivation` is a versioned field
+  PASS  H4 pinned_engine runs a comparison step under the REQUESTED engine (asserted before it runs), refuses an unknown version and restores the environment (the production default stays v1)
+  PASS  C8 the P10 view caches nothing and keeps no session state of its own
+
+S  serialisation
+  PASS  S  PolicyModel / ClaimModel / Derivation round-trip through JSON on every golden ([])
+  PASS  S  MappingResult round-trips
+  PASS  S  every P8 native read (DocumentRead) round-trips ([])
+  PASS  S  the P7 conversion output model round-trips
+  PASS  S  an older additive record (no Section.path, no units / stats / calls) still loads — path [] = unknown, never invented
+  PASS  S  an unknown key is refused (strict model) — never silently dropped
+  PASS  S  a stored mapping that does not load (out-of-vocabulary answer) is a failed / empty result, never read
+
+T  determinism (PYTHONHASHSEED)
+  PASS  T  goldens derive, the P8 conversion (threaded read), the P9 mapping validation, the projection and the P10 view are byte-identical under PYTHONHASHSEED 0 / 1 / 4242 ({'0': '1fac3b0c2dbdced4', '1': '1fac3b0c2dbdced4', '4242': '1fac3b0c2dbdced4'})
+
+P  P10 view only; no client leak (Z, AA)
+  PASS  Z  the panel creates no input widget ([])
+  PASS  Z  the panel issues no request and writes no field
+  PASS  AA the report module reads `_policy_derivation` only to guard the field-cache fill and lists it as a JSON payload key — no renderer / composer formats it (['_fill_from_field_cache'], module-level [4140])
+  PASS  AA the mapping payload never enters the report fields (it lives on the repo only)
+
+G  repository hygiene (AB - AD)
+  PASS  AB/AC git unavailable — SKIP, never counted as run
+  PASS  AD every policy-engine suite (19) poisons the socket before anything runs ([])
+  PASS  AD every suite that loads the router poisons its provider entry points ([])
+
+D  documentation: permanent rules and separate implementation state (AE, AF)
+  PASS  AE CLAUDE.md contains permanent rules; implementation state remains in the change record
+  PASS  AE permanent evidence, canonical-state and validation rules are documented
+  PASS  AE/AF change record: P11 IN PROGRESS (never 'NOT STARTED', no stale 'P10 NEXT')
+  PASS  AF change record never states P11 CLOSED
+  PASS  AE/AF plan P11: P11 IN PROGRESS (never 'NOT STARTED', no stale 'P10 NEXT')
+  PASS  AF plan P11 never states P11 CLOSED
+  PASS  AE change record: default v1 stated and the real / billed validation awaiting approval
+
+128 checks, 0 failed

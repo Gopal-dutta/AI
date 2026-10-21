@@ -181,6 +181,9 @@ _POLICY_ILA = list(_POLICY_FSR)
 # fire_* derived keys are recomposed from the facts while untouched and print
 # verbatim once edited. No Engineering key (pp_*, preamble, status) is edited
 # here: the Fire report never printed them.
+# Claim Details closes with LOSS CLAIMED and PROVISION AMOUNT. The estimate as
+# intimated feeds the Insured's Claim sentence; the documentary estimates are kept
+# for reference and audit and are not printed as Claim Details rows.
 _FIRE_CLAIM = [
     ("date_of_loss", "Date of Loss"),
     ("date_of_intimation", "Date of Intimation to Us"),
@@ -189,11 +192,11 @@ _FIRE_CLAIM = [
     ("fire_survey_location", "Place of Survey / Inspection (when not the place of loss)"),
     ("cause_of_loss_brief", "Cause of Loss"),
     ("affected_items_rows", "Affected Items / Specification"),
-    ("md_intimated_loss", "Estimated loss (as intimated)"),
-    ("initial_estimate", "Initial estimate (documentary)"),
-    ("repair_estimate", "Repairer's estimate (documentary)"),
     ("claim_bill_amount", "Loss claimed (formal claim)"),
     ("fire_provision_amount", "Provision Amount"),
+    ("md_intimated_loss", "Estimated loss (as intimated) — printed in the Insured's Claim sentence"),
+    ("initial_estimate", "Initial estimate (documentary) — reference, not printed"),
+    ("repair_estimate", "Repairer's estimate (documentary) — reference, not printed"),
 ]
 
 _FIRE_POLICY = [
@@ -207,7 +210,7 @@ _FIRE_POLICY = [
     ("fire_total_sum_insured", "Total Sum Insured"),
     ("fire_si_rows", "Sum Insured Details"),
     ("fire_excess_rows", "Applicable Excess"),
-    ("policy_excess_inventory", "Excess provisions recorded in the policy"),
+    ("policy_excess_inventory", "Excess provisions recorded in the policy — reference, not printed"),
     ("fire_related_policies", "Related Policies"),
 ]
 
@@ -215,6 +218,7 @@ _FIRE_NARRATIVE = [
     ("fire_preamble", "Preamble"),
     ("about_the_insured", "About the Insured"),
     ("fire_circumstances", "Circumstances of Loss"),
+    # rendered as the STATEMENT REVIEW panel (views/report/statement.py)
     ("fire_eyewitness", "Statement of Eyewitness (the complete statement, printed between Quote and Unquote)"),
     ("fire_nature_extent", "Nature & Extent of Damage"),
     ("fire_observations_final", "Observations & Findings"),

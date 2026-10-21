@@ -112,6 +112,135 @@ def has_digital(doc: str, page_kinds: Optional[Dict[str, Any]], pages: Iterable[
     return any(kinds.get(str(p)) == "digital" for p in pages if p is not None)
 
 
+# ── OCR reliability: a raster document's own readings, against every other source ──
+# Handwriting read by OCR comes back as real words in the wrong order ('Colony Qzorb',
+# 'Diesel Human Seavior executive'): a dictionary cannot see it, the other documents can.
+# A reading is CORROBORATED when every distinctive word of it (allowing an OCR variant)
+# appears in another document or in the case record. A raster document most of whose
+# readings nothing corroborates is UNRELIABLE: its unique names and places never print.
+_IMAGE_EXT = (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp", ".heic", ".gif")
+_PLACE_GENERIC = frozenset(
+    "colony nagar road street lane marg sector block plot near opposite behind beside district city town "
+    "village state area market complex building floor house phase main cross road chowk gali mohalla ward "
+    "tehsil post office station limited private company pvt ltd from with that this them they their have "
+    "were been will shall which where there here into upon about after before under over also only same "
+    "said such being representative insured executive manager senior junior assistant officer engineer "
+    "mr mrs ms shri smt kumari self proprietor partner owner director guard watchman supervisor accountant "
+    "operator driver security staff employee incharge charge head chief general claims claim department "
+    "warehouse godown shop premises factory office store plant site unit located situated "
+    "insurance electricity power supply private public india".split())
+
+
+def _distinct_words(value: Any) -> List[str]:
+    """The PROPER-NOUN words of a reading (capitalised or upper case): a place, a person,
+    an organisation -- what an OCR misreading invents and another source would repeat."""
+    return [w.lower() for w in re.findall(r"\b[A-Z][A-Za-z]{3,}\b", str(value or ""))
+            if w.lower() not in _PLACE_GENERIC]
+
+
+def _word_seen(w: str, pool: set) -> bool:
+    if w in pool:
+        return True
+    return any(abs(len(w) - len(p)) <= 2 and p[:1] == w[:1]
+               and difflib.SequenceMatcher(None, w, p).ratio() >= 0.84 for p in pool)
+
+
+def corroborated(value: Any, pool: set) -> Tuple[bool, List[str]]:
+    """(every distinctive word of `value` is in `pool` -- allowing an OCR variant --,
+    the words that are not)."""
+    miss = [w for w in dict.fromkeys(_distinct_words(value)) if not _word_seen(w, pool)]
+    return not miss, miss
+
+
+def is_raster(doc: str, page_kinds: Optional[Dict[str, Any]] = None) -> bool:
+    """An image file, or a document every page of which was read by OCR."""
+    return str(doc or "").lower().endswith(_IMAGE_EXT) or ocr_only(doc, page_kinds)
+
+
+_RELIABILITY_KEYS = ("insured", "place_held_at", "location_of_loss", "held_in_presence_of",
+                     "statement_by", "appointed_by", "insurer")
+
+
+def word_pool(repo: Dict[str, Any], fields: Optional[Dict[str, Any]] = None, exclude: str = "") -> set:
+    """Every word another source states: the other documents' extracted values and the
+    case record's values."""
+    import json as _json
+    out: set = set()
+    for fn, d in ((repo or {}).get("documents") or {}).items():
+        if fn == exclude or not isinstance(d, dict):
+            continue
+        out |= set(re.findall(r"[a-z]{4,}", _json.dumps(d.get("fields") or {}, ensure_ascii=False).lower()))
+    for v in (fields or {}).values():
+        if isinstance(v, str) and not v.startswith(("[", "{")):
+            out |= set(re.findall(r"[a-z]{4,}", v.lower()))
+    return out
+
+
+def document_reliability(repo: Dict[str, Any], fields: Optional[Dict[str, Any]] = None
+                         ) -> Dict[str, Dict[str, Any]]:
+    """{raster document: {checked, uncorroborated: [(key, value, words)], reliable}}. A
+    document with fewer than two checkable readings keeps the benefit of the doubt."""
+    out: Dict[str, Dict[str, Any]] = {}
+    kinds = (repo or {}).get("_page_kinds") or {}
+    texts: Dict[str, str] = {}
+    for d0, _, t0 in claim_passages(repo or {}):
+        texts[d0] = texts.get(d0, "") + "\n" + str(t0 or "")
+    for fn, d in ((repo or {}).get("documents") or {}).items():
+        if not isinstance(d, dict):
+            continue
+        if str((d.get("fields") or {}).get("transcription_quality") or "").lower() == "garbled":
+            # the extraction itself read the transcription as garbled
+            out[fn] = {"checked": 0, "uncorroborated": [], "reliable": False, "basis": "extraction"}
+            continue
+        if not is_raster(fn, kinds):
+            continue
+        pool = word_pool(repo, fields, exclude=fn)
+        checked, bad = 0, []
+        # ANCHOR: the case record's own insured name, as this transcription prints it. A
+        # word misread beside the rest of that name ('Qzorb Electricity Supply' for
+        # 'Qzalpha Electricity Supply') proves the handwriting reading wrong for names.
+        mis = _anchor_misreading(texts.get(fn, ""), str((fields or {}).get("insured") or ""))
+        for k in _RELIABILITY_KEYS:
+            vals = (d.get("fields") or {}).get(k)
+            for v in (vals if isinstance(vals, list) else [vals]):
+                if not isinstance(v, str) or not _distinct_words(v):
+                    continue
+                checked += 1
+                ok, miss = corroborated(v, pool)
+                if not ok:
+                    bad.append((k, v, miss))
+        out[fn] = {"checked": checked, "uncorroborated": bad,
+                   "anchor_misreading": list(mis) if mis else [],
+                   "reliable": not mis and (checked < 2 or len(bad) * 2 < checked)}
+    return out
+
+
+def _anchor_misreading(text: str, insured: str) -> Optional[Tuple[str, str]]:
+    """(word as read, word expected) when the text prints two consecutive words of the
+    insured's name preceded by a DIFFERENT word that shares the expected word's first
+    three letters -- an OCR misreading of the name itself; None otherwise."""
+    name = re.sub(r"^M/s\.?\s*", "", str(insured or "").split("\n")[0], flags=re.I)
+    words = re.findall(r"[A-Za-z]+", name)
+    low = str(text or "")
+    for i in range(1, len(words) - 1):
+        pair = r"\b%s\s+%s\b" % (re.escape(words[i]), re.escape(words[i + 1]))
+        for m in re.finditer(r"([A-Za-z]{4,})\s+" + pair, low, re.I):
+            seen, want = m.group(1), words[i - 1]
+            if seen.lower() != want.lower() and seen[:3].lower() == want[:3].lower():
+                return seen, want
+    return None
+
+
+def reliable_reading(repo: Dict[str, Any], fields: Optional[Dict[str, Any]], doc: str, value: Any,
+                     reliability: Optional[Dict[str, Dict[str, Any]]] = None) -> Tuple[bool, List[str]]:
+    """(may this document's reading print?, the uncorroborated words). A reading of an
+    UNRELIABLE raster document prints only when another source corroborates it."""
+    rel = (reliability if reliability is not None else document_reliability(repo, fields)).get(doc)
+    if not rel or rel["reliable"]:
+        return True, []
+    return corroborated(value, word_pool(repo, fields, exclude=doc))
+
+
 # ── Identifiers ─────────────────────────────────────────────────────────────
 _ISO_VALUES: Dict[str, int] = {}
 _v = 10
@@ -628,11 +757,16 @@ def _confirmation_error(rec: Dict[str, Any], current: Dict[str, Dict[str, Any]])
     return ""
 
 
-def confirmation_status(fields: Dict[str, Any], confirmations: Any = None) -> Dict[str, Any]:
+def confirmation_status(fields: Dict[str, Any], confirmations: Any = None,
+                        review: Optional[Sequence[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """The release gate's view: every conflict with its confirmation (or why a
     record does not count), and the critical ones still open. A confirmation is
     the surveyor's attributed record -- value, basis, who, when -- of ONE current
-    conflict; it never rewrites a reading and never becomes a document's value."""
+    conflict; it never rewrites a reading and never becomes a document's value.
+
+    `review` (release_items' narrative / edit-review items, Fire ILA): the SAME records
+    resolve them (resolution_error); `review` comes back with each item's record and
+    `unresolved_review` lists the CRITICAL / MAJOR ones still open."""
     import json
     recs = confirmations if confirmations is not None else (fields or {}).get(CONFIRMATIONS_KEY)
     if isinstance(recs, str):
@@ -643,17 +777,156 @@ def confirmation_status(fields: Dict[str, Any], confirmations: Any = None) -> Di
     recs = recs if isinstance(recs, list) else []
     conflicts = material_conflicts(fields)
     current = {c["id"]: c for c in conflicts}
+    items = {str(i.get("id")): i for i in review or () if isinstance(i, dict) and i.get("id")}
     valid, rejected = {}, []
     for rec in recs:
-        why = _confirmation_error(rec, current)
+        rid = str((rec or {}).get("conflict_id") or "") if isinstance(rec, dict) else ""
+        if rid in items and items[rid].get("resolution") != "confirmation":
+            why = "names an item no record resolves (a statement is approved in the statement review)"
+        elif rid in items and rid not in current:
+            why = resolution_error(rec, items[rid])
+        else:
+            why = _confirmation_error(rec, current)
         if why:
-            rejected.append({"conflict_id": (rec or {}).get("conflict_id") if isinstance(rec, dict) else None,
-                             "reason": "the confirmation " + why})
+            rejected.append({"conflict_id": rid or None,
+                             "reason": ("the resolution " if rid in items else "the confirmation ") + why})
         else:
             valid[rec["conflict_id"]] = {k: rec.get(k) for k in (
                 "conflict_id", "confirmed_value", "basis", "basis_note", "confirmed_by", "confirmed_at")}
     for c in conflicts:
         c["confirmation"] = valid.get(c["id"])
     open_ = [c for c in conflicts if c["critical"] and not c["confirmation"]]
+    out_review = []
+    for i in items.values():
+        rec = valid.get(str(i["id"]))
+        blocking = i.get("severity") in (CRITICAL, MAJOR) and i.get("resolution") == "confirmation"
+        out_review.append(dict(i, record=rec, status=(
+            "statement_review" if i.get("resolution") == "statement_review" else
+            "resolved" if rec else "open" if blocking else "info")))
+    unresolved = [i for i in out_review if i["status"] == "open"]
     return {"conflicts": conflicts, "unconfirmed_critical": open_, "rejected": rejected,
-            "state": "FINAL_READY" if not open_ else "DRAFT_ONLY"}
+            "review": out_review, "unresolved_review": unresolved,
+            "state": "FINAL_READY" if not (open_ or unresolved) else "DRAFT_ONLY"}
+
+
+# ── The release review: every item a FINAL issue waits on, ONE gate ─────────
+# Besides the documents' material conflicts (above), a Fire ILA's report AS COMPOSED
+# carries the narrative consistency findings (fire_evidence.check) and the review of the
+# surveyor's own narrative text (narrative_guard.review_edits). Each is an item with a
+# stable id, a SEVERITY and a resolution path:
+#   CRITICAL  blocks a FINAL issue until the text is corrected (the finding then no longer
+#             exists) or the surveyor records the evidence that supports it -- an
+#             attributed, evidence-linked record; 'the text stands' never resolves it
+#   MAJOR     blocks a FINAL issue until the surveyor's documented review (any basis,
+#             'reviewed - the text stands as written' included)
+#   MINOR     never blocks: presentation, corrected by the deterministic layer
+# The record is the SAME attributed record as a conflict confirmation (CONFIRMATIONS_KEY:
+# id, readings, basis, basis_note, who, when). An item's id hashes its code, section,
+# exact text and values AND the evidence revision it was found on (the case's
+# source_revision and the narrative asset): a changed sentence, changed evidence or a
+# new narrative is a new item, and a record made against the old one no longer counts.
+# Opening, saving or autosaving the Builder never writes a record.
+CRITICAL, MAJOR, MINOR = "critical", "major", "minor"
+FINDING_BASES = {
+    "PHYSICAL_VERIFICATION": "verified physically at the survey",
+    "ORIGINAL_DOCUMENT_SIGHTED": "the original document was sighted",
+    "WRITTEN_CONFIRMATION": "written confirmation received",
+    "EVIDENCE_LOCATED": "the supporting evidence is on record (document and page in the note)",
+    "REVIEWED_NOT_MATERIAL": "reviewed - not material to this loss (the reason in the note)",
+    "ACKNOWLEDGED_AS_WRITTEN": "reviewed - the text stands as written",
+}
+_CRITICAL_BASES = frozenset(FINDING_BASES) - {"ACKNOWLEDGED_AS_WRITTEN"}
+
+
+def review_revision(fields: Dict[str, Any]) -> str:
+    """What a narrative item is found ON: the case's evidence revision and the narrative
+    asset (rules version : report type). Either changing re-opens every item."""
+    f = fields or {}
+    return "%s|%s" % (str(f.get("source_revision") or ""), str(f.get("narrative_asset") or ""))
+
+
+def finding_id(item: Dict[str, Any], revision: str = "") -> str:
+    """The stable id of ONE narrative item on ONE evidence revision. The sentence is read
+    by its words and figures only (letters + digits, lower case): a presentation pass
+    (spacing, casing, the date / money / unit format) is the same item -- the Builder's
+    record still counts at generation -- while a changed word or figure is a new one."""
+    import hashlib
+    norm = lambda s: re.sub(r"[^a-z0-9]+", "", str(s or "").lower())
+    basis = "|".join(["finding", norm(item.get("code")), norm(item.get("section")),
+                      norm(item.get("text") or item.get("detail") or item.get("note")),
+                      "||".join(sorted(norm(v) for v in item.get("values") or [])),
+                      str(item.get("scope") or ""), revision])
+    return hashlib.sha256(basis.encode("utf-8")).hexdigest()[:16]
+
+
+def release_items(fields: Dict[str, Any], findings: Optional[Sequence[Dict[str, Any]]] = None,
+                  edit_review: Optional[Sequence[Dict[str, Any]]] = None,
+                  statement_blockers: Optional[Sequence[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """[{id, kind, code, severity, category, section, note, text, values, evidence, action,
+    resolution}] -- the narrative findings, the surveyor-edit review items and (for the
+    view; the statement gate decides them) the statement blockers. Pure."""
+    import json
+    if findings is None:
+        try:
+            findings = json.loads((fields or {}).get("_narrative_consistency") or "[]")
+        except (TypeError, ValueError):
+            findings = []
+    rev = review_revision(fields)
+    out: List[Dict[str, Any]] = []
+    for f in findings or []:
+        if not isinstance(f, dict) or not f.get("code"):
+            continue
+        sev = str(f.get("severity") or MAJOR)
+        out.append({"id": finding_id(f, rev), "kind": "narrative", "code": f["code"], "severity": sev,
+                    "category": str(f.get("category") or "Narrative consistency"),
+                    "section": str(f.get("section") or ""), "note": str(f.get("detail") or ""),
+                    "text": str(f.get("text") or ""), "values": list(f.get("values") or []),
+                    "evidence": list(f.get("evidence") or []), "action": str(f.get("action") or ""),
+                    "resolution": "confirmation" if sev in (CRITICAL, MAJOR) else "none"})
+    # the surveyor's own text: ONE review item per section, naming every flagged sentence with
+    # its reason (the id binds them all: a changed sentence re-opens the section's review)
+    by_sec: Dict[str, List[Dict[str, Any]]] = {}
+    for r in edit_review or []:
+        if isinstance(r, dict) and r.get("text"):
+            by_sec.setdefault(str(r.get("section") or ""), []).append(r)
+    for sec, rs in by_sec.items():
+        sents = [re.sub(r"[;\s]+", " ", str(r.get("text") or ""))[:140] for r in rs]
+        it = {"code": "NARRATIVE_EDIT_REVIEW", "section": sec, "text": " | ".join(sents),
+              "values": ["%s: %s" % (str(r.get("reason") or "").replace(";", ","), s) for r, s in zip(rs, sents)]}
+        out.append(dict(it, id=finding_id(it, rev), kind="edit_review", severity=MAJOR,
+                        category="Surveyor-entered text", note="%d sentence(s) of your own text in %s state what "
+                        "the evidence check could not support" % (len(rs), sec),
+                        evidence=[], resolution="confirmation",
+                        action="Your own text prints as typed: confirm the evidence for each sentence, or revise it."))
+    for b in statement_blockers or []:
+        if isinstance(b, dict) and b.get("code"):
+            out.append({"id": "statement:%s:%s" % (b["code"], finding_id({"text": b.get("detail")})[:8]),
+                        "kind": "statement", "code": str(b["code"]), "severity": CRITICAL,
+                        "category": "Witness statement", "section": "statement",
+                        "note": str(b.get("detail") or ""), "text": "", "values": [], "evidence": [],
+                        "action": "Complete the statement review in the Statement panel.",
+                        "resolution": "statement_review"})
+    seen, uniq = set(), []
+    for i in out:
+        if i["id"] not in seen:
+            seen.add(i["id"])
+            uniq.append(i)
+    return uniq
+
+
+def resolution_error(rec: Any, item: Dict[str, Any]) -> str:
+    """Why a record does not resolve a narrative / edit-review item ('' when it does)."""
+    if not isinstance(rec, dict):
+        return "is not a record"
+    # (the id already binds the record to this item's code, section, words, figures and
+    # evidence revision -- a record of another item never names this id)
+    basis = str(rec.get("basis") or "")
+    if basis not in FINDING_BASES:
+        return "states no review basis"
+    if item.get("severity") == CRITICAL and basis not in _CRITICAL_BASES:
+        return "only acknowledges a CRITICAL finding - correct the text or record the evidence for it"
+    if basis != "ACKNOWLEDGED_AS_WRITTEN" and not str(rec.get("basis_note") or "").strip():
+        return "names no evidence (document and page, or the reason) in its note"
+    if not str(rec.get("confirmed_by") or "").strip() or not str(rec.get("confirmed_at") or "").strip():
+        return "is not attributed (who, when)"
+    return ""

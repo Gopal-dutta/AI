@@ -1,0 +1,36 @@
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+C:\Users\hp\AppData\Local\Temp\replay_04727_tba3zxcl\uploads\AKG_DL_26-27_04727\Container Movement Report.jpeg: Sarvam OCR empty — sarvam-only mode, no local OCR
+Image OCR failed Container Movement Report.jpeg: OCR_REQUIRED: no image transcription
+text read failed for Container Movement Report.jpeg: SOURCE_UNREADABLE: image Container Movement Report.jpeg
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+C:\Users\hp\AppData\Local\Temp\replay_04727_tba3zxcl\uploads\AKG_DL_26-27_04727\DeStuffing Report.jpg: Sarvam OCR empty — sarvam-only mode, no local OCR
+Image OCR failed DeStuffing Report.jpg: OCR_REQUIRED: no image transcription
+text read failed for DeStuffing Report.jpg: SOURCE_UNREADABLE: image DeStuffing Report.jpg
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+C:\Users\hp\AppData\Local\Temp\replay_04727_tba3zxcl\uploads\AKG_DL_26-27_04727\Incident Note.jpg: Sarvam OCR empty — sarvam-only mode, no local OCR
+Image OCR failed Incident Note.jpg: OCR_REQUIRED: no image transcription
+text read failed for Incident Note.jpg: SOURCE_UNREADABLE: image Incident Note.jpg
+Sarvam pre-pass skipped: network / provider call attempted (offline replay)
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p1: Sarvam OCR empty — sarvam-only mode, no local OCR
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p2: Sarvam OCR empty — sarvam-only mode, no local OCR
+Sarvam pre-pass skipped: network / provider call attempted (offline replay)
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p2: Sarvam OCR empty — sarvam-only mode, no local OCR
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p1: Sarvam OCR empty — sarvam-only mode, no local OCR
+prefetch ready 59 fields 17.4 s
+rendered AKG_ILA_26-27_04727.docx
+rendered AKG_ILA_26-27_04727.pdf
+provider / network attempts: 16
+real storage unchanged: True
+narrative stale by source revision: True
+consistency findings: 5 ['CHRONOLOGY_REPEATED', 'OBSERVATION_WITHOUT_SURVEY_RECORD']

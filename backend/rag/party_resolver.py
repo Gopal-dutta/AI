@@ -170,6 +170,77 @@ def candidates(repo: Dict[str, Any], fields: Dict[str, Any], api_fields: Dict[st
     return out
 
 
+# The insurer's OFFICES as a document's own text labels them -- the labels the legacy insurer
+# fill searched in pages it selected by FILE NAME, read here in every document's content:
+# each match is a candidate whose address type is its label's (Fire ILA).
+# A label counts only with its own separator (':' / '-' / a line break) before the address:
+# a label wrapped into another column's text ('... office and Correspondence address for
+# Verma Complex') names no address of its own and is left to the extraction.
+_SEP = r"\s*(?:[:\-–]\s*|\n\s*)([^\n]{15,400})"
+_OFFICE_RES = (
+    ("registered", re.compile(r"(?:Registered\s+(?:and\s+Head\s+)?Office|Regd\.?\s+Office|Corporate\s*&?\s*"
+                              r"Registered\s+Office|Head\s+Office|Corporate\s+Office)" + _SEP, re.I)),
+    ("issuing", re.compile(r"(?:Policy\s+issuing\s+office(?:\s+and\s+Correspondence\s+address)?|Servicing\s+Branch\s+"
+                           r"Office|Branch\s+Office\s+Address|Issuing\s+Office)" + _SEP, re.I)),
+    ("correspondence", re.compile(r"(?<!and\s)Correspondence\s+address" + _SEP, re.I)),
+)
+_LEAD_LABEL_RE = re.compile(r"^(?:Regd\.?\s+Office|Registered\s+(?:and\s+Head\s+)?Office|Head\s+Office|Corporate\s+"
+                            r"Office|Issuing\s+Office|Correspondence\s+address)\s*[:\-–]?\s*", re.I)
+_INSURER_NAME_RE = re.compile(r"\b([A-Z][A-Za-z\s&\.]{2,60}?(?:General\s+)?Insurance(?:\s+Company)?\s+"
+                              r"(?:Limited|Ltd\.?))", re.I)
+_LETTERHEAD_ADDR_RE = re.compile(r"([A-Z0-9][^\n]{15,300}\d{6}(?:\s*\([A-Za-z]+\))?)")
+
+
+def office_candidates(repo: Dict[str, Any], fields: Dict[str, Any],
+                      doc_texts: Dict[str, str]) -> List[Dict[str, Any]]:
+    """The insurer office addresses each document's OWN text labels (registered / head /
+    corporate office, issuing / servicing office, correspondence address) and a letterhead
+    (the insurer's name with a PIN line under it, at the document's head): one candidate
+    per labelled address, typed by its label, related to the primary policy like any other
+    candidate. Content only -- a file name selects nothing."""
+    from backend.rag.repo_fill import _schedule_docs, _same_policy
+    from backend.rag.report_prefetch import _strict_addr_clean
+    primary = str((fields or {}).get("policy_no") or "").strip()
+    sched = _schedule_docs(repo or {}) if repo else set()
+    docs = (repo or {}).get("documents") or {}
+    out: List[Dict[str, Any]] = []
+
+    def add(doc: str, name: str, block: str, kind: str) -> None:
+        addr = _LEAD_LABEL_RE.sub("", _strict_addr_clean(re.sub(r"\s*\n\s*", " ", block)) or "").strip()
+        if not addr or len(addr) <= 15 or not re.search(r"\d", addr):
+            return
+        pol = str(((docs.get(doc) or {}).get("fields") or {}).get("policy_no") or "").strip()
+        rel = (("primary_policy" if _same_policy(pol, primary) else "related_policy") if pol and primary
+               else "primary_schedule" if doc in sched else "unpaired")
+        if doc in sched and rel != "related_policy":
+            rel = "primary_schedule"
+        c = {"party_role": "insurer", "legal_name": name, "address": addr, "address_type": kind,
+             "source_document": doc, "source_page": None, "policy_no": pol, "claim_no": "",
+             "document_role": "labelled_office", "confidence": "labelled", "relationship": rel}
+        if not any(x["source_document"] == doc and x["address"] == addr for x in out):
+            out.append(c)
+    from backend.rag.repo_fill import content_key
+    import hashlib
+    # in the documents' CONTENT order (never their names'): a candidate's position decides a
+    # tie of wordings and the order a conflict note names them in
+    order = lambda kv: content_key(repo, kv[0]) if kv[0] in docs else hashlib.md5(
+        str(kv[1] or "").encode("utf-8", "ignore")).hexdigest()
+    for doc, text in sorted((doc_texts or {}).items(), key=order):
+        text = str(text or "")
+        for kind, rx in _OFFICE_RES:
+            for m in rx.finditer(text):
+                block = m.group(1)
+                nm = _INSURER_NAME_RE.search(block[:300])
+                add(doc, nm.group(1).strip() if nm else "", block[nm.end():] if nm else block, kind)
+        head = text.lstrip()[:1500]
+        nm = _INSURER_NAME_RE.search(head)
+        if nm:
+            am = _LETTERHEAD_ADDR_RE.search(head[nm.end():nm.end() + 1500])
+            if am:
+                add(doc, nm.group(1).strip(), am.group(1), address_type(am.group(1), text))
+    return out
+
+
 def _strip_own_name(address: str, name: str) -> str:
     """An address whose first words repeat the party's own name ('Example
     General Insurance CBO 1 ...') without them; nothing else changes."""
@@ -194,9 +265,15 @@ def _distinct(cands: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return [max(g, key=lambda c: len(c["address"])) for g in groups]
 
 
-def resolve(cands: List[Dict[str, Any]], current: Dict[str, str]) -> Dict[str, Any]:
+def resolve(cands: List[Dict[str, Any]], current: Dict[str, str], fire: bool = False) -> Dict[str, Any]:
     """{'insurer_address': str | None, 'insured_address': str | None, 'notes': [...]}
-    -- None leaves the current value alone; '' clears it for the surveyor."""
+    -- None leaves the current value alone; '' clears it for the surveyor.
+
+    `fire` (Fire ILA): with no address in the case record, the insurer's address is ALWAYS
+    the one the documents' content supports, by authority (issuing / servicing, then a
+    plausible unlabelled one, a registered office only alone) -- the address a legacy fill
+    appended to the case record's name (pages it chose by FILE NAME) is never kept for
+    itself; no supported address prints no address."""
     out: Dict[str, Any] = {"insurer_address": None, "insured_address": None, "notes": []}
     usable = [c for c in cands if c["relationship"] != "related_policy"]
     # ── insurer address ──
@@ -210,9 +287,12 @@ def resolve(cands: List[Dict[str, Any]], current: Dict[str, str]) -> Dict[str, A
         pick = issuing if issuing else plausible if plausible else registered
         if len(pick) == 1:
             cur_i = str((current or {}).get("insurer_address") or "").strip()
-            # the same place already held (often the fuller wording) stays
-            if not (cur_i and same_address(cur_i, pick[0]["address"])):
+            # the same place already held (often the fuller wording) stays -- except under the
+            # Fire profile, where only the documents' own wording of the place is printed
+            if fire or not (cur_i and same_address(cur_i, pick[0]["address"])):
                 out["insurer_address"] = pick[0]["address"]
+        elif not pick and fire:
+            out["insurer_address"] = ""
         elif len(pick) > 1:
             out["insurer_address"] = ""
             out["notes"].append("%s: the insurer's policy-handling office is stated differently - %s; "
@@ -245,13 +325,18 @@ def resolve(cands: List[Dict[str, Any]], current: Dict[str, str]) -> Dict[str, A
 
 
 def apply(fields: Dict[str, Any], prov: Dict[str, Any], repo: Dict[str, Any],
-          api_fields: Dict[str, Any], doc_texts: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+          api_fields: Dict[str, Any], doc_texts: Optional[Dict[str, str]] = None,
+          fire: bool = False) -> Dict[str, Any]:
     """Resolve in place: the insurer / insured address decisions, the surveyor
-    notes (this writer replaces its own on every run) and the candidates."""
+    notes (this writer replaces its own on every run) and the candidates. `fire`: the
+    Fire ILA's content-only insurer address (resolve) with the documents' labelled offices
+    as candidates too (office_candidates)."""
     from backend.rag.report_text import split_party
     cands = candidates(repo, fields, api_fields, doc_texts)
+    if fire:
+        cands += office_candidates(repo, fields, doc_texts or {})
     dec = resolve(cands, {"insured_address": split_party(fields.get("insured") or "")[1],
-                          "insurer_address": split_party(fields.get("insurer") or "")[1]})
+                          "insurer_address": split_party(fields.get("insurer") or "")[1]}, fire=fire)
     for role in ("insurer", "insured"):
         addr = dec[role + "_address"]
         if addr is None:

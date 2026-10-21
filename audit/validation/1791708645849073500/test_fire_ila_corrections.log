@@ -1,0 +1,9 @@
+FAIL: a real statement still prints, with the title logic
+2026-10-11 14:24:46.754 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-11 14:24:46.754 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-11 14:24:46.754 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-11 14:24:46.754 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-11 14:24:46.768 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+real case 04118 not present - skipped
+Fire ILA corrections: 198 checks, 1 failed
+network calls: 0  provider calls: 0

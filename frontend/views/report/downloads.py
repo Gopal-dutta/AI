@@ -13,6 +13,7 @@ import streamlit as st
 from services import workspace as ws
 from services.workspace import save_overrides
 from views.report import payload as payload_mod
+from views.report import statement
 
 _PDF_MIME = "application/pdf"
 _DOCX_MIME = ("application/vnd.openxmlformats-officedocument"
@@ -107,11 +108,25 @@ def render(ctx) -> None:
     # waits until each is confirmed or acknowledged (Points for reconciliation).
     finalize = st.checkbox("Issue as the FINAL report", key="rb_finalize")
     open_ = ws.open_conflicts()
-    blocked = bool(finalize and open_)
-    if blocked:
+    # Fire ILA: the statement of record must be complete and its English text
+    # approved against the source (the backend refuses a FINAL issue otherwise)
+    stmt_open = (statement.open_blockers(dict(st.session_state.rb_fields), ctx.edited)
+                 if ctx.dept == "Fire" else [])
+    # Fire ILA: the narrative findings (critical / major) and the review of your own text
+    review_open = ws.open_review_items() if ctx.dept == "Fire" else []
+    blocked = bool(finalize and (open_ or stmt_open or review_open))
+    if finalize and open_:
         st.warning("%d material conflict(s) are not yet confirmed or acknowledged. "
                    "Record them under Points for reconciliation, or generate a draft."
                    % len(open_))
+    if finalize and review_open:
+        crit = sum(1 for i in review_open if i.get("severity") == "critical")
+        st.warning("%d narrative finding(s) (%d critical) are not yet reviewed. Record each under "
+                   "Release review, correct the text, or generate a draft." % (len(review_open), crit))
+    if finalize and stmt_open:
+        st.warning("The statement is not ready for a FINAL report: " + "; ".join(stmt_open)
+                   + ". Review it under Narrative → Statement of Eyewitness, or generate a draft "
+                     "(the draft labels the statement as requiring source verification).")
     c1, c2 = st.columns(2)
     with c1:
         _format_column(ctx, "pdf", "PDF", _PDF_MIME, primary=True,

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import os
 import sys
 import tempfile
@@ -221,11 +222,13 @@ for n in (2, 18, 30):
     rep = H.generate(dict(hf, **{AI.ROWS_KEY: AI.dumps(rows)}))
     claim = " ".join(next(s for s in rep["fire_ila"]["sections"] if s.get("key") == "insured_claim")["paras"])
     named = sum(1 for r in rows if r["item"] in claim)
-    if n <= R._AFFECTED_NAMES_MAX:
-        ok(named == n, f"C {n} items: named in the claim sentence")
-    else:
-        ok(named == 0 and f"{n} items listed under Affected Items / Specification" in claim,f"C {n} items: none enumerated, the table is referred to -- {claim[:120]}")
-        ok("Rs." in claim and "estimated loss" in claim, f"C {n} items: the estimated amount is kept")
+    # 2026-10-14 (Fire ILA pass): ONE concise amount sentence -- no item names,
+    # specifications, quantities or schedule appended, however few items there are
+    # (it used to name up to _AFFECTED_NAMES_MAX items)
+    ok(named == 0 and re.fullmatch(r"The insured has intimated an estimated loss of Rs\. [\d,]+ towards "
+                                   r"the affected items mentioned above\.", claim),
+       f"C {n} items: one amount sentence, nothing enumerated -- {claim[:120]}")
+    ok("Rs." in claim and "estimated loss" in claim, f"C {n} items: the estimated amount is kept")
     table = next(r for s in rep["fire_ila"]["sections"] if s.get("key") == "claim_details"
                  for r in s.get("rows") or [] if r.get("label") == "AFFECTED ITEMS").get("items_table")
     ok(table and len([b for b in table["body"] if "cells" in b]) == n, f"C {n} items: every item in the table")
@@ -265,7 +268,14 @@ ok(NG.SUPPORT_KEY not in dtx and "source_excerpt" not in dtx and "source_excerpt
    "P provenance never printed")
 
 # ═══ S Statement gate ════════════════════════════════════════════════════════
-print("\nS. An unverified statement supports nothing")
+print("\nS. What a statement on record supports outside the quote")
+# 2026-10-14 (statement contract fire-stmt-2, spec section 6): a COMPLETE statement on
+# record -- verified, or a draft awaiting its translation review -- may be used
+# ATTRIBUTED in other sections; its own pages are never claim evidence, an
+# unattributed fact still needs a claim document. A statement known to be
+# INCOMPLETE supports nothing: a sentence citing it is re-attributed to the claim
+# document that records the fact, or removed. (Under the earlier contract every
+# unverified statement was treated as the incomplete one is now.)
 STMT, JIR = "Statement.pdf", "JIR.pdf"
 
 
@@ -276,20 +286,31 @@ def _repo(jir_text, stmt_text):
                                  JIR, jir_text, STMT, stmt_text)}
 
 
-def _fields(verified, text):
+def _fields(state, text):
     rec = {"source_document": STMT, "source_pages": "1", "translation_english": text,
-           "fidelity": {"status": SF.VERIFIED if verified else SF.REQUIRES}}
+           "fidelity": {"status": SF.VERIFIED if state == "verified" else SF.REQUIRES}}
+    if state == "incomplete":
+        rec.update(completeness=SF.INCOMPLETE, missing_pages=[2])
+    elif state == "draft":
+        # 2026-10-15: a draft supports attributed summaries only while its source
+        # coverage is ESTABLISHED; an older record that never accounted for it
+        # ("unaccounted") supports nothing, like an incomplete one
+        rec.update(completeness=SF.COMPLETE)
     return {"fire_statement": json.dumps(rec), "fire_eyewitness": text}
 
 
 SAME = "Flood water entered the godown on 01/10/2026 to a depth of 2 ft."
 SENT = "According to the insured's statement recorded during the survey, flood water entered the godown on 01-10-2026 to a depth of 2 ft."
-for name, verified, jir, stmt, expect in (
-        ("unverified + JIR", False, SAME, SAME, "jir"),
-        ("unverified only", False, "Joint inspection held.", SAME, "removed"),
-        ("verified only", True, "Joint inspection held.", SAME, "kept"),
-        ("verified + JIR", True, SAME, SAME, "kept")):
-    fl = _fields(verified, stmt)
+for name, state, jir, stmt, expect in (
+        ("incomplete + JIR", "incomplete", SAME, SAME, "jir"),
+        ("incomplete only", "incomplete", "Joint inspection held.", SAME, "removed"),
+        ("unaccounted + JIR", "unaccounted", SAME, SAME, "jir"),
+        ("unaccounted only", "unaccounted", "Joint inspection held.", SAME, "removed"),
+        ("draft only", "draft", "Joint inspection held.", SAME, "kept"),
+        ("draft + JIR", "draft", SAME, SAME, "kept"),
+        ("verified only", "verified", "Joint inspection held.", SAME, "kept"),
+        ("verified + JIR", "verified", SAME, SAME, "kept")):
+    fl = _fields(state, stmt)
     ev = NG.evidence_for(_repo(jir, stmt), fl, prov={})
     out, recs = NG.guard_text(SENT, ev, {"flood"}, "fire_observations")
     if expect == "jir":
@@ -301,40 +322,47 @@ for name, verified, jir, stmt, expect in (
         ok(out == "" and any(str(s.get("reason", "")).startswith(NG.UNVERIFIED) for s in recs),
            f"S {name}: the sentence goes ({NG.UNVERIFIED})")
     else:
-        ok(out == SENT, f"S {name}: an attributed sentence citing a VERIFIED statement is kept")
+        ok(out == SENT, f"S {name}: an attributed sentence citing the statement on record is kept")
     plain, _ = NG.guard_text("Flood water entered the godown to a depth of 2 ft on 01-10-2026.",
                              ev, {"flood"}, "fire_observations")
     ok(bool(plain) == (jir == SAME), f"S {name}: an UNattributed fact needs a claim document, "
                                      f"never the statement's own pages")
-    ok(ev.statement_pending == (not verified), f"S {name}: statement_pending = {not verified}")
+    ok(ev.statement_pending == (state in ("incomplete", "unaccounted")),
+       f"S {name}: statement_pending = {state in ('incomplete', 'unaccounted')}")
 BARE = "The insured stated that water reached the godown to a depth of 2 ft."
-ev = NG.evidence_for(_repo(SAME, SAME), _fields(False, SAME), prov={})
+ev = NG.evidence_for(_repo(SAME, SAME), _fields("incomplete", SAME), prov={})
 out, recs = NG.guard_text(BARE, ev, {"flood"}, "fire_observations")
 ok(out.startswith("As recorded in the joint inspection report, water reached")
    and "insured stated" not in out.lower()
    and any(str(s.get("reason") or "").startswith(NG.REATTRIBUTED) for s in recs),
-   "S bare pending statement fact is re-attributed to the JIR")
-ev = NG.evidence_for(_repo("Joint inspection held.", SAME), _fields(False, SAME), prov={})
+   "S bare fact of an incomplete statement is re-attributed to the JIR")
+ev = NG.evidence_for(_repo("Joint inspection held.", SAME), _fields("incomplete", SAME), prov={})
 out, recs = NG.guard_text(BARE, ev, {"flood"}, "fire_observations")
 ok(out == "" and any(str(s.get("reason") or "").startswith(NG.UNVERIFIED) for s in recs),
-   "S bare pending statement-only fact is removed")
-ev = NG.evidence_for(_repo("Joint inspection held.", SAME), _fields(True, SAME), prov={})
-out, _ = NG.guard_text(BARE, ev, {"flood"}, "fire_observations")
-ok(out == BARE, "S bare verified statement attribution remains admissible")
+   "S bare fact only an incomplete statement gives is removed")
+for state in ("draft", "verified"):
+    ev = NG.evidence_for(_repo("Joint inspection held.", SAME), _fields(state, SAME), prov={})
+    out, _ = NG.guard_text(BARE, ev, {"flood"}, "fire_observations")
+    ok(out == BARE, f"S bare {state} statement attribution remains admissible")
 BASIS = ("Based on the water marks observed at the site, the statement recorded and the condition of "
          "the stock, the loss appears to be accidental.")
-out, _ = NG.guard_text(BASIS, NG.evidence_for(_repo(SAME, SAME), _fields(False, SAME), prov={}),
+out, _ = NG.guard_text(BASIS, NG.evidence_for(_repo(SAME, SAME), _fields("incomplete", SAME), prov={}),
                        {"flood"}, "fire_pp_cause")
 ok(out == "Based on the water marks observed at the site and the condition of the stock, the loss "
-          "appears to be accidental.", "S unverified: the statement is dropped from a stated basis")
-out, _ = NG.guard_text(BASIS, NG.evidence_for(_repo(SAME, SAME), _fields(True, SAME), prov={}),
-                       {"flood"}, "fire_pp_cause")
-ok(out == BASIS, "S verified: the statement stays in the stated basis")
-ev = NG.evidence_for(_repo("x", SAME), _fields(False, SAME), prov={})
+          "appears to be accidental.", "S incomplete: the statement is dropped from a stated basis")
+for state in ("draft", "verified"):
+    out, _ = NG.guard_text(BASIS, NG.evidence_for(_repo(SAME, SAME), _fields(state, SAME), prov={}),
+                           {"flood"}, "fire_pp_cause")
+    ok(out == BASIS, f"S {state}: the statement stays in the stated basis")
+ev = NG.evidence_for(_repo("x", SAME), _fields("incomplete", SAME), prov={})
 ok(not ev.testimony and all(d != STMT for d, _, _ in ev.passages),
-   "S unverified: no testimony, no statement passage")
-ev = NG.evidence_for(_repo("x", SAME), _fields(False, SAME), prov={"fire_eyewitness": {"source": "manual"}})
-ok(ev.testimony and not ev.statement_pending, "S the surveyor's confirmed text is testimony (the human gate)")
+   "S incomplete: no testimony, no statement passage")
+ev = NG.evidence_for(_repo("x", SAME), _fields("draft", SAME), prov={})
+ok(ev.testimony and all(d != STMT for d, _, _ in ev.passages),
+   "S draft: attributable testimony, never a claim-evidence passage")
+ev = NG.evidence_for(_repo("x", SAME), _fields("incomplete", SAME), prov={"fire_eyewitness": {"source": "manual"}})
+ok(not ev.testimony and ev.statement_pending,
+   "S the surveyor typing over an incomplete statement is no approval: it still supports nothing")
 
 # ═══ O OCR specifications ════════════════════════════════════════════════════
 print("\nO. OCR-garbled specifications")

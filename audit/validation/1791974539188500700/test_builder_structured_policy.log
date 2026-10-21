@@ -1,0 +1,174 @@
+2026-10-14 16:23:43.540 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-14 16:23:43.545 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-14 16:23:43.545 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-14 16:23:43.545 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-14 16:23:43.545 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-14 16:23:43.772 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:43.778 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:43.778 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:43.778 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:43.778 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:43.778 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:43.778 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:43.778 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:43.778 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:47.489 Uncaught app execution
+Traceback (most recent call last):
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\runtime\scriptrunner\exec_code.py", line 129, in exec_func_with_error_handling
+    result = func()
+             ^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\runtime\scriptrunner\script_runner.py", line 689, in code_to_exec
+    exec(code, module.__dict__)  # noqa: S102
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\frontend\app.py", line 63, in <module>
+    PAGES.get(_page, home.render)()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\frontend\views\report\__init__.py", line 490, in render
+    _workspace()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\frontend\views\report\__init__.py", line 382, in _workspace
+    fields_view.render_section(ctx, sec, sections.get(sec, []))
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\frontend\views\report\fields.py", line 174, in render_section
+    statement.render(ctx)
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\frontend\views\report\statement.py", line 146, in render
+    st.image(png, caption=f"{doc} — page {p}", width="stretch")
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\runtime\metrics_util.py", line 563, in wrapped_func
+    result = non_optional_func(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\elements\image.py", line 217, in image
+    marshall_images(
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\elements\lib\image_utils.py", line 443, in marshall_images
+    proto_img.url = image_to_url(
+                    ^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\elements\lib\image_utils.py", line 337, in image_to_url
+    image_format = _validate_image_format_string(image_data, output_format)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\elements\lib\image_utils.py", line 111, in _validate_image_format_string
+    pil_image = Image.open(io.BytesIO(image_data))
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\PIL\Image.py", line 3691, in open
+    loader()
+  File "D:\New_2.0\venv\Lib\site-packages\PIL\Image.py", line 490, in init
+    __import__(f"{__spec__.parent}.{plugin}", globals(), locals(), [])
+  File "<frozen importlib._bootstrap>", line 1176, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1147, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 690, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 936, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 1086, in get_code
+  File "<frozen importlib._bootstrap_external>", line 1154, in _cache_bytecode
+  File "<frozen importlib._bootstrap_external>", line 1179, in set_data
+  File "<frozen importlib._bootstrap_external>", line 191, in _write_atomic
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\tools\offline_bootstrap\sitecustomize.py", line 46, in _audit
+    _refuse('PROTECTED_WORKSPACE_WRITE')
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\tools\offline_bootstrap\sitecustomize.py", line 28, in _refuse
+    raise RuntimeError('OFFLINE_VALIDATION_REFUSED: ' + kind)
+RuntimeError: OFFLINE_VALIDATION_REFUSED: PROTECTED_WORKSPACE_WRITE
+  FAIL Fire Builder renders: ['OFFLINE_VALIDATION_REFUSED: PROTECTED_WORKSPACE_WRITE']
+  FAIL Fire SI description is an editable cell
+2026-10-14 16:23:48.096 Uncaught app execution
+Traceback (most recent call last):
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\runtime\scriptrunner\exec_code.py", line 129, in exec_func_with_error_handling
+    result = func()
+             ^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\runtime\scriptrunner\script_runner.py", line 689, in code_to_exec
+    exec(code, module.__dict__)  # noqa: S102
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\frontend\app.py", line 63, in <module>
+    PAGES.get(_page, home.render)()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\frontend\views\report\__init__.py", line 490, in render
+    _workspace()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\frontend\views\report\__init__.py", line 382, in _workspace
+    fields_view.render_section(ctx, sec, sections.get(sec, []))
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\frontend\views\report\fields.py", line 174, in render_section
+    statement.render(ctx)
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\frontend\views\report\statement.py", line 146, in render
+    st.image(png, caption=f"{doc} — page {p}", width="stretch")
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\runtime\metrics_util.py", line 563, in wrapped_func
+    result = non_optional_func(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\elements\image.py", line 217, in image
+    marshall_images(
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\elements\lib\image_utils.py", line 443, in marshall_images
+    proto_img.url = image_to_url(
+                    ^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\elements\lib\image_utils.py", line 337, in image_to_url
+    image_format = _validate_image_format_string(image_data, output_format)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\elements\lib\image_utils.py", line 111, in _validate_image_format_string
+    pil_image = Image.open(io.BytesIO(image_data))
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\PIL\Image.py", line 3691, in open
+    loader()
+  File "D:\New_2.0\venv\Lib\site-packages\PIL\Image.py", line 490, in init
+    __import__(f"{__spec__.parent}.{plugin}", globals(), locals(), [])
+  File "<frozen importlib._bootstrap>", line 1176, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1147, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 690, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 936, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 1086, in get_code
+  File "<frozen importlib._bootstrap_external>", line 1154, in _cache_bytecode
+  File "<frozen importlib._bootstrap_external>", line 1179, in set_data
+  File "<frozen importlib._bootstrap_external>", line 191, in _write_atomic
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\tools\offline_bootstrap\sitecustomize.py", line 46, in _audit
+    _refuse('PROTECTED_WORKSPACE_WRITE')
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\tools\offline_bootstrap\sitecustomize.py", line 28, in _refuse
+    raise RuntimeError('OFFLINE_VALIDATION_REFUSED: ' + kind)
+RuntimeError: OFFLINE_VALIDATION_REFUSED: PROTECTED_WORKSPACE_WRITE
+2026-10-14 16:23:48.616 Uncaught app execution
+Traceback (most recent call last):
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\runtime\scriptrunner\exec_code.py", line 129, in exec_func_with_error_handling
+    result = func()
+             ^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\runtime\scriptrunner\script_runner.py", line 689, in code_to_exec
+    exec(code, module.__dict__)  # noqa: S102
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\frontend\app.py", line 63, in <module>
+    PAGES.get(_page, home.render)()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\frontend\views\report\__init__.py", line 490, in render
+    _workspace()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\frontend\views\report\__init__.py", line 382, in _workspace
+    fields_view.render_section(ctx, sec, sections.get(sec, []))
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\frontend\views\report\fields.py", line 174, in render_section
+    statement.render(ctx)
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\frontend\views\report\statement.py", line 146, in render
+    st.image(png, caption=f"{doc} — page {p}", width="stretch")
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\runtime\metrics_util.py", line 563, in wrapped_func
+    result = non_optional_func(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\elements\image.py", line 217, in image
+    marshall_images(
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\elements\lib\image_utils.py", line 443, in marshall_images
+    proto_img.url = image_to_url(
+                    ^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\elements\lib\image_utils.py", line 337, in image_to_url
+    image_format = _validate_image_format_string(image_data, output_format)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\elements\lib\image_utils.py", line 111, in _validate_image_format_string
+    pil_image = Image.open(io.BytesIO(image_data))
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\PIL\Image.py", line 3691, in open
+    loader()
+  File "D:\New_2.0\venv\Lib\site-packages\PIL\Image.py", line 490, in init
+    __import__(f"{__spec__.parent}.{plugin}", globals(), locals(), [])
+  File "<frozen importlib._bootstrap>", line 1176, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1147, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 690, in _load_unlocked
+  File "<frozen importlib._bootstrap_external>", line 936, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 1086, in get_code
+  File "<frozen importlib._bootstrap_external>", line 1154, in _cache_bytecode
+  File "<frozen importlib._bootstrap_external>", line 1179, in set_data
+  File "<frozen importlib._bootstrap_external>", line 191, in _write_atomic
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\tools\offline_bootstrap\sitecustomize.py", line 46, in _audit
+    _refuse('PROTECTED_WORKSPACE_WRITE')
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\tools\offline_bootstrap\sitecustomize.py", line 28, in _refuse
+    raise RuntimeError('OFFLINE_VALIDATION_REFUSED: ' + kind)
+RuntimeError: OFFLINE_VALIDATION_REFUSED: PROTECTED_WORKSPACE_WRITE
+2026-10-14 16:23:48.639 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:48.639 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:48.639 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:48.639 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:48.639 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:48.639 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:48.652 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:48.652 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-14 16:23:48.652 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+
+builder structured policy: 178 checks, 2 failed

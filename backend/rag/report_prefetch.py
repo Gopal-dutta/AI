@@ -11,7 +11,7 @@ from backend import strict_runtime as SR
 import json, logging, os, re, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from typing import Any, Dict, List, NamedTuple, Optional, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 # Canonical report text: English, one money format, one list model. Applied at
 # the field write choke point (_clean) so the report DATA is canonical, not
@@ -3513,7 +3513,7 @@ def _derive_deductible_excess(fields: Dict[str, Any]) -> None:
 
 
 def _post_process_fields(fields, all_pages, _api_fields=None,
-                         defer_policy_excess: bool = False):
+                         defer_policy_excess: bool = False, kinds: Optional[Dict[str, str]] = None):
     """Fix extraction errors globally: insurer dedup, correct addresses, FLOP/MLOP, OCR garbage."""
     if _api_fields is None:
         _api_fields = {}
@@ -3618,7 +3618,11 @@ def _post_process_fields(fields, all_pages, _api_fields=None,
                 # PREFER JIR's cleaner address if present (JIR has structured "Address" field)
                 jir_addr = ""
                 for fn, pn, tx in all_pages:
-                    if any(k in fn.lower() for k in ("jir","joint","inspection","mom","minutes")):
+                    # Fire ILA: a survey record by its CONTENT (`kinds`), never its file name;
+                    # every other family keeps its file-name keywords. (This fill runs only when
+                    # the case record has no insured: its value is not the case record's and is
+                    # not part of a saved narrative's source revision.)
+                    if _legacy_kind(fn, ("jir", "joint", "inspection", "mom", "minutes"), kinds, _SURVEY_KINDS):
                         # Look for "Address\n...<pincode>" block
                         ja = re.search(
                             r"(?:^|\n)\s*Address\s*\n\s*([^\n]{10,300}?(?:-\s*\d{6}|\d{6}))",
@@ -3680,6 +3684,13 @@ def _post_process_fields(fields, all_pages, _api_fields=None,
         # Restrict to policy-classified docs by content/filename
         policy_pages_text = "\n\n".join(
             t for fn, _, t in all_pages
+            # File-name keywords, unchanged for every family: what this writes is an
+            # INTERMEDIATE value -- the case record's insurer name with an address appended --
+            # that is part of every saved narrative's source revision (the name's API
+            # provenance), so re-selecting its pages would stale saved narratives. It decides
+            # nothing a Fire ILA prints: party_resolver's Fire mode prints only an address
+            # the documents' own content supports (labelled offices, by authority), never
+            # this file-name-selected one.
             if any(k in fn.lower() for k in ("policy", "schedule", "proposal", "erection_all", "ear"))
         )
         if not policy_pages_text:
@@ -3983,7 +3994,7 @@ def _post_process_fields(fields, all_pages, _api_fields=None,
     if _need_appt_from_doc:
         intimation_pages_text = "\n\n".join(
             t for fn, _, t in all_pages
-            if any(k in fn.lower() for k in ("intim", "mail", "email", "appoint"))
+            if _legacy_kind(fn, ("intim", "mail", "email", "appoint"), kinds, _MAIL_KINDS)
         )
         if intimation_pages_text:
             # Find "From: Name <email@insurer.com>" pattern — the insurer's email to AKG
@@ -4088,7 +4099,7 @@ def _post_process_fields(fields, all_pages, _api_fields=None,
             fields.pop("affected_item_name", None)
         # Look in JIR for "Occurrence of loss" section content
         for fn, pn, tx in all_pages:
-            if any(k in fn.lower() for k in ("jir", "joint", "inspection", "mom")):
+            if _legacy_kind(fn, ("jir", "joint", "inspection", "mom"), kinds, _SURVEY_KINDS):
                 # Pattern: "Occurrence of loss / Statement of Eyewitness\nCABLE & CONNECTOR - 263 Nos"
                 # The label may span multiple lines (e.g. "Occurrence of loss / Statement of\nEyewitness")
                 # So we look for content AFTER the "Eyewitness" keyword
@@ -4120,7 +4131,7 @@ def _post_process_fields(fields, all_pages, _api_fields=None,
         # Fallback: check intimation email (often has cleaner item descriptions)
         if _is_blankish(fields.get("affected_item_name")) or _is_junk_item(fields.get("affected_item_name", "")):
             for fn, pn, tx in all_pages:
-                if any(k in fn.lower() for k in ("intim", "mail", "email")):
+                if _legacy_kind(fn, ("intim", "mail", "email"), kinds, _MAIL_KINDS):
                     items_m = re.search(r"Items?\s*(?:Stolen|Damage|Affected)\s*[:\-/]*\s*\n?\s*([^\n]{3,80})", tx, re.I)
                     if items_m:
                         cand = items_m.group(1).strip().lstrip("/").strip()
@@ -4184,6 +4195,37 @@ _ANY_TAG_RE  = re.compile(r"<[^>]+>")
 _MD_PIPE_RE  = re.compile(r"\s*\|\s*")
 
 
+def _doc_kinds(pages) -> Dict[str, str]:
+    """{file: what the document IS by its CONTENT} (doc_repo.classify_document: its own
+    title / structure / content signals; the file name only breaks a tie). The ONE way a
+    legacy page selector decides which document is a survey record, a mail or a policy --
+    a file NAME ('JIR.pdf', 'policy mail.pdf') never decides it."""
+    from backend.rag.doc_repo import classify_document
+    by: Dict[str, List[str]] = {}
+    for fn, _pn, tx in pages or []:
+        by.setdefault(fn, []).append(str(tx or ""))
+    return {fn: classify_document(" ".join(t), fn) for fn, t in by.items()}
+
+
+_SURVEY_KINDS = ("JIR", "MOM")
+_POLICY_KINDS = ("POLICY", "ENDORSEMENT")
+_MAIL_KINDS = ("INTIMATION",)
+
+
+def _legacy_kind(fn: str, kws: Sequence[str], kinds: Optional[Dict[str, str]],
+                 want: Sequence[str]) -> bool:
+    """A legacy page selector's test 'is this a <kind> document?'. The Fire ILA (`kinds`
+    given: `_doc_kinds`) decides by the document's CONTENT; every other report family keeps
+    its file-name keywords, unchanged. Not used by the two legacy PARTY fills (insured
+    address, insurer address): they write an intermediate value into a case-record field
+    the end-of-prefetch party resolver supersedes, and that field is hashed into every
+    saved narrative's source revision -- re-selecting their pages would stale saved
+    narratives (and print a letterhead's office as the case record's) for no printed gain."""
+    if kinds is not None:
+        return kinds.get(fn) in want
+    return any(k in str(fn or "").lower() for k in kws)
+
+
 def _flatten_markup(text: str) -> str:
     """Markdown/HTML table text -> flat 'label: value' lines.
 
@@ -4197,6 +4239,8 @@ def _flatten_markup(text: str) -> str:
     t = _BR_RE.sub(" ", t)
     t = _ANY_TAG_RE.sub(" ", t)
     t = _MD_PIPE_RE.sub(": ", t)       # markdown pipe tables
+    # HTML entities of the OCR markup are characters, never text ('T&amp;D' is 'T&D')
+    t = t.replace("&amp;", "&").replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">")
     t = re.sub(r"[ \t]+", " ", t)
     # a leading cell separator is not a label separator
     t = "\n".join(ln.strip().lstrip(":").strip() for ln in t.split("\n"))
@@ -4232,7 +4276,8 @@ def _doc_texts(session_id: str, selected_docs=None) -> Dict[str, str]:
             for fn, fp in _doc_pages(session_id, selected_docs).items()}
 
 
-def _has_survey_document(session_id: str, selected_docs=None) -> bool:
+def _has_survey_document(session_id: str, selected_docs=None,
+                         kinds: Optional[Dict[str, str]] = None) -> bool:
     """
     Return True if a JIR (Joint Inspection Report) or MOM (Minutes of Meeting)
     or any survey document was uploaded. Detects by:
@@ -4252,7 +4297,7 @@ def _has_survey_document(session_id: str, selected_docs=None) -> bool:
     survey_kws = {"jir", "joint", "inspection", "mom", "minutes", "meeting",
                   "survey_report", "joint_inspection", "joint-inspection"}
     for fn in _docs:
-        if any(kw in fn.lower() for kw in survey_kws):
+        if _legacy_kind(fn, tuple(survey_kws), kinds, _SURVEY_KINDS):
             return True
     # Also scan the document content for survey document markers
     try:
@@ -4280,7 +4325,8 @@ def _has_survey_document(session_id: str, selected_docs=None) -> bool:
 _has_jir_document = _has_survey_document
 
 
-def _get_survey_pages(session_id: str, selected_docs=None) -> list:
+def _get_survey_pages(session_id: str, selected_docs=None,
+                      kinds: Optional[Dict[str, str]] = None) -> list:
     """
     Return pages from JIR/MOM documents only.
     Used to extract survey-specific fields (date of survey, held in presence of,
@@ -4296,8 +4342,7 @@ def _get_survey_pages(session_id: str, selected_docs=None) -> list:
     pages = []
     try:
         for _fname, _fpages in _by_file.items():
-            fn = _fname.lower()
-            is_survey_doc = any(kw in fn for kw in survey_kws)
+            is_survey_doc = _legacy_kind(_fname, tuple(survey_kws), kinds, _SURVEY_KINDS)
             all_text = " ".join(t for _, _, t in _fpages)
             if not is_survey_doc:
                 jir_score = 0
@@ -4841,6 +4886,9 @@ def _precompute_report_assets(
         # legacy recovery pass) is switched off for it. The Fire ILA's own
         # narrative is generated on demand at report time (api/report).
         _fire = str(department or "").strip().lower() == "fire"
+        # Fire ILA: a legacy page selector asks a document's CONTENT what it is (a file
+        # name is never evidence -- `_legacy_kind`); the other families are unchanged
+        _kinds = _doc_kinds(all_pages) if _fire else None
 
         fields: Dict[str,str] = {}
         prov: Dict[str,Any] = {}
@@ -4924,7 +4972,7 @@ def _precompute_report_assets(
         _defer_excess = (((os.getenv("USE_REPO_PIPELINE", "false").lower() == "true"
                            or _fire) and bool(all_pages)) or _pe_v2)
         fields = _post_process_fields(fields, all_pages, _api_fields,
-                                      defer_policy_excess=_defer_excess)
+                                      defer_policy_excess=_defer_excess, kinds=_kinds)
         log.info("⏱ [%.1fs] post-process done: %d fields", time.time()-start, len(fields))
 
         # Propagate sum_insured
@@ -5076,7 +5124,7 @@ def _precompute_report_assets(
         # Detect JIR or MOM among uploaded docs (by filename or OCR content)
         _SURVEY_KWS = ("jir","joint","inspection","mom","minutes","meeting","survey")
         jir_pages = [(fn,pg,tx) for fn,pg,tx in all_pages
-                     if any(k in fn.lower() for k in _SURVEY_KWS)]
+                     if _legacy_kind(fn, _SURVEY_KWS, _kinds, _SURVEY_KINDS)]
         # Also check content if no filename match
         if not jir_pages:
             for fn, pg, tx in all_pages:
@@ -5542,7 +5590,7 @@ def _precompute_report_assets(
             "date_of_survey", "held_in_presence_of", "place_held_at",
             "is_different_than_intended", "reason_of_delay"
         }
-        has_survey_doc = _has_survey_document(session_id, selected_docs)
+        has_survey_doc = _has_survey_document(session_id, selected_docs, kinds=_kinds)
         if not has_survey_doc:
             for jf in _SURVEY_JIR_FIELDS:
                 # Only clear if also not from API
@@ -5552,7 +5600,7 @@ def _precompute_report_assets(
             log.info("No JIR/MOM uploaded — survey particulars + observations left blank")
         else:
             # If JIR/MOM exists, try to extract survey particulars from it
-            survey_pages = _get_survey_pages(session_id, selected_docs)
+            survey_pages = _get_survey_pages(session_id, selected_docs, kinds=_kinds)
             if survey_pages:
                 sp_text = "\n\n".join(t for _,_,t in survey_pages)
                 svals = _parse_survey_fields(sp_text)
@@ -6176,7 +6224,7 @@ JSON:"""
                 "different than intended" in sample,
                 "security arrangements" in sample,
                 "minutes of meeting" in sample,
-                "mom" in fn_l or "jir" in fn_l or "joint" in fn_l,
+                not _fire and ("mom" in fn_l or "jir" in fn_l or "joint" in fn_l),   # Fire: never a name
             ])
 
             # ── Content-based Intimation detection ──
@@ -6185,7 +6233,7 @@ JSON:"""
                 "we hereby intimate" in sample,
                 "loss intimation" in sample,
                 "to the underwriter" in sample and "loss" in sample,
-                "intim" in fn_l or "mail" in fn_l or "email" in fn_l,
+                not _fire and ("intim" in fn_l or "mail" in fn_l or "email" in fn_l),
             ])
 
             # ── Content-based Policy detection ──
@@ -6206,6 +6254,9 @@ JSON:"""
                 _classified["INTIMATION"].append(fn)
             elif policy_signals >= 2:
                 _classified["POLICY"].append(fn)
+            elif _fire:
+                # Fire ILA: a file NAME never makes a document a policy / survey / mail
+                _classified["OTHER"].append(fn)
             else:
                 # Fall back to filename hints
                 if any(k in fn_l for k in ("jir", "joint", "mom", "minute")):
@@ -6501,7 +6552,7 @@ JSON:"""
                 _dt: Dict[str, str] = {}
                 for _fn, _pn, _tx in all_pages or []:
                     _dt[_fn] = _dt.get(_fn, "") + "\n" + str(_tx or "")
-                _PR.apply(fields, prov, repo, _api_fields, _dt)
+                _PR.apply(fields, prov, repo, _api_fields, _dt, fire=_fire)
             except Exception as _e:
                 log.warning("party resolution skipped: %s", _e)
         # Which policy the report speaks for, its period (the schedule's own,
@@ -6511,7 +6562,8 @@ JSON:"""
         if repo:
             try:
                 from backend.rag.repo_fill import apply_policy_identity
-                apply_policy_identity(repo, fields, prov)
+                # Fire ILA: the case record's period stays displayed (API display precedence)
+                apply_policy_identity(repo, fields, prov, api_display=_fire)
             except Exception as _e:
                 log.warning("policy identity skipped: %s", _e)
         # POLICY_ENGINE=v2 (last word on the policy keys, the twin of the API
@@ -6551,7 +6603,7 @@ JSON:"""
                 # silently resolved either way.
                 _fc = [n.strip() for n in str(fields.get("_fact_conflicts") or "").split(";")
                        if n.strip() and not n.strip().startswith("POLICY_TYPE_CONFLICT")]
-                _ptc = _ppm.type_conflict_note(fields, prov, _pp)
+                _ptc = _ppm.type_conflict_note(fields, prov, _pp, api_display=_fire)
                 if _ptc:
                     _fc.append(_ptc)
                 if _fc:

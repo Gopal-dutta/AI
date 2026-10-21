@@ -1,0 +1,253 @@
+
+A  claim-evidence grounding
+  PASS  A  exact quote on its cited page -> verified
+  PASS  A  whitespace / case variant on the cited page -> fuzzy (supports)
+  PASS  A  quote printed nowhere -> ungrounded (UNGROUNDED_VALUE)
+  PASS  A  quote cited on the WRONG page (printed on another) -> ungrounded, mismatch kept, never repaired
+  PASS  A  no page cited, quote printed on two pages -> ambiguous, unsupported (never a pick)
+  PASS  A  a grounding round-trips
+  PASS  A  a claim-document source with no quote -> ungrounded
+  PASS  A  no stored claim page text -> ungrounded (CLAIM_TEXT_UNAVAILABLE), never assumed
+  PASS  A  website-API source: supports, NO page status
+  PASS  A  manual source: supports, NO page status
+  PASS  A  an API record can never be labelled page-verified (model refuses)
+  PASS  A  an ungrounded claim-document source can never support (model refuses)
+  PASS  A  several sources, one grounded -> the fact is supported
+  PASS  A  an ungrounded fact stays in the ClaimModel (never deleted, never changed)
+  PASS  A  FactGrounding round-trips
+
+B  the grounding gate (hallucinated quote)
+  PASS  B  hallucinated cause quote + section 'true' -> downgraded to uncertain (MAPPING_UNGROUNDED_SUPPORT)
+  PASS  B  ungrounded-only exclusion 'direct' -> insufficient_facts (open)
+  PASS  B  ungrounded-only warranty 'applicable' -> insufficient_facts (open)
+  PASS  B  insured value mapped on ungrounded support only (cause AND subject hallucinated) -> answer + maps_affected_subject open
+  PASS  B  grounded support + true -> kept (eligible)
+  PASS  B  derive: the hallucinated-quote section is never a HIGH (printable) conclusion
+  PASS  B  a definite answer citing NO claim fact -> downgraded
+
+C  ids
+  PASS  C  every record the derivation reads is requested by its id (no premium, no definition, no insuring clause)
+  PASS  C  the claim block carries the ClaimModel's own fact ids and event id
+  PASS  C  an invented claim id -> rejected, open
+  PASS  C  an invented policy id -> the whole batch unusable
+  PASS  C  an invented event id -> the whole batch unusable
+  PASS  C  a duplicate mapping id is refused by the model
+  PASS  C  two records for one (event, policy record) are refused
+  PASS  C  a record naming an unknown event is refused
+
+D  strict response
+  PASS  D  empty -> nothing applied, every record missing / open
+  PASS  D  malformed -> nothing applied, every record missing / open
+  PASS  D  prose around JSON -> nothing applied, every record missing / open
+  PASS  D  truncated (provider) -> nothing applied, every record missing / open
+  PASS  D  extra top-level key -> nothing applied, every record missing / open
+  PASS  D  an omitted requested row -> the batch is unusable (never a valid prefix)
+  PASS  D  a duplicate row -> the batch is unusable
+  PASS  D  an illegal answer -> rejected
+  PASS  D  the wrong answer vocabulary for a record type (true on an exclusion, 'breached', 'direct' on a section) -> rejected
+  PASS  D  an extra invented semantic key on a record -> rejected
+  PASS  D  a reason citing a figure -> rejected
+  PASS  D  maps_affected_subject on a non-insured-value record -> rejected
+  PASS  D  a rejected record carries its type's OPEN answer
+
+E  completion
+  PASS  E  records batched (3 per batch -> 3 batches)
+  PASS  E  one failed batch: ONLY its records missing, the other batches applied
+  PASS  E  run status incomplete
+  PASS  E  a truncated batch (valid JSON, finish=length) -> nothing of it applied
+  PASS  E  every requested record of the event receives exactly one mapping record
+  PASS  E  a complete run is 'complete'
+
+F  sections
+  PASS  F  mapping true on a section the rules engage: result unchanged, the mapping id recorded
+  PASS  F  mapping false on an engaged section: NEVER flipped; MAPPING_DISAGREEMENT, confirmable
+  PASS  F  mapping uncertain: result kept, confidence capped (confirmable)
+  PASS  F  false with no grounded contradiction cited -> uncertain (absence is not a negative)
+  PASS  F  mapping true never engages a section the rules rule out (none ruled out)
+
+G  A62: same printed title, different path
+  PASS  G  both same-titled sections are requested separately, by sid, with their paths
+  PASS  G  A true / B false kept apart (never keyed by title)
+  PASS  G  the event view is keyed by policy id
+
+H  insured value (maps_affected_subject)
+  PASS  H  maps_affected_subject true: the rules' operative value unchanged (resolved, ['v1'])
+  PASS  H  maps_affected_subject false on the rules' selection -> requires_confirmation, the SAME vids (never another value)
+  PASS  H  maps_affected_subject uncertain -> kept, never HIGH
+  PASS  H  a mapping never adds / swaps an operative value
+  PASS  H  insured-value records carry no amount / raw figure
+  PASS  H  maps_affected_subject is a mapping_answer only
+
+I  exclusions
+  PASS  I  a mapping 'direct' never creates an exclusion EFFECT
+  PASS  I  the rules' own engagement stands
+  PASS  I  a mapping 'potential' alone never demotes physical cover (coverage requires_confirmation kept)
+  PASS  I  a mapping not_triggered never changes the rules' engagement
+  PASS  I  presence alone is not engagement (no mapping)
+
+J  warranties / conditions
+  PASS  J  applicable never changes compliance (unknown), never a breach
+  PASS  J  applicability opened by a grounded mapping -> a confirmable candidate
+  PASS  J  not_applicable never a breach
+  PASS  J  the answer set has no breach / compliance value
+
+K  sublimit / extension trigger characterisation
+  PASS  K  a clause's trigger characterised (structure)
+  PASS  K  a location characterisation with the loss place open: the Location Clause stays OPEN (potentially_applicable -> potentially_applicable)
+  PASS  K  a trigger with a 'triggered' key -> rejected
+  PASS  K  a trigger with a quote not in its wording -> rejected
+  PASS  K  a trigger with a term outside the ontology -> rejected
+  PASS  K  a trigger with no dimension -> rejected
+  PASS  K  a trigger with 'triggered' as a dimension -> rejected
+  PASS  K  a trigger on a section record -> rejected
+  PASS  K  no mapping vocabulary can say 'triggered'
+  PASS  K  transit loss: a site / location limit never auto-triggers (not_triggered)
+  PASS  K  a characterisation never makes a limit HIGH-triggered by itself
+
+L  add-ons
+  PASS  L  granted / incurred / claimed / supported never changed by the mapping (triggered evaluated only)
+  PASS  L  a mapping-characterised add-on is never HIGH-applicable
+  PASS  L  lifecycle dimensions kept apart
+
+M  no figures in the request
+  PASS  M  no policy SI / limit / premium / deductible amount, no claim amount in the request
+  PASS  M  a figure inside a shown label is withheld as [amount]
+  PASS  M  withhold covers Rs / grouped / INR figures
+  PASS  M  the rules forbid judging from the size of a number
+
+N  prompt compactness
+  PASS  N  no claim page text / bundle in the request
+  PASS  N  a record nothing reads (definition) is not sent
+  PASS  N  a provision shows its OWN grounded wording (structurally relevant)
+  PASS  N  the request is compact (6055 chars)
+  PASS  N  no generated report narrative
+
+O  event isolation
+  PASS  O  one mapping scope per loss event
+  PASS  O  E1's request never shows E2's facts, and E2's never E1's
+  PASS  O  every record answered once per event
+  PASS  O  E1's answer citing an E2 fact id -> rejected (ids never cross)
+  PASS  O  the explicit bi_results_from_md relation carries E1 facts into E2 only
+  PASS  O  derive: one derivation per event with its own mapping
+
+P  unknown family
+  PASS  P  an unknown program family still maps, its family shown as unknown (never coerced)
+  PASS  P  the policy model unchanged by mapping
+
+Q  provider contract
+  PASS  Q  mapping.py imports no provider SDK / router / OCR (['__future__', 'backend', 'backend.policy_engine', 'backend.policy_engine.extract', 'hashlib', 'json', 're', 'typing'])
+  PASS  Q  the call is injected
+  PASS  Q  no provider call inside derive.py
+  PASS  Q  no provider call inside model.py
+  PASS  Q  no provider call inside adapter.py
+  PASS  Q  the production mapping call is the classify tier
+
+R  cache
+  PASS  R  same inputs -> same key
+  PASS  R  claim changes -> key changes
+  PASS  R  policy changes -> key changes
+  PASS  R  grounding changes -> key changes
+  PASS  R  mapping version changes -> key changes
+  PASS  R  a complete cached result for the same key is reused (no second call)
+  PASS  R  a cached result for other inputs is never reused
+  PASS  R  for_derivation: a stale mapping is never read
+  PASS  R  for_derivation: no mapping -> not_run (empty)
+  PASS  R  derive over a stale / empty mapping holds back (fails closed)
+  PASS  R  a failed / incomplete cached result is never reused as complete
+
+S  derive compatibility + determinism
+  PASS  S  derive(policy, claim) is the P6 result, no mapping ids
+  PASS  S  derive(policy, claim, mapping) deterministic
+  PASS  S  an old derivation without mapping ids loads and re-serialises
+  PASS  S  check_links clean with a mapping
+  PASS  S  inputs unmodified
+  PASS  S  derive refuses a mapping that is not a MappingResult
+  PASS  S  derivation with mapping ids round-trips
+  PASS  S  a mapping that never ran: every mapping-dependent conclusion held back (fail closed)
+  PASS  S  no Builder mapping view (the P10 panel reads _policy_derivation only)
+
+T  regressions
+  PASS  T  03986: the mapping never selects between the two project values (conflict_unresolved kept)
+  PASS  T  03986 with no stored claim page text: every definite answer downgraded (nothing ungrounded is definite)
+  PASS  T  03986: the memo stays missing
+  PASS  T  BI-only: a physical MD fact is not an MD claim — a mapping 'true' on MD changes nothing (false)
+  PASS  T  exclusions: presence != engagement; warranty: applicable != breached
+  PASS  T  transit: a site / location limit does not map to a transit loss automatically
+  PASS  T  A62: same-title sections stay independent
+  PASS  T  corpus AKG_DL_26-27_03790: claim facts grounded against claim documents only (53 sources, 51 supported)
+  PASS  T  corpus AKG_DL_26-27_03790: fact ids are the ClaimModel's own
+  PASS  T  corpus AKG_DL_26-27_03843: claim facts grounded against claim documents only (143 sources, 123 supported)
+  PASS  T  corpus AKG_DL_26-27_03843: fact ids are the ClaimModel's own
+  PASS  T  corpus AKG_DL_26-27_03887: claim facts grounded against claim documents only (55 sources, 22 supported)
+  PASS  T  corpus AKG_DL_26-27_03887: fact ids are the ClaimModel's own
+  PASS  T  corpus AKG_DL_26-27_03888: claim facts grounded against claim documents only (69 sources, 31 supported)
+  PASS  T  corpus AKG_DL_26-27_03888: fact ids are the ClaimModel's own
+  PASS  T  corpus AKG_DL_26-27_03989: claim facts grounded against claim documents only (33 sources, 18 supported)
+  PASS  T  corpus AKG_DL_26-27_03989: fact ids are the ClaimModel's own
+  PASS  T  corpus AKG_DL_26-27_04118: claim facts grounded against claim documents only (23 sources, 12 supported)
+  PASS  T  corpus AKG_DL_26-27_04118: fact ids are the ClaimModel's own
+  PASS  T  corpus AKG_DL_26-27_04518: claim facts grounded against claim documents only (124 sources, 20 supported)
+  PASS  T  corpus AKG_DL_26-27_04518: fact ids are the ClaimModel's own
+  PASS  T  local corpus: 7 stored case(s) grounded offline
+
+U  A69: ONE claim-side / policy-side document split (P8's S0 route over the coarse classifier)
+  PASS  U  doc_type POLICY + policy_route.read=false (claim_form): its claim fact enters the ClaimModel, typed CLAIM_FORM
+  PASS  U  the routed claim form's source category is its grounded role (claim_form)
+  PASS  U  the routed claim form's stored page is claim-side text (the split the prefetch's _v2_claim_pages uses)
+  PASS  U  that claim fact is VERIFIED against its own stored page
+  PASS  U  doc_type POLICY + policy_route.read=true: NEVER in the ClaimModel, no policy wording becomes a claim fact
+  PASS  U  an ordinary claim document is unchanged (its own type, its facts in)
+  PASS  U  an OLD repo (no policy_route): policy-classified documents stay policy-side, exactly as before
+  PASS  U  a document carrying a native policy read is never claim-side
+  PASS  U  route read=false, role not_policy -> GENERAL (unknown category; never a guessed FIR / JIR / survey)
+  PASS  U  route read=false, role unknown -> GENERAL (unknown category; never a guessed FIR / JIR / survey)
+  PASS  U  route read=false, role certificate -> GENERAL (unknown category; never a guessed FIR / JIR / survey)
+  PASS  U  every document is on exactly ONE side (never both policy and claim evidence)
+  PASS  U  P5 itself still refuses a POLICY document (the fix is in the bridge, not in P5)
+  PASS  U  _prime_policy_v2 takes its claim / policy split from adapter.claim_documents (one rule, never a second)
+  PASS  U  claim_from_repo reads the same split
+  PASS  U  _prime_policy_v2: the routed claim form's page is in _v2_claim_pages, the schedule's stays policy-side only
+  PASS  U  _prime_policy_v2 on an old repo: the legacy doc_type split, unchanged
+  PASS  U  P8 semantics unchanged: the routed claim form is 'claim', the read schedule policy-side (p8_native)
+
+V  A70: a definite maps_affected_subject rests on the subjects it NAMES
+  PASS  V1 subject grounded + cause grounded -> definite subject mapping kept
+  PASS  V2 subject grounded + cause ungrounded, the answer citing the subject -> both kept definite
+  PASS  V2 subject grounded + cause ungrounded, citing only the cause -> relevance open, the SUBJECT answer (its own evidence) kept
+  PASS  V3 subject UNgrounded + cause grounded -> answer true kept, maps_affected_subject uncertain, downgraded (MAPPING_UNGROUNDED_SUPPORT) — the exact adversarial reply
+  PASS  V3 ... a definite FALSE on an ungrounded subject is opened too
+  PASS  V4 subject ungrounded + a GROUNDED event id cited -> relevance kept, subject mapping still open
+  PASS  V5 two named subjects, one grounded one not -> never 'definitely maps both' (open, the ungrounded one named)
+  PASS  V6 an invented subject id -> rejected
+  PASS  V6 a cause id passed as a subject -> rejected
+  PASS  V7 a subject of ANOTHER event -> rejected
+  PASS  V8 a definite subject answer naming NO subject (e.g. resting on an amount match) -> open; relevance kept
+  PASS  V8 a claim AMOUNT id passed as the subject -> rejected (an amount is never subject evidence)
+  PASS  V9 end to end (the exact adversarial reply over a hallucinated subject): no definite subject mapping survives
+  PASS  V9 derive never selects / swaps another Sum Insured because of it (resolved ['v1'])
+  PASS  V10 the operative value rests on an unsupported subject mapping -> never HIGH (non-printable), MAPPING_UNGROUNDED_SUPPORT
+  PASS  V10 control: the same reply over a GROUNDED subject leaves the rules' confidence as it was
+
+Y  production integration (adapter.apply_v2 with an injected call; stored case, offline)
+  PASS  Y  AKG_DL_26-27_03887: no injected call (offline replay) -> the P6 rules alone, no mapping stored
+  PASS  Y  injected call: the mapping runs (3 call(s)), its result is kept on the repo for persistence
+  PASS  Y  derive read the validated mapping (mapping ids recorded)
+  PASS  Y  the real-case requests carry no grouped figure
+  PASS  Y  each real-case request is bounded
+  PASS  Y  a second projection in the same run: NO second mapping call, same fields
+  PASS  Y  next run, unchanged inputs: the persisted mapping is reused (zero calls)
+  PASS  Y  provider failure: v2 does not raise, mapping-dependent conclusions held back (never a v1 re-judge)
+  PASS  Y  malformed reply: fails closed
+  PASS  Y  the claim block names no policy document
+  PASS  Y  claim facts are grounded against the CLAIM documents' stored text only
+
+Z  isolation, no literal
+  PASS  Z  no case / insurer literal in mapping.py
+  PASS  Z  mapping.py imports no pipeline module
+  PASS  Z  isolation clean: no module outside the engine names the mapping ([])
+  PASS  Z  the adapter is the one engine caller of the mapping; derive receives the validated result
+  PASS  Z  mapping.py does not spread beyond the adapter (['adapter.py'])
+  PASS  Z  the prefetch never names the mapping module
+  PASS  Z  A71: no current v2 architecture text claims zero provider calls (P9 is the one injected classify call) {}
+
+203 checks, 0 failed

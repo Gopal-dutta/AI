@@ -1,0 +1,143 @@
+integrity gate — offline, no provider, no network
+
+T1. the completion contract reports what the provider did
+  PASS  a finished answer is complete
+  PASS  a length-stopped answer carries text but is NOT complete
+  PASS  an empty answer is not complete
+  PASS  the flag is per call, not sticky across calls
+  PASS  the truncation flag is thread-local
+
+T2. a truncated policy structure never becomes business data
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+  PASS  a truncated structure is returned as NOTHING, not as rows
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+  PASS  and its status says INCOMPLETE
+  PASS  the partial object exists only as a diagnostic
+  PASS  a complete structure is accepted unchanged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+  PASS  salvaged/malformed JSON is not accepted as complete
+
+T3. recovery is bounded — it cannot recurse or explode
+  PASS  the synthetic policy really is multi-window (8)
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 1 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 2 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 1 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 3 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 2 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 4 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 5 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf window 3 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 6 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 7 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 4 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 8 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 5 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf window 6 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 7 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf window 8 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf: 16 of 8 window(s) returned nothing (pages 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8) — clauses printed on those pages are NOT in this structure
+  PASS  24 call(s) <= 7 per window x 8 windows
+  PASS  nothing from a never-completing document is merged as data
+  PASS  and every unresolved window is named for the surveyor
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 1 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf: 1 of 1 window(s) returned nothing (pages 1) — clauses printed on those pages are NOT in this structure
+  PASS  an indivisible window costs at most 7 calls (got 1)
+  PASS  and produces no rows
+
+T4. a completed unit survives when a sibling unit fails
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 2 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf window 3 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 4 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 2 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf window 3 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 5 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 6 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 7 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 4 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 5 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf window 6 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf window 8 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf window 7 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf is INCOMPLETE (answer truncated) — stored as far as it was read; the tail of the schedule may be missing
+policy_structure for policy.pdf window 8 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf: 14 of 8 window(s) returned nothing (pages 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8) — clauses printed on those pages are NOT in this structure
+  PASS  the window that completed contributed its rows
+  PASS  and the windows that did not are reported, not silently dropped
+
+T5. the narrative writes nothing when its one retry also truncates
+narrative for cause_of_loss was TRUNCATED — one retry at 2800 completion tokens (was 1600)
+narrative for cause_of_loss is still incomplete; no partial text will enter the report
+  PASS  a section truncated twice writes NOTHING into the report
+  PASS  exactly one larger-budget retry, never a loop (calls=2)
+  PASS  and the retry really does ask for more room than the first attempt
+narrative for cause_of_loss was TRUNCATED — one retry at 2800 completion tokens (was 1600)
+  PASS  a retry that completes is accepted
+
+T6. a truncated document extraction is INCOMPLETE, not fields
+repo extract for jir.pdf window 0 was TRUNCATED - decomposing rather than accepting a partial extraction as complete
+repo extract for jir.pdf window 0 could not be completed - partial fields are diagnostic only
+  PASS  the truncated document names its unread pages
+  PASS  and none of its truncated content was stored as a field
+  PASS  the document that completed keeps its fields (one failure, one unit)
+  PASS  the case still produced a repo rather than failing whole
+
+T7. the schedule gate never leaves a case with NO policy structure
+  PASS  exactly one structured policy call is still made (got 1)
+  PASS  and it is made on the BETTER-qualified of the two, not the certificate
+  PASS  a real schedule beside a certificate: one call, on the schedule
+  PASS  the endorsement is structured as well as the schedule (2)
+  PASS  a forced document always passes; an unforced low-signal one does not
+
+T8. the bounded lock tables never drop a lock that is in use
+  PASS  a lock a thread is holding or waiting on is never swept away
+  PASS  the table stays bounded (9 entries)
+  PASS  once nobody is using it, it is dropped like any other idle entry
+  PASS  the prefetch lock table is swept and read under one registry mutex
+  PASS  a second caller reuses the in-flight run instead of billing a second one
+
+36 checks, 0 failed

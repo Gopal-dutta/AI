@@ -1,0 +1,100 @@
+{
+ "case": "AKG_DL_26-27_04508",
+ "model": "claude-sonnet-4-5",
+ "price_basis": "published",
+ "usd_per_mtok": [
+  3.0,
+  15.0
+ ],
+ "requests": 6,
+ "by_kind": {
+  "statement": {
+   "calls": 1,
+   "prompt_chars": 3515,
+   "max_tokens": 6000
+  },
+  "circumstances": {
+   "calls": 1,
+   "prompt_chars": 32190,
+   "max_tokens": 1600
+  },
+  "nature": {
+   "calls": 1,
+   "prompt_chars": 31285,
+   "max_tokens": 1600
+  },
+  "observations": {
+   "calls": 1,
+   "prompt_chars": 33143,
+   "max_tokens": 1600
+  },
+  "cause": {
+   "calls": 1,
+   "prompt_chars": 31962,
+   "max_tokens": 1600
+  },
+  "facts": {
+   "calls": 1,
+   "prompt_chars": 20043,
+   "max_tokens": 1600
+  }
+ },
+ "input_tokens_est": 46215,
+ "output_tokens_expected_per_call": 0,
+ "output_tokens_upper_bound": 14000,
+ "expected_usd": 0.0829,
+ "upper_bound_usd": 0.3641,
+ "case_recorded_narrative_usd": 0.0,
+ "provider_or_network_attempts": 0,
+ "real_storage_unchanged": true,
+ "request_log": [
+  {
+   "kind": "statement",
+   "task": "deep",
+   "max_tokens": 6000,
+   "prompt_chars": 3515,
+   "context_chars": 0,
+   "system_chars": 177
+  },
+  {
+   "kind": "circumstances",
+   "task": "deep",
+   "max_tokens": 1600,
+   "prompt_chars": 15665,
+   "context_chars": 16525,
+   "system_chars": 8085
+  },
+  {
+   "kind": "nature",
+   "task": "deep",
+   "max_tokens": 1600,
+   "prompt_chars": 14760,
+   "context_chars": 16525,
+   "system_chars": 8085
+  },
+  {
+   "kind": "observations",
+   "task": "deep",
+   "max_tokens": 1600,
+   "prompt_chars": 16618,
+   "context_chars": 16525,
+   "system_chars": 8085
+  },
+  {
+   "kind": "cause",
+   "task": "deep",
+   "max_tokens": 1600,
+   "prompt_chars": 15437,
+   "context_chars": 16525,
+   "system_chars": 8085
+  },
+  {
+   "kind": "facts",
+   "task": "deep",
+   "max_tokens": 1600,
+   "prompt_chars": 3518,
+   "context_chars": 16525,
+   "system_chars": 205
+  }
+ ]
+}

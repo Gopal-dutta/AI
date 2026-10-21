@@ -1,0 +1,35 @@
+{
+  "tier": "full",
+  "starting_head": "99662231a2effe5fde3221cf6c709c47a5a68afa",
+  "duration_s": 1759.86,
+  "reported_checks": 10469,
+  "failures": 0,
+  "compileall": 0,
+  "real_provider_calls": 0,
+  "suites_without_check_count": [
+    "test_case_api_base",
+    "test_fire_ila",
+    "test_frontend_contract",
+    "test_llm_provider",
+    "test_plan_guards",
+    "test_policy_controlled_repairs",
+    "test_policy_validation_runner",
+    "test_report_flexible_pagination"
+  ],
+  "suites": 87,
+  "passed": 87,
+  "manifest_differences": [
+    "backend\\rag\\evidence_reconcile.py",
+    "backend\\rag\\fact_audit.py",
+    "backend\\rag\\narrative_guard.py",
+    "backend\\rag\\policy_particulars.py",
+    "backend\\rag\\repo_fill.py",
+    "CLAUDE.md",
+    "frontend\\views\\report\\__init__.py",
+    "tools\\test_fact_lifecycle_semantics.py",
+    "tools\\test_narrative_integrity.py",
+    "tools\\test_report_source_reconciliation.py"
+  ],
+  "baseline_start_utc": "2026-10-13T05:29:59.608492+00:00",
+  "result_mtime_utc": "2026-10-13T05:59:19.287267+00:00"
+}

@@ -1,0 +1,215 @@
+
+T  component / total
+  PASS  T1: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  T1: the P3 facts are unchanged by reconciliation
+  PASS  T1: the graph round-trips through JSON
+  PASS  T1  exact total + 3 components -> three strong component_of relations
+  PASS  T1  each relation keeps its evidence: same_table, column_relationship, total_like_label, exact_arithmetic
+  PASS  T1  derivation 'arithmetic' naming every component and the total as inputs
+  PASS  T1  total check ok (printed 10 Cr = computed)
+  PASS  T1  no value_concept is written onto a fact
+  PASS  T2: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  T2: the P3 facts are unchanged by reconciliation
+  PASS  T2: the graph round-trips through JSON
+  PASS  T2  4 L + 6 L elsewhere add up to the 10 L total: NO relation (never searched for)
+  PASS  T2  a premium equal to the sum of two values is not their total (no total-like label, no structure)
+  PASS  T2  no check invented from arithmetic alone
+  PASS  T2  model: a relation resting on exact_arithmetic alone is rejected
+  PASS  T2  model: a strong component_of needs >= 2 STRUCTURAL signals (arithmetic does not count)
+
+M  total mismatch
+  PASS  M1: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  M1: the P3 facts are unchanged by reconciliation
+  PASS  M1: the graph round-trips through JSON
+  PASS  M1  TOTAL_MISMATCH: printed 12 Cr, computed 10 Cr, difference 2 Cr, component ids kept
+  PASS  M1  components stay CANDIDATES (never strong) with the reason
+  PASS  M1  the printed total is kept; no computed total is substituted into the facts
+
+P  percentages
+  PASS  P1: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  P1: the P3 facts are unchanged by reconciliation
+  PASS  P1: the graph round-trips through JSON
+  PASS  P1  50 L = exactly 5% of 10 Cr -> percentage_of corroborative_only (ARITHMETIC_ONLY), never contractual
+  PASS  P1  a non-round ratio (0.733%) is not recorded
+  PASS  P1  model: an exact percentage can never be a strong percentage_of on its own
+  PASS  P2: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  P2: the P3 facts are unchanged by reconciliation
+  PASS  P2: the graph round-trips through JSON
+  PASS  P2  '10% of Section I Sum Insured' resolved to the one Section I value -> strong percentage_of (the WORDING)
+  PASS  P2  the formula's base reference is resolved to that value node
+
+R  references
+  PASS  R1: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  R1: the P3 facts are unchanged by reconciliation
+  PASS  R1: the graph round-trips through JSON
+  PASS  R1  'as per Memo 6' with no Memo 6 anywhere -> missing, REFERENCE_UNRESOLVED, no target
+  PASS  R1  nothing is linked in place of the missing memo (no catalogue wording)
+  PASS  R1  a claim-side base ('claim amount') stays an unresolved claim input — never bound to a policy value
+  PASS  R2  fixture roles: two annexure(-candidate)s, one endorsement (P2 conservative roles)
+  PASS  R2: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  R2: the P3 facts are unchanged by reconciliation
+  PASS  R2: the graph round-trips through JSON
+  PASS  R2  'as per Annexure' with two annexures -> ambiguous, BOTH candidates kept, none chosen
+  PASS  R2  'as per Schedule' with three schedules and no discriminator -> ambiguous with all three
+  PASS  R2  with exactly one annexure the reference resolves to it (unique_candidate)
+  PASS  R3: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  R3: the P3 facts are unchanged by reconciliation
+  PASS  R3: the graph round-trips through JSON
+  PASS  R3  'minimum of Testing Period Excess' -> resolved to the ONE testing-period excess node
+  PASS  R3  the dependency is a 'references' relation; which excess applies to a claim is NOT decided
+  PASS  R4  two testing-period excesses -> ambiguous with both; none chosen
+
+S  limit / deductible scopes
+  PASS  S1: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  S1: the P3 facts are unchanged by reconciliation
+  PASS  S1: the graph round-trips through JSON
+  PASS  S1  'any one location' limit -> limits scope:location
+  PASS  S1  'any one conveyance' -> scope:conveyance
+  PASS  S1  'any one accident' -> scope:accident
+  PASS  S1  'annual aggregate' -> scope:aggregate
+  PASS  S1  'as per Location Clause' is NOT 'per location' (no clause text -> no scope)
+  PASS  S1  testing period excess -> deductible_for stage:testing
+  PASS  S1  AOG excess -> deductible_for peril:acts_of_god
+  PASS  S1  MB excess -> peril:machinery_breakdown
+  PASS  S1  transit excess -> scope:conveyance
+  PASS  S1  'each and every loss' excess scope
+  PASS  S1  scope relations are what the label PRINTS (no trigger decided)
+
+K  co-insurance, floater, locations
+  PASS  K1: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  K1: the P3 facts are unchanged by reconciliation
+  PASS  K1: the graph round-trips through JSON
+  PASS  K1  shares 50 + 30 + 20 = 100: check ok
+  PASS  K1  a 50% share never produces a 50 Cr value nor any relation to the 100% sum insured
+  PASS  K2  shares total 80%: COINSURANCE_TOTAL_MISMATCH, not repaired
+  PASS  K3: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  K3: the P3 facts are unchanged by reconciliation
+  PASS  K3: the graph round-trips through JSON
+  PASS  K3  floater: one shared value, the three locations as one group (shares_floater_si)
+  PASS  K3  no per-location sum insured manufactured, nothing allocated
+  PASS  K4  several locations, no floater wording, no allocation -> LOCATION_ALLOCATION_NOT_STATED, no split
+  PASS  K5  a value PRINTED in a location's row applies_to_location (structure)
+  PASS  K6  a party table's addresses are not risk locations
+
+L  lineage
+  PASS  L0  fixture roles: schedule + endorsement (P2)
+  PASS  L1  same_policy: same number (punctuation aside) = same; separated suffix = suffix_variant (NOT same); prefix digits = different
+  PASS  L2: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  L2: the P3 facts are unchanged by reconciliation
+  PASS  L2: the graph round-trips through JSON
+  PASS  L2  schedule + endorsement printing the same policy number -> same_policy
+  PASS  L2  an endorsement of ANOTHER policy number: different_policy, its own contract group (no automatic lineage)
+  PASS  L2  ... and it modifies nothing in the schedule (noted, never applied)
+  PASS  L3  no printed policy number: lineage unknown — never assumed the same contract (insured / dates / order ignored)
+
+E  endorsement effects
+  PASS  E1  same contract + one named target + effective date + 'stands revised to' -> strong modifies
+  PASS  E1  the base value is NOT deleted (lineage preserved)
+  PASS  E2  loss 15-08-2026 (after either reading of 01-06-2026) -> effect operative
+  PASS  E3  loss before the effective date -> not_yet_effective (the endorsement is not operative for that date)
+  PASS  E4  loss between the two readings of 01-06-2026 (1 June / 6 January) -> unresolved, never guessed
+  PASS  E5  unambiguous 15/06/2026, loss 01-05-2026 inside the period -> endorsement not yet effective
+  PASS  E6  fixture role: extension of policy (P2)
+  PASS  E6: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  E6: the P3 facts are unchanged by reconciliation
+  PASS  E6: the graph round-trips through JSON
+  PASS  E6  'Applicable Sum Insured during Extension Period' with no wording -> unresolved
+  PASS  E6  both values kept as an SI_CONFLICT (conflict_unresolved) — no winner
+  PASS  E6  the extension figure is never made a component, a cap or a superseding value
+  PASS  E6  a weak effect stays unresolved whatever the loss date
+  PASS  E6  loss after expiry inside the printed extension window -> in_extension; the SI relationship stays unresolved
+  PASS  E7  a later document restating a different sum insured with no modifying wording: unresolved + SI_CONFLICT ('latest document wins' is forbidden)
+  PASS  E8  two schedules of one contract, different values: SI_CONFLICT only — neither 'modifies' the other
+  PASS  E9  model: a strong effect without effective period + confirmed scope + wording is rejected
+
+Q  policy state
+  PASS  Q1: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  Q1: the P3 facts are unchanged by reconciliation
+  PASS  Q1: the graph round-trips through JSON
+  PASS  Q1  loss inside the printed break period -> in_break
+  PASS  Q1  period and break period as printed
+  PASS  Q1  in_period / before_inception / after_expiry
+  PASS  Q2  'Testing period: 4 weeks' is an ALLOWED duration; no testing_start / testing_end fabricated
+  PASS  Q2  maintenance: allowed duration only
+  PASS  Q2  no testing / maintenance WINDOW is derived from a duration
+  PASS  Q3  no loss date -> unresolved, LOSS_DATE_MISSING named
+  PASS  Q3  PolicyState round-trips through JSON
+  PASS  Q4  a non-ISO loss date is refused (the caller normalises; nothing is guessed)
+  PASS  Q5  an ambiguous inception (01/04 = 1 Apr or 4 Jan): decided only where every reading agrees
+
+U  duplicates
+  PASS  U1  fixture: the flowing text is a duplicate representation (P2)
+  PASS  U1: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  U1: the P3 facts are unchanged by reconciliation
+  PASS  U1: the graph round-trips through JSON
+  PASS  U1  flowing text re-printing a table: linked duplicate_of
+  PASS  U1  each group keeps EVERY representation (nothing collapsed away)
+  PASS  U1  the unique value (15 L) is linked; 25 L printed in TWO cells stays unlinked (ambiguous); both representations remain facts
+  PASS  U2: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  U2: the P3 facts are unchanged by reconciliation
+  PASS  U2: the graph round-trips through JSON
+  PASS  U2  premium + GST = total: premium check ok
+  PASS  U2  the endorsement restating 'Premium 1,00,000' is a duplicate (same label + value + contract)
+  PASS  U2  18,000 labelled 'Stamp duty' vs 18,000 labelled 'GST': equal number alone is NOT a duplicate
+  PASS  U3  premium arithmetic that does not add up: PREMIUM_MISMATCH, never repaired (and never read as cover)
+
+A  adversarial: same number
+  PASS  A1: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  A1: the P3 facts are unchanged by reconciliation
+  PASS  A1: the graph round-trips through JSON
+  PASS  A1  the location / TPL / debris 10 Cr are never related to the 10 Cr sum insured []
+  PASS  A1  inside the SI table the 10 Cr + 10 Cr rows vs a 10 Cr total: candidates with TOTAL_MISMATCH, never strong
+  PASS  A1  equal amounts in different rows are never duplicates
+  PASS  A1  a 10 Cr figure is never a deductible because a deductible prints the same number
+  PASS  A1  only the labels 'any one location' / 'any one accident' carry a scope
+  PASS  A2: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  A2: the P3 facts are unchanged by reconciliation
+  PASS  A2: the graph round-trips through JSON
+  PASS  A2  endorsement '10 Cr' = base SI = location limit = TPL: no supersedes / modifies / component relation, no conflict
+
+X  corpus-derived generic classes
+  PASS  X1  'Prev. Policy no.' is the renewal link, not a second policy number (no false FACT_CONFLICT)
+  PASS  X2: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  X2: the P3 facts are unchanged by reconciliation
+  PASS  X2: the graph round-trips through JSON
+  PASS  X2  an annexure item list is read beside the schedule, never as an amendment (no modifies / SI_CONFLICT per item)
+  PASS  X2  the annexure's own items reconcile to the annexure's own total
+  PASS  X3  a floater HEADING over a wording table: no floater value, no location list invented
+  PASS  X4  a running total (subtotal + GST lines) reconciles through its printed subtotal
+  PASS  X5  a printed rounding difference (5331 + 0 + 480.48 vs 5,811.00) is flagged, never rounded away
+  PASS  X6  a 'total' set against nothing but another total proves nothing: no check
+  PASS  X7  a sum-insured total is never summed from tax / cess lines
+  PASS  X8  the same document handed in twice is refused (ids must be unique)
+
+G  regression replay (a stored marine-cum-erection case)
+  PASS  G1: every id / input the graph names exists; no arithmetic-only relation []
+  PASS  G1: the P3 facts are unchanged by reconciliation
+  PASS  G1: the graph round-trips through JSON
+  PASS  G1  CEV 3,04,51,20,000 <- indigenous machinery + erection + permanent civil works: strong, >= 2 structural signals
+  PASS  G1  the CEV reconciles exactly with its printed components
+  PASS  G1  extension 'Applicable Sum Insured' vs CEV: unresolved (never replaces / caps / joins)
+  PASS  G1  SI_CONFLICT keeps both
+  PASS  G1  'as per Memo 6' -> missing (never invented)
+  PASS  G1  'minimum of testing period excess' -> the one testing-period excess
+  PASS  G1  '... as per 1(b) above' 10% relation: corroborative_only with the cross-reference
+  PASS  G1  premium + GST + stamp duty = total
+  PASS  G1  state at the loss date: in_period
+  PASS  G1  '(including 1 months Testing)' is an allowed duration only
+
+C  real corpus
+  PASS  C  stored uploads grouped by case (9 cases): integrity, >= 2 structural signals, no cross-contract strong effect, no fabricated state []
+  PASS  C  OCR cache documents (55): integrity, >= 2 structural signals, no cross-contract strong effect, no fabricated state []
+  PASS  C  Cases/ policy PDFs grouped by folder (15): integrity, >= 2 structural signals, no cross-contract strong effect, no fabricated state []
+  corpus: 36 case groups, 41 policy documents, relations {'component_of': 344, 'limits': 86, 'duplicate_of': 1798, 'applies_to_location': 13, 'deductible_for': 131, 'references': 70, 'percentage_of': 264, 'modifies': 1}, checks {'premium:ok': 18, 'total:ok': 35, 'premium:mismatch': 20, 'total:mismatch': 9, 'co_insurance:ok': 5}, references {'missing': 196, 'unresolved': 115, 'ambiguous': 23, 'resolved': 70}, conflicts 9, 22.8s
+
+Z  no decision logic / offline / unwired
+  PASS  Z  reconcile.py: no claim-decision identifier (operative value / applicable / admissible / breach ...) []
+  PASS  Z  reconcile.py imports no provider / pipeline / network module ['__future__', 'backend.policy_engine', 'backend.policy_engine.grounding', 'backend.policy_engine.layout', 'backend.policy_engine.model', 'dataclasses', 'decimal', 'io', 'json', 'os', 're', 'typing']
+  PASS  Z  state.py: no claim-decision identifier (operative value / applicable / admissible / breach ...) []
+  PASS  Z  state.py imports no provider / pipeline / network module ['__future__', 'backend.policy_engine', 'backend.policy_engine.grounding', 'backend.policy_engine.layout', 'backend.policy_engine.model', 'backend.policy_engine.reconcile', 'backend.policy_engine.roles', 're', 'typing']
+  PASS  Z  no case / insurer / family literal in reconcile.py / state.py / the signals file []
+  PASS  Z  a total-like label is a recognition signal, never 'always primary'
+  PASS  Z  POLICY_ENGINE still defaults to v1
+  PASS  Z  only the approved P7 integration points name the engine, through their approved names (plan 15.1) []
+
+182 checks, 0 failed

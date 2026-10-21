@@ -1,0 +1,163 @@
+2026-10-21 11:31:13.112 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 11:31:13.112 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 11:31:13.112 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 11:31:13.112 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 11:31:13.112 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 11:31:13.112 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 11:31:13.112 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 11:31:31.678 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 11:31:31.678 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 11:31:31.678 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 11:31:31.678 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 11:31:31.678 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 11:31:31.678 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-21 11:31:31.678 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+1 normal backend launch: {'health_status': 200, 'health': {'status': 'ok', 'llm_available': None, 'mode': 'cloud', 'provider': 'anthropic', 'degraded': False, 'policy_engine': None, 'engine': None}, 'root': 'running'}
+2 normal frontend launch: {'status': 200, 'body': 'ok'}
+3 reads: {
+ "AKG_DL_26-27_04508": {
+  "status": "ready",
+  "narrative_status": "ready",
+  "revision_enabled": false,
+  "review_items": [
+   {
+    "code": "REPLACEMENT_REFERENCE",
+    "severity": "major",
+    "section": "observations",
+    "status": "open"
+   },
+   {
+    "code": "NATURE_COMPONENT_NOT_IN_TABLE",
+    "severity": "major",
+    "section": "nature",
+    "status": "open"
+   },
+   {
+    "code": "OBSERVATION_WITHOUT_SURVEY_RECORD",
+    "severity": "critical",
+    "section": "observations",
+    "status": "open"
+   },
+   {
+    "code": "OBSERVATION_WITHOUT_SURVEY_RECORD",
+    "severity": "critical",
+    "section": "observations",
+    "status": "open"
+   },
+   {
+    "code": "OBSERVATION_WITHOUT_SURVEY_RECORD",
+    "severity": "critical",
+    "section": "nature",
+    "status": "open"
+   },
+   {
+    "code": "OBSERVATION_WITHOUT_SURVEY_RECORD",
+    "severity": "critical",
+    "section": "cause",
+    "status": "open"
+   },
+   {
+    "code": "ALLEGATION_AS_FINDING",
+    "severity": "major",
+    "section": "nature",
+    "status": "open"
+   },
+   {
+    "code": "ALLEGATION_AS_FINDING",
+    "severity": "major",
+    "section": "nature",
+    "status": "open"
+   },
+   {
+    "code": "ALLEGATION_AS_FINDING",
+    "severity": "major",
+    "section": "nature",
+    "status": "open"
+   },
+   {
+    "code": "ALLEGATION_AS_FINDING",
+    "severity": "major",
+    "section": "observations",
+    "status": "open"
+   },
+   {
+    "code": "ALLEGATION_AS_FINDING",
+    "severity": "critical",
+    "section": "cause",
+    "status": "open"
+   },
+   {
+    "code": "ALLEGATION_AS_FINDING",
+    "severity": "critical",
+    "section": "cause",
+    "status": "open"
+   },
+   {
+    "code": "ALLEGATION_AS_FINDING",
+    "severity": "critical",
+    "section": "cause",
+    "status": "open"
+   },
+   {
+    "code": "ALLEGATION_AS_FINDING",
+    "severity": "critical",
+    "section": "cause",
+    "status": "open"
+   },
+   {
+    "code": "CHRONOLOGY_REPEATED",
+    "severity": "major",
+    "section": "nature",
+    "status": "open"
+   },
+   {
+    "code": "CHRONOLOGY_REPEATED",
+    "severity": "major",
+    "section": "observations",
+    "status": "open"
+   },
+   {
+    "code": "INVENTORY_REPEATED",
+    "severity": "major",
+    "section": "nature",
+    "status": "open"
+   },
+   {
+    "code": "INVENTORY_REPEATED",
+    "severity": "major",
+    "section": "observations",
+    "status": "open"
+   },
+   {
+    "code": "INVENTORY_REPEATED",
+    "severity": "major",
+    "section": "cause",
+    "status": "open"
+   },
+   {
+    "code": "NARRATIVE_EDIT_REVIEW",
+    "severity": "major",
+    "section": "fire_observations",
+    "status": "open"
+   },
+   {
+    "code": "NARRATIVE_EDIT_REVIEW",
+    "severity": "major",
+    "section": "fire_pp_cause",
+    "status": "open"
+   },
+   {
+    "code": "NARRATIVE_EDIT_REVIEW",
+    "severity": "major",
+    "section": "fire_observations_final",
+    "status": "open"
+   },
+   {
+    "code": "STATEMENT_REVIEW_REQUIRED",
+    "severity": "critical",
+    "section": "statement",
+    "status": "state
+4 frontend: {'AKG_DL_26-27_04508': {'exception': [], 'prefetch_status': 'ready', 'release_review_panel': ['Release review — 22 of 22 finding(s) awaiting your review before a FINAL report'], 'review_items': 23, 'attempts_during_open': 0}, 'AKG_DL_26-27_04516': {'exception': [], 'prefetch_status': 'ready', 'release_review_panel': ['Release review — 15 of 15 finding(s) awaiting your review before a FINAL report'], 'review_items': 18, 'attempts_during_open': 0}}
+5 reopen: {'saves': [200, 200], 'edit_saved_and_reopened': True, 'edit_printed': True, 'record_shown_resolved_on_reopen': True, 'record_counted_at_generation': True, 'release_state': 'DRAFT_UNRESOLVED_CONFLICTS', 'open_after': 6}
+6 jobs: {'docx': {'job': True, 'status': 'completed', 'error': '', 'bytes': 558547}, 'pdf': {'job': True, 'status': 'completed', 'error': '', 'bytes': 986402}}
+attempts: 0 | real storage unchanged: True []

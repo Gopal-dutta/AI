@@ -1,0 +1,105 @@
+{
+ "natural capitalisation in every narrative paragraph (About the Insured included)": {
+  "ok": true,
+  "evidence": {
+   "paragraphs_checked": 23,
+   "shouted_segments": [],
+   "about_the_insured_printed": "Pratyush Traders is a proprietorship concern registered under GST as 10AEXPN8541E3ZA (attached as Annexure: GST Registration Certificate), with its principal place of business at Flat No. 3, Rohit Complex, Arrah Buxar Road, Pakri, Arrah, Bhojpur, Bihar 802301. The proprietor is the Insured's represe",
+   "builder_about_equals_print": true
+  }
+ },
+ "left-aligned narrative spacing (no justified DOCX narrative paragraph; PDF word gaps)": {
+  "ok": true,
+  "evidence": {
+   "docx_justified_narrative_paragraphs": 0,
+   "pdf_gaps": 1479,
+   "pdf_gap_p99_em": 0.34,
+   "pdf_gaps_over_0.5em": 8
+  }
+ },
+ "Statement of Eyewitness after Circumstances, before Nature & Extent, labelled draft": {
+  "ok": true,
+  "evidence": {
+   "order": [
+    "claim_details",
+    "policy_particulars",
+    "preamble",
+    "about",
+    "circumstances",
+    "eyewitness",
+    "nature",
+    "observations",
+    "purview",
+    "insured_claim",
+    "provision",
+    "status"
+   ],
+   "note": [
+    "Completeness not established — whether the text below covers the whole source has not been checked.",
+    "1 passage(s) of the source are marked unreadable or unclear in the text below.",
+    "Draft English translation — requires source verification."
+   ],
+   "intro": [
+    "Written statement of Nishant Kumar Niraj, Proprietor of the insured, M/s. Pratyush Traders, dated 06-10-2026.",
+    "Full English translation of the written statement (original in Hindi):"
+   ]
+  }
+ },
+ "quotation == the stored candidate translation, byte-identical to the previous render": {
+  "ok": true,
+  "evidence": {
+   "quote_chars": 2004,
+   "equals_stored": true,
+   "equals_previous": true,
+   "keeps_5_to_3_minutes": true
+  }
+ },
+ "no unattributed statement-only assertion in the printed narrative": {
+  "ok": true,
+  "evidence": {
+   "sentences_checked": 38,
+   "statement_only_matches": [],
+   "circumstances_printed": [
+    "To Be Filled By User"
+   ],
+   "removed_TESTIMONY_ONLY": [
+    "On 04-10-2026 at approximately 5:00 PM, a fire occurred at the insured's warehouse located on Ara-Buxar Road, Chandwa, A",
+    "Upon arrival, the insured observed that the warehouse was filled with thick smoke.",
+    "A small fire extinguisher was installed in the warehouse but was destroyed during the fire."
+   ]
+  }
+ },
+ "Claim Details rows end LOSS CLAIMED + PROVISION AMOUNT; the item table kept as corrected": {
+  "ok": true,
+  "evidence": {
+   "labels": [
+    "DATE OF LOSS",
+    "DATE OF INTIMATION TO US",
+    "DATE OF SURVEY",
+    "PLACE OF LOSS",
+    "CAUSE OF LOSS",
+    "AFFECTED ITEMS",
+    "LOSS CLAIMED",
+    "PROVISION AMOUNT"
+   ],
+   "item_table_body_rows": 15,
+   "item_table_equals_previous": true
+  }
+ },
+ "API values displayed; documentary differences kept as separate conflict records": {
+  "ok": true,
+  "evidence": {
+   "PLACE OF LOSS": "A/C No- 508/2, At-Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301",
+   "CAUSE OF LOSS": "Flood",
+   "claim_no": "OC-27-2416-4056-00000133",
+   "PERIOD OF INSURANCE": "From 26-09-2026 To 25-09-2027",
+   "conflicts": [
+    "AMOUNT_UNVERIFIED: claim_bill_amount read as 7,29,585 from DocScanner Oct 6_ 2026 5-35 PM.pdf - read only from a scanned (OCR) page of DocScanner Oct 6_ 2026 5-35 PM.pdf, no other source states it - r",
+    "FACT_CONFLICT: cause of loss (peril) - the case record (API) states 'FLOOD' while the claim documents record 'Due to short circuit Fire happened' (deputation mail.pdf), 'electrical short circuit' (sta",
+    "FACT_CONFLICT: place of loss (incident site) - the case record (API) gives 'A/C NO- 508/2, AT- ARA BUXAR ROAD , FLAT NO - 03 ,, ROHIT COMPLEX, PAKRI , ARRAH, BHOJPUR, BIHAR, 802301' while statement ar",
+    "APPOINTMENT_DATE_DIFFERS: the appointment mail in deputation mail.pdf is dated 05-10-2026 while the case record (API) gives the intimation date as 04-10-2026 - two events, both kept, the preamble cite"
+   ],
+   "place_purview": "The risk location was printed in the policy schedule as “A/C No- 508/2, At-Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301”. The place of loss recorded in the case record is “A/C No- 508/2, At-Ara Buxar Road, Flat No - 03, Rohit Complex, Pakri, Arrah, Bhojpur, Bihar, 802301”, while the written statement on record records the incident at “warehouse located at Chandwa”. Whether the loss occurred at the insured risk location requires confirmation."
+  }
+ }
+}

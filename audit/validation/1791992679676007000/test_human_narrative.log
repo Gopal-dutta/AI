@@ -1,0 +1,32 @@
+H1. The guide reaches the model
+  ok   H1 Engineering ILA: evidence-driven count, never pad, never drop
+  ok   H1 Engineering ILA: findings, not inventory
+  ok   H1 Engineering ILA: meaningful findings
+  ok   H1 Engineering ILA: natural openers
+  ok   H1 Engineering ILA: no retold loss story
+  ok   H1 Fire observations: evidence-driven count, never pad, never drop
+  ok   H1 Fire observations: findings, not inventory
+  ok   H1 Fire observations: meaningful findings
+  ok   H1 Fire observations: natural openers
+  ok   H1 Fire observations: no retold loss story
+  ok   H1 the Fire observations prompt no longer asks for an item inventory
+
+H2. Openers
+  ok   H2 natural openings retained without synthetic variation
+  ok   H2 observation attribution retained
+  ok   H2 connectives only where no clause separates
+  ok   H2 no fact lost
+  ok   H2 idempotent after one pass
+
+H3. Micro bullets
+  ok   H3 an inventory run is one point, facts kept
+  ok   H3 the bullets the model writes go through the same backstop
+
+H4. Cross-section repetition
+  ok   H4 the repeated sentence goes from the later section: 'The stock was found in water-damaged condition.'
+  ok   H4 a section never loses its last sentence
+  ok   H4 the first statement stays
+  ok   H4 a repeat is not a surveyor note
+  ok   H4 the removal is recorded internally
+
+human narrative: 23 checks, 0 failed

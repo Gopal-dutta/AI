@@ -1,0 +1,180 @@
+{
+  "stage": "POST_RENDER",
+  "material_facts": 23,
+  "accounted": 23,
+  "unaccounted": 0,
+  "pending": 0,
+  "dispositions": {
+    "STRUCTURED_FIELD": 22,
+    "OWNER_NARRATIVE": 1
+  },
+  "withheld_but_printed": 0,
+  "supported_fields_missing": 0,
+  "artifact": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_pupc4m26\\reports\\6a6fec2c81ea4e2d8ef27286558a5b0b\\AKG_ILA_20261012_153247_2104bf839af0.pdf",
+  "sha256": "260d25432ab273aa24fa2824801654055979cb63e79f611f960d5410b36b68f7",
+  "passed": true,
+  "failed": [],
+  "facts": [
+    {
+      "fact_id": "41755259f70253a9c6160643",
+      "semantic_type": "lr_no",
+      "source": "consignment_note_gr.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "e9dfe3ff3e345c36c530c422",
+      "semantic_type": "lr_date",
+      "source": "consignment_note_gr.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "37d50d870dc7fcb60e3bda1a",
+      "semantic_type": "consignor",
+      "source": "consignment_note_gr.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "819b02eda8c9a5187d48a0c4",
+      "semantic_type": "consignee",
+      "source": "consignment_note_gr.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "8c3728ea1217aa2c1185a2c1",
+      "semantic_type": "transporter",
+      "source": "consignment_note_gr.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "bb5559eb026db159502392c6",
+      "semantic_type": "vehicle_no",
+      "source": "consignment_note_gr.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "d46ede5da1270fd445c3c0a9",
+      "semantic_type": "cargo_description",
+      "source": "consignment_note_gr.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "a44308cb6529e9b1490cc471",
+      "semantic_type": "packages",
+      "source": "consignment_note_gr.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "06d87d26272d8774a8873f37",
+      "semantic_type": "transit_from",
+      "source": "consignment_note_gr.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "7f010b4e228545dff84431dd",
+      "semantic_type": "transit_to",
+      "source": "consignment_note_gr.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "f9cb2b54f43505092b74543f",
+      "semantic_type": "invoice_no",
+      "source": "invoice.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "f06a6df46a4fc3687dbdb8de",
+      "semantic_type": "invoice_date",
+      "source": "invoice.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "345daea83ead63ba4d89ac1c",
+      "semantic_type": "date_of_loss",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "0fe718032a002d918af56500",
+      "semantic_type": "location_of_loss",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "d424f90f4073fab41888dc47",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "ecdb1f11e143d8d28bb3ae3f",
+      "semantic_type": "reported_loss",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "OWNER_NARRATIVE"
+    },
+    {
+      "fact_id": "0c63743cfb2df30c1681cb1b",
+      "semantic_type": "policy_excess_candidate",
+      "source": "policy.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "67aaa28a8002dafb10756119",
+      "semantic_type": "policy_no",
+      "source": "policy.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "5f839048f718c74c044d266e",
+      "semantic_type": "policy_period",
+      "source": "policy.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "81c22d50fcdab1142a2efaad",
+      "semantic_type": "insured",
+      "source": "policy.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "480be10854f814a32b167197",
+      "semantic_type": "insurer",
+      "source": "policy.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "08c9642ed4ad6048645c4316",
+      "semantic_type": "type_of_policy",
+      "source": "policy.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "76ebbbc874f786f6d3092cb9",
+      "semantic_type": "sum_insured_rows",
+      "source": "policy.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    }
+  ]
+}

@@ -1,0 +1,172 @@
+[
+ {
+  "edge": "network/provider",
+  "args": "('C:\\\\Users\\\\hp\\\\AppData\\\\Local\\\\Temp\\\\tmpm6ieuho8.pdf',)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "('C:\\\\Users\\\\hp\\\\AppData\\\\Local\\\\Temp\\\\tmp0tp19kbt.pdf',)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "('C:\\\\Users\\\\hp\\\\AppData\\\\Local\\\\Temp\\\\tmp_l48knn0.pdf',)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "router.complete",
+  "op": "extract",
+  "prompt_head": "This document was auto-classified from its content as: GENERAL; its upload file name is 'WhatsApp Image 2026-10-06 at 12.36.59 PM.jpeg'. Neither limits you, and"
+ },
+ {
+  "edge": "router.complete",
+  "op": "extract",
+  "prompt_head": "This document was auto-classified from its content as: INTIMATION; its upload file name is 'mail documents.pdf'. Neither limits you, and the FILE NAME IS NEVER "
+ },
+ {
+  "edge": "router.complete",
+  "op": "extract",
+  "prompt_head": "This document was auto-classified from its content as: INTIMATION; its upload file name is 'mail documents.pdf'. Neither limits you, and the FILE NAME IS NEVER "
+ },
+ {
+  "edge": "router.complete",
+  "op": "extract",
+  "prompt_head": "This document was auto-classified from its content as: INTIMATION; its upload file name is 'mail documents.pdf'. Neither limits you, and the FILE NAME IS NEVER "
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_structure",
+  "prompt_head": "Read the policy schedule 'policy_document_253201-11-2026-105_261001_082514.pdf' and return ONLY the facts a\nFIRE / property Immediate Loss Advice needs, as STRI"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_structure",
+  "prompt_head": "Read the policy schedule 'policy_document_253201-11-2026-105_261001_082514.pdf' and return ONLY the facts a\nFIRE / property Immediate Loss Advice needs, as STRI"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_structure",
+  "prompt_head": "Read the policy schedule 'policy_document_253201-11-2026-105_261001_082514.pdf' and return ONLY the facts a\nFIRE / property Immediate Loss Advice needs, as STRI"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_structure",
+  "prompt_head": "Read the policy schedule 'policy_document_253201-11-2026-105_261001_082514.pdf' and return ONLY the facts a\nFIRE / property Immediate Loss Advice needs, as STRI"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_structure",
+  "prompt_head": "Read the policy schedule 'policy_document_253201-11-2026-105_261001_082514.pdf' and return ONLY the facts a\nFIRE / property Immediate Loss Advice needs, as STRI"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_structure",
+  "prompt_head": "Read the policy schedule 'policy_document_253201-11-2026-105_261001_082514.pdf' and return ONLY the facts a\nFIRE / property Immediate Loss Advice needs, as STRI"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_structure",
+  "prompt_head": "Read the policy schedule 'policy_document_253201-11-2026-105_261001_082514.pdf' and return ONLY the facts a\nFIRE / property Immediate Loss Advice needs, as STRI"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_structure",
+  "prompt_head": "Read the policy schedule 'policy_document_253201-48-2027-90_261001_083813.pdf' and return ONLY the facts a\nFIRE / property Immediate Loss Advice needs, as STRIC"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_structure",
+  "prompt_head": "Read the policy schedule 'policy_document_253201-48-2027-90_261001_083813.pdf' and return ONLY the facts a\nFIRE / property Immediate Loss Advice needs, as STRIC"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_structure",
+  "prompt_head": "Read the policy schedule 'policy_document_253201-48-2027-90_261001_083813.pdf' and return ONLY the facts a\nFIRE / property Immediate Loss Advice needs, as STRIC"
+ }
+]

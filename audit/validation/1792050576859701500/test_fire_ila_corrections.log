@@ -1,0 +1,12 @@
+FAIL: PLACE OF LOSS is the loss site, never the workshop
+FAIL: risk location compared with the loss site; survey site named apart
+2026-10-15 13:22:27.317 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 13:22:27.318 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 13:22:27.319 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 13:22:27.320 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 13:22:27.321 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+FAIL: PLACE OF LOSS is neither the survey site nor the repairer
+FAIL: risk location compared with the place of loss; the survey site named apart
+real case 04118 not present - skipped
+Fire ILA corrections: 198 checks, 4 failed
+network calls: 0  provider calls: 0

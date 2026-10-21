@@ -1,0 +1,106 @@
+{
+  "synthetic.pdf/synthetic.md": "Synthetic English document for an output-format check.\n\nThe blue box contains five red pencils.\n\nThe green box contains three yellow pencils.\n\nThis document contains only invented, non-confidential sample text.",
+  "synthetic.pdf/metadata/page_001.json": {
+    "page_num": 1,
+    "image_width": 2480,
+    "image_height": 3509,
+    "created_at": "2026-10-10T07:36:13.946765Z",
+    "blocks": [
+      {
+        "block_id": "p1-b1",
+        "coordinates": {
+          "x1": 195,
+          "y1": 247,
+          "x2": 1341,
+          "y2": 304
+        },
+        "bbox_norm": [
+          0.07862903225806452,
+          0.07039042462239954,
+          0.540725806451613,
+          0.08663436876603021
+        ],
+        "layout_tag": "paragraph",
+        "confidence": 0.8013,
+        "reading_order": 1,
+        "text": "Synthetic English document for an output-format check."
+      },
+      {
+        "block_id": "p1-b2",
+        "coordinates": {
+          "x1": 197,
+          "y1": 311,
+          "x2": 998,
+          "y2": 368
+        },
+        "bbox_norm": [
+          0.07943548387096774,
+          0.08862923909945854,
+          0.40241935483870966,
+          0.1048731832430892
+        ],
+        "layout_tag": "paragraph",
+        "confidence": 0.7886,
+        "reading_order": 2,
+        "text": "The blue box contains five red pencils."
+      },
+      {
+        "block_id": "p1-b3",
+        "coordinates": {
+          "x1": 198,
+          "y1": 373,
+          "x2": 1119,
+          "y2": 428
+        },
+        "bbox_norm": [
+          0.07983870967741935,
+          0.10629809062410943,
+          0.45120967741935486,
+          0.121972071815332
+        ],
+        "layout_tag": "paragraph",
+        "confidence": 0.7881,
+        "reading_order": 3,
+        "text": "The green box contains three yellow pencils."
+      },
+      {
+        "block_id": "p1-b4",
+        "coordinates": {
+          "x1": 200,
+          "y1": 438,
+          "x2": 1589,
+          "y2": 494
+        },
+        "bbox_norm": [
+          0.08064516129032258,
+          0.12482188657737248,
+          0.6407258064516129,
+          0.14078084924479908
+        ],
+        "layout_tag": "paragraph",
+        "confidence": 0.7891,
+        "reading_order": 4,
+        "text": "This document contains only invented, non-confidential sample text."
+      }
+    ]
+  },
+  "manifest.json": {
+    "status": "completed",
+    "page_count": 1,
+    "pages_succeeded": 1,
+    "pages_failed": 0,
+    "pages_discarded": 0,
+    "language": "en-IN",
+    "documents": [
+      {
+        "folder": "synthetic.pdf",
+        "included": true,
+        "status": "completed",
+        "page_count": 1,
+        "pages_succeeded": 1,
+        "pages_failed": 0,
+        "pages_discarded": 0
+      }
+    ]
+  }
+}

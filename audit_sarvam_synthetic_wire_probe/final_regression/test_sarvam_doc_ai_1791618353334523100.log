@@ -1,0 +1,274 @@
+PASS unmodified live sanitized archive schema parses exactly
+PASS reading_order, not JSON array order, determines page text
+PASS explicit en-IN sent
+PASS md sent
+PASS HTTP transport retries explicitly zero
+PASS successful JPEG extracted
+PASS INR isolated from USD run spend
+PASS original SHA256 provenance
+PASS filename job/page provenance
+PASS cropped-source issue not repaired
+PASS three polls still one submission
+PASS one download-url and one artifact retrieval
+PASS observed processed-page cost
+PASS complete cache adds zero provider requests
+PASS cropping flag survives cached reuse
+PASS no USD ledger or credit_spend write
+PASS digital PDF remains native
+PASS native policy has no HTTP construction
+PASS SUBMISSION_FAILED
+PASS SUBMISSION_FAILED
+PASS one submission/no later OCR: post_timeout
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS SUBMISSION_FAILED
+PASS SUBMISSION_FAILED
+PASS SUBMISSION_FAILED
+PASS one submission/no later OCR: 429
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS SUBMISSION_FAILED
+PASS SUBMISSION_FAILED
+PASS SUBMISSION_FAILED
+PASS one submission/no later OCR: 500
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS SUBMISSION_FAILED
+PASS explicit en-IN sent
+PASS md sent
+PASS POLL_FAILED
+PASS POLL_FAILED
+PASS one submission/no later OCR: poll
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS POLL_FAILED
+PASS explicit en-IN sent
+PASS md sent
+PASS DOWNLOAD_URL_FAILED
+PASS DOWNLOAD_URL_FAILED
+PASS one submission/no later OCR: result
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS DOWNLOAD_URL_FAILED
+PASS explicit en-IN sent
+PASS md sent
+PASS USAGE_UNKNOWN
+PASS USAGE_UNKNOWN
+PASS one submission/no later OCR: usage_inconsistent
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS USAGE_UNKNOWN
+PASS explicit en-IN sent
+PASS md sent
+C:\Program Files\Python311\Lib\zipfile.py:1566: UserWarning: Duplicate name: 'scan.jpg/metadata/page_001.json'
+  return self._open_to_write(zinfo, force_zip64=force_zip64)
+PASS ARCHIVE_FAILED
+PASS ARCHIVE_FAILED
+PASS one submission/no later OCR: duplicate_page
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS ARCHIVE_FAILED
+PASS explicit en-IN sent
+PASS md sent
+PASS ARCHIVE_FAILED
+PASS ARCHIVE_FAILED
+PASS one submission/no later OCR: empty_page
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS ARCHIVE_FAILED
+PASS explicit en-IN sent
+PASS md sent
+PASS ARTIFACT_FAILED
+PASS ARTIFACT_FAILED
+PASS one submission/no later OCR: artifact
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS ARTIFACT_FAILED
+PASS explicit en-IN sent
+PASS md sent
+PASS DOWNLOAD_URL_FAILED
+PASS DOWNLOAD_URL_FAILED
+PASS one submission/no later OCR: bad_url
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS DOWNLOAD_URL_FAILED
+PASS explicit en-IN sent
+PASS md sent
+PASS DOWNLOAD_URL_FAILED
+PASS DOWNLOAD_URL_FAILED
+PASS one submission/no later OCR: credential_header
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS DOWNLOAD_URL_FAILED
+PASS explicit en-IN sent
+PASS md sent
+PASS DOWNLOAD_URL_FAILED
+PASS DOWNLOAD_URL_FAILED
+PASS one submission/no later OCR: expired
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS DOWNLOAD_URL_FAILED
+PASS explicit en-IN sent
+PASS md sent
+PASS DOWNLOAD_URL_FAILED
+PASS DOWNLOAD_URL_FAILED
+PASS one submission/no later OCR: method
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS DOWNLOAD_URL_FAILED
+PASS explicit en-IN sent
+PASS md sent
+PASS ARCHIVE_FAILED
+PASS ARCHIVE_FAILED
+PASS one submission/no later OCR: traversal
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS ARCHIVE_FAILED
+PASS explicit en-IN sent
+PASS md sent
+PASS ARCHIVE_FAILED
+PASS ARCHIVE_FAILED
+PASS one submission/no later OCR: unlocated
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS ARCHIVE_FAILED
+PASS explicit en-IN sent
+PASS md sent
+PASS ARCHIVE_FAILED
+PASS ARCHIVE_FAILED
+PASS one submission/no later OCR: missing_manifest
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS ARCHIVE_FAILED
+PASS explicit en-IN sent
+PASS md sent
+PASS ARCHIVE_FAILED
+PASS ARCHIVE_FAILED
+PASS one submission/no later OCR: missing_metadata
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS ARCHIVE_FAILED
+PASS explicit en-IN sent
+PASS md sent
+PASS ARCHIVE_FAILED
+PASS ARCHIVE_FAILED
+PASS one submission/no later OCR: unexpected
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS ARCHIVE_FAILED
+PASS explicit en-IN sent
+PASS md sent
+PASS ARCHIVE_FAILED
+PASS ARCHIVE_FAILED
+PASS one submission/no later OCR: invalid_zip
+PASS fatal incomplete status
+PASS failure cost classification
+PASS failed output never complete-cached
+PASS ARCHIVE_FAILED
+PASS explicit en-IN sent
+PASS md sent
+PASS PARTIAL_COMPLETION
+PASS terminal failure no new job
+PASS partial output fetched; failed/rejected stopped
+PASS partial output retained with page provenance
+PASS explicit en-IN sent
+PASS md sent
+PASS JOB_FAILED
+PASS terminal failure no new job
+PASS partial output fetched; failed/rejected stopped
+PASS explicit en-IN sent
+PASS md sent
+PASS JOB_REJECTED
+PASS terminal failure no new job
+PASS partial output fetched; failed/rejected stopped
+PASS explicit en-IN sent
+PASS md sent
+PASS USAGE_UNKNOWN
+PASS explicit en-IN sent
+PASS md sent
+PASS RESULT_INCOMPLETE
+PASS CONFIG_SARVAM_DIGITISE_COST_INR_PER_PAGE
+PASS missing rate refuses before transport
+PASS RUN_CAP_PREFLIGHT
+PASS conservative next-document cap before HTTP
+PASS explicit en-IN sent
+PASS md sent
+PASS RUN_CAP_PREFLIGHT
+PASS observed INR cap reached
+PASS explicit en-IN sent
+PASS md sent
+PASS two source PDF pages correctly located
+PASS explicit en-IN sent
+PASS md sent
+PASS mixed native page stays free
+PASS mini-PDF page remapped to original page 2
+PASS explicit en-IN sent
+PASS md sent
+PASS engine real PDF path preserves strict provenance without local OCR
+PASS existing evidence cache reader retains source hash
+PASS Policy Engine reads same saved OCR pages without transport
+PASS prefetch keeps native evidence classified digital
+PASS prefetch native read has no OCR transport
+PASS explicit en-IN sent
+PASS md sent
+PASS POLL_FAILED
+PASS SOURCE_LIMIT
+PASS oversized source refuses rather than splitting jobs
+PASS explicit en-IN sent
+PASS md sent
+PASS concurrent same-source requests share one submission
+PASS explicit en-IN sent
+PASS md sent
+PASS ingestion preserves job/hash provenance
+PASS engine and ingestion share zero-attempt complete cache
+PASS future process configuration selects strict metered Sarvam with separate USD cap
+PASS explicit en-IN sent
+PASS md sent
+PASS explicit en-IN sent
+PASS md sent
+PASS explicit en-IN sent
+PASS md sent
+PASS explicit en-IN sent
+PASS md sent
+PASS explicit en-IN sent
+PASS md sent
+PASS synthetic five-document seven-page INR3.50 within INR20 plan
+PASS explicit en-IN sent
+PASS md sent
+PASS partial cache never accepted as complete
+PASS API keys never in native ledger
+PASS presigned URLs never persisted in native ledger
+PASS new run has isolated zero native spend
+PASS explicit en-IN sent
+PASS md sent
+PASS unsafe cache rejected: hash
+PASS explicit en-IN sent
+PASS md sent
+PASS unsafe cache rejected: unknown
+PASS explicit en-IN sent
+PASS md sent
+PASS unsafe cache rejected: page
+PASS explicit en-IN sent
+PASS md sent
+PASS unsafe cache rejected: cost
+PASS normal Sarvam auto compatibility unchanged
+PASS normal full legacy SDK job path retained
+271 checks, 0 failed

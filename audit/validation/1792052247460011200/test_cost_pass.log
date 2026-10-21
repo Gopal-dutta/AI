@@ -1,0 +1,131 @@
+
+A  the re-judge sends no document bundle
+  PASS  A  one batch of rows is one call
+  PASS  A  the cached prefix is EMPTY — the case bundle is not sent
+  PASS  A  ... and it is not smuggled into the prompt instead
+  PASS  A  the reported loss — what it actually judges against — IS sent
+  PASS  A  and so is every row label it must return a verdict for
+  PASS  A  the whole request is a fraction of the bundle it used to carry (4229 chars vs 44000)
+
+B  the re-judge runs on the classify tier
+  PASS  B  task=classify
+  PASS  B  ... and specifically not deep
+
+C  the classify tier
+  PASS  C  a model and an effort are resolved for it
+  PASS  C  it falls back to the FAST tier when .env does not set it
+  PASS  C  classify is dispatched on its own branch, not as an alias of fast
+  PASS  C  ... to its own model and its own effort
+
+D  per-tier pricing
+  PASS  D  sol / terra / luna carry three different rates
+  PASS  D  terra is cheaper than sol on both input and output
+  PASS  D  luna is cheaper than terra
+  PASS  D  current GPT-5.6 tier rates are marked published
+  PASS  D  the longest key wins, so a tier is never priced as the family
+
+E  worker-thread attribution
+  PASS  E  a thread spawned inside a case_scope reports that case
+  PASS  E  and nothing leaks once the scope closes
+  PASS  E  the policy-structure pool stamps its own ledger operation
+  PASS  E  ingestion — OCR cleanup and table formatting — opens a case scope
+  PASS  E  the re-judge is billed as its own stage, not inside 'prefetch'
+
+F  two open cases are never confused
+  PASS  F  with two cases open, an unscoped thread is attributed to NEITHER
+
+G  the answer asks only for what is read
+  PASS  G  the prompt asks for no reason on a rejected non-schedule row
+  PASS  G  ... and still requires one on every Sum Insured row
+  PASS  G  a reason-less verdict is still applied
+  PASS  G  and an omitted reason never erases the reason the row already had
+  PASS  G  the completion budget tracks the smaller answer (1320)
+
+H  the contracts are untouched
+relevance re-judge answer for p.pdf was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+  PASS  H  a truncated answer applies NOTHING — the completion contract holds
+  PASS  H  and the rows that kept their previous flag are reported
+  PASS  H  a row with a reason but no verdict stays UNJUDGED (fail-closed)
+  PASS  H  rows are BATCHED — 127 rows cost 2 call(s), never one per row
+  PASS  H  every batch, not just the first, is free of the bundle
+  PASS  H  no loss context = no call at all
+  PASS  H  no router = no call at all
+
+I  one judgement, not two
+  PASS  I  the deep policy-structure prompt no longer carries rule 13
+  PASS  I  ... and asks for neither a verdict nor a reason string
+  PASS  I  rule 13a went with it — that conservatism lives in the relevance prompt, which is where the judgement now happens
+  PASS  I  ... and it IS there, so no conservatism was lost in the move
+  PASS  I  the prompt says so explicitly, so it cannot drift back
+  PASS  I  the structure pass is one call
+  PASS  I  the claim brief is NOT sent to it — it no longer judges anything
+  PASS  I  and the request carries no verdict field
+  PASS  I  structure extraction itself stays on the deep tier (not downgraded)
+  PASS  I  build_repo no longer runs a second relevance pass of its own
+  PASS  I  a freshly extracted policy is stamped NEVER JUDGED, so the one stage cannot skip it
+  PASS  I  the prefetch stage names itself the only judgement
+  PASS  I  it runs OUTSIDE the narrative try — a narrative failure cannot leave a case unjudged
+
+J  nothing is pre-filtered away from the judgement
+  PASS  J  Qzz Cyber Exclusion reaches the classifier — no list is pre-filtered out
+  PASS  J  Qzz Bank Clause reaches the classifier — no list is pre-filtered out
+  PASS  J  Qzz Watchman Warranty reaches the classifier — no list is pre-filtered out
+  PASS  J  Qzz Care Condition reaches the classifier — no list is pre-filtered out
+  PASS  J  Qzz Debris Cover reaches the classifier — no list is pre-filtered out
+  PASS  J  Theft reaches the classifier — no list is pre-filtered out
+  PASS  J  Qzz Plant reaches the classifier — no list is pre-filtered out
+  PASS  J  the declared FIGURE is withheld — a verdict judged from the size of a number is exactly what the prompt forbids, and whether a row is a genuine Sum Insured is decided deterministically (repo_fill.is_si_amount)
+  PASS  J  ... and its section, which is what §5.7 preserves it on
+
+K  zero verdicts: fail-closed provisions, Sum Insured intact
+  PASS  K  a declared monetary Sum Insured survives a judgement that never ran
+  PASS  K  ... and so does its section heading, hierarchy intact
+  PASS  K  an UNJUDGED exclusion is still not printed (fail-closed)
+  PASS  K  an UNJUDGED condition is still not printed
+  PASS  K  an UNJUDGED clause is still not printed
+  PASS  K  every withheld row is offered as a candidate — evidence fails OPEN
+
+L  a repeated run judges nothing again
+  PASS  L  the first run judges (1 call(s))
+  PASS  L  the second run over the same loss context makes ZERO further calls
+  PASS  L  ... but a CHANGED loss context is judged again
+  PASS  L  a document with no policy structure costs no call
+  PASS  L  only POLICY / ENDORSEMENT documents are judged
+
+M  cost accounting
+  PASS  M  cached input is billed at 10%, never as though it were uncached
+  PASS  M  ... so the figure is lower than the all-uncached one it used to print
+  PASS  M  reasoning tokens are a SUBSET of output and are never billed twice
+  PASS  M  the same call on the classify tier re-prices lower — a routing change is visible
+  PASS  M  every row carries the REASON it was made (document + window)
+  PASS  M  ... and says so when the answer was cut off
+
+N  flat extraction returns sparse JSON
+  PASS  N  the extraction prompt requests only supported fields
+  PASS  N  the full field vocabulary/evidence coverage is still requested
+  PASS  N  the 17K field menu does not leak into the per-call prompt
+
+O  legacy AI SI is deferred behind the structured policy repository
+  PASS  O  the legacy SI extractor is explicitly marked as fallback
+  PASS  O  legacy SI extraction is positioned after the authoritative repo stage
+  PASS  O  complete repo policy structures suppress duplicate SI extraction
+
+P  current GPT-5.6 pricing
+  PASS  P  Sol uses current $4/$20 standard rate
+  PASS  P  Terra uses current $2/$12 standard rate
+  PASS  P  Luna uses current $0.20/$1.20 standard rate
+  PASS  P  normal Sol usage uses standard pricing
+  PASS  P  >272K input usage receives the long-context multiplier
+
+Q  relevance context is reusable across report types
+  PASS  Q  stable case-context relevance cache exists
+  PASS  Q  prefetch passes the stable context key
+  PASS  Q  new/changed policy sources or stable claim facts invalidate it
+
+R  v2: the P9 mapping replaces the v1 re-judge (classify tier, no bundle, no figures)
+  PASS  R  the mapping call is the classify tier; its cached prefix is the event's claim facts, never the bundle
+  PASS  R  the mapping call is attributed to its case, own operation
+  PASS  R  under v2 the v1 relevance re-judge never runs (the v2 branch precedes it and never calls it)
+  PASS  R  the mapping request withholds every figure and carries no document bundle
+
+92 checks, 0 failed

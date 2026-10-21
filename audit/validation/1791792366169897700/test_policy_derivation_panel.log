@@ -1,0 +1,97 @@
+P10 — Builder policy derivation panel (view only)
+
+0  fixtures are schema-true
+  PASS  0 MAIN validates against the real Derivation model and round-trips
+  PASS  0 RESOLVED validates against the real Derivation model and round-trips
+  PASS  0 PERSUB validates against the real Derivation model and round-trips
+  PASS  0 SELECTED validates against the real Derivation model and round-trips
+
+A-C  absent / malformed / fail-closed
+  PASS  A absent _policy_derivation -> panel absent, no error (None, '', whitespace)
+  PASS  B malformed JSON -> safe 'unreadable' state, no exception
+  PASS  C a REAL fail-closed blob (adapter.fail_closed) -> 'failed' with its error summary and nothing else
+
+D-F  operative insured value
+  PASS  D resolved: exactly the stored vid, its index label and raw value
+  PASS  E conflict_unresolved: every candidate shown, no winner
+  PASS  F resolved_per_subject: every subject value kept
+
+G-I  limits
+  PASS  G potentially_applicable stays potentially_applicable (never triggered)
+  PASS  H triggered preserved, with kind and relationship as stored
+  PASS  I not_triggered preserved
+  PASS  G2 a limit is never shown as the operative value
+
+J-K  excess
+  PASS  J excess selected: the backend's vid shown as selected
+  PASS  K excess requires_confirmation: every candidate, the missing fact, NO selected value
+  PASS  K2 per-part excess decisions (excesses) shown separately, exactly as stored
+
+L-O  add-ons, exclusions, warranties
+  PASS  L add-on lifecycle dimensions kept distinct and verbatim (granted / triggered / incurred / claimed / supported / assessed)
+  PASS  M exclusion potential + unknown_pending_facts is never displayed as excludes
+  PASS  N exclusion direct / excludes displayed exactly as stored
+  PASS  O warranty applicable=true + compliance unknown is never displayed as breached
+
+P-T  missing information, trigger graph, provenance ids
+  PASS  P every missing_information record survives (fact, resolves, reason, ids)
+  PASS  Q trigger graph: stored order, every step, value verbatim
+  PASS  R policy_ids preserved
+  PASS  S claim_ids preserved
+  PASS  T mapping_ids + reason codes preserved (trigger graph and operative trail)
+
+U-W  events, mixed, unknown ids
+  PASS  U several events stay separate, each with its own result and its own trigger graph
+  PASS  V mixed stays mixed in the summary (never covered / not covered / admissible)
+  PASS  W unknown ids shown verbatim, never given a guessed label
+  PASS  W2 labels come only from the index; the id stays visible beside the label
+  PASS  W3 valuation / participation / claim value ids shown as stored (co-insurance keeps the 100% basis)
+  PASS  W4 conversion summary, engine, stage, claim key and loss date reach the technical details
+
+X-Z  currency, confidence, no mutation
+  PASS  X explicit non-INR raw values and codes preserved (USD / EUR)
+  PASS  Y no currency conversion: no INR / Rs. figure appears that the blob does not carry
+  PASS  Y2 confidence: stored value only; medium reads as confirmation required
+  PASS  Z input blob unchanged after parsing / view build / line build (str and dict input)
+
+real engine blobs (every synthetic / example golden through derive + the report projection)
+  PASS  RB ex_resolved_sfsp_stock_fire: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB ex_uncertain_base_vs_extension_si: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB syn_claim_value_trap: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB syn_endorsement_evidenced: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB syn_endorsement_unevidenced: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB syn_floater_shared_si: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB syn_identical_amounts: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB syn_mb_item_unresolved: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB syn_mce_A_inland_transit: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB syn_mce_B_flood_site_storage: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB syn_mce_C_flood_erected: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB syn_mce_D_testing_failure: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB syn_mce_E_third_party: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB syn_mce_F_alop_only: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB syn_mce_G_excess_requires_confirmation: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB syn_package_fire: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB syn_package_theft: view built; operative ids, trigger order, missing facts, add-ons / exclusions / warranties, events and stored statuses all preserved; input string unchanged
+  PASS  RB replayed 17 golden projections
+
+AA-AD  isolation, zero calls, no mutation controls, client report
+  PASS  AA no frontend file names the policy engine; the shared isolation guard is clean
+  PASS  AB the panel imports only stdlib + streamlit: no services / api / requests / backend / provider / OCR / socket
+  PASS  AC the panel has NO input / selection / confirmation widget, never touches session_state, never assigns into a field map (read only)
+  PASS  AD _policy_derivation stays out of the client report: no renderer / report builder reads it; report.py names it only as a JSON payload key and the v2 field-set marker
+
+AE-AG  the real Builder (Streamlit AppTest, stubbed HTTP): v1 normal, Engineering + Fire share the panel
+  PASS  AE Engineering v1 (no _policy_derivation): renders, and the panel is completely absent
+  PASS  AF Engineering: the panel renders with the stored statuses (mixed), per-event expanders and the trigger graph
+  PASS  AF2 Engineering: fail-closed and malformed blobs render their surveyor-only warning, no crash
+  PASS  AF3 Engineering: the panel adds ZERO backend requests (identical request set with and without it, over two runs)
+  PASS  AF4 Engineering: the panel adds NO button, and the stored _policy_derivation is byte-identical after rendering
+  PASS  AE Fire v1 (no _policy_derivation): renders, and the panel is completely absent
+  PASS  AG Fire: the panel renders with the stored statuses (mixed), per-event expanders and the trigger graph
+  PASS  AF2 Fire: fail-closed and malformed blobs render their surveyor-only warning, no crash
+  PASS  AF3 Fire: the panel adds ZERO backend requests (identical request set with and without it, over two runs)
+  PASS  AF4 Fire: the panel adds NO button, and the stored _policy_derivation is byte-identical after rendering
+  PASS  AG Engineering and Fire call the ONE shared panel (derivation.render) — no second interpretation path
+  PASS  no non-loopback socket connection was attempted
+
+70 checks, 0 failed

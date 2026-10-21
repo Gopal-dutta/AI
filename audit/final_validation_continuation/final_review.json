@@ -1,0 +1,1319 @@
+{
+  "final_run": "D:\\New_2.0\\audit\\validation\\1791799079954749800",
+  "starting_head": "cb50005cd230bbd1f037c044e3f5e4e523d593d4",
+  "suite_count": 83,
+  "passing_suites": 83,
+  "failing_suites": [],
+  "runner_reported_checks": 10263,
+  "additional_explicit_check_counts": {
+    "test_fire_ila": 220,
+    "test_report_flexible_pagination": 2719
+  },
+  "total_explicitly_reported_checks": 13202,
+  "suites_without_numeric_check_count": [
+    "test_case_api_base",
+    "test_frontend_contract",
+    "test_llm_provider",
+    "test_plan_guards",
+    "test_policy_controlled_repairs",
+    "test_policy_validation_runner"
+  ],
+  "skipped_subchecks": {
+    "test_fire_04518_regression": [
+      "PART B SKIPPED (real 04518 evidence not in storage)"
+    ],
+    "test_frontend_contract": [
+      "SKIPPED - no saved case state on disk for: AKG_DL_26-27_03598, AKG_DL_26-27_03155"
+    ],
+    "test_narrative_grounding": [
+      "  SKIPPED (real 04518 evidence not in storage)"
+    ],
+    "test_party_resolution": [
+      "  SKIPPED (real 04518 evidence not in storage)"
+    ]
+  },
+  "duration_s": 1076.297,
+  "slowest": [
+    {
+      "suite": "test_policy_validation_runner",
+      "return_code": 0,
+      "duration_s": 146.047,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_policy_validation_runner.log",
+      "passed": true
+    },
+    {
+      "suite": "test_report_flexible_pagination",
+      "return_code": 0,
+      "duration_s": 121.172,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_report_flexible_pagination.log",
+      "passed": true
+    },
+    {
+      "suite": "test_dynamic_layout",
+      "return_code": 0,
+      "duration_s": 81.828,
+      "checks": 117,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_dynamic_layout.log",
+      "passed": true
+    },
+    {
+      "suite": "test_affected_items_table",
+      "return_code": 0,
+      "duration_s": 54.907,
+      "checks": 89,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_affected_items_table.log",
+      "passed": true
+    },
+    {
+      "suite": "test_report_builder_rows",
+      "return_code": 0,
+      "duration_s": 52.109,
+      "checks": 77,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_report_builder_rows.log",
+      "passed": true
+    },
+    {
+      "suite": "test_final_blocker_e2e",
+      "return_code": 0,
+      "duration_s": 44.0,
+      "checks": 1518,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_final_blocker_e2e.log",
+      "passed": true
+    },
+    {
+      "suite": "test_global_acceptance",
+      "return_code": 0,
+      "duration_s": 37.64,
+      "checks": 401,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_global_acceptance.log",
+      "passed": true
+    },
+    {
+      "suite": "test_statement_fidelity",
+      "return_code": 0,
+      "duration_s": 36.765,
+      "checks": 102,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_statement_fidelity.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_derive",
+      "return_code": 0,
+      "duration_s": 32.797,
+      "checks": 326,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_policy_derive.log",
+      "passed": true
+    },
+    {
+      "suite": "test_fire_04555_regression",
+      "return_code": 0,
+      "duration_s": 30.14,
+      "checks": 111,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_fire_04555_regression.log",
+      "passed": true
+    },
+    {
+      "suite": "test_field_matrix",
+      "return_code": 0,
+      "duration_s": 24.563,
+      "checks": 1053,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_field_matrix.log",
+      "passed": true
+    },
+    {
+      "suite": "test_policy_hardening",
+      "return_code": 0,
+      "duration_s": 24.047,
+      "checks": 128,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_policy_hardening.log",
+      "passed": true
+    },
+    {
+      "suite": "test_report_quality_contract",
+      "return_code": 0,
+      "duration_s": 21.344,
+      "checks": 279,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_report_quality_contract.log",
+      "passed": true
+    },
+    {
+      "suite": "test_claim_resolution",
+      "return_code": 0,
+      "duration_s": 20.688,
+      "checks": 29,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_claim_resolution.log",
+      "passed": true
+    },
+    {
+      "suite": "test_chat_query",
+      "return_code": 0,
+      "duration_s": 19.188,
+      "checks": 64,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_chat_query.log",
+      "passed": true
+    },
+    {
+      "suite": "test_chat_regression",
+      "return_code": 0,
+      "duration_s": 15.844,
+      "checks": 96,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_chat_regression.log",
+      "passed": true
+    },
+    {
+      "suite": "test_report_builder_selection",
+      "return_code": 0,
+      "duration_s": 13.75,
+      "checks": 118,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_report_builder_selection.log",
+      "passed": true
+    },
+    {
+      "suite": "test_live_findings",
+      "return_code": 0,
+      "duration_s": 13.546,
+      "checks": 136,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_live_findings.log",
+      "passed": true
+    },
+    {
+      "suite": "test_global_concurrency",
+      "return_code": 0,
+      "duration_s": 13.016,
+      "checks": 23,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_global_concurrency.log",
+      "passed": true
+    },
+    {
+      "suite": "test_fire_ila",
+      "return_code": 0,
+      "duration_s": 12.344,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791799079954749800\\test_fire_ila.log",
+      "passed": true
+    }
+  ],
+  "safety_refusals": [],
+  "source_manifest_changes": [],
+  "protected_files_checked": 708,
+  "protected_files_modified": [],
+  "new_protected_files": [],
+  "e2e": {
+    "scenarios": [
+      {
+        "name": "Fire accidental impact",
+        "department": "Fire",
+        "sub_type": "Fire",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_01\\AKG_ILA_20261012_153241_532b595e51bb.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_01\\AKG_ILA_20261012_153242_532b595e51bb.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_01\\scenario_001.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt"
+        ],
+        "excess_candidates": 4,
+        "canonical_gate": {
+          "material_facts": 21,
+          "accounted": 21,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 20,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 21,
+            "accounted": 21,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 21,
+            "accounted": 21,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 33
+      },
+      {
+        "name": "Fire actual fire",
+        "department": "Fire",
+        "sub_type": "Fire",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_02\\AKG_ILA_20261012_153245_3018eab80c7c.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_02\\AKG_ILA_20261012_153245_3018eab80c7c.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_02\\scenario_002.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt"
+        ],
+        "excess_candidates": 1,
+        "canonical_gate": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 10,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 11,
+            "accounted": 11,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 11,
+            "accounted": 11,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 10
+      },
+      {
+        "name": "Marine cargo road accident",
+        "department": "Marine",
+        "sub_type": "Cargo",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_03\\AKG_ILA_20261012_153246_2104bf839af0.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_03\\AKG_ILA_20261012_153247_2104bf839af0.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_03\\scenario_003.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt",
+          "consignment_note_gr.txt",
+          "invoice.txt"
+        ],
+        "excess_candidates": 1,
+        "canonical_gate": {
+          "material_facts": 23,
+          "accounted": 23,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 22,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 23,
+            "accounted": 23,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 23,
+            "accounted": 23,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 17
+      },
+      {
+        "name": "Wet cargo",
+        "department": "Marine",
+        "sub_type": "Cargo",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_04\\AKG_ILA_20261012_153248_6c65fd7a7251.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_04\\AKG_ILA_20261012_153249_6c65fd7a7251.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_04\\scenario_004.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt",
+          "consignment_note_gr.txt",
+          "invoice.txt"
+        ],
+        "excess_candidates": 1,
+        "canonical_gate": {
+          "material_facts": 23,
+          "accounted": 23,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 22,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 23,
+            "accounted": 23,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 23,
+            "accounted": 23,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 17
+      },
+      {
+        "name": "WTG machinery breakdown",
+        "department": "Engineering",
+        "sub_type": "WTG",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_05\\AKG_ILA_20261012_153250_c4060245c192.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_05\\AKG_ILA_20261012_153251_c4060245c192.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_05\\scenario_005.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt"
+        ],
+        "excess_candidates": 1,
+        "canonical_gate": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 10,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 11,
+            "accounted": 11,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 11,
+            "accounted": 11,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 10
+      },
+      {
+        "name": "Solar electrical damage",
+        "department": "Engineering",
+        "sub_type": "Solar",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_06\\AKG_ILA_20261012_153252_20f8bb5cf0f3.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_06\\AKG_ILA_20261012_153253_20f8bb5cf0f3.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_06\\scenario_006.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt"
+        ],
+        "excess_candidates": 1,
+        "canonical_gate": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 10,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 11,
+            "accounted": 11,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 11,
+            "accounted": 11,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 10
+      },
+      {
+        "name": "Erection accident",
+        "department": "Engineering",
+        "sub_type": "Erection",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_07\\AKG_ILA_20261012_153254_7fb5b18428ef.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_07\\AKG_ILA_20261012_153254_7fb5b18428ef.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_07\\scenario_007.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt"
+        ],
+        "excess_candidates": 1,
+        "canonical_gate": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 10,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 11,
+            "accounted": 11,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 11,
+            "accounted": 11,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 10
+      },
+      {
+        "name": "Theft",
+        "department": "Engineering",
+        "sub_type": "Solar",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_08\\AKG_ILA_20261012_153256_ab0e0510d35f.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_08\\AKG_ILA_20261012_153256_ab0e0510d35f.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_08\\scenario_008.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt"
+        ],
+        "excess_candidates": 1,
+        "canonical_gate": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 10,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 11,
+            "accounted": 11,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 11,
+            "accounted": 11,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 10
+      },
+      {
+        "name": "Data-centre equipment damage",
+        "department": "Engineering",
+        "sub_type": "Solar",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_09\\AKG_ILA_20261012_153257_3441deea8740.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_09\\AKG_ILA_20261012_153258_3441deea8740.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_09\\scenario_009.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt"
+        ],
+        "excess_candidates": 5,
+        "canonical_gate": {
+          "material_facts": 15,
+          "accounted": 15,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 14,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 15,
+            "accounted": 15,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 15,
+            "accounted": 15,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 10
+      },
+      {
+        "name": "Multiple SI and excess sections",
+        "department": "Engineering",
+        "sub_type": "WTG",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_10\\AKG_ILA_20261012_153259_f47848a6fd0b.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_10\\AKG_ILA_20261012_153300_f47848a6fd0b.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_10\\scenario_010.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt"
+        ],
+        "excess_candidates": 5,
+        "canonical_gate": {
+          "material_facts": 16,
+          "accounted": 16,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 15,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 16,
+            "accounted": 16,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 16,
+            "accounted": 16,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 13
+      },
+      {
+        "name": "Actual statement",
+        "department": "Fire",
+        "sub_type": "Fire",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_11\\AKG_ILA_20261012_153302_cf431765a4c5.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_11\\AKG_ILA_20261012_153302_cf431765a4c5.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_11\\scenario_011.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt",
+          "statement.txt"
+        ],
+        "excess_candidates": 1,
+        "canonical_gate": {
+          "material_facts": 13,
+          "accounted": 13,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 10,
+            "OWNER_NARRATIVE": 3
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 13,
+            "accounted": 13,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 13,
+            "accounted": 13,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 11
+      },
+      {
+        "name": "No statement",
+        "department": "Fire",
+        "sub_type": "Fire",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_12\\AKG_ILA_20261012_153304_00be14d33d48.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_12\\AKG_ILA_20261012_153304_00be14d33d48.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_12\\scenario_012.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt"
+        ],
+        "excess_candidates": 1,
+        "canonical_gate": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 10,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 11,
+            "accounted": 11,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 11,
+            "accounted": 11,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 10
+      },
+      {
+        "name": "Container damage intact cargo shortage",
+        "department": "Marine",
+        "sub_type": "Cargo",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_13\\AKG_ILA_20261012_153305_b58ab057e94e.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_13\\AKG_ILA_20261012_153306_b58ab057e94e.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_13\\scenario_013.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt",
+          "consignment_note_gr.txt",
+          "invoice.txt"
+        ],
+        "excess_candidates": 1,
+        "canonical_gate": {
+          "material_facts": 25,
+          "accounted": 25,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 24,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 25,
+            "accounted": 25,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 25,
+            "accounted": 25,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 19
+      },
+      {
+        "name": "Mixed native and scanned policy",
+        "department": "Engineering",
+        "sub_type": "WTG",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_14\\AKG_ILA_20261012_153307_5d386e84bd71.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_14\\AKG_ILA_20261012_153308_5d386e84bd71.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_14\\scenario_014.json",
+        "source_documents": [
+          "policy.pdf",
+          "jir.txt"
+        ],
+        "excess_candidates": 2,
+        "canonical_gate": {
+          "material_facts": 12,
+          "accounted": 12,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 11,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 12,
+            "accounted": 12,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 12,
+            "accounted": 12,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 10
+      },
+      {
+        "name": "Bilingual policy",
+        "department": "Engineering",
+        "sub_type": "Solar",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_15\\AKG_ILA_20261012_153309_714ceb1024f0.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_15\\AKG_ILA_20261012_153310_714ceb1024f0.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_15\\scenario_015.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt"
+        ],
+        "excess_candidates": 1,
+        "canonical_gate": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 10,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 11,
+            "accounted": 11,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 11,
+            "accounted": 11,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 10
+      },
+      {
+        "name": "Cropped statement source",
+        "department": "Fire",
+        "sub_type": "Fire",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_16\\AKG_ILA_20261012_153311_b2fa91c80322.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_16\\AKG_ILA_20261012_153312_b2fa91c80322.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_16\\scenario_016.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt",
+          "cropped_statement.png"
+        ],
+        "excess_candidates": 1,
+        "canonical_gate": {
+          "material_facts": 12,
+          "accounted": 12,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "SAFETY_WITHHELD": 1,
+            "STRUCTURED_FIELD": 10,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 12,
+            "accounted": 12,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 12,
+            "accounted": 12,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 10
+      },
+      {
+        "name": "Conflicting dates",
+        "department": "Engineering",
+        "sub_type": "WTG",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_17\\AKG_ILA_20261012_153313_4a1c64625576.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_17\\AKG_ILA_20261012_153314_4a1c64625576.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_17\\scenario_017.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt",
+          "intimation.txt"
+        ],
+        "excess_candidates": 1,
+        "canonical_gate": {
+          "material_facts": 12,
+          "accounted": 12,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "CONFLICT_SURFACED": 1,
+            "STRUCTURED_FIELD": 10,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 12,
+            "accounted": 12,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 12,
+            "accounted": 12,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 10
+      },
+      {
+        "name": "Third-party property uncertain interest",
+        "department": "Fire",
+        "sub_type": "Fire",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_18\\AKG_ILA_20261012_153315_5d126ada3ffd.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_18\\AKG_ILA_20261012_153315_5d126ada3ffd.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_18\\scenario_018.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt"
+        ],
+        "excess_candidates": 1,
+        "canonical_gate": {
+          "material_facts": 11,
+          "accounted": 11,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 10,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 11,
+            "accounted": 11,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 11,
+            "accounted": 11,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 11
+      },
+      {
+        "name": "Preliminary estimate, repair estimate and formal claim",
+        "department": "Engineering",
+        "sub_type": "WTG",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_19\\AKG_ILA_20261012_153316_b19e08b9a747.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_19\\AKG_ILA_20261012_153316_b19e08b9a747.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_19\\scenario_019.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt",
+          "repair_quotation_invoice.txt",
+          "intimation.txt"
+        ],
+        "excess_candidates": 1,
+        "canonical_gate": {
+          "material_facts": 15,
+          "accounted": 15,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 14,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 15,
+            "accounted": 15,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 15,
+            "accounted": 15,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 18
+      },
+      {
+        "name": "Long affected-items table",
+        "department": "Engineering",
+        "sub_type": "WTG",
+        "docx": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_20\\AKG_ILA_20261012_153319_c0c75e0c004a.docx",
+        "pdf": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_20\\AKG_ILA_20261012_153319_c0c75e0c004a.pdf",
+        "state_evidence": "D:\\New_2.0\\audit\\final_validation_continuation\\final_artifacts\\scenario_20\\scenario_020.json",
+        "source_documents": [
+          "policy.txt",
+          "jir.txt"
+        ],
+        "excess_candidates": 1,
+        "canonical_gate": {
+          "material_facts": 90,
+          "accounted": 90,
+          "unaccounted": 0,
+          "supported_fields_missing": 0,
+          "dispositions": {
+            "STRUCTURED_FIELD": 89,
+            "OWNER_NARRATIVE": 1
+          }
+        },
+        "artifacts": {
+          "docx": {
+            "material_facts": 90,
+            "accounted": 90,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          },
+          "pdf": {
+            "material_facts": 90,
+            "accounted": 90,
+            "unaccounted": 0,
+            "supported_fields_missing": 0,
+            "withheld_but_printed": 0,
+            "passed": true
+          }
+        },
+        "gates": [
+          "POST_EXTRACTION",
+          "POST_INGEST",
+          "POST_NARRATIVE",
+          "POST_POLICY",
+          "PRE_NARRATIVE",
+          "PRE_RENDER"
+        ],
+        "destination_checks": 9
+      }
+    ],
+    "checks": 1518,
+    "failures": 0,
+    "metrics": {
+      "EXCESS_SOURCE_CANDIDATES": 32,
+      "EXCESS_SOURCE_CANDIDATES_MISSING": 0,
+      "MATERIAL_FACTS": 365,
+      "MATERIAL_FACTS_ACCOUNTED": 365,
+      "MATERIAL_FACTS_UNACCOUNTED": 0,
+      "SUPPORTED_FIELDS_MISSING": 0,
+      "FABRICATED_STATEMENT_COUNT": 0,
+      "FALSE_STATEMENT_PREAMBLE": 0,
+      "UNRELATED_INVENTORY_IN_AFFECTED_ITEMS": 0,
+      "UNSUPPORTED_CROSS_PERIL_COUNT": 0,
+      "DOCX_PDF_FACTUAL_MISMATCH": 0,
+      "READ_TIME_PAID_CALLS": 0,
+      "WRONG_AMOUNT_ROLE": 0,
+      "WITHHELD_VALUE_PRINTED": 0,
+      "CASE_CROSS_TALK": 0,
+      "SCENARIOS_COMPLETED": 20,
+      "SUPPORTED_SI_MISSING": 0,
+      "WRONG_DESTINATION_FACTS": 0,
+      "SHORTAGE_PROMOTED_TO_DAMAGE": 0,
+      "BUILDER_FACTS_MISSING": 0
+    }
+  },
+  "policy_placeholders": {},
+  "invariants": {
+    "EXCESS_SOURCE_CANDIDATES_MISSING": 0,
+    "MATERIAL_FACTS_UNACCOUNTED": 0,
+    "SUPPORTED_FIELDS_MISSING": 0,
+    "SUPPORTED_SI_MISSING": 0,
+    "FABRICATED_STATEMENT_COUNT": 0,
+    "UNRELATED_INVENTORY_IN_AFFECTED_ITEMS": 0,
+    "SHORTAGE_PROMOTED_TO_DAMAGE": 0,
+    "UNSUPPORTED_CROSS_PERIL_COUNT": 0,
+    "DOCX_PDF_FACTUAL_MISMATCH": 0,
+    "WRONG_DESTINATION_FACTS": 0,
+    "READ_TIME_PAID_CALLS": 0,
+    "CASE_CROSS_TALK": 0,
+    "FALSE_PREAMBLE_STATEMENT_ASSERTIONS": 0,
+    "UNKNOWN_COST_TREATED_AS_ZERO": 0
+  },
+  "corpus": {
+    "return_code": 0,
+    "duration_s": 2.688,
+    "copied_cache_files": 69,
+    "sandbox": "C:\\Users\\hp\\AppData\\Local\\Temp\\akg_excess_corpus_5rguz5jh",
+    "safety_refusals": []
+  },
+  "corpus_log": "corpus documents swept: 68\n315 checks, 0 failed\n",
+  "safety": {
+    "real_provider_calls": 0,
+    "sarvam_jobs": 0,
+    "openai_calls": 0,
+    "anthropic_calls": 0,
+    "real_claim_generation": 0,
+    "live_ledger_changes": 0,
+    "source_modifications": 0
+  },
+  "scope": "Synthetic offline report validation plus read-only excess scan of copied OCR cache; no real claim generated."
+}

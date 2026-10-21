@@ -1,0 +1,608 @@
+{
+  "cases": [
+    {
+      "case": "Fire accidental impact",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.2028,
+        "builder_read_s": 0.0092,
+        "canonical_generation_s": 0.1309,
+        "docx_s": 0.6177,
+        "pdf_s": 0.8397
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "990f3c8bebbf88d34d714367d75900dc8c18fa01828489d6de95f35ea043edfd",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\ccee0414f3984f5fa1aac948ff19aa6a\\AKG_ILA_20261021_152348_5ffc233bdb30.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\cbd00b758f074100b39e66c165139cac\\AKG_ILA_20261021_152348_5ffc233bdb30.pdf"
+    },
+    {
+      "case": "Fire actual fire",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0418,
+        "builder_read_s": 0.0091,
+        "canonical_generation_s": 0.0237,
+        "docx_s": 0.2358,
+        "pdf_s": 0.4568
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "ef5f2a40a29e270f9af54d438f883c7cce909fa5692306d7d7e8a6855624cbf9",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\29d261605ffb457d8ae3c3748c8c855b\\AKG_ILA_20261021_152349_85e33f1ab84c.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\26ad2ea2c06842e39e0b7d2d16dab420\\AKG_ILA_20261021_152350_85e33f1ab84c.pdf"
+    },
+    {
+      "case": "Flood",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0434,
+        "builder_read_s": 0.0089,
+        "canonical_generation_s": 0.0253,
+        "docx_s": 0.2271,
+        "pdf_s": 0.4573
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "cad446d812d7933a2f5857e1d9c29957cd5be2c709f561dd39c19f95e264c60f",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\8a713e6048bb4e18b698f7e6a0e9f121\\AKG_ILA_20261021_152350_a5ce787705de.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\d5be4aa8f42345208f4453e605a3187d\\AKG_ILA_20261021_152350_a5ce787705de.pdf"
+    },
+    {
+      "case": "Theft",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0397,
+        "builder_read_s": 0.0078,
+        "canonical_generation_s": 0.0228,
+        "docx_s": 0.2072,
+        "pdf_s": 0.4197
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "9e6644cff9da96db38de9caca8369bed6d11007972ae9b58ae0f4202dbde85d8",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\ad35b9af15884c5ea2154e0e13bbe580\\AKG_ILA_20261021_152351_9b4fdc4a889b.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\b4b5d13f41ce4a96b4e4c651d7c1ce49\\AKG_ILA_20261021_152351_9b4fdc4a889b.pdf"
+    },
+    {
+      "case": "Marine road accident",
+      "status": "MARINE_CARGO_PROFILE",
+      "checks": 9,
+      "limitation": "Marine cargo ILA output is certified end to end by test_final_blocker_e2e; Marine FSR is not implemented."
+    },
+    {
+      "case": "Wet cargo",
+      "status": "MARINE_CARGO_PROFILE",
+      "checks": 9,
+      "limitation": "Marine cargo ILA output is certified end to end by test_final_blocker_e2e; Marine FSR is not implemented."
+    },
+    {
+      "case": "WTG breakdown",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0393,
+        "builder_read_s": 0.008,
+        "canonical_generation_s": 0.0229,
+        "docx_s": 0.2062,
+        "pdf_s": 0.4938
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "8ffe63f5253d11ebd37a62f43b16d2d358091f75a77f6781795c24679d03077f",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\fb25c85b561f41ae8aafc365d08b7e73\\AKG_ILA_20261021_152352_54ece7bcf440.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\51d44e3da9374dda98b5c210bd29bfba\\AKG_ILA_20261021_152352_54ece7bcf440.pdf"
+    },
+    {
+      "case": "Solar electrical failure",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0457,
+        "builder_read_s": 0.0085,
+        "canonical_generation_s": 0.0248,
+        "docx_s": 0.2182,
+        "pdf_s": 0.4537
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "2f37b3fdf9521cdc46bccc62cad88e318da76954896ee0d42c72a4ca9bf02f1a",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\0c016f7daa974824939ee80f008d90fb\\AKG_ILA_20261021_152353_067f43be4986.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\03a538e78d7b4ba8a1dcbe6c64dff790\\AKG_ILA_20261021_152353_067f43be4986.pdf"
+    },
+    {
+      "case": "Erection accident",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0464,
+        "builder_read_s": 0.0084,
+        "canonical_generation_s": 0.0238,
+        "docx_s": 0.2192,
+        "pdf_s": 0.4453
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "631dedc1e83b8048bad4aaabaedaaed59f56930a7bbf02992c467536f9da4064",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\7c563353e8da42b7917d121247ce29c5\\AKG_ILA_20261021_152354_03d76662f5b0.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\22a780def42b4c4780e9bb3f9190026e\\AKG_ILA_20261021_152354_03d76662f5b0.pdf"
+    },
+    {
+      "case": "Data-centre equipment",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0434,
+        "builder_read_s": 0.0074,
+        "canonical_generation_s": 0.0224,
+        "docx_s": 0.2181,
+        "pdf_s": 0.4476
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "8905f398be909ef6b12f1c8ca99672dd569e6532d45a70e500ec88f69d2f6d63",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\562336c3e3bf4b3f8c455f30f45758c6\\AKG_ILA_20261021_152354_5e5fad76c4c7.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\a9008e577fd5470885bf9392297b9729\\AKG_ILA_20261021_152355_5e5fad76c4c7.pdf"
+    },
+    {
+      "case": "Native digital policy",
+      "status": "PASS_SHARED_PATH",
+      "checks": 14,
+      "timings": {
+        "scripted_narrative_s": 0.0459,
+        "builder_read_s": 0.0099,
+        "canonical_generation_s": 0.0239,
+        "docx_s": 0.2085,
+        "pdf_s": 0.5738
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "b2f26a2dfb409f000d164440c6872887880861c92f93946705a1ceffbe1a8b3e",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\b232055bfa6b4f588195b41a3016c030\\AKG_ILA_20261021_152355_2996ac6e8942.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\247db85ea82d4567ba1ecbc6d9096136\\AKG_ILA_20261021_152356_2996ac6e8942.pdf"
+    },
+    {
+      "case": "Bilingual policy",
+      "status": "PASS_SHARED_PATH",
+      "checks": 14,
+      "timings": {
+        "scripted_narrative_s": 0.0404,
+        "builder_read_s": 0.0078,
+        "canonical_generation_s": 0.0209,
+        "docx_s": 0.204,
+        "pdf_s": 0.5034
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "b805c1fd0ae42c1953f04dfaece3807664f1f58ab9c660b4f99b347aa94d8acc",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\d1b6d6ed9f33478ab9f0b154124a273c\\AKG_ILA_20261021_152356_1493c5cce544.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\43d92eba7cbf472d89feb24f01cad5c3\\AKG_ILA_20261021_152356_1493c5cce544.pdf"
+    },
+    {
+      "case": "Mixed scanned/native policy",
+      "status": "PASS_SHARED_PATH",
+      "checks": 15,
+      "timings": {
+        "scripted_narrative_s": 0.0327,
+        "builder_read_s": 0.0084,
+        "canonical_generation_s": 0.0289,
+        "docx_s": 0.206,
+        "pdf_s": 0.5057
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "e8fc54c583ad7a70a1ca41d28fcf828910a20219b038cbf316ffb178152b1798",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\e4dcf483328a4529ab6fa7032279ab2f\\AKG_ILA_20261021_152358_148d27279551.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\d3a95faa9b5d42adbf1903a3e054dfc4\\AKG_ILA_20261021_152358_148d27279551.pdf"
+    },
+    {
+      "case": "Handwritten JIR",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0318,
+        "builder_read_s": 0.0069,
+        "canonical_generation_s": 0.0223,
+        "docx_s": 0.1928,
+        "pdf_s": 0.4182
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "1d4c203d5c185173a2b0f28030283807aaa28effb0e3dd20e0b44e9981bc0944",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\e00bfcf180bd4389b9e7c6a247e28512\\AKG_ILA_20261021_152359_1510c30cabb1.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\a788174b4c314c74893173084c2aedd8\\AKG_ILA_20261021_152359_1510c30cabb1.pdf"
+    },
+    {
+      "case": "Actual statement",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0407,
+        "builder_read_s": 0.0078,
+        "canonical_generation_s": 0.023,
+        "docx_s": 0.209,
+        "pdf_s": 0.4152
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "753ed6515618440c8e94a10af7834125b62bd132311af251fd31f8bff900d89c",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\b86b76131a2845ea8768aaac2ee09832\\AKG_ILA_20261021_152359_ae50e6cdc91d.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\52d83a6a3daf47a787e4de2637f87553\\AKG_ILA_20261021_152400_ae50e6cdc91d.pdf"
+    },
+    {
+      "case": "No statement",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0385,
+        "builder_read_s": 0.0075,
+        "canonical_generation_s": 0.0225,
+        "docx_s": 0.2249,
+        "pdf_s": 0.4063
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "c30a616f356e3ae6e7c16bd449366253e05896637b3def49d1d0b5a77cfe9c6d",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\4cf532ac92684a56b6ad535454870a6d\\AKG_ILA_20261021_152400_181c924320a3.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\3868f2274a474bbf9818e3b9d006d5dc\\AKG_ILA_20261021_152400_181c924320a3.pdf"
+    },
+    {
+      "case": "Tally shortage without damage",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.035,
+        "builder_read_s": 0.0069,
+        "canonical_generation_s": 0.019,
+        "docx_s": 0.1918,
+        "pdf_s": 0.397
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "c8ea91768f5c899259438f0dbad6925f100064a7e84a200d09aa0ea86673026c",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\4e2888a202064c088105b3afb34147bb\\AKG_ILA_20261021_152401_322578c28519.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\c546a505fcb34ce6bac659bc7063560e\\AKG_ILA_20261021_152401_322578c28519.pdf"
+    },
+    {
+      "case": "Inventory with one damaged item",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0422,
+        "builder_read_s": 0.0076,
+        "canonical_generation_s": 0.0218,
+        "docx_s": 0.2023,
+        "pdf_s": 0.416
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "d5731ed3c1cf1f632ac0da82adf3cfcbb2c11d018741ed7902622ff174631d97",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\cdce3840225b459cad345b71af9af322\\AKG_ILA_20261021_152402_b9981e6f3075.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\3e9fc4f53fe94227ae6eaf4e49f11c3a\\AKG_ILA_20261021_152402_b9981e6f3075.pdf"
+    },
+    {
+      "case": "Multiple SI",
+      "status": "PASS_SHARED_PATH",
+      "checks": 15,
+      "timings": {
+        "scripted_narrative_s": 0.0403,
+        "builder_read_s": 0.0077,
+        "canonical_generation_s": 0.0224,
+        "docx_s": 0.2158,
+        "pdf_s": 0.5563
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "2e515507dbca5308a6f1629a31a706412db28361ccd2ca1616a4c70b161ced80",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\dc1822d1e12841dcbeafcb7211d45d2e\\AKG_ILA_20261021_152402_b2571c590570.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\c1ae1705870343e0919aabfe1e58dd02\\AKG_ILA_20261021_152403_b2571c590570.pdf"
+    },
+    {
+      "case": "Ambiguous excess",
+      "status": "PASS_SHARED_PATH",
+      "checks": 16,
+      "timings": {
+        "scripted_narrative_s": 0.0333,
+        "builder_read_s": 0.0088,
+        "canonical_generation_s": 0.0245,
+        "docx_s": 0.2099,
+        "pdf_s": 0.4134
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "a99c5624d51cb4ba2538d026d125d5a7493e0f42387bca56b7d91271fe4f20e0",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\dbf366074ef84573800c7cd6f50de7ed\\AKG_ILA_20261021_152403_68615b4418e9.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\828311e38eda4397bacc4fa018957cef\\AKG_ILA_20261021_152404_68615b4418e9.pdf"
+    },
+    {
+      "case": "Conflicting dates",
+      "status": "PASS_SHARED_PATH",
+      "checks": 15,
+      "timings": {
+        "scripted_narrative_s": 0.0419,
+        "builder_read_s": 0.0088,
+        "canonical_generation_s": 0.0257,
+        "docx_s": 0.1959,
+        "pdf_s": 0.4014
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "c6d85b7bd9a9bb0d7af9d4d401839e17bebcdb3c3ac3a5b75f0e1eef63233f22",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\e0412d57640948e3b070f1d38049e058\\AKG_ILA_20261021_152404_abc3a2c5d135.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\b745a840cb3f4e3e9396c1a41a44aec1\\AKG_ILA_20261021_152404_abc3a2c5d135.pdf"
+    },
+    {
+      "case": "Preliminary estimate and formal claim",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0527,
+        "builder_read_s": 0.0092,
+        "canonical_generation_s": 0.0224,
+        "docx_s": 0.2035,
+        "pdf_s": 0.4081
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "793e11fef79ef803bb66ef062dfa03b326a9e63b4f0688652a9e8b682dd41581",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\29731c2d5b3244b1be9f9b114287f4d5\\AKG_ILA_20261021_152405_d064e80e9ad9.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\eeebfd489afe468ab0d0b513c586d1d7\\AKG_ILA_20261021_152405_d064e80e9ad9.pdf"
+    },
+    {
+      "case": "Third-party property",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0432,
+        "builder_read_s": 0.0082,
+        "canonical_generation_s": 0.0225,
+        "docx_s": 0.2032,
+        "pdf_s": 0.4229
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "523565604c2014ac611e75b8cb29a918f6be478511975d1e3ea0c29084117f27",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\94021b96a0fc4d948debeabc4a3a7076\\AKG_ILA_20261021_152406_8243088ae091.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\70f793ebf4e043808a7a68207fef0191\\AKG_ILA_20261021_152406_8243088ae091.pdf"
+    },
+    {
+      "case": "Unknown insurable interest",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0609,
+        "builder_read_s": 0.0116,
+        "canonical_generation_s": 0.0313,
+        "docx_s": 0.2088,
+        "pdf_s": 0.4062
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "56343dc716410538e7eb4f62795fba583eee443916a2c36b749ca4cd87ffea3f",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\b540fb19b26a494aa208e8de6d060ee1\\AKG_ILA_20261021_152406_c80582c9433b.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\f5232b248ab642d49c9157bf3c280778\\AKG_ILA_20261021_152407_c80582c9433b.pdf"
+    },
+    {
+      "case": "Cropped source",
+      "status": "PASS_SHARED_PATH",
+      "checks": 15,
+      "timings": {
+        "scripted_narrative_s": 0.0391,
+        "builder_read_s": 0.008,
+        "canonical_generation_s": 0.0225,
+        "docx_s": 0.2183,
+        "pdf_s": 0.4216
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "3ea673ce004169786b61a04f8bf9c0bfc396b095313c171b04395b0f40249d06",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\bc86a2600bd442e69807040934eb0fc5\\AKG_ILA_20261021_152407_026e016ae719.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\798c3fca8f6d401486d14845a25e1cb9\\AKG_ILA_20261021_152408_026e016ae719.pdf"
+    },
+    {
+      "case": "Long affected table",
+      "status": "PASS_SHARED_PATH",
+      "checks": 14,
+      "timings": {
+        "scripted_narrative_s": 0.61,
+        "builder_read_s": 0.0329,
+        "canonical_generation_s": 0.621,
+        "docx_s": 0.7292,
+        "pdf_s": 0.9501
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "47357e184a32e6558d8ae7767be187dbc39536f6fe0866fe5f83be5aac20463f",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\ee95f4746ef24235b503c149c0a24d40\\AKG_ILA_20261021_152410_888ec5dc05e4.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\d40bd01163304798b40c776cc10bf049\\AKG_ILA_20261021_152411_888ec5dc05e4.pdf"
+    },
+    {
+      "case": "Multi-sheet XLSX",
+      "status": "PASS_SHARED_PATH",
+      "checks": 15,
+      "timings": {
+        "scripted_narrative_s": 0.0341,
+        "builder_read_s": 0.0078,
+        "canonical_generation_s": 0.0267,
+        "docx_s": 0.2074,
+        "pdf_s": 0.4151
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "3103da5547f0e9ec79028c279d5af1d84490446e34c32206e4a0f1245cdb43bd",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION",
+        "INVENTORY"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\5749fe983e6d4eb384bf6c3a3a774eee\\AKG_ILA_20261021_152412_e3a5f76ca6b9.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\1e4042a262de45ccb14658bd3ef4a8bd\\AKG_ILA_20261021_152412_e3a5f76ca6b9.pdf"
+    },
+    {
+      "case": "Same filename changed source",
+      "status": "PASS_SHARED_PATH",
+      "checks": 14,
+      "timings": {
+        "scripted_narrative_s": 0.0447,
+        "builder_read_s": 0.008,
+        "canonical_generation_s": 0.0238,
+        "docx_s": 0.201,
+        "pdf_s": 0.4069
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "2c59f29dd62f23562010bf3d50f772d8cf8a94a920df61588023fe05af0d7e7f",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\1f674664c1644dbebedd63df9615ae1f\\AKG_ILA_20261021_152413_bea98f97d246.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\9865b407121f4703975061559faa1cb2\\AKG_ILA_20261021_152413_bea98f97d246.pdf"
+    },
+    {
+      "case": "Optional OCR metadata",
+      "status": "PASS_SHARED_PATH",
+      "checks": 14,
+      "timings": {
+        "scripted_narrative_s": 0.0347,
+        "builder_read_s": 0.0086,
+        "canonical_generation_s": 0.0227,
+        "docx_s": 0.1956,
+        "pdf_s": 0.402
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "88cfa2fb90ee9c4c347f73c4a6015c8dfc0f9b4158033cf11a52a2393aef8cf8",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\61b1d7441bd54692944ca28df711b53c\\AKG_ILA_20261021_152414_96fb8a1a58e3.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\26e3e2d2784d437a81fc4077340f5369\\AKG_ILA_20261021_152414_96fb8a1a58e3.pdf"
+    },
+    {
+      "case": "Regeneration after manual edit",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0389,
+        "builder_read_s": 0.008,
+        "canonical_generation_s": 0.021,
+        "docx_s": 0.204,
+        "pdf_s": 0.4136
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "cb47f19402ad1da2a5f53445c1d3b42b17995a6bda00c6d0b31dca1d1fb2cfc7",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\937c97d38128443d8c384e87dd938820\\AKG_ILA_20261021_152414_e59fc2c889fe.docx",
+      "pdf": "D:\\tmp_claude_val\\acceptance_cbumn7jr\\reports\\510f85f13cf14881a328c1b43073da81\\AKG_ILA_20261021_152415_e59fc2c889fe.pdf"
+    }
+  ],
+  "scope": "Scripted extraction outputs; real shared mapping, guards, Builder payload and renderers. Scenario names do not certify specialized peril inference, handwriting recognition or real translation.",
+  "real_provider_calls": 0,
+  "checks": 401
+}

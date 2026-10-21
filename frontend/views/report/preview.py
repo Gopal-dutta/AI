@@ -91,6 +91,10 @@ def render(ctx) -> None:
             st.error(f"Preview failed: {gen['error'][:200]}")
         else:
             st.session_state.rb_preview = gen.get("report") or {}
+            # the release review of the report AS POSTED (Fire ILA): your edits included
+            _rel = (st.session_state.rb_preview or {}).get("release") or {}
+            if isinstance(_rel.get("review_items"), list):
+                st.session_state.rb_review_items = _rel["review_items"]
         st.rerun()
 
     report = st.session_state.rb_preview

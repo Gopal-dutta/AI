@@ -1,0 +1,25 @@
+{
+ "changed_since_verification": [
+  "backend/api/report.py",
+  "backend/rag/narrative_guard.py",
+  "backend/rag/policy_particulars.py",
+  "backend/rag/repo_fill.py",
+  "backend/rag/report_prefetch.py",
+  "backend/rag/report_text.py",
+  "backend/rag/statement_fidelity.py",
+  "CLAUDE.md",
+  "frontend/services/workspace.py",
+  "frontend/views/report/__init__.py",
+  "frontend/views/report/header.py",
+  "tools/test_claim_resolution.py",
+  "tools/test_fire_ila_corrections.py",
+  "tools/test_live_findings.py",
+  "tools/test_policy_particulars.py",
+  "tools/test_report_quality_contract.py",
+  "tools/test_statement_bridge.py"
+ ],
+ "new_since_verification": [
+  "tools/test_fire_ila_display_rules.py"
+ ],
+ "baseline_reconstruction_mismatches_on_unchanged_files": []
+}

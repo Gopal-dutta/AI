@@ -1,0 +1,293 @@
+[
+ {
+  "edge": "network/provider",
+  "args": "('C:\\\\Users\\\\hp\\\\AppData\\\\Local\\\\Temp\\\\tmp_1yf28y8.pdf',)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "('C:\\\\Users\\\\hp\\\\AppData\\\\Local\\\\Temp\\\\tmp5y3nvt2k.pdf',)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "('C:\\\\Users\\\\hp\\\\AppData\\\\Local\\\\Temp\\\\tmprlp0l2vk.pdf',)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "('C:\\\\Users\\\\hp\\\\AppData\\\\Local\\\\Temp\\\\tmpuq2geka8.pdf',)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "network/provider",
+  "args": "(('api.sarvam.ai', 443), 60)"
+ },
+ {
+  "edge": "router.complete",
+  "op": "extract",
+  "prompt_head": "This document was auto-classified from its content as: INTIMATION; its upload file name is 'Deputation mail.pdf'. Neither limits you, and the FILE NAME IS NEVER"
+ },
+ {
+  "edge": "router.complete",
+  "op": "extract",
+  "prompt_head": "This document was auto-classified from its content as: INTIMATION; its upload file name is 'Deputation mail.pdf'. Neither limits you, and the FILE NAME IS NEVER"
+ },
+ {
+  "edge": "router.complete",
+  "op": "extract",
+  "prompt_head": "This document was auto-classified from its content as: INTIMATION; its upload file name is 'Deputation mail.pdf'. Neither limits you, and the FILE NAME IS NEVER"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 1-2. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, re"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 1. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refer"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 1. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refer"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 1. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refer"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 1-2. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, re"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 1. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refer"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 1-2. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, re"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 2. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refer"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 2. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refer"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 2-8. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, re"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 2. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refer"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 2. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refer"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 3-10. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, r"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 2. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refer"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 2. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refer"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 8-10. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, r"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 3-8. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, re"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 2. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refer"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 8-11. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, r"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 2. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refer"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 3-8. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, re"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 2. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refer"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 8-10. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, r"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 2-8. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, re"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 8. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refer"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 2. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refer"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 8-10. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, r"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 2-3. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, re"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 8-10. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, r"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 8-10. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, r"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 3-8. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, re"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 8. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refer"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 10-11. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, "
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 8-10. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, r"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 page 10. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, refe"
+ },
+ {
+  "edge": "router.complete",
+  "op": "policy_read",
+  "prompt_head": "DOCUMENT \u2014 S0 role: schedule \u2014 pages 10-11. Read everything: program, core, sections, EVERY value, EVERY provision, subjects, locations, co-insurance, effects, "
+ }
+]

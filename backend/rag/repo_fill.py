@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import logging
 import os
+import json
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -733,6 +734,18 @@ def fill_exact_fields(
     # line is never re-read as narrative. Written only together with the value.
     fields.pop(AFFECTED_ITEMS_STRUCTURED_KEY, None)
     _items = pick_loss_item_list(repo)
+    # Fire ILA: two damaged-item lists that rank equally -- the choice is named, never silent
+    _tie = repo.get("_loss_list_tie") if _items else None
+    _cov_keep = [n.strip() for n in str(fields.get("_coverage_notes") or "").split(";")
+                 if n.strip() and not n.strip().startswith("AFFECTED_LIST_TIE")]
+    if _tie:
+        _cov_keep.append("AFFECTED_LIST_TIE: the damaged-item lists of %s rank equally - the table prints the "
+                         "list of %s (most damaged-property rows, then the content order, never a file name) - "
+                         "confirm which list records this loss" % (" and ".join(_tie), _tie[0]))
+    if _cov_keep:
+        fields["_coverage_notes"] = "; ".join(_cov_keep)
+    else:
+        fields.pop("_coverage_notes", None)
     if _items and _items[0] is not None:
         _spec = build_affected_items_spec(_items[0])
         if _spec and _source_of("affected_items_specification") not in _PROTECTED:
@@ -781,6 +794,16 @@ def fill_exact_fields(
     # case record, a digital page, another claim document) is not printed as a
     # definite value. The field says so and the reading goes to the surveyor.
     from backend.rag import evidence_reconcile as _ER
+    # Fire ILA: two claim documents stating DIFFERENT formal claim figures -- no document's
+    # figure (and never the first file name's) is printed as THE claim; the readings are named
+    # (scalar_conflicts: FACT_CONFLICT formal claim amount)
+    _claims = claim_figure_readings(repo) if fire_repo(repo) else {}
+    if len(_claims) > 1 and not _is_protected(prov, "claim_bill_amount"):
+        fields["claim_bill_amount"] = _ER.AMOUNT_REQUIRES_CONFIRMATION
+        prov["claim_bill_amount"] = {"source": "repo:multi",
+                                     "requires_confirmation": "the claim documents state different formal "
+                                                              "claim figures",
+                                     "readings": [{"value": v, "documents": s} for v, s in sorted(_claims.items())]}
     _unverified = []
     for _k in ("initial_estimate", "repair_estimate", "claim_bill_amount"):
         _v = fields.get(_k)
@@ -1092,12 +1115,18 @@ def _loss_list_score(cand: Dict[str, Any]) -> float:
     return score
 
 
-def pick_loss_item_list(repo: Dict[str, Any]) -> Optional[Tuple[Any, str]]:
+def pick_loss_item_list(repo: Dict[str, Any], prefer_source: str = "") -> Optional[Tuple[Any, str]]:
     """(rows, source_file) for the item list that describes THIS LOSS, or None.
 
     Every other document's list stays in the repo as background evidence and is
     reported as unreconciled — it is never merged in (§12: conflicting evidence
     is flagged, not silently reconciled).
+
+    `prefer_source`: the list a stored report was built from (its marker) stays its list
+    while it is still eligible -- a saved decision changes only when the report is
+    prepared again. Fire ILA: lists that rank equally are taken by their number of
+    damaged-property rows, then their content order (never their file names); an equal
+    choice is recorded in repo['_loss_list_tie'] for the surveyor note.
     """
     # The policy answers "was it insured?", never "what was damaged?": a
     # schedule's list of insured machines is not a loss list, whatever its
@@ -1132,10 +1161,27 @@ def pick_loss_item_list(repo: Dict[str, Any]) -> Optional[Tuple[Any, str]]:
     # Retained for diagnosis and review, never folded into affected property.
     repo["_property_evidence"] = evidence
     cands = eligible
+    repo.pop("_loss_list_tie", None)
     if not cands:
         return None
-    best = max(cands, key=_loss_list_score)
+    if prefer_source:
+        keep = next((c for c in cands if str(c.get("source") or "") == prefer_source), None)
+        if keep is not None:
+            return _with_recorded_conditions(keep, cands), prefer_source
+    if fire_repo(repo):
+        rank = lambda c: (-_loss_list_score(c), -len(c.get("value") or []))
+        best = min(cands, key=lambda c: (rank(c), content_key(repo, str(c.get("source") or ""))))
+        tied = [c for c in cands if c is not best and rank(c) == rank(best)
+                and _item_keys(c.get("value")) != _item_keys(best.get("value"))]
+        if tied:
+            repo["_loss_list_tie"] = [str(best.get("source") or "")] + [str(c.get("source") or "") for c in tied]
+    else:
+        best = max(cands, key=_loss_list_score)
     return _with_recorded_conditions(best, cands), str(best.get("source") or "")
+
+
+def _item_keys(rows: Any) -> List[str]:
+    return sorted(_item_key(r) for r in rows or [] if isinstance(r, dict))
 
 
 def _item_key(row: Dict[str, Any]) -> str:
@@ -1185,6 +1231,43 @@ _DOC_NAME_END_RE = re.compile(r"\s+(?:of|with|for|from|by|to|in|on|regarding|sho
                               re.I)
 
 
+# The names claim documents usually carry. An OCR misreading of one ('List of Damage
+# then') prints under its own name, never as misread. Not exhaustive: an entry no name
+# matches closely prints as recorded. Contrasting names ('safe' / 'damaged') are both
+# here so one is never read as the other.
+_DOC_NAMES = ("Statement", "Written statement", "List of damaged items", "List of damaged stock",
+              "List of safe stock", "List of affected items", "Claim form", "Claim bill", "Estimate",
+              "Repair estimate", "Quotation", "Invoice", "Purchase invoices", "Stock statement",
+              "Stock register", "Bank statement", "FIR", "Police report", "Fire brigade report",
+              "Photographs", "Policy copy", "Minutes of meeting", "Joint inspection report",
+              "Survey report", "KYC documents", "GST registration certificate", "Repair bill",
+              "Salvage details", "Tally sheet", "Delivery challan", "Lorry receipt", "Damage certificate",
+              "Inspection report", "Electricity bill", "Load sheet")
+
+
+def normalise_doc_name(entry: Any) -> str:
+    """A recorded document name, with an OCR misreading of a usual name replaced by that
+    name: close spelling (>= 0.84) AND every word of four letters or more but the last
+    found in it, so 'List of safe stock' is never 'List of damaged stock'."""
+    from difflib import SequenceMatcher
+    t = re.sub(r"\s+", " ", str(entry or "")).strip()
+    low = t.lower().rstrip(" .")
+    best, score = "", 0.0
+    for n in _DOC_NAMES:
+        r = SequenceMatcher(None, low, n.lower()).ratio()
+        if r > score:
+            best, score = n, r
+    _inflect = lambda x: " ".join(re.sub(r"e$", "", re.sub(r"s$", "", w)) for w in re.findall(r"[a-z]+", x))
+    if not best or score < 0.84 or best.lower() == low or _inflect(best.lower()) == _inflect(low):
+        return t                     # a correct name (or only its plural / singular) stays as recorded
+    words = re.findall(r"[a-z]{4,}", low)[:-1]
+    target = re.findall(r"[a-z]+", best.lower())
+    if all(any(w == x or (x.startswith(w) and len(x) - len(w) <= 2) or
+               SequenceMatcher(None, w, x).ratio() >= 0.84 for x in target) for w in words):
+        return best
+    return t
+
+
 def document_status(fields: Dict[str, Any], prov: Optional[Dict[str, Any]] = None
                     ) -> Dict[str, List[Any]]:
     """{received, awaited, not_provided} from what the case records, never inferred.
@@ -1197,10 +1280,10 @@ def document_status(fields: Dict[str, Any], prov: Optional[Dict[str, Any]] = Non
     A request is never a receipt: a requested document counts as received only when
     the collected list names it too."""
     from backend.rag.narrative_guard import _doc_tokens, _json_list, _sentences, _stems
-    received = [str(x).strip() for x in _json_list((fields or {}).get("documents_collected"))
-                if str(x).strip()]
-    requested = [str(x).strip() for x in _json_list((fields or {}).get("documents_requested"))
-                 if str(x).strip()]
+    received = list(dict.fromkeys(normalise_doc_name(x) for x in _json_list((fields or {}).get(
+        "documents_collected")) if str(x).strip()))
+    requested = list(dict.fromkeys(normalise_doc_name(x) for x in _json_list((fields or {}).get(
+        "documents_requested")) if str(x).strip()))
     rec_tok = [_stems(_doc_tokens(x)) for x in received]
     statements = []
     for k, v in (fields or {}).items():
@@ -1669,6 +1752,57 @@ def _clause_signature(text: Any) -> Tuple[str, ...]:
     return tuple(sorted({re.sub(r"\s+", "", m) for m in re.findall(r"\d+(?:\.\d+)?\s*%?", t)}))
 
 
+_CLAUSE_GENERIC = frozenset(
+    "rs inr rupees rupee ten thousand lakh lakhs crore crores hundred five one two three four six seven eight "
+    "nine excess excesses deductible deductibles deduct claim claims each every and the of for any loss losses "
+    "subject minimum maximum min max first amount policy under this which whichever higher lower less per event "
+    "occurrence applicable apply applies shall will insured indemnified respect arising out from with all "
+    "perils peril such covered cover in on to be is are by or as at an a whole standard general".split())
+
+
+def _scope_words(text: Any) -> set:
+    return {w for w in re.findall(r"[a-z]+", str(text or "").lower()) if len(w) > 2 and w not in _CLAUSE_GENERIC}
+
+
+def _same_clause(a: Any, b: Any, b_label: Any = "") -> bool:
+    """Two readings of ONE excess provision: the same printed figures AND the same scope
+    ('5% of each claim, min 10,000' is not '5% ... of Act of God perils, min 10,000').
+    A scoped and an unscoped provision are two provisions; equal figures alone never
+    identify a clause."""
+    sig = _clause_signature(a)
+    if not sig or sig != _clause_signature(b):
+        return False
+    sa, sb = _scope_words(a), _scope_words(" ".join(x for x in (str(b_label or ""), str(b or "")) if x))
+    if not sa or not sb:
+        return not sa and not _scope_words(b)
+    return len(sa & sb) / len(sa | sb) >= 0.6
+
+
+def undecided_general_excess(fields: Dict[str, Any], decided: List[Dict[str, Any]]) -> List[str]:
+    """Excess provisions the policy prints in its own text (policy_engine/excess.py) that
+    no decision reached and that name NO scope -- no section, peril, interest or category
+    ('Excess of 5% of each claim, subject to a minimum of INR 10,000'): on its face such a
+    provision applies to every claim, so a decided provision is never printed alone
+    beside it. Each is a clause as printed; [] when there is none."""
+    import json as _json
+    out: List[str] = []
+    for r in _json_rows_any(fields.get("policy_excess_candidates")):
+        if not (isinstance(r, dict) and r.get("candidate_id") and r.get("condition")
+                and r.get("applicability_state") == "REQUIRES_CONFIRMATION"):
+            continue
+        if any(_ws(r.get(k)) for k in ("label", "peril", "interest", "policy_section", "section_ref")):
+            continue
+        if _scope_words(r["condition"]):
+            continue
+        if any(_same_clause(r["condition"], d.get("text") or d.get("wording"), d.get("claim_type"))
+               for d in decided if isinstance(d, dict)):
+            continue
+        c = _ws(r["condition"])
+        if c not in out:
+            out.append(c)
+    return out
+
+
 def excess_section(row: Dict[str, Any]) -> str:
     """The section a recorded excess provision belongs to, as printed and short:
     its own reference ('Sec I', 'SECTION III - Machinery Breakdown'), else the
@@ -1704,18 +1838,20 @@ def excess_inventory_lines(record: List[Dict[str, Any]]) -> List[str]:
     once; the same figures under two sections, or under two named categories of
     one section ('For India claims' / 'For USA claims'), stay two lines."""
     lines: List[str] = []
-    seen: List[Tuple[str, Tuple[str, ...], str]] = []
+    seen: List[Tuple[str, str, str]] = []
     for r in record:
-        sec, sig = _norm_name(excess_section(r)), _clause_signature(r.get("condition"))
+        sec, cond = _norm_name(excess_section(r)), str(r.get("condition") or "")
         label = _norm_name(r.get("label"))
         dup = False
-        for s2, g2, l2 in seen:
-            if s2 == sec and sig and g2 == sig and (not label or not l2 or label == l2):
+        for s2, c2, l2 in seen:
+            # the same clause = same figures AND same scope (never figures alone: the
+            # schedule's 'each claim' deductible is not the wording's Act-of-God clause)
+            if s2 == sec and _same_clause(cond, c2) and (not label or not l2 or label == l2):
                 dup = True
                 break
         if dup:
             continue
-        seen.append((sec, sig, label))
+        seen.append((sec, cond, label))
         ln = _excess_line(excess_section(r), "", r.get("condition"))
         if ln not in lines:
             lines.append(ln)
@@ -1784,23 +1920,24 @@ def project_excess(repo: Dict[str, Any], fields: Dict[str, str], prov: Dict[str,
     # Equal figures alone do not identify a clause. The section and source must
     # agree too; conflicting readings remain unresolved rather than first-wins.
     for r in found:
-        sig = _clause_signature(r.get("condition"))
         sid = _excess_sec_id(excess_section(r))
         source = _ws(r.get("source_file"))
         decisions = {e.get("decision") for e in selection
-                     if sig and _clause_signature(e.get("wording") or e.get("name")) == sig
+                     if _same_clause(r.get("condition"), e.get("wording") or e.get("name"), e.get("claim_type"))
                      and _excess_sec_id(e.get("section")) == sid
                      and not (source and _ws(e.get("source_file"))
                               and source != _ws(e.get("source_file")))}
         st = next(iter(decisions)) if len(decisions) == 1 else None
         r["applicability_state"] = _state_of.get(st, "REQUIRES_CONFIRMATION")
-    # a reader row is a located clause read again only when its figures AND its
-    # section agree: the same figures under another section are another provision
-    located = [(_excess_sec_id(excess_section(r)), _clause_signature(r.get("condition"))) for r in found]
+    # a reader row is a located clause read again only when its figures, its scope
+    # AND its section agree: the same figures under another section, or for another
+    # peril, are another provision
+    located = [(_excess_sec_id(excess_section(r)), r.get("condition")) for r in found]
     extra = []
     for sec, label, text, state in reader_only:
         sig, sid = _clause_signature(text), _excess_sec_id(sec)
-        again = bool(sig) and any(lsig == sig and (not sid or not lsid or lsid == sid) for lsid, lsig in located)
+        again = bool(sig) and any(_same_clause(lcond, text, label) and (not sid or not lsid or lsid == sid)
+                                  for lsid, lcond in located)
         if text and not again and not any(x[:3] == (sec, label, text) for x in extra):
             extra.append((sec, label, text, state))
     src = {"source": "repo:excess_inventory"}
@@ -3154,8 +3291,9 @@ def fire_si_counted(rows: List[Dict[str, Any]]) -> List[bool]:
         while stack and stack[-1][0] >= lv:
             stack.pop()
         if stack or _amount_value(r.get("amount")) is None \
-                or str(r.get("value_kind") or "") in LIMIT_KINDS:
-            # a LIMIT of indemnity or a declared value is never part of a total
+                or str(r.get("value_kind") or "") in LIMIT_KINDS or is_si_total(r):
+            # a LIMIT of indemnity or a declared value is never part of a total, and
+            # a printed TOTAL line is the arithmetic of the rows, never one of them
             flags.append(False)
             continue
         flags.append(True)
@@ -3191,15 +3329,29 @@ _SCHEDULE_FACTS = ("insured", "insurer", "policy_period", "risk_location", "occu
                    "fire_occupancy", "type_of_policy")
 
 
+def fire_repo(repo: Dict[str, Any]) -> bool:
+    """A repo built under the Fire ILA profile (doc_repo.build_repo profile='fire')."""
+    return str((repo or {}).get("_profile") or "") == "fire"
+
+
+def content_key(repo: Dict[str, Any], fn: str) -> str:
+    """The order of two EQUALLY ranked documents that no file name and no upload order
+    decides (Fire ILA): the document's own content hash (src_hash); its name breaks a tie
+    only between two identical copies, which state the same facts."""
+    return "%s|%s" % (str((((repo or {}).get("documents") or {}).get(fn) or {}).get("src_hash") or ""), fn)
+
+
 def schedule_order(repo: Dict[str, Any], docs) -> List[str]:
     """Schedule documents, the one carrying most of a schedule's OWN facts first
     (insured, insurer, period, risk location, occupancy, policy type). A claim
     summary that quotes a policy number and period is read after the printed
-    policy, never instead of it; ties keep a stable name order."""
+    policy, never instead of it; ties keep a stable order -- the content's under the
+    Fire profile (content_key), the name's for every other family (unchanged)."""
     d = repo.get("documents") or {}
+    tie = (lambda fn: content_key(repo, fn)) if fire_repo(repo) else (lambda fn: fn)
     return sorted(docs, key=lambda fn: (-sum(
         1 for k in _SCHEDULE_FACTS
-        if str(((d.get(fn) or {}).get("fields") or {}).get(k) or "").strip()), fn))
+        if str(((d.get(fn) or {}).get("fields") or {}).get(k) or "").strip()), tie(fn)))
 
 
 def _fire_loc_rank(v: str) -> int:
@@ -3211,8 +3363,16 @@ def _fire_loc_rank(v: str) -> int:
 _FIRE_LOSS_LOC_ORDER = ["JIR", "STATEMENT", "POLICE", "GENERAL", "INTIMATION", "MOM"]
 
 
+def case_record(fields: Dict[str, Any], prov: Dict[str, Any]) -> Dict[str, Any]:
+    """The case record's (website API) own values -- the only field values that are an
+    independent source beside the documents."""
+    return {k: v for k, v in (fields or {}).items()
+            if str(((prov or {}).get(k) or {}).get("source") or "") in ("website_api", "api")}
+
+
 def _fire_locations(repo: Dict[str, Any], fields: Dict[str, str],
-                    schedule: set) -> Tuple[str, str, str, str, Optional[str]]:
+                    schedule: set, case_record: Optional[Dict[str, Any]] = None
+                    ) -> Tuple[str, str, str, str, Optional[str]]:
     """(loss_location, survey_location, repair_location, note, loss_source).
 
     Three places, never substituted for one another: where the loss OCCURRED,
@@ -3240,6 +3400,31 @@ def _fire_locations(repo: Dict[str, Any], fields: Dict[str, str],
         _FIRE_LOSS_LOC_ORDER.index(c.get("doc_type"))
         if c.get("doc_type") in _FIRE_LOSS_LOC_ORDER else 99))
     surv_c = sorted(_cands("place_held_at"), key=by_addr)
+    # every site a meeting record lists the survey at (a survey held at two sites names both)
+    for c in repo_get_all(repo, "survey_locations"):
+        if c.get("source") in schedule or not isinstance(c.get("value"), list):
+            continue
+        for v in c["value"]:
+            if str(v or "").strip() and not any(sp(v) == sp(x.get("value")) for x in surv_c):
+                surv_c.append(dict(c, value=str(v)))
+    # a survey site read from an UNRELIABLE transcription (handwriting OCR nothing else
+    # corroborates: 'Colony Qzorb') never prints -- it is named for verification
+    # (corroboration comes from the OTHER documents and the case record only: a field this
+    # pipeline derived from the same document earlier would corroborate it with itself)
+    from backend.rag.evidence_reconcile import document_reliability, reliable_reading
+    _rel = document_reliability(repo, case_record)
+    held_notes: List[str] = []
+    _kept = []
+    for c in surv_c:
+        ok, miss = reliable_reading(repo, case_record, str(c.get("source") or ""), c.get("value"), _rel)
+        if ok:
+            _kept.append(c)
+        else:
+            held_notes.append("FIRE_OCR_UNCORROBORATED: %s reads the survey location as '%s' - '%s' is "
+                              "stated by no other source and the document's handwriting transcription is "
+                              "unreliable - not printed, verify against the source"
+                              % (c.get("source"), sp(c.get("value")).replace(";", ","), "', '".join(miss)))
+    surv_c = _kept
     recorded = sp(fields.get("location_of_loss"))
     doc_loss = sp(loss_c[0]["value"]) if loss_c else ""
     survey = sp(surv_c[0]["value"]) if surv_c else ""
@@ -3261,16 +3446,37 @@ def _fire_locations(repo: Dict[str, Any], fields: Dict[str, str],
     # godown', 'opposite the bus stand') names no other place, and an OCR variant
     # of a word the place of loss carries (one letter misread) is that word: neither
     # makes the survey site another place.
-    def elsewhere(x: str) -> str:
+    # the place of loss AND the claim documents' own reading of it -- a survey at the
+    # documented incident site is never 'not the place of loss' because the case record
+    # states the place more coarsely. (A recorded address shown above to be the survey
+    # site or the repairer's is never a reading; a document reading that IS the repairer's
+    # address never makes the repair 'the place of loss'.)
+    def elsewhere(x: str, also: Tuple[str, ...] = ()) -> str:
         if not (x and place):
             return ""
-        if not same(x, place):
-            return x
-        mine = set(_tokens(place))
+        readings = [p for p in dict.fromkeys((place,) + tuple(a for a in also if a)) if p]
+        for pl in readings:
+            if not same(x, pl):
+                continue
+            mine = set(_tokens(pl))
+            extra = {t for t in set(_tokens(_LANDMARK_RE.sub(" ", x))) - mine
+                     if not any(_word_variant(t, p) for p in mine)}
+            if len(extra) < 3:
+                return ""
+        mine = {t for pl in readings for t in _tokens(pl)}
         extra = {t for t in set(_tokens(_LANDMARK_RE.sub(" ", x))) - mine
                  if not any(_word_variant(t, p) for p in mine)}
-        return x if len(extra) >= 3 else ""
-    return (place if src else ""), elsewhere(survey), elsewhere(repair), note, src
+        return x if extra else ""
+    note = "; ".join([n for n in [note] + held_notes if n])
+    _doc = (doc_loss,) if doc_loss and not same(doc_loss, repair) else ()
+    # every recorded survey site that is not the place of loss (a store the damaged property
+    # was taken to, a second site): each named, never only the first
+    sites: List[str] = []
+    for c in surv_c:
+        e = elsewhere(sp(c.get("value")), _doc)
+        if e and not any(same(e, x) for x in sites):
+            sites.append(e)
+    return (place if src else ""), " and ".join(sites), elsewhere(repair, ()), note, src
 
 
 _LANDMARK_RE = re.compile(r"\b(?:near|opp(?:osite)?\.?|behind|beside|adjacent\s+to|next\s+to|"
@@ -3426,7 +3632,10 @@ def spec_conflicts(repo: Dict[str, Any], skip: set = frozenset()) -> Dict[str, A
         for u, vs in own.items():
             for v in vs:
                 readings.setdefault(u, {}).setdefault(v, []).append(fn)
-    return {"conflicts": [{"unit": u, "readings": [{"value": v, "docs": fs} for v, fs in vals.items()]}
+    from backend.rag.evidence_reconcile import doc_label as _doc_label
+    # each document named by what its CONTENT is (its classified type), never its file name
+    return {"conflicts": [{"unit": u, "readings": [{"value": v, "docs": fs} for v, fs in vals.items()],
+                           "labels": {fn: _doc_label(repo, fn) for fs in vals.values() for fn in fs}}
                           for u, vals in readings.items() if len(vals) > 1 and u not in multi],
             "superseded": superseded}
 
@@ -3487,7 +3696,27 @@ def scalar_conflicts(repo: Dict[str, Any], fields: Dict[str, str],
         if len(groups) > 1:
             notes.append("FACT_CONFLICT: %s stated as %s" % (label, " / ".join(
                 "%s (%s)" % (shown[k], ", ".join(dict.fromkeys(s))) for k, s in groups.items())))
+    # Fire ILA: the FORMAL claim figure two claim documents state differently -- neither is
+    # printed as the claim (LOSS CLAIMED requires confirmation), both are named
+    groups = claim_figure_readings(repo)
+    if fire_repo(repo) and len(groups) > 1:
+        from backend.rag.report_text import fmt_money
+        notes.append("FACT_CONFLICT: formal claim amount stated as %s - requires confirmation" % " / ".join(
+            "%s (%s)" % (fmt_money(str(v)), ", ".join(dict.fromkeys(s))) for v, s in sorted(groups.items())))
     return notes
+
+
+def claim_figure_readings(repo: Dict[str, Any]) -> Dict[int, List[str]]:
+    """{whole rupees: [document, ...]} of every formal claim figure (claim_bill_amount) the
+    claim documents state -- the policy schedule never states a claim."""
+    schedule = _schedule_docs(repo)
+    out: Dict[int, List[str]] = {}
+    for c in repo_get_all(repo, "claim_bill_amount"):
+        src = str(c.get("source") or "")
+        v = _amount_value(c.get("value")) if re.search(r"\d", str(c.get("value") or "")) else None
+        if src and src not in schedule and v:
+            out.setdefault(v, []).append(src)
+    return out
 
 
 def _unit_re(unit: str) -> str:
@@ -3658,7 +3887,7 @@ def _dmy(k: Tuple[int, int, int]) -> str:
 
 
 def apply_policy_identity(repo: Dict[str, Any], fields: Dict[str, str],
-                          prov: Dict[str, Any]) -> Dict[str, Any]:
+                          prov: Dict[str, Any], api_display: bool = False) -> Dict[str, Any]:
     """Which policy the report speaks for, its period, and whether it was in
     force on the date of loss -- decided from EVIDENCE, never silently.
 
@@ -3668,6 +3897,11 @@ def apply_policy_identity(repo: Dict[str, Any], fields: Dict[str, str],
       held (the website API's case-registration dates), the schedule's
       period prints; the other value is kept in provenance and reported as a
       FACT_CONFLICT. A surveyor's own edit is never replaced.
+      `api_display` (the Fire ILA's API display precedence): a website-API period
+      STAYS in the field; the schedule's differing period is kept in provenance
+      (`document_value`) and `_policy_identity['document_period']`, named in the
+      FACT_CONFLICT, and validity is still decided on the schedule's period (display
+      precedence is not contractual evidence).
     * REFERENCES: a claim document naming a DIFFERENT policy number is kept
       as a reference, never adopted.
     * VALIDITY: date of loss vs that period. Outside it while the evidence
@@ -3694,7 +3928,18 @@ def apply_policy_identity(repo: Dict[str, Any], fields: Dict[str, str],
         break
     notes: List[str] = []
     period = period_dates(held)
-    if s_per and held_src not in ("manual", "user_saved") and (
+    doc_period = ""
+    if api_display and s_per and held_src in ("website_api", "api") and len(period) >= 2 \
+            and (period[0], period[-1]) != (s_per[0], s_per[-1]):
+        doc_period = "From %s To %s" % (_dmy(s_per[0]), _dmy(s_per[-1]))
+        notes.append("FACT_CONFLICT: policy period stated as %s to %s (%s) / %s to %s (website API) "
+                     "- the case record's period is displayed, the policy schedule's period "
+                     "requires confirmation" % (_dmy(s_per[0]), _dmy(s_per[-1]), s_fn,
+                                                _dmy(period[0]), _dmy(period[-1])))
+        prov["policy_period"] = dict(prov.get("policy_period") or {}, document_value=doc_period,
+                                     document_source="repo:" + s_fn)
+        period = s_per                   # the policy analysis reads the contract's period
+    elif s_per and held_src not in ("manual", "user_saved") and (
             len(period) < 2 or (period[0], period[-1]) != (s_per[0], s_per[-1])):
         new = "From %s To %s" % (_dmy(s_per[0]), _dmy(s_per[-1]))
         if len(period) >= 2:
@@ -3724,16 +3969,17 @@ def apply_policy_identity(repo: Dict[str, Any], fields: Dict[str, str],
                   POLICY_UNRESOLVED if (refs or other_period) else POLICY_NOT_VALID)
         if status == POLICY_UNRESOLVED:
             notes.append("POLICY_VALIDITY_UNRESOLVED: the date of loss %s falls outside the "
-                         "period %s to %s of the policy supplied%s; %s"
+                         "period %s to %s of the policy supplied%s - %s"
                          % (_dmy(loss), _dmy(period[0]), _dmy(period[-1]),
                             " (%s)" % s_fn if s_fn else "",
-                            "; ".join("%s refers to policy %s" % (r["doc"], r["policy_no"])
+                            ", ".join("%s refers to policy %s" % (r["doc"], r["policy_no"])
                                       for r in refs) or "another source states another period"))
     ident = {"policy_no": printed_no, "period": [_dmy(period[0]), _dmy(period[-1])]
              if len(period) >= 2 else [], "period_source": str((prov.get("policy_period") or {})
                                                               .get("source") or ""),
              "schedule_doc": s_fn, "schedule_policy_no": s_no,
              "replaced_period": held if fields.get("policy_period") != held else "",
+             "document_period": doc_period,
              "references": refs, "loss_date": _dmy(loss) if loss else "", "validity": status}
     fields["_policy_identity"] = _json.dumps(ident, ensure_ascii=False)
     prov["_policy_identity"] = {"source": "repo:multi"}
@@ -3769,7 +4015,7 @@ def verified_conflicts(conflicts: List[Dict[str, Any]], verified_text: str) -> L
                     for docs in [[d for d in r.get("docs") or []
                                   if r.get("value") == good or d not in has_good]] if docs]
         if len({r["value"] for r in readings}) > 1:
-            out.append({"unit": c["unit"], "readings": readings})
+            out.append(dict(c, readings=readings))      # every other key (labels) kept
     return out
 
 
@@ -3828,7 +4074,7 @@ def fill_fire_fields(repo: Dict[str, Any], fields: Dict[str, str],
 
     _notes: List[str] = []
     # PLACE OF LOSS vs where the property was surveyed vs where it was repaired.
-    _loss, _survey, _repair, _lnote, _lsrc = _fire_locations(repo, fields, schedule)
+    _loss, _survey, _repair, _lnote, _lsrc = _fire_locations(repo, fields, schedule, case_record(fields, prov))
     _put("fire_loss_location", _loss, {"source": _lsrc} if _loss else None)
     _put("fire_survey_location", _survey, {"source": "multi"} if _survey else None)
     _put("fire_repair_location", _repair, {"source": "multi"} if _repair else None)
@@ -3858,7 +4104,8 @@ def fill_fire_fields(repo: Dict[str, Any], fields: Dict[str, str],
     for rk, _fk in _FIRE_STOCK_KEYS:
         for c in _fire_cands(repo, rk, False):
             by_doc.setdefault(str(c.get("source") or ""), {})[rk] = c
-    best = max(by_doc, key=lambda d: len(by_doc[d])) if by_doc else ""
+    # most figures first; documents stating as many: their content order, never their names
+    best = min(by_doc, key=lambda d: (-len(by_doc[d]), content_key(repo, d))) if by_doc else ""
     for rk, fk in _FIRE_STOCK_KEYS:
         c = by_doc.get(best, {}).get(rk)
         _put(fk, _format_amount(c["value"]) if c else "", c)
@@ -3878,9 +4125,9 @@ def fill_fire_fields(repo: Dict[str, Any], fields: Dict[str, str],
     # figures), never the policy, never two lists added together.
     lists = [c for c in _fire_cands(repo, "claimed_contents", False)
              if isinstance(c.get("value"), list)]
-    best_list = max(lists, key=lambda c: sum(
+    best_list = min(lists, key=lambda c: (-sum(
         1 for r in c["value"] if isinstance(r, dict) and _digits(r.get("amount"))),
-        default=None)
+        content_key(repo, str(c.get("source") or ""))), default=None)
     rows = []
     for r in (best_list or {}).get("value") or []:
         if isinstance(r, dict) and str(r.get("description") or "").strip():
@@ -3916,9 +4163,14 @@ def fill_fire_fields(repo: Dict[str, Any], fields: Dict[str, str],
     # WHO gave the eyewitness statement, as the statement itself records it (a
     # designation such as "Security Guard"). A contact person, or whoever was
     # present at the survey, is never taken to be its author.
-    sb = next((c for c in repo_get_all(repo, "statement_by")
-               if str(c.get("value") or "").strip() and c.get("source") not in schedule), None)
-    _put("fire_statement_by", re.sub(r"\s+", " ", str(sb["value"])).strip() if sb else "", sb)
+    # Several statements by different makers: every maker, in the documents' content order
+    # (never the first file name's alone) -- each statement's own record names its maker.
+    _sbs = sorted((c for c in repo_get_all(repo, "statement_by")
+                   if str(c.get("value") or "").strip() and c.get("source") not in schedule),
+                  key=lambda c: content_key(repo, str(c.get("source") or "")))
+    sb = _sbs[0] if _sbs else None
+    _makers = list(dict.fromkeys(re.sub(r"\s+", " ", str(c["value"])).strip() for c in _sbs))
+    _put("fire_statement_by", " / ".join(_makers), sb)
 
     # This writer owns the FIRE_ notes here: replace its own, keep the rest.
     _prev = [p.strip() for p in str(fields.get("_amount_discrepancies") or "").split(";")
@@ -3934,11 +4186,26 @@ def fill_fire_fields(repo: Dict[str, Any], fields: Dict[str, str],
     # item NAMES and no figures -- applicability is never judged from amounts.
     parts: List[str] = []
     cause = str(fields.get("cause_of_loss_brief") or "").strip()
-    if not cause:
-        _c = repo_get(repo, "cause_of_loss_short", prefer_doc_types=["JIR"])
-        cause = str(_c[0]).strip() if _c and _c[0] else ""
-    if cause:
-        parts.append("Reported cause: " + cause)
+    # the mechanism as the CLAIM documents describe it: the case record's cause is a
+    # display value and never stands in for it (a Fire-department case is not a fire)
+    doc_causes = list(dict.fromkeys(
+        re.sub(r"\s+", " ", str(c.get("value") or "")).strip() for c in repo_get_all(repo, "cause_of_loss_short")
+        if c.get("source") not in schedule and str(c.get("value") or "").strip()))[:3]
+    if doc_causes:
+        fields["_fire_documented_cause"] = " / ".join(doc_causes)
+        prov["_fire_documented_cause"] = {"source": "repo:multi"}
+    else:
+        fields.pop("_fire_documented_cause", None)
+        prov.pop("_fire_documented_cause", None)
+    if cause and doc_causes:
+        parts.append("Case record cause (display value): " + cause)
+        parts.append("Cause as the claim documents describe it: " + " / ".join(doc_causes))
+    else:
+        if not cause:
+            _c = repo_get(repo, "cause_of_loss_short", prefer_doc_types=["JIR"])
+            cause = str(_c[0]).strip() if _c and _c[0] else ""
+        if cause:
+            parts.append("Reported cause: " + cause)
     names: List[str] = []
     if str(fields.get("affected_item_name") or "").strip():
         names.append(str(fields["affected_item_name"]).strip())
@@ -3965,6 +4232,611 @@ def fill_fire_fields(repo: Dict[str, Any], fields: Dict[str, str],
         prov["_fire_loss_brief"] = {"source": "repo:multi"}
     else:
         fields.pop("_fire_loss_brief", None)
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Fire ILA: READ-TIME evidence (zero AI, deterministic, idempotent)
+# Computed from the stored repo every time the Fire ILA is read (the Builder's GET
+# and report generation alike), so a case prepared before these rules gets them
+# without a re-extraction. Nothing here is printed by itself; it is what the Fire
+# composer reads to keep evidence roles apart.
+# ═════════════════════════════════════════════════════════════════════════════
+FIRE_ITEM_SOURCE_KEY = "fire_item_rows_source"     # structured affected-item rows (JSON)
+STATEMENT_DETECTED_KEY = "_statement_detected"     # statement_fidelity.DETECTED_KEY
+APPOINTMENT_KEY = "_appointment_evidence"          # the appointment mail's own date(s)
+INCIDENT_LOCATIONS_KEY = "_incident_locations"     # claim documents' place-of-incident readings
+CLAIM_BILL_CHECK_KEY = "_claim_bill_check"         # the claim bill's arithmetic (surveyor only)
+_VERIFY_NOT_RE = re.compile(r"\b(?:physically\s+)?not\s+(?:been\s+)?(?:physically\s+)?verified\b|"
+                            r"\bunverified\b|\bnot\s+physically\s+(?:seen|inspected|checked)\b", re.I)
+_VERIFY_PART_RE = re.compile(r"\b(?:partly|partially)\s+(?:physically\s+)?verified\b", re.I)
+_VERIFY_YES_RE = re.compile(r"\bphysically\s+verified\b|\bverified\s+(?:physically|during|at\s+the\s+time)\b", re.I)
+_VERIFY_PHRASE_RE = re.compile(r"\(?\s*(?:physically\s+)?(?:not\s+(?:been\s+)?(?:physically\s+)?verified|"
+                               r"unverified|(?:partly|partially)\s+(?:physically\s+)?verified|"
+                               r"physically\s+verified)\s*\)?", re.I)
+
+
+def verification_status(*texts: Any) -> str:
+    """NOT_PHYSICALLY_VERIFIED / PARTLY_VERIFIED / PHYSICALLY_VERIFIED as the record
+    itself words it, '' when it says nothing. A status, never a specification."""
+    t = " ".join(str(x or "") for x in texts)
+    if _VERIFY_NOT_RE.search(t):
+        return "NOT_PHYSICALLY_VERIFIED"
+    if _VERIFY_PART_RE.search(t):
+        return "PARTLY_VERIFIED"
+    if _VERIFY_YES_RE.search(t):
+        return "PHYSICALLY_VERIFIED"
+    return ""
+
+
+def _layout_only_edit(p: Any, value: Any) -> bool:
+    """True when a 'manual' value differs from the value it replaced by layout only
+    (whitespace, list markers, bold markup): an autosave of a hidden field, never the
+    surveyor's reading. Only a recorded original can show that."""
+    if not isinstance(p, dict) or str(p.get("source") or "") != "manual" or "original_value" not in p:
+        return False
+    norm = lambda s: re.sub(r"[\s•◦➤*]|</?b>", "", str(s or ""))
+    return norm(p.get("original_value")) == norm(value)
+
+
+def _fire_source_item_rows(repo: Dict[str, Any], fields: Dict[str, Any],
+                           prov: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The affected-item rows AS EXTRACTED from the one list the report prints (never
+    re-parsed from text): stable row identity (document#position), group, item,
+    specification, quantity + unit (raw), the condition as the list records it, the
+    verification status the list states, and other documents' condition of the same
+    item with their attribution. [] when the printed list is not the structured one
+    (an API / manual value, or no structured list)."""
+    if _is_protected(prov, "affected_items_specification") and not _layout_only_edit(
+            prov.get("affected_items_specification"), fields.get("affected_items_specification")):
+        return []
+    marker = str(fields.get(AFFECTED_ITEMS_STRUCTURED_KEY) or "").strip()
+    # the list the stored report was built from stays its list (a saved decision; a refresh
+    # of the report re-picks it)
+    picked = pick_loss_item_list(repo, prefer_source=marker) if marker else None
+    if not picked or picked[1] != marker:
+        return []
+    merged, src = picked
+    doc = (repo.get("documents") or {}).get(src) or {}
+    pages = str((doc.get("field_pages") or {}).get("item_quantities") or "")
+    from backend.rag.source_roles import property_evidence
+    from backend.rag.report_text import CLIENT_DOC_LABELS
+    own = [r for r in ((doc.get("fields") or {}).get("item_quantities") or [])
+           if isinstance(r, dict) and property_evidence(r, doc)["relationship"] == "DAMAGED_PROPERTY"]
+    # another document's recorded DAMAGE of an item of the same name: attributed,
+    # never merged as a row; a row that is not affected property (safe / intact
+    # stock) is a different item and lends no condition
+    others: Dict[str, List[Tuple[str, str]]] = {}
+    schedule = _schedule_docs(repo)
+    for c in repo_get_all(repo, "item_quantities"):
+        s = str(c.get("source") or "")
+        if s == src or s in schedule or not isinstance(c.get("value"), list):
+            continue
+        odoc = (repo.get("documents") or {}).get(s) or {}
+        for r in c["value"]:
+            if not isinstance(r, dict) or property_evidence(r, odoc)["relationship"] != "DAMAGED_PROPERTY":
+                continue
+            cond = str(r.get("condition") or r.get("damage") or "").strip().rstrip(".")
+            if cond and _item_key(r):
+                lbl = CLIENT_DOC_LABELS.get(str(c.get("doc_type") or "").upper())
+                others.setdefault(_item_key(r), []).append(
+                    (cond, ("the " + lbl) if lbl else "another claim document"))
+    # The SAME reconciliation the printed text received (fill_exact_fields): an OCR
+    # misread this document's own digital text disproves, an identifier the claim
+    # documents read differently, a rating the documents dispute -- applied to every
+    # cell of the row, never resolved here.
+    from backend.rag import evidence_reconcile as _ER
+    ids = [x for x in (_json_or(fields.get(_ER.IDENTIFIER_KEY)) or []) if isinstance(x, dict)]
+    contested = [x for x in (_json_or(fields.get("fire_spec_conflicts")) or []) if isinstance(x, dict)]
+    superseded = [m.groupdict() for m in re.finditer(
+        r"OCR_VARIANT_SUPERSEDED: (?P<doc>.+?) reads (?P<value>\S+) (?P<unit>\S+) on an OCR page and "
+        r"(?P<verified>\S+) (?P=unit) in its own digital text", str(fields.get("_fact_conflicts") or ""))
+        if m.group("doc").strip() == src]
+
+    def fix(v: str) -> str:
+        for x in superseded:
+            v = re.sub(r"(?<![\d.,])%s(?=\s*%s(?![a-z]))" % (re.escape(x["value"]), _unit_re(x["unit"])),
+                       x["verified"], v, flags=re.I)
+        if ids:
+            v = _ER.apply_identifiers(v, ids)[0]
+        if contested:
+            v = strip_contested(v, contested)
+        return re.sub(r"\s{2,}", " ", v).strip()
+
+    out = []
+    for i, r in enumerate(own):
+        g = lambda *ks: next((fix(re.sub(r"\s+", " ", str(r.get(k))).strip()) for k in ks
+                              if str(r.get(k) or "").strip() and str(r.get(k)).strip().lower()
+                              not in ("null", "none", "n/a", "na", "-")), "")
+        name, cat = g("item", "name", "description"), g("category", "group")
+        cond_raw = g("condition", "damage")
+        status = verification_status(cond_raw) or verification_status(cat)
+        cond = re.sub(r"\s{2,}", " ", _VERIFY_PHRASE_RE.sub(" ", cond_raw)).strip(" ;,-")
+        extra = []
+        for c2, lbl in others.get(_item_key(r), []):
+            if c2.lower() not in cond.lower() and not verification_status(c2):
+                extra.append("%s (as recorded in %s)" % (c2, lbl))
+        out.append({"row_id": "%s#%d" % (src, i + 1), "source_document": src, "source_page": pages,
+                    "source_index": i + 1, "group": cat, "item": name,
+                    "specification": g("specification", "spec", "model", "make_model"),
+                    "quantity": g("quantity", "qty"), "unit": g("unit", "uom"),
+                    "condition": "; ".join(x for x in [cond] + list(dict.fromkeys(extra)) if x),
+                    "condition_basis": "as_recorded", "verification_status": status,
+                    # words the extraction itself flagged as probable misreadings (kept, never replaced)
+                    "reading_uncertain": [str(w) for w in (r.get("reading_uncertain") or [])
+                                          if isinstance(w, str) and w.strip()][:6],
+                    "suggested_reading": g("suggested_reading"),
+                    "context": g("context"), "original": json.dumps(r, ensure_ascii=False, sort_keys=True)})
+    return out
+
+
+ATTENDEES_KEY = "_survey_attendees"
+_HONORIFIC = r"(?i:mr|mrs|ms|shri|sri|smt|kumari|dr)\.?"
+_MET_RE = re.compile(r"\bwe\s+met\s+(?:with\s+)?(?P<rest>[^;]{3,200})", re.I)
+_ROLE_HEAD_RE = re.compile(r"^(?:the\s+)?(?P<role>(?:[A-Za-z]+\s+){0,3}(?:representative|owner|proprietor|partner|"
+                           r"director|manager|executive|guard|engineer|officer|insured|in-?charge|supervisor|"
+                           r"staff|employee|operator|accountant))\b[\s.,:\-]*", re.I)
+_NAME_RUN_RE = re.compile(r"(?:\b" + _HONORIFIC + r"\s+)?((?:[A-Z][a-z]+)(?:\s+[A-Z][a-z]+){1,3})")
+
+
+def _name_words_seen(name: str, pool: set) -> List[str]:
+    from backend.rag.evidence_reconcile import _word_seen
+    return [w for w in re.findall(r"[a-z]+", name.lower()) if not _word_seen(w, pool)]
+
+
+def survey_attendees(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[str, Any]
+                     ) -> List[Dict[str, Any]]:
+    """The persons a MEETING / INSPECTION record documents as met or present at the survey
+    ('Person Present', 'we met the insured representative Mr X'): {name, designation,
+    capacity, met, statement_maker, source_document, basis, verification}. Never the case
+    record's loss contact, never a person a mail, an FIR or a staff list merely names. A
+    name read from an UNRELIABLE transcription keeps only the words another source
+    corroborates (an uncorroborated person is not listed at all)."""
+    from backend.rag import statement_fidelity as _SF
+    from backend.rag.evidence_reconcile import document_reliability, word_pool, _word_seen
+    docs = repo.get("documents") or {}
+    rec = case_record(fields, prov)
+    rel = document_reliability(repo, rec)
+    makers = []
+    for s in (_SF.container(fields.get(_SF.STATEMENT_KEY)).get("statements") or []):
+        if isinstance(s, dict):
+            makers.append({"name": _SF.maker_name_latin(s), "role": str(s.get("speaker_role") or "").strip(),
+                           "date": str(s.get("statement_date") or "")})
+    out: List[Dict[str, Any]] = []
+    # Fire ILA: the records in their content order (content_key), never their file names'
+    _order = (lambda kv: content_key(repo, kv[0])) if fire_repo(repo) else (lambda kv: kv[0])
+    for fn, d in sorted(docs.items(), key=_order):
+        f = (d or {}).get("fields") or {}
+        roles = set((d or {}).get("source_roles") or [])
+        if str((d or {}).get("doc_type") or "").upper() not in ("MOM", "JIR") and "MEETING_RECORD" not in roles:
+            continue
+        pool = word_pool(repo, rec, exclude=fn) | {w for m in makers for w in re.findall(r"[a-z]{3,}", m["name"].lower())}
+        # a person's NAME from a raster (OCR) record needs reliability EARNED -- at least two
+        # of its readings corroborated -- or the name itself corroborated elsewhere
+        _r = rel.get(fn)
+        unreliable = bool(_r) and not (_r["reliable"] and _r["checked"] >= 2)
+        cands: List[Tuple[str, str, str]] = []             # (name, designation, capacity)
+        for a in f.get("attendees") if isinstance(f.get("attendees"), list) else []:
+            # the meeting record's own attendee rows {name, designation, representing}
+            if isinstance(a, dict) and str(a.get("name") or "").strip():
+                cands.append((str(a["name"]).strip(), str(a.get("designation") or "").strip(),
+                              "representative of the insured" if re.search(
+                                  r"\binsured\b", str(a.get("representing") or ""), re.I) else ""))
+        for e in (f.get("held_in_presence_of") if isinstance(f.get("held_in_presence_of"), list)
+                  else [f.get("held_in_presence_of")]):
+            e = re.sub(r"\s+", " ", str(e or "")).strip()
+            m = re.match(r"^(?:" + _HONORIFIC + r"\s+)?(?P<n>[A-Za-z][A-Za-z .']{2,60}?)\s*(?:[,(\-–]\s*(?P<d>[^)]{2,60})\)?)?$",
+                         e, re.I)
+            if m:
+                cands.append((m.group("n").strip(), (m.group("d") or "").strip(), ""))
+        texts = [x for v in f.values() for x in (v if isinstance(v, list) else [v]) if isinstance(x, str)]
+        for t in texts:
+            for mm in _MET_RE.finditer(t):
+                rest = mm.group("rest")
+                rh = _ROLE_HEAD_RE.match(rest)
+                role = rh.group("role") if rh else ""
+                tail = rest[rh.end():] if rh else rest
+                nr = next((x for x in _NAME_RUN_RE.finditer(tail)
+                           if not _SF._ROLE_WORD_RE.search(x.group(1))), None)
+                if nr and nr.start() <= 12:          # the name follows the role, never a later sentence's
+                    dm = re.match(r"\s*,\s*((?:[A-Z][A-Za-z]+\s*){1,4})(?=[,.(]|\s+(?:who|of|at|and)\b|$)",
+                                  tail[nr.end():])
+                    desig_m = dm.group(1).strip() if dm and _SF._ROLE_WORD_RE.search(dm.group(1)) else ""
+                    cands.append((nr.group(1), desig_m, role))
+        seen = set()
+        for name, desig, cap in cands:
+            words = name.split()
+            if unreliable:
+                # only the words another source repeats; edge words nothing repeats go
+                while words and _name_words_seen(words[0], pool):
+                    words = words[1:]
+                while words and _name_words_seen(words[-1], pool):
+                    words = words[:-1]
+                if len(words) < 2 or _name_words_seen(" ".join(words), pool):
+                    continue
+                if desig and _name_words_seen(desig, pool):
+                    desig = ""
+            if len(words) < 2 or any(_SF._ROLE_WORD_RE.search(w) for w in words):
+                continue
+            nm = " ".join(words)
+            key = nm.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            mk = next((m for m in makers if m["name"] and all(
+                any(_word_seen(w, {x}) for x in m["name"].lower().split()) for w in key.split())), None)
+            out.append({"name": nm, "designation": desig or (mk["role"] if mk else ""),
+                        "capacity": ("representative of the insured"
+                                     if re.search(r"insured", cap or "", re.I) and re.search(r"represent", cap or "", re.I)
+                                     else cap.lower() if cap else ""),
+                        "met": True, "statement_maker": bool(mk), "source_document": fn,
+                        "statement_date": mk["date"] if mk else "",
+                        "basis": ("%s records meeting this person" % (CLIENT_DOC_LABELS_SAFE.get(
+                            str((d or {}).get("doc_type") or "").upper(), "a meeting record")))
+                                 + ("; name corroborated by another source" if unreliable else ""),
+                        "verification": "corroborated" if unreliable else "as_recorded"})
+    return out
+
+
+CLIENT_DOC_LABELS_SAFE = {"MOM": "the minutes of meeting", "JIR": "the joint inspection report"}
+
+
+def attendees_text(rows: List[Dict[str, Any]]) -> str:
+    """'Qzam Rao, Senior Executive (representative of the insured)' -- for the narrative facts."""
+    return "; ".join("%s%s%s" % (r["name"], (", " + r["designation"]) if r.get("designation") else "",
+                                 (" (%s)" % r["capacity"]) if r.get("capacity") else "")
+                     for r in rows if isinstance(r, dict) and r.get("name"))
+
+
+def statement_recorded_at_survey(fields: Dict[str, Any], maker: Dict[str, Any]) -> bool:
+    """A statement counts as RECORDED during the survey only when its maker is a person the
+    survey records as met AND it is dated on a survey day or a meeting record lists a
+    statement among the documents collected; otherwise it was OBTAINED."""
+    if not (maker and maker.get("statement_maker") and maker.get("met")):
+        return False
+    from backend.rag.narrative_guard import dates_in, _json_list
+    _sv = str(fields.get("date_of_survey") or "")
+    survey = set(dates_in(_sv)) | {(int(y), int(m), int(d)) for y, m, d in
+                                   re.findall(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b", _sv)}
+    return bool(survey & set(dates_in(str(maker.get("statement_date") or "")))) or any(
+        normalise_doc_name(x).lower().startswith(("statement", "written statement"))
+        for x in _json_list(fields.get("documents_collected")))
+
+
+def statement_detection(repo: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """[{document, pages, signals}] -- claim documents whose OWN extraction records a
+    statement (its maker, date or content), whatever any transcription did."""
+    schedule = _schedule_docs(repo)
+    out = []
+    _order = (lambda kv: content_key(repo, kv[0])) if fire_repo(repo) else (lambda kv: kv[0])
+    for name, doc in sorted((repo.get("documents") or {}).items(), key=_order):
+        if name in schedule or not isinstance(doc, dict):
+            continue
+        f = doc.get("fields") or {}
+        sig = [k.replace("_", " ") for k in ("statement_by", "statement_date", "statement_summary")
+               if f.get(k) not in (None, "", [], {})]
+        if str(doc.get("doc_type") or "").upper() == "STATEMENT":
+            sig.append("statement document")
+        if "STATEMENT_CONTENT" in (doc.get("source_roles") or []):
+            sig.append("statement content")
+        if sig:
+            fp = doc.get("field_pages") or {}
+            out.append({"document": name, "signals": sig,
+                        "pages": str(fp.get("statement_summary") or fp.get("statement_by") or "")})
+    return out
+
+
+# An appointment of the surveyor in a mail's own words ('we hereby appoint you to
+# carry out the survey'); the mail header's Sent / Date line dates it.
+_APPOINT_RE = re.compile(r"\b(?:hereby\s+)?(?:appoint(?:ed|ing)?|depute[ds]?|assign(?:ed)?|"
+                         r"nominat(?:e|ed))\s+(?:you|m/s\.?|akg|the\s+surveyor|your\s+(?:firm|office))\b",
+                         re.I)
+_MAIL_FROM_RE = re.compile(r"(?im)^\s*from\s*:")
+_MAIL_DATE_RE = re.compile(r"(?im)^\s*(?:sent|date)\s*:\s*\n?\s*([^\n]{6,70})")
+_MONTHS_L = {m: i + 1 for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug",
+                                              "sep", "oct", "nov", "dec"))}
+
+
+def parse_any_date(s: Any) -> str:
+    """dd-mm-yyyy of the first date in `s` ('05/10/2026', '5 October 2026',
+    'Monday, October 5, 2026 11:32 AM'), '' when none."""
+    t = str(s or "")
+    m = re.search(r"\b(\d{1,2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{4})\b", t)
+    if m:
+        return "%02d-%02d-%s" % (int(m.group(1)), int(m.group(2)), m.group(3))
+    m = re.search(r"\b(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]{3,9})\.?,?[\s-]+(\d{4})\b", t)
+    if m and m.group(2)[:3].lower() in _MONTHS_L:
+        return "%02d-%02d-%s" % (int(m.group(1)), _MONTHS_L[m.group(2)[:3].lower()], m.group(3))
+    m = re.search(r"\b([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b", t)
+    if m and m.group(1)[:3].lower() in _MONTHS_L:
+        return "%02d-%02d-%s" % (int(m.group(2)), _MONTHS_L[m.group(1)[:3].lower()], m.group(3))
+    return ""
+
+
+def appointment_evidence(repo: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """[{date, document, page, excerpt}] -- the date of each mail in the claim
+    documents that APPOINTS the surveyor, read from that mail's own header. Never the
+    case record's intimation date: an intimation date is not a deputation date."""
+    from backend.rag.narrative_guard import passages_from_bundle
+    out = []
+    for d, p, t in passages_from_bundle(str(repo.get("_cache_bundle") or ""), _schedule_docs(repo)):
+        for m in _APPOINT_RE.finditer(t or ""):
+            block_start = max([x.start() for x in _MAIL_FROM_RE.finditer(t, 0, m.start())] or [0])
+            hdrs = [x for x in _MAIL_DATE_RE.finditer(t, block_start, m.start())]
+            date = parse_any_date(hdrs[-1].group(1)) if hdrs else ""
+            if date:
+                rec = {"date": date, "document": d, "page": p,
+                       "excerpt": re.sub(r"\s+", " ", t[m.start():m.start() + 90]).strip()}
+                if not any(r["date"] == date and r["document"] == d for r in out):
+                    out.append(rec)
+                break
+    if fire_repo(repo):
+        # Fire ILA: the EARLIEST appointing mail first (the original instruction; a later one
+        # re-issues or forwards it), equal dates in their content order -- never the order of
+        # the file names in the bundle. Several dates are named to the surveyor (read evidence).
+        def _when(r):
+            m = re.match(r"(\d{2})-(\d{2})-(\d{4})$", str(r.get("date") or ""))
+            return (m.group(3), m.group(2), m.group(1)) if m else ("9999", "99", "99")
+        out.sort(key=lambda r: (_when(r), content_key(repo, r["document"])))
+    return out
+
+
+_PREMISES_WORDS = {"warehouse", "godown", "shop", "showroom", "store", "outlet", "office", "factory",
+                   "premises", "located", "situated", "building", "room", "site", "place", "insured",
+                   "unit", "plant", "area", "near", "the", "our", "my", "his", "her", "their", "its",
+                   "at", "in", "of", "and", "loss", "fire", "incident", "occurred", "same"}
+
+
+def incident_locations(repo: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """[{document, value, doc_type, pages}] -- every claim document's reading of where
+    the incident occurred that names a PLACE ('warehouse located at Chandwa'); a bare
+    premises word ('my shop') names none and is not a reading."""
+    schedule = _schedule_docs(repo)
+    out = []
+    # every field a claim document's menu records the incident site under (an
+    # intimation's 'loss site' included)
+    for c in [c for k in ("location_of_loss", "place_of_loss", "loss_site") for c in repo_get_all(repo, k)]:
+        v = re.sub(r"\s+", " ", str(c.get("value") or "")).strip()
+        if not v or c.get("source") in schedule:
+            continue
+        if any(r["document"] == str(c.get("source") or "") and r["value"] == v for r in out):
+            continue
+        names = [w for w in re.findall(r"[a-z]{3,}", v.lower()) if w not in _PREMISES_WORDS]
+        if not names and not re.search(r"\b\d{6}\b", v):
+            continue
+        out.append({"document": str(c.get("source") or ""), "value": v,
+                    "doc_type": str(c.get("doc_type") or ""), "pages": str(c.get("pages") or "")})
+    return out
+
+
+_BILL_QTY_RATE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:pcs?|pc|nos?|no|units?|sets?|kg|mtrs?)?\.?\s*"
+                               r"(?:x|×|\*|@|to)\s*(\d+(?:\.\d+)?)\b", re.I)
+_BILL_TOTAL_RE = re.compile(r"\b(?:grand\s+|net\s+|sub[\s-]?)?total\b\W{0,8}?(\d[\d,]*(?:\.\d+)?)", re.I)
+
+
+def claim_bill_check(repo: Dict[str, Any], fields: Dict[str, Any]) -> Dict[str, Any]:
+    """The claim bill's ARITHMETIC, kept apart from its verification: every written
+    line amount, each line's own quantity x rate where it prints one, the written
+    (sub)totals per page, the independently recalculated sums (exact decimals) and
+    every difference. Nothing is replaced: a recalculation never stands in for a
+    written figure, and arithmetic that agrees is not a verified source."""
+    from decimal import Decimal, InvalidOperation
+    from backend.rag.narrative_guard import passages_from_bundle
+
+    def dec(x):
+        try:
+            return Decimal(re.sub(r"[^\d.]", "", str(x or "")) or "x")
+        except InvalidOperation:
+            return None
+    lists = [c for c in repo_get_all(repo, "claimed_contents") if isinstance(c.get("value"), list)]
+    best = max(lists, key=lambda c: len(c["value"]), default=None)
+    if not best:
+        return {}
+    src = str(best.get("source") or "")
+    pages = [(p, t) for d, p, t in passages_from_bundle(str(repo.get("_cache_bundle") or ""))
+             if d == src]
+    unverified = any(isinstance(u, dict) and u.get("source") == src
+                     for u in _json_or(fields.get("_unverified_amounts")) or [])
+    lines = []
+    for i, r in enumerate(best["value"]):
+        if not isinstance(r, dict):
+            continue
+        amt = dec(r.get("amount"))
+        desc = re.sub(r"\s+", " ", str(r.get("description") or "")).strip()
+        # the written figure on its page: whole rupees with any (zero) paise as printed
+        ip, _, fp = (str(amt) if amt is not None else "").partition(".")
+        fig = (r"(?<![\d.])%s%s(?![\d])" % (ip, (r"\.%s" % fp) if fp.strip("0") else r"(?:\.0+)?")) if ip else ""
+        page = next((p for p, t in pages if fig and re.search(fig, re.sub(r"(?<=\d),(?=\d)", "", t or ""))),
+                    None)
+        row = {"line": i + 1, "description": desc, "written_amount": str(amt) if amt is not None else "",
+               "page": page, "unreadable": amt is None}
+        qm = _BILL_QTY_RATE_RE.search(desc)
+        if qm and amt is not None:
+            calc = Decimal(qm.group(1)) * Decimal(qm.group(2))
+            row.update(quantity=qm.group(1), rate=qm.group(2), recalculated=str(calc),
+                       line_consistent=calc == amt)
+        lines.append(row)
+    groups = []
+    for p, t in pages:
+        mine = [x for x in lines if x["page"] == p and x["written_amount"]]
+        totals = [dec(m.group(1)) for m in _BILL_TOTAL_RE.finditer(re.sub(r"(?<=\d),(?=\d)", "", t or ""))]
+        totals = [x for x in totals if x is not None]
+        s = sum((Decimal(x["written_amount"]) for x in mine), Decimal(0))
+        if mine or totals:
+            groups.append({"page": p, "lines": [x["line"] for x in mine], "recalculated_sum": str(s),
+                           "written_totals": [str(x) for x in totals],
+                           "differences": [str(x - s) for x in totals if x != s]})
+    stated = dec(next((c.get("value") for c in repo_get_all(repo, "claim_bill_amount")
+                       if c.get("source") == src), ""))
+    total_lines = sum((Decimal(x["written_amount"]) for x in lines if x["written_amount"]), Decimal(0))
+    consistent = (all(not g["differences"] for g in groups)
+                  and all(x.get("line_consistent", True) for x in lines)
+                  and not any(x["unreadable"] for x in lines)
+                  and (stated is None or stated == total_lines
+                       or any(str(stated) in g["written_totals"] for g in groups if not g["differences"])))
+    return {"document": src, "lines": lines, "groups": groups,
+            "stated_claim_amount": str(stated) if stated is not None else "",
+            "recalculated_all_lines": str(total_lines),
+            "grand_total_written": len([g for g in groups if g["written_totals"]]) <= 1,
+            "status": "ARITHMETIC_CONSISTENT" if consistent else "ARITHMETIC_DISCREPANCY",
+            "source_reading": ("read only from a scanned page (OCR) - unverified" if unverified
+                               else "as extracted"),
+            "verified": False}
+
+
+def _claim_bill_note(chk: Dict[str, Any]) -> str:
+    """ONE ';'-free surveyor line for the claim bill's arithmetic (or '')."""
+    if not chk or chk.get("status") != "ARITHMETIC_DISCREPANCY":
+        return ""
+    parts = []
+    for g in chk.get("groups") or []:
+        if g["differences"]:
+            parts.append("page %s lines add to %s against a written total of %s" % (
+                g["page"], g["recalculated_sum"], " / ".join(g["written_totals"])))
+        elif not g["written_totals"]:
+            parts.append("page %s lines add to %s (no written total located)" % (g["page"], g["recalculated_sum"]))
+    bad = [str(x["line"]) for x in chk.get("lines") or [] if x.get("line_consistent") is False]
+    if bad:
+        parts.append("line(s) %s: quantity x rate differs from the written amount" % ", ".join(bad))
+    if chk.get("stated_claim_amount") and chk["stated_claim_amount"] != chk.get("recalculated_all_lines"):
+        parts.append("the stated claim figure %s differs from the sum of all lines %s" % (
+            chk["stated_claim_amount"], chk["recalculated_all_lines"]))
+    return ("CLAIM_BILL_ARITHMETIC: %s - %s - every written figure is kept as written and the "
+            "source (%s) must be verified" % (chk.get("document"), ", ".join(parts) or "figures do not reconcile",
+                                             chk.get("source_reading"))).replace(";", ",")
+
+
+def _replace_notes(fields: Dict[str, Any], key: str, prefixes: Tuple[str, ...], new: List[str]) -> None:
+    keep = [n.strip() for n in str(fields.get(key) or "").split(";")
+            if n.strip() and not n.strip().startswith(prefixes)]
+    val = "; ".join(dedupe_notes(keep + [n for n in new if n]))
+    if val:
+        fields[key] = val
+    else:
+        fields.pop(key, None)
+
+
+_PERIL_NOTE = "FACT_CONFLICT: cause of loss (peril)"
+_PLACE_NOTE = "FACT_CONFLICT: place of loss (incident site)"
+_APPOINT_NOTE = "APPOINTMENT_DATE_DIFFERS:"
+
+
+DOC_TYPE_REVIEW_TAG = "DOCUMENT_TYPE_REVIEW"
+
+
+def doc_type_review_notes(repo: Dict[str, Any]) -> List[str]:
+    """One surveyor note per document whose file name, content reading and stored type
+    disagree. The type in use is named; a file name never decides it."""
+    out = []
+    for fn, r in sorted(((repo or {}).get("_doc_type_review") or {}).items()):
+        if not isinstance(r, dict):
+            continue
+        parts = ["'%s' is treated as %s" % (fn, r.get("type") or "GENERAL")]
+        if r.get("content") and r.get("content") != r.get("type"):
+            parts.append("its content now reads as %s (it was extracted as %s - a re-extraction "
+                         "re-types it)" % (r["content"], r.get("type")))
+        if r.get("name_hint") and r.get("name_hint") != r.get("type"):
+            parts.append("its file name suggests %s, which decides nothing" % r["name_hint"])
+        out.append("%s: %s" % (DOC_TYPE_REVIEW_TAG, re.sub(r"[;\s]+", " ", ", ".join(parts))))
+    return out
+
+
+def fire_read_evidence(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[str, Any]) -> None:
+    """The Fire ILA's read-time evidence, in place. Zero AI; idempotent (each value is
+    recomputed and each note replaces its own earlier copy). The case record's (API)
+    values are never changed: a documentary reading that differs is kept beside it
+    and named to the surveyor as a reconciliation point."""
+    from backend.rag.narrative_guard import _PERIL_CAUSE
+    from backend.rag.loc_match import location_match
+    steps = []
+    try:
+        rows = _fire_source_item_rows(repo, fields, prov)
+        if rows:
+            fields[FIRE_ITEM_SOURCE_KEY] = json.dumps(rows, ensure_ascii=False)
+        else:
+            fields.pop(FIRE_ITEM_SOURCE_KEY, None)
+    except Exception as e:                                   # evidence, never a blocker
+        steps.append("items: %s" % e)
+    for key, fn in ((STATEMENT_DETECTED_KEY, statement_detection), (APPOINTMENT_KEY, appointment_evidence),
+                    (INCIDENT_LOCATIONS_KEY, incident_locations)):
+        try:
+            v = fn(repo)
+            if v:
+                fields[key] = json.dumps(v, ensure_ascii=False)
+            else:
+                fields.pop(key, None)
+        except Exception as e:
+            steps.append("%s: %s" % (key, e))
+    try:
+        # who the survey records as met (meeting / inspection records), for the statement's
+        # introduction and the preamble -- never the case record's loss contact
+        att = survey_attendees(repo, fields, prov)
+        if att:
+            fields[ATTENDEES_KEY] = json.dumps(att, ensure_ascii=False)
+            fields["_survey_attendees_text"] = attendees_text(att)
+        else:
+            fields.pop(ATTENDEES_KEY, None)
+            fields.pop("_survey_attendees_text", None)
+    except Exception as e:
+        steps.append("attendees: %s" % e)
+    notes_amount, notes_conf = [], []
+    try:
+        chk = claim_bill_check(repo, fields)
+        if chk:
+            fields[CLAIM_BILL_CHECK_KEY] = json.dumps(chk, ensure_ascii=False)
+            notes_amount.append(_claim_bill_note(chk))
+        else:
+            fields.pop(CLAIM_BILL_CHECK_KEY, None)
+    except Exception as e:
+        steps.append("claim bill: %s" % e)
+    api = lambda k: str((prov.get(k) or {}).get("source") or "") in ("website_api", "api")
+    schedule = _schedule_docs(repo)
+    # the PERIL the case record names vs the peril the claim documents record
+    if api("cause_of_loss_brief"):
+        rec = str(fields.get("cause_of_loss_brief") or "")
+        rp = {p for p, rx in _PERIL_CAUSE.items() if rx.search(rec)}
+        docs = [(str(c.get("source") or ""), str(c.get("value") or "").strip())
+                for c in repo_get_all(repo, "cause_of_loss_short")
+                if c.get("source") not in schedule and str(c.get("value") or "").strip()]
+        dp = {p for _d, v in docs for p, rx in _PERIL_CAUSE.items() if rx.search(v)}
+        if rp and dp and not rp & dp:
+            notes_conf.append("%s - the case record (API) states '%s' while the claim documents record %s - "
+                              "the case record's value is kept in its field and the peril requires "
+                              "confirmation" % (_PERIL_NOTE, rec.strip(), ", ".join(
+                                  "'%s' (%s)" % (v, d) for d, v in docs)))
+    # the PLACE the case record gives vs where the claim documents place the incident
+    if api("location_of_loss"):
+        place = str(fields.get("location_of_loss") or "").strip()
+        other = [r for r in _json_or(fields.get(INCIDENT_LOCATIONS_KEY)) or []
+                 if isinstance(r, dict) and place and not location_match(place, r["value"])[0]]
+        if other:
+            notes_conf.append("%s - the case record (API) gives '%s' while %s - the case record's value "
+                              "is kept in its field and the incident site requires confirmation"
+                              % (_PLACE_NOTE, place, ", ".join("%s records '%s'" % (r["document"], r["value"])
+                                                               for r in other)))
+    # the case record's intimation date (its 'date of appointment' is the same API
+    # value) vs the appointment mail's own date: two events, both kept
+    _k = "date_of_intimation" if api("date_of_intimation") else (
+        "date_of_appointment" if api("date_of_appointment") else "")
+    mails = [r for r in _json_or(fields.get(APPOINTMENT_KEY)) or [] if isinstance(r, dict)]
+    if _k:
+        rec_d = parse_any_date(fields.get(_k))
+        if rec_d and mails and rec_d not in {r["date"] for r in mails}:
+            notes_conf.append("%s the appointment mail in %s is dated %s while the case record (API) gives "
+                              "the intimation date as %s - two events, both kept, the preamble cites the "
+                              "mail" % (_APPOINT_NOTE, mails[0]["document"], mails[0]["date"], rec_d))
+    if len({r.get("date") for r in mails}) > 1:
+        # several appointing mails, several dates: the earliest is cited, every one is named
+        notes_conf.append("%s the appointing mails are dated %s - the preamble cites the earliest (the "
+                          "original instruction), confirm it" % (_APPOINT_NOTE, ", ".join(
+                              "%s (%s)" % (r.get("date"), r.get("document")) for r in mails)))
+    _replace_notes(fields, "_amount_discrepancies", ("CLAIM_BILL_ARITHMETIC:",), notes_amount)
+    _replace_notes(fields, "_fact_conflicts", (_PERIL_NOTE, _PLACE_NOTE, _APPOINT_NOTE), notes_conf)
+    # a document whose file name, content reading and type disagree (doc_repo's
+    # `_doc_type_review`): the file name is provenance, the content decides
+    _replace_notes(fields, "_coverage_notes", (DOC_TYPE_REVIEW_TAG,), doc_type_review_notes(repo))
+    if steps:
+        _replace_notes(fields, "_coverage_notes", ("FIRE_READ_EVIDENCE_INCOMPLETE",),
+                       ["FIRE_READ_EVIDENCE_INCOMPLETE: %s" % " / ".join(steps).replace(";", ",")])
 
 
 def apply_fire_policy(repo: Dict[str, Any], ps: Dict[str, Any],

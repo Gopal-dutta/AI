@@ -1,0 +1,63 @@
+  PASS  [STATIC] A  gap under 14 days adds no delay point
+  PASS  [STATIC] B  exactly 14 days is not a delay
+  PASS  [STATIC] C  15 days gives exactly one one-line point with the right number
+  PASS  [STATIC] C  the point names both actual dates
+  PASS  [STATIC] D  30 days is reported as 30
+  PASS  [STATIC] E  a missing date of loss produces no point
+  PASS  [STATIC] F  a missing intimation date produces no point
+  PASS  [STATIC] F  an ambiguous (multi-date) value produces no point
+  PASS  [STATIC] F  an unparseable date produces no point
+  PASS  [STATIC] 11 the delay rule reaches no model
+  PASS  [STATIC] A2 API dateLoss maps to date_of_loss
+  PASS  [STATIC] A2 API intimationDate maps to date_of_intimation
+  PASS  [STATIC] A2 the legacy date_of_appointment mapping is unchanged
+  PASS  [STATIC] A2 date_of_intimation is the key the rule prefers
+  PASS  [STATIC] A2 15 days from the API pair fires exactly one delay point
+  PASS  [STATIC] A2 08 May 2026 -> 08 May 2026 (0 days) adds no a delay point
+  PASS  [STATIC] A2 08 May 2026 -> 22 May 2026 (14 days) adds no a delay point
+  PASS  [STATIC] A2 08 May 2026 -> 23 May 2026 (15 days) adds a delay point
+  PASS  [STATIC] A2 08 May 2026 -> 07 June 2026 (30 days) adds a delay point
+  PASS  [STATIC] A2 the rule survives without date_of_appointment
+  PASS  [STATIC] A2 date_of_intimation is API-authoritative
+  PASS  [STATIC] H  every generated point prints (no numeric cap drops evidence)
+  PASS  [STATIC] H  a >14-day delay is ONE deterministic point, last
+  PASS  [MOCKED WORKFLOW] G  the FSR of the same case carries no delay point
+  PASS  [STATIC] I  two supported findings stay two
+  PASS  [STATIC] I  three supported findings stay three
+  PASS  [STATIC] I  no delay point when the rule does not fire
+  PASS  [STATIC] J  Regarding stops at the policy sentence
+  PASS  [STATIC] J  Regarding carries the damaged-item summary
+  PASS  [STATIC] J  Regarding carries the date of loss
+  PASS  [STATIC] J  Regarding carries the policy name and number
+  PASS  [STATIC] J  Regarding carries no address or location block
+  PASS  [STATIC] J  Regarding carries no survey line and no insured name
+  PASS  [STATIC] J  no damaged-item summary is invented without evidence
+  PASS  [STATIC] J  only the policy name + number are marked bold in Regarding
+  PASS  [STATIC] J  the Regarding composer makes no model call
+  PASS  [STATIC] L  a cover name loses its clause description
+  PASS  [STATIC] L  a bare cover name is unchanged
+  PASS  [STATIC] L  no cover is invented
+  PASS  [STATIC] L  automatic inclusion fails closed on every policy list
+  PASS  [STATIC] L  'not judged' is distinguishable from 'judged false'
+  PASS  [STATIC] L  an explicit verdict always decides
+  PASS  [STATIC] M  non-cover lists keep their limit beside the item
+  PASS  [STATIC] M  the add-on section stays cover NAMES only
+  PASS  [STATIC] M  the full wording still reaches the review dropdown
+  PASS  [MOCKED WORKFLOW] K  ILA PDF bolds the policy number in Regarding
+  PASS  [MOCKED WORKFLOW] K  ILA DOCX bolds the policy number in Regarding
+  PASS  [MOCKED WORKFLOW] K  ILA PDF bolds no date/amount/figure/annexure []
+  PASS  [MOCKED WORKFLOW] K  ILA DOCX bolds no date/amount/figure/annexure []
+  PASS  [MOCKED WORKFLOW] K  ILA PDF prints no literal <b> markup
+  PASS  [MOCKED WORKFLOW] L  ILA prints the cover name without its clause text
+  PASS  [MOCKED WORKFLOW] J  ILA Regarding line prints no address block
+  PASS  [MOCKED WORKFLOW] K  FSR PDF bolds the policy number in Regarding
+  PASS  [MOCKED WORKFLOW] K  FSR DOCX bolds the policy number in Regarding
+  PASS  [MOCKED WORKFLOW] K  FSR PDF bolds no date/amount/figure/annexure []
+  PASS  [MOCKED WORKFLOW] K  FSR DOCX bolds no date/amount/figure/annexure []
+  PASS  [MOCKED WORKFLOW] K  FSR PDF prints no literal <b> markup
+  PASS  [MOCKED WORKFLOW] L  FSR prints the cover name without its clause text
+  PASS  [MOCKED WORKFLOW] J  FSR Regarding line prints no address block
+  PASS  [STATIC] N  common/report-specific field split is unchanged
+  PASS  [STATIC] O  generation still regenerates only on force_regenerate
+
+61 checks, 0 failed

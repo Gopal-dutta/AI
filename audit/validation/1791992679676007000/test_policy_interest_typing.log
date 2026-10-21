@@ -1,0 +1,52 @@
+
+P1. Insured interest (Fire + Engineering)
+  ok   P1 Fire: no sum insured row of either section is applied ([('Sec I', 'uncertain'), ('Sec II', 'uncertain'), ('Sec I', 'uncertain')])
+  ok   P1 every held row names why: the insured interest is unresolved
+  ok   P1 nothing auto-printed: no applicable sum insured, no applicable excess
+  ok   P1 the surveyor is told (INSURED_INTEREST_UNRESOLVED)
+  ok   P1 the finding names the property and that its owner is another party
+  ok   P1 the STORED verdict is untouched (evidence kept, decision gated)
+  ok   P1 EXCESS: requires confirmation
+  ok   P1 TOTAL SUM INSURED: requires confirmation, never a section's limit
+  ok   P1 the recorded values print typed: the AOA/AOY limit and the declared value
+  ok   P1 no placeholder beside source-supported policy values
+  ok   P1 Engineering: no sum insured row is applied either
+  ok   P1 Engineering: the Sec I excess is not printed
+
+P1c. Contrasts: own property / single exposure / extension to others
+  ok   P1c own property: no interest finding is made
+  ok   P1c own property: the Sec I verdict stands ({'Sec I': 'applicable', 'Sec II': 'not_applicable'})
+  ok   P1c a single-exposure policy is never gated ({'Sec I': 'applicable'})
+  ok   P1c an own-property cover extending to others' property in trust still responds ({'Sec I': 'applicable', 'Sec II': 'not_applicable'})
+  ok   P1c ... and the engaged section's gating keeps the liability section out of the report
+
+P2. Sum insured typing
+  ok   P2 the figure its section's term states as an AOA/AOY limit is typed as that limit
+  ok   P2 the declared value printed beside it is kept, typed
+  ok   P2 a liability section's AOA/AOY figure is a limit too
+  ok   P2c a row labelled 'Sum Insured' stays a sum insured
+  ok   P2c a different figure is never retyped
+  ok   P2 a limit is never added to a total
+
+P3. Total sum insured
+  ok   P3 an applicable LIMIT is never printed as the Total Sum Insured: 'The policy records limits of indemnity for this cover, not a total insured amount; see the values below.'
+  ok   P3 the applicable row says what its figure is
+  ok   P3 the provision paragraph states the limit, not an 'applicable Sum Insured'
+  ok   P3 contract unchanged: genuine sums insured, no printed total -> their total
+
+P4. A premium total is never the Total Sum Insured
+  ok   P4 a premium 'Total' is never the Total Sum Insured
+  ok   P4 ... nor a 'Total' with a currency figure on its line
+  ok   P4c 'Total Sum Insured' is read
+  ok   P4c 'Total SI' on the next line is read
+  ok   P4c 'Total S.I.' is read
+  ok   P4c 'Total Signed' is not 'Total SI'
+
+P5. Relevance prompt and loss brief
+  ok   P5 the relevance prompt carries the insured-interest rule
+  ok   P5 the rule adds no figure and changes no earlier rule
+  ok   P5 the loss brief carries the finding
+  ok   P5 a case without the finding keeps its brief and its relevance key (no re-judgement)
+  ok   Z zero network / provider attempts
+
+policy interest typing: 38 checks, 0 failed

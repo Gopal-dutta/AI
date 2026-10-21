@@ -1,0 +1,1788 @@
+{
+  "stage": "POST_RENDER",
+  "material_facts": 176,
+  "accounted": 69,
+  "unaccounted": 107,
+  "pending": 0,
+  "dispositions": {
+    "STRUCTURED_FIELD": 31,
+    "CONFLICT_SURFACED": 20,
+    "SAFETY_WITHHELD": 11,
+    "OWNER_NARRATIVE": 7
+  },
+  "unaccounted_by_class": {
+    "REPORT_OMISSION": 17,
+    "PROFILE_UNSUPPORTED": 35,
+    "POLICY_RELEVANCE_UNRESOLVED": 40,
+    "PARAPHRASE_REVIEW": 15
+  },
+  "withheld_but_printed": 0,
+  "supported_fields_missing": 12,
+  "artifact": "D:\\New_2.0\\audit\\fire_ila_closure_20261015\\after_04516\\28d8be45bc484f61abaf96093e3ea295\\AKG_ILA_26-27_04516.docx",
+  "sha256": "dd0fdcb1c94612645b7857b2714cfd73597091a124d48c24a1401974be1fee60",
+  "passed": false,
+  "failed": [
+    {
+      "fact_id": "338dfad6ca29dec7ca6ffdce",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "page": "1-2",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_claimed_contents"
+      ],
+      "review_class": "REPORT_OMISSION"
+    },
+    {
+      "fact_id": "98f12c114d1cbc844bb0cc6d",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "page": "1-2",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_claimed_contents"
+      ],
+      "review_class": "REPORT_OMISSION"
+    },
+    {
+      "fact_id": "9e50368c7df855a87856a3e7",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "page": "1-2",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_claimed_contents"
+      ],
+      "review_class": "REPORT_OMISSION"
+    },
+    {
+      "fact_id": "34af8a9de49a7ee9f559f0dc",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "page": "1-2",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_claimed_contents"
+      ],
+      "review_class": "REPORT_OMISSION"
+    },
+    {
+      "fact_id": "63e2f3a7669c6b72f032890f",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "page": "1-2",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_claimed_contents"
+      ],
+      "review_class": "REPORT_OMISSION"
+    },
+    {
+      "fact_id": "ec15ac2213e582a14967b2b1",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "page": "1-2",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_claimed_contents"
+      ],
+      "review_class": "REPORT_OMISSION"
+    },
+    {
+      "fact_id": "008ec686aa34a491479fbf2e",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "page": "1-2",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_claimed_contents"
+      ],
+      "review_class": "REPORT_OMISSION"
+    },
+    {
+      "fact_id": "776aa9ecf3191adf3798cee7",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "page": "1-2",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_claimed_contents"
+      ],
+      "review_class": "REPORT_OMISSION"
+    },
+    {
+      "fact_id": "523e614557c4ae0fc684751c",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "page": "1-2",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_claimed_contents"
+      ],
+      "review_class": "REPORT_OMISSION"
+    },
+    {
+      "fact_id": "69123bf232b9a48978a125da",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "page": "1-2",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_claimed_contents"
+      ],
+      "review_class": "REPORT_OMISSION"
+    },
+    {
+      "fact_id": "06898ef4a74fc87997451db0",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "page": "1-2",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_claimed_contents"
+      ],
+      "review_class": "REPORT_OMISSION"
+    },
+    {
+      "fact_id": "0e5bbdd1df861d4da40915b7",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "page": "1-2",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_claimed_contents"
+      ],
+      "review_class": "REPORT_OMISSION"
+    },
+    {
+      "fact_id": "463c1cd9afaec2b21c0b93e5",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "page": "1-2",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_claimed_contents"
+      ],
+      "review_class": "REPORT_OMISSION"
+    },
+    {
+      "fact_id": "6a018d1e479e2219b599adfe",
+      "semantic_type": "insured_business",
+      "source": "GST REGISTRATION CERTIFICATE.pdf",
+      "page": "1-3",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "PROFILE_UNSUPPORTED"
+    },
+    {
+      "fact_id": "27919b5ac76d7badfe543962",
+      "semantic_type": "policy_excess_candidate",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": 6,
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "policy_excess_inventory"
+      ],
+      "review_class": "REPORT_OMISSION"
+    },
+    {
+      "fact_id": "5639f94ba8a22a7e19463ee2",
+      "semantic_type": "policy_excess_candidate",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": 10,
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "policy_excess_inventory"
+      ],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "b636379f51afb7a7c48ae7c2",
+      "semantic_type": "policy_excess_candidate",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": 10,
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "policy_excess_inventory"
+      ],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "1713fde06ebeb111a05b353f",
+      "semantic_type": "policy_excess_candidate",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": 10,
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "policy_excess_inventory"
+      ],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "17662e458e7092831cc85847",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_si_rows",
+        "policy_reference_values",
+        "fire_total_sum_insured"
+      ],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "41be12a59bd48a66aebb3846",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_si_rows",
+        "policy_reference_values",
+        "fire_total_sum_insured"
+      ],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "bf700edd5fa86bec6e130f69",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_si_rows",
+        "policy_reference_values",
+        "fire_total_sum_insured"
+      ],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "2d398354a1af43ff68dd38da",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_si_rows",
+        "policy_reference_values",
+        "fire_total_sum_insured"
+      ],
+      "review_class": "PARAPHRASE_REVIEW"
+    },
+    {
+      "fact_id": "8bb2a1ebc28ff16e407c8989",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_si_rows",
+        "policy_reference_values",
+        "fire_total_sum_insured"
+      ],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "4414a4f28c17d7efa6aeee3d",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_si_rows",
+        "policy_reference_values",
+        "fire_total_sum_insured"
+      ],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "9fe565ae8eda9e9bfec76003",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_si_rows",
+        "policy_reference_values",
+        "fire_total_sum_insured"
+      ],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "78b5a76ca5730cc4cd21a345",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "fire_si_rows",
+        "policy_reference_values",
+        "fire_total_sum_insured"
+      ],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "1f6cc52b0213b595234ee6fe",
+      "semantic_type": "excess",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "policy_excess_inventory",
+        "fire_excess_rows"
+      ],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "a7ae984fbc3b1c56e23b802e",
+      "semantic_type": "excess",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "policy_excess_inventory",
+        "fire_excess_rows"
+      ],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "9a3e23eff4373aba912b5d08",
+      "semantic_type": "excess",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "policy_excess_inventory",
+        "fire_excess_rows"
+      ],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "f93a85638d41538dc493b2eb",
+      "semantic_type": "excess",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [
+        "policy_excess_inventory",
+        "fire_excess_rows"
+      ],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "afca0089a56426f78b54c5c4",
+      "semantic_type": "property_definitions",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "fc5bd0a0f0bcafeca6008799",
+      "semantic_type": "property_definitions",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "e4757e5ef1e93dd7efc7a255",
+      "semantic_type": "property_definitions",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "8025de75bb962eee3547428d",
+      "semantic_type": "property_definitions",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "11-12",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "99b485b39cbef329828d4314",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "8871030050d1a041be6977f8",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "69fd10e4154fc6a3b6446b22",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "1d540bf84759de408889c0f6",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "5ee1dd6051b46b326a8b039d",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "50e9f4487ddaf2b9fe810f62",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "c302da599ef61cfccb8f8717",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "e53d92d2553822a121081925",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "49cc3e7bfd2ad5c38a87a291",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "a0b0adc2623c6fb6383d1885",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "14e38a355e58ad65f537faed",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "6cefd3116310249cd71d1df6",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "9104de8da434743b5394b6ed",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "e8ebce22cc79c1a31e9e37e8",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "6ff3f07a100755025bcf8f68",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    },
+    {
+      "fact_id": "a977c9b6d13abefff7958199",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "page": "1-11",
+      "status": "UNACCOUNTED",
+      "report_destination": [],
+      "review_class": "POLICY_RELEVANCE_UNRESOLVED"
+    }
+  ],
+  "facts": [
+    {
+      "fact_id": "0bfc976ed98543770546f3dd",
+      "semantic_type": "date_of_survey",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "f191fb8b9f7b960f8f24a7c8",
+      "semantic_type": "insured",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "bdc54cc9fa7f115d7d27e722",
+      "semantic_type": "item_quantities",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "711e756fc798b54f9ae5a0f9",
+      "semantic_type": "item_quantities",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "498e2ee0ccdc02c11a3a8452",
+      "semantic_type": "item_quantities",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "50a3b7012ee84c433d5c7e04",
+      "semantic_type": "item_quantities",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "020f646cdb8a366c97070754",
+      "semantic_type": "item_quantities",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "3dc1d11979109a18929e466c",
+      "semantic_type": "item_quantities",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "c098a97ff0802e75b219a8c4",
+      "semantic_type": "item_quantities",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "3b635a830152ebb0cbfce114",
+      "semantic_type": "item_quantities",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "1c8fdf4f4bfef6ff8d52b8c0",
+      "semantic_type": "item_quantities",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "0984795aed3e56922f0fde1d",
+      "semantic_type": "item_quantities",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "f54b5da0777370f789220b0a",
+      "semantic_type": "item_quantities",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "d1644c9e4c6a9e7546721a2e",
+      "semantic_type": "item_quantities",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "6dda7d2c812706f48a2adb03",
+      "semantic_type": "item_quantities",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "338dfad6ca29dec7ca6ffdce",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "98f12c114d1cbc844bb0cc6d",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "9e50368c7df855a87856a3e7",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "34af8a9de49a7ee9f559f0dc",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "63e2f3a7669c6b72f032890f",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "ec15ac2213e582a14967b2b1",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "008ec686aa34a491479fbf2e",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "776aa9ecf3191adf3798cee7",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "523e614557c4ae0fc684751c",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "69123bf232b9a48978a125da",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "06898ef4a74fc87997451db0",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "0e5bbdd1df861d4da40915b7",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "463c1cd9afaec2b21c0b93e5",
+      "semantic_type": "claimed_contents",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "eea58a4d8892685afff90643",
+      "semantic_type": "claim_bill_amount",
+      "source": "DocScanner Oct 6_ 2026 5-35 PM.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "e82aca4c46ad6103c8b84bbd",
+      "semantic_type": "insured",
+      "source": "GST REGISTRATION CERTIFICATE.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "6a018d1e479e2219b599adfe",
+      "semantic_type": "insured_business",
+      "source": "GST REGISTRATION CERTIFICATE.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "27919b5ac76d7badfe543962",
+      "semantic_type": "policy_excess_candidate",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "5639f94ba8a22a7e19463ee2",
+      "semantic_type": "policy_excess_candidate",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "b636379f51afb7a7c48ae7c2",
+      "semantic_type": "policy_excess_candidate",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "1713fde06ebeb111a05b353f",
+      "semantic_type": "policy_excess_candidate",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "902890312650c9b077aed4f1",
+      "semantic_type": "insured",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "90b88708ba63354922d97acd",
+      "semantic_type": "insurer",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "fab66362637c7dfe14412f43",
+      "semantic_type": "policy_no",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "36e61b7279dfd09902361ddf",
+      "semantic_type": "type_of_policy",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "e59712053402cc3e33434b83",
+      "semantic_type": "policy_period",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "802978090738b289726ad7cd",
+      "semantic_type": "risk_location",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "ae653a31e5c54c30cac977ac",
+      "semantic_type": "fire_occupancy",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "17662e458e7092831cc85847",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "41be12a59bd48a66aebb3846",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "bf700edd5fa86bec6e130f69",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "2d398354a1af43ff68dd38da",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "8bb2a1ebc28ff16e407c8989",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "4414a4f28c17d7efa6aeee3d",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "9fe565ae8eda9e9bfec76003",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "78b5a76ca5730cc4cd21a345",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "39f4f512d8198065176442f0",
+      "semantic_type": "sum_insured_rows",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "SAFETY_WITHHELD",
+      "disposition": "SAFETY_WITHHELD"
+    },
+    {
+      "fact_id": "1f6cc52b0213b595234ee6fe",
+      "semantic_type": "excess",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "a7ae984fbc3b1c56e23b802e",
+      "semantic_type": "excess",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "9a3e23eff4373aba912b5d08",
+      "semantic_type": "excess",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "f93a85638d41538dc493b2eb",
+      "semantic_type": "excess",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "afca0089a56426f78b54c5c4",
+      "semantic_type": "property_definitions",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "fc5bd0a0f0bcafeca6008799",
+      "semantic_type": "property_definitions",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "e4757e5ef1e93dd7efc7a255",
+      "semantic_type": "property_definitions",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "8025de75bb962eee3547428d",
+      "semantic_type": "property_definitions",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "99b485b39cbef329828d4314",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "8871030050d1a041be6977f8",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "69fd10e4154fc6a3b6446b22",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "1d540bf84759de408889c0f6",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "5ee1dd6051b46b326a8b039d",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "50e9f4487ddaf2b9fe810f62",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "c302da599ef61cfccb8f8717",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "e53d92d2553822a121081925",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "49cc3e7bfd2ad5c38a87a291",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "a0b0adc2623c6fb6383d1885",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "14e38a355e58ad65f537faed",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "6cefd3116310249cd71d1df6",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "9104de8da434743b5394b6ed",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "e8ebce22cc79c1a31e9e37e8",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "6ff3f07a100755025bcf8f68",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "a977c9b6d13abefff7958199",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "5f019a5bcc9841e09f7fdc67",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "10050c29a036a870e7f9c6fc",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "c4a028a14fcb8988c0fcadec",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "48833919705ddcb3306ebb0b",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "6c7ed4e82b1a3a9f17e65393",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "b017d04250cb5d4766a8411f",
+      "semantic_type": "section_terms",
+      "source": "PRATYUSH  TRADERS.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "320eca9c2cad00225d74d7a5",
+      "semantic_type": "insured",
+      "source": "deputation mail.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "6f56f430dd445363122726d8",
+      "semantic_type": "insurer",
+      "source": "deputation mail.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "ae66fe78d3c8bd18761ad42e",
+      "semantic_type": "policy_no",
+      "source": "deputation mail.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "fb11d30500165d28a068b520",
+      "semantic_type": "type_of_policy",
+      "source": "deputation mail.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "09871af1c43c7e5261d4293e",
+      "semantic_type": "date_of_loss",
+      "source": "deputation mail.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "37c5cb1cad4555551a4dcb55",
+      "semantic_type": "intimation_date",
+      "source": "deputation mail.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "98baabd292bb8709057ee23c",
+      "semantic_type": "location_of_loss",
+      "source": "deputation mail.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "f5339ba2d408888e73ba5f8a",
+      "semantic_type": "cause_of_loss_short",
+      "source": "deputation mail.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "bcc1e636763f25a5ce4fc120",
+      "semantic_type": "estimated_loss",
+      "source": "deputation mail.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "dbfb0f4cc182cc0fb0f315ba",
+      "semantic_type": "appointed_by",
+      "source": "deputation mail.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "19eb5121219408449f97a6de",
+      "semantic_type": "identifier",
+      "source": "deputation mail.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "a2fbbe3357b8b9963d85fa4e",
+      "semantic_type": "identifier",
+      "source": "deputation mail.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "eff5914649444fff30ee21dc",
+      "semantic_type": "event_record",
+      "source": "deputation mail.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "c6f78b3e6763cd4297f08ec4",
+      "semantic_type": "identifier",
+      "source": "deputation mail.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "542763255039b6f082e4ead0",
+      "semantic_type": "shipment_detail",
+      "source": "deputation mail.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "eb4062e09c22870784cf92e8",
+      "semantic_type": "shipment_detail",
+      "source": "deputation mail.pdf",
+      "status": "RETAINED",
+      "disposition": "OWNER_NARRATIVE"
+    },
+    {
+      "fact_id": "455f448cedbeacdb968948e7",
+      "semantic_type": "shipment_detail",
+      "source": "deputation mail.pdf",
+      "status": "RETAINED",
+      "disposition": "OWNER_NARRATIVE"
+    },
+    {
+      "fact_id": "75475f3d2cf7b203c878664e",
+      "semantic_type": "shipment_detail",
+      "source": "deputation mail.pdf",
+      "status": "RETAINED",
+      "disposition": "OWNER_NARRATIVE"
+    },
+    {
+      "fact_id": "db35f6f80c92d61a1bcb34fa",
+      "semantic_type": "shipment_detail",
+      "source": "deputation mail.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "ef0364d2e01bf27ba23e0dee",
+      "semantic_type": "shipment_detail",
+      "source": "deputation mail.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "8be03f6d8aebd011521c3a37",
+      "semantic_type": "event_record",
+      "source": "deputation mail.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "289fdc3976d090885bd569d3",
+      "semantic_type": "shipment_detail",
+      "source": "deputation mail.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "07f2c6650df359960798a015",
+      "semantic_type": "shipment_detail",
+      "source": "deputation mail.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "d022ce8de71ac3505f28d19e",
+      "semantic_type": "shipment_detail",
+      "source": "deputation mail.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "47003b6493230d785f6a6475",
+      "semantic_type": "shipment_detail",
+      "source": "deputation mail.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "21f240ceeb54a3a2cf699f49",
+      "semantic_type": "insured",
+      "source": "safe stock.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "e62ed358427edcc916216c57",
+      "semantic_type": "stock_safe_value",
+      "source": "safe stock.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "3ae88eb10b180dd8c01dcc87",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "bcf703b2cf1c18f2d92d806e",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "d44a62a641b92e58d2888039",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "cf33d7e50a03ca1bc8f1ce14",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "bc8028fd51c59d95c2a505ad",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "59a74f6ae5f3b668e7b6c366",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "f1c5aef8b4e1e06bf1fcd1d8",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "SAFETY_WITHHELD",
+      "disposition": "SAFETY_WITHHELD"
+    },
+    {
+      "fact_id": "08a5aa36bc4ff6d99c2c5701",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "SAFETY_WITHHELD",
+      "disposition": "SAFETY_WITHHELD"
+    },
+    {
+      "fact_id": "2f62a3e7e51de15dbef60174",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "SAFETY_WITHHELD",
+      "disposition": "SAFETY_WITHHELD"
+    },
+    {
+      "fact_id": "0bbcbcd1458898aca22eafdd",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "16fb3eef56c00e0d0d12d29e",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "ac152c1e113fd2d4e8a02d1c",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "8e846da542b970e2334f1d3a",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "adc9cccfd9c4da5164bd93bf",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "039b0bdee1aadecb6aab2178",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "06b5a380eae6a96cbfe485ff",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "5adbcca9cde107d38c0718ee",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "SAFETY_WITHHELD",
+      "disposition": "SAFETY_WITHHELD"
+    },
+    {
+      "fact_id": "06eedf5869295dc13dafe155",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "SAFETY_WITHHELD",
+      "disposition": "SAFETY_WITHHELD"
+    },
+    {
+      "fact_id": "02979c2720f2bc583b28ee9d",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "SAFETY_WITHHELD",
+      "disposition": "SAFETY_WITHHELD"
+    },
+    {
+      "fact_id": "f3b237b825cdf5e8eceef27f",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "SAFETY_WITHHELD",
+      "disposition": "SAFETY_WITHHELD"
+    },
+    {
+      "fact_id": "932783dce475581fe4853f61",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "SAFETY_WITHHELD",
+      "disposition": "SAFETY_WITHHELD"
+    },
+    {
+      "fact_id": "fcc7587a1d2064ce05bff763",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "SAFETY_WITHHELD",
+      "disposition": "SAFETY_WITHHELD"
+    },
+    {
+      "fact_id": "fa13df20fbf98b4e49b4485d",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "f645a8bb6f387a8f0b5f6c9c",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "752b2c8735a8fb4d63c7f7d6",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "SAFETY_WITHHELD",
+      "disposition": "SAFETY_WITHHELD"
+    },
+    {
+      "fact_id": "09608f3d7666b65e1ce7a157",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "c45f57cc55953502a3a981d1",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "98789c73dd9bec4bd1c07de8",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "10a10524534a9e7308c5d237",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "cee61fbd7316cf62d107711a",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "b560580bdc9e2f0fa91cd626",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "d398ac63d950973d1b639686",
+      "semantic_type": "property_not_affected",
+      "source": "safe stock.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "1f6abd8c41b545a98560670b",
+      "semantic_type": "insured",
+      "source": "statement ara.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "d6c7ff4e40e583e7bef8a193",
+      "semantic_type": "insurer",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "f3cea9fc8579e97a88721324",
+      "semantic_type": "date_of_loss",
+      "source": "statement ara.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "8a5deba8205c2630bf9392fe",
+      "semantic_type": "time_of_loss",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "6e67f4f3c2d4d6d37f127cfe",
+      "semantic_type": "location_of_loss",
+      "source": "statement ara.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "bdafbf7aed4a36092f0789b3",
+      "semantic_type": "cause_of_loss_short",
+      "source": "statement ara.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "1d2abc306d1b0598caa75fc7",
+      "semantic_type": "statement_by",
+      "source": "statement ara.pdf",
+      "status": "RETAINED",
+      "disposition": "OWNER_NARRATIVE"
+    },
+    {
+      "fact_id": "73031121bc19903b6f62ed5d",
+      "semantic_type": "statement_date",
+      "source": "statement ara.pdf",
+      "status": "RETAINED",
+      "disposition": "OWNER_NARRATIVE"
+    },
+    {
+      "fact_id": "ff6839634b5e71a174ce45b9",
+      "semantic_type": "statement_summary",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "d5891f7dc94e250fcf3a74ab",
+      "semantic_type": "statement_summary",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "f4da9ef8d675aca259127b43",
+      "semantic_type": "statement_summary",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "176bd5d025fa84bb6651ba27",
+      "semantic_type": "statement_summary",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "75f23b79d646f57946d1a361",
+      "semantic_type": "statement_summary",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "dc63b5a4154f5ab3f6e6e93a",
+      "semantic_type": "statement_summary",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "2ad3e2dbe4c60872c73c5927",
+      "semantic_type": "statement_summary",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "8f888d3f44cd148b09112c86",
+      "semantic_type": "statement_summary",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "d51171eda86386f3410144dc",
+      "semantic_type": "statement_summary",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "37a3dd245a36dd1a8953b9f7",
+      "semantic_type": "statement_summary",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "6e729bc4b7e520e67c91b970",
+      "semantic_type": "statement_summary",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "8e2e4205089e37d8cf88b267",
+      "semantic_type": "statement_summary",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "44b5c3fd403f752c4bac76a6",
+      "semantic_type": "estimated_loss",
+      "source": "statement ara.pdf",
+      "status": "CONFLICT_SURFACED",
+      "disposition": "CONFLICT_SURFACED"
+    },
+    {
+      "fact_id": "a73d01b65560da22c5b9fc5d",
+      "semantic_type": "shipment_detail",
+      "source": "statement ara.pdf",
+      "status": "RETAINED",
+      "disposition": "OWNER_NARRATIVE"
+    },
+    {
+      "fact_id": "a4cc181b1810b75161af15c6",
+      "semantic_type": "shipment_detail",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "8a8214543ebd4edc079f556e",
+      "semantic_type": "shipment_detail",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "39d7dfc2f5b39e6e16c579ec",
+      "semantic_type": "event_record",
+      "source": "statement ara.pdf",
+      "status": "RETAINED",
+      "disposition": "OWNER_NARRATIVE"
+    },
+    {
+      "fact_id": "1631af3deb496034ccb31d7d",
+      "semantic_type": "shipment_detail",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "b96227c974c5061c508e4d45",
+      "semantic_type": "shipment_detail",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "ccea44e74e81a0caf8949416",
+      "semantic_type": "shipment_detail",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "70f6789a5c6cf9d0cd5259f4",
+      "semantic_type": "shipment_detail",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "3b132279314fca8c74245eba",
+      "semantic_type": "shipment_detail",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "0fae82bee0bfa2fab4110ec4",
+      "semantic_type": "shipment_detail",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "6b66bdbb7748b764d4db189c",
+      "semantic_type": "shipment_detail",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "e63e3b3289c021c7c8bd842f",
+      "semantic_type": "shipment_detail",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "c50030acad4b0673aeab8f74",
+      "semantic_type": "shipment_detail",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "e91be5d956e926ddf7ef8fad",
+      "semantic_type": "shipment_detail",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    },
+    {
+      "fact_id": "7772bc3e1b6e889208c7a263",
+      "semantic_type": "shipment_detail",
+      "source": "statement ara.pdf",
+      "status": "UNACCOUNTED",
+      "disposition": null
+    }
+  ]
+}

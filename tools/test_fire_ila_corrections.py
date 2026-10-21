@@ -263,12 +263,18 @@ def test_compose_and_render(f, p):
        "risk occupancy from business evidence")
     ok("CP-7 – Kirlo 75 kW Centrifugal Pump Motor" in pur["PROPERTY (ITEM COVERED)"]
        and "Rs. 4,80,000" in pur["PROPERTY (ITEM COVERED)"], "property = common covered + affected item")
-    ok("Unit 4" in claim["PLACE OF LOSS"] and "Vega" not in claim["PLACE OF LOSS"],
-       "PLACE OF LOSS is the loss site, never the workshop")
+    # 2026-10-15 (Fire ILA API display precedence, the changed requirement): PLACE OF
+    # LOSS prints the CASE RECORD's place of loss; the documents' place of loss (the
+    # survey-site correction of repo_fill) is the place every analysis compares and is
+    # stated beside it -- the match is not concluded while the two disagree
+    ok(claim["PLACE OF LOSS"] == R._fire_addr(f["location_of_loss"]) and "Unit 4" not in claim["PLACE OF LOSS"],
+       "PLACE OF LOSS prints the case record's place of loss: %r" % claim["PLACE OF LOSS"])
     pre = S["preamble"]["paras"][0]
     ok("Vega Rewinding Works" in pre, "preamble: inspection at the survey location")
-    ok("Vega Rewinding Works" in pur["PLACE (RISK LOCATION)"] and "matches" in pur["PLACE (RISK LOCATION)"],
-       "risk location compared with the loss site; survey site named apart")
+    _pl = pur["PLACE (RISK LOCATION)"]
+    ok("Unit 4" in _pl and "Vega Rewinding Works" in _pl and "requires confirmation" in _pl
+       and "matches" not in _pl,
+       "risk location vs the documents' place of loss; the case record's place named, nothing concluded")
     ok("2960" not in claim["AFFECTED ITEMS"] and "75 K.W" in claim["AFFECTED ITEMS"],
        "disputed rating not printed as the item's specification")
     obs = S["observations"]["items"]
@@ -304,8 +310,16 @@ def test_compose_and_render(f, p):
        'unverified narrative text is not a quotation')
     unverified['field_provenance']['fire_eyewitness'] = {'source': 'manual'}
     m5 = R.compose_fire_ila(unverified)
-    ok(any(s["key"] == "eyewitness" and s["kind"] == "statement" for s in m5["sections"]),
-       "a surveyor-confirmed statement still prints, with the title logic")
+    # 2026-10-14 (statement contract fire-stmt-2): a statement the SURVEYOR entered
+    # prints as their statement -- but typing / saving it is never the approval: it
+    # is a labelled draft until approved (it used to count as confirmed)
+    _s5 = next((s for s in m5["sections"] if s["key"] == "eyewitness" and s["kind"] == "statement"), None)
+    ok(_s5 is not None and _s5["blocks"][0]["quote"] == ["I saw smoke from the motor."],
+       "a surveyor-entered statement prints, with the title logic")
+    # (the AKG layout, 2026-10-15: no printed draft label -- the draft state is the block's)
+    ok(_s5 is not None and _s5["blocks"][0].get("draft") is True
+       and not any("requires source verification" in n for n in _s5["blocks"][0]["note"]),
+       "... a draft until it is explicitly approved (saving is not approval), no printed label")
 
     # ── rendered output ──
     pdf = R._render_pdf(rep, "AKG_DL_26-27_09977")
@@ -467,9 +481,11 @@ def test_verification(f, p):
     claim = {r["label"]: r["value"] for r in S["claim_details"]["rows"]}
     ok(claim["AFFECTED ITEMS"] == typed, "the surveyor's reading prints as typed")
     line = next(o for o in S["observations"]["items"] if "differing ratings" in o)
-    ok("2960" not in line and "2980 RPM (dispatch)" in line, "the misread of that document is dropped: %r" % line)
-    ok("2950 RPM (memo)" in line and "2900 RPM (quote)" in line,
-       "documents that genuinely disagree are still reported")
+    ok("2960" not in line and "2980 RPM (" in line, "the misread of that document is dropped: %r" % line)
+    # (2026-10-16, filename safety: each document by what its content is, never its file name)
+    ok("2950 RPM (claim intimation)" in line and "2900 RPM (" in line
+       and not any(w in line for w in ("memo", "quote", "dispatch", ".pdf")),
+       "documents that genuinely disagree are still reported, each by its kind, never its file name: %r" % line)
     ok({x["field"]: x["source"] for x in m["provenance"]}.get("Affected Items") == "USER",
        "provenance: a human reading")
     # 2. DOCUMENT: the same document's DIGITAL page disproves its OCR page.
@@ -512,12 +528,13 @@ def test_three_locations():
     S = {s["key"]: s for s in R.compose_fire_ila(_report(f, p))["sections"]}
     claim = {r["label"]: r["value"] for r in S["claim_details"]["rows"]}
     place = [x for x in S["purview"]["subsections"] if x["title"] == "PLACE (RISK LOCATION)"][0]["paras"][0]
-    ok("Unit 4" in claim["PLACE OF LOSS"] and "Vega" not in claim["PLACE OF LOSS"]
-       and "Warehouse" not in claim["PLACE OF LOSS"], "PLACE OF LOSS is neither the survey site nor the repairer")
+    ok(claim["PLACE OF LOSS"] == R._fire_addr(WORKSHOP) and "Warehouse" not in claim["PLACE OF LOSS"],
+       "PLACE OF LOSS prints the case record's place (API display precedence), never the survey site")
     ok("Central Warehouse" in S["preamble"]["paras"][0] and "Vega" not in S["preamble"]["paras"][0],
        "preamble: inspection at the survey location, not the repairer")
-    ok("matches" in place and "Central Warehouse" in place and "Vega" not in place,
-       "risk location compared with the place of loss; the survey site named apart")
+    ok("Unit 4" in place and "requires confirmation" in place and "matches" not in place
+       and "Central Warehouse" in place,
+       "the documents' place of loss stated beside the case record's; the survey site named apart")
     facts = RN._fire_facts_block(f)
     ok("sent for repair (NOT the place of loss): Vega" in facts, "the narrative is told where the repair was")
     # survey at the loss site, repair elsewhere: nothing moves
@@ -558,7 +575,7 @@ def test_extraction_and_prompts():
        "semantic premises = the insured's, not the repair site")
     f, p = test_fill.__globals__["_LAST"]
     facts = RN._fire_facts_block(dict(f, affected_items_specification="PUMP MOTOR (75 K.W 2960 RPM)"))
-    ok("Place of our survey / inspection (NOT the place of loss): Vega" in facts,
+    ok("Place of our survey / inspection, where it differs from the place of loss: Vega" in facts,
        "facts carry the survey location apart")
     ok("Location of loss: Unit 4" in facts and facts.count("Location of loss:") == 1,
        "facts carry ONE place of loss, the resolved one")
@@ -573,7 +590,7 @@ def test_no_hardcoding():
         RF.spec_conflicts, RF.scalar_conflicts, RF.reconcile_facts, RF.verified_conflicts,
         RF.fire_strip_contested, RF.fill_fire_fields,
         DR.fire_narrative_groups, R.compose_fire_ila, R.fire_builder_fields, R._fire_shop,
-        R._fire_addr, R._fire_conflict_line, R._fire_doc_label, R.survey_date_display,
+        R._fire_addr, R._fire_conflict_line, R.survey_date_display,
         RT.split_party, RT.merge_party, FA))
     src += RN._p_fire_semantic("F", "Fire") + "".join(DR._FIRE_DOC_FIELDS.values())
     src += RN._FIRE_EVIDENCE_RULE + DR._FIRE_POLICY_QUESTION + R.FIRE_LOR_STATUS
@@ -612,8 +629,13 @@ def test_real_case():
     ok("‘Forging’" in pur["RISK OCCUPANCY"], "04118: risk occupancy")
     ok("121005" in pur["PLACE (RISK LOCATION)"] and "Dh Room" not in pur["PLACE (RISK LOCATION)"],
        "04118: policy risk location from the schedule")
-    ok("84" in claim["PLACE OF LOSS"] and "Raman" not in claim["PLACE OF LOSS"],
-       "04118: place of loss is the insured premises: %r" % claim["PLACE OF LOSS"])
+    # 2026-10-15 (Fire ILA API display precedence): the case record's loss address (here
+    # the repairer's) prints in PLACE OF LOSS; the documents' place of loss (the insured
+    # premises) is stated beside it in the place purview and named as a conflict
+    ok("Raman" in claim["PLACE OF LOSS"],
+       "04118: PLACE OF LOSS prints the case record's place of loss: %r" % claim["PLACE OF LOSS"])
+    ok("84" in pur["PLACE (RISK LOCATION)"] and "requires confirmation" in pur["PLACE (RISK LOCATION)"],
+       "04118: the documents' place of loss (the insured premises) stated beside it, open")
     ok("Raman" in S["preamble"]["paras"][0], "04118: survey at the repairer, named as such")
     ok("1455" not in claim["AFFECTED ITEMS"], "04118: the disputed 1455 RPM is not printed as fact")
     ok(any("1440 RPM" in o and "1400 RPM" in o and "1485 RPM" in o for o in S["observations"]["items"]),
@@ -622,8 +644,9 @@ def test_real_case():
     ok("estimated loss of Rs. 70,000" in S["insured_claim"]["paras"][0], "04118: estimated wording")
     ok(S["status"]["paras"][0] == R.FIRE_LOR_PENDING,
        "04118: no lorDate -> the LOR is not stated as shared")
-    ok(claim["DATE OF SURVEY"] == "22-09-2026 (As per Instruction received by the Insured "
-       "Representative)", "04118: survey date with the attribution: %r" % claim["DATE OF SURVEY"])
+    # the Fire ILA prints the case record's survey date as it stands (CLAUDE.md 6.5): a
+    # stale expectation of the earlier attribution rule, updated (it only ran on storage)
+    ok(claim["DATE OF SURVEY"] == "22-09-2026", "04118: survey date as recorded: %r" % claim["DATE OF SURVEY"])
 
     # Common rules on the real data: the website API's insured (name + address)
     # wins over the claim form's "LTD-Unit-II" block; the Builder shows what

@@ -14,6 +14,9 @@ manual_fields contract as before.
 """
 from __future__ import annotations
 
+import json
+import re
+
 import streamlit as st
 
 from components import drawer
@@ -23,7 +26,7 @@ from components.status import esc, pill
 from services import workspace as ws
 from styles.assets import welcome_bg_uri
 from styles.theme import room_backdrop
-from views.report import (derivation, downloads, fields as fields_view,
+from views.report import (cost, derivation, downloads, fields as fields_view,
                           header as header_view, photos, policy, preview)
 from views.report.context import RB
 from views.report.schema import FSR_DEFAULTS, TAB_GROUPS, field_sections
@@ -209,14 +212,24 @@ def _reconciliation(ctx) -> None:
     # must not: pages a document had that this run did not read, and
     # engineering-domain questions to verify against the actual policy wording.
     # Neither is a finding and neither changes a field.
+    in_review = bool(ws.review_items())
     for key, label in (("_policy_discrepancies", "Policy"),
                        ("_amount_discrepancies", "Amounts"),
                        ("_fact_conflicts", "Documents disagree"),
                        ("_coverage_notes", "Coverage / domain")):
         val = str(ctx.fields.get(key, "") or "").strip()
         for part in [p.strip() for p in val.split(";") if p.strip()]:
-            notes.append((label, part))
+            # the narrative findings and the review of the surveyor's own text are shown in
+            # full (severity, evidence, status) under Release review
+            if in_review and part.startswith(("NARRATIVE_CONSISTENCY", "NARRATIVE_EDIT_REVIEW")):
+                continue
+            # the Fire narrative's cross-section checks and a document whose file name
+            # and content disagree: their own labels, the same surveyor-only notes
+            notes.append(("Narrative consistency" if part.startswith("NARRATIVE_CONSISTENCY")
+                          else "Document type" if part.startswith("DOCUMENT_TYPE_REVIEW")
+                          else label, part))
     _conflict_confirmation()
+    _release_review()
     if not notes:
         return
     with st.expander(f"Points for reconciliation ({len(notes)}) — review before "
@@ -225,6 +238,41 @@ def _reconciliation(ctx) -> None:
                    "automatically. Fix them in the fields below, or leave them "
                    "for the report to state as unreconciled.")
         for label, part in notes:
+            st.markdown(f"- **{label}:** {part}")
+
+
+def _evidence_package(ctx) -> None:
+    """Fire ILA: the evidence package the narrative is written from (built by the backend,
+    read here only): each fact with the kind of document that records it. Surveyor only."""
+    try:
+        pkg = json.loads(ctx.fields.get("_fire_evidence_package") or "{}")
+    except (TypeError, ValueError):
+        pkg = {}
+    if not isinstance(pkg, dict) or not pkg:
+        return
+
+    def src(e):
+        s = str(e.get("label") or "")
+        if e.get("page"):
+            s += ", page %s" % e["page"]
+        return "%s [%s]" % (s, e.get("kind") or "")
+    lines = [("Chronology", "%s: %s — %s" % (c.get("event"), c.get("value"), src(c)))
+             for c in pkg.get("chronology") or [] if isinstance(c, dict)]
+    lines += [("Statement", "%s — content %s, verification %s" % (
+        s.get("maker") or s.get("role") or "maker", s.get("content"), s.get("verification")))
+        for s in pkg.get("statements") or [] if isinstance(s, dict)]
+    sv = pkg.get("survey") if isinstance(pkg.get("survey"), dict) else {}
+    lines.append(("Survey record", "; ".join("%s (%s)" % (r.get("label"), "reliable" if r.get("reliable")
+                                                           else "transcription unreliable")
+                                             for r in sv.get("records") or []) or "none on record"))
+    lines += [("Damage", "%s — %s — %s" % (r.get("item"), r.get("condition") or "condition not recorded", src(r)))
+              for r in (pkg.get("inventory") or []) + (pkg.get("other_damage") or []) if isinstance(r, dict)]
+    lines += [("Unresolved", str(c)) for c in pkg.get("conflicts") or []]
+    with st.expander("Evidence package — what the narrative is written from (surveyor only)"):
+        st.caption("Each fact with the kind of document that records it. [reported] is the author's "
+                   "account; only [our survey record] is what was seen at the survey. A file name is "
+                   "never evidence.")
+        for label, part in lines:
             st.markdown(f"- **{label}:** {part}")
 
 
@@ -264,6 +312,162 @@ def _conflict_confirmation() -> None:
                         st.error(err)
                     else:
                         st.rerun()
+
+
+_SEVERITY_TONE = {"critical": "err", "major": "warn", "minor": "idle"}
+
+
+def _evidence_page(item: dict, e: dict, n: int) -> None:
+    """One evidence entry, with its source page on request (a local page render on the
+    backend: no OCR, no provider)."""
+    doc, page = str(e.get("document") or ""), str(e.get("page") or "")
+    label = " — ".join(x for x in (str(e.get("label") or ""), doc, ("page " + page) if page else "") if x)
+    st.caption("Evidence: " + (label or "not located"))
+    first = re.match(r"\d+", page)
+    if doc and first and st.toggle("Show the source page", key=f"rv_pg_{item.get('id')}_{n}"):
+        png = ws.statement_page_image(doc, int(first.group(0)))
+        if png:
+            st.image(png, use_container_width=True)
+        else:
+            st.caption("The page could not be shown.")
+
+
+_REVISABLE = {"circumstances": "fire_circumstances", "nature": "fire_nature_extent",
+              "observations": "fire_observations", "cause": "fire_pp_cause"}
+
+
+def _revision_offer(item: dict) -> None:
+    """Only when the backend has AI revision switched on: ONE explicit, attributed, capped
+    correction attempt of the model-written section this finding is in (billed). Hidden
+    otherwise -- nothing here ever runs on its own."""
+    rev = st.session_state.get("rb_revision") or {}
+    key = _REVISABLE.get(str(item.get("section") or ""))
+    if not (rev.get("enabled") and key and item.get("kind") == "narrative"):
+        return
+    with st.form(f"rv_ai_{item.get('id')}"):
+        st.caption("Ask AI to correct this section once (billed; kept only if the evidence checks pass "
+                   "it; never your own text or the statement).")
+        cap = st.number_input("Spending cap (USD)", min_value=0.0, max_value=float(rev.get("cap") or 0.0),
+                              value=float(rev.get("cap") or 0.0), step=0.01, key=f"rv_ai_cap_{item.get('id')}")
+        who = st.text_input("Authorised by", key=f"rv_ai_by_{item.get('id')}")
+        if st.form_submit_button("Correct this section with AI (one attempt)"):
+            if not who.strip():
+                st.error("State who authorises the attempt.")
+                return
+            r = ws.revise_section(key, who, cap, st.session_state.rb_report_type,
+                                  st.session_state.rb_sub_type, st.session_state.rb_department)
+            if r.get("error"):
+                st.error("Not run: %s" % str(r["error"])[:200])
+            else:
+                st.info("Attempt %s%s." % (r.get("outcome"), (": " + "; ".join(r.get("reasons") or []))
+                                           if r.get("reasons") else ""))
+
+
+def _release_review() -> None:
+    """Fire ILA: every narrative finding of the report AS COMPOSED and every review point
+    of the surveyor's own text -- section, the exact statement, category, severity, the
+    evidence, the values that disagree, the required action and its status. A CRITICAL or
+    MAJOR item holds back a FINAL report until the surveyor records how it was resolved
+    (an attributed, evidence-linked record); a draft can be issued meanwhile. Opening or
+    saving the Builder never resolves anything, and nothing here changes the report."""
+    items = ws.review_items()
+    if not items:
+        return
+    recs, open_ = ws.confirmations(), ws.open_review_items()
+    blocking = [i for i in items if i.get("severity") in ("critical", "major")
+                and i.get("resolution") == "confirmation"]
+    with st.expander(f"Release review — {len(open_)} of {len(blocking)} finding(s) awaiting your review "
+                     f"before a FINAL report", expanded=bool(open_)):
+        st.caption("Critical: the text must be corrected, or the evidence that supports it recorded. "
+                   "Major: record your review. Minor: information only. A finding re-opens when the "
+                   "text, the evidence or the narrative changes.")
+        for it in items:
+            sev = str(it.get("severity") or "")
+            st.markdown(f"{pill(sev.upper() or 'INFO', _SEVERITY_TONE.get(sev, 'idle'))} "
+                        f"**{esc(it.get('category') or it.get('code') or '')}** — section: "
+                        f"{esc(it.get('section') or '')}", unsafe_allow_html=True)
+            if it.get("text"):
+                st.markdown("> " + esc(str(it["text"])[:600]))
+            st.caption("Problem: " + str(it.get("note") or it.get("code") or ""))
+            if it.get("values"):
+                st.caption("Values: " + " | ".join(str(v) for v in it["values"]))
+            for n, e in enumerate(it.get("evidence") or []):
+                if isinstance(e, dict):
+                    _evidence_page(it, e, n)
+            if it.get("action"):
+                st.caption("Required action: " + str(it["action"]))
+            if it.get("resolution") == "statement_review":
+                st.caption("Status: resolved in the statement review (Narrative → Statement of Eyewitness).")
+                st.divider()
+                continue
+            if it.get("resolution") != "confirmation":
+                st.caption("Status: information (never blocks the report).")
+                st.divider()
+                continue
+            rec = recs.get(it.get("id"))
+            if rec:
+                st.caption("Status: RESOLVED — %s, by %s on %s%s" % (
+                    ws.FINDING_BASES.get(rec.get("basis"), rec.get("basis")), rec.get("confirmed_by"),
+                    rec.get("confirmed_at"), (" — " + rec["basis_note"]) if rec.get("basis_note") else ""))
+                if st.button("Withdraw this resolution", key=f"rv_w_{it.get('id')}"):
+                    ws.withdraw_resolution(it.get("id"))
+                    st.rerun()
+            else:
+                st.caption("Status: OPEN")
+                _revision_offer(it)
+                bases = ws.finding_bases(it)
+                with st.form(f"rv_{it.get('id')}"):
+                    b = st.selectbox("How it was resolved", list(bases), format_func=lambda x: bases[x],
+                                     key=f"rv_b_{it.get('id')}")
+                    n_ = st.text_input("Evidence or reason (document and page, or why)", key=f"rv_n_{it.get('id')}")
+                    who = st.text_input("Reviewed by", key=f"rv_by_{it.get('id')}")
+                    if st.form_submit_button("Record review"):
+                        err = ws.record_resolution(it, b, n_, who)
+                        if err:
+                            st.error(err)
+                        else:
+                            st.rerun()
+            st.divider()
+
+
+_API_OVERRIDE_FIELDS = {"insurer_claim_no": "Insurers' Claim No.", "policy_no": "Policy No.",
+                        "policy_period": "Period of Insurance", "type_of_policy": "Policy Type",
+                        "date_of_loss": "Date of Loss", "date_of_intimation": "Date of Intimation",
+                        "date_of_survey": "Date of Survey", "location_of_loss": "Place of Loss",
+                        "cause_of_loss_brief": "Cause of Loss"}
+
+
+def _api_override_panel() -> None:
+    """Fire ILA: the case record's (API) values print in their fields; a value typed over
+    one is kept out and named. Printing another value needs this explicit, attributed
+    record, made against the current case-record value."""
+    api_f = st.session_state.api_fields or {}
+    keys = [k for k in _API_OVERRIDE_FIELDS if str(api_f.get(k) or "").strip()]
+    if not keys:
+        return
+    recs = ws.api_overrides()
+    with st.expander(f"Case record values — {len(recs)} authorised override(s)", expanded=False):
+        st.caption("The case record's value prints in each of these fields. A value typed into "
+                   "the field does not replace it; record an authorised override to print another.")
+        for k in keys:
+            if k in recs:
+                r = recs[k]
+                st.markdown(f"**{_API_OVERRIDE_FIELDS[k]}:** {r.get('value')} (case record: "
+                            f"{r.get('api_value')}) — {r.get('basis')}, by {r.get('by')} on {r.get('at')}")
+                if st.button("Withdraw", key=f"api_ov_w_{k}"):
+                    ws.withdraw_api_override(k)
+                    st.rerun()
+        with st.form("api_override"):
+            k = st.selectbox("Field", keys, format_func=lambda x: _API_OVERRIDE_FIELDS[x])
+            v = st.text_input("Value to print")
+            b = st.text_input("Basis (e.g. insurer's written confirmation)")
+            who = st.text_input("Authorised by")
+            if st.form_submit_button("Record override"):
+                err = ws.record_api_override(k, str(api_f.get(k) or ""), v, b, who)
+                if err:
+                    st.error(err)
+                else:
+                    st.rerun()
 
 
 # ── Workspace ────────────────────────────────────────────────────────────────
@@ -357,6 +561,8 @@ def _workspace() -> None:
         header_view.common_information(ctx)
         _reconciliation(ctx)
         if dept == "Fire" and rtype == "ILA":
+            _evidence_package(ctx)
+            _api_override_panel()
             header_view.fire_report_header(ctx)
         else:
             header_view.report_header(ctx)
@@ -392,6 +598,7 @@ def _workspace() -> None:
                 preview.render(ctx)
             with tabs[-1]:
                 downloads.render(ctx)
+                cost.render()          # read-only ledger view
             drawer.render(side)
             merged = dict(st.session_state.rb_fields)
             merged.update(ctx.edited)
@@ -455,6 +662,7 @@ def _workspace() -> None:
             preview.render(ctx)
         with tabs[-1]:                                  # Download
             downloads.render(ctx)
+            cost.render()              # read-only ledger view
 
     drawer.render(side)
 

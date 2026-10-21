@@ -1,0 +1,21 @@
+prefetch ready 70 fields 11.3 s
+rendered AKG_ILA_26-27_04508.docx
+rendered AKG_ILA_26-27_04508.pdf
+provider / network attempts: 0
+real storage unchanged: True
+narrative stale by source revision: False
+consistency findings: 8 ['ALLEGATION_AS_FINDING', 'CHRONOLOGY_REPEATED', 'INVENTORY_REPEATED', 'REPLACEMENT_REFERENCE']
+release review: {'major': 7, 'critical': 2} open: 8
+CHANGED fire_survey_location | Colony Bikram => None
+CHANGED _survey_attendees_text | None => Dilip Kumar, Senior Executive (representative of the insured)
+CHANGED affected_items_specification | <b>Transformer 100 kVA Serial No: 120333 Damage Parts</b>
+• Fim Damage — 1 side (Bend)
+• Conservator Tank — 1 (Bend/Broken)
+• Air Pipe — 1 (Bend)
+• Tap Cover —  => <b>Transformer 100 kVA Serial No: 120333 Damage Parts</b>
+• Fim Damage — 1 side (Bend)
+• Conservator Tank — 1 (Bend/Broken)
+• Air Pipe — 1 (Bend)
+• Tap Cover — 
+CHANGED fire_item_rows_source | None => [{"row_id": "List of Damaged Items.jpg#1", "source_document": "List of Damaged Items.jpg", "source_page": "1", "source_index": 1, "group": "Transformer 100 kVA 
+CHANGED _appointment_evidence | None => [{"date": "01-10-2026", "document": "Intimation Mail.pdf", "page": 2, "excerpt": "hereby appoint you to carry out the survey and advise us with preliminary repo

@@ -1,0 +1,99 @@
+
+A. Affected items (common)
+  ok   A  Engineering: every damaged item from the loss evidence
+  ok   A  Engineering: an item the policy lists but the loss did not touch is not affected
+  ok   A  Engineering: provenance names the loss document
+  ok   A  Fire: every damaged item from the loss evidence
+  ok   A  Fire: an item the policy lists but the loss did not touch is not affected
+  ok   A  Fire: provenance names the loss document
+  ok   A  Fire and Engineering build the SAME canonical affected-item value
+  ok   A  a duplicate mention (name == an item line) is stated once: '• Qzz Starter Panel\n• Qzz Induction Motor'
+  ok   A  no affected item: nothing invented
+  ok   A  a policy schedule is never the source of what was damaged
+  ok   A  a claim form misclassified POLICY (schedule gate failed) still supplies the loss
+  ok   A  a damaged item the policy does not name is affected, not 'covered'
+  ok   A  Engineering: a disputed RPM is stripped; the undisputed kW stays: '<b>Reported Damaged Items</b>\n• Qzz Induction Motor (90 kW) — 1 No.\n• Qzz Starter Panel — 1 No.'
+  ok   A  Engineering: no stray punctuation is left behind
+  ok   A  Engineering: both readings are reported with their documents
+  ok   A  Fire: a disputed RPM is stripped; the undisputed kW stays: '<b>Reported Damaged Items</b>\n• Qzz Induction Motor (90 kW) — 1 No.\n• Qzz Starter Panel — 1 No.'
+  ok   A  Fire: no stray punctuation is left behind
+  ok   A  Fire: both readings are reported with their documents
+  ok   A  a surveyor's own (verified) text is never altered
+  ok   A  strip_contested leaves a clean specification
+  ok   A  Fire uses the same implementation (one function)
+
+B. Fire
+  ok   B  only the applicable Fire SI prints: ['Qzz Plant and Machinery']
+  ok   B  unrelated / undecided SI rows are candidates, one click away
+  ok   B  only the applicable excess prints (burglary and uncertain earthquake held)
+  ok   B  the uncertain excess keeps its reason
+  ok   B  a printed SI carries its document and pages
+  ok   B  Fire imports no Engineering list (policy_clauses)
+  ok   B  Fire imports no Engineering list (policy_warranties)
+  ok   B  Fire imports no Engineering list (policy_conditions)
+  ok   B  Fire imports no Engineering list (policy_exclusions)
+  ok   B  zero verdicts: no SI and no excess printed automatically
+  ok   B  multi-section Fire policy: only the engaged section's SI and excess
+  ok   B  business read from About the Insured
+  ok   B  Type of Shop shortened to the business
+  ok   B  the structured business phrase wins when present
+  ok   B  no stated business: nothing guessed
+
+C. Engineering
+  ok   C  the applicable SI prints
+  ok   C  its section heading prints (hierarchy kept)
+  ok   C  unrelated SI and unengaged sections do not print: ['Qzz Section I Machinery Breakdown', 'Qzz Motor 90 kW', 'Add-On Covers', 'Qzz Express Freight Cover']
+  ok   C  a relevant add-on's monetary limit joins the table as a sub-limit
+  ok   C  everything stays in the data (evidence fails open)
+  ok   C  only the applicable excess (no EEI / burglary excess on a breakdown loss)
+  ok   C  policy_clauses: the relevant item prints
+  ok   C  policy_clauses: the false / uncertain item does not
+  ok   C  policy_warranties: the relevant item prints
+  ok   C  policy_warranties: the false / uncertain item does not
+  ok   C  policy_conditions: the relevant item prints
+  ok   C  policy_conditions: the false / uncertain item does not
+  ok   C  policy_exclusions: the relevant item prints
+  ok   C  policy_exclusions: the false / uncertain item does not
+  ok   C  policy_addon_covers: the relevant item prints
+  ok   C  policy_addon_covers: the false / uncertain item does not
+  ok   C  a true verdict in an UNENGAGED section does not print
+  ok   C  an uncertain provision is a candidate with its reason
+  ok   C  zero relevant exclusions: the section is empty, never filled with generic ones
+  ok   C  'uncertain' is a judgement, never an inclusion
+  ok   C  a string 'false' is false
+
+D. Policy value classification
+  ok   D  '10,00,000' is a Sum Insured
+  ok   D  'Rs. 4,50,00,000.00' is a Sum Insured
+  ok   D  '5% of claim amount' is not a Sum Insured
+  ok   D  'Rs 25,000 excess' is not a Sum Insured
+  ok   D  'covered upto Rs 5,00,000' is not a Sum Insured
+  ok   D  'claim amount' is not a Sum Insured
+  ok   D  'Market Value' is not a Sum Insured
+  ok   D  'Nil' is not a Sum Insured
+  ok   D  'Not Covered' is not a Sum Insured
+  ok   D  '7 days' is not a Sum Insured
+  ok   D  'subject to a minimum of Rs 10,000' is not a Sum Insured
+  ok   D  '500' is not a Sum Insured
+  ok   D  a clause / condition wording is never a Sum Insured row
+  ok   D  an SI figure equal to the premium is flagged as a probable misread
+
+E. Relevance stage
+  ok   E  the prompt offers 'uncertain' and has no 'answer true when unsure' default
+  ok   E  the prompt forbids treating a reported cause as established
+  ok   E  three-state parse: 'false' is false, 'uncertain' kept, garbage is no verdict: [False, 'uncertain', True, None]
+  ok   E  the loss brief carries no policy values
+  ok   E  the brief names the affected item and labels the cause as reported
+  ok   E  every policy row carries the pages it was read from: [{'claim_type': 'w1', 'text': 't', 'source_pages': '1-5'}, {'claim_type': 'w6', 'text': 't', 'source_pages': '6-9'}]
+
+F. Provenance and case isolation
+  ok   F  every printed policy value names its document and decision
+  ok   F  SI, excess and provisions are all recorded
+  ok   F  held-back rows are recorded with their three-state decision
+  ok   F  the provenance payload is never money-formatted
+  ok   F  Fire records the same provenance (document + pages)
+  ok   F  CASE-A untouched when CASE-B is processed
+  ok   F  nothing of one case reaches the other
+  ok   zero network and provider calls: {'net': 0, 'provider': 0}
+
+85 checks, 0 failed

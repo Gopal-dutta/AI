@@ -1,0 +1,99 @@
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+DONE 1 Fire accidental impact
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+DONE 2 Fire actual fire
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+consolidated report fields incomplete; decomposing 2 requested unit(s)
+consolidated field about_the_insured remains INCOMPLETE
+consolidated field affected_item_name remains INCOMPLETE
+DONE 3 Marine cargo road accident
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+consolidated report fields incomplete; decomposing 2 requested unit(s)
+consolidated field about_the_insured remains INCOMPLETE
+consolidated field affected_item_name remains INCOMPLETE
+DONE 4 Wet cargo
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+consolidated report fields incomplete; decomposing 2 requested unit(s)
+consolidated field about_the_insured remains INCOMPLETE
+consolidated field affected_item_name remains INCOMPLETE
+DONE 5 WTG machinery breakdown
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+consolidated report fields incomplete; decomposing 1 requested unit(s)
+consolidated field about_the_insured remains INCOMPLETE
+DONE 6 Solar electrical damage
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+consolidated report fields incomplete; decomposing 2 requested unit(s)
+consolidated field about_the_insured remains INCOMPLETE
+consolidated field affected_item_name remains INCOMPLETE
+DONE 7 Erection accident
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+consolidated report fields incomplete; decomposing 2 requested unit(s)
+consolidated field about_the_insured remains INCOMPLETE
+consolidated field affected_item_name remains INCOMPLETE
+DONE 8 Theft
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+consolidated report fields incomplete; decomposing 2 requested unit(s)
+consolidated field about_the_insured remains INCOMPLETE
+consolidated field affected_item_name remains INCOMPLETE
+DONE 9 Data-centre equipment damage
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+consolidated report fields incomplete; decomposing 2 requested unit(s)
+consolidated field about_the_insured remains INCOMPLETE
+consolidated field affected_item_name remains INCOMPLETE
+DONE 10 Multiple SI and excess sections
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+DONE 11 Actual statement
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+DONE 12 No statement
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+consolidated report fields incomplete; decomposing 2 requested unit(s)
+consolidated field about_the_insured remains INCOMPLETE
+consolidated field affected_item_name remains INCOMPLETE
+DONE 13 Container damage intact cargo shortage
+relevance re-judge answer for policy.pdf was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+consolidated report fields incomplete; decomposing 2 requested unit(s)
+consolidated field about_the_insured remains INCOMPLETE
+consolidated field affected_item_name remains INCOMPLETE
+DONE 14 Mixed native and scanned policy
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+consolidated report fields incomplete; decomposing 2 requested unit(s)
+consolidated field about_the_insured remains INCOMPLETE
+consolidated field affected_item_name remains INCOMPLETE
+DONE 15 Bilingual policy
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+DONE 16 Cropped statement source
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+consolidated report fields incomplete; decomposing 2 requested unit(s)
+consolidated field about_the_insured remains INCOMPLETE
+consolidated field affected_item_name remains INCOMPLETE
+DONE 17 Conflicting dates
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+DONE 18 Third-party property uncertain interest
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+consolidated report fields incomplete; decomposing 1 requested unit(s)
+consolidated field about_the_insured remains INCOMPLETE
+DONE 19 Preliminary estimate, repair estimate and formal claim
+relevance re-judge answer for policy.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+consolidated report fields incomplete; decomposing 2 requested unit(s)
+consolidated field about_the_insured remains INCOMPLETE
+consolidated field affected_item_name remains INCOMPLETE
+DONE 20 Long affected-items table
+{
+ "EXCESS_SOURCE_CANDIDATES": 32,
+ "EXCESS_SOURCE_CANDIDATES_MISSING": 0,
+ "MATERIAL_FACTS": 351,
+ "MATERIAL_FACTS_ACCOUNTED": 351,
+ "MATERIAL_FACTS_UNACCOUNTED": 0,
+ "SUPPORTED_FIELDS_MISSING": 0,
+ "FABRICATED_STATEMENT_COUNT": 0,
+ "FALSE_STATEMENT_PREAMBLE": 0,
+ "UNRELATED_INVENTORY_IN_AFFECTED_ITEMS": 0,
+ "UNSUPPORTED_CROSS_PERIL_COUNT": 0,
+ "DOCX_PDF_FACTUAL_MISMATCH": 0,
+ "READ_TIME_PAID_CALLS": 0,
+ "WRONG_AMOUNT_ROLE": 0,
+ "WITHHELD_VALUE_PRINTED": 0,
+ "CASE_CROSS_TALK": 0,
+ "SCENARIOS_COMPLETED": 20
+}
+1024 checks, 0 failed

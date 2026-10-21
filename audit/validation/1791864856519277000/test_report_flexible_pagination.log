@@ -1,0 +1,23 @@
+A_short
+  A_short/pdf: 4 pages, unused tail % per page [52, 11, 4, 52]
+  A_short/word: 4 pages, unused tail % per page [48, 9, 5, 37]
+B_medium
+  B_medium/pdf: 7 pages, unused tail % per page [52, 11, 3, 2, 3, 6, 28]
+  B_medium/word: 8 pages, unused tail % per page [48, 9, 4, 3, 2, 3, 4, 65]
+D_long_purview
+  D_long_purview/pdf: 10 pages, unused tail % per page [52, 11, 2, 3, 6, 1, 22, 1, 2, 61]
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_7noatd9n\tools\test_report_flexible_pagination.py", line 398, in <module>
+    main()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_7noatd9n\tools\test_report_flexible_pagination.py", line 351, in main
+    metrics[name]["word"] = check_pages(word, f"{name}/word", n_obs(model), model)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_7noatd9n\tools\test_report_flexible_pagination.py", line 227, in check_pages
+    pages = page_blocks(pdf)
+            ^^^^^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_7noatd9n\tools\test_report_flexible_pagination.py", line 206, in page_blocks
+    for pg in fitz.open(str(pdf)):
+              ^^^^^^^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\pymupdf\__init__.py", line 2990, in __init__
+    raise FileNotFoundError(f"no such file: '{filename}'")
+pymupdf.FileNotFoundError: no such file: 'C:\Users\hp\AppData\Local\Temp\flexpage_7rthe91d\D_long_purview.word.pdf'

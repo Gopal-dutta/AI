@@ -1,0 +1,147 @@
+
+S1 / S2 / S3. A multi-page handwritten Hindi statement, end to end
+  ok   S1 one statement record under the current contract
+  ok   S1 identity: document, every page, content hash
+  ok   S1 maker and date as the statement records them
+  ok   S1 every page accounted for: COMPLETE
+  ok   S1 ordered segments, metadata kept apart: ['letterhead', 'date', 'addressee', 'heading', 'body', 'body', 'body', 'declaration', 'signature']
+  ok   S1 letterhead / date / addressee / heading / signature are metadata, never testimony
+  ok   S1 the record's English == the approved translation
+  ok   S1 letterhead and signature are not quoted
+  ok   S1 a handwritten scan is never verified automatically
+  ok   S1 the full-statement contract holds (coverage incl. metadata, no structural finding)
+  ok   S2 Builder: the complete English statement
+  ok   S2 the saved narrative asset holds the same statement
+  ok   S2 report model: the quotation == the approved translation
+  ok   S2 the substantive paragraph sequence is kept (4 paragraphs)
+  ok   S2 DOCX: Quote ... Unquote == the approved translation
+  ok   S3 DOCX: CIRCUMSTANCES -> STATEMENT OF EYEWITNESS -> NATURE & EXTENT
+  ok   S3 DOCX: the draft label prints BEFORE Quote
+  ok   S3 DOCX: attribution names the maker and date the statement records: 'STATEMENT OF EYEWITNESS Written statement of Qzz Kumar, Proprietor, dated 06-10-2026. Full English translation of the written statement (original in Hindi): Draft English translation — requires source'
+  ok   S3 DOCX: never 'during our survey we met / recorded'
+  ok   S3 DOCX: the label is not part of the quotation
+  ok   S2 PDF: Quote ... Unquote == the approved translation
+  ok   S3 PDF: CIRCUMSTANCES -> STATEMENT OF EYEWITNESS -> NATURE & EXTENT
+  ok   S3 PDF: the draft label prints BEFORE Quote
+  ok   S3 PDF: attribution names the maker and date the statement records: 'STATEMENT OF EYEWITNESS Written statement of Qzz Kumar, Proprietor, dated 06-10-2026. Full English translation of the written statement (original in Hindi): Draft English translation — requires source'
+  ok   S3 PDF: never 'during our survey we met / recorded'
+  ok   S3 PDF: the label is not part of the quotation
+  ok   S3 report model order: circumstances, eyewitness, nature
+  ok   S3 a pending review is a DRAFT with its reasons: [{'code': 'STATEMENT_REVIEW_REQUIRED', 'detail': 'the English text of the statement in qz-proprietor-statement.pdf has not been verified against its source pages - review it under Statement review and approve it'}, {'code': 'STATEMENT_UNREADABLE_UNRESOLVED', 'detail': 'the statement in qz-proprietor-statement.pdf carries 1 unreadable / unclear passage(s) - resolve them from the source or accept them as unreadable when approving'}]
+
+S4 / S5. Review workflow and the release gate
+  ok   S4 an autosave of the handed statement is no approval
+  ok   S4 FINAL is refused with an actionable reason: the statement of record is not ready for a FINAL issue: the English text of the statement in qz-proprietor-statement.pdf has not been verified against its sourc
+  ok   S4 a case record status FINAL does not bypass the review
+  ok   S4 a statement record posted back by the Builder never replaces the current one
+  ok   S4 an edited statement prints as typed, still labelled a draft
+  ok   S4 manual provenance alone is never proof of a faithful translation
+  ok   S12 every generation / render above made zero provider calls
+  ok   S4 an approval that does not accept the [unclear] passage leaves it open
+  ok   S4 the explicit approval clears the statement
+  ok   S4 an approved statement carries no draft label
+  ok   S4 accepting an unreadable passage keeps its marker, nothing is manufactured
+  ok   S4 FINAL issues once the statement is approved
+  ok   S4 DOCX: the approved statement prints unlabelled and complete
+  ok   S4 PDF: the approved statement prints unlabelled and complete
+  ok   S4 the approval persists for the exact version across a reopen
+  ok   S4 a layout-only change keeps the approval
+  ok   S4 a changed transcription withdraws the approval: ['was made for a different transcription of the source']
+  ok   S4 a replaced source document withdraws the approval: ['STATEMENT_REVIEW_REQUIRED', 'STATEMENT_SOURCE_CHANGED', 'STATEMENT_UNREADABLE_UNRESOLVED']
+  ok   S4 ... restored, the approval holds again
+  ok   S5 a hidden statement section blocks FINAL (STATEMENT_SECTION_REMOVED)
+  ok   S5 a deleted statement section blocks FINAL (STATEMENT_SECTION_REMOVED)
+  ok   S4 an edit after the approval withdraws it
+  ok   S5 an emptied statement section blocks FINAL (STATEMENT_SECTION_REMOVED)
+  ok   S12 approvals, generations and renders made zero provider calls
+
+S6 / S7. English typed, bilingual, several makers, none
+  ok   S7 three makers, three statements: ['qz-driver-statement.pdf', 'qz-guard-statement.txt', 'qz-proprietor-statement.pdf']
+  ok   S6 a typed English statement read from digital text is verified word for word
+  ok   S6 the English statement is its own transcription (body + declaration)
+  ok   S7 a bilingual statement needs review
+  ok   S7 one block per maker, never merged
+  ok   S7 DOCX: each maker's complete statement between its own Quote / Unquote
+  ok   S7 DOCX: each block attributed to its own maker
+  ok   S7 DOCX: the two translations awaiting review are labelled, the verified one is not
+  ok   S7 PDF: each maker's complete statement between its own Quote / Unquote
+  ok   S7 PDF: each block attributed to its own maker
+  ok   S7 PDF: the two translations awaiting review are labelled, the verified one is not
+  ok   S7 FINAL waits for every maker's review
+  ok   S7 both approvals (the English one verified) -> FINAL
+  ok   S7 no statement on record: no section, nothing to review
+  ok   S7 no fabricated / empty Quote ... Unquote
+  ok   S7 the case was searched once for a statement
+
+S8. Incomplete and not transcribed
+  ok   S8 the incomplete window is decomposed into its pages (1 + 3 requests): 4
+  ok   S8 the page never completed is MISSING, never 'ready'
+  ok   S8 the hole is marked where the page stands: ['I, Qzz Kumar, am the proprieto', '[source page 2 not transcribed', 'The fire brigade was called on', 'I declare that the above infor']
+  ok   S8 the specific completeness status prints before Quote
+  ok   S8 FINAL waits for the complete statement
+  ok   S8 nothing of the missing page is invented
+  ok   S8 detected but not transcribed: the section stays with its status, no empty quotation
+  ok   S8 ... and FINAL waits for it
+  ok   S8 DOCX: the section prints its status, never Quote ... Unquote
+  ok   S8 PDF: the section prints its status, never Quote ... Unquote
+fire statement regeneration incomplete - the complete statement on record is kept
+  ok   S8 the explicit regeneration ran (billed by design)
+  ok   S8 an incomplete regeneration never replaces the complete statement on record
+  ok   S8 ... and every read names it to the surveyor
+
+S9. The full-statement contract
+  ok   S9 a summary answer is detected (TRANSLATION_SHORTER_THAN_SOURCE): ['SEGMENT_UNTRANSLATED', 'SEGMENT_UNTRANSLATED', 'SEGMENT_UNTRANSLATED', 'TRANSLATION_SHORTER_THAN_SOURCE']
+  ok   S9 ... the full-statement contract FAILS for it
+  ok   S9 ... and it cannot be issued without the surveyor's review
+  ok   S9 a duplicate answer is detected (DUPLICATED_SEGMENT): ['DUPLICATED_SEGMENT']
+  ok   S9 ... the full-statement contract FAILS for it
+  ok   S9 ... and it cannot be issued without the surveyor's review
+  ok   S9 a reorder answer is detected (REORDERED_SEGMENTS): ['REORDERED_SEGMENTS']
+  ok   S9 ... the full-statement contract FAILS for it
+  ok   S9 ... and it cannot be issued without the surveyor's review
+  ok   S9 a summary naming every headline fact fails the contract
+  ok   S9 the approved translation passes it
+fire statement refused: the answer is a summary, not the statement
+  ok   S9 an answer that opens like a summary is never stored as the statement
+  ok   S9 ... the statement on record keeps its section with the not-transcribed status
+
+S10. Sanitizers, summaries elsewhere, stale summaries
+  ok   S10 the quotation keeps 'Rs. 9,74,135/-' untouched (money / names / dates / negation / hearsay)
+  ok   S10 the quotation keeps 'Qzz Kumar' untouched (money / names / dates / negation / hearsay)
+  ok   S10 the quotation keeps 'Qzz Traders' untouched (money / names / dates / negation / hearsay)
+  ok   S10 the quotation keeps '04/10/2026' untouched (money / names / dates / negation / hearsay)
+  ok   S10 the quotation keeps '101' untouched (money / names / dates / negation / hearsay)
+  ok   S10 the quotation keeps 'I did not see the fire start' untouched (money / names / dates / negation / hearsay)
+  ok   S10 the quotation keeps 'but I do not know for certain' untouched (money / names / dates / negation / hearsay)
+  ok   S10 the quotation keeps 'possibly caused' untouched (money / names / dates / negation / hearsay)
+  ok   S10 the quotation keeps 'I was told on the phone' untouched (money / names / dates / negation / hearsay)
+  ok   S10 Circumstances keep the ATTRIBUTED summary of the statement
+  ok   S10 a statement sentence copied word for word outside the quote is removed
+  ok   S10 the summary never replaces the quotation
+  ok   S10 the summaries were written from this text
+  ok   S10 a statement edit marks the summaries written from it stale
+  ok   S10 ... and the Builder is told
+
+S11. The real Builder's statement review
+2026-10-15 11:13:26.124 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-15 11:13:26.124 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-15 11:13:26.124 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-15 11:13:26.125 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-15 11:13:26.125 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-15 11:13:26.125 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-15 11:13:26.125 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-15 11:13:26.125 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-15 11:13:26.125 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+  ok   S11 the Fire Builder renders: []
+  ok   S11 the review shows the complete English text, editable
+  ok   S11 ... beside the original transcription
+  ok   S11 the draft state is shown
+  ok   S11 the explicit approval form (reviewer, comparison, unreadable passages)
+  ok   S11 opening / rendering the Builder approves nothing
+  ok   S11 Approve writes ONE review record bound to the text on screen
+  ok   S11 the backend accepts the Builder's approval
+  ok   S11 an edit after the approval withdraws it on screen
+  ok   S11 ... and the backend agrees
+  ok   S12 zero network / provider calls
+
+fire ila statement contract: 120 checks, 0 failed

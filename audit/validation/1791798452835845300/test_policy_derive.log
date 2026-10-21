@@ -1,0 +1,378 @@
+
+A  policy_taxonomy.json
+  PASS  A  the taxonomy declares itself advisory: candidates only, never coverage
+  PASS  A  no control characters (heredoc-safe reference data)
+  PASS  A  every peril / family / stage / category / subject / expense / basis the taxonomy names is an ontology value []
+  PASS  A  peril -> policy peril groups are one-to-many and 'possible' mappings exist (candidates, not decisions)
+  PASS  A  no case literal in the taxonomy
+  PASS  A  no coverage / admissibility / breach decision stored as taxonomy data
+  PASS  A  every listed claim peril has a mapping entry (unknown stays unknown)
+
+T  trigger graph
+  PASS  T  claim fact -> peril -> insuring -> exclusions -> section -> extensions -> conditions -> interest -> operative value -> valuation -> limits -> deductible, in that order
+  PASS  T  every step names its inputs
+  PASS  T  peril step: claim peril -> policy peril groups by ontology_mapping
+  PASS  T  the operative value keeps policy ids, claim fact ids, method, status, confidence
+  PASS  T  every sublimit / add-on / section conclusion carries its reason codes
+
+S  section mapping
+  PASS  S  a printed heading with a NIL sum insured is not cover
+  PASS  S  the burglary FAMILY's non-response to fire is a candidate only: the section stays open, its wording named (A26)
+  PASS  S  ... with the burglary section's peril scope STATED by the policy, fire is definitively outside it
+  PASS  S  the golden itself: its Section II insuring clause STATES the burglary peril scope — fire outside it, from that clause
+  PASS  S  #12 one fire engages MD AND liability: applicable_sections stays a LIST with roles
+  PASS  S  #12 MD measured by the stock value; the TPL limit governs the liability part (never an SI)
+  PASS  S  #13 BI-only claim: the MD section is NOT engaged (not claimed) although damage occurred
+  PASS  S  #13 the physical MD event is retained in the trigger graph (occurred true, claimed false)
+  PASS  S  #13 the gross-profit value measures the claimed interest; the MD value is a competitor (not claimed)
+  PASS  S  #14 MD + BI: both sections, each with its role
+  PASS  S  #14 each interest measured by its OWN value (resolved per subject; values of different interests never added)
+  PASS  S  #14 each engaged section keeps its own excess (MD monetary, BI time excess)
+  PASS  S  ALOP / BI responds only to interruption caused by insured material damage — which this claim neither states nor denies: open (A25)
+  PASS  S  the golden itself STATES no material damage (a ClaimInterest fact): ALOP definitively not engaged, not granted
+  PASS  S  ... a claim that STATES no material damage: the ALOP section is definitively not engaged
+
+I  insured interest / item mapping
+  PASS  I  #1 the exact scheduled item value is selected over the section total (total kept as parent)
+  PASS  I  #32 a partial identifier matching two scheduled items -> item_unresolved (both kept, parent kept)
+  PASS  I  identifier matching is boundary-safe: X-1 never matches X-12
+  PASS  I  two equal amounts: the subject decides (finished goods -> stock), never the figure
+  PASS  I  #31 per-location values and no claim location -> unresolved, the location is the missing fact
+  PASS  I  ... the claim's own location resolves it (every address word matched)
+  PASS  I  #37 the section insures building / stock only: the damaged computer is not an insured subject
+  PASS  I  #37 no scheduled value measures the subject and the section scope is unstated -> not found, never guessed
+
+O  primary operative value
+  PASS  O  #2 the section value is selected when no narrower value exists (confidence medium, confirmable)
+  PASS  O  #11 six nodes print 10 Cr: the 4 Cr stock value is operative; total parent, limit, add-on, premium, deductible each apart
+  PASS  O  #5 an add-on limit is never the primary SI (its own lifecycle: triggered only once the damage is shown insured)
+  PASS  O  #6 a deductible is never the SI (it is the excess)
+  PASS  O  #7 a premium is never the SI
+  PASS  O  #8 the claim estimate stays claim-side: listed as a claim value, never a derivation role
+  PASS  O  #40 two grounded values for one subject, no relation -> conflict_unresolved, both kept, nothing chosen
+
+L  limits / sublimits / floater
+  PASS  L  #3 the shared floater value measures the stock; no per-location value is invented or allocated
+  PASS  L  #3 the floater mapping says 'shared', names the matched member location and cites the floater relation
+  PASS  L  #4 the location limit is a separate narrower cap on the operative value (triggered: loss at a location)
+  PASS  L  transit: the rail / road per-conveyance limit triggers; the location limit does not (the loss is in a conveyance)
+  PASS  L  erected works: the conveyance limit does not apply (stage stated); a Location Clause with no wording in the model stays wording-dependent (its catalogue regime is a candidate)
+  PASS  L  ... the golden's Location Clause STATES its scope (before shipment / after discharge): erected works lie outside it
+  PASS  L  site storage: the location clause is only potentially applicable (wording-dependent, never definite)
+  PASS  L  a sublimit keeps its own amount and currency; nothing is recomputed
+  PASS  L  a liability claim is measured by the liability limit; no insured value is operative
+
+D  add-on lifecycle
+  PASS  D  #35 incurred but not claimed stays not claimed (incurred never implies claimed)
+  PASS  D  #36 claimed but unsupported -> claimed_pending_support (claimed never implies supported)
+  PASS  D  #34 an expense claimed with no extension in the policy is surfaced; an unsupported expense stays pending
+  PASS  D  'applicable' only when granted, triggered, claimed AND supported
+  PASS  D  an extension printed 0 is not granted
+  PASS  D  the section's STATED peril scope excludes the loss (no insured material damage) -> the add-on is not triggered
+  PASS  D  debris after a flood: granted and triggered, not claimed — and 'claimed' is never set without claim evidence
+  PASS  D  a policy grant never creates an expense fact
+
+X  exclusions
+  PASS  X  #19 a REPORTED cause mentioning wear -> potential engagement, effect pending facts (never 'excludes')
+  PASS  X  a CONFIRMED wear-and-tear cause engages the exclusion; with only its TITLE in the model the effect waits for the wording
+  PASS  X  ... with the exclusion's WORDING in the model and a confirmed cause: direct engagement, excludes
+  PASS  X  breakdown with no cause shown -> insufficient facts + the missing fact; presence is not engagement
+  PASS  X  #20 exclusion wording referenced but absent: unresolved, listed missing, never filled from a catalogue
+  PASS  X  an exclusion whose peril the claim does not name is not triggered
+  PASS  X  an exclusion the taxonomy cannot characterise stays open (low confidence), never engaged
+
+W  warranties / conditions
+  PASS  W  #21 warranty present, compliance OBSERVED (joint inspection) -> verified
+  PASS  W  #22 evidence of a torn tarpaulin is a non-compliance CANDIDATE; compliance stays unknown (breach never inferred)
+  PASS  W  #22 no evidence -> compliance unknown, the missing fact named
+  PASS  W  the insured's own statement of compliance is not an observation: stays unknown
+  PASS  W  the storage warranty does not apply to erected works (stage outside its scope)
+  PASS  W  no fixture ever infers a breach
+
+E  excess engine
+  PASS  E  #23 fixed excess: Rs 25,000 computed from its own printed marker
+  PASS  E  #24 percentage of SI: computed on the uniquely grounded operative value
+  PASS  E  #24 percentage of claim: the base is a claim-side amount -> FORMULA_BASE_UNRESOLVED, never a figure
+  PASS  E  #25 min / max applied (5% of 1 Cr capped at the stated maximum)
+  PASS  E  #26 referenced minimum resolved through the P4 reference (10% of 10 L < testing excess 2 L -> 2 L)
+  PASS  E  #27 unresolved base: the provision is selected, its figure is not computed
+  PASS  E  no excess provision -> status none (never invented)
+  PASS  E  #18 testing phase unknown: storage/erection vs testing excess -> requires_confirmation, missing testing commencement
+  PASS  E  #17 testing claim: the testing-period excess (narrower stage scope) governs; the general one is rejected with its reason
+  PASS  E  #16 storage flood: the Acts-of-God excess overrides; the testing excess is not a candidate (stage known)
+  PASS  E  #15 transit: the cargo excess of the transit section; site excesses never considered
+  PASS  E  two equally general excess provisions -> requires_confirmation (never the numerically convenient one)
+
+C  currency / co-insurance
+  PASS  C  #28 USD sum insured, INR minimum and INR claim: no arithmetic across currencies without a stated rate
+  PASS  C  #29 a rate the policy STATES converts (1% of USD 10 L at 83.25 = Rs 8,32,500), and the conversion is recorded
+  PASS  C  an unknown-currency sum insured is never given a currency to compute with
+  PASS  C  #30 co-insurance: the 100% value stays operative; the shares are exposed separately
+
+N  endorsement state
+  PASS  N  #9 a strong (P4-proven) effect in force on the loss date: the revised value is operative
+  PASS  N  #10 same number + later document, effect unproven -> conflict_unresolved (never latest-wins)
+  PASS  N  #38 an endorsement effective AFTER the loss: the original value stays operative
+  PASS  N  an expired effect never governs
+  PASS  N  #39 loss date missing: an effect's force cannot be judged -> requires_confirmation, the date named
+  PASS  N  the P4 effect state governs: an effect P4 left unresolved stays unresolved in P6
+  PASS  N  an amending document's sum insured with no stated scope and no relation competes: the base never wins silently either
+
+F  conflicts / confirmation / confidence / period
+  PASS  F  #33 unknown peril under a named-peril section: nothing definite; the value stays a candidate; cause named missing
+  PASS  F  the supplied policy expired before the loss: operative policy unconfirmed (never assumed renewed)
+  PASS  F  a stated policy position that the loss date contradicts is a FACT_CONFLICT, never silently resolved
+  PASS  F  a loss inside a printed break period is not covered (policy period input fails)
+  PASS  F  no policy state supplied: the period input says 'not_supplied' (never 'ok') and confidence is capped
+  PASS  F  confidence gate: resolved on grounded dependencies is high; conflicts / unresolved items are low
+  PASS  F  no conclusion is 'resolved' at low / unknown confidence (model-enforced)
+  PASS  F  a covered peril is never inferred from an unknown cause
+  PASS  F  coverage status != admissibility: a covered flood with an open storage warranty is not yet admissible
+
+M  must_not_infer
+  PASS  M  amount equality cannot prove an SI relation (the 10 Cr limit / total / premium stay apart)
+  PASS  M  a claim value cannot become the policy SI
+  PASS  M  the latest endorsement cannot win by date / order alone
+  PASS  M  an unknown / untied location cannot trigger a location limit
+  PASS  M  an unknown phase cannot trigger a testing provision or an off-site storage extension (nor rule it out)
+  PASS  M  missing wording cannot be replaced from a catalogue
+  PASS  M  physical damage cannot imply an MD claim when the insured claims BI only
+  PASS  M  a policy grant cannot imply the expense was incurred
+  PASS  M  an incurred expense cannot imply it is claimed
+  PASS  M  a claimed expense cannot imply it is supported
+  PASS  M  exclusion presence cannot imply engagement
+  PASS  M  warranty presence (or a torn tarpaulin) cannot imply breach
+  PASS  M  an insurer's share cannot reduce the 100% risk SI
+  PASS  M  the same number in several nodes cannot select by value
+
+K  closure-audit regressions
+  PASS  K  exclusion wording phrased negatively ('shall not be liable for ... theft') is still read (policy text is never negation-filtered)
+  PASS  K  a cover indicator printed NO denies its peril group
+  PASS  K  a schedule item number '1' is never 'found' in free text ('1 motor burnt'): only real identifiers are searched
+  PASS  K  an ambiguous loss date whose every reading falls in the effect window still decides the effect
+  PASS  K  readings on both sides of the effective date -> requires_confirmation (DATE_PARSE_AMBIGUOUS, not 'missing')
+  PASS  K  a consequential-loss exclusion with BI claimed: its effect is the wording's (open question C6); MD cover never excluded by it
+  PASS  K  one subject resolved + one unresolved: the resolved subject's value keeps its operative role
+  PASS  K  a limit of a section whose response is open is not_determined (never 'not triggered')
+  PASS  K  parent confidence follows its evidence: inferred (same section + total label) medium, strong relation high
+  PASS  K  a claim that does not say what was damaged is never 'different interest / not admissible' — the fact is missing
+  PASS  K  a policy model with no sections is not evaluated as 'not insured'
+  PASS  K  one of several candidate perils denied by an indicator: the section stays engaged, coverage requires confirmation
+  PASS  K  every concept an exclusion names is judged: faulty design (confirmed) governs; the losing concept adds no noise
+  PASS  K  the excess of a section the loss does not engage is named as rejected with its reason (negative reasoning)
+  PASS  K  #15 transit through a FULL P5 claim model (phase + cause + vehicle wording): transit section, conveyance limit, cargo excess
+  PASS  K  every derived conclusion carries method, inputs, status, confidence and reason codes []
+
+Q  reopened closure audit (A22 - A28)
+  PASS  Q  A22 AOG + testing excess, AOG during testing -> a candidate, and it governs
+  PASS  Q  A22 AOG + testing excess, AOG during STORAGE -> NOT a candidate (the stage dimension fails)
+  PASS  Q  A22 AOG + testing excess, FIRE during testing -> NOT a candidate (the peril dimension fails)
+  PASS  Q  A22 AOG known + stage UNKNOWN -> maybe: requires_confirmation (vA, vG) naming the stage
+  PASS  Q  A22 testing known + peril UNKNOWN -> maybe: requires_confirmation (vA, vG)
+  PASS  Q  A22 a '/'-separated label lists ALTERNATIVES ('AOG claims / maintenance claims'): an AOG loss meets it whatever the stage
+  PASS  Q  A22 item AND stage: a transformer damaged during erection is outside a 'transformers during testing' excess
+  PASS  Q  A23 a 'storage and erection' excess alone does NOT automatically apply to a testing loss
+  PASS  Q  A23 explicit wording 'storage, erection and testing' establishes the testing scope
+  PASS  Q  A23 storage/erection + testing provisions, boundary unclear (awaiting integrated testing) -> requires_confirmation
+  PASS  Q  A23 a loss IN testing: the provision naming that stage governs whichever way C5 is answered
+  PASS  Q  A23 the taxonomy never maps storage / erection wording onto testing / commissioning as a literal scope
+  PASS  Q  A24 consequential-loss exclusion (title only), BI claimed: effect NOT 'restricts' — unknown_pending_facts
+  PASS  Q  A24 ... its effect on the claimed interest is named missing; the MD section's cover is not demoted by it
+  PASS  Q  A24 ... even with wording naming consequential loss the effect on this claim stays open (no hidden answer)
+  PASS  Q  A24 no business interruption (stated): the consequential-loss exclusion is not triggered
+  PASS  Q  A25 unknown stage: the off-site storage extension is NOT 'not_triggered' (trigger unknown)
+  PASS  Q  A25 ... an independent grounded fact (the item is INSTALLED) rules the off-site trigger out
+  PASS  Q  A25 ... a KNOWN off-site stage triggers it, and the granted extension extends its section to that stage
+  PASS  Q  A25 ... a KNOWN incompatible stage -> not_triggered
+  PASS  Q  A25 unknown stage, no conveyance evidence: the transit section is OPEN (engaged unknown) and the fact named
+  PASS  Q  A25 ... and its conveyance limit is never 'not_triggered'
+  PASS  Q  A25 ... the item INSTALLED at site: the conveyance limit is not triggered and the transit section not engaged
+  PASS  Q  A25 an OPEN section keeps its exclusion open for the facts (never 'not triggered' because the section is open)
+  PASS  Q  A25 ... its warranty applicability stays 'unknown' (never 'false' for an open section)
+  PASS  Q  A25 ... with no section engaged and one open, neither the operative value nor the excess is 'none'
+  PASS  Q  A25 an extension section attached to an OPEN primary section is open too (never 'not engaged')
+  PASS  Q  A25 BI with material-damage occurrence NOT stated: the BI section is open (never 'no damage, not triggered')
+  PASS  Q  A25 ... and the MD section is open, not 'different interest' (the claim never says no damage occurred)
+  PASS  Q  A25 third-party loss NOT stated either way: the liability section is open, not 'no third-party loss'
+  PASS  Q  A25 an expense-triggered extension with no expense fact is NOT 'not_triggered' (trigger unknown)
+  PASS  Q  A25 ... a stated 'no air freight incurred' rules it out
+  PASS  Q  A25 customs-duty extension: nothing states the property's origin -> trigger unknown, never 'not triggered'
+  PASS  Q  A25 ... 'indigenous' material rules it out; 'imported' triggers it
+  PASS  Q  A25 an unknown cause never rules out a war exclusion (insufficient facts, not 'not triggered')
+  PASS  Q  A25 the Location Clause's catalogue regime never decides it: erected works -> potentially applicable
+  PASS  Q  A26 property_damage family + granted section + NO peril wording / indicator: the taxonomy does NOT prove fire cover
+  PASS  Q  A26 ... the section stays the route (engaged) and its insuring wording is the missing fact
+  PASS  Q  A26 ... nor flood cover
+  PASS  Q  A26 ... grounded insuring WORDING naming the peril resolves it (covered)
+  PASS  Q  A26 ... an explicit cover INDICATOR resolves it
+  PASS  Q  A26 ... a grounded PERIL SCOPE resolves it (fire covered; theft outside the stated scope -> not engaged)
+  PASS  Q  A26 the family's catalogue NON-response is a candidate too: theft under a fire section with no wording is OPEN
+  PASS  Q  A26 an all-risks PROGRAM family is a candidate basis only; all-risks insuring wording resolves it
+  PASS  Q  A26 a peril the insuring wording EXCLUDES is never read as granted
+  PASS  Q  A26 burglary family with NO forcible-entry wording: the taxonomy never manufactures the condition
+  PASS  Q  A26 ... the catalogue's candidate condition is only a surveyor note (a finding), never an admissibility input
+  PASS  Q  A26 ... policy WORDING establishing the condition imposes it: no forcible evidence -> requires_confirmation; 'broke open' -> met
+  PASS  Q  A26 a known transit loss under the erection section, whose stage scope the policy does not state: OPEN, not 'not engaged'
+  PASS  Q  A26 ... with a STATED stage scope the same loss is definitively outside it (not engaged, STAGE_NOT_TRIGGERED)
+  PASS  Q  A26 a CANDIDATE subject family (P5) outside the section's stated subjects is open, never 'not insured'
+  PASS  Q  A27 accident + post-accident theft: two event-scoped derivations
+  PASS  Q  A27 ... the theft peril does not reach the accident event (E1: general excess; theft excess rejected on the peril)
+  PASS  Q  A27 ... the theft event bears the theft excess
+  PASS  Q  A27 ... claim level: each event keeps its own excess (never one chosen from mixed facts)
+  PASS  Q  A27 fire followed by water damage: the fire event is covered on its own facts
+  PASS  Q  A27 ... the water event does not inherit the fire peril (its own peril; not covered by fire wording alone)
+  PASS  Q  A27 ... claim level stays open; whether E2 is a consequence of E1 (one occurrence or two) is named missing
+  PASS  Q  A27 MD event -> BI consequence: the BI event engages the BI section THROUGH the explicit relation
+  PASS  Q  A27 ... claim level: MD and BI sections, each interest measured by its own value
+  PASS  Q  A27 ... without the relation the BI event cannot borrow E1's damage (its BI section is not engaged)
+  PASS  Q  A27 two events at different stages: the site event routes to the erection section, the transit event to the transit section
+  PASS  Q  A27 ... each event its own excess (site flood: AOG; transit: cargo); the claim level never picks one
+  PASS  Q  A27 one event covered, another unresolved: E1 covered, E2 open, the claim level requires confirmation
+  PASS  Q  A27 exclusion evidence in E1 (confirmed wear and tear) excludes E1 only; the unrelated fire (E2) stays covered
+  PASS  Q  A27 ... at claim level the exclusion never excludes the whole claim
+  PASS  Q  A28 a stated-rate conversion is an evidence NOTE, never a 'missing' dependency
+  PASS  Q  A28 every DerivationInfo.missing entry in every fixture derivation is a declared missing-information fact
+  PASS  Q  A28 the model refuses a derivation whose trail lists an undeclared 'missing' entry
+  PASS  Q  A28 a claim-amount excess base names the claim amount as its missing dependency; the explanation is a note
+  PASS  Q  A29 an item-scoped excess matches only when EVERY damaged item is within it (transformer + cable -> maybe, not 'yes')
+  PASS  Q  A29 ... a loss to the transformer alone meets it
+  PASS  Q  A30 a BI policy with NO material-damage section in the model: the damage proviso is open, never 'not insured damage'
+  PASS  Q  A31 a sectionless liability limit with third-party loss NOT stated either way is not 'not triggered'
+  PASS  Q  A31 ... a claim stating no third-party loss rules it out
+  PASS  Q  A32 damaged items stated WITHOUT surrounding property: the surrounding-property extension is not 'not_triggered'
+  PASS  Q  A32 ... surrounding property among the damaged items triggers it
+  PASS  Q  A32 a per-person limit: stated property damage with injury NOT stated either way is not 'not_triggered'
+  PASS  Q  A32 ... a claim stating no third-party loss rules it out
+  PASS  Q  A32 ... a stated bodily injury triggers it
+  PASS  Q  A33 an add-on-covers section with no material-damage section in the model is OPEN, never 'not engaged'
+  PASS  Q  A33 an extension triggered by insured material damage, with no material-damage cover in the model: trigger open
+  PASS  Q  A34 MD covered + BI excluded (a section-specific exclusion): claim-level coverage is NOT 'covered' — it is the known mixture 'mixed' (C10), never requires_confirmation merely because the parts differ
+  PASS  Q  A34 ... and one section's exclusion does not make the WHOLE claim prima facie not admissible (a known mixture)
+  PASS  Q  A34 ... the split is a SEVERAL_SECTIONS finding naming both sections (an explanation, never a 'missing' fact)
+  PASS  Q  A34 ... a general exclusion excluding EVERY carrying section: 'excluded' and the exclusions input fails
+  PASS  Q  A34 a BI-only claim (material damage stated UNCLAIMED): the unclaimed damaged subject never fails the claim
+  PASS  Q  A34 stock insured + a damaged van no value measures: insured_subject is NOT 'ok' and the van's question is named
+  PASS  Q  A34 MD + BI both CLAIMED under a policy with no BI section: claimed_interest is NOT 'ok' (the BI part is carried by nothing)
+  PASS  Q  A34 a live liability section never stands for an established BI part only an OPEN section may carry
+  PASS  Q  A34 ... the uninsured damaged gearbox (claim status unknown) is a question, never a failed claim
+  PASS  Q  A34 ... an exclusion of an OPEN section never fails a claim a live section covers
+  PASS  Q  A35 site regime + grounded all-risks wording + stage UNKNOWN: routed, but coverage requires_confirmation naming the stage
+  PASS  Q  A35 ... a KNOWN stage within the regime: covered
+  PASS  Q  A35 ... conflicting / unstated stage evidence never becomes 'covered'
+  PASS  Q  A36 C7: a '% of claim amount' base never presumes WHICH claim amount (claimed / assessed / adjusted) — it stays the question
+
+P  P6 normalisation (C10 mixed, A37 - A43)
+  PASS  P  C10 combine: equal definite parts keep their result
+  PASS  P  C10 combine: DIFFERENT definite parts are a known mixture, 'mixed' (covered + excluded, covered + not_granted, excluded + not_granted, admissible + not admissible)
+  PASS  P  C10 combine: an OPEN part keeps the whole open — covered + requires_confirmation and mixed + requires_confirmation are requires_confirmation; not_determined wins over both; nothing to combine is not_determined (never a default)
+  PASS  P  C10 'mixed' is a control value of coverage_status / claim_admissibility / admissibility_outcome, documented INTERNAL
+  PASS  P  C10 E1 accident covered + E2 subsequent theft excluded: each event keeps its own result
+  PASS  P  C10 ... the claim level is the known mixture: coverage AND admissibility 'mixed', never requires_confirmation merely because the events differ, and no missing fact is invented for it
+  PASS  P  C10 ... no cross-triggering: the theft exclusion excludes the theft event only; the accident event is untouched by it
+  PASS  P  C10 E1 covered + E2 unresolved: requires_confirmation (an open part is never a 'mixed' result)
+  PASS  P  C10 MD covered + BI not granted (its section printed, not insured): each part keeps its result — S1 covered, S2 not engaged / not granted
+  PASS  P  C10 ... claim level 'mixed' for coverage and admissibility; the claimed-interest input is 'mixed' (BI definitively carried by no section), never 'ok' and never requires_confirmation
+  PASS  P  C10 ... the SEVERAL_SECTIONS finding names the covered section and the not-granted interest with its reason
+  PASS  P  C10 MD excluded + BI not granted: coverage 'mixed' (two different definite results) — and with no covered part the coverage input FAILS: prima facie NOT admissible
+  PASS  P  A37 P4 nodes 'stage:storage' + 'stage:erection' on a TESTING loss: the boundary question (C5) is named, never answered
+  PASS  P  A37 ... an ERECTION loss meets the 'erection' node (never dropped for not being a literal risk-stage name)
+  PASS  P  A37 a peril node in P4's words ('peril:machinery_breakdown') is read through the excess peril table: a breakdown loss meets it, a fire loss is rejected on the peril
+  PASS  P  A37 ... 'peril:theft' meets a theft / burglary loss
+  PASS  P  A37 a scope node NO table reads is a question naming it (requires_confirmation), never 'no'
+  PASS  P  A38 no policy state in the model: the period input is not_supplied and admissibility stays requires_confirmation, naming the policy period
+  PASS  P  A38 ... the same claim with the period supplied (loss inside it) is prima facie admissible
+  PASS  P  A39 a stated 'earthquake' scope never covers a flood, a stated 'storm' scope never covers a flood (a shared acts-of-god / STFI umbrella is not a grant): the section is outside its stated scope
+  PASS  P  A39 ... a loss peril OF the stated kind is inside it (cyclone within storm; flood within flood)
+  PASS  P  A39 ... a loss peril only POSSIBLY of the stated kind (leakage vs bursting / overflowing) is the wording's question, named
+  PASS  P  A39 a limit stated for 'storm' is never ruled out for a cyclone (a kind of storm)
+  PASS  P  A39 an excess stated for 'storm' is not a flood excess (rejected on the peril; the general excess governs)
+  PASS  P  A40 wording naming flood grants a flood loss, never a storm loss
+  PASS  P  A40 a 'Flood cover: NO' indicator denies a flood loss, never a storm loss the wording grants
+  PASS  P  A40 a flood exclusion excludes a flood loss, never engages a storm loss
+  PASS  P  A40 a fire excess is not an explosion excess (rejected on the peril); it governs a fire loss
+  PASS  P  A40 wording naming collision grants a collision, never a derailment
+  PASS  P  A41 a section's stated stage scope with a BOUNDARY: a loss at the boundary stage is open (WORDING_AMBIGUOUS), its question named — never covered, never 'not engaged'
+  PASS  P  A41 ... a stage named literally is inside (covered); a stage beyond scope AND boundary is outside; without a stated boundary the same testing loss is outside the stated scope
+  PASS  P  A41 a limit's stated scope with a boundary: a boundary-stage loss is potentially_applicable (WORDING_AMBIGUOUS, named); beyond it not_triggered; the boundary is kept on the decision's scope
+  PASS  P  A41 a limit 'as per' a named clause takes that clause's STATED scope: outside it not_triggered (the clause in the decision's policy ids); at its boundary potentially_applicable
+  PASS  P  A41 ... the same clause WITHOUT a stated scope: the catalogue regime is a candidate only — never 'not_triggered' (C4)
+  PASS  P  A41 an excess's stated scope with a boundary: a boundary-stage loss is a named question; beyond it the excess is rejected
+  PASS  P  A41 the model refuses a boundary with no stated scope, and a stage named both literally and at the boundary
+  PASS  P  A42 'installed' + 'not yet taken over': the placing facts intersect inside the site regime — covered, in either order
+  PASS  P  A42 ... either placing fact ALONE still leaves the stage open (A35): requires_confirmation, the stage named
+  PASS  P  A42 ... contradictory placing facts (an EMPTY intersection) decide nothing: no position, the stage stays open
+  PASS  P  A42 every placing kind's stages are ontology risk stages; the not-taken-over kind reaches transit (it never places the property at the site on its own)
+  PASS  P  A43 an uncharacterised exclusion whose wording names the loss peril (explosion): potential, effect for its wording — the section and the claim require confirmation, the exclusions input is open and the question is named
+  PASS  P  A43 ... one naming ANOTHER peril, or none, stays insufficient_facts and does not demote the cover (prima facie)
+  PASS  P  A43 ... a present exclusion whose TITLE names the loss peril is potential too (its wording decides the effect)
+  PASS  P  A43 ... an unknown loss peril never engages it (A25)
+
+G  golden replay (tools/policy_replay.py)
+  PASS  G  normative ex_resolved_sfsp_stock_fire                  PASS
+  PASS  G  normative ex_uncertain_base_vs_extension_si            PASS
+  PASS  G  normative syn_claim_value_trap                         PASS
+  PASS  G  normative syn_endorsement_evidenced                    PASS
+  PASS  G  normative syn_endorsement_unevidenced                  PASS
+  PASS  G  normative syn_floater_shared_si                        PASS
+  PASS  G  normative syn_identical_amounts                        PASS
+  PASS  G  normative syn_mb_item_unresolved                       PASS
+  PASS  G  normative syn_mce_A_inland_transit                     PASS
+  PASS  G  normative syn_mce_B_flood_site_storage                 PASS
+  PASS  G  normative syn_mce_C_flood_erected                      PASS
+  PASS  G  normative syn_mce_D_testing_failure                    PASS
+  PASS  G  normative syn_mce_E_third_party                        PASS
+  PASS  G  normative syn_mce_F_alop_only                          PASS
+  PASS  G  normative syn_mce_G_excess_requires_confirmation       PASS
+  PASS  G  normative syn_package_fire                             PASS
+  PASS  G  normative syn_package_theft                            PASS
+  PASS  G  17 normative goldens, every must_not_infer statement machine-checked (none UNCHECKED)
+  PASS  G  17 / 17 normative goldens PASS — every definite expectation rests on the golden's OWN policy / claim evidence (P6 normalisation); none REVIEW, none FAIL
+  PASS  G  a normative golden is REVIEW only through derivation_review.json, and every listed flag still mismatches (none stale)
+  PASS  G  the review registry holds no active flag (every expectation of the reopened audit is supported by evidence)
+  PASS  G  every review flag names its rule, why the golden's own truth does not support it, and how to resolve it
+  PASS  G  the REVIEW mechanism still works: flagged mismatch REVIEW, stale flag FAIL, unflagged FAIL, a failed gate never flaggable {'flagged': 'REVIEW', 'stale': 'FAIL', 'none': 'FAIL', 'gate': 'FAIL'}
+  PASS  G  no must_not_infer / uncertainty / link gate is ever flagged: all hold on every normative golden
+  PASS  G  7 real goldens replayed as DRAFT / advisory, never normative
+        advisory AKG_DL_26-27_03790       claim_admissibility prima_facie_admissible != requires_confirmation; missing_information lacks 'evidence of forcible and violent entry'
+        advisory AKG_DL_26-27_03843       coverage_status requires_confirmation != covered; claim_admissibility requires_confirmation != prima_facie_admissible
+        advisory AKG_DL_26-27_03887       coverage_status requires_confirmation != covered; claim_admissibility requires_confirmation != prima_facie_admissible; excess.candidates ['v4'] != ['v4', 'v5']
+        advisory AKG_DL_26-27_03888       coverage_status requires_confirmation != covered; claim_admissibility requires_confirmation != prima_facie_admissible; excess.candidates ['v4'] != ['v4', 'v5']
+        advisory AKG_DL_26-27_03989       missing_information lacks 'money-in-transit vs in-premises cover and its limit'
+        advisory AKG_DL_26-27_04118       coverage_status requires_confirmation != covered; claim_admissibility requires_confirmation != prima_facie_admissible; excess.candidates ['v4'] != ['v4', 'v5']
+        advisory AKG_MB_26-27_03986       coverage_status requires_confirmation != covered; sublimit v6 not_determined != not_triggered; sublimit v7 not_determined != not_triggered
+  PASS  G  no golden's banned label is ever operative primary; every must_extract present; links clean
+  PASS  G  the replay never modifies a golden
+
+R  03986 regression (the committed golden; no case literal in the engine)
+  PASS  R  CEV components stay structurally related (component roles)
+  PASS  R  the extension SI does NOT replace the CEV: conflict_unresolved, both kept
+  PASS  R  rail / road and air / sea transit limits never primary, and never triggered without evidence of carriage
+  PASS  R  TPL never primary
+  PASS  R  debris / professional fees / off-site storage remain separate add-on nodes
+  PASS  R  the Location Clause is only potentially applicable (wording-dependent)
+  PASS  R  Memo 6 stays missing; the AOG excess governs the flood
+  PASS  R  the price-rise element is claimed; its trigger (insured damage) waits on the open loss stage (A25 / A35)
+  PASS  R  none of it is encoded by case (no case literal)
+  SKIP  stored 03986 replay: storage/ absent in this checkout (local-only data) — the committed golden above is the regression; nothing pretends a local replay happened
+
+J  model / serialisation / determinism
+  PASS  J  every fixture derivation round-trips through JSON (201)
+  PASS  J  check_links clean on every fixture
+  PASS  J  one role per value
+  PASS  J  no never_operative_primary concept ever takes an operative role
+  PASS  J  deterministic: identical derivations under different hash seeds
+  PASS  J  deterministic: all 201 fixture derivations (multi-event included) identical under three hash seeds and in-process
+  PASS  J  a non-model input is refused
+
+Z  no case / family literal, offline, unwired
+  PASS  Z  derive.py holds no family / peril / stage / subject / category literal — they live in the taxonomy []
+  PASS  Z  no case / insurer literal in derive.py
+  PASS  Z  no family- / insurer- / case-specific branch
+  PASS  Z  derive.py imports no provider / pipeline / network module ['__future__', 'backend.policy_engine', 'backend.policy_engine.claim', 'copy', 'dataclasses', 'functools', 'io', 'json', 'os', 're', 'typing']
+  PASS  Z  P5 still takes no policy input (the claim model stays policy-independent)
+  PASS  Z  POLICY_ENGINE still defaults to v1
+  PASS  Z  only the approved P7 integration points name the engine, through their approved names (plan 15.1) []
+  PASS  Z  no pipeline / OCR / API module was loaded by the derivation
+  PASS  Z  no provider path in P6 (deterministic only)
+
+326 checks, 0 failed

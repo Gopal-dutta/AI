@@ -770,6 +770,66 @@ def style_prose(text, keep=()) -> str:
     return "\n".join(lines)
 
 
+# Identifier LABELS that stay upper case inside a restyled segment ('GSTIN 10AB...').
+_SEGMENT_KEEP = frozenset(("GSTIN", "IFSC", "PIN", "CIN", "MSME", "UDYAM", "NEFT", "RTGS",
+                           "KYC", "UPI", "IFS", "PAN", "TIN", "VAT", "HSN", "SAC", "IEC"))
+
+
+def _segment_word(tok: str) -> bool:
+    """A SHOUTED WORD: >= 3 upper-case letters with a vowel that is not a protected
+    acronym, an identifier label or a unit ('BUXAR', 'TRADERS'; never 'CCTV', 'GSTIN',
+    'KW', 'SGL')."""
+    core = tok.strip(".'&/-")
+    letters = re.sub(r"[-/']", "", core)
+    return (len(letters) >= 3 and letters.isalpha() and letters.isupper()
+            and bool(re.search(r"[AEIOU]", letters)) and core not in PROTECTED_TOKENS
+            and core not in _SEGMENT_KEEP and core not in _UNIT_CANON)
+
+
+def deshout_segments(text, keep=()) -> str:
+    """Natural capitalisation of a SHOUTED SEGMENT inside an otherwise mixed-case
+    sentence -- an address, a person's / business / bank name pasted in capitals
+    ('... at A/C NO- 508/2, AT- ARA BUXAR ROAD, ... BIHAR, 802301, in the presence of
+    ...' -> '... at A/C No- 508/2, At- Ara Buxar Road, ... Bihar, 802301, ...'). A segment
+    is a run of upper-case tokens holding at least TWO shouted words (_segment_word); it
+    is Smart-Title-cased by the one restyler (protected acronyms, units after a figure,
+    identifiers glued to a digit, initials, vowel-less tokens kept; digits and
+    punctuation untouched). A lone capitalised word, an acronym pair ('HDFC BANK') and
+    mixed-case text are never touched; `keep` restores the case's own names in their
+    own casing. Spelling never changes. Idempotent. Not for testimony (the statement
+    has its own preservation contract) or a whole shouting sentence (style_prose)."""
+    if not text or not isinstance(text, str):
+        return text
+    lines = []
+    for ln in text.split("\n"):
+        runs, cur = [], []
+        for m in _TOKEN_RE.finditer(ln):
+            if m.group(0).upper() == m.group(0):
+                cur.append(m)
+            elif cur:
+                runs.append(cur)
+                cur = []
+        if cur:
+            runs.append(cur)
+        changed = False
+        for run in reversed(runs):
+            words = [m for m in run if _segment_word(m.group(0))
+                     and not (m.start() > 0 and ln[m.start() - 1].isdigit())
+                     and not (m.end() < len(ln) and ln[m.end()].isdigit())]
+            if len(words) < 2:
+                continue
+            a, b = run[0].start(), run[-1].end()
+            ln = ln[:a] + _restyle(ln[a:b], True, ()) + ln[b:]
+            changed = True
+        if changed:
+            for k in keep or ():
+                k = str(k or "").strip()
+                if len(k) >= 3:
+                    ln = re.sub(re.escape(k), lambda _m, _k=k: _k, ln, flags=re.I)
+        lines.append(ln)
+    return "\n".join(lines)
+
+
 _ABBREV_END_RE = re.compile(
     r"(?:\b(?:pvt|ltd|co|no|nos|mr|mrs|ms|dr|shri|smt|sr|jr|st|rs|vs|etc|m/s|inc|corp)\.|"
     r"\b[A-Za-z]\.)$", re.I)

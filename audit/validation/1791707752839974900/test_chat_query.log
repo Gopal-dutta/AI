@@ -1,0 +1,80 @@
+========================================================================
+CHAT QUERY + DOCUMENT-AGNOSTIC INTAKE
+mode=local  indexed case=none
+========================================================================
+
+1. Vector retrieval
+  FAIL  indexed case available  -- no ingested session in storage/
+
+2. Keyword retrieval
+  FAIL  indexed case available  -- no ingested session
+
+3. Provenance
+  FAIL  indexed case available  -- no ingested session
+
+4. Case isolation
+Cloud Qdrant search failed: OFFLINE_VALIDATION_REFUSED: PROTECTED_WORKSPACE_MUTATION
+  PASS  unknown case 'no_such_case_xyz' retrieves nothing
+Cloud Qdrant search failed: OFFLINE_VALIDATION_REFUSED: PROTECTED_WORKSPACE_MUTATION
+  PASS  unknown case 'AKG_LOOKALIKE_00000' retrieves nothing
+  PASS  retrieval is scoped through sanitize_id
+
+5. HTTP contract
+  PASS  empty question is refused with 400
+Index load failed: OFFLINE_VALIDATION_REFUSED: PROTECTED_WORKSPACE_MUTATION
+Index load failed: OFFLINE_VALIDATION_REFUSED: PROTECTED_WORKSPACE_MUTATION
+  PASS  unknown case answers 200, not 500
+  PASS  unknown case says it cannot find it
+  PASS  unknown case cites nothing
+
+6. Completion contract
+  PASS  router exposes last_call_truncated
+  PASS  router exposes call_with_completion
+  PASS  chat never imports the extraction or report pipeline
+
+7. Document-agnostic intake
+  PASS  txt extracts
+  PASS  txt carries its file name
+  PASS  xlsx extracts
+  PASS  xlsx keeps the cell values verbatim
+  PASS  xlsx gives each sheet its own page
+  PASS  xlsx rows use the same ' | ' cell join as DOCX tables
+  PASS  .xlsx is accepted at upload
+  PASS  report extraction globs the same extensions upload accepts
+  PASS  the picker offers docx
+  PASS  the picker offers jpeg
+  PASS  the picker offers jpg
+  PASS  the picker offers pdf
+  PASS  the picker offers png
+  PASS  the picker offers tif
+  PASS  the picker offers tiff
+  PASS  the picker offers txt
+  PASS  the picker offers xlsx
+  PASS  no extractor branch is keyed to a project type
+
+8. No industry bias in naming
+  PASS  organisation gets M/s.: Shree Traders
+  PASS  organisation gets M/s.: Gupta Enterprises
+  PASS  organisation gets M/s.: Coastal Marine Exports LLP
+  PASS  organisation gets M/s.: Harbour Cold Storage Pvt Ltd
+  PASS  organisation gets M/s.: Sunrise Solar Energy Private Limited
+  PASS  person keeps their name: Rajesh Kumar
+  PASS  person keeps their name: Mr. Anil Sharma
+  PASS  an existing M/s is not doubled
+  PASS  no insurer/example brand in the name test: bajaj
+  PASS  no insurer/example brand in the name test: hdfc
+  PASS  no insurer/example brand in the name test: acme
+
+========================================================================
+42 checks, 3 failed
+  FAILED: indexed case available
+  FAILED: indexed case available
+  FAILED: indexed case available
+provider calls: 0 (all stubbed, zero cost)
+========================================================================
+Exception ignored in: <function QdrantClient.__del__ at 0x00000183119CAA20>
+Traceback (most recent call last):
+  File "D:\New_2.0\venv\Lib\site-packages\qdrant_client\qdrant_client.py", line 169, in __del__
+  File "D:\New_2.0\venv\Lib\site-packages\qdrant_client\qdrant_client.py", line 178, in close
+  File "D:\New_2.0\venv\Lib\site-packages\qdrant_client\local\qdrant_local.py", line 85, in close
+ImportError: sys.meta_path is None, Python is likely shutting down

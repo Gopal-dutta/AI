@@ -1,0 +1,42 @@
+
+W1  basic windowing
+  PASS  W1-1 a small document stays ONE initial window
+  PASS  W1-2 many complete parts are split proactively; no window exceeds the limit unless it is one lone part
+  PASS  W1-3..6 every part exactly once, in document order — none lost, none duplicated
+  PASS  W1-7 deterministic: the same layout gives the same parts and the same windows
+  PASS  W1-8 one large table row is never character-sliced (its whole text is in exactly one part)
+  PASS  W1-9 a large table is split only by whole ROWS (P2 row structure): the row sets partition the body
+  PASS  W1-10 every split-table child keeps the table id, the column header and its heading path
+  PASS  W1-11 A84 proactively decomposes an over-bound table by whole body rows, preserving all rows once
+  PASS  W1-12 recursively split table children retain table identity, caption, headers, path and lineage
+  PASS  W1-13 an oversized atomic clause is diagnosed and fails before any provider call
+
+W2  dense synthetic schedule: proactive split (offline shape only, no cost claim)
+         old (40k): windows 1, max chars 25188, max parts 48
+         new (12k): windows 4, max chars 6792, max parts 12
+  PASS  W2-1 the synthetic dense schedule has the failure's shape: 40-50 parts, one-row and multi-row tables, clauses, one window under the OLD 40k packing, larger than the new limit
+  PASS  W2-2 under the NEW full packing it is several initial requests, the first strictly smaller than the old one
+  PASS  W2-2b FULL requests respect character and structural-part bounds (complete table rows remain intact)
+  PASS  W2-3 read_document uses the FULL window limit by default: one call per initial window, every unit completed
+  PASS  W2-4 every request carries the same stable rules prefix (the provider cache prefix), never the document
+
+W3  bounded recovery stays the fallback
+  PASS  W3-1 only window 2 decomposes: window 1 is sent once, never repeated; the identical window 2 is never re-sent
+  PASS  W3-2 the children of window 2 are smaller and complete it — nothing incomplete
+  PASS  W3-3 an always-truncating window stays BOUNDED by RECOVERY_MAX_CALLS and its units are named incomplete; other windows complete; max_tokens is the unchanged full allowance
+
+W4  merge across initial windows
+  PASS  W4-1 the section spans several initial windows and merges into ONE deterministic section carrying both values
+  PASS  W4-2 a core fact printed only in the FIRST window survives (later windows never reproduce it and never erase it)
+  PASS  W4-3 a provision printed only in a LATER window survives
+  PASS  W4-4 the component rows and their total were read in DIFFERENT initial windows (the table split by rows)
+  PASS  W4-5 P4 still relates them after the merge (computed over the FULL layout, never asked of the model)
+  PASS  W4-6 arithmetic is still corroborative only: every component relation carries structural evidence
+
+W5  contract
+  PASS  W5-1 the part limit is structural; FULL initial requests use deterministic character and part ceilings; INDEX is unchanged
+  PASS  W5-2 MAX_TOKENS unchanged (never raised to hide truncation); the recovery bounds kept
+  PASS  W5-3 window construction is provider-agnostic and case-blind (no provider / model / case literal in extract.py)
+  PASS  W5-4 versions: reader p8.7 (A85 grounding; the A84 windows unchanged), v2 stamp .p9.a87
+
+28 checks, 0 failed

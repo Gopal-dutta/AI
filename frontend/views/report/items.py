@@ -73,10 +73,21 @@ def editor(ctx, key: str, label: str, section: str) -> None:
         ws.save_overrides()
         st.rerun()
 
+    # the backend's row checks (a heading in a quantity cell, a status in a
+    # specification cell, an OCR misreading of a name): shown, never auto-fixed
+    try:
+        issues = json.loads(ctx.fields.get("_affected_items_issues") or "[]")
+    except (TypeError, ValueError):
+        issues = []
+    for iss in issues if isinstance(issues, list) else []:
+        if isinstance(iss, dict):
+            st.warning("Row %s: %s" % (iss.get("row"), iss.get("detail")))
+    # a condition the claim list records is not our observation
+    as_recorded = any(str(r.get("condition_basis") or "") == "as_recorded" for r in rows)
     if rows:
         hs = st.columns(_WIDTHS)
-        for c, (_, h) in zip(hs, CELLS):
-            c.markdown(f"**{h}**")
+        for c, (f, h) in zip(hs, CELLS):
+            c.markdown("**%s**" % ("Condition / Damage (as recorded)" if f == "condition" and as_recorded else h))
     new_rows = []
     group = None
     for i, row in enumerate(rows):

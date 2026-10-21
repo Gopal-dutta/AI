@@ -1,0 +1,99 @@
+
+G  goldens -> production model
+  PASS  G  goldens found: 24
+  PASS  G  examples\ex_resolved_sfsp_stock_fire.json loads, links and round-trips
+  PASS  G  examples\ex_uncertain_base_vs_extension_si.json loads, links and round-trips
+  PASS  G  synthetic\syn_claim_value_trap.json loads, links and round-trips
+  PASS  G  synthetic\syn_endorsement_evidenced.json loads, links and round-trips
+  PASS  G  synthetic\syn_endorsement_unevidenced.json loads, links and round-trips
+  PASS  G  synthetic\syn_floater_shared_si.json loads, links and round-trips
+  PASS  G  synthetic\syn_identical_amounts.json loads, links and round-trips
+  PASS  G  synthetic\syn_mb_item_unresolved.json loads, links and round-trips
+  PASS  G  synthetic\syn_mce_A_inland_transit.json loads, links and round-trips
+  PASS  G  synthetic\syn_mce_B_flood_site_storage.json loads, links and round-trips
+  PASS  G  synthetic\syn_mce_C_flood_erected.json loads, links and round-trips
+  PASS  G  synthetic\syn_mce_D_testing_failure.json loads, links and round-trips
+  PASS  G  synthetic\syn_mce_E_third_party.json loads, links and round-trips
+  PASS  G  synthetic\syn_mce_F_alop_only.json loads, links and round-trips
+  PASS  G  synthetic\syn_mce_G_excess_requires_confirmation.json loads, links and round-trips
+  PASS  G  synthetic\syn_package_fire.json loads, links and round-trips
+  PASS  G  synthetic\syn_package_theft.json loads, links and round-trips
+  PASS  G  cases\AKG_DL_26-27_03790.json loads, links and round-trips
+  PASS  G  cases\AKG_DL_26-27_03843.json loads, links and round-trips
+  PASS  G  cases\AKG_DL_26-27_03887.json loads, links and round-trips
+  PASS  G  cases\AKG_DL_26-27_03888.json loads, links and round-trips
+  PASS  G  cases\AKG_DL_26-27_03989.json loads, links and round-trips
+  PASS  G  cases\AKG_DL_26-27_04118.json loads, links and round-trips
+  PASS  G  cases\AKG_MB_26-27_03986.json loads, links and round-trips
+
+R  required round trips
+  PASS  R  unknown program family round-trips verbatim as UnknownTerm
+  PASS  R  ... serialised as {value, recognition: unknown}
+  PASS  R  unknown subject matter / property category round-trip; known ones stay plain strings
+  PASS  R  multi-currency values round-trip; nothing converted; a figure without marker stays currency unknown
+  PASS  R  a converted amount without a stated exchange rate is rejected
+  PASS  R  ... accepted and round-trips when the policy states the rate
+  PASS  R  zero vs NIL vs blank vs NOT COVERED stay four distinct states (0 is not None)
+  PASS  R  floater: locations, location group, shares_floater_si + limits round-trip
+  PASS  R  ... a location group containing a non-location is rejected
+  PASS  R  one policy with MD + BI sections; one occurrence engages both (plural applicable_sections)
+  PASS  R  ... engaging a BI section the policy does not grant is flagged
+  PASS  R  item-level MB schedule: subject item with identifiers + its own value round-trip
+  PASS  R  unresolved endorsement relationship round-trips (strength unresolved, scope unproven)
+  PASS  R  ... the same relation claimed 'strong' on policy number + date alone is rejected
+  PASS  R  ... a fully evidenced effect round-trips ('from' key preserved)
+
+V  vocabulary
+  PASS  V  term(): listed -> plain string, unseen -> UnknownTerm (no nearest match)
+  PASS  V  a near-miss ('stocks') is NOT coerced to 'stock'
+  PASS  V  a bare unseen domain string is rejected (it would pose as known)
+  PASS  V  a listed domain value dressed as unknown is rejected
+  PASS  V  a control vocabulary (value_concept) never accepts an unknown term
+  PASS  V  'primary_si' is not a value_concept
+  PASS  V  absolute 'not_admissible' is not a state (prima facie only)
+  PASS  V  unknown keys are rejected
+
+I  invariants
+  PASS  I  a derived state is not an origin source_type
+  PASS  I  a derivation method is not an origin source_type
+  PASS  I  a non-direct derivation must name its inputs
+  PASS  I  an ontology mapping with inputs round-trips
+  PASS  I  Value has no derivation_role field (roles live only in the Derivation)
+  PASS  I  a derivation_role on a stored value is rejected
+  PASS  I  explicit currency without evidence (a default) is rejected
+  PASS  I  unknown currency with a code is rejected
+  PASS  I  a non-ISO currency code is rejected
+  PASS  I  a policy_si grounded only in a claim document is rejected
+  PASS  I  a sublimit grounded only in the website API is rejected
+  PASS  I  a claim-side amount can never be policy_si
+  PASS  I  a claim-side amount attributed to a policy source is rejected
+  PASS  I  heading_present is required
+  PASS  I  heading printed + zero SI is representable (the two are independent)
+  PASS  I  referenced-but-unavailable wording can never be filled in
+  PASS  I  an actual phase period without its own evidence is rejected
+  PASS  I  singular applicable_section is rejected
+  PASS  I  conflict_unresolved names at least two values
+  PASS  I  add-on dimensions are tri-state
+  PASS  I  a stated stage scope with its BOUNDARY round-trips (an unseen boundary stage stays verbatim)
+  PASS  I  a stage boundary without the stated stage scope it is the edge of is rejected
+  PASS  I  a stage named literally AND at the boundary is rejected
+  PASS  I  'mixed' (C10, internal) is a coverage / admissibility result the model carries
+  PASS  I  a sublimit as operative_primary is flagged
+
+S  separation
+  PASS  S  policy facts cannot hold claim values
+  PASS  S  claim facts cannot hold policy values or sections
+  PASS  S  the derivation refers to policy / claim records by id only (no embedded facts)
+
+F  POLICY_ENGINE flag
+  PASS  F  default is v1
+  PASS  F  POLICY_ENGINE=v2 enables the engine
+  PASS  F  an unrecognised value falls back to v1
+  PASS  F  only the approved P7 integration points name the engine, through their approved names (plan 15.1) []
+
+Z  offline / hard-coding audit
+  PASS  Z  no case / insurer / insured / asset literal in backend/policy_engine or the ontology []
+  PASS  Z  no insurer- or case-specific branch
+  PASS  Z  the model imports no pipeline / provider module
+
+83 checks, 0 failed

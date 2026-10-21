@@ -598,6 +598,15 @@ _OA_DEEP_EFFORT = os.getenv("OPENAI_DEEP_EFFORT", "medium").strip().lower()
 _OA_MID_MODEL = os.getenv("OPENAI_CLASSIFY_MODEL", "").strip() or _OA_FAST_MODEL
 _OA_MID_EFFORT = (os.getenv("OPENAI_CLASSIFY_EFFORT", "").strip().lower()
                   or _OA_FAST_EFFORT)
+
+
+def task_model(task: str = "deep") -> str:
+    """The model a cloud call of `task` is sent to -- the same choice the provider
+    functions make. A read (a caller estimating a call's cost before making it)."""
+    if _PROVIDER == "openai":
+        return (_OA_MID_MODEL if task == "classify" else
+                _OA_FAST_MODEL if task in ("chunk", "fast") else _OA_DEEP_MODEL)
+    return _HAIKU_MODEL if task in ("chunk", "fast", "classify") else _SONNET_MODEL
 _OA_RETRIES     = int(os.getenv("OPENAI_MAX_RETRIES", "3"))
 
 # Completion-budget headroom for hidden reasoning tokens, per effort tier.

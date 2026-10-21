@@ -1,0 +1,109 @@
+
+P1. Claim Details
+  ok   P1 the Claim Details rows, ending LOSS CLAIMED then PROVISION AMOUNT: ['DATE OF LOSS', 'DATE OF INTIMATION TO US', 'DATE OF SURVEY', 'PLACE OF LOSS', 'CAUSE OF LOSS', 'AFFECTED ITEMS', 'LOSS CLAIMED', 'PROVISION AMOUNT']
+  ok   P1 no ESTIMATED LOSS (AS INTIMATED) row
+  ok   P1 no INITIAL ESTIMATE (DOCUMENTARY) row
+  ok   P1 no REPAIRER'S ESTIMATE row
+  ok   P1 no REPAIRER’S ESTIMATE row
+  ok   P1 no EXCESS PROVISIONS RECORDED IN THE POLICY row
+  ok   P1 no formal claim document: a status, never the intimated estimate
+  ok   P1 PROVISION AMOUNT stays the surveyor's
+  ok   P1 neither the gross / assessed loss, the reserve, a documentary estimate nor a quotation stands in
+  ok   P1 the provision is never calculated from them
+  ok   P1 the estimate rows stay in the provenance as presentation_excluded
+  ok   P1 a claim bill requested: Awaited
+  ok   P1 a formal claim figure prints as the claim
+  ok   P1 a bill whose arithmetic does not reconcile requires confirmation
+  ok   P1 the surveyor's own figure prints as typed
+  ok   P1 a scanned-only claim figure requires confirmation
+  ok   P1 a provision the surveyor entered prints
+
+P2. Insured's Claim
+  ok   P2 one sentence, the estimate as intimated: 'The insured has intimated an estimated loss of Rs. 10,40,00,000 towards the affected items mentioned above.'
+  ok   P2 thirty affected items: nothing enumerated
+  ok   P2 no estimate, a formal claim: labelled as the claim: 'The insured has lodged a formal claim of Rs. 7,29,585 towards the affected items mentioned above.'
+  ok   P2 neither: the pending status, no invented amount
+  ok   P2 claimed contents are never appended (held for assessment)
+
+P3. Excess
+  ok   P3 no recorded-provisions inventory row
+  ok   P3 an undecided excess says so: 'The applicability of the excess provisions recorded in the policy to this loss requires confirmation.'
+  ok   P3 every recorded provision held internally (presentation_excluded)
+  ok   P3 under a peril conflict the applicable excess is conditional
+
+P4. Sum Insured
+  ok   P4 the policy's own printed total
+  FAIL P4 a printed total row is never added to its components (no 27.2 Cr)
+  ok   P4 the provision states the applicable Sum Insured once
+
+P5. Structured affected items
+  FAIL P5 the claim list is the loss list
+  FAIL P5 one row per source entry, two of one name stay two: []
+  FAIL P5 each row keeps its own identity
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_9ixbex2o\tools\test_fire_ila_presentation.py", line 75, in section
+    fn()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_9ixbex2o\tools\test_fire_ila_presentation.py", line 245, in p5
+    ok(src[0]["verification_status"] == "NOT_PHYSICALLY_VERIFIED" and "verified" not in src[0]["condition"],
+       ~~~^^^
+IndexError: list index out of range
+  FAIL P5. Structured affected items crashed: IndexError: list index out of range
+
+P6. Claim bill arithmetic
+  FAIL P6 a line whose qty x rate disagrees -> discrepancy
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_9ixbex2o\tools\test_fire_ila_presentation.py", line 75, in section
+    fn()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_9ixbex2o\tools\test_fire_ila_presentation.py", line 293, in p6
+    l1 = chk["lines"][0]
+         ~~~^^^^^^^^^
+KeyError: 'lines'
+  FAIL P6. Claim bill arithmetic crashed: KeyError: 'lines'
+
+P7 / P8. API values, chronology and locations
+  ok   P7 the API values stay in their fields
+  FAIL P7 the peril the documents record is kept beside the API's, named to the surveyor
+  FAIL P8 the documentary incident site is kept beside the API's place of loss
+  ok   P7 the appointment date is the appointing mail's own date
+  ok   P7 the intimation date and the appointment mail's date stay two events
+  ok   P7 the read-time evidence is idempotent
+  ok   P7 the Claim Details print the case record's cause and place
+  FAIL P7 the survey date prints as recorded, nothing appended
+  FAIL P7 the preamble cites the appointment mail's own date, never the intimation date: 'We carried out physical inspection of the affected premises situated at “Shop 4, Qzz Market, Qzznagar” on 02-10-2026, 03-10-2026 & 04-10-2026, in the presence o'
+  ok   P7 with no appointment mail, the case record's intimation date is not stated as an instruction date
+  FAIL P8 the place purview states both readings, the match is not concluded
+  FAIL P7 / P8 the applicable Sum Insured is stated, its applicability to this loss left open
+  ok   P8 a copied API address never 'matches the incident site'
+
+P9. STATUS
+  ok   P9 no LOR record: its status requires confirmation
+  ok   P9 an LOR date on record: shared on that date
+  ok   P9 nothing 'not furnished' without a request
+
+P10. The Fire narrative rules
+  ok   P10 Fire ILA removes: 'The purchase invoices have not been furnished by the insured.'
+  ok   P10 Fire ILA removes: 'The fire appears to be accidental in nature.'
+  ok   P10 Fire ILA removes: 'The batteries were charred and melted.'
+  ok   P10 Fire ILA removes: 'The survey was assigned on the same day.'
+  FAIL P10 Fire ILA removes: 'We inspected the site of origin of the fire.'
+  ok   P10 a requested document recorded as not received may be stated
+  ok   P10 outside the Fire ILA the Fire-only rules do not run
+
+P11. The real path
+  ok   P11 GET, generation and two downloads: zero provider calls
+  ok   P7 the original API payload file is untouched
+  ok   P11 DOCX: LOSS CLAIMED then PROVISION AMOUNT, no estimate rows
+  ok   P11 DOCX: LOSS CLAIMED as the model holds it
+  FAIL P11 DOCX: both entries of one name and the group heading print
+  ok   P11 DOCX: the Insured's Claim sentence prints
+  ok   P11 PDF: LOSS CLAIMED then PROVISION AMOUNT, no estimate rows
+  ok   P11 PDF: LOSS CLAIMED as the model holds it
+  FAIL P11 PDF: both entries of one name and the group heading print
+  ok   P11 PDF: the Insured's Claim sentence prints
+  FAIL P11 the Builder holds the same rows
+  ok   P11 DOCX: the Claim Details table
+  ok   P11 DOCX: table values are left aligned, never justified: []
+  FAIL P11 DOCX: the affected items table
+  ok   zero network / provider calls
+
+fire ila presentation: 73 checks, 18 failed

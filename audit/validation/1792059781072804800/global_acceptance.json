@@ -1,0 +1,608 @@
+{
+  "cases": [
+    {
+      "case": "Fire accidental impact",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0895,
+        "builder_read_s": 0.014,
+        "canonical_generation_s": 0.0474,
+        "docx_s": 0.731,
+        "pdf_s": 1.123
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "990f3c8bebbf88d34d714367d75900dc8c18fa01828489d6de95f35ea043edfd",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\01a41c0fc2b74e2a8a125218d3235b55\\AKG_ILA_20261015_155408_5ffc233bdb30.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\b51779da83c34f7fae3eb7e194442098\\AKG_ILA_20261015_155409_5ffc233bdb30.pdf"
+    },
+    {
+      "case": "Fire actual fire",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0437,
+        "builder_read_s": 0.0104,
+        "canonical_generation_s": 0.0387,
+        "docx_s": 0.4063,
+        "pdf_s": 0.7133
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "ef5f2a40a29e270f9af54d438f883c7cce909fa5692306d7d7e8a6855624cbf9",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\b57fdaf8ccd6458ba085f8de0c4f96f3\\AKG_ILA_20261015_155410_85e33f1ab84c.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\3458b4244472474a84ec770be03e02b7\\AKG_ILA_20261015_155411_85e33f1ab84c.pdf"
+    },
+    {
+      "case": "Flood",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.062,
+        "builder_read_s": 0.014,
+        "canonical_generation_s": 0.0465,
+        "docx_s": 0.3739,
+        "pdf_s": 0.7203
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "cad446d812d7933a2f5857e1d9c29957cd5be2c709f561dd39c19f95e264c60f",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\691fb758608f4e91970f4ce2504ea097\\AKG_ILA_20261015_155411_a5ce787705de.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\675d72d46c494dc993cac18fd867e19b\\AKG_ILA_20261015_155412_a5ce787705de.pdf"
+    },
+    {
+      "case": "Theft",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0608,
+        "builder_read_s": 0.0156,
+        "canonical_generation_s": 0.0478,
+        "docx_s": 0.3397,
+        "pdf_s": 0.7221
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "9e6644cff9da96db38de9caca8369bed6d11007972ae9b58ae0f4202dbde85d8",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\b6d2e7b5e5704530aa6061505241f45f\\AKG_ILA_20261015_155413_9b4fdc4a889b.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\24bbe9c255af423d9582c0db24070da2\\AKG_ILA_20261015_155413_9b4fdc4a889b.pdf"
+    },
+    {
+      "case": "Marine road accident",
+      "status": "MARINE_CARGO_PROFILE",
+      "checks": 9,
+      "limitation": "Marine cargo ILA output is certified end to end by test_final_blocker_e2e; Marine FSR is not implemented."
+    },
+    {
+      "case": "Wet cargo",
+      "status": "MARINE_CARGO_PROFILE",
+      "checks": 9,
+      "limitation": "Marine cargo ILA output is certified end to end by test_final_blocker_e2e; Marine FSR is not implemented."
+    },
+    {
+      "case": "WTG breakdown",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0591,
+        "builder_read_s": 0.0185,
+        "canonical_generation_s": 0.0417,
+        "docx_s": 0.3454,
+        "pdf_s": 0.7543
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "8ffe63f5253d11ebd37a62f43b16d2d358091f75a77f6781795c24679d03077f",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\8ac9ef45426b45dd95e38330800b7569\\AKG_ILA_20261015_155414_54ece7bcf440.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\02257126168b452aa4f7b3e51a365d12\\AKG_ILA_20261015_155414_54ece7bcf440.pdf"
+    },
+    {
+      "case": "Solar electrical failure",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.048,
+        "builder_read_s": 0.0105,
+        "canonical_generation_s": 0.0324,
+        "docx_s": 0.3377,
+        "pdf_s": 0.7846
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "2f37b3fdf9521cdc46bccc62cad88e318da76954896ee0d42c72a4ca9bf02f1a",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\af3035cd6f034e5d9e27858850c237f2\\AKG_ILA_20261015_155415_067f43be4986.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\4b705c95bdbe43f1aeba0eedf5ab3911\\AKG_ILA_20261015_155416_067f43be4986.pdf"
+    },
+    {
+      "case": "Erection accident",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0685,
+        "builder_read_s": 0.0136,
+        "canonical_generation_s": 0.0422,
+        "docx_s": 0.3189,
+        "pdf_s": 0.6203
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "631dedc1e83b8048bad4aaabaedaaed59f56930a7bbf02992c467536f9da4064",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\0a83993a83b541c29bdf65321df17301\\AKG_ILA_20261015_155417_03d76662f5b0.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\9ef339b1c8e04a418b0e00c88a1f060d\\AKG_ILA_20261015_155417_03d76662f5b0.pdf"
+    },
+    {
+      "case": "Data-centre equipment",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0475,
+        "builder_read_s": 0.0133,
+        "canonical_generation_s": 0.0417,
+        "docx_s": 0.3566,
+        "pdf_s": 0.593
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "8905f398be909ef6b12f1c8ca99672dd569e6532d45a70e500ec88f69d2f6d63",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\f6b62f6599ae430b901a823bdeb9af9b\\AKG_ILA_20261015_155418_5e5fad76c4c7.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\424cc581408545d3899d1cdd2fbfecaa\\AKG_ILA_20261015_155418_5e5fad76c4c7.pdf"
+    },
+    {
+      "case": "Native digital policy",
+      "status": "PASS_SHARED_PATH",
+      "checks": 14,
+      "timings": {
+        "scripted_narrative_s": 0.0638,
+        "builder_read_s": 0.0165,
+        "canonical_generation_s": 0.0443,
+        "docx_s": 0.3048,
+        "pdf_s": 0.6774
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "a463680a4722cf68b50b4503532907affe689d6bf0ddce867f126c433fbbdd96",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\9018ebfa7dab4de49eb1374a900c79c1\\AKG_ILA_20261015_155419_2996ac6e8942.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\577fe482033d459bb1575e3761bbf22d\\AKG_ILA_20261015_155420_2996ac6e8942.pdf"
+    },
+    {
+      "case": "Bilingual policy",
+      "status": "PASS_SHARED_PATH",
+      "checks": 14,
+      "timings": {
+        "scripted_narrative_s": 0.0459,
+        "builder_read_s": 0.0105,
+        "canonical_generation_s": 0.0402,
+        "docx_s": 0.3136,
+        "pdf_s": 0.6022
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "b805c1fd0ae42c1953f04dfaece3807664f1f58ab9c660b4f99b347aa94d8acc",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\ef083c791b204b649158ad76cf5dbb74\\AKG_ILA_20261015_155421_1493c5cce544.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\daa0783e4bd54707b6b5ab0eb9f4b54b\\AKG_ILA_20261015_155421_1493c5cce544.pdf"
+    },
+    {
+      "case": "Mixed scanned/native policy",
+      "status": "PASS_SHARED_PATH",
+      "checks": 15,
+      "timings": {
+        "scripted_narrative_s": 0.0462,
+        "builder_read_s": 0.0106,
+        "canonical_generation_s": 0.039,
+        "docx_s": 0.3731,
+        "pdf_s": 0.6965
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "721d723f5c47bb17fcd6772d61bd2b8de073642eeb04d5ee590b7f696119aa33",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\6528368482744b45937a6b56fe54da11\\AKG_ILA_20261015_155423_148d27279551.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\1adf87af92e441da9b9fd96b06762fc8\\AKG_ILA_20261015_155423_148d27279551.pdf"
+    },
+    {
+      "case": "Handwritten JIR",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0344,
+        "builder_read_s": 0.013,
+        "canonical_generation_s": 0.0385,
+        "docx_s": 0.305,
+        "pdf_s": 0.7385
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "1d4c203d5c185173a2b0f28030283807aaa28effb0e3dd20e0b44e9981bc0944",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\5eefa141f4bd4daca9bec8cecc7a179e\\AKG_ILA_20261015_155424_1510c30cabb1.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\bc7af24f943341b183d7a9da2ac7fd47\\AKG_ILA_20261015_155424_1510c30cabb1.pdf"
+    },
+    {
+      "case": "Actual statement",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.1151,
+        "builder_read_s": 0.0376,
+        "canonical_generation_s": 0.0784,
+        "docx_s": 0.4303,
+        "pdf_s": 0.6551
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "753ed6515618440c8e94a10af7834125b62bd132311af251fd31f8bff900d89c",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\e852f280320848458e6f417692a13d6a\\AKG_ILA_20261015_155425_ae50e6cdc91d.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\4a91ca0f35ff4b1c9c2243d4e2f0cb91\\AKG_ILA_20261015_155426_ae50e6cdc91d.pdf"
+    },
+    {
+      "case": "No statement",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0605,
+        "builder_read_s": 0.0145,
+        "canonical_generation_s": 0.0429,
+        "docx_s": 0.3273,
+        "pdf_s": 0.62
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "c30a616f356e3ae6e7c16bd449366253e05896637b3def49d1d0b5a77cfe9c6d",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\2a57bb45bcaf45479fdbf97160a1df9d\\AKG_ILA_20261015_155427_181c924320a3.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\ebeb37375d6f4e1795d52605ad500f8b\\AKG_ILA_20261015_155427_181c924320a3.pdf"
+    },
+    {
+      "case": "Tally shortage without damage",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0609,
+        "builder_read_s": 0.0125,
+        "canonical_generation_s": 0.0397,
+        "docx_s": 0.3289,
+        "pdf_s": 0.59
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "c8ea91768f5c899259438f0dbad6925f100064a7e84a200d09aa0ea86673026c",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\53bd1963ec874f32b747ea322158bd15\\AKG_ILA_20261015_155428_322578c28519.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\4d61c6d403554c2fbedf22a72e4f4af8\\AKG_ILA_20261015_155428_322578c28519.pdf"
+    },
+    {
+      "case": "Inventory with one damaged item",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0389,
+        "builder_read_s": 0.0109,
+        "canonical_generation_s": 0.0327,
+        "docx_s": 0.3256,
+        "pdf_s": 0.6593
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "d5731ed3c1cf1f632ac0da82adf3cfcbb2c11d018741ed7902622ff174631d97",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\db4190f272c44f9995dafb88858f7598\\AKG_ILA_20261015_155429_b9981e6f3075.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\87173a3302514f77869d6dd48e9b325c\\AKG_ILA_20261015_155429_b9981e6f3075.pdf"
+    },
+    {
+      "case": "Multiple SI",
+      "status": "PASS_SHARED_PATH",
+      "checks": 15,
+      "timings": {
+        "scripted_narrative_s": 0.0502,
+        "builder_read_s": 0.0138,
+        "canonical_generation_s": 0.0542,
+        "docx_s": 0.4035,
+        "pdf_s": 0.625
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "2e515507dbca5308a6f1629a31a706412db28361ccd2ca1616a4c70b161ced80",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\ca96a4b8682b4b9db9b3535671a750f7\\AKG_ILA_20261015_155430_b2571c590570.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\1d0fd144fd4241c8a1568c3e6927f038\\AKG_ILA_20261015_155431_b2571c590570.pdf"
+    },
+    {
+      "case": "Ambiguous excess",
+      "status": "PASS_SHARED_PATH",
+      "checks": 16,
+      "timings": {
+        "scripted_narrative_s": 0.0479,
+        "builder_read_s": 0.0113,
+        "canonical_generation_s": 0.0422,
+        "docx_s": 0.462,
+        "pdf_s": 0.6205
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "a99c5624d51cb4ba2538d026d125d5a7493e0f42387bca56b7d91271fe4f20e0",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\68329abe1a644883bbd46bbc6a4822a1\\AKG_ILA_20261015_155431_68615b4418e9.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\2abf4bb18cce4f6fb5300253d5b94db5\\AKG_ILA_20261015_155432_68615b4418e9.pdf"
+    },
+    {
+      "case": "Conflicting dates",
+      "status": "PASS_SHARED_PATH",
+      "checks": 15,
+      "timings": {
+        "scripted_narrative_s": 0.0789,
+        "builder_read_s": 0.0136,
+        "canonical_generation_s": 0.0335,
+        "docx_s": 0.3307,
+        "pdf_s": 0.6064
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "c6d85b7bd9a9bb0d7af9d4d401839e17bebcdb3c3ac3a5b75f0e1eef63233f22",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\a3c0b110d5cb494794722aa148b3b876\\AKG_ILA_20261015_155433_abc3a2c5d135.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\192ab271798e472fbd964c1865267211\\AKG_ILA_20261015_155433_abc3a2c5d135.pdf"
+    },
+    {
+      "case": "Preliminary estimate and formal claim",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0537,
+        "builder_read_s": 0.0138,
+        "canonical_generation_s": 0.039,
+        "docx_s": 0.308,
+        "pdf_s": 0.6361
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "793e11fef79ef803bb66ef062dfa03b326a9e63b4f0688652a9e8b682dd41581",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\9625aa19a2fd42be8315fa80bfd69f9e\\AKG_ILA_20261015_155434_d064e80e9ad9.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\9b809b286bd048b89ad8072fa37db4b6\\AKG_ILA_20261015_155434_d064e80e9ad9.pdf"
+    },
+    {
+      "case": "Third-party property",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0582,
+        "builder_read_s": 0.0116,
+        "canonical_generation_s": 0.036,
+        "docx_s": 0.32,
+        "pdf_s": 0.6883
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "523565604c2014ac611e75b8cb29a918f6be478511975d1e3ea0c29084117f27",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\3f74c9e2846e4226b5b3c07815e8850d\\AKG_ILA_20261015_155435_8243088ae091.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\a63c8c54bf414d2f9c46f04d22a1f79c\\AKG_ILA_20261015_155435_8243088ae091.pdf"
+    },
+    {
+      "case": "Unknown insurable interest",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0491,
+        "builder_read_s": 0.012,
+        "canonical_generation_s": 0.0392,
+        "docx_s": 0.2983,
+        "pdf_s": 0.6171
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "56343dc716410538e7eb4f62795fba583eee443916a2c36b749ca4cd87ffea3f",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\5ad2d5c3ec234f2db02c8011dc61d6d1\\AKG_ILA_20261015_155436_c80582c9433b.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\4220198124d04ecca8d2fd4aab714fd9\\AKG_ILA_20261015_155437_c80582c9433b.pdf"
+    },
+    {
+      "case": "Cropped source",
+      "status": "PASS_SHARED_PATH",
+      "checks": 15,
+      "timings": {
+        "scripted_narrative_s": 0.0475,
+        "builder_read_s": 0.012,
+        "canonical_generation_s": 0.0399,
+        "docx_s": 0.3798,
+        "pdf_s": 0.93
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "d5ea8bd4503911d0522d68643a44a3dc99cdfd8a7fc6052354885719143e6e40",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\a13fa23969af47f7abe62e258566804d\\AKG_ILA_20261015_155438_026e016ae719.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\e91f2537b0954e41b02f284aed163bc4\\AKG_ILA_20261015_155438_026e016ae719.pdf"
+    },
+    {
+      "case": "Long affected table",
+      "status": "PASS_SHARED_PATH",
+      "checks": 14,
+      "timings": {
+        "scripted_narrative_s": 1.0684,
+        "builder_read_s": 0.0457,
+        "canonical_generation_s": 1.0217,
+        "docx_s": 1.3015,
+        "pdf_s": 1.6533
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "47357e184a32e6558d8ae7767be187dbc39536f6fe0866fe5f83be5aac20463f",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\acf9cd0d627a40fc80d2a7615014c786\\AKG_ILA_20261015_155442_888ec5dc05e4.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\b5a1a3b8bcba448cbf106df6a962d520\\AKG_ILA_20261015_155443_888ec5dc05e4.pdf"
+    },
+    {
+      "case": "Multi-sheet XLSX",
+      "status": "PASS_SHARED_PATH",
+      "checks": 15,
+      "timings": {
+        "scripted_narrative_s": 0.1126,
+        "builder_read_s": 0.0201,
+        "canonical_generation_s": 0.0569,
+        "docx_s": 0.3475,
+        "pdf_s": 0.8782
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "08f48c2e435c5c5fa1c56746bd225d7bbe89df856250a35ef72466603280060c",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION",
+        "INVENTORY"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\db2ac903bc3f4e28906f32256c3347aa\\AKG_ILA_20261015_155446_e3a5f76ca6b9.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\3a52b1b5715e4f13bcb6fe696c90e48a\\AKG_ILA_20261015_155447_e3a5f76ca6b9.pdf"
+    },
+    {
+      "case": "Same filename changed source",
+      "status": "PASS_SHARED_PATH",
+      "checks": 14,
+      "timings": {
+        "scripted_narrative_s": 0.0544,
+        "builder_read_s": 0.0133,
+        "canonical_generation_s": 0.0418,
+        "docx_s": 0.3507,
+        "pdf_s": 0.6594
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "2c59f29dd62f23562010bf3d50f772d8cf8a94a920df61588023fe05af0d7e7f",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\c112a1a1f09f4e8b8950a08151c3c2b9\\AKG_ILA_20261015_155448_bea98f97d246.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\54497bd93bbf4d93a645dd075624b40f\\AKG_ILA_20261015_155448_bea98f97d246.pdf"
+    },
+    {
+      "case": "Optional OCR metadata",
+      "status": "PASS_SHARED_PATH",
+      "checks": 14,
+      "timings": {
+        "scripted_narrative_s": 0.0694,
+        "builder_read_s": 0.0172,
+        "canonical_generation_s": 0.0547,
+        "docx_s": 0.3694,
+        "pdf_s": 0.7615
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "88cfa2fb90ee9c4c347f73c4a6015c8dfc0f9b4158033cf11a52a2393aef8cf8",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\47cb5732113a44378e1d1d28dc4e81ff\\AKG_ILA_20261015_155449_96fb8a1a58e3.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\1484e8cf971f44efb377b75c3d8b5e05\\AKG_ILA_20261015_155449_96fb8a1a58e3.pdf"
+    },
+    {
+      "case": "Regeneration after manual edit",
+      "status": "PASS_SHARED_PATH",
+      "checks": 13,
+      "timings": {
+        "scripted_narrative_s": 0.0574,
+        "builder_read_s": 0.0106,
+        "canonical_generation_s": 0.0394,
+        "docx_s": 0.3405,
+        "pdf_s": 0.5955
+      },
+      "fake_narrative_calls": 1,
+      "read_render_calls": 0,
+      "source_sha256": "cb47f19402ad1da2a5f53445c1d3b42b17995a6bda00c6d0b31dca1d1fb2cfc7",
+      "roles": [
+        "POLICY_CONTRACT",
+        "SURVEY_OBSERVATION"
+      ],
+      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\f40dc2a7dae44ea59cc9cc5911e66b4e\\AKG_ILA_20261015_155450_e59fc2c889fe.docx",
+      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_zvjt1swc\\reports\\f9611b0cdc6b4c4187883d1e36882077\\AKG_ILA_20261015_155451_e59fc2c889fe.pdf"
+    }
+  ],
+  "scope": "Scripted extraction outputs; real shared mapping, guards, Builder payload and renderers. Scenario names do not certify specialized peril inference, handwriting recognition or real translation.",
+  "real_provider_calls": 0,
+  "checks": 401
+}

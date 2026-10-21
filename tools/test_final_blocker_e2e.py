@@ -407,9 +407,21 @@ for number, (name, dept, subtype, item, account) in enumerate(CASES, 1):
         ck(cands, (name, 'the policy\'s excess provisions were located'))
         for c in cands:
             figures = re.findall(r'\d[\d,]*(?:\.\d+)?\s*%?', re.sub(r'(?<=\d),(?=\d)', '', c['condition']))
+            if dept == 'Fire':
+                # 2026-10-14 (Fire ILA presentation): the approved Fire ILA prints no
+                # 'Excess provisions recorded in the policy' row; every located provision
+                # stays in its canonical field (Builder, audit, policy reasoning) --
+                # retained, never lost and never printed as the applicable excess
+                ck(_retained([f.replace(' ', '') for f in figures], [str(raw.get('policy_excess_inventory') or '')]),
+                   (name, 'excess provision not retained internally', c['condition']),
+                   'EXCESS_SOURCE_CANDIDATES_MISSING')
+                continue
             missing = [kind for kind, text in (('docx', dt), ('pdf', pt))
                        if not _retained([f.replace(' ', '') for f in figures], [dest(report, text, 'policy_excess_inventory')])]
             ck(not missing, (name, 'excess provision missing', c['condition'], missing), 'EXCESS_SOURCE_CANDIDATES_MISSING')
+        if dept == 'Fire':
+            ck(all('EXCESS PROVISIONS RECORDED IN THE POLICY' not in flat(t) for t in (dt, pt)),
+               (name, 'no recorded-provisions inventory row in the Fire ILA'))
         for kind, text in (('docx', dt), ('pdf', pt)):
             app = flat(dest(report, text, 'applicable_excess') + ' ' + dest(report, text, 'fire_excess_rows'))
             ck(re.search(r'requires confirmation', app, re.I), (name, kind, 'applicability stays unresolved', app[:200]))
@@ -433,11 +445,26 @@ for number, (name, dept, subtype, item, account) in enumerate(CASES, 1):
                 ck(not re.search(r'(?:recorded|obtained|took)\s+(?:the|his|her)\s+statement', text, re.I),
                    (name, kind, 'no statement-recording claim without a statement'), 'FALSE_STATEMENT_PREAMBLE')
         if number == 16:
-            rec = json.loads(handed.get('fire_statement') or '{}')
+            # 2026-10-14 (statement contract fire-stmt-2): a genuine statement whose
+            # source is incomplete keeps its section with the completeness status --
+            # the words the source carries, the hole marked, nothing invented -- as a
+            # labelled draft; a FINAL issue waits (it used to be withheld entirely)
+            from backend.rag import statement_fidelity as SFC
+            rec = (SFC.container(handed.get('fire_statement'))['statements'] or [{}])[0]
             ck((rec.get('fidelity') or {}).get('status') not in (None, 'VERIFIED'),
                (name, 'the cropped statement requires verification in the Builder', rec.get('fidelity')))
             for kind, text in (('docx', dt), ('pdf', pt)):
-                ck('I saw the' not in text, (name, kind, 'unverified words withheld'), 'FABRICATED_STATEMENT_COUNT')
+                t = flat(text)
+                q = t.find('Quote ')
+                # the AKG layout (2026-10-15): the specific incompleteness prints before Quote;
+                # the generic draft label does not (the draft state stays in the record + gate)
+                ck(q > 0 and 'I saw the [cropped]' in t[q:] and 0 <= t.find('Incomplete') < q
+                   and t.find('requires source verification') < 0,
+                   (name, kind, 'the incomplete statement prints with its incompleteness, nothing invented'),
+                   'FABRICATED_STATEMENT_COUNT')
+            ck({'STATEMENT_INCOMPLETE', 'STATEMENT_REVIEW_REQUIRED'}
+               <= {b['code'] for b in (report.get('release') or {}).get('statement_blockers') or []},
+               (name, 'a FINAL issue waits for the complete, reviewed statement'))
 
         # ── affected items: only affected property ──────────────────────────
         if number == 13:

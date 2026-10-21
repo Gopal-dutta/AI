@@ -83,4 +83,4 @@ chardet==5.2.0
 ############################################## COMMANDS TO RUN CODE ##############################################
 
 # python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
-# streamlit run frontend/app.py\ 
+# python -m streamlit run frontend/app.py

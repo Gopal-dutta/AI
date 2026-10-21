@@ -1,0 +1,76 @@
+{
+  "tier": "smoke",
+  "subsystem": null,
+  "suites": [
+    {
+      "suite": "test_global_hardening",
+      "return_code": 0,
+      "duration_s": 5.922,
+      "checks": 22,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708457631345200\\test_global_hardening.log",
+      "passed": true
+    },
+    {
+      "suite": "test_report_reuse",
+      "return_code": 0,
+      "duration_s": 3.281,
+      "checks": 19,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708457631345200\\test_report_reuse.log",
+      "passed": true
+    },
+    {
+      "suite": "test_frontend_contract",
+      "return_code": 0,
+      "duration_s": 1.406,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708457631345200\\test_frontend_contract.log",
+      "passed": true
+    }
+  ],
+  "static": [],
+  "real_provider_calls": 0,
+  "note": "isolated source copy; no saved real cases are available to these suites",
+  "diff_check": 0,
+  "python_files_parsed": 229,
+  "sandbox": "C:\\Users\\hp\\AppData\\Local\\Temp\\akg_validation_3qj39gnd",
+  "duration_s": 13.031,
+  "failures": 0,
+  "top_20_slowest": [
+    {
+      "suite": "test_global_hardening",
+      "return_code": 0,
+      "duration_s": 5.922,
+      "checks": 22,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708457631345200\\test_global_hardening.log",
+      "passed": true
+    },
+    {
+      "suite": "test_report_reuse",
+      "return_code": 0,
+      "duration_s": 3.281,
+      "checks": 19,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708457631345200\\test_report_reuse.log",
+      "passed": true
+    },
+    {
+      "suite": "test_frontend_contract",
+      "return_code": 0,
+      "duration_s": 1.406,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791708457631345200\\test_frontend_contract.log",
+      "passed": true
+    }
+  ]
+}

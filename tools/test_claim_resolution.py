@@ -7,9 +7,17 @@ first / last / latest / largest / filename / a model:
      primary policy; the case record's claim for a related policy; missing;
      duplicate references; correspondence vs case record disagreeing
   C2 report_claim_no: a surveyor's selection (header / manual) wins
-  C3 the REAL path, Fire ILA + Engineering ILA: a conflict hands the Builder no
-     pre-chosen number and the candidates; untouched -> both renderers print the
-     user slot and neither candidate; selection 1 prints, selection 2 replaces it
+  C3 the REAL path. Engineering ILA: a conflict hands the Builder no pre-chosen
+     number and the candidates; untouched -> both renderers print the user slot and
+     neither candidate; selection 1 prints, selection 2 replaces it.
+     Fire ILA (API display precedence, the changed requirement): the case record's
+     claim number is handed and printed in both renderers whatever a document pairs
+     with the policy; the documents' number is a CLAIM_NO_CONFLICT for the release
+     gate (FINAL refused); a header echo or a Builder value never displaces it (the
+     typed value is named, API_DISPLAY_KEPT); only an explicit attributed override
+     record prints another number, and one made against another API value does not
+  C5 claim_resolution(api_first=True): the API number is displayed, the disagreeing
+     documents named; no API number -> the relationship rule unchanged
   C4 the Builder's candidate view is plain values (claim, policy, source, reason)
 """
 import json
@@ -99,6 +107,61 @@ for dept, case, sid in (("Fire ILA", FX.fire_case(), "zqx_claim_fire"),
     H.prepare_narrative()
     handed = H.handed()
     res = json.loads(handed.get("_claim_resolution") or "{}")
+    if dept.startswith("Fire"):
+        corr = "QZCLM-CORR-0001"
+        ok(res.get("status") == "api_displayed" and handed.get("insurer_claim_no") == api_claim
+           and corr in json.dumps(res), "C3 Fire ILA the Builder is handed the case record's number, "
+           "the documents' one listed as a candidate")
+        ok("CLAIM_NO_CONFLICT" in str(handed.get("_fact_conflicts")), "C3 Fire ILA the disagreement is "
+           "a material conflict on the Builder's screen")
+        for label, mf, hd in (("untouched", dict(handed), {"insurer_claim_no": ""}),
+                              ("header echo of the documents' number", dict(handed), {"insurer_claim_no": corr}),
+                              ("a Builder value", dict(handed, insurer_claim_no=corr), {"insurer_claim_no": corr})):
+            rep = H.generate(mf, header=hd)
+            dx, pf = H.render(rep)
+            dtx, ptx = FX.flat(FX.docx_text(dx)), FX.flat(FX.pdf_text(pf))
+            ok(api_claim in ptx and api_claim in dtx and corr not in ptx + dtx
+               and rep["fire_ila"]["page1"]["claim_no"] == api_claim,
+               "C3 Fire ILA %s: the case record's number prints in DOCX and PDF, the documents' never" % label)
+            ok("CLAIM_NO_CONFLICT" in rep["raw_fields"].get("_fact_conflicts", ""),
+               "C3 Fire ILA %s: CLAIM_NO_CONFLICT kept for the release gate" % label)
+        ok("API_DISPLAY_KEPT" in rep["raw_fields"].get("_coverage_notes", "") and corr in
+           rep["raw_fields"]["_coverage_notes"], "C3 Fire ILA the typed value is named to the surveyor")
+        ok(rep["field_provenance"]["insurer_claim_no"].get("displaced_value") == corr,
+           "C3 Fire ILA the typed value is kept in provenance")
+        try:
+            H.generate(dict(handed), finalize=True)
+            ok(False, "C3 Fire ILA FINAL refused while the claim numbers disagree")
+        except Exception as e:
+            ok(getattr(e, "status_code", 0) == 409 and "CLAIM_NO_CONFLICT" in json.dumps(
+                getattr(e, "detail", "")), "C3 Fire ILA FINAL refused while the claim numbers disagree")
+        ovr = {"insurer_claim_no": {"value": corr, "api_value": api_claim, "basis": "insurer's written "
+               "confirmation", "by": "QZ Surveyor", "at": "2026-10-15T10:00:00"}}
+        rep = H.generate(dict(handed, _api_display_overrides=json.dumps(ovr)))
+        dx, pf = H.render(rep)
+        dtx, ptx = FX.flat(FX.docx_text(dx)), FX.flat(FX.pdf_text(pf))
+        ok(corr in ptx and corr in dtx and api_claim not in ptx + dtx
+           and rep["field_provenance"]["insurer_claim_no"]["source"] == "authorized_override"
+           and rep["field_provenance"]["insurer_claim_no"]["api_value"] == api_claim,
+           "C3 Fire ILA an explicit attributed override prints, auditable (who / basis / API value)")
+        stale = {"insurer_claim_no": dict(ovr["insurer_claim_no"], api_value="QZ-OLD-API")}
+        rep = H.generate(dict(handed, _api_display_overrides=json.dumps(stale)))
+        ok(rep["fire_ila"]["page1"]["claim_no"] == api_claim,
+           "C3 Fire ILA an override made against another API value is withdrawn")
+        bad = {"insurer_claim_no": {"value": corr, "api_value": api_claim}}
+        rep = H.generate(dict(handed, _api_display_overrides=json.dumps(bad)))
+        ok(rep["fire_ila"]["page1"]["claim_no"] == api_claim,
+           "C3 Fire ILA an override without basis / who / when is no override")
+        ok(FX.NET["calls"] == 0, "C3 Fire ILA zero provider / network calls")
+        H2 = FX.Harness(FX.fire_case(), sid + "_plain")
+        H2.prepare_narrative()
+        rep = H2.generate(dict(H2.handed()))
+        dx, pf = H2.render(rep)
+        ok(FX.FIRE_FIELDS["insurer_claim_no"] in FX.flat(FX.pdf_text(pf))
+           and FX.FIRE_FIELDS["insurer_claim_no"] in FX.flat(FX.docx_text(dx))
+           and "CLAIM_NO_CONFLICT" not in rep["raw_fields"].get("_fact_conflicts", ""),
+           "C3 Fire ILA no competition: the case record's claim number prints, no conflict")
+        continue
     ok(res.get("status") == "conflict" and handed.get("insurer_claim_no") == "",
        "C3 %s a conflict hands the Builder candidates and no pre-chosen number" % dept)
     rep = H.generate(dict(handed), header={"insurer_claim_no": ""})
@@ -123,6 +186,17 @@ for dept, case, sid in (("Fire ILA", FX.fire_case(), "zqx_claim_fire"),
     ok(case2["fields"]["insurer_claim_no"] in FX.flat(FX.pdf_text(pf))
        and case2["fields"]["insurer_claim_no"] in FX.flat(FX.docx_text(dx)),
        "C3 %s no competition: the case record's claim number prints as before" % dept)
+
+print("\nC5. claim_resolution(api_first=True)")
+r = CR([ref("CLM-A-001", A)], A, api_claim="CLM-A-999", api_policy=A, api_first=True)
+ok(r["claim_no"] == "CLM-A-999" and r["status"] == "api_displayed" and "CLM-A-001" in r["basis"]
+   and "CLAIM_NO_CONFLICT" in r["basis"], "C5 API number displayed, the documents' named in the conflict")
+r = CR([ref("CLM-A-999", A)], A, api_claim="CLM-A-999", api_policy=A, api_first=True)
+ok(r["status"] == "resolved" and r["claim_no"] == "CLM-A-999", "C5 agreeing documents: resolved")
+r = CR([ref("CLM-B-002", B)], A, api_claim="CLM-A-999", api_policy=A, n_policies=2, api_first=True)
+ok(r["status"] == "resolved", "C5 a related policy's claim is not a disagreement")
+r = CR([ref("CLM-A-001", A), ref("CLM-A-777", A)], A, api_first=True)
+ok(r["status"] == "conflict" and r["claim_no"] == "", "C5 no API number: the relationship rule unchanged")
 
 print("\nC4. The Builder's candidate view")
 from views.report.header import claim_choices            # noqa: E402

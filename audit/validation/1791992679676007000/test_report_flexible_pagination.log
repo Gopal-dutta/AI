@@ -1,0 +1,11 @@
+A_short
+  A_short/pdf: 4 pages, unused tail % per page [52, 10, 11, 50]
+  A_short/word: 4 pages, unused tail % per page [48, 6, 5, 40]
+B_medium
+  B_medium/pdf: 7 pages, unused tail % per page [52, 10, 3, 2, 3, 3, 34]
+  B_medium/word: 8 pages, unused tail % per page [48, 6, 3, 3, 4, 4, 11, 65]
+D_long_purview
+  D_long_purview/pdf: 10 pages, unused tail % per page [52, 10, 2, 4, 1, 22, 1, 22, 4, 50]
+  D_long_purview/word: 11 pages, unused tail % per page [48, 6, 3, 3, 3, 3, 3, 3, 3, 29, 65]
+E_removed
+  E_removed/pdf: 5 pages, unused tail % per page [52, 10, 6, 1, 30]

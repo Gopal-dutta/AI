@@ -1,0 +1,129 @@
+Fire ILA
+2026-10-10 20:32:29.088 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-10 20:32:29.096 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-10 20:32:29.096 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-10 20:32:29.096 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-10 20:32:29.096 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+  ok   D1 Fire SI 1 rows print
+  ok   D1 Fire SI 5 rows print
+  ok   D1 Fire SI 15 rows print
+  ok   D4 Fire SI x15 DOCX page size + margins unchanged
+  ok   D4 Fire SI x15 DOCX global font unchanged
+  ok   D4 Fire SI x15 DOCX header / footer unchanged
+  ok   D4 Fire SI x15 DOCX section tables keep their column widths []
+  ok   D4 Fire SI x15 DOCX paragraph spacing unchanged []
+  ok   D4 Fire SI x15 PDF page size unchanged
+  ok   D4 Fire SI x15 PDF section bands keep margins + width set()
+  ok   D4 Fire SI x15 PDF fonts unchanged set()
+  ok   D4 Fire SI x15 PDF footer position unchanged
+  ok   D1 Fire Excess 1 rows print
+  ok   D1 Fire Excess 3 rows print
+  ok   D1 Fire Excess 6 rows print
+  ok   D1 Fire affected items 1 rows print
+  ok   D1 Fire affected items 5 rows print
+  ok   D1 Fire affected items 10 rows print
+  ok   D1 Fire affected items 30 rows print
+  ok   D2 Fire stressed: QZLONGNARR prints in DOCX and PDF
+  ok   D2 Fire stressed: QZLONGPURVIEW prints in DOCX and PDF
+  ok   D2 Fire stressed: QZRELATED0 prints in DOCX and PDF
+  ok   D2 Fire stressed: QZRELATED3 prints in DOCX and PDF
+  ok   D2 Fire stressed: QZCUSTOMVALUE prints in DOCX and PDF
+  ok   D2 Fire stressed: QZSECTIONVALUE prints in DOCX and PDF
+  ok   D2 Fire stressed: QZRENAMED TYPE prints in DOCX and PDF
+  ok   D2 Fire stressed: Qzstate 400099 prints in DOCX and PDF
+  ok   D2 Fire stressed: Qz Item 30 prints in DOCX and PDF
+  ok   D2 Fire a removed section does not print
+  ok   D4 Fire stressed DOCX page size + margins unchanged
+  ok   D4 Fire stressed DOCX global font unchanged
+  ok   D4 Fire stressed DOCX header / footer unchanged
+  ok   D4 Fire stressed DOCX section tables keep their column widths []
+  ok   D4 Fire stressed DOCX paragraph spacing unchanged []
+  ok   D4 Fire stressed PDF page size unchanged
+  ok   D4 Fire stressed PDF section bands keep margins + width set()
+  ok   D4 Fire stressed PDF fonts unchanged set()
+  ok   D4 Fire stressed PDF footer position unchanged
+  ok   D2 Fire a restored section prints again
+  ok   D3 Fire SI amount: edit B prints, edit A never
+  ok   D3 Fire excess: edit B prints, edit A never
+  ok   D3 Fire affected item: edit B prints, edit A never
+  ok   D3 Fire insurer address: edit B prints, edit A never
+  ok   D3 Fire custom field: edit B prints, edit A never
+
+Engineering ILA
+  ok   D1 Eng ILA SI 1 rows print
+  ok   D1 Eng ILA SI 5 rows print
+  ok   D1 Eng ILA SI 15 rows print
+  ok   D4 Eng ILA SI x15 DOCX page size + margins unchanged
+  ok   D4 Eng ILA SI x15 DOCX global font unchanged
+  ok   D4 Eng ILA SI x15 DOCX header / footer unchanged
+  ok   D4 Eng ILA SI x15 DOCX section tables keep their column widths []
+  ok   D4 Eng ILA SI x15 DOCX paragraph spacing unchanged []
+  ok   D4 Eng ILA SI x15 PDF page size unchanged
+  ok   D4 Eng ILA SI x15 PDF section bands keep margins + width set()
+  ok   D4 Eng ILA SI x15 PDF fonts unchanged set()
+  ok   D4 Eng ILA SI x15 PDF footer position unchanged
+  ok   D1 Eng ILA Excess 1 rows
+  ok   D1 Eng ILA Excess 3 rows
+  ok   D1 Eng ILA Excess 6 rows
+  ok   D1 Eng ILA affected items 1 rows print
+  ok   D1 Eng ILA affected items 5 rows print
+  ok   D1 Eng ILA affected items 10 rows print
+  ok   D1 Eng ILA affected items 30 rows print
+  ok   D2 Eng ILA stressed: QZELONGOBS prints
+  ok   D2 Eng ILA stressed: QZECUSTOMVALUE prints
+  ok   D2 Eng ILA stressed: QZERENAMED Period prints
+  ok   D2 Eng ILA stressed: Qzstate 400099 prints
+  ok   D2 Eng ILA stressed: QZESI14 prints
+  ok   D2 Eng ILA stressed: Qz Item 30 prints
+  ok   D4 Eng ILA stressed DOCX page size + margins unchanged
+  ok   D4 Eng ILA stressed DOCX global font unchanged
+  ok   D4 Eng ILA stressed DOCX header / footer unchanged
+  ok   D4 Eng ILA stressed DOCX section tables keep their column widths []
+  ok   D4 Eng ILA stressed DOCX paragraph spacing unchanged []
+  ok   D4 Eng ILA stressed PDF page size unchanged
+  ok   D4 Eng ILA stressed PDF section bands keep margins + width set()
+  ok   D4 Eng ILA stressed PDF fonts unchanged set()
+  ok   D4 Eng ILA stressed PDF footer position unchanged
+  ok   D3 Eng ILA affected item: edit B prints, edit A never
+  ok   D3 Eng ILA SI amount: edit B prints, edit A never
+
+Engineering FSR
+  ok   D1 Eng FSR SI 1 rows print
+  ok   D1 Eng FSR SI 5 rows print
+  ok   D1 Eng FSR SI 15 rows print
+  ok   D4 Eng FSR SI x15 DOCX page size + margins unchanged
+  ok   D4 Eng FSR SI x15 DOCX global font unchanged
+  ok   D4 Eng FSR SI x15 DOCX header / footer unchanged
+  ok   D4 Eng FSR SI x15 DOCX section tables keep their column widths []
+  ok   D4 Eng FSR SI x15 DOCX paragraph spacing unchanged []
+  ok   D4 Eng FSR SI x15 PDF page size unchanged
+  ok   D4 Eng FSR SI x15 PDF section bands keep margins + width set()
+  ok   D4 Eng FSR SI x15 PDF fonts unchanged set()
+  ok   D4 Eng FSR SI x15 PDF footer position unchanged
+  ok   D1 Eng FSR Excess 1 rows
+  ok   D1 Eng FSR Excess 3 rows
+  ok   D1 Eng FSR Excess 6 rows
+  ok   D1 Eng FSR affected items 1 rows print
+  ok   D1 Eng FSR affected items 5 rows print
+  ok   D1 Eng FSR affected items 10 rows print
+  ok   D1 Eng FSR affected items 30 rows print
+  ok   D2 Eng FSR stressed: QZELONGOBS prints
+  ok   D2 Eng FSR stressed: QZECUSTOMVALUE prints
+  ok   D2 Eng FSR stressed: QZERENAMED Period prints
+  ok   D2 Eng FSR stressed: Qzstate 400099 prints
+  ok   D2 Eng FSR stressed: QZESI14 prints
+  ok   D2 Eng FSR stressed: Qz Item 30 prints
+  ok   D4 Eng FSR stressed DOCX page size + margins unchanged
+  ok   D4 Eng FSR stressed DOCX global font unchanged
+  ok   D4 Eng FSR stressed DOCX header / footer unchanged
+  ok   D4 Eng FSR stressed DOCX section tables keep their column widths []
+  ok   D4 Eng FSR stressed DOCX paragraph spacing unchanged []
+  ok   D4 Eng FSR stressed PDF page size unchanged
+  ok   D4 Eng FSR stressed PDF section bands keep margins + width set()
+  ok   D4 Eng FSR stressed PDF fonts unchanged set()
+  ok   D4 Eng FSR stressed PDF footer position unchanged
+  ok   D3 Eng FSR affected item: edit B prints, edit A never
+  ok   D3 Eng FSR SI amount: edit B prints, edit A never
+  ok   zero provider / network calls
+
+dynamic layout: 117 checks, 0 failed

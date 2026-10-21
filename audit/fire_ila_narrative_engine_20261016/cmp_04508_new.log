@@ -1,0 +1,7 @@
+prefetch ready 70 fields 14.3 s
+rendered AKG_ILA_26-27_04508.docx
+rendered AKG_ILA_26-27_04508.pdf
+provider / network attempts: 0
+real storage unchanged: True
+narrative stale by source revision: False
+consistency findings: 8 ['ALLEGATION_AS_FINDING', 'CAPACITY_DIFFERS', 'CHRONOLOGY_REPEATED', 'INVENTORY_REPEATED']

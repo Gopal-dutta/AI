@@ -1,0 +1,704 @@
+{
+  "report": {
+    "department": "Engineering",
+    "report_type": "ILA",
+    "sub_type": "Solar",
+    "generated_at": "12-10-2026",
+    "ref_no": "Awaited",
+    "issuer": {
+      "name": "AKG INSURANCE SURVEYOR AND LOSS ASSESSORS PVT LTD",
+      "formerly": "Formerly M/s A.K. Govil & Associates",
+      "address": "14 A, Factory Road, C Block Basement, Near Safdarjung Hospital, Ring Road, New Delhi-110 029",
+      "license": "IRDA/CORP/SLA-200176 Valid up to 02-10-2028",
+      "cin": "U66220DL2025PTC454794",
+      "pan": "ABDCA7033N",
+      "gst": "07ABDCA7033N1ZH",
+      "email": "survey@akgsurveyor.com",
+      "tel": "011-26190298",
+      "website": "www.akgsurveyor.com"
+    },
+    "sections": {
+      "1. INSURED DETAIL": [
+        {
+          "label": "Insured",
+          "value": "M/s. Synthetic Industries Limited",
+          "key": "insured",
+          "nested_table": null
+        },
+        {
+          "label": "Insurer",
+          "value": "M/s. Synthetic Assurance Limited",
+          "key": "insurer",
+          "nested_table": null
+        },
+        {
+          "label": "Insured's Claim",
+          "value": "Insured's final claim bill along with supporting records are yet to be submitted.",
+          "key": "insured_claim",
+          "nested_table": null
+        }
+      ],
+      "2. POLICY PARTICULARS": [
+        {
+          "label": "Policy No.",
+          "value": "SYN-FINAL-009",
+          "key": "policy_no",
+          "nested_table": null
+        },
+        {
+          "label": "Type of Policy",
+          "value": "Equipment Damage Policy",
+          "key": "type_of_policy",
+          "nested_table": null
+        },
+        {
+          "label": "Policy Period",
+          "value": "01-01-2026 to 31-12-2026",
+          "key": "policy_period",
+          "nested_table": null
+        },
+        {
+          "label": "Co-Insurance Details",
+          "value": "",
+          "key": "co_insurance_rows",
+          "nested_table": [
+            [
+              "S. No.",
+              "Insurers",
+              "%"
+            ],
+            [
+              "1",
+              "Burglary Insurance",
+              "5%"
+            ],
+            [
+              "2",
+              "Money Insurance",
+              "5%"
+            ],
+            [
+              "3",
+              "Total",
+              "10%"
+            ]
+          ]
+        },
+        {
+          "label": "Excess provisions recorded in the policy",
+          "value": "• SECTION I - Fire & Allied Perils Insurance — Excess of Rs. 5,000 for each claim\n• SECTION III - Machinery Breakdown — For Furnace Transformers 2% of Sum insured subject to minimum Rs. 2,500/- for each and every occurrence\n• SECTION III - Machinery Breakdown — For all other items 1% of Sum Insured subject to a minimum of Rs. 2,500/- for each and every occurrence\n• SECTION V - Burglary Insurance — 5% of the claim amount subject to minimum of Rs. 5,000/- for each and every occurrence\n• SECTION VI - Money Insurance — 5% of the claim amount subject to minimum of Rs. 5,000/- for each and every occurrence",
+          "key": "policy_excess_inventory",
+          "nested_table": null
+        },
+        {
+          "label": "Applicable excess",
+          "value": "Requires confirmation",
+          "key": "applicable_excess",
+          "nested_table": null
+        },
+        {
+          "label": "Recorded policy values — applicability requires confirmation",
+          "value": "• Section I — server rack (sum insured): Rs. 1,00,000",
+          "key": "policy_reference_values",
+          "nested_table": null
+        },
+        {
+          "label": "Clauses",
+          "value": "As per Policy",
+          "key": "policy_clauses",
+          "nested_table": null
+        },
+        {
+          "label": "Warranties",
+          "value": "As per Policy",
+          "key": "policy_warranties",
+          "nested_table": null
+        },
+        {
+          "label": "Conditions",
+          "value": "As per Policy",
+          "key": "policy_conditions",
+          "nested_table": null
+        },
+        {
+          "label": "Exclusions",
+          "value": "As per Policy",
+          "key": "policy_exclusions",
+          "nested_table": null
+        },
+        {
+          "label": "Covers / Add-on Covers",
+          "value": "As per Policy",
+          "key": "policy_addon_covers",
+          "nested_table": null
+        }
+      ],
+      "3. LOSS DETAILS": [
+        {
+          "label": "Date of Loss",
+          "value": "04-10-2026",
+          "key": "date_of_loss",
+          "nested_table": null
+        },
+        {
+          "label": "Location of Loss",
+          "value": "Synthetic premises",
+          "key": "location_of_loss",
+          "nested_table": null
+        },
+        {
+          "label": "Affected Item Specification if any",
+          "value": "",
+          "key": "affected_item_spec",
+          "nested_table": [
+            [
+              "Make",
+              "item_make"
+            ],
+            [
+              "Model",
+              "item_model"
+            ],
+            [
+              "Serial No",
+              "item_serial"
+            ],
+            [
+              "YOM",
+              "item_yom"
+            ]
+          ]
+        }
+      ],
+      "6. SURVEY PARTICULARS": [
+        {
+          "label": "Place Held At",
+          "value": "Synthetic premises",
+          "key": "place_held_at",
+          "nested_table": null
+        },
+        {
+          "label": "Is It Different Than Intended",
+          "value": "No",
+          "key": "is_different_than_intended",
+          "nested_table": null
+        },
+        {
+          "label": "Reason of Delay in Holding the Survey",
+          "value": "N.A.",
+          "key": "reason_of_delay",
+          "nested_table": null
+        }
+      ],
+      "9. POLICY LIABILITY": [
+        {
+          "label": "Preliminary Reserve Amount",
+          "value": "To be filled by user",
+          "key": "preliminary_reserve",
+          "nested_table": null
+        },
+        {
+          "label": "Basis of Reserve",
+          "value": "To be filled by user",
+          "key": "basis_of_reserve",
+          "nested_table": null
+        },
+        {
+          "label": "Liability Under Policy",
+          "value": "Under Verification",
+          "key": "liability_under_policy",
+          "nested_table": null
+        }
+      ],
+      "7. PREAMBLE": [
+        {
+          "label": "Preamble",
+          "value": "The operator reported damage to the server rack in the data centre.",
+          "key": "preamble",
+          "nested_table": null
+        }
+      ],
+      "8. OCCURRENCE OF LOSS & OBSERVATIONS": [
+        {
+          "label": "Nature and Extent of Damage/Loss",
+          "value": "The operator reported damage to the server rack in the data centre.",
+          "key": "nature_extent_of_damage",
+          "nested_table": null
+        },
+        {
+          "label": "Observation and Findings",
+          "value": "The operator reported damage to the server rack in the data centre.",
+          "key": "observation_and_findings",
+          "nested_table": null
+        }
+      ],
+      "10. REMARKS": []
+    },
+    "observations": {
+      "incident_in_brief": "",
+      "our_observations": "The operator reported damage to the server rack in the data centre.",
+      "cause_of_loss": "The operator reported damage to the server rack in the data centre."
+    },
+    "raw_fields": {
+      "insurer": "M/s. Synthetic Assurance Limited",
+      "policy_no": "SYN-FINAL-009",
+      "date_of_loss": "04-10-2026",
+      "is_different_than_intended": "No",
+      "reason_of_delay": "N.A.",
+      "source_revision": "232417a4e88b7bcadfb2ca99fc902e96c1c8d6ae5e6e9fade8c14894c04a8b9a",
+      "_event_facts": "[{\"value\": \"04-10-2026\", \"source\": \"jir.txt\", \"pages\": \"1\", \"field\": \"date_of_loss\", \"status\": \"RECORDED_IN_DOCUMENT\", \"source_roles\": [\"SURVEY_OBSERVATION\"], \"event_type\": \"INCIDENT\"}]",
+      "_amount_facts": "[]",
+      "insured": "M/s. Synthetic Industries Limited",
+      "policy_period": "01-01-2026 to 31-12-2026",
+      "type_of_policy": "Equipment Damage Policy",
+      "location_of_loss": "Synthetic premises",
+      "item_quantity": "server rack — 1 No. (Damaged)",
+      "affected_items_specification": "• server rack — 1 No. (Damaged)",
+      "_affected_items_structured": "jir.txt",
+      "_canonical_fact_ledger": "[{\"fact_id\": \"345daea83ead63ba4d89ac1c\", \"semantic_type\": \"date_of_loss\", \"value\": \"04-10-2026\", \"source\": \"jir.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"chronology\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"date_of_loss\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"0fe718032a002d918af56500\", \"semantic_type\": \"location_of_loss\", \"value\": \"Synthetic premises\", \"source\": \"jir.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"extraction\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"location_of_loss\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"a4130e9093971762c199eace\", \"semantic_type\": \"item_quantities\", \"value\": {\"item\": \"server rack\", \"quantity\": \"1\", \"condition\": \"Damaged\"}, \"source\": \"jir.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"affected_items\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"affected_items_rows\", \"affected_items_specification\", \"fire_affected_items\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"4b7b5a5bd2618acc38aac07a\", \"semantic_type\": \"reported_loss\", \"value\": \"The operator reported damage to the server rack in the data centre.\", \"source\": \"jir.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"narrative\", \"lifecycle_stage\": \"POST_NARRATIVE\", \"report_destination\": [\"incident_in_brief\", \"occurrence_of_loss\", \"ila_occurrence\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"03f82e23bd703e82f4d531f5\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"SECTION I - Fire & Allied Perils Insurance\", \"figures\": [\"5000\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"30545df0023c143f98c8d1ff\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"SECTION III - Machinery Breakdown\", \"label\": \"For Furnace Transformers\", \"figures\": [\"2%\", \"2500\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"0981a31aac610c6a8ced25f7\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"SECTION III - Machinery Breakdown\", \"label\": \"For all other items\", \"figures\": [\"1%\", \"2500\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"2767ca2512fd726f37528a5f\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"SECTION V - Burglary Insurance\", \"figures\": [\"5%\", \"5000\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"d152944656b2b87cdf8819a6\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"SECTION VI - Money Insurance\", \"figures\": [\"5%\", \"5000\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"dbc9d6d0fbcd32140a1922d1\", \"semantic_type\": \"policy_no\", \"value\": \"SYN-FINAL-009\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_no\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"5f839048f718c74c044d266e\", \"semantic_type\": \"policy_period\", \"value\": \"01-01-2026 to 31-12-2026\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_period\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"81c22d50fcdab1142a2efaad\", \"semantic_type\": \"insured\", \"value\": \"Synthetic Industries Limited\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"extraction\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"480be10854f814a32b167197\", \"semantic_type\": \"insurer\", \"value\": \"Synthetic Assurance Limited\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"extraction\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"insurer\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"42fcc9b4b0746d0a03a8ee29\", \"semantic_type\": \"type_of_policy\", \"value\": \"Equipment Damage Policy\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"extraction\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"type_of_policy\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"4d01fd50a63e5610dd8476b7\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"server rack\", \"amount\": \"1,00,000\", \"section\": \"Section I\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}]",
+      "_lifecycle_gates": "{\"POST_INGEST\": {\"stage\": \"POST_INGEST\", \"documents\": 2, \"accounted\": 0, \"material_facts\": null, \"status\": \"AWAITING_EXTRACTION\", \"source_pages\": [{\"source\": \"jir.txt\", \"page\": 1, \"sha256\": \"1d73145203d2655c51d86d13fe9568464c08a862b9f7a55971857433fc7f938a\"}, {\"source\": \"policy.txt\", \"page\": 1, \"sha256\": \"6a3e999e8d3b63d0b5a2c832c1abf9ea5fab839bc51fc429e4a8549e3bd5f3e3\"}]}, \"POST_EXTRACTION\": {\"stage\": \"POST_EXTRACTION\", \"material_facts\": 15, \"accounted\": 6, \"unaccounted\": 0, \"pending\": 9, \"dispositions\": {\"STRUCTURED_FIELD\": 6}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}, \"POST_POLICY\": {\"stage\": \"POST_POLICY\", \"material_facts\": 15, \"accounted\": 14, \"unaccounted\": 0, \"pending\": 1, \"dispositions\": {\"STRUCTURED_FIELD\": 14}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}, \"PRE_NARRATIVE\": {\"stage\": \"PRE_NARRATIVE\", \"material_facts\": 15, \"accounted\": 14, \"unaccounted\": 0, \"pending\": 1, \"dispositions\": {\"STRUCTURED_FIELD\": 14}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}, \"POST_NARRATIVE\": {\"stage\": \"POST_NARRATIVE\", \"material_facts\": 15, \"accounted\": 15, \"unaccounted\": 0, \"pending\": 0, \"dispositions\": {\"STRUCTURED_FIELD\": 14, \"OWNER_NARRATIVE\": 1}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}, \"PRE_RENDER\": {\"stage\": \"PRE_RENDER\", \"material_facts\": 15, \"accounted\": 15, \"unaccounted\": 0, \"pending\": 0, \"dispositions\": {\"STRUCTURED_FIELD\": 14, \"OWNER_NARRATIVE\": 1}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}}",
+      "si_ai_rows": "[{\"sl_no\": \"\", \"description\": \"server rack\", \"amount\": \"1,00,000\", \"level\": 1, \"section\": \"Section I\", \"value_kind\": \"main_si\", \"source_label\": \"\", \"source_file\": \"policy.txt\", \"applies_to_loss\": false, \"relevance\": \"no policy section could be tied to this loss from the evidence\", \"source_pages\": \"1\", \"applicability\": \"uncertain\"}]",
+      "_policy_selection": "[{\"list\": \"sum_insured\", \"candidate_type\": \"SI\", \"name\": \"server rack\", \"amount\": \"1,00,000\", \"section\": \"Section I\", \"value_kind\": \"main_si\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}]",
+      "_clause_candidates": "[{\"list\": \"sum_insured\", \"name\": \"server rack\", \"sl_no\": \"\", \"amount\": \"1,00,000\", \"level\": 1, \"section\": \"Section I\", \"value_kind\": \"main_si\", \"wording\": \"server rack\", \"match_status\": \"si_candidate\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"source_file\": \"policy.txt\"}]",
+      "_policy_discrepancies": "SI_ROWS_NOT_RELEVANT: 1 Sum Insured row(s) are not printed because they were not judged relevant to this loss - each is one click away in the Sum Insured dropdown",
+      "policy_reference_values": "• Section I — server rack (sum insured): Rs. 1,00,000",
+      "policy_excess_candidates": "[{\"candidate_id\": \"9f0bb337d79a5b10d366e129\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"SECTION I - Fire & Allied Perils Insurance\", \"section_ref\": \"SECTION I - Fire & Allied Perils Insurance\", \"interest\": null, \"peril\": null, \"label\": null, \"percentage\": null, \"minimum\": null, \"maximum\": null, \"fixed_amount\": \"Rs. 5,000\", \"condition\": \"Excess of Rs. 5,000 for each claim\", \"source_text\": \"Rs. 5,000 for each claim\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 9, \"scope\": \"flat\"}, {\"candidate_id\": \"d88fdab783640a5927bdfbc5\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"SECTION III - Machinery Breakdown\", \"section_ref\": \"SECTION III - Machinery Breakdown\", \"interest\": null, \"peril\": null, \"label\": \"For Furnace Transformers\", \"percentage\": \"2\", \"minimum\": \"Rs. 2,500/-\", \"maximum\": null, \"fixed_amount\": null, \"condition\": \"For Furnace Transformers 2% of Sum insured subject to minimum Rs. 2,500/- for each and every occurrence\", \"source_text\": \"2% of Sum insured subject to minimum Rs. 2,500/- for each and every occurrence\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 9, \"scope\": \"flat\"}, {\"candidate_id\": \"ac1a427d14aeb41076a91855\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"SECTION III - Machinery Breakdown\", \"section_ref\": \"SECTION III - Machinery Breakdown\", \"interest\": null, \"peril\": null, \"label\": \"For all other items\", \"percentage\": \"1\", \"minimum\": \"Rs. 2,500/-\", \"maximum\": null, \"fixed_amount\": null, \"condition\": \"For all other items 1% of Sum Insured subject to a minimum of Rs. 2,500/- for each and every occurrence\", \"source_text\": \"1% of Sum Insured subject to a minimum of Rs. 2,500/- for each and every occurrence\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 9, \"scope\": \"flat\"}, {\"candidate_id\": \"66918de591ef842836853738\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"SECTION V - Burglary Insurance\", \"section_ref\": \"SECTION V - Burglary Insurance\", \"interest\": null, \"peril\": null, \"label\": null, \"percentage\": \"5\", \"minimum\": \"Rs.5,000/-\", \"maximum\": null, \"fixed_amount\": null, \"condition\": \"5% of the claim amount subject to minimum of Rs.5,000/- for each and every occurrence\", \"source_text\": \"5% of the claim amount subject to minimum of Rs.5,000/- for each and every occurrence\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 9, \"scope\": \"flat\"}, {\"candidate_id\": \"9822b0b340779ae83d7d09e2\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"SECTION VI - Money Insurance\", \"section_ref\": \"SECTION VI - Money Insurance\", \"interest\": null, \"peril\": null, \"label\": null, \"percentage\": \"5\", \"minimum\": \"Rs.5,000/-\", \"maximum\": null, \"fixed_amount\": null, \"condition\": \"5% of the claim amount subject to minimum of Rs.5,000/- for each and every occurrence\", \"source_text\": \"5% of the claim amount subject to minimum of Rs.5,000/- for each and every occurrence\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 9, \"scope\": \"flat\"}]",
+      "policy_excess_inventory": "• SECTION I - Fire & Allied Perils Insurance — Excess of Rs. 5,000 for each claim\n• SECTION III - Machinery Breakdown — For Furnace Transformers 2% of Sum insured subject to minimum Rs. 2,500/- for each and every occurrence\n• SECTION III - Machinery Breakdown — For all other items 1% of Sum Insured subject to a minimum of Rs. 2,500/- for each and every occurrence\n• SECTION V - Burglary Insurance — 5% of the claim amount subject to minimum of Rs. 5,000/- for each and every occurrence\n• SECTION VI - Money Insurance — 5% of the claim amount subject to minimum of Rs. 5,000/- for each and every occurrence",
+      "applicable_excess": "Requires confirmation",
+      "_excess_decision": "repo",
+      "policy_clauses": "As per Policy",
+      "policy_warranties": "As per Policy",
+      "policy_conditions": "As per Policy",
+      "policy_exclusions": "As per Policy",
+      "policy_addon_covers": "As per Policy",
+      "cause_of_loss": "The operator reported damage to the server rack in the data centre.",
+      "our_observations": "The operator reported damage to the server rack in the data centre.",
+      "observation_and_findings": "The operator reported damage to the server rack in the data centre.",
+      "nature_extent_of_damage": "The operator reported damage to the server rack in the data centre.",
+      "preamble": "The operator reported damage to the server rack in the data centre.",
+      "item_description": "The operator reported damage to the server rack in the data centre.",
+      "page1_survey_brief": "The operator reported damage to the server rack in the data centre.",
+      "_narrative_quality": "{\"version\": \"nq1\", \"status\": \"REQUIRES_SURVEYOR_REVIEW\", \"requires_surveyor_review\": true, \"findings\": [{\"section\": \"nature_extent_of_damage\", \"code\": \"EXACT_REPEAT\", \"severity\": \"review\", \"text\": \"The operator reported damage to the server rack in the data centre.\", \"related_section\": \"cause_of_loss\"}, {\"section\": \"our_observations\", \"code\": \"EXACT_REPEAT\", \"severity\": \"review\", \"text\": \"The operator reported damage to the server rack in the data centre.\", \"related_section\": \"cause_of_loss\"}, {\"section\": \"observation_and_findings\", \"code\": \"EXACT_REPEAT\", \"severity\": \"review\", \"text\": \"The operator reported damage to the server rack in the data centre.\", \"related_section\": \"cause_of_loss\"}, {\"section\": \"ila_occurrence\", \"code\": \"EXACT_REPEAT\", \"severity\": \"review\", \"text\": \"The operator reported damage to the server rack in the data centre.\", \"related_section\": \"cause_of_loss\"}, {\"section\": \"preamble\", \"code\": \"EXACT_REPEAT\", \"severity\": \"review\", \"text\": \"The operator reported damage to the server rack in the data centre.\", \"related_section\": \"cause_of_loss\"}, {\"section\": \"item_description\", \"code\": \"EXACT_REPEAT\", \"severity\": \"review\", \"text\": \"The operator reported damage to the server rack in the data centre.\", \"related_section\": \"cause_of_loss\"}, {\"section\": \"page1_survey_brief\", \"code\": \"EXACT_REPEAT\", \"severity\": \"review\", \"text\": \"The operator reported damage to the server rack in the data centre.\", \"related_section\": \"cause_of_loss\"}]}",
+      "place_held_at": "Synthetic premises",
+      "_loc_match_reason": "address components match (100% overlap)",
+      "liability_under_policy": "Under Verification",
+      "basis_of_reserve": "To be filled by user",
+      "insured_claim": "Insured's final claim bill along with supporting records are yet to be submitted.",
+      "co_insurance_rows": "[{\"sno\": \"1\", \"insurer\": \"Burglary Insurance\", \"percent\": \"5%\"}, {\"sno\": \"2\", \"insurer\": \"Money Insurance\", \"percent\": \"5%\"}, {\"sno\": \"3\", \"insurer\": \"Total\", \"percent\": \"10%\"}]",
+      "insured_name": "Synthetic Industries Limited",
+      "insured_address": "",
+      "insurer_name": "Synthetic Assurance Limited",
+      "insurer_address": "",
+      "_party_candidates": "[{\"party_role\": \"insured\", \"legal_name\": \"Synthetic Industries Limited\", \"address\": \"\", \"address_type\": \"\", \"source_document\": \"policy.txt\", \"source_page\": \"1\", \"policy_no\": \"SYN-FINAL-009\", \"claim_no\": \"\", \"document_role\": \"policy_schedule\", \"confidence\": \"extracted\", \"relationship\": \"primary_schedule\"}, {\"party_role\": \"insurer\", \"legal_name\": \"Synthetic Assurance Limited\", \"address\": \"\", \"address_type\": \"\", \"source_document\": \"policy.txt\", \"source_page\": \"1\", \"policy_no\": \"SYN-FINAL-009\", \"claim_no\": \"\", \"document_role\": \"policy_schedule\", \"confidence\": \"extracted\", \"relationship\": \"primary_schedule\"}]",
+      "_policy_identity": "{\"policy_no\": \"SYN-FINAL-009\", \"period\": [\"01-01-2026\", \"31-12-2026\"], \"period_source\": \"repo:policy.txt\", \"schedule_doc\": \"policy.txt\", \"schedule_policy_no\": \"SYN-FINAL-009\", \"replaced_period\": \"\", \"references\": [], \"loss_date\": \"04-10-2026\", \"validity\": \"valid\"}",
+      "policy_particulars": "{\"claim_references\": [], \"notes\": [], \"primary\": {\"bank_clause\": false, \"claim_no\": \"\", \"claim_no_basis\": \"\", \"excess\": [], \"financiers\": [], \"insurer\": \"Synthetic Assurance Limited\", \"items\": [], \"occupancy\": \"\", \"policy_no\": \"SYN-FINAL-009\", \"policy_period\": \"01-01-2026 to 31-12-2026\", \"policy_type\": \"Equipment Damage Policy\", \"risk_location\": \"\", \"role\": \"primary\", \"source_document\": \"policy.txt\", \"total_si\": null}, \"related\": [], \"version\": \"pp1\"}",
+      "_engineering_profile": "SOLAR",
+      "_coverage_notes": "POLICY_RELEVANCE_NOT_REJUDGED: policy.txt - 1 policy row(s) kept their previous relevance flag because the re-judge answer was incomplete; MATERIAL_FACT_UNACCOUNTED: jir.txt states reported_loss = 'The operator reported damage to the server rack in the data centre.' but narrative retention requires confirmation",
+      "_derived_version": "12-10-2026.global3",
+      "ila_occurrence": "• The operator reported damage to the server rack in the data centre.",
+      "narrative_asset": "n1:ILA",
+      "_ila_occurrence_final": "1",
+      "_claim_resolution": "{\"claim_no\": \"\", \"status\": \"missing\", \"basis\": \"\", \"candidates\": []}",
+      "_regarding_full": "This subject claim pertains to loss/damage, which reportedly sustained damage due to the operator reported damage to the server rack in the data centre, on 04-10-2026. The risk was covered under <b>Equipment Damage Policy and Policy Number SYN-FINAL-009</b>.",
+      "insurer_claim_no": "Awaited",
+      "preliminary_reserve": "To be filled by user"
+    },
+    "field_provenance": {
+      "insurer": {
+        "source": "regex"
+      },
+      "policy_no": {
+        "source": "repo:policy.txt"
+      },
+      "date_of_loss": {
+        "source": "repo:jir.txt"
+      },
+      "insured": {
+        "source": "repo:policy.txt"
+      },
+      "policy_period": {
+        "source": "repo:policy.txt"
+      },
+      "type_of_policy": {
+        "source": "repo:policy.txt"
+      },
+      "location_of_loss": {
+        "source": "repo:jir.txt"
+      },
+      "item_quantity": {
+        "source": "repo:jir.txt"
+      },
+      "affected_items_specification": {
+        "source": "repo:jir.txt"
+      },
+      "si_ai_rows": {
+        "source": "repo:policy_structure"
+      },
+      "_policy_selection": {
+        "source": "repo:policy_structure"
+      },
+      "_clause_candidates": {
+        "source": "repo:policy_structure"
+      },
+      "_policy_discrepancies": {
+        "source": "repo:policy_structure"
+      },
+      "policy_reference_values": {
+        "source": "repo:policy_structure",
+        "status": "RECORDED_IN_DOCUMENT"
+      },
+      "policy_excess_candidates": {
+        "source": "repo:excess_inventory",
+        "status": "RECORDED_IN_DOCUMENT"
+      },
+      "policy_excess_inventory": {
+        "source": "repo:excess_inventory",
+        "status": "RECORDED_IN_DOCUMENT"
+      },
+      "applicable_excess": {
+        "source": "repo:excess_inventory",
+        "status": "RECORDED_IN_DOCUMENT"
+      },
+      "policy_clauses": {
+        "source": "repo:default_as_per_policy"
+      },
+      "policy_warranties": {
+        "source": "repo:default_as_per_policy"
+      },
+      "policy_conditions": {
+        "source": "repo:default_as_per_policy"
+      },
+      "policy_exclusions": {
+        "source": "repo:default_as_per_policy"
+      },
+      "policy_addon_covers": {
+        "source": "repo:default_as_per_policy"
+      },
+      "cause_of_loss": {
+        "source": "repo_narrative"
+      },
+      "our_observations": {
+        "source": "repo_narrative"
+      },
+      "observation_and_findings": {
+        "source": "repo_narrative"
+      },
+      "nature_extent_of_damage": {
+        "source": "repo_narrative"
+      },
+      "preamble": {
+        "source": "repo_narrative"
+      },
+      "item_description": {
+        "source": "repo_narrative"
+      },
+      "page1_survey_brief": {
+        "source": "repo_narrative"
+      },
+      "_narrative_quality": {
+        "source": "repo_narrative"
+      },
+      "_canonical_fact_ledger": {
+        "source": "repo_narrative"
+      },
+      "_lifecycle_gates": {
+        "source": "repo_narrative"
+      },
+      "insured_name": {
+        "source": "derived:insured"
+      },
+      "insured_address": {
+        "source": "derived:insured"
+      },
+      "insurer_name": {
+        "source": "derived:insurer"
+      },
+      "insurer_address": {
+        "source": "derived:insurer"
+      },
+      "_policy_identity": {
+        "source": "repo:multi"
+      },
+      "policy_particulars": {
+        "source": "repo:policy_particulars"
+      },
+      "_coverage_notes": {
+        "source": "pipeline"
+      },
+      "ila_occurrence": {
+        "source": "ila_saved"
+      }
+    },
+    "quality": {
+      "score": 90.0,
+      "missing": [
+        "date_of_appointment"
+      ],
+      "total": 10,
+      "sections": {
+        "1. INSURED DETAIL": {
+          "total": 7,
+          "present": 6,
+          "missing": [
+            "policy_excess"
+          ]
+        },
+        "2. POLICY PARTICULARS": {
+          "total": 9,
+          "present": 9,
+          "missing": []
+        },
+        "2. APPOINTMENT DETAIL": {
+          "total": 2,
+          "present": 0,
+          "missing": [
+            "appointed_by",
+            "date_of_appointment"
+          ]
+        },
+        "3. LOSS DETAILS": {
+          "total": 7,
+          "present": 2,
+          "missing": [
+            "initial_estimate",
+            "repair_estimate",
+            "claim_bill_amount",
+            "affected_item_name",
+            "affected_item_spec"
+          ]
+        },
+        "4. PROJECT DETAILS": {
+          "total": 4,
+          "present": 0,
+          "missing": [
+            "solar_insured_business",
+            "solar_project_capacity",
+            "solar_commissioning_date",
+            "solar_risk_location"
+          ]
+        },
+        "5. DETAIL ABOUT THE SECURITY": {
+          "total": 3,
+          "present": 0,
+          "missing": [
+            "security_arrangement_name",
+            "security_guards",
+            "cctv_detail"
+          ]
+        },
+        "6. SURVEY PARTICULARS": {
+          "total": 5,
+          "present": 3,
+          "missing": [
+            "date_of_survey",
+            "held_in_presence_of"
+          ]
+        },
+        "8. OCCURRENCE OF LOSS & OBSERVATIONS": {
+          "total": 6,
+          "present": 5,
+          "missing": [
+            "incident_in_brief"
+          ]
+        },
+        "9. POLICY LIABILITY": {
+          "total": 5,
+          "present": 2,
+          "missing": [
+            "md_intimated_loss",
+            "deductible_excess",
+            "preliminary_reserve"
+          ]
+        },
+        "10. REMARKS": {
+          "total": 2,
+          "present": 0,
+          "missing": [
+            "documents_collected",
+            "documents_requested"
+          ]
+        }
+      },
+      "policy_particulars": {
+        "present": [
+          "sum_insured",
+          "clauses",
+          "warranties",
+          "conditions",
+          "exclusions",
+          "addon_covers",
+          "co_insurance"
+        ],
+        "absent": [
+          "excess"
+        ],
+        "score": 87.5
+      },
+      "narrative_lint": {},
+      "fact_gate": {
+        "stage": "PRE_RENDER",
+        "material_facts": 15,
+        "accounted": 15,
+        "unaccounted": 0,
+        "pending": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 14,
+          "OWNER_NARRATIVE": 1
+        },
+        "withheld_but_printed": 0,
+        "supported_fields_missing": 0,
+        "failed": []
+      }
+    },
+    "deleted_fields": {},
+    "narrative_quality": {
+      "version": "nq1",
+      "status": "REQUIRES_SURVEYOR_REVIEW",
+      "requires_surveyor_review": true,
+      "findings": [
+        {
+          "section": "nature_extent_of_damage",
+          "code": "EXACT_REPEAT",
+          "severity": "review",
+          "text": "The operator reported damage to the server rack in the data centre.",
+          "related_section": "cause_of_loss"
+        },
+        {
+          "section": "our_observations",
+          "code": "EXACT_REPEAT",
+          "severity": "review",
+          "text": "The operator reported damage to the server rack in the data centre.",
+          "related_section": "cause_of_loss"
+        },
+        {
+          "section": "observation_and_findings",
+          "code": "EXACT_REPEAT",
+          "severity": "review",
+          "text": "The operator reported damage to the server rack in the data centre.",
+          "related_section": "cause_of_loss"
+        },
+        {
+          "section": "ila_occurrence",
+          "code": "EXACT_REPEAT",
+          "severity": "review",
+          "text": "The operator reported damage to the server rack in the data centre.",
+          "related_section": "cause_of_loss"
+        },
+        {
+          "section": "preamble",
+          "code": "EXACT_REPEAT",
+          "severity": "review",
+          "text": "The operator reported damage to the server rack in the data centre.",
+          "related_section": "cause_of_loss"
+        },
+        {
+          "section": "item_description",
+          "code": "EXACT_REPEAT",
+          "severity": "review",
+          "text": "The operator reported damage to the server rack in the data centre.",
+          "related_section": "cause_of_loss"
+        },
+        {
+          "section": "page1_survey_brief",
+          "code": "EXACT_REPEAT",
+          "severity": "review",
+          "text": "The operator reported damage to the server rack in the data centre.",
+          "related_section": "cause_of_loss"
+        }
+      ]
+    },
+    "generation_meta": {
+      "policy_engine_mode": "v1",
+      "policy_engine_env": "v1",
+      "policy_extract_version": "p8.7",
+      "policy_mapping_version": "p9.5",
+      "policy_engine_suffix": "+policy_engine.v2.p9.a87",
+      "derived_version": "2026-10-12.global3",
+      "derived_stamp": "2026-10-12.global3",
+      "cloud_llm_provider": "(unset)",
+      "prefetch_stamp": "12-10-2026.global3",
+      "prefetch_updated_at": "2026-10-12T10:02:57.403804",
+      "prefetch_engine": {
+        "policy_engine_mode": "v1",
+        "policy_engine_env": "v1",
+        "policy_extract_version": "p8.7",
+        "policy_mapping_version": "p9.5",
+        "policy_engine_suffix": "+policy_engine.v2.p9.a87",
+        "derived_version": "2026-10-12.global3",
+        "derived_stamp": "2026-10-12.global3",
+        "cloud_llm_provider": "(unset)"
+      },
+      "narrative_asset": "n1:ILA"
+    },
+    "custom_fields": {},
+    "custom_sections": [],
+    "hidden_sections": [],
+    "photo_paths": [],
+    "header_overrides": {},
+    "canonical_snapshot": "global1",
+    "snapshot": "report_synthetic_final_009_20261012_153257_594714_199d13fe.json"
+  },
+  "builder": {
+    "insurer": "M/s. Synthetic Assurance Limited",
+    "policy_no": "SYN-FINAL-009",
+    "date_of_loss": "04.10.2026",
+    "is_different_than_intended": "No",
+    "reason_of_delay": "N.A.",
+    "source_revision": "232417a4e88b7bcadfb2ca99fc902e96c1c8d6ae5e6e9fade8c14894c04a8b9a",
+    "_event_facts": "[{\"value\": \"04-10-2026\", \"source\": \"jir.txt\", \"pages\": \"1\", \"field\": \"date_of_loss\", \"status\": \"RECORDED_IN_DOCUMENT\", \"source_roles\": [\"SURVEY_OBSERVATION\"], \"event_type\": \"INCIDENT\"}]",
+    "_amount_facts": "[]",
+    "insured": "M/s. Synthetic Industries Limited",
+    "policy_period": "01-01-2026 to 31-12-2026",
+    "type_of_policy": "Equipment Damage Policy",
+    "location_of_loss": "Synthetic premises",
+    "item_quantity": "server rack — 1 No. (Damaged)",
+    "affected_items_specification": "• server rack — 1 No. (Damaged)",
+    "_affected_items_structured": "jir.txt",
+    "_canonical_fact_ledger": "[{\"fact_id\": \"345daea83ead63ba4d89ac1c\", \"semantic_type\": \"date_of_loss\", \"value\": \"04-10-2026\", \"source\": \"jir.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"chronology\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"date_of_loss\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"0fe718032a002d918af56500\", \"semantic_type\": \"location_of_loss\", \"value\": \"Synthetic premises\", \"source\": \"jir.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"extraction\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"location_of_loss\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"a4130e9093971762c199eace\", \"semantic_type\": \"item_quantities\", \"value\": {\"item\": \"server rack\", \"quantity\": \"1\", \"condition\": \"Damaged\"}, \"source\": \"jir.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"affected_items\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"affected_items_rows\", \"affected_items_specification\", \"fire_affected_items\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"4b7b5a5bd2618acc38aac07a\", \"semantic_type\": \"reported_loss\", \"value\": \"The operator reported damage to the server rack in the data centre.\", \"source\": \"jir.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"narrative\", \"lifecycle_stage\": \"POST_NARRATIVE\", \"report_destination\": [\"incident_in_brief\", \"occurrence_of_loss\", \"ila_occurrence\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"03f82e23bd703e82f4d531f5\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"SECTION I - Fire & Allied Perils Insurance\", \"figures\": [\"5000\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"30545df0023c143f98c8d1ff\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"SECTION III - Machinery Breakdown\", \"label\": \"For Furnace Transformers\", \"figures\": [\"2%\", \"2500\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"0981a31aac610c6a8ced25f7\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"SECTION III - Machinery Breakdown\", \"label\": \"For all other items\", \"figures\": [\"1%\", \"2500\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"2767ca2512fd726f37528a5f\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"SECTION V - Burglary Insurance\", \"figures\": [\"5%\", \"5000\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"d152944656b2b87cdf8819a6\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"SECTION VI - Money Insurance\", \"figures\": [\"5%\", \"5000\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"dbc9d6d0fbcd32140a1922d1\", \"semantic_type\": \"policy_no\", \"value\": \"SYN-FINAL-009\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_no\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"5f839048f718c74c044d266e\", \"semantic_type\": \"policy_period\", \"value\": \"01-01-2026 to 31-12-2026\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_period\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"81c22d50fcdab1142a2efaad\", \"semantic_type\": \"insured\", \"value\": \"Synthetic Industries Limited\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"extraction\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"480be10854f814a32b167197\", \"semantic_type\": \"insurer\", \"value\": \"Synthetic Assurance Limited\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"extraction\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"insurer\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"42fcc9b4b0746d0a03a8ee29\", \"semantic_type\": \"type_of_policy\", \"value\": \"Equipment Damage Policy\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"extraction\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"type_of_policy\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"4d01fd50a63e5610dd8476b7\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"server rack\", \"amount\": \"1,00,000\", \"section\": \"Section I\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}]",
+    "_lifecycle_gates": "{\"POST_INGEST\": {\"stage\": \"POST_INGEST\", \"documents\": 2, \"accounted\": 0, \"material_facts\": null, \"status\": \"AWAITING_EXTRACTION\", \"source_pages\": [{\"source\": \"jir.txt\", \"page\": 1, \"sha256\": \"1d73145203d2655c51d86d13fe9568464c08a862b9f7a55971857433fc7f938a\"}, {\"source\": \"policy.txt\", \"page\": 1, \"sha256\": \"6a3e999e8d3b63d0b5a2c832c1abf9ea5fab839bc51fc429e4a8549e3bd5f3e3\"}]}, \"POST_EXTRACTION\": {\"stage\": \"POST_EXTRACTION\", \"material_facts\": 15, \"accounted\": 6, \"unaccounted\": 0, \"pending\": 9, \"dispositions\": {\"STRUCTURED_FIELD\": 6}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}, \"POST_POLICY\": {\"stage\": \"POST_POLICY\", \"material_facts\": 15, \"accounted\": 14, \"unaccounted\": 0, \"pending\": 1, \"dispositions\": {\"STRUCTURED_FIELD\": 14}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}, \"PRE_NARRATIVE\": {\"stage\": \"PRE_NARRATIVE\", \"material_facts\": 15, \"accounted\": 14, \"unaccounted\": 0, \"pending\": 1, \"dispositions\": {\"STRUCTURED_FIELD\": 14}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}, \"POST_NARRATIVE\": {\"stage\": \"POST_NARRATIVE\", \"material_facts\": 15, \"accounted\": 15, \"unaccounted\": 0, \"pending\": 0, \"dispositions\": {\"STRUCTURED_FIELD\": 14, \"OWNER_NARRATIVE\": 1}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}}",
+    "si_ai_rows": "[{\"sl_no\": \"\", \"description\": \"server rack\", \"amount\": \"1,00,000\", \"level\": 1, \"section\": \"Section I\", \"value_kind\": \"main_si\", \"source_label\": \"\", \"source_file\": \"policy.txt\", \"applies_to_loss\": false, \"relevance\": \"no policy section could be tied to this loss from the evidence\", \"source_pages\": \"1\", \"applicability\": \"uncertain\"}]",
+    "_policy_selection": "[{\"list\": \"sum_insured\", \"candidate_type\": \"SI\", \"name\": \"server rack\", \"amount\": \"1,00,000\", \"section\": \"Section I\", \"value_kind\": \"main_si\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}]",
+    "_clause_candidates": "[{\"list\": \"sum_insured\", \"name\": \"server rack\", \"sl_no\": \"\", \"amount\": \"1,00,000\", \"level\": 1, \"section\": \"Section I\", \"value_kind\": \"main_si\", \"wording\": \"server rack\", \"match_status\": \"si_candidate\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"source_file\": \"policy.txt\"}]",
+    "_policy_discrepancies": "SI_ROWS_NOT_RELEVANT: 1 Sum Insured row(s) are not printed because they were not judged relevant to this loss - each is one click away in the Sum Insured dropdown",
+    "policy_reference_values": "• Section I — server rack (sum insured): Rs. 1,00,000",
+    "policy_excess_candidates": "[{\"candidate_id\": \"9f0bb337d79a5b10d366e129\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"SECTION I - Fire & Allied Perils Insurance\", \"section_ref\": \"SECTION I - Fire & Allied Perils Insurance\", \"interest\": null, \"peril\": null, \"label\": null, \"percentage\": null, \"minimum\": null, \"maximum\": null, \"fixed_amount\": \"Rs. 5,000\", \"condition\": \"Excess of Rs. 5,000 for each claim\", \"source_text\": \"Rs. 5,000 for each claim\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 9, \"scope\": \"flat\"}, {\"candidate_id\": \"d88fdab783640a5927bdfbc5\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"SECTION III - Machinery Breakdown\", \"section_ref\": \"SECTION III - Machinery Breakdown\", \"interest\": null, \"peril\": null, \"label\": \"For Furnace Transformers\", \"percentage\": \"2\", \"minimum\": \"Rs. 2,500/-\", \"maximum\": null, \"fixed_amount\": null, \"condition\": \"For Furnace Transformers 2% of Sum insured subject to minimum Rs. 2,500/- for each and every occurrence\", \"source_text\": \"2% of Sum insured subject to minimum Rs. 2,500/- for each and every occurrence\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 9, \"scope\": \"flat\"}, {\"candidate_id\": \"ac1a427d14aeb41076a91855\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"SECTION III - Machinery Breakdown\", \"section_ref\": \"SECTION III - Machinery Breakdown\", \"interest\": null, \"peril\": null, \"label\": \"For all other items\", \"percentage\": \"1\", \"minimum\": \"Rs. 2,500/-\", \"maximum\": null, \"fixed_amount\": null, \"condition\": \"For all other items 1% of Sum Insured subject to a minimum of Rs. 2,500/- for each and every occurrence\", \"source_text\": \"1% of Sum Insured subject to a minimum of Rs. 2,500/- for each and every occurrence\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 9, \"scope\": \"flat\"}, {\"candidate_id\": \"66918de591ef842836853738\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"SECTION V - Burglary Insurance\", \"section_ref\": \"SECTION V - Burglary Insurance\", \"interest\": null, \"peril\": null, \"label\": null, \"percentage\": \"5\", \"minimum\": \"Rs.5,000/-\", \"maximum\": null, \"fixed_amount\": null, \"condition\": \"5% of the claim amount subject to minimum of Rs.5,000/- for each and every occurrence\", \"source_text\": \"5% of the claim amount subject to minimum of Rs.5,000/- for each and every occurrence\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 9, \"scope\": \"flat\"}, {\"candidate_id\": \"9822b0b340779ae83d7d09e2\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"SECTION VI - Money Insurance\", \"section_ref\": \"SECTION VI - Money Insurance\", \"interest\": null, \"peril\": null, \"label\": null, \"percentage\": \"5\", \"minimum\": \"Rs.5,000/-\", \"maximum\": null, \"fixed_amount\": null, \"condition\": \"5% of the claim amount subject to minimum of Rs.5,000/- for each and every occurrence\", \"source_text\": \"5% of the claim amount subject to minimum of Rs.5,000/- for each and every occurrence\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 9, \"scope\": \"flat\"}]",
+    "policy_excess_inventory": "• SECTION I - Fire & Allied Perils Insurance — Excess of Rs. 5,000 for each claim\n• SECTION III - Machinery Breakdown — For Furnace Transformers 2% of Sum insured subject to minimum Rs. 2,500/- for each and every occurrence\n• SECTION III - Machinery Breakdown — For all other items 1% of Sum Insured subject to a minimum of Rs. 2,500/- for each and every occurrence\n• SECTION V - Burglary Insurance — 5% of the claim amount subject to minimum of Rs.5,000/- for each and every occurrence\n• SECTION VI - Money Insurance — 5% of the claim amount subject to minimum of Rs.5,000/- for each and every occurrence",
+    "applicable_excess": "Requires confirmation",
+    "_excess_decision": "repo",
+    "policy_clauses": "As per Policy",
+    "policy_warranties": "As per Policy",
+    "policy_conditions": "As per Policy",
+    "policy_exclusions": "As per Policy",
+    "policy_addon_covers": "As per Policy",
+    "cause_of_loss": "The operator reported damage to the server rack in the data centre.",
+    "our_observations": "The operator reported damage to the server rack in the data centre.",
+    "observation_and_findings": "The operator reported damage to the server rack in the data centre.",
+    "nature_extent_of_damage": "The operator reported damage to the server rack in the data centre.",
+    "preamble": "The operator reported damage to the server rack in the data centre.",
+    "item_description": "The operator reported damage to the server rack in the data centre.",
+    "page1_survey_brief": "The operator reported damage to the server rack in the data centre.",
+    "_narrative_quality": "{\"version\": \"nq1\", \"status\": \"REQUIRES_SURVEYOR_REVIEW\", \"requires_surveyor_review\": true, \"findings\": [{\"section\": \"nature_extent_of_damage\", \"code\": \"EXACT_REPEAT\", \"severity\": \"review\", \"text\": \"The operator reported damage to the server rack in the data centre.\", \"related_section\": \"cause_of_loss\"}, {\"section\": \"our_observations\", \"code\": \"EXACT_REPEAT\", \"severity\": \"review\", \"text\": \"The operator reported damage to the server rack in the data centre.\", \"related_section\": \"cause_of_loss\"}, {\"section\": \"observation_and_findings\", \"code\": \"EXACT_REPEAT\", \"severity\": \"review\", \"text\": \"The operator reported damage to the server rack in the data centre.\", \"related_section\": \"cause_of_loss\"}, {\"section\": \"preamble\", \"code\": \"EXACT_REPEAT\", \"severity\": \"review\", \"text\": \"The operator reported damage to the server rack in the data centre.\", \"related_section\": \"cause_of_loss\"}, {\"section\": \"item_description\", \"code\": \"EXACT_REPEAT\", \"severity\": \"review\", \"text\": \"The operator reported damage to the server rack in the data centre.\", \"related_section\": \"cause_of_loss\"}, {\"section\": \"page1_survey_brief\", \"code\": \"EXACT_REPEAT\", \"severity\": \"review\", \"text\": \"The operator reported damage to the server rack in the data centre.\", \"related_section\": \"cause_of_loss\"}]}",
+    "place_held_at": "Synthetic premises",
+    "_loc_match_reason": "address components match (100% overlap)",
+    "liability_under_policy": "Under Verification",
+    "basis_of_reserve": "To be filled by user",
+    "insured_claim": "Insured's final claim bill along with supporting records are yet to be submitted.",
+    "co_insurance_rows": "[{\"sno\": \"1\", \"insurer\": \"Burglary Insurance\", \"percent\": \"5%\"}, {\"sno\": \"2\", \"insurer\": \"Money Insurance\", \"percent\": \"5%\"}, {\"sno\": \"3\", \"insurer\": \"Total\", \"percent\": \"10%\"}]",
+    "insured_name": "Synthetic Industries Limited",
+    "insured_address": "",
+    "insurer_name": "Synthetic Assurance Limited",
+    "insurer_address": "",
+    "_party_candidates": "[{\"party_role\": \"insured\", \"legal_name\": \"Synthetic Industries Limited\", \"address\": \"\", \"address_type\": \"\", \"source_document\": \"policy.txt\", \"source_page\": \"1\", \"policy_no\": \"SYN-FINAL-009\", \"claim_no\": \"\", \"document_role\": \"policy_schedule\", \"confidence\": \"extracted\", \"relationship\": \"primary_schedule\"}, {\"party_role\": \"insurer\", \"legal_name\": \"Synthetic Assurance Limited\", \"address\": \"\", \"address_type\": \"\", \"source_document\": \"policy.txt\", \"source_page\": \"1\", \"policy_no\": \"SYN-FINAL-009\", \"claim_no\": \"\", \"document_role\": \"policy_schedule\", \"confidence\": \"extracted\", \"relationship\": \"primary_schedule\"}]",
+    "_policy_identity": "{\"policy_no\": \"SYN-FINAL-009\", \"period\": [\"01-01-2026\", \"31-12-2026\"], \"period_source\": \"repo:policy.txt\", \"schedule_doc\": \"policy.txt\", \"schedule_policy_no\": \"SYN-FINAL-009\", \"replaced_period\": \"\", \"references\": [], \"loss_date\": \"04-10-2026\", \"validity\": \"valid\"}",
+    "policy_particulars": "{\"claim_references\": [], \"notes\": [], \"primary\": {\"bank_clause\": false, \"claim_no\": \"\", \"claim_no_basis\": \"\", \"excess\": [], \"financiers\": [], \"insurer\": \"Synthetic Assurance Limited\", \"items\": [], \"occupancy\": \"\", \"policy_no\": \"SYN-FINAL-009\", \"policy_period\": \"01-01-2026 to 31-12-2026\", \"policy_type\": \"Equipment Damage Policy\", \"risk_location\": \"\", \"role\": \"primary\", \"source_document\": \"policy.txt\", \"total_si\": null}, \"related\": [], \"version\": \"pp1\"}",
+    "_engineering_profile": "SOLAR",
+    "_coverage_notes": "POLICY_RELEVANCE_NOT_REJUDGED: policy.txt - 1 policy row(s) kept their previous relevance flag because the re-judge answer was incomplete; MATERIAL_FACT_UNACCOUNTED: jir.txt states reported_loss = 'The operator reported damage to the server rack in the data centre.' but narrative retention requires confirmation",
+    "_derived_version": "2026-10-12.global3",
+    "ila_occurrence": "• The operator reported damage to the server rack in the data centre.",
+    "narrative_asset": "n1:ILA",
+    "_ila_occurrence_final": "1",
+    "affected_items_rows": "[{\"item\": \"server rack\", \"specification\": \"\", \"quantity\": \"1 No.\", \"condition\": \"Damaged\", \"location\": \"\", \"category\": \"\", \"source_document\": \"\", \"source_page\": null, \"confidence\": \"derived\"}]",
+    "_claim_resolution": "{\"claim_no\": \"\", \"status\": \"missing\", \"basis\": \"\", \"candidates\": []}",
+    "_regarding_full": "This subject claim pertains to loss/damage, which reportedly sustained damage due to the operator reported damage to the server rack in the data centre, on 04-10-2026. The risk was covered under <b>Equipment Damage Policy and Policy Number SYN-FINAL-009</b>."
+  }
+}

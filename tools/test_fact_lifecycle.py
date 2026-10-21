@@ -31,7 +31,18 @@ right = {'date_of_loss': '04/10/2026', 'fire_eyewitness': 'I did not see an impa
          'initial_estimate': 'INR 12,000', 'claim_bill_amount': 'INR 17,000'}
 result = evaluate_ledger(ledger, right, 'POST_NARRATIVE')
 ck(result['accounted'] == 4 and result['unaccounted'] == 0, result)
-ck(evaluate_ledger(ledger, right, 'POST_RENDER')['accounted'] == 0, 'raw fields do not prove rendered output')
+post = evaluate_ledger(ledger, right, 'POST_RENDER')
+ck(not any(f['disposition'] in ('STRUCTURED_FIELD', 'OWNER_NARRATIVE') for f in post['facts']),
+   'raw fields do not prove rendered output')
+# 2026-10-14 (Fire ILA presentation): the estimate is deliberately not a Claim Details
+# row -- held internally in its own field (PRESENTATION_EXCLUDED), never credited as
+# printed; once the Insured's Claim sentence holds it, printing it is the obligation
+ck([f['semantic_type'] for f in post['facts'] if f['disposition'] == 'PRESENTATION_EXCLUDED'] == ['estimated_loss'],
+   'the Fire ILA estimate row is a presentation exclusion, held internally')
+ck(evaluate_ledger(ledger, dict(right, fire_insured_claim='The insured has intimated an estimated loss of '
+                                'Rs. 12,000 towards the affected items mentioned above.'),
+                   'POST_RENDER')['accounted'] == 0,
+   'an estimate the printed Insured\'s Claim sentence holds must be found in the artefact')
 rendered = dict(right)
 rendered.pop('fire_eyewitness')
 ck(evaluate_ledger(ledger, right, 'POST_RENDER', rendered_fields=rendered)['unaccounted'] == 1, 'renderer omission')

@@ -1,0 +1,75 @@
+Sarvam pre-pass skipped: network / provider call attempted (offline replay)
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p1: Sarvam OCR empty — sarvam-only mode, no local OCR
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p2: Sarvam OCR empty — sarvam-only mode, no local OCR
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p3: Sarvam OCR empty — sarvam-only mode, no local OCR
+p4: Sarvam OCR empty — sarvam-only mode, no local OCR
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p5: Sarvam OCR empty — sarvam-only mode, no local OCR
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p6: Sarvam OCR empty — sarvam-only mode, no local OCR
+Sarvam pre-pass skipped: network / provider call attempted (offline replay)
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p3: Sarvam OCR empty — sarvam-only mode, no local OCR
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p1: Sarvam OCR empty — sarvam-only mode, no local OCR
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p5: Sarvam OCR empty — sarvam-only mode, no local OCR
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p6: Sarvam OCR empty — sarvam-only mode, no local OCR
+Sarvam pre-pass skipped: network / provider call attempted (offline replay)
+sarvam image OCR failed: network / provider call attempted (offline replay)
+sarvam OCR returned empty — sarvam-only mode, no other OCR attempted
+p5: Sarvam OCR empty — sarvam-only mode, no local OCR
+repo extract failed for WhatsApp Image 2026-10-06 at 12.36.59 PM.jpeg: provider call attempted (offline replay)
+repo extract failed for mail documents.pdf: provider call attempted (offline replay)
+repo extract failed for mail documents.pdf: provider call attempted (offline replay)
+repo extract failed for mail documents.pdf: provider call attempted (offline replay)
+policy_structure call failed for policy_document_253201-11-2026-105_261001_082514.pdf: provider call attempted (offline replay)
+policy_structure call failed for policy_document_253201-11-2026-105_261001_082514.pdf: provider call attempted (offline replay)
+policy_structure call failed for policy_document_253201-11-2026-105_261001_082514.pdf: provider call attempted (offline replay)
+policy_structure for policy_document_253201-11-2026-105_261001_082514.pdf window 1 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure call failed for policy_document_253201-11-2026-105_261001_082514.pdf: provider call attempted (offline replay)
+policy_structure for policy_document_253201-11-2026-105_261001_082514.pdf window 1 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure call failed for policy_document_253201-11-2026-105_261001_082514.pdf: provider call attempted (offline replay)
+policy_structure call failed for policy_document_253201-11-2026-105_261001_082514.pdf: provider call attempted (offline replay)
+policy_structure for policy_document_253201-11-2026-105_261001_082514.pdf window 1 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure call failed for policy_document_253201-48-2027-90_261001_083813.pdf: provider call attempted (offline replay)
+policy_structure call failed for policy_document_253201-11-2026-105_261001_082514.pdf: provider call attempted (offline replay)
+policy_structure call failed for policy_document_253201-48-2027-90_261001_083813.pdf: provider call attempted (offline replay)
+policy_structure for policy_document_253201-48-2027-90_261001_083813.pdf window 1 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy_document_253201-11-2026-105_261001_082514.pdf window 1-4 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure call failed for policy_document_253201-48-2027-90_261001_083813.pdf: provider call attempted (offline replay)
+policy_structure for policy_document_253201-48-2027-90_261001_083813.pdf window 1-2 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy_document_253201-11-2026-105_261001_082514.pdf: 4 of 1 window(s) returned nothing (pages 1, 1, 1, 1-4) — clauses printed on those pages are NOT in this structure
+policy_structure for policy_document_253201-48-2027-90_261001_083813.pdf: 2 of 1 window(s) returned nothing (pages 1, 1-2) — clauses printed on those pages are NOT in this structure
+prefetch ready 53 fields 16.5 s
+rendered AKG_ILA_26-27_04555.docx
+rendered AKG_ILA_26-27_04555.pdf
+provider / network attempts: 39
+real storage unchanged: True
+narrative stale by source revision: False
+consistency findings: 0 []
+release review: {} open: 0
+CHANGED insurer | M/s. The Oriental Insurance Co. Ltd
+Page 2 of 4 AGREED BANK CLAUSE Terrorism Damage Cover Endorsement Terrorism Cancellation Clause Terrorism Additional Exclusi => M/s. Oriental Insurance Company Limited
+Policy No. : 253201
+CHANGED insurer_address | Page 2 of 4 AGREED BANK CLAUSE Terrorism Damage Cover Endorsement Terrorism Cancellation Clause Terrorism Additional Exclusions Coverage now includes loss of da => Policy No. : 253201
+CHANGED fire_time_of_loss | about 4:50 AM => None
+CHANGED affected_items_specification | <b>Ground Floor â€“ Front Partition â€“ Showroom</b>
+â€¢ Glass door (approximately 3.5 Ã— 2.58 m) â€” 1 No. (damaged to facilitate entry into the building for firefighti => <b>Ground Floor â€“ Front Partition â€“ Showroom</b>
+â€¢ Glass door (approximately 3.5 Ã— 2.58 m) â€” 1 No. (damaged to facilitate entry into the building for firefighti
+CHANGED _appointment_evidence | None => [{"date": "05-10-2026", "document": "mail documents.pdf", "page": 2, "excerpt": "appointed you as surveyor for the inspection and assessment of loss. You are re

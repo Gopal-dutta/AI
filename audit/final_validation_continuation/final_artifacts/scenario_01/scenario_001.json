@@ -1,0 +1,1437 @@
+{
+  "report": {
+    "department": "Fire",
+    "report_type": "ILA",
+    "sub_type": "Fire",
+    "generated_at": "12-10-2026",
+    "ref_no": "Awaited",
+    "issuer": {
+      "name": "AKG INSURANCE SURVEYOR AND LOSS ASSESSORS PVT LTD",
+      "formerly": "Formerly M/s A.K. Govil & Associates",
+      "address": "14 A, Factory Road, C Block Basement, Near Safdarjung Hospital, Ring Road, New Delhi-110 029",
+      "license": "IRDA/CORP/SLA-200176 Valid up to 02-10-2028",
+      "cin": "U66220DL2025PTC454794",
+      "pan": "ABDCA7033N",
+      "gst": "07ABDCA7033N1ZH",
+      "email": "survey@akgsurveyor.com",
+      "tel": "011-26190298",
+      "website": "www.akgsurveyor.com"
+    },
+    "sections": {
+      "1. INSURED DETAIL": [
+        {
+          "label": "Insured",
+          "value": "M/s. Synthetic Industries Limited",
+          "key": "insured",
+          "nested_table": null
+        },
+        {
+          "label": "Insurer",
+          "value": "M/s. Synthetic Assurance Limited",
+          "key": "insurer",
+          "nested_table": null
+        },
+        {
+          "label": "Insured's Claim",
+          "value": "Insured's final claim bill along with supporting records are yet to be submitted.",
+          "key": "insured_claim",
+          "nested_table": null
+        }
+      ],
+      "3. LOSS DETAILS": [
+        {
+          "label": "Date of Loss",
+          "value": "04-10-2026",
+          "key": "date_of_loss",
+          "nested_table": null
+        },
+        {
+          "label": "Location of Loss",
+          "value": "Synthetic premises",
+          "key": "location_of_loss",
+          "nested_table": null
+        },
+        {
+          "label": "Affected Item Specification if any",
+          "value": "",
+          "key": "affected_item_spec",
+          "nested_table": [
+            [
+              "Make",
+              "item_make"
+            ],
+            [
+              "Model",
+              "item_model"
+            ],
+            [
+              "Serial No",
+              "item_serial"
+            ],
+            [
+              "YOM",
+              "item_yom"
+            ]
+          ]
+        }
+      ],
+      "6. SURVEY PARTICULARS": [
+        {
+          "label": "Place Held At",
+          "value": "Synthetic premises",
+          "key": "place_held_at",
+          "nested_table": null
+        },
+        {
+          "label": "Is It Different Than Intended",
+          "value": "No",
+          "key": "is_different_than_intended",
+          "nested_table": null
+        },
+        {
+          "label": "Reason of Delay in Holding the Survey",
+          "value": "N.A.",
+          "key": "reason_of_delay",
+          "nested_table": null
+        }
+      ],
+      "FIRE ILA": [
+        {
+          "label": "Circumstances of Loss",
+          "value": "An unknown trailer reportedly hit the front side of the reefer container door.",
+          "key": "fire_circumstances",
+          "nested_table": null
+        },
+        {
+          "label": "Nature & Extent of Damage",
+          "value": "An unknown trailer reportedly hit the front side of the reefer container door.",
+          "key": "fire_nature_extent",
+          "nested_table": null
+        },
+        {
+          "label": "Observations & Findings",
+          "value": "• An unknown trailer reportedly hit the front side of the reefer container door.",
+          "key": "fire_observations",
+          "nested_table": null
+        },
+        {
+          "label": "Policy Purview - Cause of Loss",
+          "value": "An unknown trailer reportedly hit the front side of the reefer container door.",
+          "key": "fire_pp_cause",
+          "nested_table": null
+        }
+      ],
+      "9. POLICY LIABILITY": [],
+      "7. PREAMBLE": [],
+      "8. OCCURRENCE OF LOSS & OBSERVATIONS": [],
+      "10. REMARKS": [],
+      "2. POLICY PARTICULARS": [
+        {
+          "label": "Policy No.",
+          "value": "SYN-FINAL-001",
+          "key": "policy_no",
+          "nested_table": null
+        },
+        {
+          "label": "Type of Policy",
+          "value": "Equipment Damage Policy",
+          "key": "type_of_policy",
+          "nested_table": null
+        },
+        {
+          "label": "Policy Period",
+          "value": "01-01-2026 to 31-12-2026",
+          "key": "policy_period",
+          "nested_table": null
+        },
+        {
+          "label": "Sum Insured",
+          "value": "",
+          "key": "sum_insured_table",
+          "nested_table": [
+            [
+              "Sl. No.",
+              "Description",
+              "Sum Insured / Limit of Indemnity"
+            ]
+          ]
+        },
+        {
+          "label": "Excess provisions recorded in the policy",
+          "value": "• Sec I — AOG perils: 5% of claim amount subject to min. Rs. 1,00,000\n• Sec I — Other than AOG: Rs. 50,000\n• Sec II — Laden Reefer Container: 5% of claim amount subject to min. Rs. 1,00,000\n• Sec II — Other than above: Rs. 50,000",
+          "key": "policy_excess_inventory",
+          "nested_table": null
+        },
+        {
+          "label": "Applicable excess",
+          "value": "Requires confirmation",
+          "key": "applicable_excess",
+          "nested_table": null
+        },
+        {
+          "label": "Recorded policy values — applicability requires confirmation",
+          "value": "• Section I — reefer container door (sum insured): Rs. 1,00,000\n• Section I — Declared value (declared value): Rs. 9,00,000\n• Section I — Location limit (location limit): Rs. 8,00,000\n• Section II — AOA limit (limit, any one accident): Rs. 2,00,000\n• Section II — AOY limit (aggregate limit): Rs. 3,00,000\n• Section II — Liability limit (limit of liability): Rs. 4,00,000\n• Section IV — Extension sublimit (sub-limit): Rs. 50,000\n• Section IV — Aggregate limit (aggregate limit): Rs. 6,00,000",
+          "key": "policy_reference_values",
+          "nested_table": null
+        }
+      ]
+    },
+    "observations": {
+      "incident_in_brief": "",
+      "our_observations": "",
+      "cause_of_loss": ""
+    },
+    "raw_fields": {
+      "insurer": "M/s. Synthetic Assurance Limited",
+      "policy_no": "SYN-FINAL-001",
+      "date_of_loss": "04-10-2026",
+      "sum_insured_total": "Rs. 9,00,00,000",
+      "is_different_than_intended": "No",
+      "reason_of_delay": "N.A.",
+      "source_revision": "af3fe5cc6d8949e072d6562f1a9c004d09165063fb2fa29122bed7c2571fe23a",
+      "_event_facts": "[{\"value\": \"04-10-2026\", \"source\": \"jir.txt\", \"pages\": \"1\", \"field\": \"date_of_loss\", \"status\": \"RECORDED_IN_DOCUMENT\", \"source_roles\": [\"SURVEY_OBSERVATION\"], \"event_type\": \"INCIDENT\"}]",
+      "_amount_facts": "[]",
+      "insured": "M/s. Synthetic Industries Limited",
+      "policy_period": "01-01-2026 to 31-12-2026",
+      "type_of_policy": "Equipment Damage Policy",
+      "location_of_loss": "Synthetic premises",
+      "item_quantity": "reefer container door — 1 No. (Damaged)",
+      "affected_items_specification": "• reefer container door — 1 No. (Damaged)",
+      "_affected_items_structured": "jir.txt",
+      "_fire_loss_brief": "Damaged / claimed property: reefer container door",
+      "_canonical_fact_ledger": "[{\"fact_id\": \"345daea83ead63ba4d89ac1c\", \"semantic_type\": \"date_of_loss\", \"value\": \"04-10-2026\", \"source\": \"jir.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"chronology\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"date_of_loss\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"0fe718032a002d918af56500\", \"semantic_type\": \"location_of_loss\", \"value\": \"Synthetic premises\", \"source\": \"jir.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"extraction\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"fire_loss_location\", \"location_of_loss\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"15876815e0fdd962a1a5e3b7\", \"semantic_type\": \"item_quantities\", \"value\": {\"item\": \"reefer container door\", \"quantity\": \"1\", \"condition\": \"Damaged\"}, \"source\": \"jir.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"affected_items\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"affected_items_rows\", \"affected_items_specification\", \"fire_affected_items\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"047aa5133021fe0d66efeff5\", \"semantic_type\": \"reported_loss\", \"value\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"source\": \"jir.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"narrative\", \"lifecycle_stage\": \"POST_NARRATIVE\", \"report_destination\": [\"fire_circumstances\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"babf0cea7a4ceb8052cbd3d6\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"Sec I\", \"label\": \"AOG perils\", \"figures\": [\"100000\", \"5%\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"f9374551fdf2eace173dc3e0\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"Sec I\", \"label\": \"Other than AOG\", \"figures\": [\"50000\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"a06577f7c7353db3f966222f\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"Sec II\", \"label\": \"Laden Reefer Container\", \"figures\": [\"100000\", \"5%\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"cb8f137062b475214e9bfbe9\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"Sec II\", \"label\": \"Other than above\", \"figures\": [\"50000\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"81c22d50fcdab1142a2efaad\", \"semantic_type\": \"insured\", \"value\": \"Synthetic Industries Limited\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"extraction\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"480be10854f814a32b167197\", \"semantic_type\": \"insurer\", \"value\": \"Synthetic Assurance Limited\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"extraction\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"insurer\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"206ddec3afef3ef91c21a8cf\", \"semantic_type\": \"policy_no\", \"value\": \"SYN-FINAL-001\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_no\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"42fcc9b4b0746d0a03a8ee29\", \"semantic_type\": \"type_of_policy\", \"value\": \"Equipment Damage Policy\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"extraction\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"type_of_policy\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"5f839048f718c74c044d266e\", \"semantic_type\": \"policy_period\", \"value\": \"01-01-2026 to 31-12-2026\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_period\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"8194855034ff8f2d11ee1909\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"reefer container door\", \"amount\": \"1,00,000\", \"section\": \"Section I\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"55465b9b98211c6cf14229da\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"Declared value\", \"amount\": \"9,00,000\", \"section\": \"Section I\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"7eadd869fa50be2cc3abb175\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"Location limit\", \"amount\": \"8,00,000\", \"section\": \"Section I\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"4884038cfc67cbc00adba99c\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"AOA limit\", \"amount\": \"2,00,000\", \"section\": \"Section II\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"a9b16d98c15e0a7c18b6226f\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"AOY limit\", \"amount\": \"3,00,000\", \"section\": \"Section II\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"29e518f7dfe1bce9974c3cbf\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"Liability limit\", \"amount\": \"4,00,000\", \"section\": \"Section II\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"1a42f8b51ebf6bf99dde75cd\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"Extension sublimit\", \"amount\": \"50,000\", \"section\": \"Section IV\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"e92ab83d97d53448bd9383c0\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"Aggregate limit\", \"amount\": \"6,00,000\", \"section\": \"Section IV\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}]",
+      "_lifecycle_gates": "{\"POST_INGEST\": {\"stage\": \"POST_INGEST\", \"documents\": 2, \"accounted\": 0, \"material_facts\": null, \"status\": \"AWAITING_EXTRACTION\", \"source_pages\": [{\"source\": \"jir.txt\", \"page\": 1, \"sha256\": \"800ba301d4a0ec3252c9160d5450ca1c3ba9b6e4ca491c2cec63d524e44586e1\"}, {\"source\": \"policy.txt\", \"page\": 1, \"sha256\": \"631bac8d38f9e861dcbc6befefb5a4a264f477df8d20183cd67bad0766027861\"}]}, \"POST_EXTRACTION\": {\"stage\": \"POST_EXTRACTION\", \"material_facts\": 21, \"accounted\": 6, \"unaccounted\": 0, \"pending\": 15, \"dispositions\": {\"STRUCTURED_FIELD\": 6}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}, \"POST_POLICY\": {\"stage\": \"POST_POLICY\", \"material_facts\": 21, \"accounted\": 20, \"unaccounted\": 0, \"pending\": 1, \"dispositions\": {\"STRUCTURED_FIELD\": 20}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}, \"PRE_NARRATIVE\": {\"stage\": \"PRE_NARRATIVE\", \"material_facts\": 21, \"accounted\": 20, \"unaccounted\": 0, \"pending\": 1, \"dispositions\": {\"STRUCTURED_FIELD\": 20}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}, \"POST_NARRATIVE\": {\"stage\": \"POST_NARRATIVE\", \"material_facts\": 21, \"accounted\": 21, \"unaccounted\": 0, \"pending\": 0, \"dispositions\": {\"STRUCTURED_FIELD\": 20, \"OWNER_NARRATIVE\": 1}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}, \"PRE_RENDER\": {\"stage\": \"PRE_RENDER\", \"material_facts\": 21, \"accounted\": 21, \"unaccounted\": 0, \"pending\": 0, \"dispositions\": {\"STRUCTURED_FIELD\": 20, \"OWNER_NARRATIVE\": 1}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}}",
+      "_fire_candidates": "[{\"description\": \"reefer container door\", \"amount\": \"1,00,000\", \"section\": \"Section I\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"list\": \"sum_insured\", \"reason\": \"no policy section could be tied to this loss from the evidence\"}, {\"description\": \"Declared value\", \"amount\": \"9,00,000\", \"section\": \"Section I\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"list\": \"sum_insured\", \"reason\": \"no policy section could be tied to this loss from the evidence\"}, {\"description\": \"Location limit\", \"amount\": \"8,00,000\", \"section\": \"Section I\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"list\": \"sum_insured\", \"reason\": \"no policy section could be tied to this loss from the evidence\"}, {\"description\": \"AOA limit\", \"amount\": \"2,00,000\", \"section\": \"Section II\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"list\": \"sum_insured\", \"reason\": \"no policy section could be tied to this loss from the evidence\"}, {\"description\": \"AOY limit\", \"amount\": \"3,00,000\", \"section\": \"Section II\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"list\": \"sum_insured\", \"reason\": \"no policy section could be tied to this loss from the evidence\"}, {\"description\": \"Liability limit\", \"amount\": \"4,00,000\", \"section\": \"Section II\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"list\": \"sum_insured\", \"reason\": \"no policy section could be tied to this loss from the evidence\"}, {\"description\": \"Extension sublimit\", \"amount\": \"50,000\", \"section\": \"Section IV\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"list\": \"sum_insured\", \"reason\": \"no policy section could be tied to this loss from the evidence\"}, {\"description\": \"Aggregate limit\", \"amount\": \"6,00,000\", \"section\": \"Section IV\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"list\": \"sum_insured\", \"reason\": \"no policy section could be tied to this loss from the evidence\"}]",
+      "_policy_selection": "[{\"list\": \"sum_insured\", \"candidate_type\": \"SI\", \"name\": \"reefer container door\", \"amount\": \"1,00,000\", \"section\": \"Section I\", \"value_kind\": \"main_si\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}, {\"list\": \"sum_insured\", \"candidate_type\": \"SI\", \"name\": \"Declared value\", \"amount\": \"9,00,000\", \"section\": \"Section I\", \"value_kind\": \"main_si\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}, {\"list\": \"sum_insured\", \"candidate_type\": \"SI\", \"name\": \"Location limit\", \"amount\": \"8,00,000\", \"section\": \"Section I\", \"value_kind\": \"limit\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}, {\"list\": \"sum_insured\", \"candidate_type\": \"SI\", \"name\": \"AOA limit\", \"amount\": \"2,00,000\", \"section\": \"Section II\", \"value_kind\": \"limit\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}, {\"list\": \"sum_insured\", \"candidate_type\": \"SI\", \"name\": \"AOY limit\", \"amount\": \"3,00,000\", \"section\": \"Section II\", \"value_kind\": \"limit\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}, {\"list\": \"sum_insured\", \"candidate_type\": \"LIABILITY_LIMIT\", \"name\": \"Liability limit\", \"amount\": \"4,00,000\", \"section\": \"Section II\", \"value_kind\": \"limit_of_liability\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}, {\"list\": \"sum_insured\", \"candidate_type\": \"SUBLIMIT\", \"name\": \"Extension sublimit\", \"amount\": \"50,000\", \"section\": \"Section IV\", \"value_kind\": \"sub_limit\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}, {\"list\": \"sum_insured\", \"candidate_type\": \"SI\", \"name\": \"Aggregate limit\", \"amount\": \"6,00,000\", \"section\": \"Section IV\", \"value_kind\": \"limit\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}]",
+      "_policy_discrepancies": "FIRE_SI_NOT_APPLICABLE: 8 sum insured row(s) are not printed because they were not judged applicable to this loss (8 carried no verdict) - each is a candidate",
+      "policy_reference_values": "• Section I — reefer container door (sum insured): Rs. 1,00,000\n• Section I — Declared value (declared value): Rs. 9,00,000\n• Section I — Location limit (location limit): Rs. 8,00,000\n• Section II — AOA limit (limit, any one accident): Rs. 2,00,000\n• Section II — AOY limit (aggregate limit): Rs. 3,00,000\n• Section II — Liability limit (limit of liability): Rs. 4,00,000\n• Section IV — Extension sublimit (sub-limit): Rs. 50,000\n• Section IV — Aggregate limit (aggregate limit): Rs. 6,00,000",
+      "policy_excess_candidates": "[{\"candidate_id\": \"1129bba16370fd93aa87f4d7\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"Sec I: Physical damage to equipment within the terminal\", \"section_ref\": \"Sec I\", \"interest\": null, \"peril\": \"AOG\", \"label\": \"AOG perils\", \"percentage\": \"5\", \"minimum\": \"Rs. 1,00,000\", \"maximum\": null, \"fixed_amount\": null, \"condition\": \"AOG perils: 5% of claim amount subject to min. Rs. 1,00,000\", \"source_text\": \"AOG perils: 5% of claim amount subject to min. Rs. 1,00,000\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 26, \"scope\": \"block\"}, {\"candidate_id\": \"5e7598665423846e83a93402\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"Sec I: Physical damage to equipment within the terminal\", \"section_ref\": \"Sec I\", \"interest\": null, \"peril\": \"Non-AOG\", \"label\": \"Other than AOG\", \"percentage\": null, \"minimum\": null, \"maximum\": null, \"fixed_amount\": \"Rs. 50,000\", \"condition\": \"Other than AOG: Rs. 50,000\", \"source_text\": \"Other than AOG: Rs. 50,000\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 27, \"scope\": \"block\"}, {\"candidate_id\": \"da5a99d8274a7364f69f116c\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"Sec II: Third Party Liability\", \"section_ref\": \"Sec II\", \"interest\": \"Laden Reefer Container\", \"peril\": null, \"label\": \"Laden Reefer Container\", \"percentage\": \"5\", \"minimum\": \"Rs. 1,00,000\", \"maximum\": null, \"fixed_amount\": null, \"condition\": \"Laden Reefer Container: 5% of claim amount subject to min. Rs. 1,00,000\", \"source_text\": \"Laden Reefer Container: 5% of claim amount subject to min. Rs. 1,00,000\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 31, \"scope\": \"block\"}, {\"candidate_id\": \"d677e17b21c9dd9f0f0d402d\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"Sec II: Third Party Liability\", \"section_ref\": \"Sec II\", \"interest\": null, \"peril\": null, \"label\": \"Other than above\", \"percentage\": null, \"minimum\": null, \"maximum\": null, \"fixed_amount\": \"Rs. 50,000\", \"condition\": \"Other than above: Rs. 50,000\", \"source_text\": \"Other than above: Rs. 50,000\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 32, \"scope\": \"block\"}]",
+      "policy_excess_inventory": "• Sec I — AOG perils: 5% of claim amount subject to min. Rs. 1,00,000\n• Sec I — Other than AOG: Rs. 50,000\n• Sec II — Laden Reefer Container: 5% of claim amount subject to min. Rs. 1,00,000\n• Sec II — Other than above: Rs. 50,000",
+      "applicable_excess": "Requires confirmation",
+      "_excess_decision": "repo",
+      "place_held_at": "Synthetic premises",
+      "_loc_match_reason": "address components match (100% overlap)",
+      "liability_under_policy": "Under Verification",
+      "basis_of_reserve": "To be filled by user",
+      "insured_claim": "Insured's final claim bill along with supporting records are yet to be submitted.",
+      "insured_name": "Synthetic Industries Limited",
+      "insured_address": "",
+      "insurer_name": "Synthetic Assurance Limited",
+      "insurer_address": "",
+      "_party_candidates": "[{\"party_role\": \"insured\", \"legal_name\": \"Synthetic Industries Limited\", \"address\": \"\", \"address_type\": \"\", \"source_document\": \"policy.txt\", \"source_page\": \"1\", \"policy_no\": \"SYN-FINAL-001\", \"claim_no\": \"\", \"document_role\": \"policy_schedule\", \"confidence\": \"extracted\", \"relationship\": \"primary_schedule\"}, {\"party_role\": \"insurer\", \"legal_name\": \"Synthetic Assurance Limited\", \"address\": \"\", \"address_type\": \"\", \"source_document\": \"policy.txt\", \"source_page\": \"1\", \"policy_no\": \"SYN-FINAL-001\", \"claim_no\": \"\", \"document_role\": \"policy_schedule\", \"confidence\": \"extracted\", \"relationship\": \"primary_schedule\"}]",
+      "_policy_identity": "{\"policy_no\": \"SYN-FINAL-001\", \"period\": [\"01-01-2026\", \"31-12-2026\"], \"period_source\": \"repo:policy.txt\", \"schedule_doc\": \"policy.txt\", \"schedule_policy_no\": \"SYN-FINAL-001\", \"replaced_period\": \"\", \"references\": [], \"loss_date\": \"04-10-2026\", \"validity\": \"valid\"}",
+      "policy_particulars": "{\"claim_references\": [], \"notes\": [], \"primary\": {\"bank_clause\": false, \"claim_no\": \"\", \"claim_no_basis\": \"\", \"excess\": [], \"financiers\": [], \"insurer\": \"Synthetic Assurance Limited\", \"items\": [], \"occupancy\": \"\", \"policy_no\": \"SYN-FINAL-001\", \"policy_period\": \"01-01-2026 to 31-12-2026\", \"policy_type\": \"Equipment Damage Policy\", \"risk_location\": \"\", \"role\": \"primary\", \"source_document\": \"policy.txt\", \"total_si\": null}, \"related\": [], \"version\": \"pp1\"}",
+      "_engineering_profile": "GENERAL_ENGINEERING",
+      "_coverage_notes": "POLICY_RELEVANCE_NOT_REJUDGED: policy.txt - 8 policy row(s) kept their previous relevance flag because the re-judge answer was incomplete; MATERIAL_FACT_UNACCOUNTED: jir.txt states reported_loss = 'An unknown trailer reportedly hit the front side of the reefer container door.' but narrative retention requires confirmation",
+      "_derived_version": "12-10-2026.global3",
+      "_narrative_quality": "{\"version\": \"nq1\", \"status\": \"REQUIRES_SURVEYOR_REVIEW\", \"requires_surveyor_review\": true, \"findings\": [{\"section\": \"fire_nature_extent\", \"code\": \"EXACT_REPEAT\", \"severity\": \"review\", \"text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"related_section\": \"fire_circumstances\"}, {\"section\": \"fire_observations\", \"code\": \"EXACT_REPEAT\", \"severity\": \"review\", \"text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"related_section\": \"fire_circumstances\"}, {\"section\": \"fire_pp_cause\", \"code\": \"EXACT_REPEAT\", \"severity\": \"review\", \"text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"related_section\": \"fire_circumstances\"}]}",
+      "fire_circumstances": "An unknown trailer reportedly hit the front side of the reefer container door.",
+      "fire_nature_extent": "An unknown trailer reportedly hit the front side of the reefer container door.",
+      "fire_observations": "• An unknown trailer reportedly hit the front side of the reefer container door.",
+      "fire_pp_cause": "An unknown trailer reportedly hit the front side of the reefer container door.",
+      "fire_semantic": "{\"affected_premises\": \"\", \"actual_premises_use\": \"\", \"insured_business_short\": \"\", \"loss_nature\": \"\", \"occupancy_conforms\": \"\", \"property_match\": {\"insured_category\": \"\", \"damaged_items\": \"\", \"comes_under_definition\": \"\", \"excluded_items\": \"\"}}",
+      "narrative_asset": "fire-n6:ILA",
+      "_event_times": "[]",
+      "_narrative_support": "{\"version\": \"ng3\", \"perils\": [], \"sentences\": [{\"section\": \"fire_circumstances\", \"text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"status\": \"kept\", \"claims\": [{\"claim_text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"claim_type\": [\"descriptive\"], \"support_type\": \"NOT_MATERIAL\", \"source_document\": null, \"source_page\": null, \"source_excerpt\": null, \"entailment_status\": \"not_assessed\"}], \"evidence\": []}, {\"section\": \"fire_nature_extent\", \"text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"status\": \"kept\", \"claims\": [{\"claim_text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"claim_type\": [\"descriptive\"], \"support_type\": \"NOT_MATERIAL\", \"source_document\": null, \"source_page\": null, \"source_excerpt\": null, \"entailment_status\": \"not_assessed\"}], \"evidence\": []}, {\"section\": \"fire_observations\", \"text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"status\": \"kept\", \"claims\": [{\"claim_text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"claim_type\": [\"descriptive\"], \"support_type\": \"NOT_MATERIAL\", \"source_document\": null, \"source_page\": null, \"source_excerpt\": null, \"entailment_status\": \"not_assessed\"}], \"evidence\": []}, {\"section\": \"fire_pp_cause\", \"text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"status\": \"kept\", \"claims\": [{\"claim_text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"claim_type\": [\"descriptive\"], \"support_type\": \"NOT_MATERIAL\", \"source_document\": null, \"source_page\": null, \"source_excerpt\": null, \"entailment_status\": \"not_assessed\"}], \"evidence\": []}]}",
+      "_claim_resolution": "{\"claim_no\": \"\", \"status\": \"missing\", \"basis\": \"\", \"candidates\": []}",
+      "_regarding_full": "This subject claim pertains to loss/damage, on 04-10-2026. The risk was covered under <b>Equipment Damage Policy and Policy Number SYN-FINAL-001</b>.",
+      "_fire_seed": "{\"fire_affected_items\": \"reefercontainerdoor1nodamaged\", \"fire_type_of_shop\": \"notfoundinthedocument\", \"fire_total_sum_insured\": \"requiresconfirmationseetherecordedpolicyvaluesbelow\", \"fire_preamble\": \"pursuanttotheinstructionsreceivedfromyourofficevideemaildatedtobefilledbyuserwecontactedtheinsuredanduponmutualconfirmationwecarriedoutthesurveyatsyntheticpremisesontobefilledbyuserinthepresenceoftheinsuredduringthesurveyweexplainedthelistofrequireddocumentsbasedonoursurveypreliminaryverificationanddiscussionsheldduringthesurveyweherebysubmitthisimmediatelossadvicereportila\", \"fire_observations_final\": \"anunknowntrailerreportedlyhitthefrontsideofthereefercontainerdoor\", \"fire_pp_validity\": \"thesubjectincidentoflossoccurredon04102026whilethepolicyperiodisvalidfrom01012026to31122026hencethedateoflossfallswithinthepolicyperiodandthepolicywasvalidandinforceasonthedateofloss\", \"fire_pp_place\": \"therisklocationwasnotfoundinthepolicydocumentthelosslocationissyntheticpremises\", \"fire_pp_property\": \"tobefilledbyuser\", \"fire_pp_occupancy\": \"notfoundinthedocument\", \"fire_pp_interest\": \"tobefilledbyuser\", \"fire_insured_claim\": \"theinsuredhasintimatedanestimatedlossofrstobefilledbyusertowardsdamageofreefercontainerdoor\", \"fire_provision_text\": \"theinsuredestimatedtheirlossatrstobefilledbyusertheapplicablesuminsuredundertherelevantsectionsisrstobefilledbyuserbasedonoursurveyandpreliminaryverificationtheunderwritersareadvisedtomaintainaprecautionaryreserveofrstobefilledbyuseratthisstagesubjecttothepolicytermsandrevisiononreceiptoftherequireddocuments\", \"fire_status\": \"thelistofpreliminaryrequireddocumentslorisyettobesharedwiththeinsured\", \"fire_related_policies\": \"\", \"affected_items_rows\": \"itemreefercontainerdoorspecificationquantity1noconditiondamagedlocationcategorysourcedocumentsourcepagenullconfidencederived\", \"fire_circumstances\": \"anunknowntrailerreportedlyhitthefrontsideofthereefercontainerdoor\", \"fire_nature_extent\": \"anunknowntrailerreportedlyhitthefrontsideofthereefercontainerdoor\", \"fire_observations\": \"anunknowntrailerreportedlyhitthefrontsideofthereefercontainerdoor\", \"fire_pp_cause\": \"anunknowntrailerreportedlyhitthefrontsideofthereefercontainerdoor\"}",
+      "insurer_claim_no": "Awaited",
+      "preliminary_reserve": "To be filled by user"
+    },
+    "field_provenance": {
+      "insurer": {
+        "source": "regex"
+      },
+      "policy_no": {
+        "source": "repo:policy.txt"
+      },
+      "date_of_loss": {
+        "source": "repo:jir.txt"
+      },
+      "sum_insured_total": {
+        "source": "regex_fallback"
+      },
+      "insured": {
+        "source": "repo:policy.txt"
+      },
+      "policy_period": {
+        "source": "repo:policy.txt"
+      },
+      "type_of_policy": {
+        "source": "repo:policy.txt"
+      },
+      "location_of_loss": {
+        "source": "repo:jir.txt"
+      },
+      "item_quantity": {
+        "source": "repo:jir.txt"
+      },
+      "affected_items_specification": {
+        "source": "repo:jir.txt"
+      },
+      "_fire_loss_brief": {
+        "source": "repo:multi"
+      },
+      "_fire_candidates": {
+        "source": "repo:policy_structure"
+      },
+      "_policy_selection": {
+        "source": "repo:policy_structure"
+      },
+      "_policy_discrepancies": {
+        "source": "repo:policy_structure"
+      },
+      "policy_reference_values": {
+        "source": "repo:policy_structure",
+        "status": "RECORDED_IN_DOCUMENT"
+      },
+      "policy_excess_candidates": {
+        "source": "repo:excess_inventory",
+        "status": "RECORDED_IN_DOCUMENT"
+      },
+      "policy_excess_inventory": {
+        "source": "repo:excess_inventory",
+        "status": "RECORDED_IN_DOCUMENT"
+      },
+      "applicable_excess": {
+        "source": "repo:excess_inventory",
+        "status": "RECORDED_IN_DOCUMENT"
+      },
+      "insured_name": {
+        "source": "derived:insured"
+      },
+      "insured_address": {
+        "source": "derived:insured"
+      },
+      "insurer_name": {
+        "source": "derived:insurer"
+      },
+      "insurer_address": {
+        "source": "derived:insurer"
+      },
+      "_policy_identity": {
+        "source": "repo:multi"
+      },
+      "policy_particulars": {
+        "source": "repo:policy_particulars"
+      },
+      "_coverage_notes": {
+        "source": "pipeline"
+      },
+      "fire_circumstances": {
+        "source": "ila_saved"
+      },
+      "fire_nature_extent": {
+        "source": "ila_saved"
+      },
+      "fire_observations": {
+        "source": "ila_saved"
+      },
+      "fire_pp_cause": {
+        "source": "ila_saved"
+      },
+      "fire_semantic": {
+        "source": "ila_saved"
+      }
+    },
+    "quality": {
+      "score": 61.5,
+      "missing": [
+        "date_of_appointment",
+        "date_of_intimation",
+        "cause_of_loss_brief",
+        "md_intimated_loss",
+        "fire_si_rows"
+      ],
+      "total": 13,
+      "sections": {
+        "1. INSURED DETAIL": {
+          "total": 7,
+          "present": 6,
+          "missing": [
+            "policy_excess"
+          ]
+        },
+        "2. APPOINTMENT DETAIL": {
+          "total": 2,
+          "present": 0,
+          "missing": [
+            "appointed_by",
+            "date_of_appointment"
+          ]
+        },
+        "3. LOSS DETAILS": {
+          "total": 7,
+          "present": 2,
+          "missing": [
+            "initial_estimate",
+            "repair_estimate",
+            "claim_bill_amount",
+            "affected_item_name",
+            "affected_item_spec"
+          ]
+        },
+        "6. SURVEY PARTICULARS": {
+          "total": 5,
+          "present": 3,
+          "missing": [
+            "date_of_survey",
+            "held_in_presence_of"
+          ]
+        },
+        "FIRE ILA": {
+          "total": 37,
+          "present": 4,
+          "missing": [
+            "date_of_intimation",
+            "cause_of_loss_brief",
+            "md_intimated_loss",
+            "intimate_person",
+            "lor_date",
+            "fire_provision_amount",
+            "fire_policy_occupancy",
+            "fire_risk_location",
+            "fire_si_rows",
+            "fire_excess_rows",
+            "fire_property_definitions",
+            "fire_stock_total",
+            "fire_stock_damaged",
+            "fire_stock_safe",
+            "fire_claimed_contents",
+            "fire_time_of_loss",
+            "fire_eyewitness",
+            "fire_loss_location",
+            "fire_survey_location",
+            "fire_repair_location",
+            "fire_affected_items",
+            "fire_type_of_shop",
+            "fire_total_sum_insured",
+            "fire_preamble",
+            "fire_observations_final",
+            "fire_pp_validity",
+            "fire_pp_place",
+            "fire_pp_property",
+            "fire_pp_occupancy",
+            "fire_pp_interest",
+            "fire_insured_claim",
+            "fire_provision_text",
+            "fire_status"
+          ]
+        }
+      },
+      "policy_particulars": {
+        "present": [],
+        "absent": [
+          "sum_insured",
+          "excess",
+          "clauses",
+          "warranties",
+          "conditions",
+          "exclusions",
+          "addon_covers",
+          "co_insurance"
+        ],
+        "score": 0.0
+      },
+      "narrative_lint": {
+        "fire_semantic": [
+          "RAW_JSON_PRESENT"
+        ]
+      },
+      "fact_gate": {
+        "stage": "PRE_RENDER",
+        "material_facts": 21,
+        "accounted": 21,
+        "unaccounted": 0,
+        "pending": 0,
+        "dispositions": {
+          "STRUCTURED_FIELD": 20,
+          "OWNER_NARRATIVE": 1
+        },
+        "withheld_but_printed": 0,
+        "supported_fields_missing": 0,
+        "failed": []
+      }
+    },
+    "deleted_fields": {},
+    "narrative_quality": {
+      "version": "nq1",
+      "status": "REQUIRES_SURVEYOR_REVIEW",
+      "requires_surveyor_review": true,
+      "findings": [
+        {
+          "section": "fire_nature_extent",
+          "code": "EXACT_REPEAT",
+          "severity": "review",
+          "text": "An unknown trailer reportedly hit the front side of the reefer container door.",
+          "related_section": "fire_circumstances"
+        },
+        {
+          "section": "fire_observations",
+          "code": "EXACT_REPEAT",
+          "severity": "review",
+          "text": "An unknown trailer reportedly hit the front side of the reefer container door.",
+          "related_section": "fire_circumstances"
+        },
+        {
+          "section": "fire_pp_cause",
+          "code": "EXACT_REPEAT",
+          "severity": "review",
+          "text": "An unknown trailer reportedly hit the front side of the reefer container door.",
+          "related_section": "fire_circumstances"
+        }
+      ]
+    },
+    "generation_meta": {
+      "policy_engine_mode": "v1",
+      "policy_engine_env": "v1",
+      "policy_extract_version": "p8.7",
+      "policy_mapping_version": "p9.5",
+      "policy_engine_suffix": "+policy_engine.v2.p9.a87",
+      "derived_version": "2026-10-12.global3",
+      "derived_stamp": "2026-10-12.global3",
+      "cloud_llm_provider": "(unset)",
+      "prefetch_stamp": "12-10-2026.global3",
+      "prefetch_updated_at": "2026-10-12T10:02:41.549236",
+      "prefetch_engine": {
+        "policy_engine_mode": "v1",
+        "policy_engine_env": "v1",
+        "policy_extract_version": "p8.7",
+        "policy_mapping_version": "p9.5",
+        "policy_engine_suffix": "+policy_engine.v2.p9.a87",
+        "derived_version": "2026-10-12.global3",
+        "derived_stamp": "2026-10-12.global3",
+        "cloud_llm_provider": "(unset)"
+      },
+      "narrative_asset": "fire-n6:ILA"
+    },
+    "custom_fields": {},
+    "custom_sections": [],
+    "hidden_sections": [],
+    "photo_paths": [],
+    "header_overrides": {},
+    "canonical_snapshot": "global1",
+    "fire_ila": {
+      "profile": "fire_ila",
+      "page1": {
+        "title": "IMMEDIATE LOSS ADVICE REPORT",
+        "subtitle": "(ISSUED WITHOUT PREJUDICE)",
+        "ref_no": "To Be Filled By User",
+        "date": "12-10-2026",
+        "insurer_lines": [
+          "Synthetic Assurance Limited"
+        ],
+        "claim_no": "Awaited",
+        "box": [
+          [
+            "NAME OF THE INSURED",
+            "M/s. Synthetic Industries Limited"
+          ],
+          [
+            "POLICY TYPE & NO.",
+            "Equipment Damage Policy\nSYN-FINAL-001"
+          ]
+        ]
+      },
+      "sections": [
+        {
+          "key": "claim_details",
+          "title": "CLAIM DETAILS",
+          "kind": "table",
+          "rows": [
+            {
+              "label": "DATE OF LOSS",
+              "value": "04-10-2026"
+            },
+            {
+              "label": "DATE OF INTIMATION TO US",
+              "value": "To Be Filled By User"
+            },
+            {
+              "label": "DATE OF SURVEY",
+              "value": "To Be Filled By User"
+            },
+            {
+              "label": "PLACE OF LOSS",
+              "value": "Synthetic premises"
+            },
+            {
+              "label": "CAUSE OF LOSS",
+              "value": "To Be Filled By User"
+            },
+            {
+              "label": "AFFECTED ITEMS",
+              "value": "• reefer container door — 1 No. (Damaged)",
+              "items_table": {
+                "title": "AFFECTED ITEMS / SPECIFICATION",
+                "columns": [
+                  "sno",
+                  "item",
+                  "quantity",
+                  "condition"
+                ],
+                "headers": [
+                  "S. No.",
+                  "Affected Item",
+                  "Quantity / Extent",
+                  "Observed Condition / Damage"
+                ],
+                "widths": [
+                  0.10294117647058823,
+                  0.39705882352941174,
+                  0.20588235294117646,
+                  0.29411764705882354
+                ],
+                "align": [
+                  "center",
+                  "left",
+                  "center",
+                  "left"
+                ],
+                "body": [
+                  {
+                    "cells": [
+                      "1",
+                      "reefer container door",
+                      "1 No.",
+                      "Damaged"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "label": "ESTIMATED LOSS (AS INTIMATED)",
+              "value": "To Be Filled By User"
+            },
+            {
+              "label": "PROVISION AMOUNT",
+              "value": "To Be Filled By User"
+            }
+          ]
+        },
+        {
+          "key": "policy_particulars",
+          "title": "POLICY PARTICULARS",
+          "kind": "table",
+          "intro": "The relevant details of the Policy of Insurance procured by the Insured are provided as under:",
+          "rows": [
+            {
+              "label": "POLICY TYPE & NO.",
+              "value": "Equipment Damage Policy\nSYN-FINAL-001"
+            },
+            {
+              "label": "INSURER",
+              "value": "Synthetic Assurance Limited",
+              "bold_first": true
+            },
+            {
+              "label": "INSURED",
+              "value": "M/s. Synthetic Industries Limited",
+              "bold_first": true
+            },
+            {
+              "label": "PERIOD OF INSURANCE",
+              "value": "From 01-01-2026 To 31-12-2026"
+            },
+            {
+              "label": "TYPE OF SHOP",
+              "value": "Not found in the document."
+            },
+            {
+              "label": "EXCESS",
+              "value": "Applicability to this loss requires confirmation; the excess provisions recorded in the policy are listed below."
+            },
+            {
+              "label": "TOTAL SUM INSURED",
+              "value": "Requires confirmation; see the recorded policy values below."
+            },
+            {
+              "label": "SUM INSURED",
+              "value": "Applicability of these recorded values to this loss requires confirmation.",
+              "table": {
+                "header": [
+                  "Insured Item / Section (as recorded in the policy; applicability to this loss requires confirmation)",
+                  "Sum Insured"
+                ],
+                "rows": [
+                  [
+                    "Section I — reefer container door (sum insured)",
+                    "Rs. 1,00,000",
+                    false
+                  ],
+                  [
+                    "Section I — Declared value (declared value)",
+                    "Rs. 9,00,000",
+                    false
+                  ],
+                  [
+                    "Section I — Location limit (location limit)",
+                    "Rs. 8,00,000",
+                    false
+                  ],
+                  [
+                    "Section II — AOA limit (limit, any one accident)",
+                    "Rs. 2,00,000",
+                    false
+                  ],
+                  [
+                    "Section II — AOY limit (aggregate limit)",
+                    "Rs. 3,00,000",
+                    false
+                  ],
+                  [
+                    "Section II — Liability limit (limit of liability)",
+                    "Rs. 4,00,000",
+                    false
+                  ],
+                  [
+                    "Section IV — Extension sublimit (sub-limit)",
+                    "Rs. 50,000",
+                    false
+                  ],
+                  [
+                    "Section IV — Aggregate limit (aggregate limit)",
+                    "Rs. 6,00,000",
+                    false
+                  ]
+                ],
+                "total": null
+              }
+            },
+            {
+              "label": "EXCESS PROVISIONS RECORDED IN THE POLICY",
+              "value": "• Sec I — AOG perils: 5% of claim amount subject to min. Rs. 1,00,000\n• Sec I — Other than AOG: Rs. 50,000\n• Sec II — Laden Reefer Container: 5% of claim amount subject to min. Rs. 1,00,000\n• Sec II — Other than above: Rs. 50,000"
+            }
+          ]
+        },
+        {
+          "key": "preamble",
+          "title": "PREAMBLE",
+          "kind": "paras",
+          "paras": [
+            "Pursuant to the instructions received from your office vide email dated [To Be Filled By User], we contacted the insured and upon mutual confirmation, we carried out the survey at “Synthetic premises” on [To Be Filled By User], in the presence of the insured.",
+            "During the survey, we explained the list of required documents.",
+            "Based on our survey, preliminary verification, and discussions held during the survey, we hereby submit this Immediate Loss Advice Report (ILA)."
+          ]
+        },
+        {
+          "key": "about",
+          "title": "ABOUT THE INSURED",
+          "kind": "paras",
+          "paras": [
+            "To Be Filled By User"
+          ]
+        },
+        {
+          "key": "circumstances",
+          "title": "CIRCUMSTANCES OF LOSS",
+          "kind": "paras",
+          "paras": [
+            "An unknown trailer reportedly hit the front side of the reefer container door."
+          ]
+        },
+        {
+          "key": "nature",
+          "title": "NATURE & EXTENT OF DAMAGE",
+          "kind": "paras",
+          "paras": [
+            "An unknown trailer reportedly hit the front side of the reefer container door."
+          ]
+        },
+        {
+          "key": "observations",
+          "title": "OBSERVATIONS & FINDINGS",
+          "kind": "bullets",
+          "items": [
+            "An unknown trailer reportedly hit the front side of the reefer container door."
+          ]
+        },
+        {
+          "key": "purview",
+          "title": "POLICY PURVIEW",
+          "kind": "subsections",
+          "subsections": [
+            {
+              "num": "i.",
+              "title": "CAUSE OF LOSS",
+              "paras": [
+                "An unknown trailer reportedly hit the front side of the reefer container door."
+              ]
+            },
+            {
+              "num": "ii.",
+              "title": "POLICY VALIDITY",
+              "paras": [
+                "The subject incident of loss occurred on 04-10-2026, while the policy period is valid from 01-01-2026 to 31-12-2026. Hence, the date of loss falls within the policy period and the policy was valid and in force as on the date of loss."
+              ]
+            },
+            {
+              "num": "iii.",
+              "title": "PLACE (RISK LOCATION)",
+              "paras": [
+                "The risk location was not found in the policy document. The loss location is “Synthetic premises”."
+              ]
+            },
+            {
+              "num": "iv.",
+              "title": "PROPERTY (ITEM COVERED)",
+              "paras": [
+                "To Be Filled By User"
+              ]
+            },
+            {
+              "num": "v.",
+              "title": "RISK OCCUPANCY",
+              "paras": [
+                "Not found in the document."
+              ]
+            },
+            {
+              "num": "vi.",
+              "title": "INSURABLE INTEREST",
+              "paras": [
+                "To Be Filled By User"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "insured_claim",
+          "title": "INSURED’S CLAIM",
+          "kind": "paras",
+          "paras": [
+            "The insured has intimated an estimated loss of Rs. [To Be Filled By User] towards damage of reefer container door."
+          ]
+        },
+        {
+          "key": "provision",
+          "title": "PROVISION AMOUNT",
+          "kind": "paras",
+          "paras": [
+            "The Insured estimated their loss at Rs. [To Be Filled By User]. The applicable Sum Insured under the relevant sections is Rs. [To Be Filled By User]. Based on our survey and preliminary verification, the underwriters are advised to maintain a precautionary reserve of Rs. [To Be Filled By User] at this stage, subject to the policy terms and revision on receipt of the required documents."
+          ]
+        },
+        {
+          "key": "status",
+          "title": "STATUS",
+          "kind": "paras",
+          "paras": [
+            "The List of preliminary required documents (LOR) is yet to be shared with the insured."
+          ]
+        }
+      ],
+      "values": {
+        "fire_affected_items": "• reefer container door — 1 No. (Damaged)",
+        "affected_items_rows": "[{\"item\": \"reefer container door\", \"specification\": \"\", \"quantity\": \"1 No.\", \"condition\": \"Damaged\", \"location\": \"\", \"category\": \"\", \"source_document\": \"\", \"source_page\": null, \"confidence\": \"derived\"}]",
+        "fire_type_of_shop": "Not found in the document.",
+        "fire_total_sum_insured": "Requires confirmation; see the recorded policy values below.",
+        "fire_related_policies": "",
+        "fire_preamble": "Pursuant to the instructions received from your office vide email dated [To Be Filled By User], we contacted the insured and upon mutual confirmation, we carried out the survey at “Synthetic premises” on [To Be Filled By User], in the presence of the insured.\n\nDuring the survey, we explained the list of required documents.\n\nBased on our survey, preliminary verification, and discussions held during the survey, we hereby submit this Immediate Loss Advice Report (ILA).",
+        "fire_observations_final": "• An unknown trailer reportedly hit the front side of the reefer container door.",
+        "fire_pp_validity": "The subject incident of loss occurred on 04-10-2026, while the policy period is valid from 01-01-2026 to 31-12-2026. Hence, the date of loss falls within the policy period and the policy was valid and in force as on the date of loss.",
+        "fire_pp_place": "The risk location was not found in the policy document. The loss location is “Synthetic premises”.",
+        "fire_pp_property": "To Be Filled By User",
+        "fire_pp_occupancy": "Not found in the document.",
+        "fire_pp_interest": "To Be Filled By User",
+        "fire_insured_claim": "The insured has intimated an estimated loss of Rs. [To Be Filled By User] towards damage of reefer container door.",
+        "fire_provision_text": "The Insured estimated their loss at Rs. [To Be Filled By User]. The applicable Sum Insured under the relevant sections is Rs. [To Be Filled By User]. Based on our survey and preliminary verification, the underwriters are advised to maintain a precautionary reserve of Rs. [To Be Filled By User] at this stage, subject to the policy terms and revision on receipt of the required documents.",
+        "fire_status": "The List of preliminary required documents (LOR) is yet to be shared with the insured.",
+        "fire_loss_location": "Synthetic premises",
+        "fire_survey_location": "",
+        "fire_risk_location": ""
+      },
+      "provenance": [
+        {
+          "field": "Ref. No.",
+          "value": "To Be Filled By User",
+          "source": "missing",
+          "source_document": "",
+          "deterministic_or_llm": "user_fill",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Date",
+          "value": "12-10-2026",
+          "source": "DETERMINISTIC",
+          "source_document": "report date / header override",
+          "deterministic_or_llm": "deterministic",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Insurer",
+          "value": "Synthetic Assurance Limited",
+          "source": "regex",
+          "source_document": "",
+          "deterministic_or_llm": "regex",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Insurers' Claim No.",
+          "value": "Awaited",
+          "source": "missing",
+          "source_document": "no claim number in the API or the claim documents",
+          "deterministic_or_llm": "display_fallback",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Name of the Insured",
+          "value": "M/s. Synthetic Industries Limited",
+          "source": "DOCUMENT",
+          "source_document": "policy.txt",
+          "deterministic_or_llm": "llm_extraction_verbatim",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Policy Type & No.",
+          "value": "Equipment Damage Policy\nSYN-FINAL-001",
+          "source": "DOCUMENT",
+          "source_document": "policy.txt",
+          "deterministic_or_llm": "llm_extraction_verbatim",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Date of Loss",
+          "value": "04-10-2026",
+          "source": "DOCUMENT",
+          "source_document": "jir.txt",
+          "deterministic_or_llm": "llm_extraction_verbatim",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Date of Intimation",
+          "value": "To Be Filled By User",
+          "source": "missing",
+          "source_document": "",
+          "deterministic_or_llm": "user_fill",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Date of Survey",
+          "value": "To Be Filled By User",
+          "source": "missing",
+          "source_document": "",
+          "deterministic_or_llm": "user_fill",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Place of Loss",
+          "value": "Synthetic premises",
+          "source": "DOCUMENT",
+          "source_document": "jir.txt",
+          "deterministic_or_llm": "llm_extraction_verbatim",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Cause of Loss (claim details)",
+          "value": "To Be Filled By User",
+          "source": "missing",
+          "source_document": "",
+          "deterministic_or_llm": "user_fill",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Affected Items",
+          "value": "• reefer container door — 1 No. (Damaged)",
+          "source": "DOCUMENT",
+          "source_document": "jir.txt",
+          "deterministic_or_llm": "llm_extraction_verbatim",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Estimated Loss (as intimated)",
+          "value": "To Be Filled By User",
+          "source": "missing",
+          "source_document": "",
+          "deterministic_or_llm": "user_fill",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Provision Amount",
+          "value": "To Be Filled By User",
+          "source": "missing",
+          "source_document": "",
+          "deterministic_or_llm": "user_fill",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Total Sum Insured",
+          "value": "Requires confirmation; see the recorded policy values below.",
+          "source": "DETERMINISTIC",
+          "source_document": "recorded policy values; applicability unresolved",
+          "deterministic_or_llm": "deterministic",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Excess",
+          "value": "Applicability to this loss requires confirmation; the excess provisions recorded in the policy are listed below.",
+          "source": "DETERMINISTIC",
+          "source_document": "policy read: no excess / deductible printed",
+          "deterministic_or_llm": "deterministic",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Period of Insurance",
+          "value": "From 01-01-2026 To 31-12-2026",
+          "source": "DOCUMENT",
+          "source_document": "policy.txt",
+          "deterministic_or_llm": "llm_extraction_verbatim",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Type of Shop",
+          "value": "Not found in the document.",
+          "source": "missing",
+          "source_document": "",
+          "deterministic_or_llm": "not_found",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Excess provisions recorded in the policy",
+          "value": "• Sec I — AOG perils: 5% of claim amount subject to min. Rs. 1,00,000\n• Sec I — Other than AOG: Rs. 50,000\n• Sec II — Laden Reefer Container: 5% of claim amount subject to min. Rs. 1,00,000\n• Sec II — Other than above: Rs. 50,000",
+          "source": "DOCUMENT",
+          "source_document": "excess_inventory",
+          "deterministic_or_llm": "llm_extraction_verbatim",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Insured",
+          "value": "M/s. Synthetic Industries Limited",
+          "source": "DOCUMENT",
+          "source_document": "policy.txt",
+          "deterministic_or_llm": "llm_extraction_verbatim",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Preamble paragraph 1",
+          "value": "Pursuant to the instructions received from your office vide email dated [To Be Filled By User], we contacted the insured and upon mutual confirmation, we carried out the survey at “Synthetic premises” on [To Be Filled By User], in the presence of the insured.",
+          "source": "DETERMINISTIC",
+          "source_document": "template + intimation date, survey date, place of loss; wording for loss kind UNRESOLVED (cause / loss nature / affected items)",
+          "deterministic_or_llm": "deterministic",
+          "evidence_reference": ""
+        },
+        {
+          "field": "About the Insured",
+          "value": "To Be Filled By User",
+          "source": "missing",
+          "source_document": "",
+          "deterministic_or_llm": "user_fill",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Circumstances of Loss",
+          "value": "An unknown trailer reportedly hit the front side of the reefer container door.",
+          "source": "LLM",
+          "source_document": "claim documents (policy text excluded)",
+          "deterministic_or_llm": "llm_narrative",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Statement given by",
+          "value": "",
+          "source": "not stated",
+          "source_document": "the statement does not record its author; the survey contact is not assumed",
+          "deterministic_or_llm": "deterministic",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Statement of Eyewitness",
+          "value": "",
+          "source": "omitted",
+          "source_document": "",
+          "deterministic_or_llm": "no statement in the documents",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Nature & Extent of Damage",
+          "value": "An unknown trailer reportedly hit the front side of the reefer container door.",
+          "source": "LLM",
+          "source_document": "claim documents (policy text excluded)",
+          "deterministic_or_llm": "llm_narrative",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Observations & Findings (LLM bullets)",
+          "value": "An unknown trailer reportedly hit the front side of the reefer container door.",
+          "source": "LLM",
+          "source_document": "claim documents (policy text excluded)",
+          "deterministic_or_llm": "llm_narrative",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Purview: Cause of Loss",
+          "value": "An unknown trailer reportedly hit the front side of the reefer container door.",
+          "source": "LLM",
+          "source_document": "claim documents (policy text excluded)",
+          "deterministic_or_llm": "llm_narrative",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Purview: Policy Validity",
+          "value": "The subject incident of loss occurred on 04-10-2026, while the policy period is valid from 01-01-2026 to 31-12-2026. Hence, the date of loss falls within the policy period and the policy was valid and in force as on the date of loss.",
+          "source": "DETERMINISTIC",
+          "source_document": "date of loss vs policy period (_policy_identity: schedule period, policy references)",
+          "deterministic_or_llm": "deterministic",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Purview: Place (Risk Location)",
+          "value": "The risk location was not found in the policy document. The loss location is “Synthetic premises”.",
+          "source": "DETERMINISTIC",
+          "source_document": "loc_match(policy risk location, loss location)",
+          "deterministic_or_llm": "deterministic",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Purview: Property (Item Covered)",
+          "value": "To Be Filled By User",
+          "source": "missing",
+          "source_document": "",
+          "deterministic_or_llm": "user_fill",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Purview: Risk Occupancy",
+          "value": "Not found in the document.",
+          "source": "missing",
+          "source_document": "",
+          "deterministic_or_llm": "not_found",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Purview: Insurable Interest",
+          "value": "To Be Filled By User",
+          "source": "STATIC",
+          "source_document": "",
+          "deterministic_or_llm": "static",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Insured's Claim",
+          "value": "The insured has intimated an estimated loss of Rs. [To Be Filled By User] towards damage of reefer container door.",
+          "source": "DETERMINISTIC",
+          "source_document": "template: estimatedLoss (API) + loss nature / business (LLM)",
+          "deterministic_or_llm": "deterministic_template",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Provision Amount paragraph",
+          "value": "The Insured estimated their loss at Rs. [To Be Filled By User]. The applicable Sum Insured under the relevant sections is Rs. [To Be Filled By User]. Based on our survey and preliminary verification, the underwriters are advised to maintain a precautionary reserve of Rs. [To Be Filled By User] at this stage, subject to the policy terms and revision on receipt of the required documents.",
+          "source": "DETERMINISTIC",
+          "source_document": "template: estimatedLoss + total sum insured + user input",
+          "deterministic_or_llm": "deterministic_template",
+          "evidence_reference": ""
+        },
+        {
+          "field": "Status",
+          "value": "The List of preliminary required documents (LOR) is yet to be shared with the insured.",
+          "source": "DETERMINISTIC",
+          "source_document": "no LOR date on record (lorDate / LOR date blank): the LOR is not stated as shared",
+          "deterministic_or_llm": "deterministic",
+          "evidence_reference": ""
+        }
+      ],
+      "source_map": [
+        {
+          "value": "Ref. No.",
+          "source_class": "API",
+          "rule": "jobNo"
+        },
+        {
+          "value": "Insurers' Claim No.",
+          "source_class": "API",
+          "rule": "insuranceClaimNo; else the claim number the correspondence pairs with THIS policy number (policy_particulars); 'Awaited' is a display fallback only"
+        },
+        {
+          "value": "Insurer name + address",
+          "source_class": "API",
+          "rule": "insurerName + insAdd; policy issuing office when the API has no address; page markers / policy wording never an address"
+        },
+        {
+          "value": "Insured name + address",
+          "source_class": "API",
+          "rule": "insuredName + insuredAddress; the name ends at its legal form; a document supplies the address only when the API has none"
+        },
+        {
+          "value": "Policy type / number",
+          "source_class": "API",
+          "rule": "policyType / policyNo"
+        },
+        {
+          "value": "Period of insurance",
+          "source_class": "POLICY",
+          "rule": "the policy schedule's own period when the schedule is the printed policy number; else policyFrom / policyTo (API). A difference is a FACT_CONFLICT"
+        },
+        {
+          "value": "Date of loss",
+          "source_class": "API",
+          "rule": "dateLoss"
+        },
+        {
+          "value": "Date of intimation",
+          "source_class": "API",
+          "rule": "intimationDate"
+        },
+        {
+          "value": "Date of survey",
+          "source_class": "API",
+          "rule": "surveyDate (else survey notes) -- every survey day, printed with '(As per Instruction received by the Insured Representative)'"
+        },
+        {
+          "value": "Place of loss",
+          "source_class": "API",
+          "rule": "lossAddress (else claim documents); a loss address that is where the survey was held is replaced by the claim documents' place of loss"
+        },
+        {
+          "value": "Survey location",
+          "source_class": "CLAIM DOCUMENT",
+          "rule": "where the survey was held, only when it is not the place of loss"
+        },
+        {
+          "value": "Cause of loss (claim)",
+          "source_class": "API",
+          "rule": "causeLoss, one line"
+        },
+        {
+          "value": "Estimated loss (as intimated)",
+          "source_class": "API",
+          "rule": "estimatedLoss ONLY; LOSS CLAIMED only from a claim bill / claim form amount (claim_bill_amount)"
+        },
+        {
+          "value": "Statement given by",
+          "source_class": "CLAIM DOCUMENT",
+          "rule": "the author the statement itself records (statement_by); the survey contact (held_in_presence_of) only when the statement names that person; never intematePerson"
+        },
+        {
+          "value": "LOR date (status)",
+          "source_class": "API",
+          "rule": "lorDate (or the LOR date the surveyor enters); none -> the LOR is not said to have been shared"
+        },
+        {
+          "value": "Type of shop",
+          "source_class": "POLICY",
+          "rule": "occupancy printed in the policy; else the insured's business as the documents state it (1-3 words)"
+        },
+        {
+          "value": "Risk location",
+          "source_class": "POLICY",
+          "rule": "risk location printed in the policy schedule"
+        },
+        {
+          "value": "Sum insured rows",
+          "source_class": "POLICY",
+          "rule": "applicable rows (explicit verdict); none -> the schedule's own items, read from the table geometry and accepted only when they add up to the printed total"
+        },
+        {
+          "value": "Excess",
+          "source_class": "POLICY",
+          "rule": "applicable excess rows; none -> the policy's own deductible clause as printed (grounded native read)"
+        },
+        {
+          "value": "Property definition",
+          "source_class": "POLICY",
+          "rule": "the policy's own definition of the insured category"
+        },
+        {
+          "value": "Property (item covered)",
+          "source_class": "POLICY",
+          "rule": "insured item the policy lists, matched to the claim documents by identifier"
+        },
+        {
+          "value": "Affected items",
+          "source_class": "CLAIM DOCUMENT",
+          "rule": "item name + specification (same logic as Engineering)"
+        },
+        {
+          "value": "Stock figures",
+          "source_class": "CLAIM DOCUMENT",
+          "rule": "stock statement: total / damaged / safe"
+        },
+        {
+          "value": "Claimed contents",
+          "source_class": "CLAIM DOCUMENT",
+          "rule": "claim letter / bill, never the policy"
+        },
+        {
+          "value": "Time of loss",
+          "source_class": "CLAIM DOCUMENT",
+          "rule": "statement / survey notes / fire report"
+        },
+        {
+          "value": "About the insured",
+          "source_class": "LLM",
+          "rule": "common narrative, generated once per case"
+        },
+        {
+          "value": "Circumstances of loss",
+          "source_class": "LLM",
+          "rule": "fire_circumstances (claim documents only)"
+        },
+        {
+          "value": "Eyewitness statement",
+          "source_class": "CLAIM DOCUMENT",
+          "rule": "fire_statement record: the COMPLETE statement (English source verbatim, else its complete English translation), never a summary; section omitted when there is none"
+        },
+        {
+          "value": "Nature & extent",
+          "source_class": "LLM",
+          "rule": "fire_nature_extent"
+        },
+        {
+          "value": "Observations (bullets)",
+          "source_class": "LLM",
+          "rule": "fire_observations"
+        },
+        {
+          "value": "Purview: cause of loss",
+          "source_class": "LLM",
+          "rule": "fire_pp_cause"
+        },
+        {
+          "value": "Premises / use / business / property match / occupancy conformity",
+          "source_class": "LLM",
+          "rule": "fire_semantic (judged against structured policy facts)"
+        },
+        {
+          "value": "Total sum insured",
+          "source_class": "POLICY",
+          "rule": "the policy's own printed total (in words AND digits, or a grounded native total); else the sum of printed rows"
+        },
+        {
+          "value": "Related policies",
+          "source_class": "POLICY",
+          "rule": "every other policy supplied with / named for this loss: its own number, claim, period, Sum Insured -- never added to the primary's; a duplicated cover flagged as possible concurrent cover"
+        },
+        {
+          "value": "Policy validity",
+          "source_class": "DETERMINISTIC",
+          "rule": "date of loss vs the policy schedule's period (repo_fill.apply_policy_identity); UNRESOLVED, with the evidence required, when a different policy reference or period conflicts"
+        },
+        {
+          "value": "Risk location match",
+          "source_class": "DETERMINISTIC",
+          "rule": "loc_match.location_match"
+        },
+        {
+          "value": "Time of day",
+          "source_class": "DETERMINISTIC",
+          "rule": "hour of the time of loss"
+        },
+        {
+          "value": "Stock comparison bullet",
+          "source_class": "DETERMINISTIC",
+          "rule": "stock statement figures, only when stated"
+        },
+        {
+          "value": "Differing ratings bullet",
+          "source_class": "DETERMINISTIC",
+          "rule": "item ratings the documents state differently, each with its source; a reading the same document's digital text disproves, or a rating the surveyor typed into Affected Items, settles that document's value"
+        },
+        {
+          "value": "Report Builder edits",
+          "source_class": "USER",
+          "rule": "a derived value the surveyor changed prints verbatim; an untouched one is recomposed from the current facts (_fire_seed)"
+        },
+        {
+          "value": "Insured's claim / Provision / Status sentences",
+          "source_class": "DETERMINISTIC",
+          "rule": "fixed templates, interpolated"
+        },
+        {
+          "value": "Preamble P2/P3, headings, labels",
+          "source_class": "STATIC",
+          "rule": "fixed report wording"
+        },
+        {
+          "value": "Status",
+          "source_class": "DETERMINISTIC",
+          "rule": "fixed LOR wording + the LOR date; no LOR date -> 'yet to be shared'"
+        },
+        {
+          "value": "Provision amount",
+          "source_class": "STATIC",
+          "rule": "To Be Filled By User (printed red) until the surveyor enters a reserve"
+        },
+        {
+          "value": "Insurable interest",
+          "source_class": "POLICY",
+          "rule": "the insured named on the policy + the schedule's interests; ownership never asserted, property of others named for confirmation; no policy facts -> To Be Filled By User"
+        }
+      ]
+    },
+    "snapshot": "report_synthetic_final_001_20261012_153241_812936_40f1f887.json"
+  },
+  "builder": {
+    "insurer": "M/s. Synthetic Assurance Limited",
+    "policy_no": "SYN-FINAL-001",
+    "date_of_loss": "04.10.2026",
+    "sum_insured_total": "9,00,00,000",
+    "is_different_than_intended": "No",
+    "reason_of_delay": "N.A.",
+    "source_revision": "af3fe5cc6d8949e072d6562f1a9c004d09165063fb2fa29122bed7c2571fe23a",
+    "_event_facts": "[{\"value\": \"04-10-2026\", \"source\": \"jir.txt\", \"pages\": \"1\", \"field\": \"date_of_loss\", \"status\": \"RECORDED_IN_DOCUMENT\", \"source_roles\": [\"SURVEY_OBSERVATION\"], \"event_type\": \"INCIDENT\"}]",
+    "_amount_facts": "[]",
+    "insured": "M/s. Synthetic Industries Limited",
+    "policy_period": "01-01-2026 to 31-12-2026",
+    "type_of_policy": "Equipment Damage Policy",
+    "location_of_loss": "Synthetic premises",
+    "item_quantity": "reefer container door — 1 No. (Damaged)",
+    "affected_items_specification": "• reefer container door — 1 No. (Damaged)",
+    "_affected_items_structured": "jir.txt",
+    "_fire_loss_brief": "Damaged / claimed property: reefer container door",
+    "_canonical_fact_ledger": "[{\"fact_id\": \"345daea83ead63ba4d89ac1c\", \"semantic_type\": \"date_of_loss\", \"value\": \"04-10-2026\", \"source\": \"jir.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"chronology\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"date_of_loss\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"0fe718032a002d918af56500\", \"semantic_type\": \"location_of_loss\", \"value\": \"Synthetic premises\", \"source\": \"jir.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"extraction\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"fire_loss_location\", \"location_of_loss\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"15876815e0fdd962a1a5e3b7\", \"semantic_type\": \"item_quantities\", \"value\": {\"item\": \"reefer container door\", \"quantity\": \"1\", \"condition\": \"Damaged\"}, \"source\": \"jir.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"affected_items\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"affected_items_rows\", \"affected_items_specification\", \"fire_affected_items\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"047aa5133021fe0d66efeff5\", \"semantic_type\": \"reported_loss\", \"value\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"source\": \"jir.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"narrative\", \"lifecycle_stage\": \"POST_NARRATIVE\", \"report_destination\": [\"fire_circumstances\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"babf0cea7a4ceb8052cbd3d6\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"Sec I\", \"label\": \"AOG perils\", \"figures\": [\"100000\", \"5%\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"f9374551fdf2eace173dc3e0\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"Sec I\", \"label\": \"Other than AOG\", \"figures\": [\"50000\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"a06577f7c7353db3f966222f\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"Sec II\", \"label\": \"Laden Reefer Container\", \"figures\": [\"100000\", \"5%\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"cb8f137062b475214e9bfbe9\", \"semantic_type\": \"policy_excess_candidate\", \"value\": {\"section\": \"Sec II\", \"label\": \"Other than above\", \"figures\": [\"50000\"]}, \"source\": \"policy.txt\", \"page\": 1, \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_excess_inventory\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"81c22d50fcdab1142a2efaad\", \"semantic_type\": \"insured\", \"value\": \"Synthetic Industries Limited\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"extraction\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"480be10854f814a32b167197\", \"semantic_type\": \"insurer\", \"value\": \"Synthetic Assurance Limited\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"extraction\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"insurer\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"206ddec3afef3ef91c21a8cf\", \"semantic_type\": \"policy_no\", \"value\": \"SYN-FINAL-001\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_no\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"42fcc9b4b0746d0a03a8ee29\", \"semantic_type\": \"type_of_policy\", \"value\": \"Equipment Damage Policy\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"extraction\", \"lifecycle_stage\": \"POST_EXTRACTION\", \"report_destination\": [\"type_of_policy\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"5f839048f718c74c044d266e\", \"semantic_type\": \"policy_period\", \"value\": \"01-01-2026 to 31-12-2026\", \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"policy_period\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"8194855034ff8f2d11ee1909\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"reefer container door\", \"amount\": \"1,00,000\", \"section\": \"Section I\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"55465b9b98211c6cf14229da\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"Declared value\", \"amount\": \"9,00,000\", \"section\": \"Section I\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"7eadd869fa50be2cc3abb175\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"Location limit\", \"amount\": \"8,00,000\", \"section\": \"Section I\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"4884038cfc67cbc00adba99c\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"AOA limit\", \"amount\": \"2,00,000\", \"section\": \"Section II\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"a9b16d98c15e0a7c18b6226f\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"AOY limit\", \"amount\": \"3,00,000\", \"section\": \"Section II\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"29e518f7dfe1bce9974c3cbf\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"Liability limit\", \"amount\": \"4,00,000\", \"section\": \"Section II\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"1a42f8b51ebf6bf99dde75cd\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"Extension sublimit\", \"amount\": \"50,000\", \"section\": \"Section IV\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}, {\"fact_id\": \"e92ab83d97d53448bd9383c0\", \"semantic_type\": \"sum_insured_rows\", \"value\": {\"description\": \"Aggregate limit\", \"amount\": \"6,00,000\", \"section\": \"Section IV\"}, \"source\": \"policy.txt\", \"page\": \"1\", \"epistemic_status\": \"recorded\", \"owner\": \"policy\", \"lifecycle_stage\": \"POST_POLICY\", \"report_destination\": [\"fire_si_rows\", \"si_ai_rows\", \"sum_insured_table\", \"policy_reference_values\", \"fire_total_sum_insured\"], \"status\": \"UNACCOUNTED\"}]",
+    "_lifecycle_gates": "{\"POST_INGEST\": {\"stage\": \"POST_INGEST\", \"documents\": 2, \"accounted\": 0, \"material_facts\": null, \"status\": \"AWAITING_EXTRACTION\", \"source_pages\": [{\"source\": \"jir.txt\", \"page\": 1, \"sha256\": \"800ba301d4a0ec3252c9160d5450ca1c3ba9b6e4ca491c2cec63d524e44586e1\"}, {\"source\": \"policy.txt\", \"page\": 1, \"sha256\": \"631bac8d38f9e861dcbc6befefb5a4a264f477df8d20183cd67bad0766027861\"}]}, \"POST_EXTRACTION\": {\"stage\": \"POST_EXTRACTION\", \"material_facts\": 21, \"accounted\": 6, \"unaccounted\": 0, \"pending\": 15, \"dispositions\": {\"STRUCTURED_FIELD\": 6}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}, \"POST_POLICY\": {\"stage\": \"POST_POLICY\", \"material_facts\": 21, \"accounted\": 20, \"unaccounted\": 0, \"pending\": 1, \"dispositions\": {\"STRUCTURED_FIELD\": 20}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}, \"PRE_NARRATIVE\": {\"stage\": \"PRE_NARRATIVE\", \"material_facts\": 21, \"accounted\": 20, \"unaccounted\": 0, \"pending\": 1, \"dispositions\": {\"STRUCTURED_FIELD\": 20}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}, \"POST_NARRATIVE\": {\"stage\": \"POST_NARRATIVE\", \"material_facts\": 21, \"accounted\": 21, \"unaccounted\": 0, \"pending\": 0, \"dispositions\": {\"STRUCTURED_FIELD\": 20, \"OWNER_NARRATIVE\": 1}, \"withheld_but_printed\": 0, \"supported_fields_missing\": 0, \"failed\": []}}",
+    "_fire_candidates": "[{\"description\": \"reefer container door\", \"amount\": \"1,00,000\", \"section\": \"Section I\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"list\": \"sum_insured\", \"reason\": \"no policy section could be tied to this loss from the evidence\"}, {\"description\": \"Declared value\", \"amount\": \"9,00,000\", \"section\": \"Section I\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"list\": \"sum_insured\", \"reason\": \"no policy section could be tied to this loss from the evidence\"}, {\"description\": \"Location limit\", \"amount\": \"8,00,000\", \"section\": \"Section I\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"list\": \"sum_insured\", \"reason\": \"no policy section could be tied to this loss from the evidence\"}, {\"description\": \"AOA limit\", \"amount\": \"2,00,000\", \"section\": \"Section II\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"list\": \"sum_insured\", \"reason\": \"no policy section could be tied to this loss from the evidence\"}, {\"description\": \"AOY limit\", \"amount\": \"3,00,000\", \"section\": \"Section II\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"list\": \"sum_insured\", \"reason\": \"no policy section could be tied to this loss from the evidence\"}, {\"description\": \"Liability limit\", \"amount\": \"4,00,000\", \"section\": \"Section II\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"list\": \"sum_insured\", \"reason\": \"no policy section could be tied to this loss from the evidence\"}, {\"description\": \"Extension sublimit\", \"amount\": \"50,000\", \"section\": \"Section IV\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"list\": \"sum_insured\", \"reason\": \"no policy section could be tied to this loss from the evidence\"}, {\"description\": \"Aggregate limit\", \"amount\": \"6,00,000\", \"section\": \"Section IV\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"list\": \"sum_insured\", \"reason\": \"no policy section could be tied to this loss from the evidence\"}]",
+    "_policy_selection": "[{\"list\": \"sum_insured\", \"candidate_type\": \"SI\", \"name\": \"reefer container door\", \"amount\": \"1,00,000\", \"section\": \"Section I\", \"value_kind\": \"main_si\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}, {\"list\": \"sum_insured\", \"candidate_type\": \"SI\", \"name\": \"Declared value\", \"amount\": \"9,00,000\", \"section\": \"Section I\", \"value_kind\": \"main_si\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}, {\"list\": \"sum_insured\", \"candidate_type\": \"SI\", \"name\": \"Location limit\", \"amount\": \"8,00,000\", \"section\": \"Section I\", \"value_kind\": \"limit\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}, {\"list\": \"sum_insured\", \"candidate_type\": \"SI\", \"name\": \"AOA limit\", \"amount\": \"2,00,000\", \"section\": \"Section II\", \"value_kind\": \"limit\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}, {\"list\": \"sum_insured\", \"candidate_type\": \"SI\", \"name\": \"AOY limit\", \"amount\": \"3,00,000\", \"section\": \"Section II\", \"value_kind\": \"limit\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}, {\"list\": \"sum_insured\", \"candidate_type\": \"LIABILITY_LIMIT\", \"name\": \"Liability limit\", \"amount\": \"4,00,000\", \"section\": \"Section II\", \"value_kind\": \"limit_of_liability\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}, {\"list\": \"sum_insured\", \"candidate_type\": \"SUBLIMIT\", \"name\": \"Extension sublimit\", \"amount\": \"50,000\", \"section\": \"Section IV\", \"value_kind\": \"sub_limit\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}, {\"list\": \"sum_insured\", \"candidate_type\": \"SI\", \"name\": \"Aggregate limit\", \"amount\": \"6,00,000\", \"section\": \"Section IV\", \"value_kind\": \"limit\", \"source_file\": \"policy.txt\", \"source_pages\": \"1\", \"decision\": \"uncertain\", \"reason\": \"no policy section could be tied to this loss from the evidence\", \"wording\": \"\", \"printed\": false}]",
+    "_policy_discrepancies": "FIRE_SI_NOT_APPLICABLE: 8 sum insured row(s) are not printed because they were not judged applicable to this loss (8 carried no verdict) - each is a candidate",
+    "policy_reference_values": "• Section I — reefer container door (sum insured): Rs. 1,00,000\n• Section I — Declared value (declared value): Rs. 9,00,000\n• Section I — Location limit (location limit): Rs. 8,00,000\n• Section II — AOA limit (limit, any one accident): Rs. 2,00,000\n• Section II — AOY limit (aggregate limit): Rs. 3,00,000\n• Section II — Liability limit (limit of liability): Rs. 4,00,000\n• Section IV — Extension sublimit (sub-limit): Rs. 50,000\n• Section IV — Aggregate limit (aggregate limit): Rs. 6,00,000",
+    "policy_excess_candidates": "[{\"candidate_id\": \"1129bba16370fd93aa87f4d7\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"Sec I: Physical damage to equipment within the terminal\", \"section_ref\": \"Sec I\", \"interest\": null, \"peril\": \"AOG\", \"label\": \"AOG perils\", \"percentage\": \"5\", \"minimum\": \"Rs. 1,00,000\", \"maximum\": null, \"fixed_amount\": null, \"condition\": \"AOG perils: 5% of claim amount subject to min. Rs. 1,00,000\", \"source_text\": \"AOG perils: 5% of claim amount subject to min. Rs. 1,00,000\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 26, \"scope\": \"block\"}, {\"candidate_id\": \"5e7598665423846e83a93402\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"Sec I: Physical damage to equipment within the terminal\", \"section_ref\": \"Sec I\", \"interest\": null, \"peril\": \"Non-AOG\", \"label\": \"Other than AOG\", \"percentage\": null, \"minimum\": null, \"maximum\": null, \"fixed_amount\": \"Rs. 50,000\", \"condition\": \"Other than AOG: Rs. 50,000\", \"source_text\": \"Other than AOG: Rs. 50,000\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 27, \"scope\": \"block\"}, {\"candidate_id\": \"da5a99d8274a7364f69f116c\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"Sec II: Third Party Liability\", \"section_ref\": \"Sec II\", \"interest\": \"Laden Reefer Container\", \"peril\": null, \"label\": \"Laden Reefer Container\", \"percentage\": \"5\", \"minimum\": \"Rs. 1,00,000\", \"maximum\": null, \"fixed_amount\": null, \"condition\": \"Laden Reefer Container: 5% of claim amount subject to min. Rs. 1,00,000\", \"source_text\": \"Laden Reefer Container: 5% of claim amount subject to min. Rs. 1,00,000\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 31, \"scope\": \"block\"}, {\"candidate_id\": \"d677e17b21c9dd9f0f0d402d\", \"source_file\": \"policy.txt\", \"page\": 1, \"policy_section\": \"Sec II: Third Party Liability\", \"section_ref\": \"Sec II\", \"interest\": null, \"peril\": null, \"label\": \"Other than above\", \"percentage\": null, \"minimum\": null, \"maximum\": null, \"fixed_amount\": \"Rs. 50,000\", \"condition\": \"Other than above: Rs. 50,000\", \"source_text\": \"Other than above: Rs. 50,000\", \"applicability_state\": \"REQUIRES_CONFIRMATION\", \"source_line\": 32, \"scope\": \"block\"}]",
+    "policy_excess_inventory": "• Sec I — AOG perils: 5% of claim amount subject to min. Rs. 1,00,000\n• Sec I — Other than AOG: Rs. 50,000\n• Sec II — Laden Reefer Container: 5% of claim amount subject to min. Rs. 1,00,000\n• Sec II — Other than above: Rs. 50,000",
+    "applicable_excess": "Requires confirmation",
+    "_excess_decision": "repo",
+    "place_held_at": "Synthetic premises",
+    "_loc_match_reason": "address components match (100% overlap)",
+    "liability_under_policy": "Under Verification",
+    "basis_of_reserve": "To be filled by user",
+    "insured_claim": "Insured's final claim bill along with supporting records are yet to be submitted.",
+    "insured_name": "Synthetic Industries Limited",
+    "insured_address": "",
+    "insurer_name": "Synthetic Assurance Limited",
+    "insurer_address": "",
+    "_party_candidates": "[{\"party_role\": \"insured\", \"legal_name\": \"Synthetic Industries Limited\", \"address\": \"\", \"address_type\": \"\", \"source_document\": \"policy.txt\", \"source_page\": \"1\", \"policy_no\": \"SYN-FINAL-001\", \"claim_no\": \"\", \"document_role\": \"policy_schedule\", \"confidence\": \"extracted\", \"relationship\": \"primary_schedule\"}, {\"party_role\": \"insurer\", \"legal_name\": \"Synthetic Assurance Limited\", \"address\": \"\", \"address_type\": \"\", \"source_document\": \"policy.txt\", \"source_page\": \"1\", \"policy_no\": \"SYN-FINAL-001\", \"claim_no\": \"\", \"document_role\": \"policy_schedule\", \"confidence\": \"extracted\", \"relationship\": \"primary_schedule\"}]",
+    "_policy_identity": "{\"policy_no\": \"SYN-FINAL-001\", \"period\": [\"01-01-2026\", \"31-12-2026\"], \"period_source\": \"repo:policy.txt\", \"schedule_doc\": \"policy.txt\", \"schedule_policy_no\": \"SYN-FINAL-001\", \"replaced_period\": \"\", \"references\": [], \"loss_date\": \"04-10-2026\", \"validity\": \"valid\"}",
+    "policy_particulars": "{\"claim_references\": [], \"notes\": [], \"primary\": {\"bank_clause\": false, \"claim_no\": \"\", \"claim_no_basis\": \"\", \"excess\": [], \"financiers\": [], \"insurer\": \"Synthetic Assurance Limited\", \"items\": [], \"occupancy\": \"\", \"policy_no\": \"SYN-FINAL-001\", \"policy_period\": \"01-01-2026 to 31-12-2026\", \"policy_type\": \"Equipment Damage Policy\", \"risk_location\": \"\", \"role\": \"primary\", \"source_document\": \"policy.txt\", \"total_si\": null}, \"related\": [], \"version\": \"pp1\"}",
+    "_engineering_profile": "GENERAL_ENGINEERING",
+    "_coverage_notes": "POLICY_RELEVANCE_NOT_REJUDGED: policy.txt - 8 policy row(s) kept their previous relevance flag because the re-judge answer was incomplete; MATERIAL_FACT_UNACCOUNTED: jir.txt states reported_loss = 'An unknown trailer reportedly hit the front side of the reefer container door.' but narrative retention requires confirmation",
+    "_derived_version": "2026-10-12.global3",
+    "_narrative_quality": "{\"version\": \"nq1\", \"status\": \"PASS\", \"requires_surveyor_review\": false, \"findings\": []}",
+    "fire_circumstances": "An unknown trailer reportedly hit the front side of the reefer container door.",
+    "fire_nature_extent": "An unknown trailer reportedly hit the front side of the reefer container door.",
+    "fire_observations": "• An unknown trailer reportedly hit the front side of the reefer container door.",
+    "fire_pp_cause": "An unknown trailer reportedly hit the front side of the reefer container door.",
+    "fire_semantic": "{\"affected_premises\": \"\", \"actual_premises_use\": \"\", \"insured_business_short\": \"\", \"loss_nature\": \"\", \"occupancy_conforms\": \"\", \"property_match\": {\"insured_category\": \"\", \"damaged_items\": \"\", \"comes_under_definition\": \"\", \"excluded_items\": \"\"}}",
+    "narrative_asset": "fire-n6:ILA",
+    "_event_times": "[]",
+    "_narrative_support": "{\"version\": \"ng3\", \"perils\": [], \"sentences\": [{\"section\": \"fire_circumstances\", \"text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"status\": \"kept\", \"claims\": [{\"claim_text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"claim_type\": [\"descriptive\"], \"support_type\": \"NOT_MATERIAL\", \"source_document\": null, \"source_page\": null, \"source_excerpt\": null, \"entailment_status\": \"not_assessed\"}], \"evidence\": []}, {\"section\": \"fire_nature_extent\", \"text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"status\": \"kept\", \"claims\": [{\"claim_text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"claim_type\": [\"descriptive\"], \"support_type\": \"NOT_MATERIAL\", \"source_document\": null, \"source_page\": null, \"source_excerpt\": null, \"entailment_status\": \"not_assessed\"}], \"evidence\": []}, {\"section\": \"fire_observations\", \"text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"status\": \"kept\", \"claims\": [{\"claim_text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"claim_type\": [\"descriptive\"], \"support_type\": \"NOT_MATERIAL\", \"source_document\": null, \"source_page\": null, \"source_excerpt\": null, \"entailment_status\": \"not_assessed\"}], \"evidence\": []}, {\"section\": \"fire_pp_cause\", \"text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"status\": \"kept\", \"claims\": [{\"claim_text\": \"An unknown trailer reportedly hit the front side of the reefer container door.\", \"claim_type\": [\"descriptive\"], \"support_type\": \"NOT_MATERIAL\", \"source_document\": null, \"source_page\": null, \"source_excerpt\": null, \"entailment_status\": \"not_assessed\"}], \"evidence\": []}]}",
+    "_claim_resolution": "{\"claim_no\": \"\", \"status\": \"missing\", \"basis\": \"\", \"candidates\": []}",
+    "_regarding_full": "This subject claim pertains to loss/damage, on 04-10-2026. The risk was covered under <b>Equipment Damage Policy and Policy Number SYN-FINAL-001</b>.",
+    "fire_affected_items": "• reefer container door — 1 No. (Damaged)",
+    "fire_type_of_shop": "Not found in the document.",
+    "fire_total_sum_insured": "Requires confirmation; see the recorded policy values below.",
+    "fire_preamble": "Pursuant to the instructions received from your office vide email dated [To Be Filled By User], we contacted the insured and upon mutual confirmation, we carried out the survey at “Synthetic premises” on [To Be Filled By User], in the presence of the insured.\n\nDuring the survey, we explained the list of required documents.\n\nBased on our survey, preliminary verification, and discussions held during the survey, we hereby submit this Immediate Loss Advice Report (ILA).",
+    "fire_observations_final": "• An unknown trailer reportedly hit the front side of the reefer container door.",
+    "fire_pp_validity": "The subject incident of loss occurred on 04-10-2026, while the policy period is valid from 01-01-2026 to 31-12-2026. Hence, the date of loss falls within the policy period and the policy was valid and in force as on the date of loss.",
+    "fire_pp_place": "The risk location was not found in the policy document. The loss location is “Synthetic premises”.",
+    "fire_pp_property": "To Be Filled By User",
+    "fire_pp_occupancy": "Not found in the document.",
+    "fire_pp_interest": "To Be Filled By User",
+    "fire_insured_claim": "The insured has intimated an estimated loss of Rs. [To Be Filled By User] towards damage of reefer container door.",
+    "fire_provision_text": "The Insured estimated their loss at Rs. [To Be Filled By User]. The applicable Sum Insured under the relevant sections is Rs. [To Be Filled By User]. Based on our survey and preliminary verification, the underwriters are advised to maintain a precautionary reserve of Rs. [To Be Filled By User] at this stage, subject to the policy terms and revision on receipt of the required documents.",
+    "fire_status": "The List of preliminary required documents (LOR) is yet to be shared with the insured.",
+    "fire_related_policies": "",
+    "affected_items_rows": "[{\"item\": \"reefer container door\", \"specification\": \"\", \"quantity\": \"1 No.\", \"condition\": \"Damaged\", \"location\": \"\", \"category\": \"\", \"source_document\": \"\", \"source_page\": null, \"confidence\": \"derived\"}]",
+    "fire_loss_location": "Synthetic premises",
+    "_fire_seed": "{\"fire_affected_items\": \"reefercontainerdoor1nodamaged\", \"fire_type_of_shop\": \"notfoundinthedocument\", \"fire_total_sum_insured\": \"requiresconfirmationseetherecordedpolicyvaluesbelow\", \"fire_preamble\": \"pursuanttotheinstructionsreceivedfromyourofficevideemaildatedtobefilledbyuserwecontactedtheinsuredanduponmutualconfirmationwecarriedoutthesurveyatsyntheticpremisesontobefilledbyuserinthepresenceoftheinsuredduringthesurveyweexplainedthelistofrequireddocumentsbasedonoursurveypreliminaryverificationanddiscussionsheldduringthesurveyweherebysubmitthisimmediatelossadvicereportila\", \"fire_observations_final\": \"anunknowntrailerreportedlyhitthefrontsideofthereefercontainerdoor\", \"fire_pp_validity\": \"thesubjectincidentoflossoccurredon04102026whilethepolicyperiodisvalidfrom01012026to31122026hencethedateoflossfallswithinthepolicyperiodandthepolicywasvalidandinforceasonthedateofloss\", \"fire_pp_place\": \"therisklocationwasnotfoundinthepolicydocumentthelosslocationissyntheticpremises\", \"fire_pp_property\": \"tobefilledbyuser\", \"fire_pp_occupancy\": \"notfoundinthedocument\", \"fire_pp_interest\": \"tobefilledbyuser\", \"fire_insured_claim\": \"theinsuredhasintimatedanestimatedlossofrstobefilledbyusertowardsdamageofreefercontainerdoor\", \"fire_provision_text\": \"theinsuredestimatedtheirlossatrstobefilledbyusertheapplicablesuminsuredundertherelevantsectionsisrstobefilledbyuserbasedonoursurveyandpreliminaryverificationtheunderwritersareadvisedtomaintainaprecautionaryreserveofrstobefilledbyuseratthisstagesubjecttothepolicytermsandrevisiononreceiptoftherequireddocuments\", \"fire_status\": \"thelistofpreliminaryrequireddocumentslorisyettobesharedwiththeinsured\", \"fire_related_policies\": \"\", \"affected_items_rows\": \"itemreefercontainerdoorspecificationquantity1noconditiondamagedlocationcategorysourcedocumentsourcepagenullconfidencederived\", \"fire_circumstances\": \"anunknowntrailerreportedlyhitthefrontsideofthereefercontainerdoor\", \"fire_nature_extent\": \"anunknowntrailerreportedlyhitthefrontsideofthereefercontainerdoor\", \"fire_observations\": \"anunknowntrailerreportedlyhitthefrontsideofthereefercontainerdoor\", \"fire_pp_cause\": \"anunknowntrailerreportedlyhitthefrontsideofthereefercontainerdoor\"}"
+  }
+}

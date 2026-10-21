@@ -1,0 +1,78 @@
+[
+  {
+    "suite": "test_fire_04518_regression",
+    "line": "PART B SKIPPED (real 04518 evidence not in storage)"
+  },
+  {
+    "suite": "test_frontend_contract",
+    "line": "SKIPPED - no saved case state on disk for: AKG_DL_26-27_03598, AKG_DL_26-27_03155"
+  },
+  {
+    "suite": "test_narrative_grounding",
+    "line": "SKIPPED (real 04518 evidence not in storage)"
+  },
+  {
+    "suite": "test_party_resolution",
+    "line": "SKIPPED (real 04518 evidence not in storage)"
+  },
+  {
+    "suite": "test_policy_adapter",
+    "line": "SKIP  storage/doc_repo is absent in this checkout \u2014 nothing replayed (never counted as run)"
+  },
+  {
+    "suite": "test_policy_adapter",
+    "line": "SKIP  real prefetch runs (storage/uploads absent or POLICY_ADAPTER_PREFETCH=0) \u2014 never counted as run"
+  },
+  {
+    "suite": "test_policy_claim",
+    "line": "SKIP  no storage/doc_repo on this machine"
+  },
+  {
+    "suite": "test_policy_derive",
+    "line": "SKIP  stored 03986 replay: storage/ absent in this checkout (local-only data) \u2014 the committed golden above is the regression; nothing pretends a local replay happened"
+  },
+  {
+    "suite": "test_policy_extract",
+    "line": "SKIP  local corpus (storage/ absent or POLICY_EXTRACT_CORPUS=0) \u2014 never counted as run"
+  },
+  {
+    "suite": "test_policy_extract",
+    "line": "SKIP  03986 is not in local storage \u2014 never counted as run"
+  },
+  {
+    "suite": "test_policy_hardening",
+    "line": "PASS  AB/AC git unavailable \u2014 SKIP, never counted as run"
+  },
+  {
+    "suite": "test_policy_layout",
+    "line": "SKIP  no storage/ocr_cache on this machine"
+  },
+  {
+    "suite": "test_policy_layout",
+    "line": "SKIP  no Cases/ policy PDFs on this machine"
+  },
+  {
+    "suite": "test_policy_mapping",
+    "line": "PASS  Y  (no stored case / POLICY_MAPPING_CORPUS=0) \u2014 SKIP, never counted as run"
+  },
+  {
+    "suite": "test_policy_numbers",
+    "line": "SKIP  no storage/ocr_cache on this machine"
+  },
+  {
+    "suite": "test_policy_numbers",
+    "line": "SKIP  no Cases/ policy PDFs on this machine"
+  },
+  {
+    "suite": "test_policy_reconcile",
+    "line": "SKIP  stored case not on this machine"
+  },
+  {
+    "suite": "test_policy_reconcile",
+    "line": "SKIP  no storage/uploads on this machine"
+  },
+  {
+    "suite": "test_policy_structured_output",
+    "line": "SKIP  S8 (audit or case storage absent)"
+  }
+]

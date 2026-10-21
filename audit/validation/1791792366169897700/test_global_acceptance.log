@@ -1,0 +1,8 @@
+PASS 1 Fire accidental impact
+PASS 2 Fire actual fire
+PASS 3 Flood
+PASS 4 Theft
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_gqme50na\tools\test_global_acceptance.py", line 199, in <module>
+    raise AssertionError('Marine silently borrowed an Engineering layout')
+AssertionError: Marine silently borrowed an Engineering layout

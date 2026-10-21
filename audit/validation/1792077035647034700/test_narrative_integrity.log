@@ -1,0 +1,62 @@
+
+N1. One abbreviation-safe splitter
+  ok   N1 'No.' and 'Ltd.' never end a sentence; a real full stop does
+  ok   N1 honorifics, initials, M/s. and Rs. are not sentence ends
+  ok   N1 the guard reads sentences through the ONE splitter
+  ok   N1c a quantity's 'Nos.' after a number ends its sentence
+  ok   N1 the cause guard removes whole sentences, never cuts after 'No.'
+
+N2. Address lines vs OCR paragraphs
+  ok   N2 a fact recorded inside an OCR paragraph that also holds an address is evidence
+  ok   N2c a term found only in a postal-address line (letterhead) is still not evidence
+
+N3. Document status: non-receipt is not receipt
+  ok   N3 'were not provided' / 'would be provided' states non-receipt: kept
+  ok   N3c a requested document stated as RECEIVED is still removed
+
+N4. Dangling sentences and fragments
+  ok   N4 a sentence whose referent was removed goes with it
+  ok   N4c a sentence with its own antecedent (a plural noun before 'they') stays
+  ok   N4c 'the said <noun>' keeps its referent when the kept text names the noun; else it dangles
+  ok   N4c ... the guard keeps it after a removal: valid text is never damaged by the rule
+  ok   N4 a sentence ending on 'No.' is a fragment; an ordinary ending is not
+  ok   N4c a quantity ('6 Nos.') and a short sentence are never fragments; a missing value is
+  ok   N4c ... and the guard keeps them
+
+N5. Attribution to the recording document
+  ok   N5 the claim is attributed to the document that records it: 'er was destuffed, and as recorded in the incident note, all cargo items were found intact.'
+  ok   N5 the correction is recorded
+  ok   N5c a correct attribution is left as written
+
+N6. Amounts read only from a scanned page
+  ok   N6 an amount read only from a scanned page is cut, the rest of the sentence kept
+  ok   N6 the cut is recorded
+  ok   N6c an amount the case record states is kept
+
+N7. Event dates the documents state differently
+  ok   N7 an arrival date one document states against two is never stated; the undisputed event stays: 'The container had arrived by truck to Qzz CFS.'
+  ok   N7c ... and neither is the date two documents state: a count settles nothing
+  ok   N7b a document's own date ('dated ...') is never read as the event's date
+  ok   N7b ... while the same document's outlier EVENT date is still never stated
+  ok   N7 a DISPUTED date (no corroboration) is never stated as settled
+  ok   N7 the dispute is one deterministic observation: every date with its kind of document
+
+N8. Identifiers in prose
+  ok   N8 a disputed identifier: the misreading is removed, no rival substituted, the sentence kept
+  ok   N8 a disputed (well-formed, uncorroborated) reading never prints
+
+N9. The real generation -> GET path
+  ok   N9 the generation's removals are stored with the asset and handed back on a read
+  ok   N9 ... and stay named to the surveyor (NARRATIVE_CLAIM_REMOVED)
+  ok   N9 no fragment survives generation: no sentence cut after 'No.' or 'Ltd.'
+  ok   N9 the documents sentence keeps its antecedent
+  ok   N9 a second read finds the same record (idempotent)
+  ok   N9 zero network
+
+N10. Photographs
+  ok   N10 no photograph in the report: none is claimed
+  ok   N10c a report carrying photographs states it
+  ok   N10c a path to no file is not a photograph
+  ok   Z zero network / provider attempts
+
+narrative integrity: 40 checks, 0 failed

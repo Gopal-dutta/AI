@@ -1,0 +1,79 @@
+
+1/2/3/8. Case selected, documents indexed, Chat answers
+  FAIL  an ingested case is available offline  -- no ingested session in storage/uploads with a live collection
+
+4. Empty query
+  PASS  an empty question is refused at the edge ('')
+  PASS  and it is not a 500
+  PASS  an empty question is refused at the edge ('   ')
+  PASS  and it is not a 500
+  PASS  an empty question is refused at the edge ('\n\t ')
+  PASS  and it is not a 500
+
+5. Unknown case
+Index load failed: OFFLINE_VALIDATION_REFUSED: PROTECTED_WORKSPACE_MUTATION
+Index load failed: OFFLINE_VALIDATION_REFUSED: PROTECTED_WORKSPACE_MUTATION
+  PASS  an unknown case is answered, not an exception
+  PASS  the answer is the not-found sentence
+  PASS  and it cites nothing
+
+6/7. Case A -> case B, and the same insured in two cases
+  FAIL  two ingested cases available offline  -- found 0 ingested session(s); two are needed
+
+9. Chat -> Report -> Chat
+  FAIL  an ingested case is available offline  -- none found
+
+10/11/12. Provider error, malformed answer, truncated answer
+  FAIL  an ingested case is available offline  -- none found
+
+Frontend: every backend outcome renders, none raises
+2026-10-11 14:06:33.641 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-11 14:06:33.641 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-11 14:06:33.641 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-11 14:06:33.643 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-11 14:06:33.643 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+  PASS  an answer with sources: the composer does not raise
+  PASS  an answer with sources: the question and an answer are both stored
+  PASS  an answer with sources: the assistant message is never blank (a blank bubble is the white screen)
+  PASS  an answer with sources: sources are a list, whatever arrived
+  PASS  an answer with sources: the citation rows render
+  PASS  an answer with no sources (the /history reload shape): the composer does not raise
+  PASS  an answer with no sources (the /history reload shape): the question and an answer are both stored
+  PASS  an answer with no sources (the /history reload shape): the assistant message is never blank (a blank bubble is the white screen)
+  PASS  an answer with no sources (the /history reload shape): sources are a list, whatever arrived
+  PASS  an answer with no sources (the /history reload shape): the citation rows render
+  PASS  the not-found sentence: the composer does not raise
+  PASS  the not-found sentence: the question and an answer are both stored
+  PASS  the not-found sentence: the assistant message is never blank (a blank bubble is the white screen)
+  PASS  the not-found sentence: sources are a list, whatever arrived
+  PASS  the not-found sentence: the citation rows render
+  PASS  a backend error payload: the composer does not raise
+  PASS  a backend error payload: the question and an answer are both stored
+  PASS  a backend error payload: the assistant message is never blank (a blank bubble is the white screen)
+  PASS  a backend error payload: sources are a list, whatever arrived
+  PASS  a backend error payload: the citation rows render
+  PASS  an empty payload: the composer does not raise
+  PASS  an empty payload: the question and an answer are both stored
+  PASS  an empty payload: the assistant message is never blank (a blank bubble is the white screen)
+  PASS  an empty payload: sources are a list, whatever arrived
+  PASS  an empty payload: the citation rows render
+  PASS  a payload with an unexpected shape, narrowed at the boundary: the composer does not raise
+  PASS  a payload with an unexpected shape, narrowed at the boundary: the question and an answer are both stored
+  PASS  a payload with an unexpected shape, narrowed at the boundary: the assistant message is never blank (a blank bubble is the white screen)
+  PASS  a payload with an unexpected shape, narrowed at the boundary: sources are a list, whatever arrived
+  PASS  a payload with an unexpected shape, narrowed at the boundary: the citation rows render
+  PASS  sources with missing keys: the composer does not raise
+  PASS  sources with missing keys: the question and an answer are both stored
+  PASS  sources with missing keys: the assistant message is never blank (a blank bubble is the white screen)
+  PASS  sources with missing keys: sources are a list, whatever arrived
+  PASS  sources with missing keys: the citation rows render
+  PASS  switching case clears state without raising
+  PASS  case A's messages are gone after the switch
+  PASS  case A's file list is gone after the switch
+
+51 checks, 4 failed
+  - an ingested case is available offline
+  - two ingested cases available offline
+  - an ingested case is available offline
+  - an ingested case is available offline
+provider calls: 0 (all stubbed, zero cost)

@@ -1,0 +1,79 @@
+A  affected items
+  ok   A1 a row whose own condition is 'Bend' is damaged property
+  ok   A2 'Oil Leaked' (the name states the damage) is damaged property
+  ok   A3 tilted / burn / leakage / fell down are damage states
+  ok   A4 an inventory 'Pipe Bend' / 'Gas Burner' / 'Smoke Detector' is never damaged property
+  ok   A5 'Good condition' / 'No leakage' are unaffected
+  ok   A6 the equipment its damaged parts are listed under is their GROUP PARENT
+  ok   A7 a parent of intact stock is not a group parent
+  ok   A8 a group parent gets no PROPERTY_NOT_AFFECTED note: ''
+  ok   A9 both groups keep every component, in source order, none merged: ['Impeller', 'Oil Leaked (All)', 'Oil Leaked (All)', 'Terminal Box', 'Fan Cowl', 'Breather', 'Brether']
+  ok   A10 a missing quantity stays blank, never '1'
+  ok   A11 a condition that states no condition prints marked [unclear]; a real one does not
+  ok   A12 a cell starts with a capital ('oil Leaked' -> 'Oil Leaked')
+  ok   A13 the unclear reading and the two spellings are Builder review issues
+  ok   A14 an inflection (Battery / Batteries) is not a variant
+  ok   A15 a word the extraction flagged as a misreading prints marked
+  ok   A16 group headings are full-width group rows
+B  sum insured
+  ok   B1 a glued 'TotalSumInsured' row is the total, never an item
+  ok   B2 a real two-item schedule still reads: {'page': 1, 'rows': [{'description': 'Building', 'amount': '10,00,000', 'value': 1000000}, {'description': 'Stock in trade', 'amount': '5,00,000', 'value': 500000}]}
+  ok   B3 an upper-case glued total is the total; 'Totally ...' is not
+C  schedule readers
+  ok   C1 a schedule warranty excluding a class of property: [{'subject': 'Qz lines', 'text': 'Warranted that Qz lines are not covered under this policy', 'page': 1}]
+  ok   C2 the location count, its annexure and the area clause: {'count': 12, 'text': 'Total 12 No. of locations covered details as per attached annexure.', 'page': 1, 'annexure': True, 'area_clause': 'The entire town area under the QZ jurisdiction- Covered basis the SI and location details given.'}
+  ok   C3 co-insurance shares, own share = the issuing insurer: [{'insurer': 'Qzw General Insurance Limited', 'share': '60%', 'own_share': True, 'page': 1}, {'insurer': 'Qzx General Insurance Company Limited (North Branch)', 'share': '30%', 'own_share': False, 'page': 1}, {'insurer': 'Qzy General Insurance Company Limited (West)', 'share': '10%', 'own_share': False, 'page': 1}]
+  ok   C4 a numbered hypothecation list
+  ok   C5 the standard wording (and the pages after it) is never read for restrictions
+D  excess
+  ok   D1 equal figures, different scope: two provisions
+  ok   D2 the same wording (its label from the heading) is one provision
+  ok   D3 the schedule's deductible never inherits the AOG clause's decision: REQUIRES_CONFIRMATION
+  ok   D4 the AOG clause stays in the inventory (no figure collision)
+  ok   D5 the undecided, unscoped schedule deductible is named beside the selected provision
+E  peril
+  ok   E1 the documented peril (impact) outranks the case record's display value
+  ok   E2 with no documented peril the case record's stands
+  ok   E3 oil leakage is a damage condition, never the water-damage peril
+  ok   E4 vehicle impact wordings are the impact peril
+  ok   E5 a case-record 'FIRE' against a documented vehicle impact is a peril conflict
+F  OCR reliability
+  ok   F1 a transcription whose readings nothing corroborates is unreliable
+  ok   F2 its survey location never prints and is named to the surveyor: '' / "FIRE_OCR_UNCORROBORATED: minutes.jpg reads the survey location as 'Colony Qzorb' - 'qzorb'"
+  ok   F3 a misread insured name (same first letters) is caught; another company is not
+  ok   F4 a survey at the documented incident site is never 'not the place of loss'
+G  document names
+  ok   G1 an OCR misreading prints under its name
+  ok   G2 contrasting / other names never swap
+H  statement introduction
+  ok   H1 met and recorded: During our survey, we met with Qzam Rao, Senior Executive and representative of the insured, M/s. Qzalpha Power Supply Limited, and recorded the statement, as per which the sequence of loss is quoted as under:
+  ok   H2 several attendees, one maker
+  ok   H3 no attendee record: the written statement 'was obtained'
+  ok   H4 no maker recorded: nobody named
+  ok   H5 a second statement has its own introduction
+  ok   H6 never a source-script name, never a guessed pronoun
+  ok   H7 the met representative (garble trimmed, linked to the statement maker); never the case record's contact: [{'name': 'Qzam Rao', 'designation': 'Senior Executive', 'capacity': 'representative of the insured', 'met': True, 'statement_maker': True, 'source_document': 'mom.jpg', 'statement_date': '04-10-2026', 'basis': 'the minutes of meeting records meeting this person; name corroborated by another source', 'verification': 'corroborated'}]
+  ok   H8 a statement dated on the survey day by a met person was recorded at the survey
+  ok   H9 a person not met never 'recorded'
+I  statement review hints
+  ok   I1 unusual registration, a code read twice, a number counting nothing: ['IDENTIFIER_FORMAT_UNUSUAL', 'DUPLICATE_READING', 'PHRASE_POSSIBLY_MISSING']
+  ok   I2 a valid registration raises nothing
+J  narrative guard
+  ok   J1 a name only an unreliable transcription writes goes: 'The poles broke near Garden Road.'
+  ok   J2 OUR observation with no survey record of ours goes whole
+  ok   J3 our survey record (a JIR) supports our observation
+  ok   J4 one attribution, never two
+K  policy type
+  ok   K1 'SFSP' displays as the product
+  ok   K2 an abbreviation of the same product is no type conflict
+  ok   K3 the Fire display uses the expansion; the case record's value is unchanged
+L  cost view
+2026-10-15 20:47:58.849 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 20:47:58.851 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 20:47:58.851 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 20:47:58.852 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 20:47:58.852 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+  ok   L1 the latest run's known cost, an unknown-cost attempt counted apart (never $0)
+
+59 checks, 0 failed
+provider / network attempts: 0

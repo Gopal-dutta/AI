@@ -1,0 +1,13 @@
+statement window typed-statement.txt [1] failed: unhandled Fire stub prompt: TRANSCRIBE the written STATEMENT on the pages below (the statement of the insured, a representative or a witness), for the 'STATEMENT OF EYEWITNESS' of a property (Fire-department) Immediate Loss Advice. This is a transcription and translation task, NOT a summary.
+- Read EVERY page below, in order. 
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_swze4z9b\tools\test_fire_ila.py", line 856, in <module>
+    _run()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_swze4z9b\tools\test_fire_ila.py", line 541, in _run
+    _value_chain(fields, prov, report, pdf, docx)
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_swze4z9b\tools\test_fire_ila.py", line 362, in _value_chain
+    ok(all(n(model["values"][k]) == n(shown[k]) for k in R.FIRE_DERIVED_KEYS),
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_swze4z9b\tools\test_fire_ila.py", line 45, in ok
+    assert cond, msg
+           ^^^^
+AssertionError: chain: every derived value on screen is the value the report prints

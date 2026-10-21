@@ -1,0 +1,1028 @@
+{
+ "profile": "fire_ila",
+ "page1": {
+  "title": "IMMEDIATE LOSS ADVICE REPORT",
+  "subtitle": "(ISSUED WITHOUT PREJUDICE)",
+  "ref_no": "AKG/DL/26-27/04508",
+  "date": "15-10-2026",
+  "insurer_lines": [
+   "Bajaj General Insurance Limited"
+  ],
+  "claim_no": "OC-27-1101-4004-00000039",
+  "box": [
+   [
+    "NAME OF THE INSURED",
+    "M/s. Bikaner Electricity Supply Limited"
+   ],
+   [
+    "POLICY TYPE & NO.",
+    "Standard Fire and Special Perils Policy\nOG-26-1113-4004-00000087"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "key": "claim_details",
+   "title": "CLAIM DETAILS",
+   "kind": "table",
+   "rows": [
+    {
+     "label": "DATE OF LOSS",
+     "value": "28-09-2026"
+    },
+    {
+     "label": "DATE OF INTIMATION TO US",
+     "value": "01-10-2026"
+    },
+    {
+     "label": "DATE OF SURVEY",
+     "value": "04-10-2026"
+    },
+    {
+     "label": "PLACE OF LOSS",
+     "value": "Bikaner City Bikaner Rajasthan"
+    },
+    {
+     "label": "CAUSE OF LOSS",
+     "value": "Fire"
+    },
+    {
+     "label": "AFFECTED ITEMS",
+     "value": "<b>Transformer 100 kVA Serial No: 120333 Damage Parts</b>\n• Fim Damage — 1 side (Bend)\n• Conservator Tank — 1 (Bend/Broken)\n• Air Pipe — 1 (Bend)\n• Tap Cover — 1 (Range [unclear])\n• Tap Changer — 1 (Broken)\n• Breather — 1 (Range & next Shauum [unclear])\n• Oil Leaked (All)\n<b>Transformer 63kVA Serial No: 120325</b>\n• Oil Leaked (All)\n• Fim Damage — 1 side (Bend)\n• HT Bushing stodd — 1 (Damage)\n• LT Terminal Box — 1 (Bend)\n• Brether — 1 (Damage (motor shaft))",
+     "items_table": {
+      "title": "AFFECTED ITEMS / SPECIFICATION",
+      "columns": [
+       "sno",
+       "item",
+       "quantity",
+       "condition"
+      ],
+      "headers": [
+       "S. No.",
+       "Affected Item",
+       "Quantity / Extent",
+       "Condition / Damage (as recorded)"
+      ],
+      "widths": [
+       0.10294117647058823,
+       0.39705882352941174,
+       0.20588235294117646,
+       0.29411764705882354
+      ],
+      "align": [
+       "center",
+       "left",
+       "center",
+       "left"
+      ],
+      "body": [
+       {
+        "group": "Transformer 100 kVA Serial No: 120333 Damage Parts"
+       },
+       {
+        "cells": [
+         "1",
+         "Fim Damage",
+         "1 side",
+         "Bend"
+        ]
+       },
+       {
+        "cells": [
+         "2",
+         "Conservator Tank",
+         "1",
+         "Bend/Broken"
+        ]
+       },
+       {
+        "cells": [
+         "3",
+         "Air Pipe",
+         "1",
+         "Bend"
+        ]
+       },
+       {
+        "cells": [
+         "4",
+         "Tap Cover",
+         "1",
+         "Range [unclear]"
+        ]
+       },
+       {
+        "cells": [
+         "5",
+         "Tap Changer",
+         "1",
+         "Broken"
+        ]
+       },
+       {
+        "cells": [
+         "6",
+         "Breather",
+         "1",
+         "Range & next Shauum [unclear]"
+        ]
+       },
+       {
+        "cells": [
+         "7",
+         "Oil Leaked (All)",
+         "—",
+         "—"
+        ]
+       },
+       {
+        "group": "Transformer 63kVA Serial No: 120325"
+       },
+       {
+        "cells": [
+         "8",
+         "Oil Leaked (All)",
+         "—",
+         "—"
+        ]
+       },
+       {
+        "cells": [
+         "9",
+         "Fim Damage",
+         "1 side",
+         "Bend"
+        ]
+       },
+       {
+        "cells": [
+         "10",
+         "HT Bushing stodd",
+         "1",
+         "Damage"
+        ]
+       },
+       {
+        "cells": [
+         "11",
+         "LT Terminal Box",
+         "1",
+         "Bend"
+        ]
+       },
+       {
+        "cells": [
+         "12",
+         "Brether",
+         "1",
+         "Damage (motor shaft)"
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "label": "LOSS CLAIMED",
+     "value": "Not yet established from the documents on record"
+    },
+    {
+     "label": "PROVISION AMOUNT",
+     "value": "To Be Filled By User"
+    }
+   ]
+  },
+  {
+   "key": "policy_particulars",
+   "title": "POLICY PARTICULARS",
+   "kind": "table",
+   "intro": "The relevant details of the Policy of Insurance procured by the Insured are provided as under:",
+   "rows": [
+    {
+     "label": "POLICY TYPE & NO.",
+     "value": "Standard Fire and Special Perils Policy\nOG-26-1113-4004-00000087"
+    },
+    {
+     "label": "INSURER",
+     "value": "Bajaj General Insurance Limited",
+     "bold_first": true
+    },
+    {
+     "label": "INSURED",
+     "value": "M/s. Bikaner Electricity Supply Limited\nBikaner/Rajasthan",
+     "bold_first": true
+    },
+    {
+     "label": "PERIOD OF INSURANCE",
+     "value": "From 01-01-2026 To 31-12-2026"
+    },
+    {
+     "label": "TYPE OF SHOP",
+     "value": "Electric Sub-Station"
+    },
+    {
+     "label": "EXCESS",
+     "value": "The first Rs. 10,000 for each and every loss arising out of other perils in respect of which the insured is indemnified by this policy.\nDeductibles- Excess of 5 % of each claim, subject to a minimum of Rs. 10,000 (Rupees Ten Thousand).\nThe policy records each of the above provisions; which of them applies to this loss requires confirmation."
+    },
+    {
+     "label": "TOTAL SUM INSURED",
+     "value": "Rs. 2,30,99,50,735"
+    },
+    {
+     "label": "SUM INSURED",
+     "value": "The policy schedule states only a total Sum Insured for the 51 locations covered under the policy; no item-wise or location-wise Sum Insured is stated in the documents on record. The Sum Insured applicable to the affected property requires confirmation.",
+     "table": null
+    },
+    {
+     "label": "CO-INSURANCE",
+     "value": "Bajaj General Insurance Limited (own share): 50%\nICICI Lombard General Insurance Company Limited (Delhi Branch): 40%\nSBI General Insurance Company Limited (Ahmedabad): 10%"
+    }
+   ]
+  },
+  {
+   "key": "preamble",
+   "title": "PREAMBLE",
+   "kind": "paras",
+   "paras": [
+    "Pursuant to the instructions received from your office vide email dated 01-10-2026, we contacted the insured and upon mutual confirmation, we carried out physical inspection of the affected property at “Bikaner City Bikaner Rajasthan” on 04-10-2026, in the presence of Dilip Kumar, Senior Executive and representative of the insured, M/s. Bikaner Electricity Supply Limited.",
+    "Based on our inspection, preliminary verification, and discussions held during the survey, we hereby submit this Immediate Loss Advice Report (ILA)."
+   ]
+  },
+  {
+   "key": "about",
+   "title": "ABOUT THE INSURED",
+   "kind": "paras",
+   "paras": [
+    "M/s. Bikaner Electricity Supply Limited is a company engaged in the distribution and supply of electrical power in Bikaner, Rajasthan."
+   ]
+  },
+  {
+   "key": "circumstances",
+   "title": "CIRCUMSTANCES OF LOSS",
+   "kind": "paras",
+   "paras": [
+    "On 28-09-2026 at approximately 08:00 AM, information of a transformer falling near Sahitya Academy, Murlidhar Vyas Colony, Bikaner, was received through mobile. According to the written statement on record dated 04-10-2026, the insured's representative stated that they were informed that an overloaded vehicle had collided with the overhead line.",
+    "The insured's representative stated that on receiving the information, the technical team immediately reached the incident site, and the site was subsequently inspected. The statement further records that considerable oil leakage from the transformers was observed at the site.",
+    "The affected transformers and their damaged components are recorded in the list of damaged items furnished during the survey."
+   ]
+  },
+  {
+   "key": "eyewitness",
+   "title": "STATEMENT OF EYEWITNESS",
+   "kind": "statement",
+   "blocks": [
+    {
+     "intro": [
+      "During our survey, we met with Dilip Kumar, Senior Executive and representative of the insured, M/s. Bikaner Electricity Supply Limited, and recorded the statement, as per which the sequence of loss is quoted as under:"
+     ],
+     "note": [],
+     "quote": [
+      "I Dilip Kumar am working on the post of Senior Executive in Bikaner Electricity supply Ltd I certify that on date 28-09-2026 in the morning at approximately 8:00 information of transformer falling near Sahitya Academy, Murlidhar Vyas Colony, Bikaner was received through mobile. And it was told that an overloaded vehicle has hit due to which the incident occurred. On receiving the information BKESL's technical team immediately reached the incident site and later after some time the incident site was inspected by me. During inspection it was found that due to the hit of the vehicle the pole and line along with transformer 100 KVA and 63 KVA fell and got damaged. The transformer's oil also leaked considerably. To restore electricity supply quickly the same day the damaged pole and transformer were replaced in which one 160KVA and one 100 KVA transformer was installed. The transformer pole was temporarily straightened and supply was restored. The vehicle hit the line which was connected to the transformer pole and due to excessive tension the transformer fell and two later on the basis of the incident's footage police complaint was also made against vehicle number RS-19-GC-1716. DP pole No - mur/12/011",
+      "MUR/12/0/1"
+     ],
+     "content": "COMPLETE",
+     "verification": "PENDING_REVIEW",
+     "draft": true,
+     "statement_id": "9bdc323e6282"
+    }
+   ],
+   "intro": "During our survey, we met with Dilip Kumar, Senior Executive and representative of the insured, M/s. Bikaner Electricity Supply Limited, and recorded the statement, as per which the sequence of loss is quoted as under:",
+   "quote": [
+    "I Dilip Kumar am working on the post of Senior Executive in Bikaner Electricity supply Ltd I certify that on date 28-09-2026 in the morning at approximately 8:00 information of transformer falling near Sahitya Academy, Murlidhar Vyas Colony, Bikaner was received through mobile. And it was told that an overloaded vehicle has hit due to which the incident occurred. On receiving the information BKESL's technical team immediately reached the incident site and later after some time the incident site was inspected by me. During inspection it was found that due to the hit of the vehicle the pole and line along with transformer 100 KVA and 63 KVA fell and got damaged. The transformer's oil also leaked considerably. To restore electricity supply quickly the same day the damaged pole and transformer were replaced in which one 160KVA and one 100 KVA transformer was installed. The transformer pole was temporarily straightened and supply was restored. The vehicle hit the line which was connected to the transformer pole and due to excessive tension the transformer fell and two later on the basis of the incident's footage police complaint was also made against vehicle number RS-19-GC-1716. DP pole No - mur/12/011",
+    "MUR/12/0/1"
+   ]
+  },
+  {
+   "key": "nature",
+   "title": "NATURE & EXTENT OF DAMAGE",
+   "kind": "paras",
+   "paras": [
+    "On 28-09-2026 at approximately 08:00 AM, an incident occurred at Bikaner City, Bikaner, Rajasthan. According to the written statement dated 04-10-2026 provided by the Senior Executive, information was received through mobile that a transformer had fallen near Sahitya Academy, Murlidhar Vyas Colony, Bikaner, and it was reported that an overloaded vehicle had hit the overhead line, due to which the incident occurred. The statement records that upon inspection it was found that due to the impact, the pole and line along with two transformers fell and were damaged, and that the transformer oil leaked considerably. The affected property comprises one 100 kVA transformer bearing serial number 120333 and one 63 kVA transformer bearing serial number 120325. As per the list of damaged items, the 100 kVA transformer sustained damage to the following parts: Fim Damage on one side, which is bent; the Conservator Tank, which is bent or broken; the Air Pipe, which is bent; the Tap Cover; the Tap Changer, which is broken; the Breather; and oil leakage. The 63 kVA transformer sustained damage to the following parts: Fim Damage on one side, which is bent; the HT Bushing; the LT Terminal Box, which is bent; the Breather; and oil leakage."
+   ]
+  },
+  {
+   "key": "observations",
+   "title": "OBSERVATIONS & FINDINGS",
+   "kind": "bullets",
+   "items": [
+    "According to the written statement dated 04-10-2026 by the Senior Executive, on 28-09-2026 at approximately 08:00 AM, information was received through mobile that transformers had fallen near Sahitya Academy, Murlidhar Vyas Colony, Bikaner, reportedly due to an overloaded vehicle hitting the overhead line.",
+    "According to the written statement on record, the technical team reached the incident site immediately, and the Senior Executive inspected the site shortly thereafter, finding that the 100 kVA and 63 kVA transformers had fallen and were damaged, with considerable oil leakage from both units.",
+    "The statement further records that the damaged pole and transformers were replaced on the same day (28-09-2026) with a 160 kVA and a 100 kVA transformer to restore electricity supply.",
+    "Documents collected during the survey include the written statement dated 04-10-2026, the list of damaged items and the Minutes of Meeting recording the joint inspection particulars."
+   ]
+  },
+  {
+   "key": "purview",
+   "title": "POLICY PURVIEW",
+   "kind": "subsections",
+   "subsections": [
+    {
+     "num": "i.",
+     "title": "CAUSE OF LOSS",
+     "paras": [
+      "On 28-09-2026 at approximately 08:00 AM, an incident occurred near Sahitya Academy, Murlidhar Vyas Colony, Bikaner. According to the written statement on record dated 04-10-2026 by the Senior Executive, information was received through mobile that a transformer had fallen, and it was stated that an overloaded vehicle had collided with the electrical installation, causing the incident. The insured's representative stated that upon receiving the information, the technical team immediately reached the site, and the location was subsequently inspected by him.",
+      "According to the written statement on record, the vehicle hit the line connected to the transformer pole, and due to excessive tension, the transformer fell.",
+      "The extent of damage is consistent with the stated mechanism of the lorry striking the LT line and causing the transformers to fall."
+     ]
+    },
+    {
+     "num": "ii.",
+     "title": "POLICY VALIDITY",
+     "paras": [
+      "The subject incident of loss occurred in the morning of 28-09-2026, while the policy period is valid from 01-01-2026 to 31-12-2026. Hence, the date of loss falls within the policy period and the policy was valid and in force as on the date of loss."
+     ]
+    },
+    {
+     "num": "iii.",
+     "title": "PLACE (RISK LOCATION)",
+     "paras": [
+      "The policy schedule records: “Risk location- Total 51 No. of locations covered details as per attached annexure.” “The entire city area under the DFA jurisdiction- Covered basis the SI and location details given accordingly.” The place of loss recorded in the case record is “Bikaner City Bikaner Rajasthan”, while the written statement on record records the incident at “near Sahitya Academy, Murlidhar Vyas Colony, Bikaner” and the claim intimation records the incident at “Sahitya Academy, Murlidhar Vyas Nagar, Bikaner”. Whether the place of loss is one of the insured locations requires confirmation against the location details of the policy."
+     ]
+    },
+    {
+     "num": "iv.",
+     "title": "PROPERTY (ITEM COVERED)",
+     "paras": [
+      "The claim has been lodged for the 12 affected items listed under Affected Items / Specification. The policy schedule states a total Sum Insured of Rs. 2,30,99,50,735 for the 51 locations covered under the policy and does not list the insured property individually. Whether the affected property is insured property at the place of loss, and the Sum Insured applicable to it, require confirmation. The policy schedule further records: “Warranted that T&D lines are not covered under this policy”. Whether the affected property, or any part of the damage described in the claim documents, falls within this provision requires confirmation from the policy's definitions and the insured's asset records; it is not concluded here that it applies to the affected property."
+     ]
+    },
+    {
+     "num": "v.",
+     "title": "RISK OCCUPANCY",
+     "paras": [
+      "As per the policy, the type of premises/shop is described as ‘Electric Sub-Station’. As per the available documents, the affected premises is electricity distribution infrastructure with transformers installed on DP pole. Conformity of this use with the occupancy mentioned in the policy is not established from the documents available and is subject to verification."
+     ]
+    },
+    {
+     "num": "vi.",
+     "title": "INSURABLE INTEREST",
+     "paras": [
+      "The policy stands in the name of M/s. Bikaner Electricity Supply Limited. ICICI Bank Limited, RBL Bank Limited and Axis bank Limited are named in the policy as the financial institutions, under the Agreed Bank Clause. The insured's insurable interest in the affected property remains subject to verification of the relevant ownership and stock records to be submitted by the insured."
+     ]
+    }
+   ]
+  },
+  {
+   "key": "insured_claim",
+   "title": "INSURED’S CLAIM",
+   "kind": "paras",
+   "paras": [
+    "The insured has intimated an estimated loss of Rs. 2,00,000 towards the affected items mentioned above."
+   ]
+  },
+  {
+   "key": "provision",
+   "title": "PROVISION AMOUNT",
+   "kind": "paras",
+   "paras": [
+    "The Insured estimated their loss at Rs. 2,00,000. The total Sum Insured under the policy is Rs. 2,30,99,50,735; the Sum Insured applicable to the affected property is subject to its allocation against the items of the policy schedule. Based on our physical inspection and preliminary verification, the underwriters are advised to maintain a precautionary reserve of Rs. [To Be Filled By User] at this stage, subject to the policy terms and revision on receipt of the required documents."
+   ]
+  },
+  {
+   "key": "status",
+   "title": "STATUS",
+   "kind": "paras",
+   "paras": [
+    "We have shared our List of preliminary required documents (LOR) with the insured vide email dated 12-10-2026 and the same are yet to be submitted by the insured.",
+    "Documents collected:\n• Statement\n• List of damaged items"
+   ]
+  }
+ ],
+ "values": {
+  "fire_affected_items": "<b>Transformer 100 kVA Serial No: 120333 Damage Parts</b>\n• Fim Damage — 1 side (Bend)\n• Conservator Tank — 1 (Bend/Broken)\n• Air Pipe — 1 (Bend)\n• Tap Cover — 1 (Range [unclear])\n• Tap Changer — 1 (Broken)\n• Breather — 1 (Range & next Shauum [unclear])\n• Oil Leaked (All)\n<b>Transformer 63kVA Serial No: 120325</b>\n• Oil Leaked (All)\n• Fim Damage — 1 side (Bend)\n• HT Bushing stodd — 1 (Damage)\n• LT Terminal Box — 1 (Bend)\n• Brether — 1 (Damage (motor shaft))",
+  "affected_items_rows": "[{\"item\": \"Fim Damage\", \"specification\": \"\", \"quantity\": \"1 side\", \"condition\": \"Bend\", \"location\": \"\", \"category\": \"Transformer 100 kVA Serial No: 120333 Damage Parts\", \"row_id\": \"List of Damaged Items.jpg#1\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"verification_status\": \"\", \"quantity_raw\": \"1\", \"unit_raw\": \"side\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"Conservator Tank\", \"specification\": \"\", \"quantity\": \"1\", \"condition\": \"Bend/Broken\", \"location\": \"\", \"category\": \"Transformer 100 kVA Serial No: 120333 Damage Parts\", \"row_id\": \"List of Damaged Items.jpg#2\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"verification_status\": \"\", \"quantity_raw\": \"1\", \"unit_raw\": \"\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"Air Pipe\", \"specification\": \"\", \"quantity\": \"1\", \"condition\": \"Bend\", \"location\": \"\", \"category\": \"Transformer 100 kVA Serial No: 120333 Damage Parts\", \"row_id\": \"List of Damaged Items.jpg#3\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"verification_status\": \"\", \"quantity_raw\": \"1\", \"unit_raw\": \"\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"Tap Cover\", \"specification\": \"\", \"quantity\": \"1\", \"condition\": \"Range [unclear]\", \"location\": \"\", \"category\": \"Transformer 100 kVA Serial No: 120333 Damage Parts\", \"row_id\": \"List of Damaged Items.jpg#4\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"verification_status\": \"\", \"quantity_raw\": \"1\", \"unit_raw\": \"\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\", \"unclear_cells\": [\"condition\"]}, {\"item\": \"Tap Changer\", \"specification\": \"\", \"quantity\": \"1\", \"condition\": \"Broken\", \"location\": \"\", \"category\": \"Transformer 100 kVA Serial No: 120333 Damage Parts\", \"row_id\": \"List of Damaged Items.jpg#5\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"verification_status\": \"\", \"quantity_raw\": \"1\", \"unit_raw\": \"\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"Breather\", \"specification\": \"\", \"quantity\": \"1\", \"condition\": \"Range & next Shauum [unclear]\", \"location\": \"\", \"category\": \"Transformer 100 kVA Serial No: 120333 Damage Parts\", \"row_id\": \"List of Damaged Items.jpg#6\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"verification_status\": \"\", \"quantity_raw\": \"1\", \"unit_raw\": \"\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\", \"unclear_cells\": [\"condition\"]}, {\"item\": \"Oil Leaked (All)\", \"specification\": \"\", \"quantity\": \"\", \"condition\": \"\", \"location\": \"\", \"category\": \"Transformer 100 kVA Serial No: 120333 Damage Parts\", \"row_id\": \"List of Damaged Items.jpg#7\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"verification_status\": \"\", \"quantity_raw\": \"\", \"unit_raw\": \"\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"Oil Leaked (All)\", \"specification\": \"\", \"quantity\": \"\", \"condition\": \"\", \"location\": \"\", \"category\": \"Transformer 63kVA Serial No: 120325\", \"row_id\": \"List of Damaged Items.jpg#8\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"verification_status\": \"\", \"quantity_raw\": \"\", \"unit_raw\": \"\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"Fim Damage\", \"specification\": \"\", \"quantity\": \"1 side\", \"condition\": \"Bend\", \"location\": \"\", \"category\": \"Transformer 63kVA Serial No: 120325\", \"row_id\": \"List of Damaged Items.jpg#9\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"verification_status\": \"\", \"quantity_raw\": \"1\", \"unit_raw\": \"side\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"HT Bushing stodd\", \"specification\": \"\", \"quantity\": \"1\", \"condition\": \"Damage\", \"location\": \"\", \"category\": \"Transformer 63kVA Serial No: 120325\", \"row_id\": \"List of Damaged Items.jpg#10\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"verification_status\": \"\", \"quantity_raw\": \"1\", \"unit_raw\": \"\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"LT Terminal Box\", \"specification\": \"\", \"quantity\": \"1\", \"condition\": \"Bend\", \"location\": \"\", \"category\": \"Transformer 63kVA Serial No: 120325\", \"row_id\": \"List of Damaged Items.jpg#11\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"verification_status\": \"\", \"quantity_raw\": \"1\", \"unit_raw\": \"\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}, {\"item\": \"Brether\", \"specification\": \"\", \"quantity\": \"1\", \"condition\": \"Damage (motor shaft)\", \"location\": \"\", \"category\": \"Transformer 63kVA Serial No: 120325\", \"row_id\": \"List of Damaged Items.jpg#12\", \"source_document\": \"List of Damaged Items.jpg\", \"source_page\": \"1\", \"verification_status\": \"\", \"quantity_raw\": \"1\", \"unit_raw\": \"\", \"condition_basis\": \"as_recorded\", \"reading_uncertain\": [], \"confidence\": \"extracted\"}]",
+  "_affected_items_issues": "[{\"row\": \"4\", \"code\": \"READING_UNCLEAR\", \"detail\": \"the condition of 'Tap Cover' ('Range') is not a reliable reading of the source - printed as read and marked [unclear]; correct it against the source\"}, {\"row\": \"6\", \"code\": \"READING_UNCLEAR\", \"detail\": \"the condition of 'Breather' ('Range & next Shauum') is not a reliable reading of the source - printed as read and marked [unclear]; correct it against the source\"}, {\"row\": \"6\", \"code\": \"ITEM_SPELLING_VARIANT\", \"detail\": \"'breather' and 'brether' are spelled differently in the same list - one may be an OCR misreading; confirm against the source\"}, {\"row\": \"12\", \"code\": \"ITEM_SPELLING_VARIANT\", \"detail\": \"'brether' and 'breather' are spelled differently in the same list - one may be an OCR misreading; confirm against the source\"}]",
+  "fire_type_of_shop": "Electric Sub-Station",
+  "fire_total_sum_insured": "Rs. 2,30,99,50,735",
+  "fire_related_policies": "",
+  "fire_preamble": "Pursuant to the instructions received from your office vide email dated 01-10-2026, we contacted the insured and upon mutual confirmation, we carried out physical inspection of the affected property at “Bikaner City Bikaner Rajasthan” on 04-10-2026, in the presence of Dilip Kumar, Senior Executive and representative of the insured, M/s. Bikaner Electricity Supply Limited.\n\nBased on our inspection, preliminary verification, and discussions held during the survey, we hereby submit this Immediate Loss Advice Report (ILA).",
+  "about_the_insured": "M/s. Bikaner Electricity Supply Limited is a company engaged in the distribution and supply of electrical power in Bikaner, Rajasthan.",
+  "fire_eyewitness_intro": "During our survey, we met with Dilip Kumar, Senior Executive and representative of the insured, M/s. Bikaner Electricity Supply Limited, and recorded the statement, as per which the sequence of loss is quoted as under:",
+  "_statement_review": "[{\"index\": 0, \"key\": \"fire_eyewitness\", \"intro_key\": \"fire_eyewitness_intro\", \"content\": \"COMPLETE\", \"verification\": \"PENDING_REVIEW\", \"markers\": [], \"holes\": [], \"removed\": false, \"stale_summaries\": false, \"approval\": null, \"approval_rejected\": [], \"draft\": true, \"statement_id\": \"9bdc323e6282\", \"source_document\": \"Statement.jpg\", \"source_pages\": \"1\", \"page_count\": 1, \"source_language\": \"Hindi\", \"speaker_role\": \"Senior Executive\", \"statement_date\": \"4-10-2026\", \"contract\": \"fire-stmt-2\", \"missing_pages\": [], \"transcription_original\": \"मैं दिलीप कुमार Senior Executive के पद पर Bikaner Electricity supply Ltd में कार्यरत हूँ में यह प्रमाणित करता हूँ कि दिनांक 28-09-2026 को प्रातः लगभग 8:00 बजे साहित्य एकेडमी, मुरलीधर व्यास कालोनी, बीकानेर के पास ट्रांसफार्मर गिरने की सूचना मोबाइल के माध्यम से प्राप्त हुई। और बताया कि एक ओवरलोडेड गाड़ी ने टक्कर मार दी है जिसके कारण घटना घटित हुई। सूचना प्राप्त होने पर BKESL की तकनीकी टीम तत्काल घटनास्थल पर पहुँची तथा बाद में थोड़ी देर बाद मेरे द्वारा घटनास्थल का निरीक्षण किया गया। निरीक्षण के दौरान पाया गया कि गाड़ी की टक्कर के कारण पोल व लाइन के साथ ट्रांसफार्मर 100 KVA और 63 KVA गिरेकर क्षतिग्रस्त हो गए। ट्रांसफार्मर का तेल काफी रिसाव भी हुआ। विद्युत आपूर्ति शीघ्र बहाल करने हेतु उसी दिन क्षतिग्रस्त पोल व ट्रांसफार्मर को बदल दिया गया जिसमें एक 160KVA व एक 100 KVA का ट्रांसफार्मर स्थापित किया गया। ट्रांसफार्मर वाले पोल को अस्थायी तौर पर सीधा करके सप्लाई बहाल की गई। गाड़ी लाइन से टकराकर जो ट्रांसफार्मर वाले पोल से जुड़ी हुई थी व अत्यधिक खिंचाव के कारण ट्रांसफार्मर गिर गया व दो बाद में घटना की फुटेज के आधार पर गाड़ी नम्बर RS-19-GC-1716 के खिलाफ पुलिस कमरोनेट भी की गयी। DP pole No - mur/12/011\\n\\nMUR/12/0/1\", \"unreadable_spans\": [], \"source_hash\": \"591bfa9195f28616a93a6939bbd6b15c\", \"transcription_sha\": \"f388565b68263dd8\", \"translation_sha\": \"4083b544219c79f5\", \"blockers\": [{\"code\": \"STATEMENT_REVIEW_REQUIRED\", \"detail\": \"the English text of the statement in Statement.jpg has not been verified against its source pages - review it under Statement review and approve it\"}], \"fidelity\": {\"unverified\": [], \"coverage\": 1.0, \"complete_source_coverage\": \"PASS\", \"transcription_fidelity\": \"REQUIRES_SOURCE_IMAGE_VERIFICATION\", \"translation_fidelity\": \"REQUIRES_SOURCE_IMAGE_VERIFICATION\", \"structure\": [], \"status\": \"STATEMENT_REQUIRES_CONFIRMATION\", \"review_hints\": [{\"code\": \"IDENTIFIER_FORMAT_UNUSUAL\", \"detail\": \"vehicle registration 'RS-19-GC-1716' has no valid state code ('RS') - a probable misreading; check it against the source image\"}, {\"code\": \"DUPLICATE_READING\", \"detail\": \"'MUR/12/011' and 'MUR/12/0/1' look like two readings of one code - confirm which the source prints\"}, {\"code\": \"PHRASE_POSSIBLY_MISSING\", \"detail\": \"'and two later' counts nothing - part of the source line may not have been read; compare with the source image\"}]}}]",
+  "fire_observations_final": "• According to the written statement dated 04-10-2026 by the Senior Executive, on 28-09-2026 at approximately 08:00 AM, information was received through mobile that transformers had fallen near Sahitya Academy, Murlidhar Vyas Colony, Bikaner, reportedly due to an overloaded vehicle hitting the overhead line.\n• According to the written statement on record, the technical team reached the incident site immediately, and the Senior Executive inspected the site shortly thereafter, finding that the 100 kVA and 63 kVA transformers had fallen and were damaged, with considerable oil leakage from both units.\n• The statement further records that the damaged pole and transformers were replaced on the same day (28-09-2026) with a 160 kVA and a 100 kVA transformer to restore electricity supply.\n• Documents collected during the survey include the written statement dated 04-10-2026, the list of damaged items and the Minutes of Meeting recording the joint inspection particulars.",
+  "fire_pp_validity": "The subject incident of loss occurred in the morning of 28-09-2026, while the policy period is valid from 01-01-2026 to 31-12-2026. Hence, the date of loss falls within the policy period and the policy was valid and in force as on the date of loss.",
+  "fire_pp_place": "The policy schedule records: “Risk location- Total 51 No. of locations covered details as per attached annexure.” “The entire city area under the DFA jurisdiction- Covered basis the SI and location details given accordingly.” The place of loss recorded in the case record is “Bikaner City Bikaner Rajasthan”, while the written statement on record records the incident at “near Sahitya Academy, Murlidhar Vyas Colony, Bikaner” and the claim intimation records the incident at “Sahitya Academy, Murlidhar Vyas Nagar, Bikaner”. Whether the place of loss is one of the insured locations requires confirmation against the location details of the policy.",
+  "fire_pp_property": "The claim has been lodged for the 12 affected items listed under Affected Items / Specification. The policy schedule states a total Sum Insured of Rs. 2,30,99,50,735 for the 51 locations covered under the policy and does not list the insured property individually. Whether the affected property is insured property at the place of loss, and the Sum Insured applicable to it, require confirmation. The policy schedule further records: “Warranted that T&D lines are not covered under this policy”. Whether the affected property, or any part of the damage described in the claim documents, falls within this provision requires confirmation from the policy's definitions and the insured's asset records; it is not concluded here that it applies to the affected property.",
+  "fire_pp_occupancy": "As per the policy, the type of premises/shop is described as ‘Electric Sub-Station’. As per the available documents, the affected premises is electricity distribution infrastructure with transformers installed on DP pole. Conformity of this use with the occupancy mentioned in the policy is not established from the documents available and is subject to verification.",
+  "fire_pp_interest": "The policy stands in the name of M/s. Bikaner Electricity Supply Limited. ICICI Bank Limited, RBL Bank Limited and Axis bank Limited are named in the policy as the financial institutions, under the Agreed Bank Clause. The insured's insurable interest in the affected property remains subject to verification of the relevant ownership and stock records to be submitted by the insured.",
+  "fire_insured_claim": "The insured has intimated an estimated loss of Rs. 2,00,000 towards the affected items mentioned above.",
+  "fire_provision_text": "The Insured estimated their loss at Rs. 2,00,000. The total Sum Insured under the policy is Rs. 2,30,99,50,735; the Sum Insured applicable to the affected property is subject to its allocation against the items of the policy schedule. Based on our physical inspection and preliminary verification, the underwriters are advised to maintain a precautionary reserve of Rs. [To Be Filled By User] at this stage, subject to the policy terms and revision on receipt of the required documents.",
+  "fire_status": "We have shared our List of preliminary required documents (LOR) with the insured vide email dated 12-10-2026 and the same are yet to be submitted by the insured.\n\nDocuments collected:\n• Statement\n• List of damaged items",
+  "_narrative_consistency": "[{\"check\": 1, \"code\": \"REPLACEMENT_REFERENCE\", \"section\": \"observations\", \"detail\": \"the observations states 160 kVA for what it describes as replacement equipment; the affected-items table states 63 kVA, 100 kVA\", \"severity\": \"major\", \"category\": \"Replacement equipment\", \"action\": \"Confirm the sentence describes replacement equipment and never presents it as the damaged unit.\", \"text\": \"The statement further records that the damaged pole and transformers were replaced on the same day (28-09-2026) with a 160 kVA and a 100 kVA transformer to restore electricity supply.\", \"values\": [\"160 kVA (observations)\", \"63 kVA, 100 kVA (affected-items table)\"], \"evidence\": [{\"document\": \"List of Damaged Items.jpg\", \"label\": \"\", \"page\": \"1\"}]}, {\"check\": 5, \"code\": \"ALLEGATION_AS_FINDING\", \"section\": \"nature\", \"detail\": \"'On 28-09-2026 at approximately 08:00 AM, an incident occurred at Bikaner City, Bikaner, Rajasthan.' rests only on a reported account (Intimation Mail.pdf, MOM.jpg) and is not attributed to it\", \"severity\": \"major\", \"category\": \"Source attribution\", \"action\": \"Attribute the sentence to the document that reports it, or record the evidence that establishes it.\", \"text\": \"On 28-09-2026 at approximately 08:00 AM, an incident occurred at Bikaner City, Bikaner, Rajasthan.\", \"values\": [], \"evidence\": [{\"document\": \"Intimation Mail.pdf\", \"label\": \"reported account\", \"page\": null}, {\"document\": \"MOM.jpg\", \"label\": \"reported account\", \"page\": 1}]}, {\"check\": 5, \"code\": \"ALLEGATION_AS_FINDING\", \"section\": \"nature\", \"detail\": \"'The affected property comprises one 100 kVA transformer bearing serial number 120333 and one 63 kVA transformer bearing serial number 120325.' rests only on a reported account (Intimation Mail.pdf) and is not attributed to it\", \"severity\": \"major\", \"category\": \"Source attribution\", \"action\": \"Attribute the sentence to the document that reports it, or record the evidence that establishes it.\", \"text\": \"The affected property comprises one 100 kVA transformer bearing serial number 120333 and one 63 kVA transformer bearing serial number 120325.\", \"values\": [], \"evidence\": [{\"document\": \"Intimation Mail.pdf\", \"label\": \"reported account\", \"page\": 6}]}, {\"check\": 5, \"code\": \"ALLEGATION_AS_FINDING\", \"section\": \"nature\", \"detail\": \"'The 63 kVA transformer sustained damage to the following parts: Fim Damage on one side, which is bent; the HT Bushing; the LT Terminal Box, which is bent; the B' rests only on a reported account (Intimation Mail.pdf, List of Damaged Items.jpg) and is not attributed to it\", \"severity\": \"major\", \"category\": \"Source attribution\", \"action\": \"Attribute the sentence to the document that reports it, or record the evidence that establishes it.\", \"text\": \"The 63 kVA transformer sustained damage to the following parts: Fim Damage on one side, which is bent; the HT Bushing; the LT Terminal Box, which is bent; the Breather; and oil leakage.\", \"values\": [], \"evidence\": [{\"document\": \"Intimation Mail.pdf\", \"label\": \"reported account\", \"page\": 6}, {\"document\": \"List of Damaged Items.jpg\", \"label\": \"reported account\", \"page\": null}]}, {\"check\": 5, \"code\": \"ALLEGATION_AS_FINDING\", \"section\": \"cause\", \"detail\": \"'On 28-09-2026 at approximately 08:00 AM, an incident occurred near Sahitya Academy, Murlidhar Vyas Colony, Bikaner.' rests only on a reported account (Intimation Mail.pdf, MOM.jpg) and is not attributed to it\", \"severity\": \"critical\", \"category\": \"Source attribution\", \"action\": \"Attribute the sentence to the document that reports it, or record the evidence that establishes it.\", \"text\": \"On 28-09-2026 at approximately 08:00 AM, an incident occurred near Sahitya Academy, Murlidhar Vyas Colony, Bikaner.\", \"values\": [], \"evidence\": [{\"document\": \"Intimation Mail.pdf\", \"label\": \"reported account\", \"page\": null}, {\"document\": \"MOM.jpg\", \"label\": \"reported account\", \"page\": 1}]}, {\"check\": 8, \"code\": \"CHRONOLOGY_REPEATED\", \"section\": \"nature\", \"detail\": \"the nature restates the dated incident the Circumstances of Loss already narrates\", \"severity\": \"major\", \"category\": \"Repetition\", \"action\": \"Keep the incident chronology in Circumstances of Loss and remove it from this section.\", \"text\": \"On 28-09-2026 at approximately 08:00 AM, an incident occurred at Bikaner City, Bikaner, Rajasthan.\", \"values\": [], \"evidence\": []}, {\"check\": 8, \"code\": \"CHRONOLOGY_REPEATED\", \"section\": \"observations\", \"detail\": \"the observations restates the dated incident the Circumstances of Loss already narrates\", \"severity\": \"major\", \"category\": \"Repetition\", \"action\": \"Keep the incident chronology in Circumstances of Loss and remove it from this section.\", \"text\": \"According to the written statement dated 04-10-2026 by the Senior Executive, on 28-09-2026 at approximately 08:00 AM, information was received through mobile that transformers had fallen near Sahitya Academy, Murlidhar Vyas Colony, Bikaner, reportedly due to an overloaded vehicle hitting the overhead line.\", \"values\": [], \"evidence\": []}, {\"check\": 8, \"code\": \"INVENTORY_REPEATED\", \"section\": \"nature\", \"detail\": \"the nature names 10 of the 12 affected items the table already lists\", \"severity\": \"major\", \"category\": \"Repetition\", \"action\": \"Group the items instead of re-listing the affected-items table.\", \"text\": \"\", \"values\": [], \"evidence\": [], \"scope\": \"e7e066df8d9e\"}]",
+  "fire_loss_location": "Bikaner City Bikaner Rajasthan",
+  "fire_survey_location": "",
+  "fire_risk_location": ""
+ },
+ "provenance": [
+  {
+   "field": "Ref. No.",
+   "value": "AKG/DL/26-27/04508",
+   "source": "USER",
+   "source_document": "header override",
+   "deterministic_or_llm": "user_edit",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Date",
+   "value": "15-10-2026",
+   "source": "DETERMINISTIC",
+   "source_document": "report date / header override",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Insurer",
+   "value": "Bajaj General Insurance Limited",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Insurers' Claim No.",
+   "value": "OC-27-1101-4004-00000039",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Name of the Insured",
+   "value": "M/s. Bikaner Electricity Supply Limited",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Policy Type & No.",
+   "value": "Standard Fire and Special Perils Policy\nOG-26-1113-4004-00000087",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Affected Items: review row 4",
+   "value": "the condition of 'Tap Cover' ('Range') is not a reliable reading of the source - printed as read and marked [unclear]; correct it against the source",
+   "source": "DETERMINISTIC",
+   "source_document": "affected_items.validate_rows",
+   "deterministic_or_llm": "review_issue",
+   "evidence_reference": "READING_UNCLEAR"
+  },
+  {
+   "field": "Affected Items: review row 6",
+   "value": "the condition of 'Breather' ('Range & next Shauum') is not a reliable reading of the source - printed as read and marked [unclear]; correct it against the source",
+   "source": "DETERMINISTIC",
+   "source_document": "affected_items.validate_rows",
+   "deterministic_or_llm": "review_issue",
+   "evidence_reference": "READING_UNCLEAR"
+  },
+  {
+   "field": "Affected Items: review row 6",
+   "value": "'breather' and 'brether' are spelled differently in the same list - one may be an OCR misreading; confirm against the source",
+   "source": "DETERMINISTIC",
+   "source_document": "affected_items.validate_rows",
+   "deterministic_or_llm": "review_issue",
+   "evidence_reference": "ITEM_SPELLING_VARIANT"
+  },
+  {
+   "field": "Affected Items: review row 12",
+   "value": "'brether' and 'breather' are spelled differently in the same list - one may be an OCR misreading; confirm against the source",
+   "source": "DETERMINISTIC",
+   "source_document": "affected_items.validate_rows",
+   "deterministic_or_llm": "review_issue",
+   "evidence_reference": "ITEM_SPELLING_VARIANT"
+  },
+  {
+   "field": "Date of Loss",
+   "value": "28-09-2026",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Date of Intimation",
+   "value": "01-10-2026",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Date of Survey",
+   "value": "04-10-2026",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Place of Loss",
+   "value": "Bikaner City Bikaner Rajasthan",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Cause of Loss (claim details)",
+   "value": "Fire",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Affected Items",
+   "value": "<b>Transformer 100 kVA Serial No: 120333 Damage Parts</b>\n• Fim Damage — 1 side (Bend)\n• Conservator Tank — 1 (Bend/Broken)\n• Air Pipe — 1 (Bend)\n• Tap Cover — 1 (Range [unclear])\n• Tap Changer — 1 (Broken)\n• Breather — 1 (Range & next Shauum [unclear])\n• Oil Leaked (All)\n<b>Transformer 63kVA Serial No: 120325</b>\n• Oil Leaked (All)\n• Fim Damage — 1 side (Bend)\n• HT Bushing stodd — 1 (Damage)\n• LT Terminal Box — 1 (Bend)\n• Brether — 1 (Damage (motor shaft))",
+   "source": "DOCUMENT",
+   "source_document": "List of Damaged Items.jpg",
+   "deterministic_or_llm": "llm_extraction_verbatim",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Loss Claimed (formal claim)",
+   "value": "Not yet established from the documents on record",
+   "source": "DETERMINISTIC",
+   "source_document": "no formal claim document on record",
+   "deterministic_or_llm": "status",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Provision Amount",
+   "value": "To Be Filled By User",
+   "source": "missing",
+   "source_document": "",
+   "deterministic_or_llm": "user_fill",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Estimated loss (as intimated) (retained, not printed in Claim Details)",
+   "value": "Rs. 2,00,000",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "presentation_excluded",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Initial estimate (documentary) (retained, not printed in Claim Details)",
+   "value": "Rs. 2,00,000",
+   "source": "DOCUMENT",
+   "source_document": "Intimation Mail.pdf",
+   "deterministic_or_llm": "presentation_excluded",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Total Sum Insured",
+   "value": "Rs. 2,30,99,50,735",
+   "source": "POLICY",
+   "source_document": "Policy.pdf",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": "the policy's own printed total (labelled_total, page 1)"
+  },
+  {
+   "field": "Excess: other perils",
+   "value": "The first Rs. 10,000 for each and every loss arising out of other perils in respect of which the insured is indemnified by this policy.",
+   "source": "POLICY",
+   "source_document": "Policy.pdf",
+   "deterministic_or_llm": "llm_extraction+deterministic_selection",
+   "evidence_reference": "Vehicle collision is an 'other peril' not listed as Act of God; excess applies to this loss."
+  },
+  {
+   "field": "Excess (also recorded, no scope stated, undecided)",
+   "value": "Deductibles- Excess of 5 % of each claim, subject to a minimum of Rs. 10,000 (Rupees Ten Thousand).",
+   "source": "POLICY",
+   "source_document": "policy text (policy_engine/excess.py located provision)",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": "REQUIRES_CONFIRMATION: on its face it applies to every claim"
+  },
+  {
+   "field": "Sum Insured",
+   "value": "The policy schedule states only a total Sum Insured for the 51 locations covered under the policy; no item-wise or location-wise Sum Insured is stated in the documents on record. The Sum Insured applicable to the affected property requires confirmation.",
+   "source": "POLICY",
+   "source_document": "Policy.pdf",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": "the policy prints its total only (page 1); Risk location- Total 51 No. of locations covered details as per attached annexure."
+  },
+  {
+   "field": "Co-insurance",
+   "value": "Bajaj General Insurance Limited (own share): 50%\nICICI Lombard General Insurance Company Limited (Delhi Branch): 40%\nSBI General Insurance Company Limited (Ahmedabad): 10%",
+   "source": "POLICY",
+   "source_document": "Policy.pdf",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": "the schedule's co-insurance details (page 1)"
+  },
+  {
+   "field": "Period of Insurance",
+   "value": "From 01-01-2026 To 31-12-2026",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Type of Shop",
+   "value": "Electric Sub-Station",
+   "source": "DOCUMENT",
+   "source_document": "Policy.pdf",
+   "deterministic_or_llm": "llm_extraction_verbatim",
+   "evidence_reference": "pages 1-11"
+  },
+  {
+   "field": "Excess provisions recorded in the policy (retained, not printed)",
+   "value": "• Deductibles- Excess of 5 % of each claim, subject to a minimum of Rs. 10,000 (Rupees Ten Thousand).\n• The first 5% of each and every claim subject to a minimum of Rs. 10,000 in respect of each and every loss arising out of \"Act of God perils\" such as Lightning, STFI, Subsidence, Landslide and Rock slide covered under the policy.\n• The first Rs. 10,000 for each and every loss arising out of other perils in respect of which the insured is indemnified by this policy.",
+   "source": "DOCUMENT",
+   "source_document": "excess_inventory",
+   "deterministic_or_llm": "presentation_excluded",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Insured",
+   "value": "M/s. Bikaner Electricity Supply Limited\nBikaner/Rajasthan",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Preamble paragraph 1",
+   "value": "Pursuant to the instructions received from your office vide email dated 01-10-2026, we contacted the insured and upon mutual confirmation, we carried out physical inspection of the affected property at “Bikaner City Bikaner Rajasthan” on 04-10-2026, in the presence of Dilip Kumar, Senior Executive and representative of the insured, M/s. Bikaner Electricity Supply Limited.",
+   "source": "DETERMINISTIC",
+   "source_document": "template + the appointing mail's own date (Intimation Mail.pdf, page 2), survey date, place of loss + affected premises (LLM); wording for loss kind PHYSICAL_DAMAGE (cause / loss nature / affected items)",
+   "deterministic_or_llm": "deterministic+llm_phrase",
+   "evidence_reference": ""
+  },
+  {
+   "field": "About the Insured",
+   "value": "M/s. Bikaner Electricity Supply Limited is a company engaged in the distribution and supply of electrical power in Bikaner, Rajasthan.",
+   "source": "CACHE",
+   "source_document": "field cache (earlier run of this case)",
+   "deterministic_or_llm": "cached",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Circumstances of Loss",
+   "value": "On 28-09-2026 at approximately 08:00 AM, information of a transformer falling near Sahitya Academy, Murlidhar Vyas Colony, Bikaner, was received through mobile. According to the written statement on record dated 04-10-2026, the insured's representative stated that they were informed that an overloaded vehicle had collided with the overhead line.\n\nThe insured's representative stated that on receiving the information, the technical team immediately reached the incident site, and the site was subsequently inspected. The statement further records that considerable oil leakage from the transformers was observed at the site.\n\nThe affected transformers and their damaged components are recorded in the list of damaged items furnished during the survey.",
+   "source": "LLM",
+   "source_document": "claim documents (policy text excluded)",
+   "deterministic_or_llm": "llm_narrative",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Statement given by",
+   "value": "Senior Executive",
+   "source": "DOCUMENT",
+   "source_document": "Statement.jpg",
+   "deterministic_or_llm": "llm_extraction_verbatim",
+   "evidence_reference": "pages 1"
+  },
+  {
+   "field": "Statement of Eyewitness",
+   "value": "I Dilip Kumar am working on the post of Senior Executive in Bikaner Electricity supply Ltd I certify that on date 28-09-2026 in the morning at approximately 8:00 information of transformer falling near Sahitya Academy, Murlidhar Vyas Colony, Bikaner was received through mobile. And it was told that an overloaded vehicle has hit due to which the incident occurred. On receiving the information BKESL's technical team immediately reached the incident site and later after some time the incident site was inspected by me. During inspection it was found that due to the hit of the vehicle the pole and line along with transformer 100 KVA and 63 KVA fell and got damaged. The transformer's oil also leaked considerably. To restore electricity supply quickly the same day the damaged pole and transformer were replaced in which one 160KVA and one 100 KVA transformer was installed. The transformer pole was temporarily straightened and supply was restored. The vehicle hit the line which was connected to the transformer pole and due to excessive tension the transformer fell and two later on the basis of the incident's footage police complaint was also made against vehicle number RS-19-GC-1716. DP pole No - mur/12/011\n\nMUR/12/0/1",
+   "source": "CLAIM DOCUMENT",
+   "source_document": "Statement.jpg",
+   "deterministic_or_llm": "complete_translation; draft - pending source verification",
+   "evidence_reference": "pages 1; language Hindi; maker Senior Executive; content COMPLETE"
+  },
+  {
+   "field": "Statement attribution",
+   "value": "During our survey, we met with Dilip Kumar, Senior Executive and representative of the insured, M/s. Bikaner Electricity Supply Limited, and recorded the statement, as per which the sequence of loss is quoted as under:",
+   "source": "DETERMINISTIC",
+   "source_document": "the statement record (maker / role / date as the statement itself records them)",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Nature & Extent of Damage",
+   "value": "On 28-09-2026 at approximately 08:00 AM, an incident occurred at Bikaner City, Bikaner, Rajasthan. According to the written statement dated 04-10-2026 provided by the Senior Executive, information was received through mobile that a transformer had fallen near Sahitya Academy, Murlidhar Vyas Colony, Bikaner, and it was reported that an overloaded vehicle had hit the overhead line, due to which the incident occurred. The statement records that upon inspection it was found that due to the impact, the pole and line along with two transformers fell and were damaged, and that the transformer oil leaked considerably. The affected property comprises one 100 kVA transformer bearing serial number 120333 and one 63 kVA transformer bearing serial number 120325. As per the list of damaged items, the 100 kVA transformer sustained damage to the following parts: Fim Damage on one side, which is bent; the Conservator Tank, which is bent or broken; the Air Pipe, which is bent; the Tap Cover; the Tap Changer, which is broken; the Breather; and oil leakage. The 63 kVA transformer sustained damage to the following parts: Fim Damage on one side, which is bent; the HT Bushing; the LT Terminal Box, which is bent; the Breather; and oil leakage.",
+   "source": "LLM",
+   "source_document": "claim documents (policy text excluded)",
+   "deterministic_or_llm": "llm_narrative",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Observations & Findings (LLM bullets)",
+   "value": "According to the written statement dated 04-10-2026 by the Senior Executive, on 28-09-2026 at approximately 08:00 AM, information was received through mobile that transformers had fallen near Sahitya Academy, Murlidhar Vyas Colony, Bikaner, reportedly due to an overloaded vehicle hitting the overhead line.\nAccording to the written statement on record, the technical team reached the incident site immediately, and the Senior Executive inspected the site shortly thereafter, finding that the 100 kVA and 63 kVA transformers had fallen and were damaged, with considerable oil leakage from both units.\nThe statement further records that the damaged pole and transformers were replaced on the same day (28-09-2026) with a 160 kVA and a 100 kVA transformer to restore electricity supply.\nDocuments collected during the survey include the written statement dated 04-10-2026, the list of damaged items and the Minutes of Meeting recording the joint inspection particulars.",
+   "source": "LLM",
+   "source_document": "claim documents (policy text excluded)",
+   "deterministic_or_llm": "llm_narrative",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Purview: Cause of Loss",
+   "value": "On 28-09-2026 at approximately 08:00 AM, an incident occurred near Sahitya Academy, Murlidhar Vyas Colony, Bikaner. According to the written statement on record dated 04-10-2026 by the Senior Executive, information was received through mobile that a transformer had fallen, and it was stated that an overloaded vehicle had collided with the electrical installation, causing the incident. The insured's representative stated that upon receiving the information, the technical team immediately reached the site, and the location was subsequently inspected by him.\n\nAccording to the written statement on record, the vehicle hit the line connected to the transformer pole, and due to excessive tension, the transformer fell.\n\nThe extent of damage is consistent with the stated mechanism of the lorry striking the LT line and causing the transformers to fall.",
+   "source": "LLM",
+   "source_document": "claim documents (policy text excluded)",
+   "deterministic_or_llm": "llm_narrative",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Purview: Policy Validity",
+   "value": "The subject incident of loss occurred in the morning of 28-09-2026, while the policy period is valid from 01-01-2026 to 31-12-2026. Hence, the date of loss falls within the policy period and the policy was valid and in force as on the date of loss.",
+   "source": "DETERMINISTIC",
+   "source_document": "date of loss vs policy period (_policy_identity: schedule period, policy references) + time of loss",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Purview: Place (Risk Location)",
+   "value": "The policy schedule records: “Risk location- Total 51 No. of locations covered details as per attached annexure.” “The entire city area under the DFA jurisdiction- Covered basis the SI and location details given accordingly.” The place of loss recorded in the case record is “Bikaner City Bikaner Rajasthan”, while the written statement on record records the incident at “near Sahitya Academy, Murlidhar Vyas Colony, Bikaner” and the claim intimation records the incident at “Sahitya Academy, Murlidhar Vyas Nagar, Bikaner”. Whether the place of loss is one of the insured locations requires confirmation against the location details of the policy.",
+   "source": "DETERMINISTIC",
+   "source_document": "loc_match(policy risk location, loss location)",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Purview: schedule scope restrictions",
+   "value": "Warranted that T&D lines are not covered under this policy",
+   "source": "POLICY",
+   "source_document": "Policy.pdf",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": "pages 1"
+  },
+  {
+   "field": "Purview: Property (Item Covered)",
+   "value": "The claim has been lodged for the 12 affected items listed under Affected Items / Specification. The policy schedule states a total Sum Insured of Rs. 2,30,99,50,735 for the 51 locations covered under the policy and does not list the insured property individually. Whether the affected property is insured property at the place of loss, and the Sum Insured applicable to it, require confirmation. The policy schedule further records: “Warranted that T&D lines are not covered under this policy”. Whether the affected property, or any part of the damage described in the claim documents, falls within this provision requires confirmation from the policy's definitions and the insured's asset records; it is not concluded here that it applies to the affected property.",
+   "source": "POLICY+DETERMINISTIC",
+   "source_document": "the policy's printed total and location statement (policy_particulars)",
+   "deterministic_or_llm": "deterministic_template",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Purview: Risk Occupancy",
+   "value": "As per the policy, the type of premises/shop is described as ‘Electric Sub-Station’. As per the available documents, the affected premises is electricity distribution infrastructure with transformers installed on DP pole. Conformity of this use with the occupancy mentioned in the policy is not established from the documents available and is subject to verification.",
+   "source": "POLICY+LLM",
+   "source_document": "policy occupancy + fire_semantic.actual_premises_use / occupancy_conforms (else insured business evidence; conformity 'not established' when undetermined)",
+   "deterministic_or_llm": "deterministic_template+llm_judgement",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Purview: Insurable Interest",
+   "value": "The policy stands in the name of M/s. Bikaner Electricity Supply Limited. ICICI Bank Limited, RBL Bank Limited and Axis bank Limited are named in the policy as the financial institutions, under the Agreed Bank Clause. The insured's insurable interest in the affected property remains subject to verification of the relevant ownership and stock records to be submitted by the insured.",
+   "source": "POLICY+DETERMINISTIC",
+   "source_document": "insured named on the policy + schedule items (policy_particulars); ownership never asserted",
+   "deterministic_or_llm": "deterministic_template",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Insured's Claim",
+   "value": "The insured has intimated an estimated loss of Rs. 2,00,000 towards the affected items mentioned above.",
+   "source": "DETERMINISTIC",
+   "source_document": "template: estimatedLoss (case record)",
+   "deterministic_or_llm": "deterministic_template",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Provision Amount paragraph",
+   "value": "The Insured estimated their loss at Rs. 2,00,000. The total Sum Insured under the policy is Rs. 2,30,99,50,735; the Sum Insured applicable to the affected property is subject to its allocation against the items of the policy schedule. Based on our physical inspection and preliminary verification, the underwriters are advised to maintain a precautionary reserve of Rs. [To Be Filled By User] at this stage, subject to the policy terms and revision on receipt of the required documents.",
+   "source": "DETERMINISTIC",
+   "source_document": "template: estimatedLoss + total sum insured + user input",
+   "deterministic_or_llm": "deterministic_template",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Status",
+   "value": "We have shared our List of preliminary required documents (LOR) with the insured vide email dated 12-10-2026 and the same are yet to be submitted by the insured.",
+   "source": "API",
+   "source_document": "_api_fields.json",
+   "deterministic_or_llm": "api",
+   "evidence_reference": ""
+  },
+  {
+   "field": "Status: documents",
+   "value": "Documents collected:\n• Statement\n• List of damaged items",
+   "source": "CLAIM DOCUMENT",
+   "source_document": "documents_collected / documents_requested as recorded (repo_fill.document_status)",
+   "deterministic_or_llm": "deterministic",
+   "evidence_reference": ""
+  }
+ ],
+ "source_map": [
+  {
+   "value": "Ref. No.",
+   "source_class": "API",
+   "rule": "jobNo"
+  },
+  {
+   "value": "Insurers' Claim No.",
+   "source_class": "API",
+   "rule": "insuranceClaimNo; else the claim number the correspondence pairs with THIS policy number (policy_particulars); 'Awaited' is a display fallback only"
+  },
+  {
+   "value": "Insurer name + address",
+   "source_class": "API",
+   "rule": "insurerName + insAdd; policy issuing office when the API has no address; page markers / policy wording never an address"
+  },
+  {
+   "value": "Insured name + address",
+   "source_class": "API",
+   "rule": "insuredName + insuredAddress; the name ends at its legal form; a document supplies the address only when the API has none"
+  },
+  {
+   "value": "Policy type / number",
+   "source_class": "API",
+   "rule": "policyType / policyNo"
+  },
+  {
+   "value": "Period of insurance",
+   "source_class": "POLICY",
+   "rule": "the policy schedule's own period when the schedule is the printed policy number; else policyFrom / policyTo (API). A difference is a FACT_CONFLICT"
+  },
+  {
+   "value": "Date of loss",
+   "source_class": "API",
+   "rule": "dateLoss"
+  },
+  {
+   "value": "Date of intimation",
+   "source_class": "API",
+   "rule": "intimationDate"
+  },
+  {
+   "value": "Date of survey",
+   "source_class": "API",
+   "rule": "surveyDate (else survey notes) -- every survey day, printed as the case record states it (nothing appended)"
+  },
+  {
+   "value": "Place of loss",
+   "source_class": "API",
+   "rule": "lossAddress (else claim documents); a loss address that is where the survey was held is replaced by the claim documents' place of loss"
+  },
+  {
+   "value": "Survey location",
+   "source_class": "CLAIM DOCUMENT",
+   "rule": "where the survey was held, only when it is not the place of loss"
+  },
+  {
+   "value": "Cause of loss (claim)",
+   "source_class": "API",
+   "rule": "causeLoss, one line"
+  },
+  {
+   "value": "Estimated loss (as intimated)",
+   "source_class": "API",
+   "rule": "estimatedLoss ONLY; LOSS CLAIMED only from a claim bill / claim form amount (claim_bill_amount)"
+  },
+  {
+   "value": "Statement given by",
+   "source_class": "CLAIM DOCUMENT",
+   "rule": "the author the statement itself records (statement_by); the survey contact (held_in_presence_of) only when the statement names that person; never intematePerson"
+  },
+  {
+   "value": "LOR date (status)",
+   "source_class": "API",
+   "rule": "lorDate (or the LOR date the surveyor enters); none -> the LOR is not said to have been shared"
+  },
+  {
+   "value": "Type of shop",
+   "source_class": "POLICY",
+   "rule": "occupancy printed in the policy; else the insured's business as the documents state it (1-3 words)"
+  },
+  {
+   "value": "Risk location",
+   "source_class": "POLICY",
+   "rule": "risk location printed in the policy schedule"
+  },
+  {
+   "value": "Sum insured rows",
+   "source_class": "POLICY",
+   "rule": "applicable rows (explicit verdict); none -> the schedule's own items, read from the table geometry and accepted only when they add up to the printed total"
+  },
+  {
+   "value": "Excess",
+   "source_class": "POLICY",
+   "rule": "applicable excess rows; none -> the policy's own deductible clause as printed (grounded native read)"
+  },
+  {
+   "value": "Property definition",
+   "source_class": "POLICY",
+   "rule": "the policy's own definition of the insured category"
+  },
+  {
+   "value": "Property (item covered)",
+   "source_class": "POLICY",
+   "rule": "insured item the policy lists, matched to the claim documents by identifier"
+  },
+  {
+   "value": "Affected items",
+   "source_class": "CLAIM DOCUMENT",
+   "rule": "item name + specification (same logic as Engineering)"
+  },
+  {
+   "value": "Stock figures",
+   "source_class": "CLAIM DOCUMENT",
+   "rule": "stock statement: total / damaged / safe"
+  },
+  {
+   "value": "Claimed contents",
+   "source_class": "CLAIM DOCUMENT",
+   "rule": "claim letter / bill, never the policy"
+  },
+  {
+   "value": "Time of loss",
+   "source_class": "CLAIM DOCUMENT",
+   "rule": "statement / survey notes / fire report"
+  },
+  {
+   "value": "About the insured",
+   "source_class": "LLM",
+   "rule": "common narrative, generated once per case"
+  },
+  {
+   "value": "Circumstances of loss",
+   "source_class": "LLM",
+   "rule": "fire_circumstances (claim documents only)"
+  },
+  {
+   "value": "Eyewitness statement",
+   "source_class": "CLAIM DOCUMENT",
+   "rule": "fire_statement record: the COMPLETE statement (English source verbatim, else its complete English translation), never a summary; section omitted when there is none"
+  },
+  {
+   "value": "Nature & extent",
+   "source_class": "LLM",
+   "rule": "fire_nature_extent"
+  },
+  {
+   "value": "Observations (bullets)",
+   "source_class": "LLM",
+   "rule": "fire_observations"
+  },
+  {
+   "value": "Purview: cause of loss",
+   "source_class": "LLM",
+   "rule": "fire_pp_cause"
+  },
+  {
+   "value": "Premises / use / business / property match / occupancy conformity",
+   "source_class": "LLM",
+   "rule": "fire_semantic (judged against structured policy facts)"
+  },
+  {
+   "value": "Total sum insured",
+   "source_class": "POLICY",
+   "rule": "the policy's own printed total (in words AND digits, or a grounded native total); else the sum of printed rows"
+  },
+  {
+   "value": "Related policies",
+   "source_class": "POLICY",
+   "rule": "every other policy supplied with / named for this loss: its own number, claim, period, Sum Insured -- never added to the primary's; a duplicated cover flagged as possible concurrent cover"
+  },
+  {
+   "value": "Policy validity",
+   "source_class": "DETERMINISTIC",
+   "rule": "date of loss vs the policy schedule's period (repo_fill.apply_policy_identity); UNRESOLVED, with the evidence required, when a different policy reference or period conflicts"
+  },
+  {
+   "value": "Risk location match",
+   "source_class": "DETERMINISTIC",
+   "rule": "loc_match.location_match"
+  },
+  {
+   "value": "Time of day",
+   "source_class": "DETERMINISTIC",
+   "rule": "hour of the time of loss"
+  },
+  {
+   "value": "Stock comparison bullet",
+   "source_class": "DETERMINISTIC",
+   "rule": "stock statement figures, only when stated"
+  },
+  {
+   "value": "Differing ratings bullet",
+   "source_class": "DETERMINISTIC",
+   "rule": "item ratings the documents state differently, each with its source; a reading the same document's digital text disproves, or a rating the surveyor typed into Affected Items, settles that document's value"
+  },
+  {
+   "value": "Report Builder edits",
+   "source_class": "USER",
+   "rule": "a derived value the surveyor changed prints verbatim; an untouched one is recomposed from the current facts (_fire_seed)"
+  },
+  {
+   "value": "Insured's claim / Provision / Status sentences",
+   "source_class": "DETERMINISTIC",
+   "rule": "fixed templates, interpolated"
+  },
+  {
+   "value": "Preamble P2/P3, headings, labels",
+   "source_class": "STATIC",
+   "rule": "fixed report wording"
+  },
+  {
+   "value": "Status",
+   "source_class": "DETERMINISTIC",
+   "rule": "fixed LOR wording + the LOR date; no LOR date -> 'yet to be shared'"
+  },
+  {
+   "value": "Provision amount",
+   "source_class": "STATIC",
+   "rule": "To Be Filled By User (printed red) until the surveyor enters a reserve"
+  },
+  {
+   "value": "Insurable interest",
+   "source_class": "POLICY",
+   "rule": "the insured named on the policy + the schedule's interests; ownership never asserted, property of others named for confirmation; no policy facts -> To Be Filled By User"
+  }
+ ]
+}

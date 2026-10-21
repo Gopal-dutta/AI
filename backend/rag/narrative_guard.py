@@ -43,6 +43,9 @@ The material classes, each checked against the evidence (never against the model
              a letterhead's 'C Block Basement' -- records no loss fact).
   EVENT      a DATE too: an intimation date must be the recorded date of intimation;
              "immediately informed" / "exactly" need a record.
+  TESTIMONY  (Fire ILA) what ONLY the written statement records -- found by its fact
+             words and clock times, never by its figures alone -- stands only attributed
+             to a statement that supports testimony, else it is withheld (testimony_only).
 
 PROPOSITIONS, not words. A sentence is split into ATOMIC claims (`clauses`); each
 material claim is SUPPORTED (a passage records that very term / figure / event),
@@ -66,8 +69,11 @@ EVENT_TIMES_KEY = "_event_times"
 # path (which only ever sees the already-guarded text) still names them.
 REMOVED_KEY = "_narrative_removed"
 NOTE_TAG = "NARRATIVE_CLAIM_REMOVED"
-VERSION = "ng4"   # ng4: abbreviation-safe sentences; disputed identifiers / dates / OCR
+VERSION = "ng6"   # ng4: abbreviation-safe sentences; disputed identifiers / dates / OCR
 #                   amounts; attribution checked; a sentence left dangling goes too
+#                   ng5: statement-only content checked with or without a figure (Fire ILA)
+#                   ng6: Fire ILA proper names only from a reliable source, OUR observation only
+#                        from our survey record, one attribution, the documented peril first
 
 # ── Perils ──────────────────────────────────────────────────────────────────
 _PERIL_CAUSE = {
@@ -78,7 +84,21 @@ _PERIL_CAUSE = {
                            r"\bloot", re.I),
     "lightning": re.compile(r"lightning", re.I),
     "earthquake": re.compile(r"earthquake|seismic", re.I),
-    "water_damage": re.compile(r"pipe\s+burst|bursting|overflow|leakage|water\s+tank", re.I),
+    # water escaping -- never 'oil leakage' (a damage condition, not a peril)
+    "water_damage": re.compile(r"pipe\s+burst|bursting|overflow|(?:water|pipe|tank|sprinkler)\s+leak\w*|"
+                               r"leakage\s+(?:of|from)\s+(?:water|pipe|tank|sprinkler)|water\s+tank", re.I),
+    # the other named perils of a property policy: an IMPACT by a vehicle / animal, an
+    # explosion, riot / malicious damage, aircraft, landslide / subsidence, missile testing
+    "impact": re.compile(r"\bimpact\w*|\bcollid\w*|\bcollision|टक्कर|"
+                         r"\b(?:vehicle|lorry|truck|tractor|trolley|bus|car|tanker|dumper|crane|trailer)\b"
+                         r"[^.\n]{0,80}?\b(?:hit|hits|struck|rammed|dashed|crash\w*|knock\w*|stuck|ran\s+into|"
+                         r"topple\w*)\b|\b(?:hit|struck|rammed|dashed)\s+by\s+(?:a|an|the)?\s*(?:\w+\s+){0,3}"
+                         r"(?:vehicle|lorry|truck|tractor|trolley|bus|car|tanker|dumper|crane|trailer)\b", re.I),
+    "explosion": re.compile(r"\bexplo(?:sion|ded|de)\b|\bimplosion|\bblast\b", re.I),
+    "riot_malicious": re.compile(r"\briot\w*|\bmalicious|\bvandal\w*|civil\s+commotion", re.I),
+    "aircraft": re.compile(r"\baircraft|\baeroplane", re.I),
+    "landslide": re.compile(r"\blandslide|\bland\s*slide|\bsubsidence|\brock\s*slide", re.I),
+    "missile": re.compile(r"\bmissile", re.I),
 }
 # Damage words that belong to ONE peril. A sentence using one for a loss of
 # another peril needs a claim document recording that damage.
@@ -100,20 +120,26 @@ _PHYSICAL_DAMAGE_RE = re.compile(r"\b(?:burnt|charred|water[\s-]*damaged?|soaked
 def perils_of(raw: Dict[str, Any]) -> set:
     """The sourced peril(s) of the loss, from the cause as recorded (case record /
     claim documents) -- never from the department or report family. Empty when
-    nothing names one (the peril guard then stays silent)."""
-    txt = " ".join(str((raw or {}).get(k) or "") for k in
-                   ("cause_of_loss_brief", "cause_of_loss_short", "_fire_loss_brief"))
-    sem = (raw or {}).get("fire_semantic")
+    nothing names one (the peril guard then stays silent). When the claim documents
+    record a peril, THEIRS is the loss's: a case-record (display) value naming another
+    peril never licenses that peril's language ('burnt' for a lorry impact)."""
+    raw = raw or {}
+    brief = str(raw.get("_fire_loss_brief") or "")
+    _api_line = r"(?:Reported cause|Case record cause[^:\n]*):[^\n]*"
+    m = re.search(r"(?:Reported cause|Case record cause[^:\n]*):\s*([^\n]+)", brief)
+    api_txt = str(raw.get("cause_of_loss_brief") or "") + " " + (m.group(1) if m else "")
+    doc_txt = " ".join(str(raw.get(k) or "") for k in ("cause_of_loss_short", "_fire_documented_cause")) \
+        + " " + re.sub(_api_line, " ", brief)
+    sem = raw.get("fire_semantic")
     if isinstance(sem, str):
         try:
             sem = json.loads(sem or "{}")
         except ValueError:
             sem = {}
     if isinstance(sem, dict):
-        txt += " " + str(sem.get("loss_nature") or "")
-    m = re.search(r"Reported cause:\s*([^\n]+)", txt)
-    txt = m.group(1) + " " + txt if m else txt
-    return {p for p, rx in _PERIL_CAUSE.items() if rx.search(txt)}
+        doc_txt += " " + str(sem.get("loss_nature") or "")
+    doc = {p for p, rx in _PERIL_CAUSE.items() if rx.search(doc_txt)}
+    return doc or {p for p, rx in _PERIL_CAUSE.items() if rx.search(api_txt)}
 
 
 def damage_word(raw: Dict[str, Any]) -> str:
@@ -121,7 +147,69 @@ def damage_word(raw: Dict[str, Any]) -> str:
     return "damaged/burnt" if "fire" in perils_of(raw) else "damaged"
 
 
+# A run of capitalised words (two or more) naming a place / person / organisation. A
+# sentence-initial function word and the report's own vocabulary are not names.
+_NAME_RUN = re.compile(r"\b(?:[A-Z][a-z]+|[A-Z]{2,})(?:\s+(?:[A-Z][a-z]+|[A-Z]{2,}))+")
+_NOT_NAME = frozenset(
+    "the a an during according as on in at of for this that these those our we it its after before upon "
+    "while when where although however further also both each per mr mrs ms shri smt dr insured insurer "
+    "statement minutes meeting joint inspection report claim intimation policy schedule survey surveyor "
+    "affected items specification nature extent damage observations findings cause loss circumstances "
+    "transformer transformers senior junior executive manager engineer officer representative company "
+    "limited private ltd pvt india kva kv kw mw hp rpm lt ht dp no nos sr serial january february march "
+    "april may june july august september october november december fire flood theft police station "
+    "brigade fir quote unquote annexure".split())
+
+
+def _proper_names(s: str) -> List[str]:
+    """Title-case runs naming a place / person / organisation. Shouted prose (three or more
+    upper-case words) and an annexure citation are not names."""
+    out = []
+    s = re.sub(r"\(\s*Annexure[^)]*\)", " ", s or "", flags=re.I)
+    for m in _NAME_RUN.finditer(s):
+        raw = m.group(0).split()
+        if sum(1 for w in raw if w.isupper() and len(w) > 1) >= 3:
+            continue
+        words = [w for w in raw if w.lower() not in _NOT_NAME]
+        if len(words) >= 1 and any(len(w) >= 4 for w in words):
+            out.append(" ".join(words))
+    return out
+
+
 # ── Evidence ────────────────────────────────────────────────────────────────
+# A document of the claim recording what was PHYSICALLY VERIFIED during our visit /
+# survey / inspection ('Physically verified damage list during our visit'). A mail asking
+# for a 'joint inspection' records none.
+_OUR_VERIFY_RE = re.compile(r"\b(?:physically\s+verified|verified|inspected|checked)\b[^.\n]{0,60}?"
+                            r"\b(?:during|at|in)\s+our\s+(?:visit|survey|inspection|site\s+visit)\b", re.I)
+_NOT_BEFORE_RE = re.compile(r"\b(?:not|never|un|yet\s+to\s+be)\b\W*(?:\w+\W+){0,2}$", re.I)
+
+
+def _records_our_verification(text: str) -> bool:
+    """The text RECORDS a verification during our visit -- 'Physically verified damage list
+    during our visit' -- never one it negates ('not physically verified during our
+    inspection') and never a request to verify ('the' survey, a mail)."""
+    t = str(text or "")
+    return any(not _NOT_BEFORE_RE.search(t[max(0, m.start() - 30):m.start()])
+               for m in _OUR_VERIFY_RE.finditer(t))
+
+
+def our_survey_records(doc_types: Dict[str, str], passages: Sequence[Tuple[str, Optional[int], str]],
+                       unreliable: Iterable[str] = ()) -> set:
+    """The documents that are OUR survey record, by CONTENT: a joint inspection report or
+    minutes of meeting (their classified type), or a claim document recording what was
+    physically verified during our visit -- never a mail, and never one whose transcription
+    is unreliable. A file name decides nothing."""
+    bad = set(unreliable or ())
+    out = {d for d, t in (doc_types or {}).items() if str(t).upper() in ("JIR", "MOM") and d not in bad}
+    for d, _p, t in passages or ():
+        if (d not in bad and str((doc_types or {}).get(d) or "").upper() not in ("INTIMATION", "POLICY",
+                                                                                  "ENDORSEMENT")
+                and _records_our_verification(t)):
+            out.add(d)
+    return out
+
+
 class Evidence:
     """The case evidence the guard checks against: claim-document passages (doc,
     page, text), the case record's values, the affected-item quantities, and the
@@ -138,8 +226,33 @@ class Evidence:
                  identifiers: Sequence[Dict[str, Any]] = (),
                  event_conflicts: Optional[Dict[str, Dict[str, Any]]] = None,
                  unverified_amounts: Iterable[Any] = (),
-                 doc_labels: Optional[Dict[str, str]] = None):
+                 doc_labels: Optional[Dict[str, str]] = None,
+                 fire_ila: bool = False, appointment_dates: Iterable[Any] = (),
+                 incident_premises: Iterable[str] = (),
+                 record_values: Optional[Iterable[str]] = None,
+                 contract_passages: Sequence[Tuple[str, Optional[int], str]] = (),
+                 unreliable_docs: Iterable[str] = (), name_extra: str = ""):
         times = list(times)
+        # documents whose transcription is unreliable (handwriting OCR nothing else
+        # corroborates, evidence_reconcile.document_reliability): they support no NAME
+        self.unreliable_docs = set(unreliable_docs or ())
+        self._name_pool: Optional[set] = None
+        self._name_extra = str(name_extra or "")
+        # our own survey records (a joint inspection report, minutes of meeting, a list
+        # recording what was physically verified during our visit) whose transcription is
+        # reliable: the only source of OUR observations (our_survey_records)
+        self.survey_records = our_survey_records(doc_types or {}, passages, self.unreliable_docs)
+        # the Fire ILA profile's own rules (non-receipt of a document nobody requested,
+        # an accidental cause nobody recorded, a damage detail nobody recorded, a
+        # same-day comparison with no dated event): never applied to another family
+        self.fire_ila = bool(fire_ila)
+        # premises words of an incident site the documents give OTHER than the place
+        # of loss on record ('warehouse located at Chandwa'): never our inspection site
+        self.incident_premises = set(incident_premises or ())
+        # the recorded date(s) the survey was assigned to us (appointment evidence)
+        self.appointment_dates = set()
+        for x in appointment_dates or ():
+            self.appointment_dates |= set(dates_in(x) if isinstance(x, str) else [tuple(x)])
         # the same identifier / event date read differently by the claim documents
         # (evidence_reconcile): a superseded reading is replaced, a disputed one or
         # an uncorroborated date is never printed as fact
@@ -166,6 +279,15 @@ class Evidence:
         # keeps the fact attributed to its speaker.
         self.testimony = [(d, p, _clean(t)) for d, p, t in testimony if str(t or "").strip()]
         self.testimony_numbers = _numbers("\n".join(t for _, _, t in self.testimony))
+        # Fire ILA: the numeric RANGES the evidence states ('5 to 10 minutes'), apart
+        # from the testimony's -- two figures found apart are not a stated range
+        self.ranges = _ranges("\n".join(t for _, _, t in self.passages) + "\n" + "\n".join(
+            str(v) for v in values if v))
+        self.testimony_ranges = _ranges("\n".join(t for _, _, t in self.testimony))
+        # ... and the distances / durations it states WITH their unit ('100 metres')
+        self.unit_figures = _unit_figures("\n".join(t for _, _, t in self.passages) + "\n" + "\n".join(
+            str(v) for v in values if v))
+        self.testimony_unit_figures = _unit_figures("\n".join(t for _, _, t in self.testimony))
         # every English statement text (verified or draft) -- for repetition only
         self.statement_sentences = [x.strip() for x in re.split(
             r"(?<=[.!?])\s+|\n+", "\n".join([str(statement_text or "")]
@@ -190,6 +312,28 @@ class Evidence:
         self.received = [_doc_tokens(x) for x in received if _doc_tokens(x)]
         self.requested = [_doc_tokens(x) for x in requested if _doc_tokens(x)]
         self.times = [t for t in times if isinstance(t, dict)]
+        # Fire ILA, statement-only content: what a source OTHER than the statement records
+        # -- the claim documents and the case record's own values (never a derived note,
+        # a reconciliation finding or the policy wording, which can quote the statement or
+        # name a fire-safety term) -- and, for About the Insured only, the policy schedule
+        self.record_values = [_clean(str(v)) for v in (values if record_values is None
+                                                       else record_values) if v]
+        self.contract_text = "\n".join(_clean(t) for _, _, t in contract_passages if str(t or "").strip())
+        self._t_index: Dict[str, Any] = {}
+
+    def name_supported(self, name: str) -> bool:
+        """Every distinctive word of a proper name is written by a RELIABLE claim passage,
+        a case value or the statement text (an OCR variant allowed) -- a passage of an
+        unreliable transcription never supports a name."""
+        from backend.rag.evidence_reconcile import _distinct_words, _word_seen
+        if self._name_pool is None:
+            # the case record's own values only: a derived field (the fact ledger, a note,
+            # an earlier location field) can carry the unreliable document's own reading
+            txt = "\n".join([t for d, _, t in self.passages if d not in self.unreliable_docs]
+                            + list(self.record_values) + [t for _, _, t in self.testimony]
+                            + list(self.statement_sentences) + [self.contract_text, self._name_extra])
+            self._name_pool = set(re.findall(r"[a-z]{3,}", txt.lower()))
+        return all(_word_seen(w, self._name_pool) for w in _distinct_words(name))
 
     def records(self, rx: "re.Pattern") -> bool:
         """True when a passage RECORDS the term: an occurrence that is not an option
@@ -306,6 +450,41 @@ def _num(s: str) -> Optional[float]:
         return float(s.replace(",", ""))
     except ValueError:
         return None
+
+
+# A numeric RANGE ('5 to 10 minutes', '5-10 mins', '5 से 10 मिनट'): never part of a date
+# or an identifier. A sentence stating one needs the same range on record (Fire ILA).
+_RANGE_RE = re.compile(r"(?<![\d/.,-])(\d+(?:\.\d+)?)\s*(?:-|–|—|to|से)\s*(\d+(?:\.\d+)?)(?![\d/.,-])"
+                       r"(?=\s*(?:minutes?|mins?|hours?|hrs?|days?|seconds?|secs?|feet|ft|metres?|"
+                       r"meters?|kms?|मिनट|घंटे|घंटा|दिन))", re.I)
+
+
+def _ranges(text: str) -> set:
+    return {(_num(m.group(1)), _num(m.group(2))) for m in _RANGE_RE.finditer(text or "")}
+
+
+_UNIT_CANON_RE = (("km", r"kms?|kilomet(?:er|re)s?|किलोमीटर"), ("m", r"m|mtrs?|met(?:er|re)s?|मीटर"),
+                  ("min", r"mins?|minutes?|मिनट"), ("h", r"hrs?|hours?|घंटे|घंटा"),
+                  ("ft", r"ft|feet|foot|फीट"))
+_UNIT_FIG_RE = re.compile(r"(?<![\d/.,-])(\d+(?:\.\d+)?)\s*(" + "|".join(
+    rx for _, rx in _UNIT_CANON_RE) + r")(?![A-Za-z\u0900-\u097F])", re.I)
+
+
+def _unit_figures(text: str) -> set:
+    """{(value, unit)} of every distance / duration stated with its unit."""
+    out = set()
+    for m in _UNIT_FIG_RE.finditer(text or ""):
+        u = next(c for c, rx in _UNIT_CANON_RE if re.fullmatch(rx, m.group(2), re.I))
+        out.add((_num(m.group(1)), u))
+    return out
+
+
+def claim_figures(text: str) -> set:
+    """The FIGURES a claim states, as values -- a time's ':00' minutes are not a figure
+    of their own ('5:00 AM' states 5), and a citation ('(Annexure: 03-JIR.pdf)') states
+    none."""
+    t = re.sub(r"\(\s*annex(?:ure)?\b[^)]*\)", " ", str(text or ""), flags=re.I)
+    return _numbers(re.sub(r"\b(\d{1,2})[:.]00\b", r"\1", t))
 
 
 def _numbers(text: str) -> set:
@@ -426,6 +605,53 @@ def _not_received(s: str) -> bool:
                               for m in hits)
 
 
+# ── Fire ILA rules (Evidence.fire_ila) ───────────────────────────────────────
+# NON-RECEIPT of a document is a recorded status, never an inference from a file
+# the case does not hold: 'No fire service report has been furnished' needs that
+# report on a recorded request list.
+_FIRE_DOC_NOUN_RE = re.compile(r"\b(?:report|reports|record|records|documentation|documents?|certificates?|"
+                               r"cop(?:y|ies)|bills?|invoices?|fir|statements?|lists?|proofs?|registers?|"
+                               r"estimates?|quotations?|photographs?|panchnama|diary|entry)\b", re.I)
+_NONE_FURNISHED_RE = re.compile(r"\bno\b[^.;]{0,140}?\b(?:has|have|had|was|were|is|are)\s+(?:yet\s+)?"
+                                r"(?:been\s+)?(?:furnished|provided|submitted|received|produced|made\s+"
+                                r"available|shared|obtained)\b", re.I)
+_ABSENCE_DOC_RE = re.compile(r"\b(?:absence|lack|non[\s-]?(?:submission|receipt|availability|production))"
+                             r"\s+of\b", re.I)
+# A CAUSE conclusion: accidental / not deliberate is a finding a record must make.
+_ACCIDENTAL_RE = re.compile(r"\baccidental\w*|\bby\s+accident\b|\baccident\s+in\s+nature\b|"
+                            r"\bnot\s+(?:deliberate|intentional|wilful|willful)\b|\bno\s+foul\s+play\b", re.I)
+_ACCIDENT_REC = re.compile(r"\baccident", re.I)
+# DAMAGE DETAIL a generic 'damaged' / 'burnt' never establishes: the term itself
+# must be recorded (charring is not burning, deformation is not damage).
+_DAMAGE_DETAIL_RE = re.compile(r"\b(?:charr\w*|melt\w*|molten|deform\w*|buckl\w*|warp\w*|"
+                               r"blister\w*|scorch\w*|soot\w*|smoke[\s-]*(?:stain\w*|damage\w*|affected|"
+                               r"blacken\w*)|heat[\s-]*(?:damage\w*|exposure|affected|distort\w*|stress\w*)|"
+                               r"internal\s+(?:component|wiring|circuit\w*|part)s?|"
+                               r"(?:electrical|electronic)\s+(?:component|fitting|wiring|circuit)s?\s+"
+                               r"(?:were\s+|was\s+)?(?:damaged|burnt|affected))\b", re.I)
+# A SAME-DAY comparison names its reference event: alone it states nothing checkable.
+_SAME_DAY_RE = re.compile(r"\b(?:on\s+)?the\s+same\s+(?:day|date|evening|night|morning|afternoon)\b|"
+                          r"\bsame[\s-]day\b", re.I)
+
+
+def _fire_doc_status(s: str, ev: "Evidence") -> Optional[str]:
+    """The reason a NON-RECEIPT statement about a document is unsupported (Fire
+    ILA): the case holds no record of that document being requested. None = no
+    such statement, or a recorded request covers it."""
+    neg = (_not_received(s) or _NONE_FURNISHED_RE.search(s) or _ABSENCE_DOC_RE.search(s))
+    if not neg or not _FIRE_DOC_NOUN_RE.search(s):
+        return None
+    if _ABSENCE_DOC_RE.search(s) is None and not _RECEIPT_RE.search(s):
+        return None
+    low = _stems(re.findall(r"[a-z]+", s.lower()))
+    for req in ev.requested:
+        rq = _stems(req)
+        if rq and (rq <= low or len(rq & low) >= 2):
+            return None
+    return ("DOCUMENT_STATUS_UNSUPPORTED (no record shows this document was requested; a file the "
+            "case does not hold is not a document 'not furnished')")
+
+
 # A figure written AS money: 'Rs. 2,40,000', 'INR 50000', '₹ 1,000', '2,40,000/-'.
 _MONEY_RE = re.compile(r"(?:\brs\.?|\binr\b|₹)\s*(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s*/-", re.I)
 
@@ -460,7 +686,7 @@ _TOTAL_RE = re.compile(r"\b(?:total(?:l?ing|led|s)?|aggregat\w*|altogether|in\s+
 _ATTRIB_RE = re.compile(r"\b(?:stated|states|according\s+to|as\s+per|reported(?:ly)?|"
                         r"informed\s+(?:us|that)|told|claimed|mentioned|deposed|"
                         r"testif\w*|in\s+(?:her|his|their)\s+statement|said|recalled|"
-                        r"explained)\b", re.I)
+                        r"explained|records\s+that|as\s+recorded)\b", re.I)
 
 _MONTHS = {m: i + 1 for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul",
                                             "aug", "sep", "oct", "nov", "dec"))}
@@ -531,6 +757,221 @@ def _excerpt(t: str, n: int = 160) -> str:
     return re.sub(r"\s+", " ", str(t or "")).strip()[:n]
 
 
+# ── Statement-only content (Fire ILA) ────────────────────────────────────────
+# A clause restating what ONLY the written statement records rests on the statement,
+# whatever its figures: numbers are one signal, never the only one. It is found
+# deterministically, two ways --
+#   TERMS  two or more of its fact words -- not only place names -- recorded together
+#          in ONE statement sentence and by no claim document / case-record value ('the
+#          warehouse was filled with thick smoke' <- 'a large cloud of smoke was rising'
+#          in the godown);
+#   TIME   a clock time only the statement states ('at approximately 5:00 PM' <-
+#          'approximately 5 o'clock').
+# Such a clause stands only ATTRIBUTED to a statement that supports testimony
+# (COMPLETE or verified); one known incomplete / unaccounted supports nothing, so the
+# clause is withheld and recorded for review. A single shared word is never enough.
+TESTIMONY_ONLY = "TESTIMONY_ONLY_UNVERIFIED"
+TESTIMONY_UNATTRIBUTED = "TESTIMONY_UNATTRIBUTED"
+TESTIMONY_ATTRIBUTED = "TESTIMONY_ATTRIBUTED"
+# Words that state no fact of their own: function words, hedges, attribution /
+# knowledge verbs, location verbs and report vocabulary.
+_FACT_STOP = frozenset((
+    "about", "above", "according", "across", "after", "again", "against", "along", "already",
+    "also", "although", "among", "another", "approx", "approximately", "around", "away", "because",
+    "been", "before", "being", "below", "between", "both", "came", "come", "comes", "could",
+    "date", "dated", "days", "document", "documents", "does", "done", "during", "each",
+    "either", "even", "every", "further", "furthermore", "given", "have", "having", "hence",
+    "here", "however", "immediately", "informed", "insured", "insurer", "insurers", "into",
+    "just", "know", "known", "later", "located", "made", "make", "many", "mentioned", "more",
+    "most", "much", "near", "nearby", "nearly", "neither", "noted", "noticed", "observed",
+    "only", "onto", "other", "over", "place", "placed", "premise", "premises", "record",
+    "recorded", "records", "reportedly", "reported", "roughly", "said", "same", "seen",
+    "several", "should", "shall", "since", "situated", "some", "such", "stated", "states",
+    "statement", "still", "subsequently", "surveyor", "surveyors", "than", "that", "their",
+    "them", "then", "there", "thereafter", "therefore", "these", "they", "this", "those",
+    "through", "thus", "time", "told", "toward", "towards", "under", "until", "upon", "very",
+    "were", "what", "when", "where", "whether", "which", "while", "whom", "whose", "will",
+    "with", "within", "without", "would", "written", "found", "saw", "witnessed", "loss",
+    "claim", "claimed", "from", "your", "yours", "ours", "theirs", "itself", "himself",
+    "herself", "themselves", "myself", "ourselves", "might", "must", "cannot", "behind",
+    "beside", "besides", "beyond", "down", "else", "enough", "ever", "except", "inside",
+    "instead", "less", "like", "maybe", "never", "next", "none", "nothing", "once", "otherwise",
+    "outside", "perhaps", "quite", "rather", "really", "something", "soon", "though", "till",
+    "together", "unless", "whatever", "took", "take", "taken", "takes", "give", "gave", "gives",
+    "getting", "gets"))
+# Spelling variants of one fact word (premises: a godown IS a warehouse).
+_TERM_SYNONYMS = {"godown": ("godown", "warehouse"), "warehouse": ("godown", "warehouse")}
+# The case's PLACES name where something is, not what happened: two of them listed
+# together ('my showroom, godown and outlet are rented') state no fact of the clause
+# naming them, so a match needs at least one word that is not a place.
+_PLACE_WORDS = frozenset(("godown", "warehouse", "store", "storeroom", "factory", "plant",
+                          "showroom", "outlet", "shop", "office", "branch", "building", "workshop",
+                          "unit", "site", "house", "shed", "room"))
+_OCLOCK_RE = re.compile(r"\b(\d{1,2})\s*o['’]?\s*clock\b", re.I)
+# OUR observation: never re-attributed to a statement ('According to the statement, we observed')
+_OBS_PRED_RE = re.compile(r"\b(?:exhibit(?:ed|s|ing)|(?:was|were)\s+(?:also\s+|clearly\s+)?(?:evident|observed|noticed)|"
+                          r"(?:was|were)\s+found\s+(?:damaged|with|to\s+be|that)|it\s+was\s+found\s+that|"
+                          r"(?:clearly\s+)?visible\s+(?:damage|signs?|marks?)|inspected\s+during\s+our\s+survey|"
+                          r"we\s+(?:\w+\s+){0,2}?(?:observed|noticed|found|saw|inspected|verified))\b", re.I)
+_OUR_OBS_RE = re.compile(r"\bwe\s+(?:\w+\s+){0,2}?(?:observed|noticed|found|saw|inspected|verified|"
+                         r"confirmed|recorded)\b|\bour\s+(?:\w+\s+){0,2}?(?:inspection|observation|"
+                         r"survey|verification)\b", re.I)
+
+
+def _singular(w: str) -> str:
+    """The singular of a plural fact word, never shorter than four letters ('keys' stays)."""
+    if len(w) > 5 and w.endswith("ies"):
+        return w[:-3] + "y"
+    if len(w) > 5 and re.search(r"(?:ss|x|z|ch|sh)es$", w):
+        return w[:-2]
+    if len(w) > 4 and w.endswith("s") and not w.endswith("ss"):
+        return w[:-1]
+    return w
+
+
+def _tkey(w: str) -> str:
+    """A spelling-insensitive key of a fact word: possessive, plural and British /
+    American spelling folded, the first six letters (a word and its inflections share
+    one: 'installed' / 'installation')."""
+    w = re.sub(r"['’]s$", "", str(w or "").lower())
+    w = _singular(w)
+    w = re.sub(r"our$", "or", w)          # neighbour / neighbor
+    w = re.sub(r"tre$", "ter", w)         # metre / meter
+    return w[:6]
+
+
+def _fact_words(text: str) -> List[str]:
+    """The fact words of a clause, in order, once each (>= 4 letters, not _FACT_STOP)."""
+    out = []
+    for w in re.findall(r"[a-z]+(?:['’][a-z]+)?", str(text or "").lower()):
+        w = re.sub(r"['’]s$", "", w)
+        if len(w) >= 4 and w not in _FACT_STOP and w not in out:
+            out.append(w)
+    return out
+
+
+def _key_index(text: str) -> Dict[str, set]:
+    """{first four letters: {keys}} of every word of `text` -- a fast prefix lookup."""
+    idx: Dict[str, set] = {}
+    for w in re.findall(r"[a-z]+(?:['’][a-z]+)?", str(text or "").lower()):
+        k = _tkey(w)
+        if len(k) >= 4:
+            idx.setdefault(k[:4], set()).add(k)
+    return idx
+
+
+def _has_word(idx: Dict[str, set], word: str) -> bool:
+    """True when the indexed text holds `word` (or a synonym), inflection-insensitive:
+    two keys match on their common prefix of at least four letters."""
+    for alt in _TERM_SYNONYMS.get(_singular(word), (word,)):
+        k = _tkey(alt)
+        for c in idx.get(k[:4], ()):
+            n = min(len(k), len(c))
+            if n >= 4 and k[:n] == c[:n]:
+                return True
+    return False
+
+
+def _clock_times(text: str) -> set:
+    """Every clock time a text states: '5:00 PM', '17.00 hrs', and 'N o'clock' (either
+    half of the day -- the statement's own words do not say which)."""
+    out = set(_times_in(text))
+    for m in _OCLOCK_RE.finditer(str(text or "")):
+        h = int(m.group(1))
+        out.update({(h % 24, 0)} | ({(h + 12, 0)} if h < 12 else set()))
+    return out
+
+
+def _t_sources(ev: "Evidence", section: str) -> Dict[str, Any]:
+    """Cached per Evidence: the index of what the non-statement sources record, its
+    clock times, and each statement sentence's index and times."""
+    key = "about" if section == "about_the_insured" else "loss"
+    hit = ev._t_index.get(key)
+    if hit is None:
+        other = "\n".join([ev.text] + ev.record_values + ([ev.contract_text] if key == "about" else []))
+        hit = {"index": _key_index(other),
+               "times": _clock_times(other) | {tuple(t.get("hm") or ()) for t in ev.times if t.get("hm")},
+               "statement": [(st, _key_index(st), _clock_times(st)) for st in ev.statement_sentences]}
+        ev._t_index[key] = hit
+    return hit
+
+
+def testimony_only(claim: str, ev: "Evidence", section: str = "") -> Optional[Dict[str, Any]]:
+    """Fire ILA: {terms, times, statement} when `claim` restates what only the written
+    statement on record records -- two or more of its fact words (not only place names)
+    found together in ONE statement sentence and in no claim document / case-record
+    value, or a clock time only the statement states. None otherwise (no statement, a
+    non-Fire report, a single shared word). Pure; a claim with no figure is checked too."""
+    if not ev.fire_ila or not ev.statement_sentences:
+        return None
+    src = _t_sources(ev, section)
+    words = [w for w in _fact_words(claim) if not _has_word(src["index"], w)]
+    times = [t for t in _times_in(claim) if t not in src["times"]]
+    if not (words or times):
+        return None
+    best = None
+    for st, idx, st_times in src["statement"]:
+        hw = [w for w in words if _has_word(idx, w)]
+        ht = [t for t in times if t in st_times]
+        terms = len(hw) >= 2 and any(_singular(w) not in _PLACE_WORDS for w in hw)
+        if (terms or ht) and (best is None or len(hw) + len(ht) > best[0]):
+            best = (len(hw) + len(ht), hw, ht, st)
+    if not best:
+        return None
+    return {"terms": best[1], "times": ["%02d:%02d" % t for t in best[2]], "statement": best[3]}
+
+
+def _testimony_issue(s: str, ev: "Evidence", section: str, attributed: bool
+                     ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """(statement-only content, the reason it does not stand as written). The reason is
+    None when there is no such content, or when the clause keeps it attributed to a
+    statement that supports testimony (COMPLETE or verified)."""
+    tm = testimony_only(s, ev, section)
+    if not tm:
+        return None, None
+    what = ", ".join(["'%s'" % w for w in tm["terms"]] + tm["times"])
+    if not ev.testimony:
+        return tm, ("%s (only the written statement on record records %s; its completeness is not "
+                    "established, so it supports nothing)" % (TESTIMONY_ONLY, what))
+    if attributed:
+        return tm, None
+    return tm, ("%s (only the written statement on record records %s; stated as an established fact)"
+                % (TESTIMONY_UNATTRIBUTED, what))
+
+
+_LOWER_FIRST = frozenset(("a", "an", "the", "upon", "on", "at", "in", "during", "after", "before",
+                          "when", "while", "it", "this", "that", "these", "those", "there", "his",
+                          "her", "their", "its", "some", "several", "many", "one", "two", "three",
+                          "by", "from", "as", "following", "subsequently", "thereafter", "then"))
+
+
+_DOUBLE_ATTR_RE = re.compile(r"According to the written statement on record,\s+the\s+(?:written\s+)?statement"
+                             r"(?:\s+on\s+record)?\s+(?:further\s+|also\s+)?(?:records|states|mentions|notes)"
+                             r"\s+that\s+", re.I)
+_STMT_LEAD_RE = re.compile(r"(?:the\s+)?(?:written\s+)?statement(?:\s+on\s+record)?(?:\s+(?:dated|of)\s+[^,]{1,40})?"
+                           r"\s+(?:further\s+|also\s+)?(?:records|states|mentions|notes|says|reports|indicates)"
+                           r"(?P<that>\s+that)?\b", re.I)
+
+
+def _attribute_to_statement(s: str) -> str:
+    """'According to the written statement on record, ...' + the sentence -- '' when it
+    already names a source or states OUR observation (never 'the statement says we saw')."""
+    s = s.strip()
+    if not s or _ATTR_LEAD.search(s[:60]) or _OUR_OBS_RE.search(s):
+        return ""
+    # already attributed in its own words ('The statement records that ...'): one
+    # attribution, never 'According to the written statement on record, the statement records'
+    own = _STMT_LEAD_RE.match(s)
+    if own:
+        rest = s[own.end():].strip()
+        return ("According to the written statement on record, " + rest[:1].lower() + rest[1:]
+                if rest and own.group("that") else s)
+    first = re.match(r"[A-Za-z]+", s)
+    if first and first.group(0).lower() in _LOWER_FIRST and s[1:2].islower():
+        s = s[0].lower() + s[1:]
+    return "According to the written statement on record, " + s
+
+
 def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: bool = False
               ) -> Tuple[List[str], List[Dict[str, Any]], Optional[str]]:
     """(claim types, support sources, reason) of ONE claim. The reason is the first
@@ -553,6 +994,22 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: boo
             srcs.append(dict(hit, claim=kind, testimony=True))
             return True
         return False
+
+    # Fire ILA, a case holding an UNRELIABLE transcription: a PROPER NAME (place, person,
+    # organisation) only as a reliable source writes it -- never an OCR garble of
+    # handwriting the model 'repaired' into a name
+    if ev.fire_ila and ev.unreliable_docs:
+        for nm in _proper_names(s):
+            if not ev.name_supported(nm):
+                types.append("name")
+                return types, srcs, "PROPER_NAME_UNSUPPORTED (%s)" % nm
+    # Fire ILA: OUR observation ('we inspected', 'exhibited', 'was evident') only where a
+    # survey record of ours exists (our_survey_records): an insured's damage list, a mail
+    # or a statement is its author's record, never our finding -- in every Fire case, not
+    # only one holding an unreliable transcription
+    if ev.fire_ila and _OBS_PRED_RE.search(s) and not attributed and not ev.survey_records:
+        types.append("observation")
+        return types, srcs, "OBSERVATION_UNSUPPORTED (no reliable survey record of ours records it)"
 
     # PERIL language of a peril the loss is not
     if perils:
@@ -645,6 +1102,29 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: boo
             testimony[0] = True
             continue
         return types, srcs, "NUMBER_UNSUPPORTED (%s)" % nm.group(0)
+    if ev.fire_ila:
+        # a RANGE is one figure: '5 to 10 minutes' needs that range on record, never a
+        # 5 and a 10 found apart (one document's '10, 15 minutes', another's '5')
+        for rm in _RANGE_RE.finditer(s):
+            key = (_num(rm.group(1)), _num(rm.group(2)))
+            if key in ev.ranges:
+                continue
+            if key in ev.testimony_ranges and attributed:
+                testimony[0] = True
+                continue
+            types.append("number")
+            return types, srcs, ("RANGE_UNSUPPORTED (%s - no document on record states this range)"
+                                 % rm.group(0).strip())
+        # a distance / duration is a figure WITH its unit: '100 metres' needs 100 metres on
+        # record, never a 100 that is an amount or a count somewhere else
+        for key in sorted(_unit_figures(s)):
+            if key in ev.unit_figures:
+                continue
+            if key in ev.testimony_unit_figures and attributed:
+                testimony[0] = True
+                continue
+            types.append("number")
+            return types, srcs, ("QUANTITY_UNSUPPORTED (%g %s - no document on record states it)" % key)
     # PHYSICAL conditions nobody recorded -- by term, then by concept
     for pm in _PHYSICAL_RE.finditer(s):
         types.append("physical")
@@ -662,6 +1142,25 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: boo
                     re.escape(w) for w in re.split(r"[\s-]+", pm.group(0).strip())) + r"\b", re.I)
             if not need(name, rx):
                 return types, srcs, "PHYSICAL_CONDITION_UNSUPPORTED (%s: %s)" % (name, pm.group(0))
+    if ev.fire_ila:
+        # the insured's / a witness's account of a document stays theirs (attributed)
+        why_doc = None if attributed else _fire_doc_status(s, ev)
+        if why_doc:
+            types.append("document_status")
+            return types, srcs, why_doc
+        if _ACCIDENTAL_RE.search(s):
+            types.append("cause")
+            if not need("cause", _ACCIDENT_REC):
+                return types, srcs, ("CAUSE_CONCLUSION_UNSUPPORTED (no claim document records an "
+                                     "accidental / non-deliberate cause)")
+        for dm in _DAMAGE_DETAIL_RE.finditer(s):
+            types.append("damage_detail")
+            words = re.findall(r"[a-z]+", dm.group(0).lower())
+            rx = re.compile(r"\b" + re.escape(words[0][:5]) + (
+                r"\w*\W+(?:\w+\W+){0,3}?" + re.escape(words[1][:5]) if len(words) > 1 else ""), re.I)
+            if not need("damage_detail", rx):
+                return types, srcs, ("DAMAGE_DETAIL_UNSUPPORTED (%s - a generic 'damaged' / 'burnt' "
+                                     "record does not establish it)" % dm.group(0))
     # DOCUMENT STATUS: requested / pending is never received / furnished
     if _RECEIPT_RE.search(s) and _DOC_WORD_RE.search(s):
         types.append("document_status")
@@ -698,7 +1197,11 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: boo
                                      "of intimation to the insurer)" % (d[2], d[1], d[0]))
         srcs.append({"claim": "event:intimation", "document": "case record",
                      "excerpt": "date of intimation"})
-    if kind in ("intimation", "surveyor") and _IMMEDIATE_RE.search(s) \
+    # (Fire ILA: a same-day comparison is checked against the events' own recorded
+    # dates in guard_text -- an unrelated 'reports to be mailed immediately' passage
+    # never supports it)
+    _imm_s = _SAME_DAY_RE.sub(" ", s) if ev.fire_ila else s
+    if kind in ("intimation", "surveyor") and _IMMEDIATE_RE.search(_imm_s) \
             and not ev.where(_IMMEDIATE_REC):
         return types, srcs, "EVENT_TIMING_UNSUPPORTED (no document records when it was intimated)"
     if times and _PRECISE_RE.search(s) and not ev.where(_PRECISE_RE):
@@ -712,6 +1215,17 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: boo
             types.append("event:actor")
             return types, srcs, ("EVENT_ACTOR_CHANGED (a time the insured / a witness recorded is not "
                                  "the surveyor's own observation)")
+    if ev.fire_ila and ev.statement_sentences:
+        # what only the written statement records, with or without a figure (Fire ILA)
+        tm, why_t = _testimony_issue(s, ev, section, attributed)
+        if tm:
+            if why_t:
+                types.append("testimony")
+                return types, srcs, why_t
+            testimony[0] = True
+            srcs.append({"claim": "testimony", "testimony": True,
+                         "document": ev.testimony[0][0], "page": ev.testimony[0][1],
+                         "excerpt": _excerpt(tm["statement"])})
     why = _testimony_lock(s, ev) if attributed else None
     if why:
         types.append("testimony")
@@ -854,6 +1368,15 @@ def _guard_sentence(s: str, ev: "Evidence", perils: set, section: str
     sm = _STATEMENT_CITE_RE.match(s) if ev.statement_pending else None
     if sm:
         return _reattribute(s[sm.end():], ev, perils, section)
+    sm = _STATEMENT_CITE_RE.match(s) if (ev.fire_ila and ev.testimony) else None
+    if sm:
+        # Fire ILA: what the report attributes to the statement must be in the statement
+        # -- a figure it does not state (a bill's amount, the case record's estimate, an
+        # older narrative's timing) is never the witness's; the fact keeps the document
+        # that records it, or goes
+        miss = claim_figures(s[sm.end():]) - claim_figures("\n".join(t for _, _, t in ev.testimony))
+        if miss:
+            return _figure_reattribute(s[sm.end():], ev, perils, section, miss)
     if ev.statement_pending:
         b = _drop_statement_basis(s)
         if b != s:
@@ -862,6 +1385,17 @@ def _guard_sentence(s: str, ev: "Evidence", perils: set, section: str
     why = _check(s, ev, perils, section)
     if not why:
         return s, None
+    if why.startswith(TESTIMONY_UNATTRIBUTED):
+        # Fire ILA: what only a statement that supports testimony records stands only as
+        # ITS account -- the whole sentence attributed to it, else withheld
+        new = _attribute_to_statement(s)
+        if new and not _check(new, ev, perils, section):
+            return new, why.replace(TESTIMONY_UNATTRIBUTED, TESTIMONY_ATTRIBUTED, 1).replace(
+                "stated as an established fact", "attributed to it")
+    if why.startswith("OBSERVATION_UNSUPPORTED"):
+        # the observation verb governs every clause of its list: the sentence goes whole
+        # (a trimmed tail -- 'The breather damaged.' -- would still read as our finding)
+        return "", why
     parts = clauses(s)
     if why.startswith("EVENT_TIME_RELABELLED") and len(parts) == 1:
         # the recorded event, under its own name, in place of the relabelled one
@@ -886,9 +1420,11 @@ def _guard_sentence(s: str, ev: "Evidence", perils: set, section: str
             cur = c
         elif cur is None:
             # after a removed claim: an independent clause starts a new sentence,
-            # a dependent one goes with the claim it depended on
+            # a dependent one goes with the claim it depended on (Fire ILA: so does
+            # one that compares with it -- 'and the survey was assigned on the same
+            # day' has no day left to be the same as)
             m = _INDEPENDENT.match(c.strip())
-            if m:
+            if m and not (ev.fire_ila and (_SAME_DAY_RE.search(c) or _BACKREF.search(c))):
                 cur = m.group(1)[:1].upper() + m.group(1)[1:]
         else:
             cur += sep + c
@@ -913,7 +1449,13 @@ _STATEMENT_CITE_RE = re.compile(
     r"|(?:the\s+)?(?:insured|owner|proprietor)['’]?s?\s+statement\s+(?:records?|states?|"
     r"mentions?|indicates?|reveals?)\s+that\s+"
     r"|(?:the\s+)?(?:insured|owner|proprietor|eyewitness|witness)\s+(?:stated|said|reported|"
-    r"mentioned|indicated|revealed)\s+that\s+)", re.I)
+    r"mentioned|indicated|revealed)\s+that\s+"
+    # the statement itself as the subject, and a maker named by pronoun ('He further
+    # stated that ...') -- the same testimony, whatever the wording
+    r"|(?:the\s+)?(?:written\s+)?statement\s+(?:on\s+record\s+)?(?:records?|states?|mentions?|"
+    r"indicates?|reveals?)\s+that\s+"
+    r"|(?:he|she|they)\s+(?:further\s+|also\s+|then\s+)?(?:stated|said|mentioned|added|"
+    r"deposed|recalled)\s+that\s+)", re.I)
 REATTRIBUTED = "TESTIMONY_REATTRIBUTED"
 UNVERIFIED = "TESTIMONY_UNVERIFIED"
 
@@ -933,10 +1475,47 @@ def _reattribute(rest: str, ev: "Evidence", perils: set, section: str
     if not doc or doc == "case record":
         loc = ev.locate(rest)
         doc = loc and loc.get("document")
+    if doc and ev.fire_ila and doc != "case record" and not _doc_records(rest, ev, doc):
+        # Fire ILA: a passage holding one date or figure of the fact is not a record of
+        # the fact -- the document must state its figures and its words
+        doc = None
     if not doc:
         return "", UNVERIFIED + " (the statement is not verified and no claim document records it)"
     new = "As recorded in the %s, %s" % (ev.label(doc) if doc != "case record" else "case record", rest)
     return new, REATTRIBUTED + " (cited the unverified statement; recorded in %s)" % doc
+
+
+def _doc_records(claim: str, ev: "Evidence", doc: str) -> bool:
+    """Fire ILA: `doc` RECORDS the claim -- every figure it states and at least 60% of
+    its content words (6-letter stems) are in that document's own passages. Never a
+    similar amount, a shared date or the same incident in other words."""
+    cache = ev.__dict__.setdefault("_doc_text", {})
+    if doc not in cache:
+        cache[doc] = " ".join(t for d, _, t in ev.passages if d == doc).lower()
+    text = cache[doc]
+    words = {w for w in re.findall(r"[a-z]{4,}", str(claim or "").lower()) if w not in _ATTR_STOP}
+    # a 5-letter stem of the singular: an OCR spelling ('Acceserios') and a plural ('clips'
+    # beside 'wire clip') are the same word
+    hit = {w for w in words if re.search(r"\b" + re.escape(re.sub(r"(?<=..)s$", "", w)[:5]), text)}
+    return claim_figures(claim) <= claim_figures(text) and (not words or len(hit) / len(words) >= 0.6)
+
+
+def _figure_reattribute(rest: str, ev: "Evidence", perils: set, section: str, miss: set
+                        ) -> Tuple[str, Optional[str]]:
+    """Fire ILA: a sentence citing the statement for a figure the statement does not
+    state. Restated on the ONE claim document whose text holds every figure of it (and
+    passes the guard), else removed. Never re-attributed by word share."""
+    rest = rest.strip()
+    if rest[:1].isupper() and rest[1:2].islower():
+        rest = rest[0].lower() + rest[1:]
+    fig = ", ".join(("%g" % v) for v in sorted(miss))
+    docs = sorted({d for d, _, _ in ev.passages if _doc_records(rest, ev, d)})
+    if rest and len(docs) == 1 and ev.doc_labels.get(docs[0]) and not _check(rest, ev, perils, section):
+        return ("As recorded in the %s, %s" % (ev.doc_labels[docs[0]], rest),
+                "TESTIMONY_FIGURE_REATTRIBUTED (the written statement on record does not state %s; "
+                "recorded in %s)" % (fig, docs[0]))
+    return "", ("TESTIMONY_FIGURE_UNSUPPORTED (the written statement on record does not state %s "
+                "and no one claim document records the whole fact)" % fig)
 
 
 _BASIS_RE = re.compile(r"^(\s*(?:based\s+on|on\s+the\s+basis\s+of|considering)\s+)(.+?),\s+"
@@ -1034,18 +1613,23 @@ _DOC_WORDS = {"report", "sheet", "note", "notes", "minutes", "record", "form", "
               "survey", "tally", "challan", "invoice", "estimate", "certificate", "receipt"}
 
 
-def _attr_doc(s: str) -> Optional[Tuple[int, int, str]]:
+# Fire ILA: a claim intimation / mail / bill / list is a document an attribution names too
+_FIRE_DOC_WORDS = {"intimation", "mail", "email", "e-mail", "bill", "list", "notification"}
+
+
+def _attr_doc(s: str, extra: Iterable[str] = ()) -> Optional[Tuple[int, int, str]]:
     """(start, end, name) of the document an attribution names: up to six words
     after the lead, ending at the last document word ('destuffing tally report')."""
     m = _ATTR_LEAD.search(s)
     if not m:
         return None
+    doc_words = _DOC_WORDS | set(extra or ())
     words = list(re.finditer(r"[A-Za-z][A-Za-z'’-]*", s[m.end():m.end() + 80]))[:6]
     last = None
     for i, w in enumerate(words):
         if i and s[m.end() + words[i - 1].end():m.end() + w.start()].strip():
             break                                    # a comma / stop ends the name
-        if w.group(0).lower() in _DOC_WORDS:
+        if w.group(0).lower() in doc_words:
             last = w
     if not last:
         return None
@@ -1064,7 +1648,7 @@ def _check_attribution(s: str, ev: "Evidence") -> Tuple[str, Optional[str]]:
     """(sentence, reason). A sentence attributing a claim to a NAMED claim document
     that does not record it, while another claim document records all of it, names
     the document that does. Anything less certain is left as written."""
-    hit = _attr_doc(s)
+    hit = _attr_doc(s, _FIRE_DOC_WORDS if ev.fire_ila else ())
     if not hit or not ev.passages:
         return s, None
     d0, d1, name = hit
@@ -1073,11 +1657,24 @@ def _check_attribution(s: str, ev: "Evidence") -> Tuple[str, Optional[str]]:
         return s, None
     docs = sorted({d for d, _, _ in ev.passages})
 
+    def label_tokens(d):
+        return {_stem5(w) for w in re.findall(r"[a-z]+", str(ev.doc_labels.get(d) or "").lower())
+                if w not in _GENERIC_DOC and len(w) > 2}
+
     def tokens(d):
-        return {_stem5(t) for t in _doc_tokens(d) | {
-            w for w in re.findall(r"[a-z]+", str(ev.doc_labels.get(d) or "").lower())
-            if w not in _GENERIC_DOC and len(w) > 2}}
-    named = [d for d in docs if want & tokens(d)]
+        return {_stem5(t) for t in _doc_tokens(d)} | label_tokens(d)
+    # Fire ILA: the document an attribution names is found by what its CONTENT is (its
+    # label); its file name is only a candidate hint when no content label carries the
+    # words -- the claim is then checked against that document's TEXT either way. Every
+    # other family keeps matching name and label together, unchanged.
+    named = [d for d in docs if want & label_tokens(d)] if ev.fire_ila else []
+    pick = label_tokens if named else tokens
+    named = named or [d for d in docs if want & tokens(d)]
+    if ev.fire_ila and len(named) > 1:
+        # Fire ILA: 'the claim intimation' names the document whose type / name carries
+        # BOTH its words, not every document that shares one ('claim bill')
+        best = max(len(want & pick(d)) for d in named)
+        named = [d for d in named if len(want & pick(d)) == best]
     if len(named) != 1:
         return s, None
     claim = s[d1:] if len(s[d1:].split()) >= 3 else s[:d0]
@@ -1086,14 +1683,66 @@ def _check_attribution(s: str, ev: "Evidence") -> Tuple[str, Optional[str]]:
         return s, None
     text_of = {d: " ".join(t for dd, _, t in ev.passages if dd == d).lower() for d in docs}
     has = lambda d: {w for w in words if re.search(r"\b" + re.escape(w[:6]), text_of[d])}
-    if has(named[0]) == words:
+    # Fire ILA: a document records the claim only with its FIGURES too (never by word share)
+    figs = claim_figures(claim) if ev.fire_ila else set()
+    has_all = lambda d: has(d) == words and figs <= claim_figures(text_of[d])
+    if has_all(named[0]):
         return s, None
-    other = [d for d in docs if d != named[0] and has(d) == words]
+    other = [d for d in docs if d != named[0] and has_all(d)]
     if len(other) != 1 or not ev.doc_labels.get(other[0]):
+        if ev.fire_ila:
+            return _fire_attribution(s, ev, named[0], words, len(has(named[0])) / len(words),
+                                     figs, claim_figures(text_of[named[0]]))
         return s, None
     new = s[:d0] + ev.doc_labels[other[0]] + s[d1:]
     return new, ("ATTRIBUTION_CORRECTED (the %s does not record it; the %s does)"
                  % (ev.doc_labels.get(named[0]) or named[0], ev.doc_labels[other[0]]))
+
+
+def _fire_attribution(s: str, ev: "Evidence", named: str, words: set, named_share: float,
+                      figs: Optional[set] = None, named_figs: Optional[set] = None
+                      ) -> Tuple[str, Optional[str]]:
+    """Fire ILA: a sentence attributed to a claim document that does not record it,
+    while the statement on record states it, is the maker's account -- attributed
+    to the statement, never to a document that says something else. One that
+    neither records is not left on a false attribution. A FIGURE decides first: the
+    statement is credited only when it states every figure of the claim, and a figure
+    neither the named document nor the statement states leaves no attribution."""
+    tw = " ".join(t for _, _, t in ev.testimony).lower()
+    t_share = (len({w for w in words if re.search(r"\b" + re.escape(w[:6]), tw)}) / len(words)) if tw else 0.0
+    lead = _ATTR_LEAD.search(s)
+    hit = _attr_doc(s, _FIRE_DOC_WORDS)
+    if not lead or not hit:
+        return s, None
+    figs = set(figs or ())
+    t_figs_ok = figs <= claim_figures(tw)
+    claim = s[hit[1]:] if len(s[hit[1]:].split()) >= 3 else s[:hit[0]]
+    if figs and not t_figs_ok and not _doc_records(claim, ev, named):
+        # a figure-bearing claim the named document does not RECORD (its figures and its
+        # words -- digits elsewhere in it, a phone number or a date, are not the fact)
+        # and the statement does not state either: the ONE document that does record it
+        # takes the attribution, else no attribution stands
+        rec = [d for d in sorted({d for d, _, _ in ev.passages})
+               if d != named and ev.doc_labels.get(d) and _doc_records(claim, ev, d)]
+        if len(rec) == 1:
+            new = s[:hit[0]] + ev.doc_labels[rec[0]] + s[hit[1]:]
+            return new, ("ATTRIBUTION_CORRECTED (the %s does not record it; the %s does)"
+                         % (ev.doc_labels.get(named) or named, ev.doc_labels[rec[0]]))
+        return "", ("ATTRIBUTION_UNSUPPORTED (the %s does not record it and neither does the "
+                    "statement on record)" % (ev.doc_labels.get(named) or named))
+    if figs and not t_figs_ok and not figs <= set(named_figs or ()):
+        return "", ("ATTRIBUTION_UNSUPPORTED (the %s does not record %s and neither does the "
+                    "statement on record)" % (ev.doc_labels.get(named) or named, ", ".join(
+                        "%g" % v for v in sorted(figs - set(named_figs or ())))))
+    if t_figs_ok and t_share >= 0.6 and round(t_share - named_share, 6) >= 0.2:
+        new = s[:lead.start()] + "According to the written statement on record" + s[hit[1]:]
+        new = new[:1].upper() + new[1:]
+        return new, ("ATTRIBUTION_CORRECTED (the %s does not record it; the statement on record states it)"
+                     % (ev.doc_labels.get(named) or named))
+    if named_share < 0.34 and t_share < 0.34:
+        return "", ("ATTRIBUTION_UNSUPPORTED (the %s does not record it and no other document or "
+                    "statement on record does)" % (ev.doc_labels.get(named) or named))
+    return s, None
 
 
 def _stem5(w: str) -> str:
@@ -1125,6 +1774,57 @@ def _strip_disputed_dates(sent: str, ev: "Evidence") -> Tuple[str, str]:
         return sent, ""
     return out, ("EVENT_DATE_DISPUTED (%s - the documents state different dates, the date "
                  "is removed, requires confirmation)" % ", ".join(cut))
+
+
+_PREMISES_SYNONYMS = {"godown": ("godown", "warehouse"), "warehouse": ("godown", "warehouse"),
+                      "store": ("store", "storeroom"), "factory": ("factory", "plant"),
+                      "showroom": ("showroom",), "outlet": ("outlet",), "shop": ("shop",)}
+_INSPECT_RE = re.compile(r"\b(?:inspection|inspected|surveyed|survey\s+(?:was\s+)?(?:conducted|carried\s+out|held)|"
+                         r"visit(?:ed)?)\b", re.I)
+
+
+def _strip_inspection_site(sent: str, ev: "Evidence") -> Tuple[str, str]:
+    """Fire ILA: (sentence, reason). While the claim documents place the INCIDENT at
+    premises other than the recorded place of loss, a clause stating that OUR
+    inspection was at those premises ('during the joint inspection at the godown
+    premises') loses that location phrase -- no record shows we inspected the site
+    of origin; the inspection and what it found stay."""
+    if not ev.fire_ila or not ev.incident_premises or not _INSPECT_RE.search(sent):
+        return sent, ""
+    words = "|".join(sorted({w for p in ev.incident_premises for w in _PREMISES_SYNONYMS.get(p, (p,))}))
+    rx = re.compile(r",?\s+(?:at|in)\s+the\s+(?:insured['’]s\s+)?(?:[A-Z][\w-]+\s+)?(?:%s)\b"
+                    r"(?:\s+premises)?(?:\s+(?:located|situated)\s+(?:at|in)\s+[A-Z][\w-]+)?" % words, re.I)
+    out, cut = sent, []
+    for m in list(rx.finditer(sent)):
+        before = sent[max(0, m.start() - 80):m.start()]
+        if not _INSPECT_RE.search(before) or re.search(r"\b(?:no|not|never|without)\b[^,;.]*$", before, re.I):
+            continue
+        out = out.replace(m.group(0), "", 1)
+        cut.append(m.group(0).strip(" ,"))
+    if not cut:
+        return sent, ""
+    return re.sub(r"\s{2,}", " ", out), ("INSPECTION_SITE_UNSUPPORTED (the documents place the incident at "
+                                         "%s; no record shows our inspection there)" % "; ".join(cut))
+
+
+def _same_day_unsupported(sent: str, prior: List[str], ev: "Evidence") -> Optional[str]:
+    """Fire ILA: the reason a SAME-DAY comparison is unsupported -- it carries no date
+    of its own and the sentence before it states none; or its event (the survey
+    assigned, the loss intimated) was not recorded on the date it compares with.
+    None = not such a sentence, or supported."""
+    if not ev.fire_ila or not _SAME_DAY_RE.search(sent) or dates_in(sent):
+        return None
+    ref = dates_in(prior[0] if prior else "")
+    if not ref:
+        return "COMPARISON_UNSUPPORTED (a same-day comparison with no dated event before it)"
+    kind = _event_kind(_SAME_DAY_RE.sub(" ", sent))
+    have = (ev.appointment_dates if kind == "surveyor" else
+            ev.intimation_dates if kind == "intimation" else None)
+    if have is not None and ref[-1] not in have:
+        return ("COMPARISON_UNSUPPORTED (no record dates the %s on %02d-%02d-%04d)"
+                % ("survey assignment" if kind == "surveyor" else "intimation",
+                   ref[-1][2], ref[-1][1], ref[-1][0]))
+    return None
 
 
 def guard_text(text: str, ev: "Evidence", perils: set, section: str
@@ -1161,15 +1861,30 @@ def guard_text(text: str, ev: "Evidence", perils: set, section: str
                              "claims": [assess(sent, ev, perils, section)]})
                 continue
             removed_before = False
+            why_cmp = _same_day_unsupported(sent, (keep + kept_before)[-1:] or [""], ev)
+            if why_cmp:
+                recs.append({"section": section, "text": sent, "status": "removed",
+                             "reason": why_cmp, "claims": [assess(sent, ev, perils, section)]})
+                removed_before = True
+                continue
             _orig = sent
             sent, _why_date = _strip_disputed_dates(sent, ev)
             if _why_date:
                 recs.append({"section": section, "text": sent, "status": "kept", "trimmed": _orig,
                              "reason": _why_date})
             sent, _why_attr = _check_attribution(sent, ev)
+            if _why_attr and not sent:
+                recs.append({"section": section, "text": _orig, "status": "removed", "reason": _why_attr,
+                             "claims": [assess(_orig, ev, perils, section)]})
+                removed_before = True
+                continue
             if _why_attr:
                 recs.append({"section": section, "text": sent, "status": "attribution",
                              "reason": _why_attr})
+            sent, _why_site = _strip_inspection_site(sent, ev)
+            if _why_site:
+                recs.append({"section": section, "text": sent, "status": "kept", "trimmed": _orig,
+                             "reason": _why_site})
             # With a pending statement, deal with its explicit or bare
             # testimonial attribution before the no-verbatim rule.  Otherwise an
             # exact statement-only fact would be removed for the wrong reason
@@ -1196,6 +1911,25 @@ def guard_text(text: str, ev: "Evidence", perils: set, section: str
                        "evidence": [{"document": r["source_document"], "page": r["source_page"],
                                      "support": r["source_excerpt"]}
                                     for r in cl if r["source_document"]]}
+                if ev.fire_ila:
+                    # the claim documents whose own text records this sentence's terms and
+                    # figures (fire_evidence's consistency check reads their kind)
+                    rec["recorded_docs"] = sorted(d for d in {d for d, _, _ in ev.passages}
+                                                  if _doc_records(new, ev, d))
+                _named = _attr_doc(new, _FIRE_DOC_WORDS) if ev.fire_ila else None
+                if _named:
+                    # the source the sentence CLAIMS, beside the documents whose own text
+                    # records its terms and figures (a term-level check, never proof of
+                    # meaning) and where each material claim is located;
+                    # _check_attribution has already corrected a false attribution
+                    _said = new[_named[1]:] if len(new[_named[1]:].split()) >= 3 else new[:_named[0]]
+                    rec["claimed_source"] = _named[2]
+                    rec["recorded_in"] = sorted({str(ev.doc_labels.get(d) or d)
+                                                 for d in {d for d, _, _ in ev.passages}
+                                                 if _doc_records(_said, ev, d)})
+                    rec["located_in"] = sorted({str(ev.doc_labels.get(r["source_document"])
+                                                    or r["source_document"])
+                                                for r in cl if r.get("source_document")})
                 if why:
                     rec.update(trimmed=sent, reason=why, removed_claims=[
                         r for r in (assess(c.strip(), ev, perils, section, _attributed_head(sent))
@@ -1296,6 +2030,9 @@ def apply(fields: Dict[str, Any], prov: Dict[str, Any], ev: Evidence,
         if str(((prov or {}).get(k) or {}).get("source") or "") in ("manual", "user", "user_saved"):
             seen.extend(_norm_words(s) for ln in v.split("\n") for s in _sentences(ln))
             continue
+        # one attribution, never two ('According to the written statement on record, the
+        # statement records that ...' -- an earlier guard's prefix on an attributed sentence)
+        v = _DOUBLE_ATTR_RE.sub("According to the written statement on record, ", v)
         new, r = guard_text(v, ev, perils, k)
         if k in _CITES_EVIDENCE:
             # the cause is reasoned FROM the observations: citing one is its job
@@ -1304,7 +2041,7 @@ def apply(fields: Dict[str, Any], prov: Dict[str, Any], ev: Evidence,
         else:
             new, rr = drop_repeats(new, seen, k)
         recs += r + rr
-        if new != v:
+        if new != fields.get(k):
             fields[k] = new
     removed = [r for r in recs if (r["status"] == "removed" or r.get("trimmed"))
                and not str(r.get("reason") or "").startswith(REPEAT_TAG)]
@@ -1334,6 +2071,59 @@ def apply(fields: Dict[str, Any], prov: Dict[str, Any], ev: Evidence,
         r"[;\s]+", " ", (r.get("trimmed") or r["text"]))[:140] + " (" + str(r.get("reason")
         or "").replace(";", ",") + ")") for r in removed]
     if prev or notes:
+        fields["_coverage_notes"] = "; ".join(prev + notes)
+    return recs + review_edits(fields, prov, ev)
+
+
+EDIT_TAG = "NARRATIVE_EDIT_REVIEW"
+_MANUAL = ("manual", "user", "user_saved")
+# the narrative sections a surveyor edits: the guarded ones, and the Fire Builder's
+# Observations (the model's points plus the composed ones, edited as one text)
+EDIT_REVIEW_KEYS = GUARDED_KEYS + ("fire_observations_final",)
+
+
+def review_edits(fields: Dict[str, Any], prov: Dict[str, Any], ev: Evidence,
+                 keys: Sequence[str] = EDIT_REVIEW_KEYS) -> List[Dict[str, Any]]:
+    """The surveyor's OWN text (manual provenance) is never rewritten; a sentence of it
+    stating as fact what only an unusable statement records -- or, unattributed, what
+    only a usable one records -- is named to the surveyor (NARRATIVE_EDIT_REVIEW in
+    _coverage_notes, surveyor-only) and printed as typed. Replaces its own notes."""
+    recs: List[Dict[str, Any]] = []
+    perils = None
+    for k in keys:
+        v = fields.get(k)
+        if not (isinstance(v, str) and v.strip()
+                and str(((prov or {}).get(k) or {}).get("source") or "") in _MANUAL):
+            continue
+        for ln in v.split("\n"):
+            m = _LEAD_RE.match(ln)
+            for sent in _sentences(ln[m.end():] if m else ln):
+                sent = sent.strip()
+                why = _testimony_issue(sent, ev, k, bool(_ATTRIB_RE.search(sent)))[1] if sent else None
+                if why:
+                    recs.append({"section": k, "text": sent, "status": "review", "reason": why})
+        # Fire ILA: every other evidence finding the guard would have made on generated text
+        # (an unsupported figure, a peril the documents do not record, our observation with
+        # no survey record of ours, an attribution to a document that does not record it
+        # ...): named for the surveyor's review on a COPY -- the typed text is never changed
+        if not ev.fire_ila:
+            continue
+        if perils is None:
+            perils = perils_of(fields)
+        flagged = {r["text"] for r in recs if r["section"] == k}
+        for r in guard_text(v, ev, perils, k)[1]:
+            why = str(r.get("reason") or "")
+            said = str(r.get("trimmed") or r.get("text") or "").strip()
+            if (r.get("status") in ("removed", "attribution") or r.get("trimmed")) and why and said \
+                    and said not in flagged and not why.startswith(REPEAT_TAG):
+                flagged.add(said)
+                recs.append({"section": k, "text": said, "status": "review", "reason": why})
+    notes = ["%s: %s - '%s' (%s, the edit is printed as typed)" % (
+        EDIT_TAG, r["section"], re.sub(r"[;\s]+", " ", r["text"])[:140], r["reason"].replace(";", ","))
+        for r in recs]
+    prev = [n.strip() for n in str(fields.get("_coverage_notes") or "").split(";")
+            if n.strip() and not n.strip().startswith(EDIT_TAG)]
+    if notes or len(prev) != len([n for n in str(fields.get("_coverage_notes") or "").split(";") if n.strip()]):
         fields["_coverage_notes"] = "; ".join(prev + notes)
     return recs
 
@@ -1380,21 +2170,34 @@ def _json_list(v: Any) -> List[Any]:
 _QTY_LINE = re.compile(r"[—–-]\s*(\d[\d,]*(?:\.\d+)?)\s*([A-Za-z.]+)\s*$")
 
 
+def _unreliable_docs(repo: Dict[str, Any], fields: Dict[str, Any], prov: Optional[Dict[str, Any]]) -> set:
+    """Documents whose transcription nothing corroborates (evidence_reconcile)."""
+    try:
+        from backend.rag.evidence_reconcile import document_reliability
+        from backend.rag.repo_fill import case_record
+        return {d for d, r in document_reliability(repo, case_record(fields, prov or {})).items()
+                if not r.get("reliable", True)}
+    except Exception:
+        return set()
+
+
 def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
-                 exclude_docs: Iterable[str] = (), prov: Optional[Dict[str, Any]] = None) -> Evidence:
+                 exclude_docs: Iterable[str] = (), prov: Optional[Dict[str, Any]] = None,
+                 fire_ila: bool = False) -> Evidence:
     """The case's evidence for the guard: claim-document passages, the authoritative
     case values, the affected-item quantities, the documents' RECORDED status (a
     document the case holds is not thereby 'furnished': only a collected / received
     list says so), the typed event times, the recorded date of intimation and the
     VERIFIED statement (testimony, attributed use only)."""
     passages = passages_from_bundle(str((repo or {}).get("_cache_bundle") or ""), exclude_docs)
-    # the statement's own pages are never a claim-document passage: verified, it is
-    # TESTIMONY (attributed use only); unverified, it is evidence for nothing
-    from backend.rag.statement_fidelity import statement_pages
-    s_doc, s_pages = statement_pages(fields)
-    if s_doc:
+    # a statement's own pages are never a claim-document passage: its English text is
+    # TESTIMONY (attributed use only, verified or a complete draft awaiting review);
+    # a statement known to be incomplete is evidence for nothing
+    from backend.rag.statement_fidelity import statement_page_map
+    s_map = statement_page_map(fields)
+    if s_map:
         passages = [(d, p, t) for d, p, t in passages
-                    if not (d == s_doc and (not s_pages or p is None or p in s_pages))]
+                    if not (d in s_map and (not s_map[d] or p is None or p in s_map[d]))]
     doc_types = {n: str((d or {}).get("doc_type") or "")
                  for n, d in ((repo or {}).get("documents") or {}).items()}
     narrative = set(GUARDED_KEYS) | {"fire_eyewitness", "fire_statement", SUPPORT_KEY,
@@ -1409,10 +2212,27 @@ def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
                                      # reconciliation findings and removal records are
                                      # surveyor notes about the evidence, not evidence
                                      "_identifier_readings", "_event_readings",
-                                     "_unverified_amounts", "_insured_interest", REMOVED_KEY}
+                                     "_unverified_amounts", "_insured_interest", REMOVED_KEY,
+                                     # the Fire evidence package and its consistency findings
+                                     # quote the documents: a digest, never a source
+                                     "_fire_evidence_package", "_narrative_consistency"}
+    # every statement text / attribution / review record is testimony or a surveyor
+    # record, never a case-record value a claim could be "located" in
     values = [str(v) for k, v in (fields or {}).items()
               if k not in narrative and k != "_narrative_quality" and isinstance(v, (str, int, float))
-              and not str(k).startswith("fire_pp_")]
+              and not str(k).startswith(("fire_pp_", "fire_eyewitness", "_statement_"))
+              and not (s_map and k in ("_canonical_fact_ledger", "_fire_loss_brief"))]
+    if s_map:
+        # the fact ledger and the loss brief carry every document's facts, the statement's
+        # included: statement facts are testimony, never a case-record value a claim is
+        # located in. The ledger keeps its other documents' entries; the brief (a digest --
+        # the claim documents speak in their own passages) is left out whole
+        try:
+            _led = json.loads((fields or {}).get("_canonical_fact_ledger") or "[]")
+            values.append(json.dumps([r for r in _led if isinstance(r, dict)
+                                      and str(r.get("source") or "") not in s_map], ensure_ascii=False))
+        except (TypeError, ValueError):
+            pass
     qty = []
     for ln in str((fields or {}).get("item_quantity") or "").split("\n"):
         m = _QTY_LINE.search(ln.strip())
@@ -1434,17 +2254,68 @@ def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
     unver = [x.get("amount") for x in _json_list((fields or {}).get(_ER.UNVERIFIED_AMOUNTS_KEY))
              if isinstance(x, dict)]
     labels = {d: _ER.doc_label(repo, d) for d in {d for d, _, _ in passages}}
-    return Evidence(passages, values, qty, received, requested, times,
+    from backend.rag.statement_fidelity import is_text_key
+    # Fire ILA: premises of an incident site the documents give other than the place
+    # of loss on record (repo_fill.incident_locations)
+    inc_prem = set()
+    if fire_ila:
+        from backend.rag.loc_match import location_match
+        place = str((fields or {}).get("fire_loss_location") or (fields or {}).get("location_of_loss") or "")
+        for r in _json_list((fields or {}).get("_incident_locations")):
+            v = str((r or {}).get("value") or "") if isinstance(r, dict) else ""
+            if v and place and not location_match(place, v)[0]:
+                inc_prem |= {w for w in re.findall(r"[a-z]+", v.lower()) if w in _PREMISES_SYNONYMS}
+    # what a source other than the statement records (statement-only content, Fire ILA):
+    # the case record's own values -- never a derived note that can quote the statement --
+    # and, for About the Insured, the policy documents' text
+    record = [str(v) for k, v in (fields or {}).items() if isinstance(v, (str, int, float))
+              and (k in CASE_RECORD_KEYS
+                   or str(((prov or {}).get(k) or {}).get("source") or "") in ("website_api", "api"))]
+    ex_docs = {str(x).strip() for x in exclude_docs}
+    contract = ([(d, p, t) for d, p, t in passages_from_bundle(str((repo or {}).get("_cache_bundle") or ""))
+                 if d in ex_docs]
+                # the policy as READ (its structured particulars): the bundle may carry no policy
+                # text at all, and a financier / occupancy the statement also names is still the
+                # policy's fact
+                + [("policy", None, str((fields or {}).get(k))) for k in POLICY_FACT_KEYS
+                   if str((fields or {}).get(k) or "").strip()]) if fire_ila else []
+    return Evidence(passages, values, qty, received, requested, times, incident_premises=inc_prem,
+                    record_values=record, contract_passages=contract,
                     testimony=testimony, intimation_dates=intim,
-                    statement_text=str((fields or {}).get("fire_eyewitness") or ""),
-                    doc_types=doc_types, statement_pending=bool(s_doc) and not testimony,
+                    statement_text="\n".join(str(v or "") for k, v in (fields or {}).items()
+                                             if is_text_key(k)),
+                    doc_types=doc_types, statement_pending=bool(s_map) and not testimony,
                     identifiers=[r for r in idents if isinstance(r, dict)],
                     event_conflicts=econf if isinstance(econf, dict) else {},
-                    unverified_amounts=unver, doc_labels=labels)
+                    unverified_amounts=unver, doc_labels=labels, fire_ila=fire_ila,
+                    unreliable_docs=_unreliable_docs(repo, fields, prov) if fire_ila else (),
+                    # the affected items as the table prints them: an item's own name is the
+                    # table's word, never an invented place or person
+                    name_extra="\n".join(str((fields or {}).get(k) or "") for k in (
+                        "item_quantity", "affected_items_specification", "affected_item_name",
+                        "fire_affected_items")),
+                    # the case record's date_of_appointment is the legacy name of its
+                    # INTIMATION date (case_api): an appointment date only from a
+                    # document or the surveyor
+                    appointment_dates=([str((fields or {}).get("date_of_appointment") or "")]
+                                       if str(((prov or {}).get("date_of_appointment") or {}).get("source")
+                                              or "") not in ("website_api", "api") else [])
+                    + [str(x.get("date") or "") for x in _json_list((fields or {}).get("_appointment_evidence"))
+                       if isinstance(x, dict)])
 
 
 # The case-record keys that hold the date the loss was intimated to the insurer.
 INTIMATION_DATE_KEYS = ("date_of_intimation", "intimation_date")
+# The case record's own keys (case_api's mapping of the website API claim record): a
+# source other than the statement whatever the provenance map says.
+CASE_RECORD_KEYS = frozenset((
+    "insured", "insurer", "ref_no", "date_of_appointment", "date_of_intimation", "policy_no",
+    "type_of_policy", "policy_period", "insurer_claim_no", "appointed_by", "date_of_survey",
+    "held_in_presence_of", "location_of_loss", "date_of_loss", "md_intimated_loss",
+    "cause_of_loss_brief", "intimate_person", "insured_claim_no"))
+# The policy's facts as read from the contract (deterministic, never the claim narrative):
+# a source of About the Insured, never of a loss fact.
+POLICY_FACT_KEYS = ("policy_particulars", "fire_policy_occupancy", "fire_risk_location", "fire_si_rows")
 
 
 # ── Typed event times ───────────────────────────────────────────────────────
@@ -1526,4 +2397,8 @@ if __name__ == "__main__":                                   # self-check, offli
     assert _check("A copy of the Udyam Certificate was received.", ev, fl, "x")
     assert _check("The loss was intimated on 02-10-2026 at 06:00 AM.", ev, fl, "x")
     assert sum_quantities([(20, "packets"), (124, "pcs"), (8, "pkt")]) == {"pkt": 28.0, "pcs": 124.0}
+    st = Evidence([("JIR", 1, "Fire at the shop; stock burnt.")], fire_ila=True, statement_pending=True,
+                  statement_text="I saw thick black smoke rising from the rear shed.")
+    assert _check("Thick black smoke was rising from the rear shed.", st, {"fire"}, "x")   # no figure
+    assert not _check("Stock was burnt at the shop.", st, {"fire"}, "x")
     print("narrative_guard self-check OK")

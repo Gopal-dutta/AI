@@ -1,0 +1,204 @@
+
+A  perils.json / claim_signals.json
+  PASS  A  every peril is a listed normalized_peril, once (24)
+  PASS  A  aliases are unique lower-case plain phrases (144)
+  PASS  A  a peril entry carries ONLY the peril and its aliases (no cover, family, section or policy mapping)
+  PASS  A  no cover / exclusion / admissibility / policy-family / section wording in the reference data []
+  PASS  A  no control characters in the reference data
+  PASS  A  no case / insurer / insured / place literal in claim.py or its reference data []
+  PASS  A  every source category has a default evidentiary status (describes provenance, not truth)
+  PASS  A  no source is 'confirmed' by default
+  PASS  A  reader doc types map to source categories; policy doc types are refused, never mapped
+  PASS  A  phase aliases name listed risk stages
+  PASS  A  subject aliases give listed family / category CANDIDATES
+  PASS  A  no family asserted for cable (an open insurance question stays open)
+  PASS  A  identifier labels use identifier kinds
+  PASS  A  expense_amount_kind -> claim amount kinds
+  PASS  A  salvage_amount_kind -> claim amount kinds
+  PASS  A  recovery_amount_kind -> claim amount kinds
+  PASS  A  no claim amount kind is a policy-side value concept
+  PASS  A  event type open; provenance / statuses closed
+
+E  events
+  PASS  E  fixture 1: one event, typed, one cause statement
+  PASS  E  fixture 1: peril candidate 'overturning' beside the verbatim wording
+  PASS  E  fixture 1: occurrence date + time (11:40 PM -> 23:40)
+  PASS  E  fixture 1: 'near' -> approximate location
+  PASS  E  fixture 1: subject verbatim + family / category candidates + serial
+  PASS  E  fixture 1: claim value parsed, raw kept, currency from its own marker
+  PASS  E  fixture 1: no phase evidence -> unknown
+  PASS  E  fixture 2/21: accident and post-accident theft are two events
+  PASS  E  fixture 2/21: each event keeps its own cause statements
+  PASS  E  fixture 2/21: the theft peril does not leak into the accident event
+  PASS  E  fixture 2/21: relation theft_after_event E1 -> E2
+  PASS  E  one subject in both events; damaged vs stolen counts kept per event
+  PASS  E  the one-line brief is NOT flattened from two events (reported_cause empty, peril unknown)
+  PASS  E  a relation to an unknown event is refused [unknown event]
+  PASS  E  an event never relates to itself
+  PASS  E  relation types are a closed generic list
+
+P  cause vs peril
+  PASS  P  fixture 3: 'rain entered' -> rain + water ingress candidates
+  PASS  P  fixture 3: wording verbatim; a survey observation is 'observed'
+  PASS  P  fixture 3: tarpaulin condition recorded as a fact, never a contractual effect
+  PASS  P  several candidates in wording order; derivation ontology_mapping names its input
+  PASS  P  a negated alias ('no fire') is not a candidate
+  PASS  P  'No 2' is a number abbreviation, never a negation
+  PASS  P  aliases match on word boundaries ('fall' never inside 'shortfall')
+  PASS  P  fixture 19: no alias -> the verbatim wording, recognition unknown (never the nearest peril)
+  PASS  P  fixture 19: the brief keeps the unknown term verbatim
+  PASS  P  'commissioning delayed' is not phase evidence (no 'during commissioning')
+  PASS  P  an unseen peril as a bare string is rejected (would pose as known)
+
+F  reported vs confirmed
+  PASS  F  fixture 4: site-reported bearing failure stays reported; OEM pending -> pending_confirmation
+  PASS  F  an OEM statement that is itself pending is never 'confirmed'
+  PASS  F  fixture 5: an OEM RCA conclusion is confirmed (a claim fact); the SCADA trip stays documented
+  PASS  F  'confirmed' asserted by the insured is refused [confirm]
+  PASS  F  'confirmed' needs a technical / RCA-level statement [confirm]
+  PASS  F  a confirmed OEM cause round-trips
+
+K  conflicting causes
+  PASS  K  fixture 10: driver vs police -> conflict_unresolved, both members
+  PASS  K  fixture 10: all three statements kept; the survey observation is a different level; no winner in the brief
+  PASS  K  driver / police / surveyor are different evidentiary levels (never merged)
+  PASS  K  two differently worded unknown causes: not comparable, both kept, nothing chosen
+  PASS  K  two sources naming the same peril: consistent
+  PASS  K  the brief never prefers the one recognised peril over an unrecognised statement
+  PASS  K  every statement naming the same one peril -> that peril in the brief
+
+D  dates / chronology
+  PASS  D  fixture 11: two occurrence dates -> DATE_CONFLICT, both kept, no loss date chosen
+  PASS  D  fixture 11: chronology keeps both dates with the conflict attached
+  PASS  D  fixture 11: elapsed days is not computed from conflicting inputs
+  PASS  D  fixture 26: discovery kept apart from occurrence (3 days later); the loss date is the occurrence
+  PASS  D  fixture 27: intimation 29 days after occurrence; the intimation date never becomes the loss date
+  PASS  D  fixture 27: elapsed days is a fact, no delay judgement
+  PASS  D  '05.08.2026' with no stated order stays ambiguous (both readings), nothing computed
+  PASS  D  an order the reader established (dmy) resolves it
+  PASS  D  a time from the same document joins its date
+  PASS  D  date known, time unknown
+  PASS  D  time parsing: a bare 'HH.MM' is not a time; am / pm honoured; impossible 12-hour times rejected
+  PASS  D  a month-precision date stays month precision (never padded to a day)
+
+L  locations
+  PASS  L  fixture 9: incident / survey / repair / storage places kept apart, never substituted
+  PASS  L  two incident places -> LOCATION_CONFLICT, precision conflicting, no loss location chosen
+  PASS  L  the same place stated more and less fully is not a conflict
+  PASS  L  a site identifier is read from the wording; an empty place is 'unknown'
+
+S  subjects / items / serials
+  PASS  S  fixture 8: three damaged items, verbatim
+  PASS  S  unknown subject matter stays verbatim (apples are never forced into a family)
+  PASS  S  a model number is an identifier, not an amount
+  PASS  S  fixture 24: an incomplete serial -> item_unresolved, kept, never completed
+  PASS  S  two serials for one subject -> IDENTIFIER_CONFLICT, both kept, both descriptions kept
+  PASS  S  vehicle / LR numbers read as identifiers
+  PASS  S  a label with no identifier-shaped value yields nothing
+  PASS  S  a fact about an undescribed subject is refused [subject]
+
+I  MD / BI
+  PASS  I  fixture 6: MD and BI are separate interests, each with its own facts
+  PASS  I  fixture 6: repair estimate and BI claim value kept apart, per event
+  PASS  I  fixture 7: physical damage retained although only BI is claimed (claim scope != loss scope)
+  PASS  I  'claimed' is never inferred; MD is never inferred from BI
+  PASS  I  contradictory 'claimed' statements -> FACT_CONFLICT; the field stays unknown (a later statement never wins)
+  PASS  I  claim interests use the closed interest vocabulary
+
+V  values / salvage / recovery
+  PASS  V  fixture 16: estimate and invoice are different concepts — both kept, no conflict
+  PASS  V  the same kind stated differently -> VALUE_CONFLICT; an unmarked figure gets no currency
+  PASS  V  fixture 17: repair vs replacement disagreement recorded; both estimates kept
+  PASS  V  fixture 15: offer / buyer offer / approved offer / realised / deduction never collapsed
+  PASS  V  fixture 15: different salvage kinds are not a conflict
+  PASS  V  fixture 15: the realised salvage carries its disposal date
+  PASS  V  recovery facts recorded (FIR date is a police-report date, never the loss date); no legal conclusion
+  PASS  V  no occurrence date stated -> LOSS_DATE_MISSING
+
+X  expenses
+  PASS  X  fixture 22: debris incurred, not claimed; amount kept as a claim-side cost
+  PASS  X  fixture 23: claimed but unsupported; incurred never inferred from claimed
+  PASS  X  an unseen expense head stays verbatim
+  PASS  X  no add-on response is stated — lifecycle facts only
+
+Q  quantities
+  PASS  Q  fixture 12: approximate quantity keeps its figure, unit and approximation
+  PASS  Q  cable gets no subject-family candidate (left open)
+  PASS  Q  fixture 13: 990 dispatched / 642 recovered / 45 broken: difference 348 kept, overlap unknown -> unresolved, all facts kept
+  PASS  Q  a printed shortage equal to the difference is consistent
+  PASS  Q  two dispatch counts -> QUANTITY_CONFLICT; the tally is not forced
+
+O  overloading arithmetic
+  PASS  O  fixture 18: payload 10,500 kg, excess 3,800 kg, 36.19 %
+  PASS  O  every calculation names its inputs and keeps them verbatim
+  PASS  O  no breach / tolerance / admissibility conclusion anywhere
+  PASS  O  a unitless figure is never assumed to share the other's unit
+  PASS  O  two GVW readings -> no payload computed, conflict recorded
+
+B  BI / SCADA
+  PASS  B  fixture 29: shutdown and restart dates + times from SCADA
+  PASS  B  fixture 29: 25 days elapsed (fact); no BI payable is computed
+  PASS  B  fixture 29: generation / tariff inputs preserved; no indemnity arithmetic
+  PASS  B  a shutdown start is never taken as the occurrence date
+
+H  photographs
+  PASS  H  fixture 28: photo metadata + observation verbatim
+  PASS  H  fixture 28: a photograph creates no cause statement and no peril (no causal inference)
+  PASS  H  the photo timestamp is in the chronology
+
+T  third party / transhipment / phase
+  PASS  T  fixture 30: third-party property damage event recorded
+  PASS  T  fixture 14: transhipment after the accident is its own event; vehicle number never read as a figure
+  PASS  T  fixture 25: loss phase unknown when unstated
+  PASS  T  phase from claim evidence ('testing run'), with its wording
+  PASS  T  two phases stated -> conflicting, both kept
+
+N  policy independence / separation
+  PASS  N  build_claim_model takes the claim statements only — no policy input exists
+  PASS  N  claim.py reads no policy stage (layout / grounding / reconcile / state / roles)
+  PASS  N  fixture 20: the same claim normalises identically under a different policy context (SCHEDULE Sum Insured: ...)
+  PASS  N  fixture 20: the same claim normalises identically under a different policy context (POLICY SCHEDULE Machin...)
+  PASS  N  a claim figure equal to a policy figure stays claim_value (never policy_si)
+  PASS  N  a policy document is never claim evidence [CLAIM_SOURCE_NOT_CLAIM]
+  PASS  N  a claim source can never be a policy / endorsement document
+  PASS  N  a claim amount can never be policy_si
+  PASS  N  claim amount kinds are closed (no sublimit)
+  PASS  N  a claim amount's kind and concept agree [concept]
+
+J  model / serialisation
+  PASS  J  every fixture model round-trips through JSON unchanged (28)
+  PASS  J  the claim key is a stable hash of the claim facts
+  PASS  J  different claims, different keys
+  PASS  J  a dangling fact id is rejected [C99]
+  PASS  J  duplicate fact ids are rejected [duplicate]
+  PASS  J  a conflict names at least two facts or its one subject [conflict]
+  PASS  J  date roles are closed (no generic 'loss')
+  PASS  J  exactness is closed
+  PASS  J  calculation kinds are closed (no breach check)
+  PASS  J  the P1 claim_truth shape still loads (additive change)
+  PASS  J  no ClaimModel field uses a coverage / admissibility / SI / excess vocabulary []
+
+R  real-corpus classes as synthetic regressions
+  PASS  R  '18th of August 2026' is a day; a month reading compatible with the day is not a conflict
+  PASS  R  two invoices / two survey visits are separate facts, not conflicts (only singular claim facts conflict)
+  PASS  R  'fire due to short circuit' joins fire and short circuit (one causal account, no conflict)
+  PASS  R  a registered loss category is its own level, never compared with a narrative cause
+  PASS  R  two different loss categories still conflict (within their level)
+  PASS  R  a from / to date field keeps every reading and no single value
+  PASS  R  OCR / spelling variants and shorter addresses are not a conflict; no single place is chosen either
+  PASS  R  a counted sum of money keeps its figure and currency as the unit
+  PASS  R  'took away' is theft wording; mere entry is not forced to a peril (stays verbatim)
+  PASS  R  a quantity in words is kept verbatim, figure unknown (never guessed)
+
+C  real corpus: stored claim-side field sets + API records
+  SKIP  no storage/doc_repo on this machine
+
+Z  no coverage decision / offline / unwired
+  PASS  Z  claim.py: no coverage / admissibility / SI / excess / breach identifier []
+  PASS  Z  claim.py imports no provider / pipeline / network module ['__future__', 'backend.policy_engine', 'datetime', 'decimal', 'functools', 'hashlib', 'io', 'json', 'os', 're', 'typing']
+  PASS  Z  no coverage / admissibility value in any fixture model
+  PASS  Z  POLICY_ENGINE still defaults to v1
+  PASS  Z  only the approved P7 integration points name the engine, through their approved names (plan 15.1) []
+  PASS  Z  no classifier / provider path in P5 (the optional call is deferred)
+
+159 checks, 0 failed

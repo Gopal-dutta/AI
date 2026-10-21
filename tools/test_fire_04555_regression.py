@@ -602,20 +602,35 @@ ok(R._fire_dates("02/03-Oct-2026") == "02-10-2026 & 03-10-2026"
    and R._fire_dates("02/03/2026") == "02-03-2026",
    "E8b day lists against one month are each a date, a range stays a range, dd/mm/yyyy untouched")
 _pre = SEC["preamble"]["paras"][0]
-ok(_pre.startswith("We carried out physical inspection") and "02-10-2026, 03-10-2026 & 04-10-2026" in _pre
-   and "formal appointment from your office was received vide email dated 05-10-2026" in _pre
-   and "Pursuant to" not in _pre, "E9 an instruction dated after the survey never 'caused' it")
+# 2026-10-14 (Fire ILA statement / evidence-role pass): the case record's INTIMATION
+# date is not a deputation mail's date -- with no appointment mail on record the
+# preamble names no mail date at all (it used to print the intimation date as one).
+ok("vide email dated" not in _pre and "05-10-2026" not in _pre
+   and "02-10-2026, 03-10-2026 & 04-10-2026" in _pre,
+   "E9 an intimation date is never stated as an appointment mail's date")
+_apm = R.compose_fire_ila(dict(REP, raw_fields=dict(REP["raw_fields"], _appointment_evidence=json.dumps(
+    [{"date": "05-10-2026", "document": "qz_mail.pdf", "page": 1, "excerpt": "appoint you"}]))))
+_pre2 = [s for s in _apm["sections"] if s["key"] == "preamble"][0]["paras"][0]
+ok(_pre2.startswith("We carried out physical inspection") and "02-10-2026, 03-10-2026 & 04-10-2026" in _pre2
+   and "formal appointment from your office was received vide email dated 05-10-2026" in _pre2
+   and "Pursuant to" not in _pre2, "E9b an appointment mail dated after the survey never 'caused' it")
 ok("eyewitness" not in SEC,
    "E10 narrative-only testimony without a source statement record is omitted")
 ok("short circuit" not in PUR["CAUSE OF LOSS"].lower() and RN.FIRE_CAUSE_OPEN in PUR["CAUSE OF LOSS"],
    "E11 cause of loss stays 'not established'")
-ok(R.FIRE_EST_LOSS_LABEL in CLAIM and "LOSS CLAIMED" not in CLAIM
-   and CLAIM[R.FIRE_EST_LOSS_LABEL] == "Rs. 10,40,00,000",
-   "E12 the estimate is labelled an estimate, never LOSS CLAIMED (no claim bill)")
+# 2026-10-14: Claim Details closes with LOSS CLAIMED and PROVISION AMOUNT only; the
+# estimate as intimated is stated in the Insured's Claim sentence, never as a row and
+# never as the formal claim (it used to print as ESTIMATED LOSS (AS INTIMATED)).
+_ins = " ".join(SEC["insured_claim"]["paras"])
+ok(R.FIRE_EST_LOSS_LABEL not in CLAIM and CLAIM.get("LOSS CLAIMED") == R.FIRE_LOSS_CLAIMED_NONE
+   and "an estimated loss of Rs. 10,40,00,000" in _ins and list(CLAIM)[-2:] == ["LOSS CLAIMED", "PROVISION AMOUNT"],
+   "E12 the estimate is an estimate (Insured's Claim), never LOSS CLAIMED (no claim bill)")
 _est = R.compose_fire_ila(dict(REP, raw_fields=dict(REP["raw_fields"], claim_bill_amount="98,00,000")))
 _c2 = {r["label"]: r["value"] for r in _est["sections"][0]["rows"]}
-ok(_c2.get("LOSS CLAIMED") == "Rs. 98,00,000" and _c2.get(R.FIRE_EST_LOSS_LABEL) == "Rs. 10,40,00,000",
-   "E13 a claim bill prints as LOSS CLAIMED beside the estimate, neither replacing the other")
+_i2 = " ".join(p for s in _est["sections"] if s["key"] == "insured_claim" for p in s["paras"])
+ok(_c2.get("LOSS CLAIMED") == "Rs. 98,00,000" and R.FIRE_EST_LOSS_LABEL not in _c2
+   and "an estimated loss of Rs. 10,40,00,000" in _i2,
+   "E13 a claim bill prints as LOSS CLAIMED; the estimate stays the estimate, neither replacing the other")
 ok(SEC["status"]["paras"] == [R.FIRE_LOR_PENDING] and "We have shared" not in SEC["status"]["paras"][0],
    "E14 'LOR will be shared' never becomes 'LOR has been shared'")
 _lor = R.compose_fire_ila(dict(REP, raw_fields=dict(REP["raw_fields"], lor_date="07 Oct 2026")))
@@ -691,11 +706,11 @@ if _layout_err is None:
     for probe in (CLM_A, "Rs. 15,60,00,000", "Rs. 6,50,00,000", "Rs. 55,00,000", POL_B, CLM_B,
                   "of which 3 Nos. totally damaged and 9 Nos. partially damaged",
                   "02-10-2026, 03-10-2026 & 04-10-2026", R.FIRE_LOR_PENDING,
-                  "1. 5% of each claim", "formal appointment from your office",
+                  "1. 5% of each claim", "Pursuant to the instructions received from your office",
                   RN.FIRE_CAUSE_OPEN, "Repaired bumper set 45"):
         ok(flat(probe) in PDF_TXT and flat(probe) in DOCX_TXT, "F5 PDF == DOCX: %s" % probe[:60])
     for bad in ("Page 2 of 4", "short circuit", "We have shared our List", "Awaited", "extinguisher",
-                "LOSS CLAIMED", "Hose reel"):
+                "ESTIMATED LOSS (AS INTIMATED)", "Hose reel"):
         ok(bad.lower() not in PDF_TXT.lower() and bad.lower() not in DOCX_TXT.lower(),
            "F6 neither prints %r" % bad)
 

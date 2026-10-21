@@ -1,0 +1,649 @@
+{
+  "stage": "POST_RENDER",
+  "material_facts": 90,
+  "accounted": 90,
+  "unaccounted": 0,
+  "pending": 0,
+  "dispositions": {
+    "STRUCTURED_FIELD": 89,
+    "OWNER_NARRATIVE": 1
+  },
+  "withheld_but_printed": 0,
+  "supported_fields_missing": 0,
+  "artifact": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_pupc4m26\\reports\\9ad5063a1cfc491eb445776554e8c3aa\\AKG_ILA_20261012_153319_c0c75e0c004a.docx",
+  "sha256": "3485e20ff5546c47a61782430f12af7a83d7a6eafa18618459c4036c25ce23ee",
+  "passed": true,
+  "failed": [],
+  "facts": [
+    {
+      "fact_id": "345daea83ead63ba4d89ac1c",
+      "semantic_type": "date_of_loss",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "0fe718032a002d918af56500",
+      "semantic_type": "location_of_loss",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "3a4d4e2eda1397ebf4e9da94",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "fc832d7f6434b1b97a5e12e2",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "df2f3826d8e525ccdb2c3f0c",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "7b44a96dd0d6474ab79b0d53",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "e9c5859c51601f8aa62cc574",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "150faeb4bf9b66d37be7e6dd",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "623c05c0c9f18ae87fe9b71f",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "72019f0b9dc2d46b1c7faa91",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "82c73d7ed16edca6090e299f",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "f66a60e73fdc5f29cdedb729",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "2d9eb91f0bf08c687262ce08",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "1ad6c03aa2367898add635a0",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "67ce304fca940964c8c1cf8b",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "d2598a9bde23411a53ffb865",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "ae376953c0833e248dc99287",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "a4df5587f57fb2358c3baef1",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "82d4991317708a4485c9e502",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "9678c1498488b68cdd73c813",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "b294275421b2980643bb946c",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "58d10063ec8a555d860cdd35",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "63ff99431ec591851f3314dd",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "376b90ac4f4da1f846aae5c6",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "789c1ff9b947d608513e1da4",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "bb097dc97c697fc2967564ac",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "1df52a115fa52362341df46e",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "6ac2443ad19705bef407f9f9",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "cd50393864fc1b2912632c8c",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "8cdd643f80d0a314b50a5078",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "5fda610c5695635d92596054",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "05205103eaea859b31c02505",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "b7b542b403dd256e6a1d7704",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "ae25949fc2e4132384e029e5",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "1746a35f01f43c0e70a0d729",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "35c420b58091545914b250bb",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "cbb26c778f8bd839c354d016",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "33a9ff159345e1afd8e76e22",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "0ac02a137e26a71b2a9476be",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "5ef9f2ee4b1de53bc194e4ac",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "f79cb2832cfd1904115b39d5",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "7bbde649f7df9d5a12097054",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "fb6fb283a0c53b85c09b3c66",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "1a4ab7927778ede1e8fb7d98",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "eeefe71a4943b72ee8898158",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "f7b09731808236084f3615f9",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "540c4e678d86d1560758fcf6",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "1193932fb112d9861b57d364",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "8ce0a0a28ab729e013a99525",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "7718347714a166b49a66d895",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "2306f51b9758e6c5b87b7fc5",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "008cbcb3b0ab3769756abee6",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "5e0dce0a17c3223bd93a0e30",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "580cbbb01c7133699ee3bcd4",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "b7cf15e1032769a2e3959cf2",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "31889ffcdc0f32557172299d",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "2969388d8a3c388e3cdf4bcd",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "9a0b93d7f7a7604b6f6f8ec5",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "9304ad2d0affeafa1d4a6821",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "322ec2e4416e65cf503328a8",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "b58446fb65aaa1fc13d83ff0",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "0501b3bada367000fbd831f9",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "3c460ec2187c90d20c5736e5",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "785b0b183200f3c52fba9b18",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "1606d428fa2f7414a0bd30b1",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "bb4ad255156cbdd0e582a008",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "4875136a9ac09ec7e990ac98",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "887cc2101d9ffc5453a9d091",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "de1ed265e4810439e0720b97",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "0a4f20efc57dbc6c1efafeb5",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "8d4a1d2bd2b832776fa5a83e",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "979344ef4f39f021bea927fb",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "40fd720e0cb812c5444309ea",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "0e893e2ecf0e8aff8988da23",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "4454eb92c2881ecae4aab8b8",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "9a465406b0b76b02cb66f5ee",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "62b45b728ca3ac0cd36e62da",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "45f9c591c139cc47f733d397",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "d2c41e2fb04b69927259ff24",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "f644ed719e3fd92dc0a49d20",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "cb7a0f91c4ee94bb5cded1bf",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "52ebde32bb25c3b946d59c3b",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "819589a4914aa36320d79d46",
+      "semantic_type": "reported_loss",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "OWNER_NARRATIVE"
+    },
+    {
+      "fact_id": "0c63743cfb2df30c1681cb1b",
+      "semantic_type": "policy_excess_candidate",
+      "source": "policy.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "3c994900131e6e0690b85975",
+      "semantic_type": "policy_no",
+      "source": "policy.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "5f839048f718c74c044d266e",
+      "semantic_type": "policy_period",
+      "source": "policy.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "81c22d50fcdab1142a2efaad",
+      "semantic_type": "insured",
+      "source": "policy.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "480be10854f814a32b167197",
+      "semantic_type": "insurer",
+      "source": "policy.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "42fcc9b4b0746d0a03a8ee29",
+      "semantic_type": "type_of_policy",
+      "source": "policy.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "8b1e30f05f2566d5afef6a00",
+      "semantic_type": "sum_insured_rows",
+      "source": "policy.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    }
+  ]
+}

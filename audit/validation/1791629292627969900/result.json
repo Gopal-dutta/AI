@@ -1,0 +1,116 @@
+{
+  "tier": "component",
+  "subsystem": null,
+  "suites": [
+    {
+      "suite": "test_quality_gate",
+      "return_code": 1,
+      "duration_s": 11.421,
+      "checks": 144,
+      "failed_checks": 1,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629292627969900\\test_quality_gate.log",
+      "passed": false
+    },
+    {
+      "suite": "test_document_agnostic",
+      "return_code": 1,
+      "duration_s": 7.86,
+      "checks": 359,
+      "failed_checks": 37,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629292627969900\\test_document_agnostic.log",
+      "passed": false
+    },
+    {
+      "suite": "test_common_layer",
+      "return_code": 0,
+      "duration_s": 6.687,
+      "checks": 171,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629292627969900\\test_common_layer.log",
+      "passed": true
+    },
+    {
+      "suite": "test_xlsx_path",
+      "return_code": 1,
+      "duration_s": 6.25,
+      "checks": 194,
+      "failed_checks": 18,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629292627969900\\test_xlsx_path.log",
+      "passed": false
+    },
+    {
+      "suite": "test_report_reuse",
+      "return_code": 0,
+      "duration_s": 3.235,
+      "checks": 19,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629292627969900\\test_report_reuse.log",
+      "passed": true
+    }
+  ],
+  "static": [],
+  "real_provider_calls": 0,
+  "note": "isolated source copy; no saved real cases are available to these suites",
+  "diff_check": 0,
+  "python_files_parsed": 220,
+  "sandbox": "C:\\Users\\hp\\AppData\\Local\\Temp\\akg_validation_jg4u1ufr",
+  "duration_s": 37.657,
+  "failures": 3,
+  "top_20_slowest": [
+    {
+      "suite": "test_quality_gate",
+      "return_code": 1,
+      "duration_s": 11.421,
+      "checks": 144,
+      "failed_checks": 1,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629292627969900\\test_quality_gate.log",
+      "passed": false
+    },
+    {
+      "suite": "test_document_agnostic",
+      "return_code": 1,
+      "duration_s": 7.86,
+      "checks": 359,
+      "failed_checks": 37,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629292627969900\\test_document_agnostic.log",
+      "passed": false
+    },
+    {
+      "suite": "test_common_layer",
+      "return_code": 0,
+      "duration_s": 6.687,
+      "checks": 171,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629292627969900\\test_common_layer.log",
+      "passed": true
+    },
+    {
+      "suite": "test_xlsx_path",
+      "return_code": 1,
+      "duration_s": 6.25,
+      "checks": 194,
+      "failed_checks": 18,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629292627969900\\test_xlsx_path.log",
+      "passed": false
+    },
+    {
+      "suite": "test_report_reuse",
+      "return_code": 0,
+      "duration_s": 3.235,
+      "checks": 19,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629292627969900\\test_report_reuse.log",
+      "passed": true
+    }
+  ]
+}

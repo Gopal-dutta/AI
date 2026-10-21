@@ -1,0 +1,140 @@
+{
+  "input_manifest": {
+    "acceptance_gate.json": "dfa76477c197c3d5b4ac7b9fe37eb9113569ef62d55d096d557535a3ca4addcc",
+    "case_lookup.json": "135e29b9c5a7d7e2438f5a3ff4ea9778d3a9330b002525cce03bd87edc81269d",
+    "case_resolution.json": "7a40495c1900c55f837516d6b1c3061d2336b588ba32e83ed35e9d4e97eb296f",
+    "Container Movement Report.jpeg.pipeline_input_evidence.json": "510921d9c5f0972b76d21ecfaab410d034eb808da3afeca432ef295aa6648f2b",
+    "Container Movement Report.jpeg.raw_ocr.json": "3d1aafb82f26edb73897b26dcea76a715f7c7b70a6090967a4a68578e7c3a249",
+    "Container Movement Report.jpeg.verified_evidence.json": "786bec0ed05de6f1d33d27a5f2e2ea45d4ec5481c8984eae18fe9f50efa336d5",
+    "DeStuffing Report.jpg.raw_ocr.json": "26e4891ae1a86c31f9fb4f39d6e13eaf231c413cf160616169669f28d70d0234",
+    "DeStuffing Report.jpg.verified_evidence.json": "c111d5b1ff5813ccc5a2adabea35bd7e11f6fae2d597b37680641b7ac6f84493",
+    "doc_repo.json": "0ebf5f4e62e26ee5d8322bccc1b68a70c4e5b2bee1d88d001025d9ebde8617e0",
+    "evidence_input_method.json": "4801c0ca12bf9743ea5c4e71fef064439dfa75dce289f983b7c39f728312eb71",
+    "final_validation.json": "9aa626a3f36f2a01b5f22be4e2636160c331b80932efc4df013f2f94e2bf2d62",
+    "health.json": "e4855e2ebb7b8fdbe62d54b3c4e9088a10075e0863dfd1cd02768b0c44c602c5",
+    "human_verified_ocr_corrections.json": "68437cb8e487d007ed7e7f01faebade2c4d77ad02f48e8aabb0320c9f33fbe4b",
+    "Incident Note.jpg.raw_ocr.json": "50779a6b85f10303f51561ff346056a98f53a0eaddfe47a57de47b54edcbddb2",
+    "Incident Note.jpg.verified_evidence.json": "76a1a856fc6cd717352173c922d84e79e55f25f3b894efdfb997344596dd2ce4",
+    "ingestion.json": "4c408cb06cd9c3cca805fb8c93e40181da05056060e969342435a80b48eb2bc5",
+    "JIR.pdf.raw_ocr.json": "76906e9f877afac8ac3b006c4978973471af4d640c900c4eb72f2faa0931ddee",
+    "JIR.pdf.verified_evidence.json": "45111da501921e834feab06f24caca855207cbd851e7449dff6a22f06588c2e6",
+    "llm_ledger.json": "b8f85cad0c45e791e1fe2a6045a29aea3bf80a73ea05546308e4c6a5fdea6fb1",
+    "llm_stats.json": "3f8e570e64cb0827159079f8c3c08463056566611bb68fddfa4c6443ff597b50",
+    "material_fact_audit.json": "8c27992fdb4ad35314472881aef53118f45d55ca7bd4f574a0157490455ba5b7",
+    "material_ocr_review.json": "0c0d6d014ca22d1ebaad0d84fda12bf595667b0bede009d638eb788505d88f39",
+    "MOM.pdf.raw_ocr.json": "1dd417bc4c1957d86d7d60d07c6ec6cd2e31eaa3b86dc5629ab24111239653e5",
+    "MOM.pdf.verified_evidence.json": "80bcaed482e4cf473e4343cc89594e81dbcc89d72dfc5999310f118636c61236",
+    "native_policy_precheck.json": "2da9e641d8fda2a6841af3ac2a50a16c145198cab32c09830bccc2556699bea2",
+    "Policy.pdf.raw_ocr.json": "94886de5c36cc1ac68679bc84ddbd08cb2f6ac002f6f8ba9bfaab2645cf6d345",
+    "Policy.pdf.verified_evidence.json": "afbcf4da054dc64f19900da72ebbe64c09417ab29c411fd49216af9a966368d6",
+    "policy_source_vs_report.json": "40d04f305f003e4947e3cedf584298e21c0e0ca14f5fcb62c8aacd6295795c78",
+    "prefetch.json": "135bf5ab6762192e24d9ac5d9a0ac827f4e09063153442501a72b778d85f85fa",
+    "remaining_defects.json": "23c11f79e2a47e498c0387544388ea09cedb4fb5ecf0861d67b5b63ee1fccc32",
+    "repo_after.json": "c0d8c291d231a9b4fb464f87e04dc35442fd8e52332398af21c7e077c0867256",
+    "run_ledger.json": "de3531fb46739904a74fdd02b4547063c1b542a934d37c1d60af89c6c462f04f",
+    "source_integrity.json": "c3e21df4cb7a3ac7d81cb77e87bc91832973ac49541740858407758c8e0a652e",
+    "source_manifest_after.json": "56d798371d1dfb87bd50cbb2e3cd3b2c8185c23e0a9006943dd35d530a7b7a11",
+    "source_manifest_before.json": "56d798371d1dfb87bd50cbb2e3cd3b2c8185c23e0a9006943dd35d530a7b7a11",
+    "source_state.json": "3b5f5e97f8b58a83027e0cb014c74ce61a3ceeb0334f88ea4e10312c76d193b3",
+    "stop.json": "0a1e75acff744fa0dd0ebf5e7f3901fbc64cf02c2ec3e3e9e13509492838ae79",
+    "strict_run.json": "b1eee9814983da02fa4c3c5accd91235735ac9ca93ad8d1672346e8383d06d6e",
+    "structured_field_audit.json": "cfbb5c05f45bbe1ee85f9478b307687bda71dd41dcfe7079d6e58fdf76e483aa",
+    "usd_after.json": "af7b5a191f6f6e82735ba8dd778909c180fd1ab2ef8d78c1dcced05ca0da1ccf",
+    "usd_before.json": "6eba83cd01fd31b4da99a59a737dde5c96a4ed7586b700c40791f3233206beaa"
+  },
+  "historical_defect_count": 6,
+  "trace": [
+    {
+      "field": "SUPPORTED_SI_NOT_POPULATED",
+      "source": "Policy.pdf pages 1 and 7",
+      "source_value": null,
+      "historical_prefetch_value": null,
+      "historical_finding": {
+        "code": "SUPPORTED_SI_NOT_POPULATED",
+        "source": "Policy.pdf pages 1 and 7",
+        "report_value": null
+      },
+      "canonical": "STAGE_UNAVAILABLE",
+      "builder": "STAGE_UNAVAILABLE",
+      "docx": "STAGE_UNAVAILABLE",
+      "pdf": "STAGE_UNAVAILABLE"
+    },
+    {
+      "field": "fire_time_of_loss",
+      "source": "MOM.pdf Time Held",
+      "source_value": "3:30 meeting time",
+      "historical_prefetch_value": "3:30",
+      "historical_finding": {
+        "code": "MEETING_TIME_AS_LOSS_TIME",
+        "source": "MOM.pdf Time Held",
+        "source_value": "3:30 meeting time",
+        "report_key": "fire_time_of_loss",
+        "report_value": "3:30"
+      },
+      "canonical": "STAGE_UNAVAILABLE",
+      "builder": "STAGE_UNAVAILABLE",
+      "docx": "STAGE_UNAVAILABLE",
+      "pdf": "STAGE_UNAVAILABLE"
+    },
+    {
+      "field": "CCTV_STATUS_TRUNCATED",
+      "source": "",
+      "source_value": null,
+      "historical_prefetch_value": "footage of the incident; however, the insured/representative informed us that the CCTV system was n",
+      "historical_finding": {
+        "code": "CCTV_STATUS_TRUNCATED",
+        "report_value": "footage of the incident; however, the insured/representative informed us that the CCTV system was n"
+      },
+      "canonical": "STAGE_UNAVAILABLE",
+      "builder": "STAGE_UNAVAILABLE",
+      "docx": "STAGE_UNAVAILABLE",
+      "pdf": "STAGE_UNAVAILABLE"
+    },
+    {
+      "field": "POLICY_SCHEDULE_REPORTED_NOT_SUPPLIED",
+      "source": "",
+      "source_value": null,
+      "historical_prefetch_value": "not supplied",
+      "historical_finding": {
+        "code": "POLICY_SCHEDULE_REPORTED_NOT_SUPPLIED",
+        "report_value": "not supplied"
+      },
+      "canonical": "STAGE_UNAVAILABLE",
+      "builder": "STAGE_UNAVAILABLE",
+      "docx": "STAGE_UNAVAILABLE",
+      "pdf": "STAGE_UNAVAILABLE"
+    },
+    {
+      "field": "INITIAL_ESTIMATE_NOT_DISTINGUISHED_FROM_API_INTIMATION",
+      "source": "",
+      "source_value": null,
+      "historical_prefetch_value": null,
+      "historical_finding": {
+        "code": "INITIAL_ESTIMATE_NOT_DISTINGUISHED_FROM_API_INTIMATION",
+        "MOM_estimate": "Rs.2,00,000",
+        "api_intimation": "270,000.00",
+        "claim_prose": "Insured have claimed an amount of INR 270,000 against loss of Accident. However, their final claim bill along with supporting records are yet to be submitted."
+      },
+      "canonical": "STAGE_UNAVAILABLE",
+      "builder": "STAGE_UNAVAILABLE",
+      "docx": "STAGE_UNAVAILABLE",
+      "pdf": "STAGE_UNAVAILABLE"
+    },
+    {
+      "field": "PERCENTAGE_EXCESS_CANDIDATES_MISSING",
+      "source": "",
+      "source_value": null,
+      "historical_prefetch_value": null,
+      "historical_finding": {
+        "code": "PERCENTAGE_EXCESS_CANDIDATES_MISSING",
+        "source_clause_count": 5,
+        "candidate_count": 2
+      },
+      "canonical": "STAGE_UNAVAILABLE",
+      "builder": "STAGE_UNAVAILABLE",
+      "docx": "STAGE_UNAVAILABLE",
+      "pdf": "STAGE_UNAVAILABLE"
+    }
+  ],
+  "note": "Historical prefetch-only audit stopped before canonical report/render. No current output or repaired end-to-end result is inferred from these artifacts."
+}

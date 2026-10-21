@@ -1,0 +1,12 @@
+{
+ "baseline_snapshot (previous pass final, snapshot_now.json)": "64d55ee7f37abbbd097cc1195d7bb8d08949a12474f8bd9eff61b7e0106626a5",
+ "frozen_snapshot (this pass final)": "dad115e2c04ad05d29b1869cdb29130d362c7c185c3fe43edc570a1b2f544760",
+ "changed_in_this_pass": [
+  "CLAUDE.md",
+  "backend/api/report.py",
+  "backend/rag/narrative_guard.py",
+  "tools/test_fire_ila_display_rules.py",
+  "tools/test_narrative_quality.py"
+ ],
+ "new_files_in_this_pass": []
+}

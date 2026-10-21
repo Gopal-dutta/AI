@@ -1,0 +1,116 @@
+  PASS  P0-1 erection_commissioning_date is filled by repo_fill
+  PASS  P0-1 _ear_claim_note fires on all four documented branches
+  PASS  P0-2 no future timeout shorter than OPENAI_TIMEOUT
+  PASS  P0-4 llm failures are counted and surfaced
+  PASS  P0-5 sanitize_id blocks traversal
+  PASS  P0-6 no hardcoded D:/New_2.0 image paths
+  PASS  P1-1 every non-narrative schema key has a repo_fill mapping
+  PASS  P1-2 no hardcoded insurer/insured names in report_schema
+  PASS  P3 FSR assessment fields are in the FSR schema
+  PASS  P4 _normalize_si_rows handles v2, v1 and legacy shapes
+  PASS  P4 blank SI amount prints Nil, policy's own wording is kept verbatim
+  PASS  P4 position-keyed SI state is cleared on re-extraction
+  PASS  P5 co-insurance role is rendered and shares are validated
+  PASS  P6 clause catalogue matches exactly, suggests cautiously, never invents
+  PASS  P6 OCR line-wraps are folded back into one clause
+  PASS  P6 one policy item lives in exactly one list
+  PASS  P6 an add-on's excess column is not turned into a policy excess entry
+  PASS  P6 policy list keys render markup so <b> is not printed literally
+  PASS  P7 report extraction reads every uploaded file type
+  PASS  P7 documents are classified once and the label is shared
+  PASS  P8 PDF and DOCX agree on Breach of Warranty and Photographs
+  PASS  P8 a ready prefetch is reusable across sub-types
+  PASS  P9 discrepancies reach the surveyor
+  PASS  P9 new validators flag, never repair
+  PASS  P9 endorsement is its own document type and supersedes the schedule
+  PASS  P9 chat fast path declines questions its facts do not cover
+  PASS  P12 delete_session_index removes the collection folder, not just the listing
+  PASS  P12 clear_workspace clears all six persistence layers
+  PASS  P12 the current report points back at its immutable snapshot
+2026-10-13 11:50:57.388 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-13 11:50:57.388 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-13 11:50:57.389 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-13 11:50:57.390 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-13 11:50:57.390 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+  PASS  U-1 the frontend payload keeps the whole Sum Insured row
+  PASS  U-2 the OCR cache is keyed by content, not by file path
+  PASS  U-3 a long document is read in page windows, never head-truncated
+  PASS  U-4 clearing a workspace clears the ref-keyed field cache too
+  PASS  U-5 the OCR page cap is reported, not silent
+  PASS  U-7 one prompt is one call, however many fields share it
+  PASS  U-8 chat cites the passages the answer was written from
+  PASS  U-9 no non-document content is merged into a document answer
+  PASS  U-11 new extraction candidates reach the review dropdown
+  PASS  U-12 a ready prefetch is not re-run without an explicit force
+  PASS  U-13 every LLM failure path registers, including Anthropic
+  PASS  U-15 replacing a document drops its prior vectors
+  PASS  U-16 repo provenance carries a page range, not just a filename
+  PASS  the frontend holds no second extraction or report-data path
+  PASS  V-1 extraction is given a DIGEST, not the full document bundle
+  PASS  V-2 every extraction call carries the text it must read
+  PASS  V-3 the constant field menu lives in the cached prefix, not each prompt
+  PASS  V-4 page windows overlap, cover every page, and stay disable-able
+  PASS  V-5 U-10 POLICY PARTICULARS is in the schema and in completeness
+  PASS  V-6 provider telemetry is recorded and resettable
+  PASS  V-7 the BM25 corpus cache is invalidated on re-ingest and on clear
+  PASS  V-8 stale-vector delete matches both Qdrant payload shapes
+  PASS  V-9 a truncated extraction answer keeps the fields that arrived
+  PASS  V-10 a long policy's structure pass is windowed and de-duplicated
+  PASS  V-11 a page-less document (DOCX/TXT) is still split, losslessly
+  PASS  W-1 engineering domain knowledge can never become case evidence
+  PASS  W-2 a detected engineering class never overrides the chosen sub-type
+  PASS  W-3 the orchestrator sizes windows from the real context budget
+  PASS  W-4 single-pass is chosen on cost but is ILLEGAL when a doc needs windows
+  PASS  W-5 splitting a window is lossless and terminates
+  PASS  W-6 an empty answer is DECOMPOSED, not re-sent as the same giant request
+policy_structure for doc1.pdf: 6 of 6 window(s) returned nothing (pages 1-1, 2-2, 3-3, 4-4, 5-5, 6-6) — clauses printed on those pages are NOT in this structure
+  PASS  W-7 model calls are bounded process-wide, across documents AND windows
+relevance re-judge answer for  was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+  PASS  W-8 relevance re-judgement changes the flag and NOTHING else
+  PASS  W-9 report values are no longer cut at 600 characters
+  PASS  W-10 the legacy policy-list extractors do not ellipsis-truncate
+  PASS  W-11 pages a run did not read are reported, not swallowed
+  PASS  W-12 sub-type auto-detection carries no case-specific hardcoding
+  PASS  W-13 domain vocabulary widens retrieval only, it never answers
+  PASS  W-14 the plan and profile endpoints are read-only
+  PASS  X-1 a truncated answer is never accepted as a complete one
+  PASS  X-2 the provider reports truncation to the caller
+  PASS  X-3 a truncated window is DECOMPOSED, not stored as the whole document
+  PASS  X-4 Sum Insured keeps the schedule's Section -> subsection -> item shape
+  PASS  X-5 a relevant Nil row prints; an unjudged one stays a candidate
+  PASS  X-6 relevant add-on limits are in the SI table; the section lists names
+  PASS  X-7 insured-level memory cannot carry case data between cases
+  PASS  X-8 unchanged content is not re-embedded
+  PASS  X-9 one provider-level governor bounds every LLM path
+  PASS  X-10 a failed repo stage recovers only that stage
+  PASS  X-11 no arbitrary source truncation is left in the extraction paths
+  PASS  X-12 the OCR page cap is opt-in and never silent
+  PASS  X-13 per-case accounting exists and never invents a measurement
+  PASS  X-14 nothing outside a case can be attributed to it
+  PASS  Y-1 a finished answer is reported complete
+OpenAI [fast] answer TRUNCATED at 1636 completion tokens — caller must treat it as incomplete
+OpenAI [fast] answer TRUNCATED at 1636 completion tokens — caller must treat it as incomplete
+  PASS  Y-2 VALID JSON with finish_reason=length is still INCOMPLETE
+OpenAI [fast] answer TRUNCATED at 1636 completion tokens — caller must treat it as incomplete
+  PASS  Y-3 Responses-API status=incomplete is truncation
+  PASS  Y-4 call_with_completion binds text and completion state together
+LLM answer was not valid JSON — recovering individual fields; the result is PARTIAL and any key the model never reached is absent, not empty
+  PASS  Y-5 a repaired or salvaged parse is never reported complete
+LLM answer was not valid JSON — recovering individual fields; the result is PARTIAL and any key the model never reached is absent, not empty
+  PASS  Y-6 a field the model never reached is MISSING, not empty
+  PASS  Y-7 a truncated SI array is not final data
+relevance re-judge answer for p.pdf was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+  PASS  Y-8 a truncated relevance batch changes no verdict
+  PASS  Y-9 truncated OCR cleanup cannot replace the source text
+  PASS  Y-10 truncated table formatting keeps the raw table
+LLM enrichment for POLICY was incomplete; keeping fields missing
+  PASS  Y-11 truncated field extraction populates nothing
+policy_structure for policy.pdf window 1 remains INCOMPLETE; partial rows are diagnostic only and will not be merged
+policy_structure for policy.pdf: 1 of 1 window(s) returned nothing (pages 1) — clauses printed on those pages are NOT in this structure
+  PASS  Y-12 an unrecoverable unit is reported, not silently absent
+  PASS  Y-13 the surveyor is told which units were not completed
+  PASS  Y-14 every call_with_completion site has the name in scope
+plan guards (P0-P12)
+
+
+all guards pass

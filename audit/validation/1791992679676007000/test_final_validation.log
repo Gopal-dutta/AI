@@ -1,0 +1,135 @@
+
+A. ILA Occurrence of Loss & Observation — rendered output
+---------------------------------------------------------
+  PASS  A1 nine distinct model points all print (no numeric cap)
+  PASS  A2 two supported points stay two (no padding)
+  PASS  A3 an empty answer produces no bullets
+  PASS  A4 the ILA prints ONE unlabelled occurrence block
+  PASS  A5 every model point AND the appended loss narrative print (nothing cut)  [6 rendered]
+  PASS  A5b every printed line carries the canonical bullet  [['• ILA point ', '• ILA point ', '• ILA point ', '• ILA point ', '• ILA point ', '• The transf']]
+  PASS  A6 the prompt states the evidence-driven guide, never a hard maximum
+  PASS  A7 the prompt forbids length quotas and keeps one material idea per point
+  PASS  A8 the prompt forbids padding
+  PASS  A9 the prompt forbids storytelling / scene-setting
+  PASS  A10 the prompt forbids repeating the insured/project (common sections)
+  PASS  A11 the ILA occurrence field is labelled 'Occurrence of Loss & Observation'
+  PASS  A12 the printed section heading is the occurrence heading  [10. OCCURRENCE OF LOSS & OBSERVATIONS]
+  PASS  A13 no Policy Liability field is cached as common
+
+B. FSR — four sections, four distinct scopes
+--------------------------------------------
+  PASS  B1 the four FSR prompts are four DIFFERENT prompts
+  PASS  B2 every FSR prompt carries the section-scope rule
+  PASS  B3 Incident in Brief is scoped to WHAT happened
+  PASS  B4 Cause of Loss is scoped to WHY — ONLY the cause
+  PASS  B5 Nature & Extent is scoped to the damaged property
+  PASS  B6 Observation & Findings is the survey/investigation section
+  PASS  B7 the ILA occurrence prompt is none of the four
+  PASS  B8 an FSR never asks for the ILA occurrence section
+
+C. A pre-split cache cannot leak report-specific content
+--------------------------------------------------------
+  PASS  C1 a legacy common value still loads
+  PASS  C2 the legacy FSR findings are NOT served as common
+  PASS  C3 the legacy FSR incident is NOT served as common
+  PASS  C4 the legacy ILA occurrence is NOT served as common
+  PASS  C5 no report-specific key at all survives the read filter
+  PASS  C6 the ILA side never sees the FSR findings
+  PASS  C7 the FSR side never sees the ILA occurrence
+  PASS  C8 a written occurrence never lands in common_fields
+
+D. Incremental indexing — 4 documents, then 3 more
+--------------------------------------------------
+  PASS  D1 the first index extracts all four documents  [5 calls]
+  PASS  D2 the repo holds exactly the four documents
+  PASS  D3 the second index extracts ONLY the three new documents  [['Doc5.pdf', 'Doc6.pdf', 'Doc7.pdf']]
+  PASS  D4 documents 1-4 are not re-extracted
+  PASS  D5 the repo now holds all seven documents
+  PASS  D6 no duplicate document record
+  PASS  D7 the 1-4 extraction results survive unchanged
+  PASS  D8 every document carries a source hash (the reuse key)
+
+E. doc_repo integrity
+---------------------
+  PASS  E1 by_field is populated from the merged repo
+  PASS  E2 by_field names its source documents
+  PASS  E3 a third index with nothing new costs zero extraction calls  [0 calls]
+  PASS  E4 a document whose text changed IS re-extracted  [1 calls]
+
+F. Document identity — content, not filename
+--------------------------------------------
+  PASS  F1 the same file resolves to the same OCR cache entry
+  PASS  F2 different content resolves to a DIFFERENT OCR cache entry
+  PASS  F3 the SAME content under a different name reuses the OCR entry
+  PASS  F4 editing a file in place invalidates its OCR entry
+
+G. Case isolation — including two cases with the same insured
+-------------------------------------------------------------
+  PASS  G1 case B's repo holds only case B's document
+  PASS  G2 case A's repo is untouched by case B
+  PASS  G3 the repo file is session-scoped, never insured-scoped
+  PASS  G4 the field cache is keyed by case ref, not by insured name
+  PASS  G5 case B never receives case A's ILA occurrence
+  PASS  G6 no case-specific field is rememberable across cases  [none]
+  PASS  G7 a genuine company fact still is rememberable
+  PASS  G8 the persisted report path is session-scoped
+
+H. Embedding reuse by content hash
+----------------------------------
+  PASS  H1 an embedding cache exists
+  PASS  H2 the cache key includes the model
+  PASS  H3 the cache key includes the dimension count
+
+I. Indexing does not trigger report generation
+----------------------------------------------
+  PASS  I1 the ingestion pipeline never calls report generation
+  PASS  I2 the ingestion pipeline never writes a saved report
+  PASS  I3 upload never calls report generation
+  PASS  I4 upload's background work is prefetch only, never a report
+
+J. Incomplete / failure markers
+-------------------------------
+  PASS  J: EXTRACTION_INCOMPLETE is still reported (report_prefetch)
+  PASS  J: OBSERVATION_INCOMPLETE is still reported (report_prefetch)
+  PASS  J: POLICY_EXCESS_INCOMPLETE is still reported (report_prefetch)
+  PASS  J: PAGES_NOT_READ is still reported (report_prefetch)
+  PASS  J: POLICY_PAGES_NOT_STRUCTURED is still reported (repo_fill)
+  PASS  J6 the extractor reads the provider's completion state
+  PASS  J7 a salvaged parse is not reported complete
+
+K. Cost safety
+--------------
+  PASS  K1 provider-level concurrency is bounded
+  PASS  K2 the reasoning headroom is sized from the effort tier
+  PASS  K3 prefetch holds one in-flight run per session
+  PASS  K4 refresh needs an explicit force to re-bill a ready prefetch
+  PASS  K5 recovery decomposes instead of re-sending a bigger request
+  PASS  K6 the policy relevance re-judge is rows-only, not a re-extraction
+
+L. Truncated extraction — behavioural, not static
+-------------------------------------------------
+repo extract for Trunc.pdf window 0 was TRUNCATED - decomposing rather than accepting a partial extraction as complete
+  PASS  L1 a truncated window is DECOMPOSED, not accepted as one answer  [3 calls]
+  PASS  L2 the document is marked incomplete, not silently short  [['1', '1-8']]
+  PASS  L3 nothing was fabricated to fill the gap
+  PASS  L4 recovery is bounded (it terminates)  [3 calls]
+
+M. Report truth
+---------------
+  PASS  M1 the first ILA generates its own occurrence section
+  PASS  M2 indexing new evidence makes no narrative call
+  PASS  M3 the saved ILA is still the truth after new evidence
+  PASS  M4 explicit regeneration DOES call the model
+  PASS  M5 the regenerated occurrence replaces the old one
+  PASS  M6 regeneration asks for the ILA section only
+  PASS  M7 the FSR reuses the prefetch's own occurrence family, no new call
+  PASS  M8 the FSR never receives the ILA occurrence section
+  PASS  M9 an explicit FSR regeneration runs at FSR depth
+  PASS  M10 an FSR regeneration never asks for the ILA section
+
+88 checks, 0 failed
+
+Notes:
+  - A6-A10: bullet LENGTH and non-storytelling are prompt instructions with no deterministic post-check. Only the COUNT is enforced in code.
+  - A12: the printed heading is '10. OCCURRENCE OF LOSS & OBSERVATIONS' (plural 'OBSERVATIONS'). House heading, unchanged by this pass.
+  - H1-H3: STATIC. The cache is proven by code shape here; a real re-upload is what proves the reuse rate.

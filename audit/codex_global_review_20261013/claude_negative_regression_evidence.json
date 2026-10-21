@@ -1,0 +1,35 @@
+[
+  {
+    "path": "C:\\Users\\hp\\AppData\\Local\\Temp\\claude\\D--New-2-0\\78834c0a-ffb5-464e-a443-4c3a7a967ae4\\scratchpad\\before_test_fact_lifecycle_semantics.log",
+    "sha256": "44508aba24ed2d5a0be676e7601fa182344629c5f88a99dd2a79c8653256599b",
+    "mtime_utc": "2026-10-13T05:51:15.048685+00:00",
+    "summary": "fact lifecycle semantics: 43 checks, 4 failed",
+    "failures": [
+      "  FAIL F4 the terms of a section every decision found NOT_APPLICABLE are not content of this report",
+      "  FAIL F4 a schedule item no word of the affected property names: policy content not applying to this loss",
+      "  FAIL F4 an APPLICABLE selection row (stored lower-case) is never a withheld candidate",
+      "  FAIL F4 an APPLICABLE Sum Insured row missing from the artefact is a failure, never SAFETY_WITHHELD (SAFETY_WITHHELD)"
+    ]
+  },
+  {
+    "path": "C:\\Users\\hp\\AppData\\Local\\Temp\\claude\\D--New-2-0\\78834c0a-ffb5-464e-a443-4c3a7a967ae4\\scratchpad\\before_test_narrative_integrity.log",
+    "sha256": "f819b0640c24a48466783ab29c8bae811adb0d2a0d6e95043936316c8c34fbc7",
+    "mtime_utc": "2026-10-13T05:51:13.885459+00:00",
+    "summary": "narrative integrity: 36 checks, 1 failed",
+    "failures": [
+      "  FAIL N4. Dangling sentences and fragments raised TypeError: _dangling() takes 1 positional argument but 2 were given"
+    ]
+  },
+  {
+    "path": "C:\\Users\\hp\\AppData\\Local\\Temp\\claude\\D--New-2-0\\78834c0a-ffb5-464e-a443-4c3a7a967ae4\\scratchpad\\before_test_report_source_reconciliation.log",
+    "sha256": "e3efb8641f35116ba967f3d0508c19705bf7f985cfb41bf1342e33676dfb414a",
+    "mtime_utc": "2026-10-13T05:51:06.079277+00:00",
+    "summary": "source reconciliation: 84 checks, 4 failed",
+    "failures": [
+      "  FAIL R2. Identifiers raised TypeError: identifier_readings() takes 1 positional argument but 2 were given",
+      "  FAIL R3. Vehicle registrations raised TypeError: identifier_readings() takes 1 positional argument but 2 were given",
+      "  FAIL R4. Event dates raised KeyError: 'basis'",
+      "  FAIL R14. Surveyor notes are one tagged line each raised TypeError: identifier_readings() takes 1 positional argument but 2 were given"
+    ]
+  }
+]

@@ -1,0 +1,141 @@
+{
+ "A1 report_claim_no (one rule, both departments, both renderers)": {
+  "printed_value": "",
+  "claim_no": "",
+  "status": "conflict",
+  "basis": "CLAIM_NO_CONFLICT: QZCLM-CORR-0001 (Qzz intimation mail.pdf) / QZCLM-API-0005 (case record)",
+  "candidates": [
+   {
+    "claim_no": "QZCLM-CORR-0001",
+    "policy_no": "QZ-11-2222-0001",
+    "source": "Qzz intimation mail.pdf",
+    "relationship": "primary",
+    "reason": "paired with policy QZ-11-2222-0001 in the claim correspondence"
+   },
+   {
+    "claim_no": "QZCLM-API-0005",
+    "policy_no": "QZ-11-2222-0001",
+    "source": "case record",
+    "relationship": "primary",
+    "reason": "the case record's claim number for policy QZ-11-2222-0001"
+   }
+  ]
+ },
+ "A2 Fire ILA composer: Insurers' Claim No.": {
+  "field": "Insurers' Claim No.",
+  "value": "QZCLM-API-0005",
+  "source": "API",
+  "source_document": "_api_fields.json",
+  "deterministic_or_llm": "api",
+  "evidence_reference": ""
+ },
+ "A2 Fire ILA page-1 claim_no": "QZCLM-API-0005",
+ "A3 no competing number: printed": "QZCLM-API-0005",
+ "B1 apply_policy_identity (runs AFTER _restore_api_authoritative in the prefetch)": {
+  "api_value": "From 23 Jul 2026 To 22 Jul 2027",
+  "policy_period_after": "From 01-07-2025 To 30-06-2026",
+  "provenance_after": {
+   "source": "repo:Qzz schedule.pdf",
+   "rule": "policy schedule period",
+   "replaced_value": "From 23 Jul 2026 To 22 Jul 2027",
+   "replaced_source": "website_api"
+  },
+  "fact_conflicts": "FACT_CONFLICT: policy period stated as 01-07-2025 to 30-06-2026 (Qzz schedule.pdf) / 23-07-2026 to 22-07-2027 (website API) - the policy schedule's period is printed; POLICY_VALIDITY_UNRESOLVED: the date of loss 27-08-2026 falls outside the period 01-07-2025 to 30-06-2026 of the policy supplied (Qzz schedule.pdf) - another source states another period"
+ },
+ "B2 Fire ILA composer: Period of Insurance": {
+  "field": "Period of Insurance",
+  "value": "From 23-07-2026 To 22-07-2027",
+  "source": "API",
+  "source_document": "_api_fields.json",
+  "deterministic_or_llm": "api",
+  "evidence_reference": ""
+ }
+}
+{
+ "A1 report_claim_no (one rule, both departments, both renderers)": {
+  "printed_value": "",
+  "claim_no": "",
+  "status": "conflict",
+  "basis": "CLAIM_NO_CONFLICT: QZCLM-CORR-0001 (Qzz intimation mail.pdf) / QZCLM-API-0005 (case record)",
+  "candidates": [
+   {
+    "claim_no": "QZCLM-CORR-0001",
+    "policy_no": "QZ-11-2222-0001",
+    "source": "Qzz intimation mail.pdf",
+    "relationship": "primary",
+    "reason": "paired with policy QZ-11-2222-0001 in the claim correspondence"
+   },
+   {
+    "claim_no": "QZCLM-API-0005",
+    "policy_no": "QZ-11-2222-0001",
+    "source": "case record",
+    "relationship": "primary",
+    "reason": "the case record's claim number for policy QZ-11-2222-0001"
+   }
+  ]
+ },
+ "A2 Fire ILA composer: Insurers' Claim No.": {
+  "field": "Insurers' Claim No.",
+  "value": "QZCLM-API-0005",
+  "source": "API",
+  "source_document": "_api_fields.json",
+  "deterministic_or_llm": "api",
+  "evidence_reference": ""
+ },
+ "A2 Fire ILA page-1 claim_no": "QZCLM-API-0005",
+ "A3 no competing number: printed": "QZCLM-API-0005",
+ "B1 apply_policy_identity (runs AFTER _restore_api_authoritative in the prefetch)": {
+  "api_value": "From 23 Jul 2026 To 22 Jul 2027",
+  "policy_period_after": "From 01-07-2025 To 30-06-2026",
+  "provenance_after": {
+   "source": "repo:Qzz schedule.pdf",
+   "rule": "policy schedule period",
+   "replaced_value": "From 23 Jul 2026 To 22 Jul 2027",
+   "replaced_source": "website_api"
+  },
+  "fact_conflicts": "FACT_CONFLICT: policy period stated as 01-07-2025 to 30-06-2026 (Qzz schedule.pdf) / 23-07-2026 to 22-07-2027 (website API) - the policy schedule's period is printed; POLICY_VALIDITY_UNRESOLVED: the date of loss 27-08-2026 falls outside the period 01-07-2025 to 30-06-2026 of the policy supplied (Qzz schedule.pdf) - another source states another period"
+ },
+ "B2 Fire ILA composer: Period of Insurance": {
+  "field": "Period of Insurance",
+  "value": "From 23-07-2026 To 22-07-2027",
+  "source": "API",
+  "source_document": "_api_fields.json",
+  "deterministic_or_llm": "api",
+  "evidence_reference": ""
+ },
+ "C1 apply_policy_identity(api_display=True) -- the Fire department prefetch": {
+  "policy_period_after": "From 23 Jul 2026 To 22 Jul 2027",
+  "provenance_after": {
+   "source": "website_api",
+   "document_value": "From 01-07-2025 To 30-06-2026",
+   "document_source": "repo:Qzz schedule.pdf"
+  },
+  "document_period": "From 01-07-2025 To 30-06-2026",
+  "validity_on_contract_period": "unresolved",
+  "fact_conflicts": "FACT_CONFLICT: policy period stated as 01-07-2025 to 30-06-2026 (Qzz schedule.pdf) / 23-07-2026 to 22-07-2027 (website API) - the case record's period is displayed, the policy schedule's period requires confirmation; POLICY_VALIDITY_UNRESOLVED: the date of loss 27-08-2026 falls outside the period 01-07-2025 to 30-06-2026 of the policy supplied (Qzz schedule.pdf) - another source states another period"
+ },
+ "C2 report_claim_no(api_first=True) -- the Fire ILA rule": {
+  "printed_value": "QZCLM-API-0005",
+  "claim_no": "QZCLM-API-0005",
+  "status": "api_displayed",
+  "basis": "CLAIM_NO_CONFLICT: QZCLM-CORR-0001 (Qzz intimation mail.pdf) / QZCLM-API-0005 (case record) - the case record's claim number is displayed, the documents' reading requires confirmation",
+  "candidates": [
+   {
+    "claim_no": "QZCLM-CORR-0001",
+    "policy_no": "QZ-11-2222-0001",
+    "source": "Qzz intimation mail.pdf",
+    "relationship": "primary",
+    "reason": "paired with policy QZ-11-2222-0001 in the claim correspondence"
+   },
+   {
+    "claim_no": "QZCLM-API-0005",
+    "policy_no": "QZ-11-2222-0001",
+    "source": "case record",
+    "relationship": "primary",
+    "reason": "the case record's claim number for policy QZ-11-2222-0001"
+   }
+  ]
+ },
+ "C3 Fire Builder hand-over insurer_claim_no": "QZCLM-API-0005",
+ "C4 non-Fire Builder hand-over insurer_claim_no (unchanged rule)": ""
+}

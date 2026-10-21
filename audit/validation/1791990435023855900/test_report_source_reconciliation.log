@@ -1,0 +1,131 @@
+
+R1. ISO 6346
+  ok   R1 the check digit is computed
+  ok   R1 a 5-letter / 6-digit OCR reading fails the format
+  ok   R1 a misreading can still pass the check digit: corroboration has to decide
+
+R2. Identifiers
+  ok   R2 a well-formed different reading is a rival: no count of typed documents settles the container
+  ok   R2 the same readings with no page provenance: a count of documents decides nothing
+  ok   R2 while the identifier is disputed no reading is substituted, the misreading is removed
+  ok   R2 a structurally malformed reading (no rival) is replaced by the one valid reading
+  ok   R2 a well-formed different reading is never printed
+  ok   R2 every reading is a surveyor note with its document
+  ok   R2c two different containers, each corroborated, stay two identifiers
+  ok   R2c no corroborated, well-formed reading: a conflict, nothing chosen
+  ok   R2c ... and no reading prints
+
+R3. Vehicle registrations
+  ok   R3 two documents against one OCR reading: a count of documents decides nothing
+  ok   R3c a digital page is recorded on its reading and decides nothing (it may be secondary)
+  ok   R3c unknown provenance: two against one stays a conflict
+  ok   R3c two independent documents on each side: a conflict, nothing chosen
+  ok   R3 the third reading is kept as a reading (disputed), never dropped
+
+R4. Event dates
+  ok   R4 arrival read from labels and from the minutes' clause: {'02-09-2026': ['qz-02-scan.jpg', 'qz-03-scan.jpeg'], '08-09-2026': ['qz-06.pdf']}
+  ok   R4 destuffing read from three documents: {'05-09-2026': ['qz-02-scan.jpg', 'qz-03-scan.jpeg'], '03-09-2026': ['qz-04-scan.jpg']}
+  ok   R4 the incident note's PLANNED destuffing ('DE-stuff plan as on') is not an event
+  ok   R4 independent documents against ONE document's OCR reading: still disputed, nothing stated
+  ok   R4c two against one with no provenance: disputed, a count decides nothing
+  ok   R4c two COPIES of one document are one source: disputed
+  ok   R4c a digital page against three OCR readings: disputed, digital text decides nothing
+  ok   R4 one against one: disputed, nothing chosen
+  ok   R4 the conflict is a surveyor note with every reading
+
+R5. Amounts read only from a scanned page
+  ok   R5 an estimate read only from a scanned page requires confirmation
+  ok   R5 the reading is kept in provenance for the surveyor
+  ok   R5 ... and named in the reconciliation panel
+  ok   R5c the case record stating the figure corroborates it
+  ok   R5c a figure from a digital page is the document's own text
+  ok   R5c how a page was read is unknown: nothing is claimed about it
+  ok   R5c a surveyor's own value is theirs
+
+R6. Survey site vs place of loss
+  ok   R6 a landmark ('near ...') and an OCR variant of the CFS code are not another place
+  ok   R6c a repairer's address in another town is still elsewhere
+  ok   R6 the recorded-address note is ONE line (no ';' to split it into an untagged fragment)
+
+R7. Statement source
+  ok   R7 an incident notice is never quoted as testimony
+  ok   R7 ... and its pages stay claim evidence
+  ok   R7 the surveyor is told
+  ok   R7c a surveyor's confirmed statement is untouched
+  ok   R7c a first-person statement (English or Hindi) still goes through the fidelity gate
+
+R8. Source roles
+  ok   R8 minutes that LIST a tally / movement report / invoice: ['MEETING_RECORD']
+  ok   R8c a tally sheet is a tally sheet
+
+R9. Case reference
+  ok   R9 the case record's reference outranks a document's
+  ok   R9c with no case record, the document's reference is used
+  ok   R9c the report-level claim number never outranks a case reference
+  ok   R9c a Builder header edit wins
+  ok   R9 the documents' differing references are a surveyor note
+
+R10/R11. Item name / casing
+  ok   R10 an OCR spelling variant of the item line is the same item (stated once)
+  ok   R10c a claim-level name that is not the item line still leads
+  ok   R11 an office / phase number in roman numerals keeps its case
+  ok   R11c ordinary words are never taken for numerals
+  ok   R11b render: a token right after an identifier label is never split into number + unit
+  ok   R11b render: a quantity run into its unit is still spaced
+  ok   R11b data write: a token right after an identifier label is never split into number + unit
+  ok   R11b data write: a quantity run into its unit is still spaced
+
+R12. Report profile
+  ok   R12 a claim type a format covers resolves
+  ok   R12 MISC. / no claim type: CONFIRMATION_REQUIRED, no format
+  ok   R12 ... and no upload-time profile
+  ok   R12 the Builder can read it (GET /report/profile, a read)
+  ok   R12 an unresolved profile runs NOTHING billed at upload
+  ok   R12 ... and the chat says what the surveyor has to do
+  ok   R12c a FIRE claim still prefetches the Fire ILA at upload
+
+R13. End to end (Builder == DOCX == PDF)
+  ok   R13 PDF: no misread container number
+  ok   R13 PDF: a disputed container number prints no reading at all
+  ok   R13 PDF: the scanned-only estimate never prints
+  ok   R13 PDF: the outlier arrival date never prints
+  ok   R13 PDF: no false 'not the place of loss'
+  ok   R13 PDF: no photograph claimed without one
+  FAIL R13 PDF: the attribution is corrected
+  ok   R13 PDF: no quotation from an incident notice
+  ok   R13 PDF: typed recorded policy values, the total requires confirmation
+  ok   R13 PDF: no placeholder beside the recorded policy values
+  ok   R13 PDF: no uploaded file name prints in the client report
+  FAIL R13 PDF: no recorded-provisions inventory row in the Fire ILA
+  ok   R13 PDF: no sentence ends at 'bearing No.'
+  ok   R13 DOCX: no misread container number
+  ok   R13 DOCX: a disputed container number prints no reading at all
+  ok   R13 DOCX: the scanned-only estimate never prints
+  ok   R13 DOCX: the outlier arrival date never prints
+  ok   R13 DOCX: no false 'not the place of loss'
+  ok   R13 DOCX: no photograph claimed without one
+  FAIL R13 DOCX: the attribution is corrected
+  ok   R13 DOCX: no quotation from an incident notice
+  ok   R13 DOCX: typed recorded policy values, the total requires confirmation
+  ok   R13 DOCX: no placeholder beside the recorded policy values
+  ok   R13 DOCX: no uploaded file name prints in the client report
+  FAIL R13 DOCX: no recorded-provisions inventory row in the Fire ILA
+  ok   R13 DOCX: no sentence ends at 'bearing No.'
+  ok   R13 the files are named after the case record's reference
+  ok   R13 Builder == PDF == DOCX: fire_total_sum_insured
+  ok   R13 Builder == PDF == DOCX: fire_preamble
+  ok   R13 Builder == PDF == DOCX: fire_pp_property
+  ok   R13 Builder == PDF == DOCX: fire_pp_interest
+  ok   R13 Builder == PDF == DOCX: fire_provision_text
+  ok   R13 the scanned-only estimate keeps its confirmation state internally
+  ok   R13 every recorded excess provision keeps its own category (retained internally)
+  ok   R13 zero network
+
+R14. Surveyor notes are one tagged line each
+  ok   R14 _fact_conflicts: every entry is one tagged note 
+  ok   R14 _coverage_notes: every entry is one tagged note 
+  ok   R14 _policy_discrepancies: every entry is one tagged note 
+  ok   R14 every new note template is ';'-free
+  ok   Z zero network / provider attempts
+
+source reconciliation: 103 checks, 4 failed

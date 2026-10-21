@@ -1,0 +1,42 @@
+{
+ "saved_asset_source_revision": "",
+ "recomputed_source_revision": "844ddc4fd1bb9f4c2ec82aa62694605703491fd41026647d23df1610bfc73696",
+ "narrative_stale_by_revision": false,
+ "doc_types": {
+  "WhatsApp Image 2026-10-06 at 12.36.59 PM.jpeg": "GENERAL",
+  "mail documents.pdf": "INTIMATION",
+  "policy_document_253201-48-2027-90_261001_083813.pdf": "POLICY",
+  "policy_document_253201-11-2026-105_261001_082514.pdf": "POLICY"
+ },
+ "doc_type_review": {},
+ "type_review_notes": [],
+ "consistency_findings": [],
+ "package_summary": {
+  "version": "fe1",
+  "chronology": 4,
+  "mechanism": 1,
+  "statements": 0,
+  "inventory": 44,
+  "other_damage": 0,
+  "policy": {
+   "scope_restrictions": [],
+   "location_scope": {},
+   "coinsurance": [],
+   "financiers": [],
+   "applicable_terms": [],
+   "limits": []
+  },
+  "conflicts": 0
+ },
+ "package_survey": {
+  "records": [],
+  "our_observation_allowed": false,
+  "attendees": "",
+  "dates": "2026-10-02",
+  "place_of_loss_case_record": "Subhash Nagar Dehradun Uttarakhand",
+  "place_of_loss_documents": "",
+  "survey_site": "",
+  "repair_site": "",
+  "notes": []
+ }
+}

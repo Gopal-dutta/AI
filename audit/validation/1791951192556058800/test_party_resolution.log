@@ -1,0 +1,38 @@
+P1. Insured identity
+  ok   P1 one insured, one policy: nothing to report
+  ok   P1 same company, two spellings
+  ok   P1 an abbreviated personal name is the same person (completion stays extend_person_name's)
+
+P2. Material mismatch
+  ok   P2 INSURED_IDENTITY_CONFLICT names both values
+
+P3. Risk location is not the insured's address
+  ok   P3 an address printed only as the RISK LOCATION is not the insured's address
+  ok   P3 a correspondence address stays
+  ok   P3 the case record's own address is never cleared
+
+P4. Insurer office
+  ok   P4 one address: it prints
+  ok   P4 the issuing / servicing office wins over the registered office
+  ok   P4 two policy-handling offices -> INSURER_ADDRESS_CONFLICT, none guessed
+  ok   P4 the case record's own insurer address stands (5.10)
+
+P5. Related policy
+  ok   P5 the related policy's insurer / office never reaches the primary header
+
+P6. Idempotent, notes owned, surveyor-only
+  ok   P6 a rerun replaces its own note
+  ok   P6 every candidate carries the full model
+
+P7. The real stored 04518 evidence
+  SKIPPED (real 04518 evidence not in storage)
+
+P8. Real-corpus shapes (synthetic)
+  ok   P8 a label printed INSIDE the address ('Registered Office: ...') is read: no false conflict
+  ok   P8 the same place already held is never degraded
+  ok   P8 the insurer's own name is not part of its address: 'CBO 1 Qzdun Jeevan Building 248001'
+
+P9. Every stored case (offline sweep, both departments)
+  0 stored prefetch slots swept
+
+party resolution: 17 checks, 0 failed

@@ -1,0 +1,2019 @@
+--- a/backend/api/report.py
++++ b/backend/api/report.py
+@@ -27,7 +27,7 @@
+     fmt_money, money_in_text, normalize_list_text, is_list_text,
+     to_english_text, parse_list, BULLET, SUB_BULLET, canonical_party,
+     strip_extraction_language, MD_UNDERSCORE_RE, space_number_units,
+-    collapse_source_soft_wraps, smart_title, style_prose, is_shouting,
++    collapse_source_soft_wraps, smart_title, style_prose, is_shouting, deshout_segments,
+     strip_heading_for, strip_section_heading, clean_address, is_cause_phrase, cause_core,
+     CLIENT_DOC_LABELS,
+ )
+@@ -4200,7 +4200,11 @@
+     if _is_verbatim(k):
+         return collapse_source_soft_wraps(v)
+     if k in _STYLE_PROSE_KEYS:
+-        return style_prose(collapse_source_soft_wraps(v), keep=_STYLE_KEEP.get())
++        out = style_prose(collapse_source_soft_wraps(v), keep=_STYLE_KEEP.get())
++        # Fire ILA prose: a shouted address / name SEGMENT inside a mixed-case sentence
++        # takes natural capitalisation too (report_text.deshout_segments); other report
++        # families keep the whole-sentence rule only
++        return deshout_segments(out, keep=_STYLE_KEEP.get()) if k.startswith("fire_") else out
+     if k in _STYLE_ITEM_KEYS:
+         return "\n".join(smart_title(ln, keep=_STYLE_KEEP.get())
+                          for ln in collapse_source_soft_wraps(v).split("\n"))
+@@ -4541,21 +4545,33 @@
+ 
+ 
+ def report_claim_no(raw: Dict[str, Any], prov: Optional[Dict[str, Any]] = None,
+-                    hdr: Optional[dict] = None) -> Tuple[str, Dict[str, Any]]:
++                    hdr: Optional[dict] = None, api_first: bool = False) -> Tuple[str, Dict[str, Any]]:
+     """(the insurers' claim number this report prints, the resolution) -- ONE rule
+     for every department and both renderers. The surveyor's own value (a header
+     override, or a Builder edit / candidate selection: manual provenance) wins;
+     otherwise policy_particulars.claim_resolution over the claim correspondence's
+     pairings and the case record, for THIS policy. '' = none settled (a conflict
+-    leaves the selection to the surveyor)."""
++    leaves the selection to the surveyor).
++    `api_first` (the Fire ILA's API display precedence): a present case-record claim
++    number is displayed -- before any header echo or Builder value, and whatever a
++    document pairs with the policy (CLAIM_API_DISPLAYED names it); only an authorized
++    override record (api_override) prints another. With no API value the rule above."""
+     from backend.rag import policy_particulars as _ppm
+     prov = prov or {}
+-    sel = _fire_hdr(hdr or {}, "insurer_claim_no")
++    api_c = api_value(raw, prov, "insurer_claim_no") if api_first else ""
++    if api_c:
++        ov = api_override(raw, "insurer_claim_no", api_c)
++        if ov:
++            return _gc(ov["value"]).strip(), {
++                "status": "authorized_override", "claim_no": _gc(ov["value"]).strip(),
++                "basis": "authorized override of the case record's %s (%s, by %s, %s)" % (
++                    api_c, ov.get("basis"), ov.get("by"), ov.get("at")), "candidates": []}
++    sel = "" if api_c else _fire_hdr(hdr or {}, "insurer_claim_no")
+     if sel:
+         return sel, {"status": "selected", "claim_no": sel, "basis": "header override", "candidates": []}
+-    rawv = _gc(raw.get("insurer_claim_no")).strip()
++    rawv = api_c or _gc(raw.get("insurer_claim_no")).strip()
+     rawv = "" if _FIRE_HDR_BLANK_RE.match(rawv) else rawv
+-    src = str((prov.get("insurer_claim_no") or {}).get("source") or "")
++    src = "website_api" if api_c else str((prov.get("insurer_claim_no") or {}).get("source") or "")
+     if rawv and src in ("manual", "user", "user_saved"):
+         return rawv, {"status": "selected", "claim_no": rawv, "basis": "selected by the surveyor",
+                       "candidates": []}
+@@ -4571,7 +4587,8 @@
+     api_pol = (_gc(raw.get("policy_no")).split("\n")[0].strip()
+                if str((prov.get("policy_no") or {}).get("source") or "") in ("website_api", "api")
+                else "")
+-    res = _ppm.claim_resolution(refs, primary, rawv if api else "", api_pol, 1 + len(related))
++    res = _ppm.claim_resolution(refs, primary, rawv if api else "", api_pol, 1 + len(related),
++                                api_first=bool(api_c))
+     return res["claim_no"], res
+ 
+ 
+@@ -4581,6 +4598,164 @@
+     must not stand in front of the sourced one."""
+     v = _gc((hdr or {}).get(key)).strip()
+     return "" if _FIRE_HDR_BLANK_RE.match(v) else v
++
++
++# ── Fire ILA: API display precedence ─────────────────────────────────────────
++# A present case-record (website API) value stays in its designated display field;
++# a document that states it differently is kept and named (a surveyor note / conflict),
++# never printed in its place. Display precedence is not contractual evidence: the
++# policy analysis keeps reading the contract's own wording and periods. The only way
++# another value prints is an EXPLICIT, attributed override record bound to the API
++# value it replaces -- a value typed into the field or a header echo never is one.
++_API_SRC = ("website_api", "api")
++FIRE_API_DISPLAY_KEYS = {
++    "insurer_claim_no": "Insurers' Claim No.", "policy_no": "Policy No.",
++    "policy_period": "Period of Insurance", "type_of_policy": "Policy Type",
++    "date_of_loss": "Date of Loss", "date_of_intimation": "Date of Intimation",
++    "date_of_survey": "Date of Survey", "location_of_loss": "Place of Loss",
++    "cause_of_loss_brief": "Cause of Loss", "md_intimated_loss": "Estimated loss (as intimated)",
++    "insured_claim_no": "Insured's Claim No."}
++API_OVERRIDES_KEY = "_api_display_overrides"
++API_DISPLAY_TAG = "API_DISPLAY_KEPT"
++
++
++def api_value(raw: Dict[str, Any], prov: Optional[Dict[str, Any]], key: str) -> str:
++    """The case record's (website API) value of `key` as this field set carries it: the
++    field itself while its provenance is the API, else the value a later writer displaced
++    (a document writer's `replaced_value`, a Builder edit's `original_value`). '' when
++    the API supplied nothing (a blank / 'Awaited' API value is no value)."""
++    p, v = (prov or {}).get(key) or {}, (raw or {}).get(key)
++    for _ in range(8):
++        if not isinstance(p, dict):
++            break
++        s = str(p.get("source") or "")
++        if s in _API_SRC:
++            v = _gc(v).strip()
++            return "" if not v or _FIRE_HDR_BLANK_RE.match(v) else v
++        if s == "authorized_override":
++            return _gc(p.get("api_value")).strip()
++        if str(p.get("replaced_source") or "") in _API_SRC:
++            v = _gc(p.get("replaced_value")).strip()
++            return "" if not v or _FIRE_HDR_BLANK_RE.match(v) else v
++        if "original_provenance" in p:
++            v, p = p.get("original_value"), p.get("original_provenance")
++            continue
++        break
++    return ""
++
++
++def api_override(raw: Dict[str, Any], key: str, api: str) -> Dict[str, Any]:
++    """The explicit, attributed override of the displayed case-record value of `key`
++    ({} when none): a record in `_api_display_overrides` with the value, the basis, who
++    and when, made against THIS API value (a changed API value withdraws it)."""
++    try:
++        recs = json.loads((raw or {}).get(API_OVERRIDES_KEY) or "{}")
++    except (TypeError, ValueError):
++        return {}
++    r = recs.get(key) if isinstance(recs, dict) else None
++    if not (isinstance(r, dict) and all(str(r.get(x) or "").strip() for x in ("value", "basis", "by", "at"))):
++        return {}
++    def _norm(x):                       # the API value as recorded vs as formatted here
++        return _apply_fmt({key: _gc(x)}).get(key, x)
++    return r if not builder_value_changed(_norm(r.get("api_value")), _norm(api)) else {}
++
++
++def _fire_api_text(raw: Dict[str, Any], prov: Dict[str, Any], key: str) -> str:
++    """The value the Fire ILA displays for an API-managed key when the case record holds
++    one: the authorized override, else the case record's. '' when the API is blank."""
++    api = api_value(raw, prov, key)
++    if not api:
++        return ""
++    ov = api_override(raw, key, api)
++    return _gc(ov.get("value")).strip() if ov else api
++
++
++def _replace_notes(text: Any, prefixes: Tuple[str, ...], notes: List[str]) -> str:
++    """`text` ('; '-joined notes) with every note starting with one of `prefixes`
++    replaced by `notes` (a writer that owns tagged notes replaces its own)."""
++    keep = [n.strip() for n in str(text or "").split(";")
++            if n.strip() and not n.strip().startswith(prefixes)]
++    return "; ".join(keep + [n for n in notes if n not in keep])
++
++
++_FIRE_API_CONFLICT_TAGS = ("FACT_CONFLICT: place of loss (case record / claim documents)",
++                           "CLAIM_NO_CONFLICT")
++
++
++def fire_api_conflicts(fields: Dict[str, Any], prov: Dict[str, Any]) -> List[str]:
++    """The material conflicts the Fire ILA's API display precedence leaves open (one
++    '; '-free note each, CRITICAL for a FINAL issue): a claim number a document pairs with
++    this policy beside the displayed case record's, and the place of loss a claim document
++    records (fire_loss_location, repo_fill) beside the case record's. Pure."""
++    out: List[str] = []
++    try:
++        res = report_claim_no(fields, prov, {}, api_first=True)[1]
++        if res.get("status") == "api_displayed":
++            out.append(str(res.get("basis") or "").replace(";", ","))
++    except Exception as e:
++        log.debug("claim display check skipped: %s", e)
++    api_place = api_value(fields, prov, "location_of_loss")
++    doc_place = _gc(fields.get("fire_loss_location")).strip()
++    src = str(((prov or {}).get("fire_loss_location") or {}).get("source") or "")
++    if api_place and doc_place and src.startswith("repo:"):
++        from backend.rag.loc_match import location_match
++        if not location_match(api_place, doc_place)[0]:
++            out.append("%s: '%s' (website API, displayed) / '%s' (%s) - requires confirmation" % (
++                _FIRE_API_CONFLICT_TAGS[0], api_place.replace(";", ","),
++                doc_place.replace(";", ","), src[5:]))
++    return out
++
++
++def fire_api_display(fields: Dict[str, Any], prov: Dict[str, Any]) -> List[str]:
++    """Fire ILA only (mutates): every API-managed key (FIRE_API_DISPLAY_KEYS) holds the
++    case record's value -- or its authorized override. A value a document writer, a cached
++    field or a Builder edit put in its place is kept in provenance (`displaced_value`),
++    never printed; a Builder value that differs is named to the surveyor
++    (API_DISPLAY_KEPT, surveyor-only) and the open conflicts are written
++    (fire_api_conflicts). A blank API value locks nothing. Returns the keys whose value
++    changed. Idempotent."""
++    from backend.rag.policy_particulars import api_placeholder
++    changed, notes = [], []
++    for k, label in FIRE_API_DISPLAY_KEYS.items():
++        api = api_value(fields, prov, k)
++        if not api or (k == "type_of_policy" and api_placeholder(api)):
++            continue
++        p = dict(prov.get(k) or {})
++        cur = _gc(fields.get(k)).strip()
++        ov = api_override(fields, k, api)
++        if ov:
++            if cur != _gc(ov["value"]).strip() or p.get("source") != "authorized_override":
++                fields[k] = _gc(ov["value"]).strip()
++                prov[k] = {"source": "authorized_override", "api_value": api,
++                           **{x: str(ov.get(x) or "") for x in ("basis", "by", "at")}}
++                changed.append(k)
++            continue
++        if str(p.get("source") or "") not in _API_SRC:
++            fields[k] = api
++            p = prov[k] = {"source": "website_api", "rule": "API display precedence (Fire ILA)",
++                           "displaced_value": cur, "displaced_provenance": p}
++            changed.append(k)
++        # a value the surveyor entered that the display kept out (re-stated on every run)
++        typed = _gc(p.get("displaced_value")).strip()
++        if typed and builder_value_changed(typed, api) and str(
++                (p.get("displaced_provenance") or {}).get("source") or "") in ("manual", "user", "user_saved"):
++            notes.append("%s: %s - the value entered '%s' differs from the case record's '%s', "
++                         "which is displayed - an explicit attributed override is required to "
++                         "print another value" % (API_DISPLAY_TAG, label, typed.replace(";", ","),
++                                                  api.replace(";", ",")))
++    cov = _replace_notes(fields.get("_coverage_notes"), (API_DISPLAY_TAG,), notes)
++    if cov != str(fields.get("_coverage_notes") or ""):
++        fields["_coverage_notes"] = cov
++    fc = _replace_notes(fields.get("_fact_conflicts"), _FIRE_API_CONFLICT_TAGS,
++                        fire_api_conflicts(fields, prov))
++    # an older note naming the schedule's period as printed no longer describes the report
++    fc = fc.replace("the policy schedule's period is printed",
++                    "the case record's period is displayed, the policy schedule's period "
++                    "requires confirmation") if str((prov.get("policy_period") or {}).get(
++                        "source") or "") in _API_SRC else fc
++    if fc != str(fields.get("_fact_conflicts") or ""):
++        fields["_fact_conflicts"] = fc
++    return changed
+ 
+ 
+ def _fire_drop_title(paras: List[str], *titles: str) -> List[str]:
+@@ -4765,7 +4940,13 @@
+     from backend.rag.repo_fill import fire_si_counted, fire_si_total
+     from backend.rag.loc_match import location_match
+     raw = dict((report or {}).get("raw_fields") or {})
+-    prov = (report or {}).get("field_provenance") or {}
++    prov = {k: (dict(v) if isinstance(v, dict) else v)
++            for k, v in ((report or {}).get("field_provenance") or {}).items()}
++    # API display precedence, on this composition's own copies: a saved report or a
++    # field set composed outside generation prints exactly what generation would
++    _api_changed = fire_api_display(raw, prov)
++    if _api_changed:
++        raw.update(_apply_fmt({k: raw[k] for k in _api_changed if k in raw}))
+     hdr = (report or {}).get("header_overrides") or raw.get("_header_overrides") or {}
+     if isinstance(hdr, str):              # the Builder's copy travels as JSON text
+         try:
+@@ -4838,8 +5019,9 @@
+     # "Awaited" is the DISPLAY fallback when no claim number is sourced -- never a
+     # value that stands in front of one (a Builder header echoing it back included).
+     # The claim number for THIS policy, by relationship (report_claim_no); a conflict
+-    # prints the red user slot until the surveyor selects one.
+-    claim_no, _cres = report_claim_no(raw, prov, hdr)
++    # prints the red user slot until the surveyor selects one. The case record's own
++    # number is displayed whenever it has one (API display precedence).
++    claim_no, _cres = report_claim_no(raw, prov, hdr, api_first=True)
+     claim_no = claim_no or (FIRE_USER_FILL if _cres.get("status") == "conflict" else "Awaited")
+     from backend.rag import policy_particulars as _ppm
+     pp = _ppm.loads(raw.get(_ppm.PARTICULARS_KEY))
+@@ -4849,10 +5031,13 @@
+     insd_lines = [ln.strip() for ln in insd.split("\n") if ln.strip()]
+     insd_lines = insd_lines[:1] + [w for ln in insd_lines[1:] for w in _wrap_address_lines(ln)]
+     insured_name = insd_lines[0] if insd_lines else FIRE_USER_FILL
+-    # POLICY content follows the CONTRACT (its own printed product); the case record's
+-    # different value is a surveyor-only POLICY_TYPE_CONFLICT, never silently printed.
+-    ptype = _smart_caps(_gc(_ppm.report_policy_type(raw, pp)), True).strip().rstrip(".,")
+-    pno = _gc(hdr.get("policy_no") or raw.get("policy_no")).split("\n")[0].strip()
++    # API display precedence: the case record's product and number are displayed; the
++    # contract's different product is a surveyor-only POLICY_TYPE_CONFLICT and stays the
++    # policy-content source (particulars, purview). No API value -> the contract's.
++    ptype = _smart_caps(_gc(_ppm.report_policy_type(raw, pp, prov, api_first=True)),
++                        True).strip().rstrip(".,")
++    pno = (_fire_api_text(raw, prov, "policy_no")
++           or _gc(hdr.get("policy_no") or raw.get("policy_no"))).split("\n")[0].strip()
+     policy_tn = "\n".join(x for x in (ptype, pno) if x) or FIRE_USER_FILL
+     if hdr.get("ref_no"):
+         rec("Ref. No.", ref, source="USER", doc="header override", kind="user_edit")
+@@ -4868,9 +5053,11 @@
+     elif claim_no == "Awaited":
+         rec("Insurers' Claim No.", claim_no, source="missing",
+             doc="no claim number in the API or the claim documents", kind="display_fallback")
+-    elif _cres.get("status") == "selected":
++    elif _cres.get("status") in ("selected", "authorized_override"):
+         rec("Insurers' Claim No.", claim_no, source="USER", doc=str(_cres.get("basis")),
+             kind="user_edit")
++    elif _cres.get("status") == "api_displayed":
++        rec("Insurers' Claim No.", claim_no, "insurer_claim_no", evidence=str(_cres.get("basis") or ""))
+     elif "case record" in str(_cres.get("basis")):
+         rec("Insurers' Claim No.", claim_no, "insurer_claim_no")
+     else:
+@@ -4917,7 +5104,13 @@
+     inc_locs = [r for r in (_fire_json(raw, "_incident_locations") or [])
+                 if isinstance(r, dict) and str(r.get("value") or "").strip()]
+     inc_other = [r for r in inc_locs if place and not location_match(place, str(r["value"]))[0]]
+-    loc_conflict = bool(inc_other)
++    # API display precedence: PLACE OF LOSS shows the case record's place of loss. A claim
++    # document's different reading (fire_loss_location) stays the place every analysis
++    # compares, and the two are stated apart -- never one printed in the other's row.
++    _place_api = _fire_addr(_fire_api_text(raw, prov, "location_of_loss"))
++    _place_disagree = bool(_place_api and place and not location_match(_place_api, place)[0])
++    place_shown = _place_api or place
++    loc_conflict = bool(inc_other) or _place_disagree
+     # the peril the case record names vs the one the claim documents record
+     # (repo_fill.fire_read_evidence): open until the surveyor reconciles it
+     peril_conflict = "FACT_CONFLICT: cause of loss (peril)" in str(raw.get("_fact_conflicts") or "")
+@@ -5038,7 +5231,8 @@
+         ["DATE OF INTIMATION TO US", rec("Date of Intimation", doi or FIRE_USER_FILL, k_doi)],
+         # the case record's date as it stands -- no explanation is appended to it
+         ["DATE OF SURVEY", rec("Date of Survey", dos or FIRE_USER_FILL, k_dos)],
+-        ["PLACE OF LOSS", rec("Place of Loss", place or FIRE_USER_FILL, k_place)],
++        ["PLACE OF LOSS", rec("Place of Loss", place_shown or FIRE_USER_FILL,
++                              "location_of_loss" if _place_api else k_place)],
+         ["CAUSE OF LOSS", rec("Cause of Loss (claim details)", cause_brief or FIRE_USER_FILL, k_cause)],
+         ["AFFECTED ITEMS", (rec("Affected Items", affected, source="USER",
+                                 doc="Report Builder edit (a human reading of the documents)",
+@@ -5424,6 +5618,12 @@
+                           "the text below is not the complete statement." % _mp) if _mp else
+                          "Incomplete — part of the statement is missing from the source as supplied or from "
+                          "its transcription (marked in the text); the text below is not the complete statement.")
++        if v["content"] == _SF.UNACCOUNTED and v["verification"] != _SF.HUMAN_APPROVED:
++            notes.append("Completeness not established — whether the text below covers the whole "
++                         "source has not been checked.")
++        if v["markers"] and not (v.get("approval") or {}).get("accept_marked_unreadable"):
++            notes.append("%d passage(s) of the source are marked unreadable or unclear in the text below."
++                         % len(v["markers"]))
+         if v["draft"]:
+             notes.append(_SF.DRAFT_NOTE_EN if english else _SF.DRAFT_NOTE)
+         stmt_blocks.append({"intro": intro, "note": notes, "quote": quote, "content": v["content"],
+@@ -5536,7 +5736,34 @@
+         _ref_txt = " ".join(f"{_client_doc_refers(r.get('doc_type'))} to Policy No. "
+                             f"{r['policy_no']}." for r in _refs)
+         _pno = pno or str(_id.get("policy_no") or "")
+-        if _id.get("validity") == "unresolved":
++        # API display precedence: the PERIOD OF INSURANCE row shows the case record's
++        # period; a schedule that states another one is the policy evidence, so both
++        # are stated and nothing is concluded beyond what both support (a saved
++        # identity from the older rule carries the API value as replaced_period)
++        _doc_per = _dates_in(_id.get("document_period") or (
++            " to ".join(_id.get("period") or []) if str(_id.get("replaced_period") or "").strip() else ""))
++        _two = len(_doc_per) >= 2 and (_doc_per[0], _doc_per[-1]) != (_per[0], _per[-1])
++        if _two:
++            _in_api = _per[0] <= d_loss <= _per[-1]
++            _in_doc = _doc_per[0] <= d_loss <= _doc_per[-1]
++            _fp = lambda p: f"{p[0].strftime('%d-%m-%Y')} to {p[-1].strftime('%d-%m-%Y')}"
++            validity = (f"The subject incident of loss occurred on {_ds}. The case record states the "
++                        f"period of insurance as {_fp(_per)}, while the policy schedule supplied"
++                        f"{(' (Policy No. ' + _pno + ')') if _pno else ''} states it as {_fp(_doc_per)}. "
++                        + ("The date of loss falls within both periods; the period of insurance itself "
++                           "requires confirmation." + (" " + _ref_txt if _ref_txt else "")
++                           if _in_api and _in_doc else
++                           (f"The date of loss falls within the period stated by the "
++                            f"{'case record' if _in_api else 'policy schedule'} only. "
++                            if _in_api or _in_doc else "The date of loss falls within neither period. ")
++                           + (_ref_txt + " " if _ref_txt else "")
++                           + "The validity of the policy as on the date of loss therefore cannot be "
++                             "established from the documents supplied; a copy of the policy in force "
++                             "on the date of loss"
++                           + (" (" + ", ".join("Policy No. " + r["policy_no"] for r in _refs) + ")"
++                              if _refs else "")
++                           + " is required."))
++        elif _id.get("validity") == "unresolved":
+             validity = (f"The subject incident of loss occurred on {_ds}, while the policy "
+                         f"supplied{(' (Policy No. ' + _pno + ')') if _pno else ''} shows the "
+                         f"period of insurance from {_per[0].strftime('%d-%m-%Y')} to "
+@@ -5574,7 +5801,12 @@
+     # whatever its source, so the key name alone proves nothing)
+     _place_doc = str((prov.get(k_place) or {}).get("source") or "").startswith("repo:")
+     _place_corroborated = _place_doc or any(location_match(place, str(r["value"]))[0] for r in inc_locs)
+-    if risk and place and loc_conflict:
++    if risk and place and _place_disagree:
++        place_txt = (f"The risk location was printed in the policy schedule as “{risk}”. The place of "
++                     f"loss recorded in the case record is “{_place_api}”, while the claim documents "
++                     f"record it as “{place}”. Whether the loss occurred at the insured risk location "
++                     f"requires confirmation.")
++    elif risk and place and inc_other:
+         # the documents place the incident elsewhere: both readings are stated, the
+         # match is not concluded either way
+         place_txt = (f"The risk location was printed in the policy schedule as “{risk}”. The place of "
+@@ -5597,6 +5829,9 @@
+                      f"location is “{place}”.")
+     else:
+         place_txt = FIRE_USER_FILL
++    if _place_disagree and not risk:
++        place_txt += (f" The place of loss recorded in the case record is “{_place_api}”; the place "
++                      f"of loss requires confirmation.")
+     if survey_loc and place:
+         place_txt += (f" The survey of the affected property was carried out at "
+                       f"“{survey_loc}”, which is not the place of loss.")
+@@ -5786,6 +6021,7 @@
+             interest_txt += (" For " + ", ".join(f"‘{_gc(o)}’" for o in _others)
+                              + ", the basis on which the insured holds the property of others "
+                                "and the related records are also to be confirmed.")
++        interest_txt = deshout_segments(interest_txt)     # a financier printed in capitals
+         rec("Purview: Insurable Interest", interest_txt, source="POLICY+DETERMINISTIC",
+             doc="insured named on the policy + schedule items (policy_particulars); ownership "
+                 "never asserted", kind="deterministic_template")
+@@ -6148,6 +6384,12 @@
+     from backend.rag import statement_fidelity as _SF
+     out = {k: v for k, v in (fields or {}).items()
+            if k not in FIRE_DERIVED_KEYS and not str(k).startswith("fire_eyewitness_intro")}
++    # API display precedence: the Builder is handed the case record's values in their
++    # fields (the caller's provenance is never mutated)
++    prov = {k: (dict(v) if isinstance(v, dict) else v) for k, v in (prov or {}).items()}
++    _api_changed = fire_api_display(out, prov)
++    if _api_changed:
++        out.update(_apply_fmt({k: out[k] for k in _api_changed if k in out}))
+     # every statement's English text is its own Builder field (a second maker's
+     # statement is never folded into the first)
+     for i, r in enumerate(_SF.container(out.get(_SF.STATEMENT_KEY))["statements"]):
+@@ -6602,7 +6844,7 @@
+     try:
+         if rtype != "FSR" and not _is_fire_ila(req.department, rtype):
+             finalise_ila_occurrence(handed)
+-        handed = _with_regarding_full(handed, prov)
++        handed = _with_regarding_full(handed, prov, fire=_is_fire_ila(req.department, rtype))
+         if _is_fire_ila(req.department, rtype):
+             handed = fire_builder_fields(handed, prov, req.photo_paths if req.photo_paths is not None
+                                          else _case_photos(req.session_id))
+@@ -6769,6 +7011,17 @@
+                                       if k in fields}))
+     except Exception as _e:
+         log.debug("Clause selections skipped: %s", _e)
++
++    if _is_fire_ila(req.department, req.report_type):
++        # API DISPLAY PRECEDENCE (Fire ILA): after every edit, cache fill and selection, each
++        # API-managed field holds the case record's value (or its authorized override); a
++        # displaced value stays in provenance. The conflicts it leaves open are
++        # server-computed and join the release gate's copy.
++        _api_keys = fire_api_display(fields, prov)
++        if _api_keys:
++            fields.update(_apply_fmt({k: fields[k] for k in _api_keys if k in fields}))
++        _reported_conflicts = _replace_notes(_reported_conflicts, _FIRE_API_CONFLICT_TAGS,
++                                             fire_api_conflicts(fields, prov))
+ 
+     # The FINAL ILA occurrence asset, composed ONCE, here — after the manual
+     # edits and the Report Builder's selections, before the report object is
+@@ -7112,7 +7365,13 @@
+                               alignment=TA_CENTER, textColor=SEC)
+     st_c = ParagraphStyle("fz_c", parent=S["body"], alignment=TA_CENTER)
+     st_r = ParagraphStyle("fz_r", parent=S["body"], alignment=TA_RIGHT)
+-    st_j = ParagraphStyle("fz_j", parent=S["body"], alignment=TA_JUSTIFY)
++    # Narrative bodies (paragraphs, bullet bodies, purview prose, the quoted statement)
++    # are LEFT-aligned with a ragged right edge: full justification stretched the
++    # spaces of a line holding a long token. Headings, titles, tables, amounts and
++    # page furniture keep their own alignment.
++    st_j = ParagraphStyle("fz_j", parent=S["body"], alignment=TA_LEFT)
++    st_ob = ParagraphStyle("fz_ob", parent=S["obsb"], alignment=TA_LEFT)
++    st_obb = ParagraphStyle("fz_obb", parent=S["obsb_bullet"], alignment=TA_LEFT)
+     st_amt = ParagraphStyle("fz_amt", parent=S["val"], alignment=TA_RIGHT)
+     st_sub = ParagraphStyle("fz_sub", parent=S["body"], leftIndent=9 * mm,
+                             firstLineIndent=0, bulletIndent=0, bulletFontName=BF)
+@@ -7316,12 +7575,12 @@
+         if kind == "paras":
+             # a line break is a paragraph of its own (the DOCX twin does the same);
+             # a list line hangs its marker like every other list
+-            flows = [bullet_para(t(ln), S["obsb_bullet"], S["obsb"]) if _is_marker_line(ln)
++            flows = [bullet_para(t(ln), st_obb, st_ob) if _is_marker_line(ln)
+                      else Paragraph(t(ln), st_j)
+                      for p in sec["paras"]
+                      for ln in ([y.strip() for y in str(p).split("\n") if y.strip()] or [""])]
+         elif kind == "bullets":
+-            flows = [bullet_para("• " + t(x), S["obsb_bullet"], S["obsb"])
++            flows = [bullet_para("• " + t(x), st_obb, st_ob)
+                      for x in sec["items"]]
+         elif kind == "statement":
+             # One block per maker: the attribution, any status note (a DRAFT label
+@@ -9352,7 +9611,7 @@
+         t.alignment = WD_TABLE_ALIGNMENT.CENTER
+         heading(t, s["title"])
+ 
+-        def cp(align=AL.JUSTIFY, after=REPORT_PARA_SPACE_PT):
++        def cp(align=AL.LEFT, after=REPORT_PARA_SPACE_PT):
+             row = t.add_row()
+             allow_row_break(row)
+             return para(row.cells[0], first=True, align=align, after=after)
+@@ -10606,7 +10865,7 @@
+     except Exception as e: raise HTTPException(500, f"DOCX failed: {e}")
+ 
+ def _with_regarding_full(fields: Dict[str, Any],
+-                         prov: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
++                         prov: Optional[Dict[str, Any]] = None, fire: bool = False) -> Dict[str, Any]:
+     """Add `_regarding_full`: the Regarding block exactly as the report prints it.
+ 
+     The Report Builder seeds its "Regarding" box from the fields it gets here,
+@@ -10644,7 +10903,8 @@
+     try:
+         # the claim number for THIS policy and, when numbers compete, the
+         # candidates the surveyor selects from (surveyor-only, never printed)
+-        _cn, _cres = report_claim_no(out, prov or {}, {})
++        # (Fire ILA: the case record's claim number is displayed -- API display precedence)
++        _cn, _cres = report_claim_no(out, prov or {}, {}, api_first=fire)
+         out["_claim_resolution"] = json.dumps(_cres, ensure_ascii=False)
+         if _cres.get("status") == "conflict":
+             out["insurer_claim_no"] = ""      # the surveyor selects; nothing pre-chosen
+@@ -10675,7 +10935,7 @@
+             req.session_id, prefetch.get("fields", {}), req.report_type,
+             req.sub_type, req.department)
+         _prov = prefetch.get("field_provenance", {})
+-        _f = _with_regarding_full(_f, _prov)
++        _f = _with_regarding_full(_f, _prov, fire=_is_fire_ila(req.department, req.report_type))
+         if _is_fire_ila(req.department, req.report_type):
+             _f = fire_builder_fields(_f, _prov, _case_photos(req.session_id))
+         return {"fields":_f,"field_provenance":_prov,"from_cache":True}
+@@ -10768,10 +11028,14 @@
+                           + list(_narrative_keys(report_type, department)))),
+                       narrative_superseded_keys=_saved_superseded_keys(
+                           session_id, department, report_type, _sup))
+-        _f = _with_regarding_full(_f, pf.get("field_provenance") or {})
++        _f = _with_regarding_full(_f, pf.get("field_provenance") or {},
++                                  fire=_is_fire_ila(department, report_type))
+         if pf.get("status") == "ready" and _is_fire_ila(department, report_type):
+             # SCREEN == REPORT: the Fire editor shows what the report prints.
+             _f = fire_builder_fields(_f, pf.get("field_provenance") or {}, _case_photos(session_id))
++            if "material_conflicts" in pf:   # incl. the API display conflicts
++                from backend.rag.evidence_reconcile import material_conflicts as _mc2
++                pf = dict(pf, material_conflicts=_mc2(_f))
+         pf = dict(pf, fields=_f)
+     return {"prefetch": pf}
+ 
+--- a/backend/rag/narrative_guard.py
++++ b/backend/rag/narrative_guard.py
+@@ -179,6 +179,15 @@
+         # keeps the fact attributed to its speaker.
+         self.testimony = [(d, p, _clean(t)) for d, p, t in testimony if str(t or "").strip()]
+         self.testimony_numbers = _numbers("\n".join(t for _, _, t in self.testimony))
++        # Fire ILA: the numeric RANGES the evidence states ('5 to 10 minutes'), apart
++        # from the testimony's -- two figures found apart are not a stated range
++        self.ranges = _ranges("\n".join(t for _, _, t in self.passages) + "\n" + "\n".join(
++            str(v) for v in values if v))
++        self.testimony_ranges = _ranges("\n".join(t for _, _, t in self.testimony))
++        # ... and the distances / durations it states WITH their unit ('100 metres')
++        self.unit_figures = _unit_figures("\n".join(t for _, _, t in self.passages) + "\n" + "\n".join(
++            str(v) for v in values if v))
++        self.testimony_unit_figures = _unit_figures("\n".join(t for _, _, t in self.testimony))
+         # every English statement text (verified or draft) -- for repetition only
+         self.statement_sentences = [x.strip() for x in re.split(
+             r"(?<=[.!?])\s+|\n+", "\n".join([str(statement_text or "")]
+@@ -319,6 +328,41 @@
+         return float(s.replace(",", ""))
+     except ValueError:
+         return None
++
++
++# A numeric RANGE ('5 to 10 minutes', '5-10 mins', '5 से 10 मिनट'): never part of a date
++# or an identifier. A sentence stating one needs the same range on record (Fire ILA).
++_RANGE_RE = re.compile(r"(?<![\d/.,-])(\d+(?:\.\d+)?)\s*(?:-|–|—|to|से)\s*(\d+(?:\.\d+)?)(?![\d/.,-])"
++                       r"(?=\s*(?:minutes?|mins?|hours?|hrs?|days?|seconds?|secs?|feet|ft|metres?|"
++                       r"meters?|kms?|मिनट|घंटे|घंटा|दिन))", re.I)
++
++
++def _ranges(text: str) -> set:
++    return {(_num(m.group(1)), _num(m.group(2))) for m in _RANGE_RE.finditer(text or "")}
++
++
++_UNIT_CANON_RE = (("km", r"kms?|kilomet(?:er|re)s?|किलोमीटर"), ("m", r"m|mtrs?|met(?:er|re)s?|मीटर"),
++                  ("min", r"mins?|minutes?|मिनट"), ("h", r"hrs?|hours?|घंटे|घंटा"),
++                  ("ft", r"ft|feet|foot|फीट"))
++_UNIT_FIG_RE = re.compile(r"(?<![\d/.,-])(\d+(?:\.\d+)?)\s*(" + "|".join(
++    rx for _, rx in _UNIT_CANON_RE) + r")(?![A-Za-z\u0900-\u097F])", re.I)
++
++
++def _unit_figures(text: str) -> set:
++    """{(value, unit)} of every distance / duration stated with its unit."""
++    out = set()
++    for m in _UNIT_FIG_RE.finditer(text or ""):
++        u = next(c for c, rx in _UNIT_CANON_RE if re.fullmatch(rx, m.group(2), re.I))
++        out.add((_num(m.group(1)), u))
++    return out
++
++
++def claim_figures(text: str) -> set:
++    """The FIGURES a claim states, as values -- a time's ':00' minutes are not a figure
++    of their own ('5:00 AM' states 5), and a citation ('(Annexure: 03-JIR.pdf)') states
++    none."""
++    t = re.sub(r"\(\s*annex(?:ure)?\b[^)]*\)", " ", str(text or ""), flags=re.I)
++    return _numbers(re.sub(r"\b(\d{1,2})[:.]00\b", r"\1", t))
+ 
+ 
+ def _numbers(text: str) -> set:
+@@ -705,6 +749,29 @@
+             testimony[0] = True
+             continue
+         return types, srcs, "NUMBER_UNSUPPORTED (%s)" % nm.group(0)
++    if ev.fire_ila:
++        # a RANGE is one figure: '5 to 10 minutes' needs that range on record, never a
++        # 5 and a 10 found apart (one document's '10, 15 minutes', another's '5')
++        for rm in _RANGE_RE.finditer(s):
++            key = (_num(rm.group(1)), _num(rm.group(2)))
++            if key in ev.ranges:
++                continue
++            if key in ev.testimony_ranges and attributed:
++                testimony[0] = True
++                continue
++            types.append("number")
++            return types, srcs, ("RANGE_UNSUPPORTED (%s - no document on record states this range)"
++                                 % rm.group(0).strip())
++        # a distance / duration is a figure WITH its unit: '100 metres' needs 100 metres on
++        # record, never a 100 that is an amount or a count somewhere else
++        for key in sorted(_unit_figures(s)):
++            if key in ev.unit_figures:
++                continue
++            if key in ev.testimony_unit_figures and attributed:
++                testimony[0] = True
++                continue
++            types.append("number")
++            return types, srcs, ("QUANTITY_UNSUPPORTED (%g %s - no document on record states it)" % key)
+     # PHYSICAL conditions nobody recorded -- by term, then by concept
+     for pm in _PHYSICAL_RE.finditer(s):
+         types.append("physical")
+@@ -937,6 +1004,15 @@
+     sm = _STATEMENT_CITE_RE.match(s) if ev.statement_pending else None
+     if sm:
+         return _reattribute(s[sm.end():], ev, perils, section)
++    sm = _STATEMENT_CITE_RE.match(s) if (ev.fire_ila and ev.testimony) else None
++    if sm:
++        # Fire ILA: what the report attributes to the statement must be in the statement
++        # -- a figure it does not state (a bill's amount, the case record's estimate, an
++        # older narrative's timing) is never the witness's; the fact keeps the document
++        # that records it, or goes
++        miss = claim_figures(s[sm.end():]) - claim_figures("\n".join(t for _, _, t in ev.testimony))
++        if miss:
++            return _figure_reattribute(s[sm.end():], ev, perils, section, miss)
+     if ev.statement_pending:
+         b = _drop_statement_basis(s)
+         if b != s:
+@@ -998,7 +1074,13 @@
+     r"|(?:the\s+)?(?:insured|owner|proprietor)['’]?s?\s+statement\s+(?:records?|states?|"
+     r"mentions?|indicates?|reveals?)\s+that\s+"
+     r"|(?:the\s+)?(?:insured|owner|proprietor|eyewitness|witness)\s+(?:stated|said|reported|"
+-    r"mentioned|indicated|revealed)\s+that\s+)", re.I)
++    r"mentioned|indicated|revealed)\s+that\s+"
++    # the statement itself as the subject, and a maker named by pronoun ('He further
++    # stated that ...') -- the same testimony, whatever the wording
++    r"|(?:the\s+)?(?:written\s+)?statement\s+(?:on\s+record\s+)?(?:records?|states?|mentions?|"
++    r"indicates?|reveals?)\s+that\s+"
++    r"|(?:he|she|they)\s+(?:further\s+|also\s+|then\s+)?(?:stated|said|mentioned|added|"
++    r"deposed|recalled)\s+that\s+)", re.I)
+ REATTRIBUTED = "TESTIMONY_REATTRIBUTED"
+ UNVERIFIED = "TESTIMONY_UNVERIFIED"
+ 
+@@ -1018,10 +1100,44 @@
+     if not doc or doc == "case record":
+         loc = ev.locate(rest)
+         doc = loc and loc.get("document")
++    if doc and ev.fire_ila and doc != "case record" and not _doc_records(rest, ev, doc):
++        # Fire ILA: a passage holding one date or figure of the fact is not a record of
++        # the fact -- the document must state its figures and its words
++        doc = None
+     if not doc:
+         return "", UNVERIFIED + " (the statement is not verified and no claim document records it)"
+     new = "As recorded in the %s, %s" % (ev.label(doc) if doc != "case record" else "case record", rest)
+     return new, REATTRIBUTED + " (cited the unverified statement; recorded in %s)" % doc
++
++
++def _doc_records(claim: str, ev: "Evidence", doc: str) -> bool:
++    """Fire ILA: `doc` RECORDS the claim -- every figure it states and at least 60% of
++    its content words (6-letter stems) are in that document's own passages. Never a
++    similar amount, a shared date or the same incident in other words."""
++    text = " ".join(t for d, _, t in ev.passages if d == doc).lower()
++    words = {w for w in re.findall(r"[a-z]{4,}", str(claim or "").lower()) if w not in _ATTR_STOP}
++    # a 5-letter stem of the singular: an OCR spelling ('Acceserios') and a plural ('clips'
++    # beside 'wire clip') are the same word
++    hit = {w for w in words if re.search(r"\b" + re.escape(re.sub(r"(?<=..)s$", "", w)[:5]), text)}
++    return claim_figures(claim) <= claim_figures(text) and (not words or len(hit) / len(words) >= 0.6)
++
++
++def _figure_reattribute(rest: str, ev: "Evidence", perils: set, section: str, miss: set
++                        ) -> Tuple[str, Optional[str]]:
++    """Fire ILA: a sentence citing the statement for a figure the statement does not
++    state. Restated on the ONE claim document whose text holds every figure of it (and
++    passes the guard), else removed. Never re-attributed by word share."""
++    rest = rest.strip()
++    if rest[:1].isupper() and rest[1:2].islower():
++        rest = rest[0].lower() + rest[1:]
++    fig = ", ".join(("%g" % v) for v in sorted(miss))
++    docs = sorted({d for d, _, _ in ev.passages if _doc_records(rest, ev, d)})
++    if rest and len(docs) == 1 and ev.doc_labels.get(docs[0]) and not _check(rest, ev, perils, section):
++        return ("As recorded in the %s, %s" % (ev.doc_labels[docs[0]], rest),
++                "TESTIMONY_FIGURE_REATTRIBUTED (the written statement on record does not state %s; "
++                "recorded in %s)" % (fig, docs[0]))
++    return "", ("TESTIMONY_FIGURE_UNSUPPORTED (the written statement on record does not state %s "
++                "and no one claim document records the whole fact)" % fig)
+ 
+ 
+ _BASIS_RE = re.compile(r"^(\s*(?:based\s+on|on\s+the\s+basis\s+of|considering)\s+)(.+?),\s+"
+@@ -1181,31 +1297,58 @@
+         return s, None
+     text_of = {d: " ".join(t for dd, _, t in ev.passages if dd == d).lower() for d in docs}
+     has = lambda d: {w for w in words if re.search(r"\b" + re.escape(w[:6]), text_of[d])}
+-    if has(named[0]) == words:
++    # Fire ILA: a document records the claim only with its FIGURES too (never by word share)
++    figs = claim_figures(claim) if ev.fire_ila else set()
++    has_all = lambda d: has(d) == words and figs <= claim_figures(text_of[d])
++    if has_all(named[0]):
+         return s, None
+-    other = [d for d in docs if d != named[0] and has(d) == words]
++    other = [d for d in docs if d != named[0] and has_all(d)]
+     if len(other) != 1 or not ev.doc_labels.get(other[0]):
+         if ev.fire_ila:
+-            return _fire_attribution(s, ev, named[0], words, len(has(named[0])) / len(words))
++            return _fire_attribution(s, ev, named[0], words, len(has(named[0])) / len(words),
++                                     figs, claim_figures(text_of[named[0]]))
+         return s, None
+     new = s[:d0] + ev.doc_labels[other[0]] + s[d1:]
+     return new, ("ATTRIBUTION_CORRECTED (the %s does not record it; the %s does)"
+                  % (ev.doc_labels.get(named[0]) or named[0], ev.doc_labels[other[0]]))
+ 
+ 
+-def _fire_attribution(s: str, ev: "Evidence", named: str, words: set, named_share: float
++def _fire_attribution(s: str, ev: "Evidence", named: str, words: set, named_share: float,
++                      figs: Optional[set] = None, named_figs: Optional[set] = None
+                       ) -> Tuple[str, Optional[str]]:
+     """Fire ILA: a sentence attributed to a claim document that does not record it,
+     while the statement on record states it, is the maker's account -- attributed
+     to the statement, never to a document that says something else. One that
+-    neither records is not left on a false attribution."""
++    neither records is not left on a false attribution. A FIGURE decides first: the
++    statement is credited only when it states every figure of the claim, and a figure
++    neither the named document nor the statement states leaves no attribution."""
+     tw = " ".join(t for _, _, t in ev.testimony).lower()
+     t_share = (len({w for w in words if re.search(r"\b" + re.escape(w[:6]), tw)}) / len(words)) if tw else 0.0
+     lead = _ATTR_LEAD.search(s)
+     hit = _attr_doc(s, _FIRE_DOC_WORDS)
+     if not lead or not hit:
+         return s, None
+-    if t_share >= 0.6 and round(t_share - named_share, 6) >= 0.2:
++    figs = set(figs or ())
++    t_figs_ok = figs <= claim_figures(tw)
++    claim = s[hit[1]:] if len(s[hit[1]:].split()) >= 3 else s[:hit[0]]
++    if figs and not t_figs_ok and not _doc_records(claim, ev, named):
++        # a figure-bearing claim the named document does not RECORD (its figures and its
++        # words -- digits elsewhere in it, a phone number or a date, are not the fact)
++        # and the statement does not state either: the ONE document that does record it
++        # takes the attribution, else no attribution stands
++        rec = [d for d in sorted({d for d, _, _ in ev.passages})
++               if d != named and ev.doc_labels.get(d) and _doc_records(claim, ev, d)]
++        if len(rec) == 1:
++            new = s[:hit[0]] + ev.doc_labels[rec[0]] + s[hit[1]:]
++            return new, ("ATTRIBUTION_CORRECTED (the %s does not record it; the %s does)"
++                         % (ev.doc_labels.get(named) or named, ev.doc_labels[rec[0]]))
++        return "", ("ATTRIBUTION_UNSUPPORTED (the %s does not record it and neither does the "
++                    "statement on record)" % (ev.doc_labels.get(named) or named))
++    if figs and not t_figs_ok and not figs <= set(named_figs or ()):
++        return "", ("ATTRIBUTION_UNSUPPORTED (the %s does not record %s and neither does the "
++                    "statement on record)" % (ev.doc_labels.get(named) or named, ", ".join(
++                        "%g" % v for v in sorted(figs - set(named_figs or ())))))
++    if t_figs_ok and t_share >= 0.6 and round(t_share - named_share, 6) >= 0.2:
+         new = s[:lead.start()] + "According to the written statement on record" + s[hit[1]:]
+         new = new[:1].upper() + new[1:]
+         return new, ("ATTRIBUTION_CORRECTED (the %s does not record it; the statement on record states it)"
+@@ -1602,7 +1745,19 @@
+     # record, never a case-record value a claim could be "located" in
+     values = [str(v) for k, v in (fields or {}).items()
+               if k not in narrative and k != "_narrative_quality" and isinstance(v, (str, int, float))
+-              and not str(k).startswith(("fire_pp_", "fire_eyewitness", "_statement_"))]
++              and not str(k).startswith(("fire_pp_", "fire_eyewitness", "_statement_"))
++              and not (s_map and k in ("_canonical_fact_ledger", "_fire_loss_brief"))]
++    if s_map:
++        # the fact ledger and the loss brief carry every document's facts, the statement's
++        # included: statement facts are testimony, never a case-record value a claim is
++        # located in. The ledger keeps its other documents' entries; the brief (a digest --
++        # the claim documents speak in their own passages) is left out whole
++        try:
++            _led = json.loads((fields or {}).get("_canonical_fact_ledger") or "[]")
++            values.append(json.dumps([r for r in _led if isinstance(r, dict)
++                                      and str(r.get("source") or "") not in s_map], ensure_ascii=False))
++        except (TypeError, ValueError):
++            pass
+     qty = []
+     for ln in str((fields or {}).get("item_quantity") or "").split("\n"):
+         m = _QTY_LINE.search(ln.strip())
+--- a/backend/rag/policy_particulars.py
++++ b/backend/rag/policy_particulars.py
+@@ -396,11 +396,15 @@
+ 
+ 
+ CLAIM_RESOLVED, CLAIM_CONFLICT, CLAIM_MISSING = "resolved", "conflict", "missing"
++# Fire ILA (API display precedence): the case record's claim number is displayed while a
++# document states another for this policy -- the disagreement is named, never resolved
++CLAIM_API_DISPLAYED = "api_displayed"
+ CLAIM_CONFLICT_TAG = "CLAIM_NO_CONFLICT"
+ 
+ 
+ def claim_resolution(refs: List[Dict[str, Any]], primary_policy: str, api_claim: str = "",
+-                     api_policy: str = "", n_policies: int = 1) -> Dict[str, Any]:
++                     api_policy: str = "", n_policies: int = 1,
++                     api_first: bool = False) -> Dict[str, Any]:
+     """THE claim number for the PRIMARY policy, by relationship -- never the first,
+     last, latest, largest or a model's preference:
+       1. the one claim number the correspondence pairs with the primary policy;
+@@ -410,6 +414,10 @@
+       4. otherwise CLAIM_NO_CONFLICT (the surveyor selects) -- including a
+          correspondence pairing that disagrees with the case record.
+     A claim paired with ANOTHER policy belongs to that policy and is never borrowed.
++    `api_first` (the Fire ILA's API display precedence): a present case-record claim
++    number IS the displayed value; a document pairing another number with this policy (or
++    an unpaired one) makes it CLAIM_API_DISPLAYED with the CLAIM_NO_CONFLICT basis naming
++    every number -- never a blank, never a document's number in its place.
+     {'claim_no', 'status', 'basis', 'candidates': [{claim_no, policy_no, source,
+     relationship, reason}]}. Pure."""
+     pn = _norm_no(primary_policy)
+@@ -441,6 +449,17 @@
+     paired = distinct(c for c in cands if c["relationship"] == "primary" and c["source"] != "case record")
+     api_tied = [c for c in cands if c["source"] == "case record" and c["relationship"] == "primary"]
+     out = {"claim_no": "", "status": CLAIM_MISSING, "basis": "", "candidates": cands}
++    if api_first and str(api_claim or "").strip():
++        api_c = str(api_claim).strip()
++        other = [c for c in cands if c["source"] != "case record" and c["relationship"] != "related"
++                 and _norm_no(c["claim_no"]) != _norm_no(api_c)]
++        out.update(claim_no=api_c, status=CLAIM_API_DISPLAYED if other else CLAIM_RESOLVED,
++                   basis=("%s: %s - the case record's claim number is displayed, the documents' "
++                          "reading requires confirmation" % (CLAIM_CONFLICT_TAG, " / ".join(
++                              c["claim_no"] + " (" + c["source"] + ")" for c in cands
++                              if c["relationship"] != "related")))
++                   if other else "the case record's claim number")
++        return out
+     if len(paired) == 1 and not (api_tied and _norm_no(api_tied[0]["claim_no"]) != paired[0][0]):
+         out.update(claim_no=paired[0][1], status=CLAIM_RESOLVED,
+                    basis="paired with the policy number in the claim correspondence")
+@@ -532,13 +551,28 @@
+ 
+ 
+ _API_SOURCES = ("website_api", "api")
++_PLACEHOLDERS: Optional[set] = None
++
++
++def api_placeholder(v: Any) -> bool:
++    """A case-record value that carries no information ('Other', 'NA', 'Unknown', blank)
++    -- the same list and comparison as the policy engine's (policy_v1_conversion.json),
++    read as reference data so this module imports no engine code."""
++    global _PLACEHOLDERS
++    if _PLACEHOLDERS is None:
++        with open(os.path.join(os.path.dirname(__file__), "..", "data", "policy_v1_conversion.json"),
++                  encoding="utf-8") as fh:
++            _PLACEHOLDERS = set(json.load(fh)["api_placeholders"]["values"])
++    t = re.sub(r"[^a-z/ ]+", " ", str(v if v is not None else "").lower()).strip()
++    return re.sub(r"\s+policy$", "", re.sub(r"\s+", " ", t)).strip() in _PLACEHOLDERS
+ 
+ 
+ def type_conflict_note(fields: Dict[str, Any], prov: Dict[str, Any],
+-                       pp: Dict[str, Any]) -> str:
++                       pp: Dict[str, Any], api_display: bool = False) -> str:
+     """'POLICY_TYPE_CONFLICT: ...' (one '; '-free surveyor note) when the case
+     record names a different product from the one the contract prints; ''
+-    otherwise. Both values and the document are stated; requires confirmation."""
++    otherwise. Both values and the document are stated; requires confirmation.
++    `api_display` (Fire ILA): the case record's product is the displayed one."""
+     prim = (pp or {}).get("primary") or {}
+     doc_v = str(prim.get("policy_type") or "").strip()
+     api_v = str((fields or {}).get("type_of_policy") or "").strip()
+@@ -546,13 +580,23 @@
+     if not (doc_v and api_v and src in _API_SOURCES and policy_type_conflict(api_v, doc_v)):
+         return ""
+     return ("POLICY_TYPE_CONFLICT: case record (API) '%s' / policy document '%s' (%s) - "
+-            "the policy document's printed product is used for the policy particulars, "
+-            "requires confirmation" % (api_v, doc_v, prim.get("source_document") or "policy"))
+-
+-
+-def report_policy_type(fields: Dict[str, Any], pp: Dict[str, Any]) -> str:
++            "%s, requires confirmation" % (
++                api_v, doc_v, prim.get("source_document") or "policy",
++                "the case record's product is displayed" if api_display else
++                "the policy document's printed product is used for the policy particulars"))
++
++
++def report_policy_type(fields: Dict[str, Any], pp: Dict[str, Any],
++                       prov: Optional[Dict[str, Any]] = None, api_first: bool = False) -> str:
+     """The policy type the report's POLICY particulars print: the contract's own
+-    printed product when the case carries the contract, else the case record."""
++    printed product when the case carries the contract, else the case record.
++    `api_first` (the Fire ILA's API display precedence): a case-record (API) product that
++    is not a placeholder ('Other', 'NA' ...) is displayed; the contract's product stays in
++    the particulars and a difference is POLICY_TYPE_CONFLICT."""
++    api_v = str((fields or {}).get("type_of_policy") or "").strip()
++    if api_first and api_v and str(((prov or {}).get("type_of_policy") or {}).get("source")
++                                   or "") in _API_SOURCES and not api_placeholder(api_v):
++        return api_v
+     prim = (pp or {}).get("primary") or {}
+     return (str(prim.get("policy_type") or "").strip()
+             if prim.get("source_document") else "") or str(
+--- a/backend/rag/repo_fill.py
++++ b/backend/rag/repo_fill.py
+@@ -3660,7 +3660,7 @@
+ 
+ 
+ def apply_policy_identity(repo: Dict[str, Any], fields: Dict[str, str],
+-                          prov: Dict[str, Any]) -> Dict[str, Any]:
++                          prov: Dict[str, Any], api_display: bool = False) -> Dict[str, Any]:
+     """Which policy the report speaks for, its period, and whether it was in
+     force on the date of loss -- decided from EVIDENCE, never silently.
+ 
+@@ -3670,6 +3670,11 @@
+       held (the website API's case-registration dates), the schedule's
+       period prints; the other value is kept in provenance and reported as a
+       FACT_CONFLICT. A surveyor's own edit is never replaced.
++      `api_display` (the Fire ILA's API display precedence): a website-API period
++      STAYS in the field; the schedule's differing period is kept in provenance
++      (`document_value`) and `_policy_identity['document_period']`, named in the
++      FACT_CONFLICT, and validity is still decided on the schedule's period (display
++      precedence is not contractual evidence).
+     * REFERENCES: a claim document naming a DIFFERENT policy number is kept
+       as a reference, never adopted.
+     * VALIDITY: date of loss vs that period. Outside it while the evidence
+@@ -3696,7 +3701,18 @@
+         break
+     notes: List[str] = []
+     period = period_dates(held)
+-    if s_per and held_src not in ("manual", "user_saved") and (
++    doc_period = ""
++    if api_display and s_per and held_src in ("website_api", "api") and len(period) >= 2 \
++            and (period[0], period[-1]) != (s_per[0], s_per[-1]):
++        doc_period = "From %s To %s" % (_dmy(s_per[0]), _dmy(s_per[-1]))
++        notes.append("FACT_CONFLICT: policy period stated as %s to %s (%s) / %s to %s (website API) "
++                     "- the case record's period is displayed, the policy schedule's period "
++                     "requires confirmation" % (_dmy(s_per[0]), _dmy(s_per[-1]), s_fn,
++                                                _dmy(period[0]), _dmy(period[-1])))
++        prov["policy_period"] = dict(prov.get("policy_period") or {}, document_value=doc_period,
++                                     document_source="repo:" + s_fn)
++        period = s_per                   # the policy analysis reads the contract's period
++    elif s_per and held_src not in ("manual", "user_saved") and (
+             len(period) < 2 or (period[0], period[-1]) != (s_per[0], s_per[-1])):
+         new = "From %s To %s" % (_dmy(s_per[0]), _dmy(s_per[-1]))
+         if len(period) >= 2:
+@@ -3726,16 +3742,17 @@
+                   POLICY_UNRESOLVED if (refs or other_period) else POLICY_NOT_VALID)
+         if status == POLICY_UNRESOLVED:
+             notes.append("POLICY_VALIDITY_UNRESOLVED: the date of loss %s falls outside the "
+-                         "period %s to %s of the policy supplied%s; %s"
++                         "period %s to %s of the policy supplied%s - %s"
+                          % (_dmy(loss), _dmy(period[0]), _dmy(period[-1]),
+                             " (%s)" % s_fn if s_fn else "",
+-                            "; ".join("%s refers to policy %s" % (r["doc"], r["policy_no"])
++                            ", ".join("%s refers to policy %s" % (r["doc"], r["policy_no"])
+                                       for r in refs) or "another source states another period"))
+     ident = {"policy_no": printed_no, "period": [_dmy(period[0]), _dmy(period[-1])]
+              if len(period) >= 2 else [], "period_source": str((prov.get("policy_period") or {})
+                                                               .get("source") or ""),
+              "schedule_doc": s_fn, "schedule_policy_no": s_no,
+              "replaced_period": held if fields.get("policy_period") != held else "",
++             "document_period": doc_period,
+              "references": refs, "loss_date": _dmy(loss) if loss else "", "validity": status}
+     fields["_policy_identity"] = _json.dumps(ident, ensure_ascii=False)
+     prov["_policy_identity"] = {"source": "repo:multi"}
+--- a/backend/rag/report_prefetch.py
++++ b/backend/rag/report_prefetch.py
+@@ -6511,7 +6511,8 @@
+         if repo:
+             try:
+                 from backend.rag.repo_fill import apply_policy_identity
+-                apply_policy_identity(repo, fields, prov)
++                # Fire ILA: the case record's period stays displayed (API display precedence)
++                apply_policy_identity(repo, fields, prov, api_display=_fire)
+             except Exception as _e:
+                 log.warning("policy identity skipped: %s", _e)
+         # POLICY_ENGINE=v2 (last word on the policy keys, the twin of the API
+@@ -6551,7 +6552,7 @@
+                 # silently resolved either way.
+                 _fc = [n.strip() for n in str(fields.get("_fact_conflicts") or "").split(";")
+                        if n.strip() and not n.strip().startswith("POLICY_TYPE_CONFLICT")]
+-                _ptc = _ppm.type_conflict_note(fields, prov, _pp)
++                _ptc = _ppm.type_conflict_note(fields, prov, _pp, api_display=_fire)
+                 if _ptc:
+                     _fc.append(_ptc)
+                 if _fc:
+--- a/backend/rag/report_text.py
++++ b/backend/rag/report_text.py
+@@ -770,6 +770,66 @@
+     return "\n".join(lines)
+ 
+ 
++# Identifier LABELS that stay upper case inside a restyled segment ('GSTIN 10AB...').
++_SEGMENT_KEEP = frozenset(("GSTIN", "IFSC", "PIN", "CIN", "MSME", "UDYAM", "NEFT", "RTGS",
++                           "KYC", "UPI", "IFS", "PAN", "TIN", "VAT", "HSN", "SAC", "IEC"))
++
++
++def _segment_word(tok: str) -> bool:
++    """A SHOUTED WORD: >= 3 upper-case letters with a vowel that is not a protected
++    acronym, an identifier label or a unit ('BUXAR', 'TRADERS'; never 'CCTV', 'GSTIN',
++    'KW', 'SGL')."""
++    core = tok.strip(".'&/-")
++    letters = re.sub(r"[-/']", "", core)
++    return (len(letters) >= 3 and letters.isalpha() and letters.isupper()
++            and bool(re.search(r"[AEIOU]", letters)) and core not in PROTECTED_TOKENS
++            and core not in _SEGMENT_KEEP and core not in _UNIT_CANON)
++
++
++def deshout_segments(text, keep=()) -> str:
++    """Natural capitalisation of a SHOUTED SEGMENT inside an otherwise mixed-case
++    sentence -- an address, a person's / business / bank name pasted in capitals
++    ('... at A/C NO- 508/2, AT- ARA BUXAR ROAD, ... BIHAR, 802301, in the presence of
++    ...' -> '... at A/C No- 508/2, At- Ara Buxar Road, ... Bihar, 802301, ...'). A segment
++    is a run of upper-case tokens holding at least TWO shouted words (_segment_word); it
++    is Smart-Title-cased by the one restyler (protected acronyms, units after a figure,
++    identifiers glued to a digit, initials, vowel-less tokens kept; digits and
++    punctuation untouched). A lone capitalised word, an acronym pair ('HDFC BANK') and
++    mixed-case text are never touched; `keep` restores the case's own names in their
++    own casing. Spelling never changes. Idempotent. Not for testimony (the statement
++    has its own preservation contract) or a whole shouting sentence (style_prose)."""
++    if not text or not isinstance(text, str):
++        return text
++    lines = []
++    for ln in text.split("\n"):
++        runs, cur = [], []
++        for m in _TOKEN_RE.finditer(ln):
++            if m.group(0).upper() == m.group(0):
++                cur.append(m)
++            elif cur:
++                runs.append(cur)
++                cur = []
++        if cur:
++            runs.append(cur)
++        changed = False
++        for run in reversed(runs):
++            words = [m for m in run if _segment_word(m.group(0))
++                     and not (m.start() > 0 and ln[m.start() - 1].isdigit())
++                     and not (m.end() < len(ln) and ln[m.end()].isdigit())]
++            if len(words) < 2:
++                continue
++            a, b = run[0].start(), run[-1].end()
++            ln = ln[:a] + _restyle(ln[a:b], True, ()) + ln[b:]
++            changed = True
++        if changed:
++            for k in keep or ():
++                k = str(k or "").strip()
++                if len(k) >= 3:
++                    ln = re.sub(re.escape(k), lambda _m, _k=k: _k, ln, flags=re.I)
++        lines.append(ln)
++    return "\n".join(lines)
++
++
+ _ABBREV_END_RE = re.compile(
+     r"(?:\b(?:pvt|ltd|co|no|nos|mr|mrs|ms|dr|shri|smt|sr|jr|st|rs|vs|etc|m/s|inc|corp)\.|"
+     r"\b[A-Za-z]\.)$", re.I)
+--- a/backend/rag/statement_fidelity.py
++++ b/backend/rag/statement_fidelity.py
+@@ -427,14 +427,17 @@
+     ATTRIBUTED testimony elsewhere in the report ('The insured stated ...'): a genuine
+     statement whose English text is on record -- verified, or a complete candidate
+     awaiting review (a FINAL issue waits for that review; the testimony is never our
+-    observation and never more than what it says). A statement known to be
+-    INCOMPLETE, one that is not a statement at all, or text a surveyor removed,
+-    supports nothing."""
++    observation and never more than what it says). Only a statement whose source
++    coverage is ESTABLISHED (COMPLETE) -- or one verified (HUMAN_APPROVED /
++    AUTO_VERIFIED) -- supports anything: one known to be INCOMPLETE, one whose
++    completeness was never accounted for (UNACCOUNTED: an older record, a check that
++    did not run), one that is not a statement at all, or text a surveyor removed,
++    supports nothing (its section still prints, as a labelled draft)."""
+     out = []
+     for v in statement_views(fields or {}, prov or {}):
+         if v.get("index") is None or not v.get("text", "").strip() or v.get("removed"):
+             continue
+-        if v["content"] == INCOMPLETE and v["verification"] != HUMAN_APPROVED:
++        if v["content"] != COMPLETE and v["verification"] not in (HUMAN_APPROVED, AUTO_VERIFIED):
+             continue
+         rec = v["record"]
+         page = (rec.get("pages") or [None])[0] if isinstance(rec.get("pages"), list) else None
+@@ -741,6 +744,11 @@
+                                  "the statement in %s is not completely transcribed (%s) - complete it from "
+                                  "the source pages and approve it" % (doc, ("page(s) " + miss)
+                                                                       if rec.get("missing_pages") else miss)))
++            if content == UNACCOUNTED and verification != HUMAN_APPROVED:
++                blockers.append(("STATEMENT_COMPLETENESS_UNACCOUNTED",
++                                 "whether the text of the statement in %s covers its whole source has "
++                                 "never been established (a record from before the source-coverage check) - "
++                                 "compare it with the source pages and approve it, or prepare it again" % doc))
+             if verification == PENDING_REVIEW:
+                 blockers.append(("STATEMENT_REVIEW_REQUIRED",
+                                  "the English text of the statement in %s has not been verified against its "
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -100,6 +100,7 @@
+ | `test_narrative_grounding.py` | the proposition-level narrative guard: atomic claims, SUPPORTED / DERIVED / ATTRIBUTED_TESTIMONY / UNSUPPORTED (never word overlap), event times AND dates (noticed / occurred / intimated / appointed), requested vs received (stemmed; a held file is not furnished), weather / floor / floor material / storage arrangement, the support record, the escaped real-pilot shapes, the REAL saved 04518 narrative (`NARRATIVE_04518_REAL=0` skips) |
+ | `test_statement_bridge.py` | statement facts outside Quote / Unquote: `statement_fidelity.statement_facts`, attribution required, the semantic lock (approximation, negation, knowledge type, noticed vs occurred, never our observation), a complete statement (verified or awaiting review) supports only ATTRIBUTED clauses, an incomplete one supports nothing, no verbatim copy, the quotation untouched |
+ | `test_fire_ila_statement_contract.py` | the Fire ILA statement contract `fire-stmt-2` through the real path (scripted page-by-page transcription, prepare -> GET -> generation -> DOCX + PDF, the REAL Builder via AppTest): multi-page handwritten Hindi with first / last page facts, hearsay, negation, uncertainty, money and the declaration; metadata segments apart; the quotation in the Builder, saved asset, model, DOCX and PDF == the approved translation; section order; the draft label before Quote; attribution from the record; saving / editing / manual provenance / a case record's FINAL never approve; an explicit approval of the exact text does, persists, and is withdrawn by an edit, a new transcription or a replaced source; hidden / deleted / emptied sections block FINAL; English typed auto-verified; bilingual; several makers never merged; no statement -> no section; an incomplete window decomposed and its hole marked in place; detected-but-not-transcribed keeps its section; summary / duplicated / reordered segments fail the full-statement contract, a summary-shaped answer is refused; sanitizers never touch the quote; attributed summaries elsewhere, stale after an edit; zero provider calls on reads / renders |
++| `test_fire_ila_display_rules.py` | the Fire ILA display rules (2026-10-15): API DISPLAY PRECEDENCE (a present case-record value stays in its designated field -- period, type, place, dates, cause, estimate, claim number -- whatever a document, a cached field, a Builder value or a header echo says; the documentary reading kept in provenance / the policy analysis / a conflict; only an attributed `_api_display_overrides` record bound to the API value prints another; blank API locks nothing; amounts never cross roles; Engineering keeps the schedule's period); inline capitalisation of a shouted address / name / bank SEGMENT in Fire prose (identifiers, acronyms, units, the quote untouched; Builder == model == DOCX == PDF); left-aligned Fire narrative bodies in DOCX and PDF (no stretched word gap), Engineering still justified; statement attribution by FIGURE (a bill-only / API-only figure, a range, conflicting timings), UNACCOUNTED / INCOMPLETE statements support nothing but keep their labelled section, COMPLETE pending ones support attributed drafts, the quote untouched by cleanup, FINAL refused |
+ | `test_fire_ila_presentation.py` | the Fire ILA presentation: Claim Details end LOSS CLAIMED + PROVISION AMOUNT (the formal claim or a status; never the estimate / gross / assessed / reserve; arithmetic discrepancy / scan-only -> Requires confirmation; a typed figure as typed); ONE Insured's Claim sentence; no excess inventory row (held internally), the undecided / conditional excess; no Sum Insured total counted twice; structured affected-item rows (two of one name, group headings with the verification status, no default quantity, no status as a specification, conditions as recorded / attributed, review issues); the claim bill's exact-decimal arithmetic; API values kept beside documentary readings (peril, place, appointment mail vs intimation date) and the API payload file untouched; location conflicts qualified; LOR status; the Fire-only narrative rules (and none outside Fire); Builder == model == DOCX == PDF, table values not justified, group headings kept with their first row |
+ | `test_human_narrative.py` | evidence-driven points in both departments, natural opener/attribution retention, micro-bullet grouping, cross-section repeat removal (never a section's last sentence, never the cause section's cited evidence) |
+ | `test_narrative_quality.py` | the shared AKG Human Surveyor Writing Contract, read-only quality gate, 12 loss/technical/evidence fixtures with owner/table/safety fact inventory, generation dispatcher with injected answers, bad/good wording examples, conservative repetition flags, manual text unchanged, no client metadata leakage |
+@@ -293,6 +294,19 @@
+ `repo_fill._PROTECTED` is `{website_api, api, manual}` — the repo filler
+ DELIBERATELY overrides the field cache. That is what unsticks a stale cached
+ value after an OCR fix.
++
++**Fire ILA: API DISPLAY PRECEDENCE** (`report.fire_api_display`, at the Builder hand-over, at
++generation after every edit / cache fill / selection, and inside `compose_fire_ila`): a present
++case-record value of a designated key (`FIRE_API_DISPLAY_KEYS`: claim no., policy no. / period /
++type, dates of loss / intimation / survey, place of loss, cause, intimated estimate) IS the
++displayed value. A value a document writer, the field cache, a Builder edit or a header echo put in
++its place stays in provenance (`displaced_value`; the API value is recovered through `replaced_value`
++/ `original_value`), a typed one is named (`API_DISPLAY_KEPT`, surveyor-only), and a documentary
++disagreement is a conflict for the release gate (period / type / claim number / place of loss).
++Only an explicit attributed record in `_api_display_overrides` (`value`, `api_value` it overrides,
++`basis`, `by`, `at`; the Builder's 'Case record values' panel) prints another value. Display is
++not contractual evidence: the policy analysis keeps the contract's own period / product and the
++documents' place of loss, and states both readings. Other report families are unchanged.
+ 
+ `_API_AUTHORITATIVE` keys are re-asserted once at the END of
+ `precompute_report_assets`, because ~2,000 lines of regex and several cleanup
+@@ -756,7 +770,9 @@
+ differ are `INSURER_ADDRESS_CONFLICT`, never guessed; a held address of the same place is
+ never shortened. A schedule naming a materially different insured is
+ `INSURED_IDENTITY_CONFLICT`. A risk location is never the insured's address. A related
+-policy never reaches the header. **The claim number** is the one the correspondence pairs
++policy never reaches the header. **The claim number** (Fire ILA: the case record's whenever it
++has one -- `report_claim_no(api_first=True)`, `CLAIM_API_DISPLAYED` naming a document's other
++number as a `CLAIM_NO_CONFLICT`) is the one the correspondence pairs
+ with the primary policy, else the case record's tied to it, else a one-policy case's sole
+ unpaired claim; anything else is `CLAIM_NO_CONFLICT` (the Builder lists the candidates, the
+ pick goes into the one claim widget) -- `policy_particulars.claim_resolution`, applied by
+@@ -1088,6 +1104,11 @@
+   glued "a,b,c" run is one unbreakable token that stretches the line before it;
+   the Fire DOCX therefore never puts a line break inside a paragraph (each line
+   its own row). Never applied to an address.
++- **INLINE SEGMENTS (Fire ILA prose keys only).** After `style_prose`, `report_text.deshout_segments`
++  gives natural capitalisation to a run of upper-case tokens holding >= 2 shouted words inside a
++  mixed-case sentence (an address, a person / business / bank name); acronyms, identifier labels
++  (GSTIN, IFSC ...), units, identifiers glued to a digit and vowel-less tokens stay; never the quoted
++  statement, never a surveyor's typed text, never another report family's keys.
+ - **CASING.** Only SHOUTING text (>= 70% upper case) is restyled -- `style_prose`
+   (sentence case, abbreviation-safe sentences) for prose keys, `smart_title`
+   (per item for a comma list) for item / SI labels; protected acronyms
+@@ -1251,6 +1272,11 @@
+ A line break in a paragraph section is a paragraph of its own in BOTH renderers, and a
+ list line in it hangs its marker (the Fire STATUS document lists).
+ 
++**Fire ILA narrative alignment** — the Fire ILA's narrative bodies (paragraphs, bullet bodies,
++purview prose, the statement's attribution and quoted paragraphs) are LEFT-aligned with a ragged
++right edge in both renderers; headings, titles, page 1, tables, amounts and the sign-off keep their
++alignment. Every other report family keeps the rule below.
++
+ **Justification** — long body text is justified; a short single-line value is
+ never stretched. A list item's marker stays outside the justified body.
+ 
+@@ -1296,6 +1322,10 @@
+   is a `_JSON_PAYLOAD_KEYS` member (money formatting would corrupt it). Never
+   seed a Fire value into a COMMON key (`preamble` is in the field cache's
+   COMMON_FIELDS and would reach an Engineering report of the same case).
++- **PLACE OF LOSS prints the case record's place of loss** whenever it has one (API display
++  precedence); the documents' place of loss below (`fire_loss_location`) is the place every
++  analysis compares, stated beside it in the place purview, and `FACT_CONFLICT: place of loss
++  (case record / claim documents)` while they differ.
+ - **Place of loss ≠ survey location ≠ repair location** — three facts, never
+   substituted (`repo_fill._fire_locations`; the claim menu asks
+   `repair_location`). A recorded loss address that is really where the survey
+@@ -1559,6 +1589,13 @@
+ - **Support is located** (guard `ng3`): every SUPPORTED / ATTRIBUTED_TESTIMONY claim carries source document, page and
+   excerpt (`Evidence.locate`: the passage recording its date / time / figure, else the case record); none locatable
+   -> `SUPPORT_INSUFFICIENT`, never an invented file. DERIVED carries `derivation` (basis, source facts, unit totals).
++- **Attribution by figure (Fire ILA)**: a sentence citing the statement carries only figures the
++  statement states (`narrative_guard.claim_figures`; a bill's / the case record's figure is restated
++  on the ONE document holding every figure, else removed: `TESTIMONY_FIGURE_*`); a claim is credited
++  to the statement or a document only with its figures (never by word share); a numeric RANGE ('5 to
++  10 minutes') needs that range on record (`RANGE_UNSUPPORTED`). COMPLETE means completeness
++  ESTABLISHED: an UNACCOUNTED record supports nothing, keeps its section, is labelled ('Completeness
++  not established', the unclear passages) and blocks FINAL (`STATEMENT_COMPLETENESS_UNACCOUNTED`).
+ - **Statement facts outside the quote**: a COMPLETE statement on record (verified, or a
+   draft awaiting its translation review) supports another section's clause only while it
+   stays attributed ('The insured stated that ...', 'According to the written statement on
+--- a/frontend/services/workspace.py
++++ b/frontend/services/workspace.py
+@@ -384,6 +384,48 @@
+     st.session_state.rb_fields[CONFIRMATIONS_KEY] = json.dumps(list(recs.values()), ensure_ascii=False)
+     save_overrides()
+     return ""
++
++
++# ── Fire ILA: an explicit override of a case-record (API) value ──────────────
++API_OVERRIDES_KEY = "_api_display_overrides"
++
++
++def api_overrides() -> dict:
++    """{field key: override record} (the backend re-validates each against the API value)."""
++    import json
++    try:
++        recs = json.loads(st.session_state.rb_fields.get(API_OVERRIDES_KEY) or "{}")
++    except (TypeError, ValueError):
++        recs = {}
++    return recs if isinstance(recs, dict) else {}
++
++
++def record_api_override(key: str, api_value: str, value: str, basis: str, by: str) -> str:
++    """Record ONE attributed override of the displayed case-record value of `key`. Returns
++    an error text, or "" when recorded. Typing into the field never does this."""
++    import json
++    from datetime import datetime
++    if not str(value or "").strip():
++        return "State the value to print."
++    if not str(basis or "").strip():
++        return "State the basis for overriding the case record."
++    if not str(by or "").strip():
++        return "State who authorised it."
++    recs = api_overrides()
++    recs[key] = {"value": str(value).strip(), "api_value": str(api_value or ""),
++                 "basis": str(basis).strip(), "by": str(by).strip(),
++                 "at": datetime.now().isoformat(timespec="seconds")}
++    st.session_state.rb_fields[API_OVERRIDES_KEY] = json.dumps(recs, ensure_ascii=False)
++    save_overrides()
++    return ""
++
++
++def withdraw_api_override(key: str) -> None:
++    import json
++    recs = api_overrides()
++    recs.pop(key, None)
++    st.session_state.rb_fields[API_OVERRIDES_KEY] = json.dumps(recs, ensure_ascii=False)
++    save_overrides()
+ 
+ 
+ # ── The statement review (Fire ILA): the surveyor's explicit approvals ──────
+--- a/frontend/views/report/__init__.py
++++ b/frontend/views/report/__init__.py
+@@ -266,6 +266,46 @@
+                         st.rerun()
+ 
+ 
++_API_OVERRIDE_FIELDS = {"insurer_claim_no": "Insurers' Claim No.", "policy_no": "Policy No.",
++                        "policy_period": "Period of Insurance", "type_of_policy": "Policy Type",
++                        "date_of_loss": "Date of Loss", "date_of_intimation": "Date of Intimation",
++                        "date_of_survey": "Date of Survey", "location_of_loss": "Place of Loss",
++                        "cause_of_loss_brief": "Cause of Loss"}
++
++
++def _api_override_panel() -> None:
++    """Fire ILA: the case record's (API) values print in their fields; a value typed over
++    one is kept out and named. Printing another value needs this explicit, attributed
++    record, made against the current case-record value."""
++    api_f = st.session_state.api_fields or {}
++    keys = [k for k in _API_OVERRIDE_FIELDS if str(api_f.get(k) or "").strip()]
++    if not keys:
++        return
++    recs = ws.api_overrides()
++    with st.expander(f"Case record values — {len(recs)} authorised override(s)", expanded=False):
++        st.caption("The case record's value prints in each of these fields. A value typed into "
++                   "the field does not replace it; record an authorised override to print another.")
++        for k in keys:
++            if k in recs:
++                r = recs[k]
++                st.markdown(f"**{_API_OVERRIDE_FIELDS[k]}:** {r.get('value')} (case record: "
++                            f"{r.get('api_value')}) — {r.get('basis')}, by {r.get('by')} on {r.get('at')}")
++                if st.button("Withdraw", key=f"api_ov_w_{k}"):
++                    ws.withdraw_api_override(k)
++                    st.rerun()
++        with st.form("api_override"):
++            k = st.selectbox("Field", keys, format_func=lambda x: _API_OVERRIDE_FIELDS[x])
++            v = st.text_input("Value to print")
++            b = st.text_input("Basis (e.g. insurer's written confirmation)")
++            who = st.text_input("Authorised by")
++            if st.form_submit_button("Record override"):
++                err = ws.record_api_override(k, str(api_f.get(k) or ""), v, b, who)
++                if err:
++                    st.error(err)
++                else:
++                    st.rerun()
++
++
+ # ── Workspace ────────────────────────────────────────────────────────────────
+ def _setup_bar(dept: str, rtype: str, sub: str) -> None:
+     status, tone = {"ready": ("Data ready", "ok"),
+@@ -357,6 +397,7 @@
+         header_view.common_information(ctx)
+         _reconciliation(ctx)
+         if dept == "Fire" and rtype == "ILA":
++            _api_override_panel()
+             header_view.fire_report_header(ctx)
+         else:
+             header_view.report_header(ctx)
+--- a/frontend/views/report/header.py
++++ b/frontend/views/report/header.py
+@@ -124,6 +124,14 @@
+     """Competing claim numbers for this policy: the surveyor picks one; the pick
+     goes into the ONE claim-number widget above (never a second input)."""
+     status, rows = claim_choices(st.session_state.rb_fields.get("_claim_resolution"))
++    if status == "api_displayed" and rows:
++        # Fire ILA: the case record's number prints; the documents' reading is listed, and
++        # printing another number needs an authorised override (Case record values)
++        st.warning("The documents state a different claim number for this policy. The case "
++                   "record's number is printed; record an authorised override to print another.")
++        for cn, pn, src, why in rows:
++            st.caption(f"{cn} — policy {pn} — {src} — {why}")
++        return
+     if status != "conflict" or not rows:
+         return
+     st.warning("Claim numbers compete for this policy — select the one this report is for.")
+--- a/tools/test_claim_resolution.py
++++ b/tools/test_claim_resolution.py
+@@ -7,9 +7,17 @@
+      primary policy; the case record's claim for a related policy; missing;
+      duplicate references; correspondence vs case record disagreeing
+   C2 report_claim_no: a surveyor's selection (header / manual) wins
+-  C3 the REAL path, Fire ILA + Engineering ILA: a conflict hands the Builder no
+-     pre-chosen number and the candidates; untouched -> both renderers print the
+-     user slot and neither candidate; selection 1 prints, selection 2 replaces it
++  C3 the REAL path. Engineering ILA: a conflict hands the Builder no pre-chosen
++     number and the candidates; untouched -> both renderers print the user slot and
++     neither candidate; selection 1 prints, selection 2 replaces it.
++     Fire ILA (API display precedence, the changed requirement): the case record's
++     claim number is handed and printed in both renderers whatever a document pairs
++     with the policy; the documents' number is a CLAIM_NO_CONFLICT for the release
++     gate (FINAL refused); a header echo or a Builder value never displaces it (the
++     typed value is named, API_DISPLAY_KEPT); only an explicit attributed override
++     record prints another number, and one made against another API value does not
++  C5 claim_resolution(api_first=True): the API number is displayed, the disagreeing
++     documents named; no API number -> the relationship rule unchanged
+   C4 the Builder's candidate view is plain values (claim, policy, source, reason)
+ """
+ import json
+@@ -99,6 +107,61 @@
+     H.prepare_narrative()
+     handed = H.handed()
+     res = json.loads(handed.get("_claim_resolution") or "{}")
++    if dept.startswith("Fire"):
++        corr = "QZCLM-CORR-0001"
++        ok(res.get("status") == "api_displayed" and handed.get("insurer_claim_no") == api_claim
++           and corr in json.dumps(res), "C3 Fire ILA the Builder is handed the case record's number, "
++           "the documents' one listed as a candidate")
++        ok("CLAIM_NO_CONFLICT" in str(handed.get("_fact_conflicts")), "C3 Fire ILA the disagreement is "
++           "a material conflict on the Builder's screen")
++        for label, mf, hd in (("untouched", dict(handed), {"insurer_claim_no": ""}),
++                              ("header echo of the documents' number", dict(handed), {"insurer_claim_no": corr}),
++                              ("a Builder value", dict(handed, insurer_claim_no=corr), {"insurer_claim_no": corr})):
++            rep = H.generate(mf, header=hd)
++            dx, pf = H.render(rep)
++            dtx, ptx = FX.flat(FX.docx_text(dx)), FX.flat(FX.pdf_text(pf))
++            ok(api_claim in ptx and api_claim in dtx and corr not in ptx + dtx
++               and rep["fire_ila"]["page1"]["claim_no"] == api_claim,
++               "C3 Fire ILA %s: the case record's number prints in DOCX and PDF, the documents' never" % label)
++            ok("CLAIM_NO_CONFLICT" in rep["raw_fields"].get("_fact_conflicts", ""),
++               "C3 Fire ILA %s: CLAIM_NO_CONFLICT kept for the release gate" % label)
++        ok("API_DISPLAY_KEPT" in rep["raw_fields"].get("_coverage_notes", "") and corr in
++           rep["raw_fields"]["_coverage_notes"], "C3 Fire ILA the typed value is named to the surveyor")
++        ok(rep["field_provenance"]["insurer_claim_no"].get("displaced_value") == corr,
++           "C3 Fire ILA the typed value is kept in provenance")
++        try:
++            H.generate(dict(handed), finalize=True)
++            ok(False, "C3 Fire ILA FINAL refused while the claim numbers disagree")
++        except Exception as e:
++            ok(getattr(e, "status_code", 0) == 409 and "CLAIM_NO_CONFLICT" in json.dumps(
++                getattr(e, "detail", "")), "C3 Fire ILA FINAL refused while the claim numbers disagree")
++        ovr = {"insurer_claim_no": {"value": corr, "api_value": api_claim, "basis": "insurer's written "
++               "confirmation", "by": "QZ Surveyor", "at": "2026-10-15T10:00:00"}}
++        rep = H.generate(dict(handed, _api_display_overrides=json.dumps(ovr)))
++        dx, pf = H.render(rep)
++        dtx, ptx = FX.flat(FX.docx_text(dx)), FX.flat(FX.pdf_text(pf))
++        ok(corr in ptx and corr in dtx and api_claim not in ptx + dtx
++           and rep["field_provenance"]["insurer_claim_no"]["source"] == "authorized_override"
++           and rep["field_provenance"]["insurer_claim_no"]["api_value"] == api_claim,
++           "C3 Fire ILA an explicit attributed override prints, auditable (who / basis / API value)")
++        stale = {"insurer_claim_no": dict(ovr["insurer_claim_no"], api_value="QZ-OLD-API")}
++        rep = H.generate(dict(handed, _api_display_overrides=json.dumps(stale)))
++        ok(rep["fire_ila"]["page1"]["claim_no"] == api_claim,
++           "C3 Fire ILA an override made against another API value is withdrawn")
++        bad = {"insurer_claim_no": {"value": corr, "api_value": api_claim}}
++        rep = H.generate(dict(handed, _api_display_overrides=json.dumps(bad)))
++        ok(rep["fire_ila"]["page1"]["claim_no"] == api_claim,
++           "C3 Fire ILA an override without basis / who / when is no override")
++        ok(FX.NET["calls"] == 0, "C3 Fire ILA zero provider / network calls")
++        H2 = FX.Harness(FX.fire_case(), sid + "_plain")
++        H2.prepare_narrative()
++        rep = H2.generate(dict(H2.handed()))
++        dx, pf = H2.render(rep)
++        ok(FX.FIRE_FIELDS["insurer_claim_no"] in FX.flat(FX.pdf_text(pf))
++           and FX.FIRE_FIELDS["insurer_claim_no"] in FX.flat(FX.docx_text(dx))
++           and "CLAIM_NO_CONFLICT" not in rep["raw_fields"].get("_fact_conflicts", ""),
++           "C3 Fire ILA no competition: the case record's claim number prints, no conflict")
++        continue
+     ok(res.get("status") == "conflict" and handed.get("insurer_claim_no") == "",
+        "C3 %s a conflict hands the Builder candidates and no pre-chosen number" % dept)
+     rep = H.generate(dict(handed), header={"insurer_claim_no": ""})
+@@ -124,6 +187,17 @@
+        and case2["fields"]["insurer_claim_no"] in FX.flat(FX.docx_text(dx)),
+        "C3 %s no competition: the case record's claim number prints as before" % dept)
+ 
++print("\nC5. claim_resolution(api_first=True)")
++r = CR([ref("CLM-A-001", A)], A, api_claim="CLM-A-999", api_policy=A, api_first=True)
++ok(r["claim_no"] == "CLM-A-999" and r["status"] == "api_displayed" and "CLM-A-001" in r["basis"]
++   and "CLAIM_NO_CONFLICT" in r["basis"], "C5 API number displayed, the documents' named in the conflict")
++r = CR([ref("CLM-A-999", A)], A, api_claim="CLM-A-999", api_policy=A, api_first=True)
++ok(r["status"] == "resolved" and r["claim_no"] == "CLM-A-999", "C5 agreeing documents: resolved")
++r = CR([ref("CLM-B-002", B)], A, api_claim="CLM-A-999", api_policy=A, n_policies=2, api_first=True)
++ok(r["status"] == "resolved", "C5 a related policy's claim is not a disagreement")
++r = CR([ref("CLM-A-001", A), ref("CLM-A-777", A)], A, api_first=True)
++ok(r["status"] == "conflict" and r["claim_no"] == "", "C5 no API number: the relationship rule unchanged")
++
+ print("\nC4. The Builder's candidate view")
+ from views.report.header import claim_choices            # noqa: E402
+ st_, rows = claim_choices(json.dumps(PP.claim_resolution([ref("CLM-A-001", A)], A, "CLM-A-999", A)))
+--- a/tools/test_fire_ila_corrections.py
++++ b/tools/test_fire_ila_corrections.py
+@@ -263,12 +263,18 @@
+        "risk occupancy from business evidence")
+     ok("CP-7 – Kirlo 75 kW Centrifugal Pump Motor" in pur["PROPERTY (ITEM COVERED)"]
+        and "Rs. 4,80,000" in pur["PROPERTY (ITEM COVERED)"], "property = common covered + affected item")
+-    ok("Unit 4" in claim["PLACE OF LOSS"] and "Vega" not in claim["PLACE OF LOSS"],
+-       "PLACE OF LOSS is the loss site, never the workshop")
++    # 2026-10-15 (Fire ILA API display precedence, the changed requirement): PLACE OF
++    # LOSS prints the CASE RECORD's place of loss; the documents' place of loss (the
++    # survey-site correction of repo_fill) is the place every analysis compares and is
++    # stated beside it -- the match is not concluded while the two disagree
++    ok(claim["PLACE OF LOSS"] == R._fire_addr(f["location_of_loss"]) and "Unit 4" not in claim["PLACE OF LOSS"],
++       "PLACE OF LOSS prints the case record's place of loss: %r" % claim["PLACE OF LOSS"])
+     pre = S["preamble"]["paras"][0]
+     ok("Vega Rewinding Works" in pre, "preamble: inspection at the survey location")
+-    ok("Vega Rewinding Works" in pur["PLACE (RISK LOCATION)"] and "matches" in pur["PLACE (RISK LOCATION)"],
+-       "risk location compared with the loss site; survey site named apart")
++    _pl = pur["PLACE (RISK LOCATION)"]
++    ok("Unit 4" in _pl and "Vega Rewinding Works" in _pl and "requires confirmation" in _pl
++       and "matches" not in _pl,
++       "risk location vs the documents' place of loss; the case record's place named, nothing concluded")
+     ok("2960" not in claim["AFFECTED ITEMS"] and "75 K.W" in claim["AFFECTED ITEMS"],
+        "disputed rating not printed as the item's specification")
+     obs = S["observations"]["items"]
+@@ -518,12 +524,13 @@
+     S = {s["key"]: s for s in R.compose_fire_ila(_report(f, p))["sections"]}
+     claim = {r["label"]: r["value"] for r in S["claim_details"]["rows"]}
+     place = [x for x in S["purview"]["subsections"] if x["title"] == "PLACE (RISK LOCATION)"][0]["paras"][0]
+-    ok("Unit 4" in claim["PLACE OF LOSS"] and "Vega" not in claim["PLACE OF LOSS"]
+-       and "Warehouse" not in claim["PLACE OF LOSS"], "PLACE OF LOSS is neither the survey site nor the repairer")
++    ok(claim["PLACE OF LOSS"] == R._fire_addr(WORKSHOP) and "Warehouse" not in claim["PLACE OF LOSS"],
++       "PLACE OF LOSS prints the case record's place (API display precedence), never the survey site")
+     ok("Central Warehouse" in S["preamble"]["paras"][0] and "Vega" not in S["preamble"]["paras"][0],
+        "preamble: inspection at the survey location, not the repairer")
+-    ok("matches" in place and "Central Warehouse" in place and "Vega" not in place,
+-       "risk location compared with the place of loss; the survey site named apart")
++    ok("Unit 4" in place and "requires confirmation" in place and "matches" not in place
++       and "Central Warehouse" in place,
++       "the documents' place of loss stated beside the case record's; the survey site named apart")
+     facts = RN._fire_facts_block(f)
+     ok("sent for repair (NOT the place of loss): Vega" in facts, "the narrative is told where the repair was")
+     # survey at the loss site, repair elsewhere: nothing moves
+@@ -618,8 +625,13 @@
+     ok("‘Forging’" in pur["RISK OCCUPANCY"], "04118: risk occupancy")
+     ok("121005" in pur["PLACE (RISK LOCATION)"] and "Dh Room" not in pur["PLACE (RISK LOCATION)"],
+        "04118: policy risk location from the schedule")
+-    ok("84" in claim["PLACE OF LOSS"] and "Raman" not in claim["PLACE OF LOSS"],
+-       "04118: place of loss is the insured premises: %r" % claim["PLACE OF LOSS"])
++    # 2026-10-15 (Fire ILA API display precedence): the case record's loss address (here
++    # the repairer's) prints in PLACE OF LOSS; the documents' place of loss (the insured
++    # premises) is stated beside it in the place purview and named as a conflict
++    ok("Raman" in claim["PLACE OF LOSS"],
++       "04118: PLACE OF LOSS prints the case record's place of loss: %r" % claim["PLACE OF LOSS"])
++    ok("84" in pur["PLACE (RISK LOCATION)"] and "requires confirmation" in pur["PLACE (RISK LOCATION)"],
++       "04118: the documents' place of loss (the insured premises) stated beside it, open")
+     ok("Raman" in S["preamble"]["paras"][0], "04118: survey at the repairer, named as such")
+     ok("1455" not in claim["AFFECTED ITEMS"], "04118: the disputed 1455 RPM is not printed as fact")
+     ok(any("1440 RPM" in o and "1400 RPM" in o and "1485 RPM" in o for o in S["observations"]["items"]),
+@@ -628,8 +640,9 @@
+     ok("estimated loss of Rs. 70,000" in S["insured_claim"]["paras"][0], "04118: estimated wording")
+     ok(S["status"]["paras"][0] == R.FIRE_LOR_PENDING,
+        "04118: no lorDate -> the LOR is not stated as shared")
+-    ok(claim["DATE OF SURVEY"] == "22-09-2026 (As per Instruction received by the Insured "
+-       "Representative)", "04118: survey date with the attribution: %r" % claim["DATE OF SURVEY"])
++    # the Fire ILA prints the case record's survey date as it stands (CLAUDE.md 6.5): a
++    # stale expectation of the earlier attribution rule, updated (it only ran on storage)
++    ok(claim["DATE OF SURVEY"] == "22-09-2026", "04118: survey date as recorded: %r" % claim["DATE OF SURVEY"])
+ 
+     # Common rules on the real data: the website API's insured (name + address)
+     # wins over the claim form's "LTD-Unit-II" block; the Builder shows what
+--- a/tools/test_live_findings.py
++++ b/tools/test_live_findings.py
+@@ -291,6 +291,11 @@
+            "fidelity": {"status": SF.VERIFIED if state == "verified" else SF.REQUIRES}}
+     if state == "incomplete":
+         rec.update(completeness=SF.INCOMPLETE, missing_pages=[2])
++    elif state == "draft":
++        # 2026-10-15: a draft supports attributed summaries only while its source
++        # coverage is ESTABLISHED; an older record that never accounted for it
++        # ("unaccounted") supports nothing, like an incomplete one
++        rec.update(completeness=SF.COMPLETE)
+     return {"fire_statement": json.dumps(rec), "fire_eyewitness": text}
+ 
+ 
+@@ -299,6 +304,8 @@
+ for name, state, jir, stmt, expect in (
+         ("incomplete + JIR", "incomplete", SAME, SAME, "jir"),
+         ("incomplete only", "incomplete", "Joint inspection held.", SAME, "removed"),
++        ("unaccounted + JIR", "unaccounted", SAME, SAME, "jir"),
++        ("unaccounted only", "unaccounted", "Joint inspection held.", SAME, "removed"),
+         ("draft only", "draft", "Joint inspection held.", SAME, "kept"),
+         ("draft + JIR", "draft", SAME, SAME, "kept"),
+         ("verified only", "verified", "Joint inspection held.", SAME, "kept"),
+@@ -320,8 +327,8 @@
+                              ev, {"flood"}, "fire_observations")
+     ok(bool(plain) == (jir == SAME), f"S {name}: an UNattributed fact needs a claim document, "
+                                      f"never the statement's own pages")
+-    ok(ev.statement_pending == (state == "incomplete"),
+-       f"S {name}: statement_pending = {state == 'incomplete'}")
++    ok(ev.statement_pending == (state in ("incomplete", "unaccounted")),
++       f"S {name}: statement_pending = {state in ('incomplete', 'unaccounted')}")
+ BARE = "The insured stated that water reached the godown to a depth of 2 ft."
+ ev = NG.evidence_for(_repo(SAME, SAME), _fields("incomplete", SAME), prov={})
+ out, recs = NG.guard_text(BARE, ev, {"flood"}, "fire_observations")
+--- a/tools/test_policy_particulars.py
++++ b/tools/test_policy_particulars.py
+@@ -313,6 +313,25 @@
+ ok(not i5["references"], "P6 a renewal/endorsement suffix is the same policy")
+ _, f6, _ = ident(dict(SCH, policy_no="QZ-99-0000-0000"), {}, API)
+ ok(f6["policy_period"] == API["policy_period"], "P7 a schedule of ANOTHER policy never supplies the period")
++# P9 the Fire ILA's API display precedence (api_display=True; P1 above stays the rule of
++# every other report family): the API period stays in its field, the schedule's is kept
++# beside it, and validity is still decided on the contract's period
++_d = make_repo({"Qzz schedule.pdf": ("POLICY", dict(SCH, policy_structure={"sum_insured_rows": []})),
++                "Qzz mail.pdf": ("INTIMATION", {"policy_no": "QZ-12-3333-0009"})})
++f9, p9 = dict(API), {k: {"source": "website_api"} for k in API}
++i9 = RF.apply_policy_identity(_d, f9, p9, api_display=True)
++ok(f9["policy_period"] == API["policy_period"] and p9["policy_period"]["source"] == "website_api"
++   and p9["policy_period"]["document_value"] == "From 01-07-2025 To 30-06-2026"
++   and i9["document_period"] == "From 01-07-2025 To 30-06-2026" and not i9["replaced_period"],
++   "P9 Fire: the API period stays displayed, the schedule's period kept beside it")
++ok("FACT_CONFLICT: policy period" in f9["_fact_conflicts"] and "case record's period is displayed"
++   in f9["_fact_conflicts"] and "schedule's period is printed" not in f9["_fact_conflicts"],
++   "P9 Fire: the differing period is a conflict naming what is displayed")
++ok(i9["validity"] == RF.POLICY_UNRESOLVED and i9["period"] == ["01-07-2025", "30-06-2026"],
++   "P9 Fire: validity is decided on the contract's period, never on the displayed API value")
++f9b = dict(f9)
++RF.apply_policy_identity(_d, f9b, p9, api_display=True)
++ok(f9b == f9, "P9 Fire: idempotent")
+ ok(R._dates_in("From 01-JUL-25 To 30-JUN-26")[-1].isoformat() == "2026-06-30"
+    and RF._date_key("01-JUL-25") == (2025, 7, 1) and R._parse_dmy("27 Aug 2026").day == 27,
+    "P8 'dd-MON-yy' schedule dates parse; existing formats unchanged")
+--- a/tools/test_report_quality_contract.py
++++ b/tools/test_report_quality_contract.py
+@@ -170,6 +170,12 @@
+         "fire_related_policies": f"QARELATED{n} policy, a separate cover.",
+         "_label_fire_type_of_shop": f"QALABEL{n} TYPE",
+     })
++    # 2026-10-15 (Fire ILA API display precedence): a case-record (API) value prints in
++    # its field; a typed one prints only through an explicit attributed override record
++    # (test_fire_ila_display_rules covers a plain edit being kept out and named)
++    pay["_api_display_overrides"] = json.dumps({k: {
++        "value": pay[k], "api_value": H0.get(k, ""), "basis": "QA override", "by": "QA surveyor",
++        "at": "2026-10-15T09:00:00"} for k in ("insurer_claim_no", "policy_no", "date_of_survey")})
+     rows = POL.json_rows(H0["fire_si_rows"])
+     rows = POL.fire_rows_with_edit(rows, 1, f"QASIDESC{n} New Cars", f"5,0{n},00,000", "fire_si_rows")
+     pay["fire_si_rows"] = json.dumps(rows, ensure_ascii=False)
+@@ -210,6 +216,9 @@
+ # untouched derived value recomposes from current facts; an edit wins
+ pay = dict(H0)
+ pay["date_of_loss"] = "29-09-2026"                         # a corrected fact
++pay["_api_display_overrides"] = json.dumps({"date_of_loss": {   # (an API value: through its override)
++    "value": "29-09-2026", "api_value": H0["date_of_loss"], "basis": "QA correction", "by": "QA surveyor",
++    "at": "2026-10-15T09:00:00"}})
+ rep = HF.generate(pay)
+ V = rep["fire_ila"]["values"]
+ ok("29-09-2026" in V["fire_pp_validity"], "17 untouched Fire derived value recomposes from the corrected fact")
+--- a/tools/test_statement_bridge.py
++++ b/tools/test_statement_bridge.py
+@@ -104,8 +104,14 @@
+ # it says, and translation review never makes the account true. What supports
+ # NOTHING: a statement known to be incomplete, and one a surveyor removed. (Under
+ # the earlier contract an unreviewed statement supported nothing at all.)
+-unv = dict(REC, fidelity={"status": SF.REQUIRES})
++# 2026-10-15: "complete" means COMPLETENESS ESTABLISHED -- a record whose source
++# coverage was never accounted for (UNACCOUNTED) supports nothing either.
++unv = dict(REC, fidelity={"status": SF.REQUIRES}, completeness=SF.COMPLETE)
+ EVU = ev_for(unv)
++una = dict(REC, fidelity={"status": SF.REQUIRES})
++ok(not kept("The insured stated that at about 6:00 AM she noticed flood water inside the shop.", ev_for(una))
++   and SF.verified_statement({"fire_statement": json.dumps(una), "fire_eyewitness": STMT}) == [],
++   "S4 an UNACCOUNTED statement awaiting review supports nothing outside the quote")
+ ok(kept("The insured stated that at about 6:00 AM she noticed flood water inside the shop.", EVU),
+    "S4 a statement awaiting review supports an ATTRIBUTED clause")
+ ok(not kept("At about 6:00 AM flood water was noticed inside the shop by the insured on 14-07-2026.", EVU)
+--- a/tools/test_fire_ila_display_rules.py
++++ b/tools/test_fire_ila_display_rules.py
+@@ -0,0 +1,447 @@
++"""tools/test_fire_ila_display_rules.py -- the Fire ILA display rules of 2026-10-15, offline.
++
++Zero provider / network calls. Synthetic fixtures through the REAL path (prepare ->
++GET hand-over -> generation -> DOCX + PDF) where the rule is a report rule.
++
++  A  API DISPLAY PRECEDENCE (Fire ILA only): a present case-record (website API) value
++     stays in its designated display field -- policy period, policy type, place of
++     loss, dates, cause, the intimated estimate -- whatever a document, a cached field
++     or a Builder value says; the documentary reading is kept (provenance, the policy
++     analysis, a conflict for the release gate); only an explicit attributed override
++     record prints another value; a blank API value locks nothing; the API payload is
++     never changed. Engineering keeps its rules (the schedule's period prints).
++  B  INLINE CAPITALISATION (Fire ILA only): a shouted address / person / business /
++     bank segment inside a mixed-case sentence takes natural capitalisation in the
++     Builder hand-over, the model, DOCX and PDF; identifiers, acronyms, units and the
++     quoted statement are untouched; Engineering prose keeps the sentence rule.
++  C  ALIGNMENT (Fire ILA only): narrative bodies, bullet bodies, purview prose and the
++     quoted statement are LEFT-aligned in DOCX and PDF; headings, the page-1 box and
++     tables keep theirs; the Engineering DOCX keeps its justified body.
++  D  STATEMENT ATTRIBUTION + COMPLETENESS: a figure only the claim bill / the case record
++     states is never attributed to the statement; conflicting timings; a range is one
++     figure; an UNACCOUNTED / INCOMPLETE statement supports no summary but keeps its
++     section with specific labels; a COMPLETE pending statement supports attributed
++     draft summaries; ordinary cleanup never changes the quotation; FINAL is refused.
++"""
++import copy
++import json
++import re
++import sys
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT))
++sys.path.insert(0, str(ROOT / "tools"))
++sys.stdout.reconfigure(encoding="utf-8")
++
++import _report_quality_fixture as FX                    # noqa: E402
++
++TMP = FX.tmpdir("fire_display_")
++FX.offline(TMP)
++from backend.api import report as R                      # noqa: E402
++from backend.rag import narrative_guard as NG            # noqa: E402
++from backend.rag import statement_fidelity as SF         # noqa: E402
++from backend.rag import report_text as RT                # noqa: E402
++
++CHECKS, FAILS = 0, []
++
++
++def ok(cond, msg):
++    global CHECKS
++    CHECKS += 1
++    print(("  ok   " if cond else "  FAIL ") + msg)
++    if not cond:
++        FAILS.append(msg)
++
++
++def texts(H, rep):
++    dx, pf = H.render(rep)
++    return FX.flat(FX.docx_text(dx)), FX.flat(FX.pdf_text(pf)), dx, pf
++
++
++def claim_rows(rep):
++    m = rep["fire_ila"]
++    sec = next(s for s in m["sections"] if s["key"] == "claim_details")
++    return {r["label"]: r["value"] for r in sec["rows"]}
++
++
++def pol_rows(rep):
++    sec = next(s for s in rep["fire_ila"]["sections"] if s["key"] == "policy_particulars")
++    return {r["label"]: r["value"] for r in sec["rows"]}
++
++
++def purview(rep):
++    sec = next(s for s in rep["fire_ila"]["sections"] if s["key"] == "purview")
++    return {x["title"]: " ".join(x["paras"]) for x in sec["subsections"]}
++
++
++# ═══ A. API display precedence ═══════════════════════════════════════════════
++print("A. API display precedence (Fire ILA)")
++API_PERIOD, DOC_PERIOD = "From 01-04-2026 To 31-03-2027", "From 01-07-2025 To 30-06-2026"
++API_TYPE, DOC_TYPE = "Bharat Laghu Udyam Suraksha Policy", "Standard Fire and Special Perils Policy"
++API_PLACE = "Qzz Rewinding Works, Plot 77, Qzz Industrial Area, Faridabad"
++DOC_PLACE = "Plot 9, Sector 4, Faridabad, Haryana 121004"
++case = FX.fire_case()
++F, P = case["fields"], case["prov"]
++api_before = copy.deepcopy({k: F.get(k) for k in R.FIRE_API_DISPLAY_KEYS})
++# the policy schedule's period replaced the API value (the common identity rule of an
++# older prefetch) -- the API value survives only in provenance
++F["policy_period"] = DOC_PERIOD
++P["policy_period"] = {"source": "repo:" + FX.FIRE_POLICY_FILE, "rule": "policy schedule period",
++                      "replaced_value": API_PERIOD, "replaced_source": "website_api"}
++F["_policy_identity"] = json.dumps({"policy_no": F["policy_no"], "period": ["01-07-2025", "30-06-2026"],
++                                    "replaced_period": API_PERIOD, "validity": "unresolved",
++                                    "references": [], "loss_date": "30-09-2026"})
++# the contract prints another product
++pp = json.loads(F["policy_particulars"])
++pp["primary"].update(policy_type=DOC_TYPE, source_document=FX.FIRE_POLICY_FILE)
++F["policy_particulars"] = json.dumps(pp)
++# the case record's loss address is the repairer; a claim document records the premises
++F["location_of_loss"], P["location_of_loss"] = API_PLACE, {"source": "website_api"}
++F["fire_loss_location"], P["fire_loss_location"] = DOC_PLACE, {"source": "repo:" + FX.FIRE_JIR_FILE}
++F["cause_of_loss_brief"], P["cause_of_loss_brief"] = "FLOOD", {"source": "website_api"}
++api_payload = copy.deepcopy({k: F[k] for k in ("location_of_loss", "cause_of_loss_brief", "insurer_claim_no")})
++H = FX.Harness(case, "zqx_fire_api_display")
++H.prepare_narrative()
++handed = H.handed()
++ok("01-04-2026" in handed["policy_period"] and "2027" in handed["policy_period"],
++   "A1 the Builder is handed the API period in its field: %r" % handed["policy_period"])
++ok(handed["type_of_policy"] == API_TYPE and handed["location_of_loss"] == API_PLACE
++   and handed["cause_of_loss_brief"].lower() == "flood", "A1 type / place / cause handed as the case record's")
++ok("FACT_CONFLICT: place of loss (case record / claim documents)" in handed.get("_fact_conflicts", ""),
++   "A1 the documents' place of loss is a conflict on the Builder's screen")
++rep = H.generate(dict(handed))
++c, pol, pur = claim_rows(rep), pol_rows(rep), purview(rep)
++dtx, ptx, dx, pf = texts(H, rep)
++ok(pol["PERIOD OF INSURANCE"] == "From 01-04-2026 To 31-03-2027",
++   "A2 PERIOD OF INSURANCE prints the case record's period: %r" % pol["PERIOD OF INSURANCE"])
++ok("01-04-2026" in dtx and "01-04-2026" in ptx, "A2 ... in DOCX and PDF")
++val = pur.get("POLICY VALIDITY", "")
++ok("case record states the period of insurance as 01-04-2026 to 31-03-2027" in val
++   and "policy schedule supplied" in val and "01-07-2025 to 30-06-2026" in val
++   and "falls within the period stated by the case record only" in val
++   and "cannot be established" in val and "the policy states" not in val.lower(),
++   "A3 validity states both periods, never 'the policy states' an API value: %r" % val[:240])
++ok(rep["field_provenance"]["policy_period"].get("displaced_value", "").endswith("30-06-2026")
++   or "30-06-2026" in json.dumps(rep["field_provenance"]["policy_period"]),
++   "A3 the schedule's period kept in provenance")
++box = dict(rep["fire_ila"]["page1"]["box"])
++ok(API_TYPE.lower() in box["POLICY TYPE & NO."].lower() and DOC_TYPE.lower() not in box["POLICY TYPE & NO."].lower(),
++   "A4 POLICY TYPE & NO. shows the case record's product: %r" % box["POLICY TYPE & NO."])
++ok(c["PLACE OF LOSS"].startswith("Qzz Rewinding Works") and "Sector 4" not in c["PLACE OF LOSS"],
++   "A5 PLACE OF LOSS prints the case record's place: %r" % c["PLACE OF LOSS"])
++ok("case record is “%s”" % R._fire_addr(API_PLACE) in pur["PLACE (RISK LOCATION)"]
++   and "claim documents record it as" in pur["PLACE (RISK LOCATION)"]
++   and "requires confirmation" in pur["PLACE (RISK LOCATION)"]
++   and "which matches" not in pur["PLACE (RISK LOCATION)"],
++   "A5 the place purview states both readings and concludes nothing")
++ok(c["CAUSE OF LOSS"].lower() == "flood", "A6 FLOOD stays in the designated API cause field")
++fc = rep["raw_fields"].get("_fact_conflicts", "")
++ok("FACT_CONFLICT: place of loss (case record / claim documents)" in fc, "A7 place conflict kept for the gate")
++try:
++    H.generate(dict(handed), finalize=True)
++    ok(False, "A7 FINAL refused while the place of loss is unreconciled")
++except Exception as e:
++    ok(getattr(e, "status_code", 0) == 409, "A7 FINAL refused while the place of loss is unreconciled")
++# a Builder value typed over API fields, and a header echo: never displaces the API value
++typed = dict(handed, date_of_loss="29-09-2026", policy_period="From 01-07-2025 To 30-06-2026",
++             cause_of_loss_brief="Fire due to short circuit", type_of_policy=DOC_TYPE)
++rep2 = H.generate(typed, header={"policy_no": "QZ/OTHER/9999"})
++c2, pol2 = claim_rows(rep2), pol_rows(rep2)
++ok(c2["DATE OF LOSS"] == "30-09-2026" and c2["CAUSE OF LOSS"].lower() == "flood"
++   and pol2["PERIOD OF INSURANCE"] == "From 01-04-2026 To 31-03-2027",
++   "A8 Builder values never displace the case record's date / cause / period")
++box2 = dict(rep2["fire_ila"]["page1"]["box"])
++ok(FX.FIRE_FIELDS["policy_no"] in box2["POLICY TYPE & NO."] and "QZ/OTHER" not in box2["POLICY TYPE & NO."]
++   and API_TYPE.lower() in box2["POLICY TYPE & NO."].lower(),
++   "A8 a header echo never displaces the case record's policy number / type")
++cov = rep2["raw_fields"].get("_coverage_notes", "")
++ok(cov.count("API_DISPLAY_KEPT") >= 3 and "29-09-2026" in cov,
++   "A8 each typed value is named to the surveyor (API_DISPLAY_KEPT)")
++ok(rep2["field_provenance"]["date_of_loss"].get("displaced_value") == "29-09-2026",
++   "A8 the typed value kept in provenance")
++# an explicit attributed override prints, bound to the API value
++ovr = {"date_of_loss": {"value": "29-09-2026", "api_value": FX.FIRE_FIELDS["date_of_loss"],
++                        "basis": "insurer's written correction", "by": "QZ Surveyor", "at": "2026-10-15T11:00:00"}}
++rep3 = H.generate(dict(handed, _api_display_overrides=json.dumps(ovr)))
++ok(claim_rows(rep3)["DATE OF LOSS"] == "29-09-2026"
++   and rep3["field_provenance"]["date_of_loss"]["source"] == "authorized_override"
++   and rep3["field_provenance"]["date_of_loss"]["by"] == "QZ Surveyor",
++   "A9 an explicit attributed override prints, auditable")
++# idempotence + a cached field restoration never overrides
++f_again = dict(rep["raw_fields"])
++p_again = copy.deepcopy(rep["field_provenance"])
++ok(R.fire_api_display(f_again, p_again) == [] and f_again == rep["raw_fields"], "A10 idempotent")
++f_cache, p_cache = {"date_of_loss": ""}, {"date_of_loss": {"source": "website_api"}}
++R._fill_from_field_cache(f_cache, p_cache, {"date_of_loss": "01-01-2020"})
++R.fire_api_display(f_cache, p_cache)
++ok(f_cache["date_of_loss"] == "01-01-2020" and p_cache["date_of_loss"]["source"] == "field_cache",
++   "A11 a blank API value locks nothing (blank is not zero, nothing invented)")
++f_c2 = {"date_of_loss": "02-02-2020"}
++p_c2 = {"date_of_loss": {"source": "field_cache", "original_value": "30-09-2026"}}
++R.fire_api_display(f_c2, p_c2)
++ok(f_c2["date_of_loss"] == "02-02-2020", "A11 a cached value with no API behind it is not 'restored' from guesswork")
++f_amt = {"md_intimated_loss": "10,40,00,000", "claim_bill_amount": "7,29,585"}
++p_amt = {"md_intimated_loss": {"source": "website_api"}, "claim_bill_amount": {"source": "repo:bill.pdf"}}
++R.fire_api_display(f_amt, p_amt)
++ok(f_amt["claim_bill_amount"] == "7,29,585" and f_amt["md_intimated_loss"] == "10,40,00,000",
++   "A12 no value crosses amount roles (estimate vs formal claim)")
++ok({k: case["fields"][k] for k in api_payload} == api_payload, "A13 the prefetch / API payload is never changed")
++ok(FX.NET["calls"] == 0, "A zero provider / network calls")
++# Engineering: the common rule stays (the schedule's period prints, no API display rule)
++ecase = FX.eng_case("ILA")
++ecase["fields"]["policy_period"] = DOC_PERIOD
++ecase["prov"]["policy_period"] = {"source": "repo:" + FX.ENG_POLICY_FILE, "replaced_value": API_PERIOD,
++                                  "replaced_source": "website_api"}
++EH = FX.Harness(ecase, "zqx_eng_api_display")
++EH.prepare_narrative()
++erep = EH.generate(dict(EH.handed()))
++edx, epf = EH.render(erep)
++etx = FX.flat(FX.docx_text(edx))
++ok("01-07-2025" in etx and "01-04-2026" not in etx and "fire_ila" not in erep,
++   "A14 Engineering ILA unchanged: the schedule's period prints")
++
++# ═══ B. Inline capitalisation ════════════════════════════════════════════════
++print("\nB. Inline capitalisation (Fire ILA)")
++ADDR = "A/C NO- 508/2, AT- QZZA BUXAR ROAD, FLAT NO - 03, QZZIT COMPLEX, PAKRI, QZZRAH, BIHAR, 802301"
++OBS_BAD = ("We inspected the insured's outlet located at %s, in the presence of the proprietor." % ADDR)
++OBS_NAME = ("The invoices are in the name of QZNISH KUMAR QZIRAJ trading as QZTYUSH TRADERS, "
++            "with GSTIN 10AEXPN8541E3ZA and a SGL MAKE 2100 KW generator.")
++OBS_NAME_RP = ("The invoices are in the name of QZNISH KUMAR QZIRAJ trading as QZTYUSH TRADERS, "
++               "with GSTIN 10AEXPN8541E3ZA.")
++ok(RT.deshout_segments(OBS_BAD) == ("We inspected the insured's outlet located at A/C No- 508/2, At- Qzza "
++                                    "Buxar Road, Flat No - 03, Qzzit Complex, Pakri, Qzzrah, Bihar, 802301, "
++                                    "in the presence of the proprietor."),
++   "B1 an uppercase address under 70% of its sentence takes natural capitalisation")
++nm = RT.deshout_segments(OBS_NAME)
++ok("Qznish Kumar Qziraj trading as Qztyush Traders" in nm and "GSTIN 10AEXPN8541E3ZA" in nm
++   and "SGL MAKE 2100 KW" in nm, "B2 names restyled; GSTIN, identifier, acronym, rating kept: %r" % nm)
++ok(RT.deshout_segments("QZUNION BANK QZKRI CHOWK ARA is named in the policy.")
++   == "Qzunion Bank Qzkri Chowk Ara is named in the policy.", "B3 a bank / branch name")
++for s in ("The CCTV DVR and HDFC BANK record were seen.", "A lone SHOUT stays.",
++          "Policy No. 12345/11/2026/000123 issued.", "Mixed Case Stays Mixed."):
++    ok(RT.deshout_segments(s) == s, "B4 untouched: %r" % s)
++ok(RT.deshout_segments(RT.deshout_segments(OBS_BAD)) == RT.deshout_segments(OBS_BAD), "B5 idempotent")
++bcase = FX.fire_case()
++bcase["router"] = FX.ScriptRouter()
++_obs = FX.FIRE_NARRATIVE["fire_observations"]
++FX.FIRE_NARRATIVE["fire_observations"] = _obs + "\n- " + OBS_BAD + "\n- " + OBS_NAME_RP
++INV = "06-Invoice.pdf"
++bcase["repo"]["documents"][INV] = {"doc_type": "INVOICE"}
++bcase["repo"]["_cache_bundle"] += ("\n===== DOCUMENT: %s (TYPE: INVOICE) =====\n[p1]\nInvoices in the name of "
++                                   "QZNISH KUMAR QZIRAJ trading as QZTYUSH TRADERS, GSTIN 10AEXPN8541E3ZA. Outlet "
++                                   "inspected at %s in the presence of the proprietor.\n" % (INV, ADDR))
++try:
++    BH = FX.Harness(bcase, "zqx_fire_casing")
++    BH.prepare_narrative()
++    bh = BH.handed()
++    brep = BH.generate(dict(bh))
++    bdtx, bptx, _, _ = texts(BH, brep)
++finally:
++    FX.FIRE_NARRATIVE["fire_observations"] = _obs
++want = "At- Qzza Buxar Road, Flat No - 03, Qzzit Complex"
++obs_items = " ".join(next(s for s in brep["fire_ila"]["sections"] if s["key"] == "observations")["items"])
++ok(want in bh.get("fire_observations_final", "") and want in obs_items and want in bdtx and want in bptx,
++   "B6 Builder == model == DOCX == PDF for the restyled address")
++ok("Qztyush Traders" in bdtx and "GSTIN 10AEXPN8541E3ZA" in bptx and "QZTYUSH" not in bdtx + bptx,
++   "B6 ... and the business name, its GSTIN untouched")
++quote = " ".join(b for sec in brep["fire_ila"]["sections"] if sec["key"] == "eyewitness"
++                 for blk in R._statement_blocks(sec) for b in blk.get("quote") or [])
++ok(quote == " ".join(R._fire_statement_paras(FX.STATEMENT_EN)), "B7 the quoted statement is untouched")
++ok(any(lbl in bdtx for lbl in ("CLAIM DETAILS", "POLICY PARTICULARS")), "B8 upper-case headings kept")
++ok(R._style_value("about_the_insured", OBS_BAD) == OBS_BAD and R._style_value("ila_occurrence", OBS_BAD) == OBS_BAD,
++   "B9 non-Fire prose keys keep the whole-sentence rule (no segment restyle)")
++edited = dict(bh, fire_observations_final="• " + OBS_BAD)
++erep2 = BH.generate(edited)
++ok(ADDR in " ".join(next(s for s in erep2["fire_ila"]["sections"] if s["key"] == "observations")["items"]),
++   "B10 a surveyor's own edit prints as typed")
++
++# ═══ C. Alignment ════════════════════════════════════════════════════════════
++print("\nC. Alignment")
++import docx                                             # noqa: E402
++from docx.enum.text import WD_ALIGN_PARAGRAPH as AL     # noqa: E402
++d = docx.Document(str(texts(BH, brep)[2]))
++body_al, head_al = [], []
++for t in d.tables:
++    if len(t.columns) == 1 and len(t.rows) > 1:
++        for row in t.rows[1:]:
++            for p in row.cells[0].paragraphs:
++                if p.text.strip():
++                    body_al.append(p.alignment)
++        head_al += [p.alignment for p in t.rows[0].cells[0].paragraphs if p.text.strip()]
++ok(body_al and AL.JUSTIFY not in body_al, "C1 Fire DOCX: no narrative body paragraph is justified (%d checked)"
++   % len(body_al))
++ok(any(a == AL.CENTER for a in head_al) or not head_al, "C2 band headings keep their alignment")
++ok(not any(p.text.count("  ") for p in d.paragraphs), "C3 no repeated spaces in DOCX paragraphs")
++import fitz                                             # noqa: E402
++with fitz.open(str(texts(BH, brep)[3])) as pdoc:
++    # a left-aligned line is set with single word spaces: the gap between two words of a
++    # narrative line never exceeds ~2 space widths (a justified line stretched them)
++    gaps = []
++    for pg in pdoc:
++        for b in pg.get_text("dict")["blocks"]:
++            for ln in b.get("lines", []):
++                sp = [s for s in ln["spans"] if s["text"].strip()]
++                for s in sp:
++                    if len(s["text"]) > 60 and abs(s["size"] - R.REPORT_FONT_PT) < 2:
++                        words = pg.get_text("words", clip=fitz.Rect(s["bbox"]))
++                        for a, b2 in zip(words, words[1:]):
++                            if abs(a[1] - b2[1]) < 1:
++                                gaps.append((b2[0] - a[2]) / max(s["size"], 1))
++ok(gaps and max(gaps) < 0.7, "C4 PDF: no stretched word gap in a narrative line (max %.2f em over %d gaps)"
++   % (max(gaps or [0]), len(gaps)))
++from reportlab.lib.enums import TA_JUSTIFY, TA_LEFT       # noqa: E402
++src = (ROOT / "backend" / "api" / "report.py").read_text(encoding="utf-8")
++fire_pdf = src[src.index("def _fire_pdf_story"):src.index("def fire_survey_acts")]
++ok('"fz_j", parent=S["body"], alignment=TA_LEFT' in fire_pdf and 'S["obsb_bullet"], S["obsb"])' not in fire_pdf,
++   "C5 Fire PDF narrative styles are left-aligned (paragraphs, bullets, purview, quote)")
++ed = docx.Document(str(edx))
++eng_al = [p.alignment for t in ed.tables for row in t.rows for cell in row.cells for p in cell.paragraphs
++          if len(p.text) > 120]
++ok(AL.JUSTIFY in eng_al or any(p.alignment == AL.JUSTIFY for p in ed.paragraphs),
++   "C6 the Engineering DOCX keeps its justified body")
++
++# ═══ D. Statement attribution and completeness ═══════════════════════════════
++print("\nD. Statement attribution and completeness")
++STMT = ("I am the guard. On 04-10-2026 at about 5:00 AM I saw smoke from the godown. I called the "
++        "owner and he reached within 5 to 3 minutes. The loss is about 974135 rupees.")
++docs = [("qz-intimation.pdf", 1, "Fire intimation: fire noticed on 04-10-2026; the guard informed the owner "
++         "who reached in 10, 15 minutes."),
++        ("qz-bill.pdf", 1, "Claim bill total 7,29,585 for stock."),
++        ("qz-jir.pdf", 1, "Joint inspection held on 06-10-2026. Stock burnt.")]
++labels = {"qz-intimation.pdf": "claim intimation", "qz-bill.pdf": "claim bill", "qz-jir.pdf": "joint inspection report"}
++ev = NG.Evidence(docs, fire_ila=True, testimony=[("qz-stmt.pdf", 1, STMT)], doc_labels=labels,
++                 values=["13,00,000"])
++out = lambda s, k="fire_nature_extent": NG.guard_text(s, ev, {"fire"}, k)[0]
++ok(out("According to the written statement on record, the claimed loss is Rs. 7,29,585.")
++   .startswith("As recorded in the claim bill") or not out(
++       "According to the written statement on record, the claimed loss is Rs. 7,29,585."),
++   "D1 a bill-only amount is never the statement's: %r"
++   % out("According to the written statement on record, the claimed loss is Rs. 7,29,585."))
++ok("statement" not in out("According to the written statement on record, the estimated loss is Rs. 13,00,000.").lower(),
++   "D2 an API-only number is never attributed to the statement")
++s3 = out("According to the written statement on record, the owner reached the site within 5–10 minutes.")
++ok("statement" not in s3.lower() and "5–10" not in s3, "D3 a timing the statement does not state: %r" % s3)
++ok(not out("The owner reached the site within 5 to 10 minutes."),
++   "D3 an unattributed range no document states is removed (5 and 10 found apart are not '5 to 10')")
++s4 = out("According to the written statement on record, the owner reached within 5 to 3 minutes.")
++ok("statement on record" in s4 and "5 to 3" in s4, "D4 the statement's own timing, attributed, stays")
++s5 = out("According to the claim intimation, the owner reached the site within 5–10 minutes.")
++ok(not s5 or "statement" not in s5.lower(), "D5 never moved onto the statement by word share: %r" % s5)
++ev5 = NG.Evidence(docs + [("qz-form.pdf", 1, "Damage Acceserios 30 Pcs (not verified); Battery 6 PC; "
++                           "charger 15 pcs; wire clip 200 Pcs (not verified)")],
++                  fire_ila=True, testimony=[("qz-stmt.pdf", 1, STMT)],
++                  doc_labels=dict(labels, **{"qz-form.pdf": "claim form"}))
++s5b = NG.guard_text("As recorded in the claim intimation, 30 pieces of accessories, 6 batteries, 15 chargers "
++                    "and 200 wire clips were also affected but not verified.", ev5, {"fire"}, "fire_observations")[0]
++ok(s5b.startswith("As recorded in the claim form, 30 pieces"), "D5b a wrong attribution moves to the ONE "
++   "document that records the figures and words (OCR spelling / plural tolerated): %r" % s5b[:70])
++s6 = out("According to the written statement on record, the loss is about Rs. 9,74,135.")
++ok("9,74,135" in s6 and "statement" in s6, "D6 a figure the statement does state stays attributed: %r" % s6)
++# a statement that supports nothing (UNACCOUNTED / INCOMPLETE): every citation shape is
++# re-attributed only to a document that RECORDS the fact (figures and words), else removed
++evp = NG.Evidence(docs + [("qz-mom.pdf", 1, "The owner was at the Pakri outlet, about 2 km away, when "
++                           "neighbours informed him of the fire.")],
++                  fire_ila=True, doc_labels=dict(labels, **{"qz-mom.pdf": "minutes of meeting"}),
++                  statement_pending=True)
++outp = lambda s: NG.guard_text(s, evp, {"fire"}, "fire_pp_cause")[0]
++for s in ("He further stated that the godown was engulfed in smoke when he arrived.",
++          "The statement records that several vehicles had been reduced to ash.",
++          "According to the written statement on record, the owner reached within 5 to 3 minutes."):
++    ok(outp(s) == "", "D6a an unusable statement supplies nothing, however cited: %r" % s[:50])
++s6b = outp("According to the written statement on record, the owner was at the Pakri outlet about 2 km "
++           "away when neighbours informed him of the fire.")
++ok(s6b.startswith("As recorded in the ") and "statement" not in s6b.lower(), "D6b re-attributed to the document that records "
++   "the whole fact: %r" % s6b[:80])
++s6c = outp("According to the written statement on record, the owner was at his other outlet at Qzz Chowk "
++           "about 2 km away and reached quickly.")
++ok(s6c == "" or "claim intimation" not in s6c, "D6c never credited to a document holding only one of its "
++   "figures: %r" % s6c[:80])
++# a distance / duration needs its unit on record: an amount '100' elsewhere is not '100 metres'
++evq = NG.Evidence(docs + [("qz-quote.pdf", 1, "Repair quotation: 100 units of wire, Rs. 2,000.")],
++                  fire_ila=True, doc_labels=labels, statement_pending=True)
++ok(not NG.guard_text("The showroom and godown are approximately 100 metres apart.", evq, {"fire"},
++                     "fire_circumstances")[0], "D6d '100 metres' with only an amount / count 100 on record: removed")
++evq2 = NG.Evidence(docs + [("qz-site.pdf", 1, "Site sketch: showroom and godown 100 metres apart.")],
++                   fire_ila=True, doc_labels=labels, statement_pending=True)
++ok(NG.guard_text("The showroom and godown are approximately 100 metres apart.", evq2, {"fire"},
++                 "fire_circumstances")[0], "D6d ... kept where a document records 100 metres")
++# the fact ledger's STATEMENT entries are testimony, never case-record values
++_led = json.dumps([{"source": "qz-stmt.pdf", "value": "reached within 5 to 10 minutes, 100 metres apart"},
++                   {"source": "qz-jir.pdf", "value": "Joint inspection held on 06-10-2026"}])
++_fl = {"fire_statement": json.dumps({"statements": [{"source_document": "qz-stmt.pdf", "source_pages": "1",
++                                                    "translation_english": STMT}]}),
++       "_canonical_fact_ledger": _led}
++_evl = NG.evidence_for({"_cache_bundle": "===== DOCUMENT: qz-jir.pdf (TYPE: JIR) =====\n[p1]\nJoint "
++                                         "inspection held on 06-10-2026.\n"}, _fl, prov={})
++ok((5.0, 10.0) not in _evl.ranges and (100.0, "m") not in _evl.unit_figures and _evl.statement_pending,
++   "D6e the ledger's statement entries never become case-record evidence")
++# completeness: UNACCOUNTED / INCOMPLETE support nothing; COMPLETE pending supports drafts
++def views(content, approved=False):
++    rec = {"statement_id": "s1", "source_document": "qz-stmt.pdf", "source_pages": "1-2",
++           "source_language": "Hindi", "transcription_original": "x", "translation_english": STMT}
++    if content == "COMPLETE":
++        rec["completeness"] = "COMPLETE"
++    elif content == "INCOMPLETE":
++        rec["completeness"] = "INCOMPLETE"
++        rec["missing_pages"] = [2]
++    f = {"fire_statement": json.dumps({"statements": [rec]})}
++    return f
++for content, supports in (("UNACCOUNTED", False), ("INCOMPLETE", False), ("COMPLETE", True)):
++    vs = SF.verified_statement(views(content))
++    ok(bool(vs) == supports, "D7 %s statement %s attributed summaries" % (content, "supports" if supports else
++                                                                           "supports no"))
++v_un = SF.statement_views(views("UNACCOUNTED"))[0]
++ok(any(b[0] == "STATEMENT_COMPLETENESS_UNACCOUNTED" for b in v_un["blockers"])
++   and any(b[0] == "STATEMENT_REVIEW_REQUIRED" for b in v_un["blockers"]),
++   "D8 an UNACCOUNTED statement blocks FINAL with its own reason")
++# the real path: an older record (UNACCOUNTED) keeps its full section with specific labels
++# no stored source text for the statement: its coverage can never be checked (an older
++# record of an image-only source) -- completeness UNACCOUNTED
++ucase = FX.fire_case(statement_answer=FX.STATEMENT_HI_ANSWER, statement_source="Statement page image.")
++UH = FX.Harness(ucase, "zqx_fire_unaccounted")
++UH.prepare_narrative()
++uh = UH.handed()
++cont = SF.container(uh.get("fire_statement"))
++for r in cont["statements"]:
++    r.pop("completeness", None)
++    r.setdefault("fidelity", {}).pop("complete_source_coverage", None)
++uh["fire_statement"] = json.dumps(cont, ensure_ascii=False)
++# an OLDER record: the saved narrative asset itself carries no completeness account (a
++# posted copy of the record is never an edit)
++import glob                                              # noqa: E402
++import os                                                # noqa: E402
++_ap = glob.glob(os.path.join(TMP, "uploads", "zqx_fire_unaccounted", "reports", "ILA.narrative.json"))[0]
++_asset = json.load(open(_ap, encoding="utf-8"))
++_ac = SF.container(_asset.get("fire_statement"))
++for r in _ac["statements"]:
++    r.pop("completeness", None)
++    r.setdefault("fidelity", {}).pop("complete_source_coverage", None)
++_asset["fire_statement"] = (json.dumps(_ac, ensure_ascii=False)
++                            if isinstance(_asset.get("fire_statement"), str) else _ac)
++json.dump(_asset, open(_ap, "w", encoding="utf-8"), ensure_ascii=False)
++urep = UH.generate(dict(uh))
++sec = next(s for s in urep["fire_ila"]["sections"] if s["key"] == "eyewitness")
++blk = R._statement_blocks(sec)[0]
++keys = [s["key"] for s in urep["fire_ila"]["sections"]]
++ok(keys.index("circumstances") < keys.index("eyewitness") < keys.index("nature"),
++   "D9 CIRCUMSTANCES -> STATEMENT OF EYEWITNESS -> NATURE & EXTENT")
++ok(" ".join(blk["quote"]) == " ".join(R._fire_statement_paras(FX.STATEMENT_HI_EN)),
++   "D9 the full English statement between Quote and Unquote, never a summary")
++ok(any("Completeness not established" in n for n in blk["note"]) and SF.DRAFT_NOTE in blk["note"]
++   and any("unreadable or unclear" in n for n in blk["note"]),
++   "D9 labelled: completeness not established, the unclear passage, draft: %r" % blk["note"])
++try:
++    UH.generate(dict(uh), finalize=True)
++    ok(False, "D10 FINAL refused for an UNACCOUNTED statement")
++except Exception as e:
++    ok(getattr(e, "status_code", 0) == 409 and "STATEMENT_COMPLETENESS_UNACCOUNTED" in json.dumps(
++        getattr(e, "detail", "")), "D10 FINAL refused for an UNACCOUNTED statement")
++# ordinary cleanup never changes the quotation (casing, money, dates, segment restyle)
++q0 = "I SAW 974135 RUPEES OF STOCK AT A/C NO- 508/2, AT- QZZA BUXAR ROAD on 04/10/2026."
++ok(R._style_value("fire_eyewitness", q0) == q0 and R._fire_statement_paras(q0) == [q0],
++   "D11 the quotation survives ordinary narrative cleanup unchanged")
++ok(FX.NET["calls"] == 0, "D zero provider / network calls")
++
++print("\nfire ila display rules: %d checks, %d failed" % (CHECKS, len(FAILS)))
++sys.exit(1 if FAILS else 0)

@@ -1,0 +1,80 @@
+A. API display precedence (Fire ILA)
+  ok   A1 the Builder is handed the API period in its field: '01-04-2026 To 31-03-2027'
+  ok   A1 type / place / cause handed as the case record's
+  ok   A1 the documents' place of loss is a conflict on the Builder's screen
+  ok   A2 PERIOD OF INSURANCE prints the case record's period: 'From 01-04-2026 To 31-03-2027'
+  ok   A2 ... in DOCX and PDF
+  ok   A3 validity states both periods, never 'the policy states' an API value: 'The subject incident of loss occurred on 30-09-2026. The case record states the period of insurance as 01-04-2026 to 31-03-2027, while the policy schedule supplied (Policy No. SYN/BLUS/2026/1111) states it as 01-07-2025 to 30-06-2026. The d'
+  ok   A3 the schedule's period kept in provenance
+  ok   A4 POLICY TYPE & NO. shows the case record's product: 'Bharat Laghu Udyam Suraksha Policy\nSYN/BLUS/2026/1111'
+  ok   A5 PLACE OF LOSS prints the case record's place: 'Qzz Rewinding Works, Plot 77, Qzz Industrial Area, Faridabad'
+  ok   A5 the place purview states both readings and concludes nothing
+  ok   A6 FLOOD stays in the designated API cause field
+  ok   A7 place conflict kept for the gate
+  ok   A7 FINAL refused while the place of loss is unreconciled
+  ok   A8 Builder values never displace the case record's date / cause / period
+  ok   A8 a header echo never displaces the case record's policy number / type
+  ok   A8 each typed value is named to the surveyor (API_DISPLAY_KEPT)
+  ok   A8 the typed value kept in provenance
+  ok   A9 an explicit attributed override prints, auditable
+  ok   A10 idempotent
+  ok   A11 a blank API value locks nothing (blank is not zero, nothing invented)
+  ok   A11 a cached value with no API behind it is not 'restored' from guesswork
+  ok   A12 no value crosses amount roles (estimate vs formal claim)
+  ok   A13 the prefetch / API payload is never changed
+  ok   A zero provider / network calls
+  ok   A14 Engineering ILA unchanged: the schedule's period prints
+
+B. Inline capitalisation (Fire ILA)
+  ok   B1 an uppercase address under 70% of its sentence takes natural capitalisation
+  ok   B2 names restyled; GSTIN, identifier, acronym, rating kept: 'The invoices are in the name of Qznish Kumar Qziraj trading as Qztyush Traders, with GSTIN 10AEXPN8541E3ZA and a SGL MAKE 2100 KW generator.'
+  ok   B3 a bank / branch name
+  ok   B4 untouched: 'The CCTV DVR and HDFC BANK record were seen.'
+  ok   B4 untouched: 'A lone SHOUT stays.'
+  ok   B4 untouched: 'Policy No. 12345/11/2026/000123 issued.'
+  ok   B4 untouched: 'Mixed Case Stays Mixed.'
+  ok   B5 idempotent
+  ok   B6 Builder == model == DOCX == PDF for the restyled address
+  ok   B6 ... and the business name, its GSTIN untouched
+  ok   B7 the quoted statement is untouched
+  ok   B8 upper-case headings kept
+  ok   B9 non-Fire prose keys keep the whole-sentence rule (no segment restyle)
+  ok   B10 a surveyor's own edit prints as typed
+
+C. Alignment
+  ok   C1 Fire DOCX: no narrative body paragraph is justified (39 checked)
+  ok   C2 band headings keep their alignment
+  ok   C3 no repeated spaces in DOCX paragraphs
+  ok   C4 PDF: no stretched word gap in a narrative line (max 0.34 em over 896 gaps)
+  ok   C5 Fire PDF narrative styles are left-aligned (paragraphs, bullets, purview, quote)
+  ok   C6 the Engineering DOCX keeps its justified body
+
+D. Statement attribution and completeness
+  ok   D1 a bill-only amount is never the statement's: ''
+  ok   D2 an API-only number is never attributed to the statement
+  ok   D3 a timing the statement does not state: ''
+  ok   D3 an unattributed range no document states is removed (5 and 10 found apart are not '5 to 10')
+  ok   D4 the statement's own timing, attributed, stays
+  ok   D5 never moved onto the statement by word share: ''
+  ok   D5b a wrong attribution moves to the ONE document that records the figures and words (OCR spelling / plural tolerated): 'As recorded in the claim form, 30 pieces of accessories, 6 batteries, '
+  ok   D6 a figure the statement does state stays attributed: 'According to the written statement on record, the loss is about Rs. 9,74,135.'
+  ok   D6a an unusable statement supplies nothing, however cited: 'He further stated that the godown was engulfed in '
+  ok   D6a an unusable statement supplies nothing, however cited: 'The statement records that several vehicles had be'
+  ok   D6a an unusable statement supplies nothing, however cited: 'According to the written statement on record, the '
+  ok   D6b re-attributed to the document that records the whole fact: 'As recorded in the documents on record, the owner was at the Pakri outlet about '
+  ok   D6c never credited to a document holding only one of its figures: ''
+  ok   D6d '100 metres' with only an amount / count 100 on record: removed
+  ok   D6d ... kept where a document records 100 metres
+  ok   D6e the ledger's statement entries never become case-record evidence
+  ok   D7 UNACCOUNTED statement supports no attributed summaries
+  ok   D7 INCOMPLETE statement supports no attributed summaries
+  ok   D7 COMPLETE statement supports attributed summaries
+  ok   D8 an UNACCOUNTED statement blocks FINAL with its own reason
+  ok   D9 CIRCUMSTANCES -> STATEMENT OF EYEWITNESS -> NATURE & EXTENT
+  ok   D9 the full English statement between Quote and Unquote, never a summary
+  ok   D9 labelled: completeness not established, the unclear passage, draft: ['Completeness not established — whether the text below covers the whole source has not been checked.', '1 passage(s) of the source are marked unreadable or unclear in the text below.', 'Draft English translation — requires source verification.']
+  ok   D10 FINAL refused for an UNACCOUNTED statement
+  ok   D11 the quotation survives ordinary narrative cleanup unchanged
+  ok   D zero provider / network calls
+
+fire ila display rules: 71 checks, 0 failed

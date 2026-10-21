@@ -1,0 +1,11 @@
+statement window typed-statement.txt [1] failed: unhandled Fire stub prompt: TRANSCRIBE the written STATEMENT on the pages below (the statement of the insured, a representative or a witness), for the 'STATEMENT OF EYEWITNESS' of a property (Fire-department) Immediate Loss Advice. This is a transcription and translation task, NOT a summary.
+- Read EVERY page below, in order. 
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_qma_kkre\tools\test_fire_ila.py", line 856, in <module>
+    _run()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_qma_kkre\tools\test_fire_ila.py", line 631, in _run
+    ok("vide email dated 10-09-2026" in sections["PREAMBLE"]["paras"][0],
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_qma_kkre\tools\test_fire_ila.py", line 45, in ok
+    assert cond, msg
+           ^^^^
+AssertionError: Preamble interpolates intimation date

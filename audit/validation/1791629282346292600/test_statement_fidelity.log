@@ -1,0 +1,35 @@
+fire statement refused: the answer is a summary, not the statement
+fire statement refused: the answer is a summary, not the statement
+fire statement refused: the answer is a summary, not the statement
+fire statement refused: the answer is a summary, not the statement
+  FAIL EN 83 the report model's quote == the statement, line for line
+  FAIL EN DOCX 60/72 complete statement between Quote and Unquote: 'To Be Filled By User'
+  FAIL EN DOCX 63/73 every sentence, in order, nothing added (74)
+  FAIL EN PDF 60/72 complete statement between Quote and Unquote: 'To Be Filled By User'
+  FAIL EN PDF 63/73 every sentence, in order, nothing added (74)
+  FAIL EN the statement is printed once (no reuse)
+  FAIL 64/65/66 kept: 4:30 AM
+  FAIL 64/65/66 kept: 4:50 AM
+  FAIL 64/65/66 kept: 101
+  FAIL 64/65/66 kept: 5:20 AM
+  FAIL 64/65/66 kept: 7:00 AM
+  FAIL 64/65/66 kept: 7:30 AM
+  FAIL 67 names kept
+  FAIL 68 negation kept: I did not see any person
+  FAIL 68 negation kept: I do not know how the fire started
+  FAIL 68 negation kept: but I did not see it myself
+  FAIL 69 uncertainty kept: At about 4:30 AM
+  FAIL 69 uncertainty kept: At approximately 4:50 AM
+  FAIL 70 repeated evidential wording kept
+  FAIL told-vs-saw distinction kept
+  FAIL 62 first person kept
+  FAIL 75 [illegible] printed
+  FAIL HI 83 the report model's quote == the statement, line for line
+  FAIL HI DOCX 60/72 complete statement between Quote and Unquote: 'To Be Filled By User'
+  FAIL HI DOCX 63/73 every sentence, in order, nothing added (74)
+  FAIL HI PDF 60/72 complete statement between Quote and Unquote: 'To Be Filled By User'
+  FAIL HI PDF 63/73 every sentence, in order, nothing added (74)
+  FAIL HI the statement is printed once (no reuse)
+  FAIL 76 [unclear] printed
+
+statement fidelity: 101 checks, 29 failed

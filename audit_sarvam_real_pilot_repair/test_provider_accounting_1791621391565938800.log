@@ -1,0 +1,41 @@
+
+H2  the read timeout follows the request's own output allowance, bounded
+  PASS  H2-1 a P8 deep native read (its full reply allowance) gets a longer read timeout than the base 120 s, sized to its allowance and never above the ceiling
+  PASS  H2-2 a P9 classify request keeps the base timeout
+  PASS  H2-3 an ordinary narrative request keeps the base timeout
+  PASS  H2-4 the ceiling bounds any allowance; the OpenAI base (OPENAI_TIMEOUT) is a floor, never lowered
+  PASS  H2-5 the OpenAI path sizes the timeout from the request's real completion budget (allowance + reasoning headroom)
+  PASS  H2-6 the router holds no flat 120-second provider timeout any more
+
+H3  every outbound provider attempt leaves a ledger outcome
+  PASS  H3-1 success -> ONE row, status ok, observed usage and cost
+Claude API [deep] failed: The read operation timed out
+  PASS  H3-2 a timeout before any response -> ONE timeout row: usage unavailable, cost unknown, tokens and cost NULL (never 0), the error class kept, the operation / case attributed
+OpenAI [deep] attempt 1/3 failed (The read operation timed out) — retry in 2s
+  PASS  H3-3 timeout then success -> TWO rows (timeout unknown, success observed), attempts numbered, no third call
+OpenAI [deep] attempt 1/3 failed (The read operation timed out) — retry in 2s
+OpenAI [deep] attempt 2/3 failed (The read operation timed out) — retry in 4s
+  PASS  H3-4 two timeouts then success -> THREE attempt rows
+OpenAI API [deep] failed: HTTP 400 (key sk-test-SECRET-do-not-log-7f3a) — {"error": {"message": "bad request sk-test-SECRET-do-not-log-7f3a"}}
+Claude API [deep] failed: HTTP 500 (key sk-test-SECRET-do-not-log-7f3a) — {"error": "x"}
+  PASS  H3-5 a provider error -> an error row with its HTTP status (OpenAI non-retryable 400: one call, no retry; Anthropic 500: one attempt)
+Claude API [deep] returned no text block (usage recorded)
+  PASS  H3-6 a malformed body after an HTTP success keeps the usage the provider reported (status malformed, observed tokens, one row, never a second 'unknown' row) and returns nothing
+Claude API [deep] failed: not json
+  PASS  H3-6b an HTTP success whose body is not JSON at all has no usage -> ONE unknown-cost error row
+  PASS  H3-7 no secret reaches any ledger row (keys, error message text, request headers never written)
+OpenAI [deep] attempt 1/3 failed (The read operation timed out) — retry in 2s
+OpenAI [deep] attempt 2/3 failed (The read operation timed out) — retry in 4s
+OpenAI API [deep] failed after 3 attempts: The read operation timed out
+  PASS  H3-10 retries stay BOUNDED: repeated timeouts stop at OPENAI_MAX_RETRIES attempts (the fourth scripted reply is never requested), every attempt ledgered, the unit FAILS CLOSED (empty, incomplete)
+Claude API [deep] failed: The read operation timed out
+  PASS  H3-10b the Anthropic path makes ONE attempt per logical request (no retry of its own)
+
+H3  ledger readers: known cost vs unknown attempts; historical rows still load
+Claude API [deep] failed: The read operation timed out
+  PASS  H3-9 a historical row (no status / cost_status field) still loads as an observed call
+  PASS  H3-8a get_case_ledger counts the unknown attempt APART (never a $0 call in calls / cost)
+  PASS  H3-8b llm_cost_report prints KNOWN LEDGERED COST and the UNPRICED / UNKNOWN ATTEMPTS count separately; the unknown attempt is listed as such and never priced
+  PASS  H3-8c process telemetry counts unknown attempts apart from calls (attributed calls never gain a $0 call)
+
+20 checks, 0 failed

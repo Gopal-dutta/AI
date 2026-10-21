@@ -1,0 +1,1109 @@
+{
+ "before_statuses": {
+  "UNACCOUNTED": 100,
+  "CONFLICT_SURFACED": 11,
+  "RETAINED": 29,
+  "SAFETY_WITHHELD": 2
+ },
+ "after_statuses": {
+  "CONFLICT_SURFACED": 22,
+  "UNACCOUNTED": 92,
+  "RETAINED": 53,
+  "SAFETY_WITHHELD": 2
+ },
+ "after_unaccounted_by_class": {
+  "PROFILE_UNSUPPORTED": 27,
+  "PARAPHRASE_REVIEW": 8,
+  "SOURCE_INCOMPLETE": 2,
+  "REPORT_OMISSION": 1,
+  "POLICY_RELEVANCE_UNRESOLVED": 54
+ },
+ "reviewed_99_same_id": [
+  {
+   "fact_id": "f047f2de196df5424e0f34cb",
+   "category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+   "semantic_type": "igm_no",
+   "source": "DeStuffing Report.jpg",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "PROFILE_UNSUPPORTED",
+   "after_disposition": null,
+   "value": "1212765/26"
+  },
+  {
+   "fact_id": "b57280a648d7e9e65d104ab5",
+   "category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+   "semantic_type": "igm_jo_no",
+   "source": "DeStuffing Report.jpg",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "PROFILE_UNSUPPORTED",
+   "after_disposition": null,
+   "value": "10308/JI/09/26"
+  },
+  {
+   "fact_id": "3236a8a579680103668b94f2",
+   "category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+   "semantic_type": "igm_jo_date",
+   "source": "DeStuffing Report.jpg",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "PROFILE_UNSUPPORTED",
+   "after_disposition": null,
+   "value": "29/09/2026 18:05"
+  },
+  {
+   "fact_id": "422bca7c51df641ccc040e43",
+   "category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+   "semantic_type": "tally_sheet_no",
+   "source": "DeStuffing Report.jpg",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "PROFILE_UNSUPPORTED",
+   "after_disposition": null,
+   "value": "2221818"
+  },
+  {
+   "fact_id": "5dcd9995ab5af912f81024cb",
+   "category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+   "semantic_type": "consignees",
+   "source": "DeStuffing Report.jpg",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "PROFILE_UNSUPPORTED",
+   "after_disposition": null,
+   "value": "ACHINTYA INTERIOR AND FLOOR SOLUTIONS PVT LTD"
+  },
+  {
+   "fact_id": "3acc2eac78076d1d4d7da2d5",
+   "category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+   "semantic_type": "consignees",
+   "source": "DeStuffing Report.jpg",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "PROFILE_UNSUPPORTED",
+   "after_disposition": null,
+   "value": "MALLCOM INDIA LIMITED"
+  },
+  {
+   "fact_id": "6aa94602b8b168885ed500fa",
+   "category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+   "semantic_type": "consignees",
+   "source": "DeStuffing Report.jpg",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "PROFILE_UNSUPPORTED",
+   "after_disposition": null,
+   "value": "KROSS LIMITED"
+  },
+  {
+   "fact_id": "993b7689821734815d874d48",
+   "category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+   "semantic_type": "consignees",
+   "source": "DeStuffing Report.jpg",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "PROFILE_UNSUPPORTED",
+   "after_disposition": null,
+   "value": "KESARI INTERNATIONAL"
+  },
+  {
+   "fact_id": "30307b1eebaf6dcac1ddcb41",
+   "category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+   "semantic_type": "consignees",
+   "source": "DeStuffing Report.jpg",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "PROFILE_UNSUPPORTED",
+   "after_disposition": null,
+   "value": "MAHADEV TRADERS"
+  },
+  {
+   "fact_id": "9ef48c52a947700e6fb01ca4",
+   "category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+   "semantic_type": "consignees",
+   "source": "DeStuffing Report.jpg",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "PROFILE_UNSUPPORTED",
+   "after_disposition": null,
+   "value": "ROOTS ADVENTURE PVT LTD"
+  },
+  {
+   "fact_id": "9e89a3993a521eb0397b48b4",
+   "category": "RETENTION_COMPARISON_GAP",
+   "semantic_type": "cause_of_loss_short",
+   "source": "Incident Note.jpg",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "PARAPHRASE_REVIEW",
+   "after_disposition": null,
+   "value": "front side of the container got damaged by outside unknown trailer"
+  },
+  {
+   "fact_id": "cb8acd238ed4eb8aa5240772",
+   "category": "LEDGER_MAPPING_DEFECT",
+   "semantic_type": "affected_item_name",
+   "source": "Incident Note.jpg",
+   "before": "UNACCOUNTED",
+   "after": "RETAINED",
+   "after_class": null,
+   "after_disposition": "STRUCTURED_FIELD",
+   "value": "condenser coil unit including fitment accessories"
+  },
+  {
+   "fact_id": "9ff0a750ad6dee1bcee40392",
+   "category": "PARTIAL_RETENTION",
+   "semantic_type": "item_quantities",
+   "source": "Incident Note.jpg",
+   "before": "UNACCOUNTED",
+   "after": "RETAINED",
+   "after_class": null,
+   "after_disposition": "STRUCTURED_FIELD",
+   "value": "{'item': 'condenser coil unit including fitment accessories', 'condition': 'damaged due to the said hit'}"
+  },
+  {
+   "fact_id": "8c96884d2fcac48d5e729c64",
+   "category": "REPORT_OMISSION_OR_INCOMPLETE_SOURCE",
+   "semantic_type": "held_in_presence_of",
+   "source": "JIR.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "PROFILE_UNSUPPORTED",
+   "after_disposition": null,
+   "value": "Mr. Joydeep Dutta - Dy. Manager, Operations"
+  },
+  {
+   "fact_id": "888555075168d601773af7bc",
+   "category": "RETENTION_COMPARISON_GAP",
+   "semantic_type": "cause_of_loss_short",
+   "source": "JIR.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "PARAPHRASE_REVIEW",
+   "after_disposition": null,
+   "value": "Accident"
+  },
+  {
+   "fact_id": "a52079d2cd39802232ca436d",
+   "category": "LEDGER_MAPPING_DEFECT",
+   "semantic_type": "affected_item_name",
+   "source": "JIR.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "PARAPHRASE_REVIEW",
+   "after_disposition": null,
+   "value": "Condensar Coil unit including fitment accessories of Reefer Container"
+  },
+  {
+   "fact_id": "61d54535dc2143aaf8437599",
+   "category": "INCOMPLETE_SOURCE",
+   "semantic_type": "attendees",
+   "source": "MOM.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "SOURCE_INCOMPLETE",
+   "after_disposition": null,
+   "value": "Dy. Manager, operation"
+  },
+  {
+   "fact_id": "e6524efacb3ba434263f9696",
+   "category": "REPORT_OMISSION_OR_INCOMPLETE_SOURCE",
+   "semantic_type": "held_in_presence_of",
+   "source": "MOM.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "SOURCE_INCOMPLETE",
+   "after_disposition": null,
+   "value": "Dy. Manager, operation"
+  },
+  {
+   "fact_id": "da4b543e2bfce1bd70e3bcb0",
+   "category": "RETENTION_AND_OCR_REVIEW",
+   "semantic_type": "documents_collected",
+   "source": "MOM.pdf",
+   "before": "UNACCOUNTED",
+   "after": "RETAINED",
+   "after_class": null,
+   "after_disposition": "STRUCTURED_FIELD",
+   "value": "Copy of Container movement Report"
+  },
+  {
+   "fact_id": "bb4159e0b01fa5c95adc6fda",
+   "category": "RETENTION_AND_OCR_REVIEW",
+   "semantic_type": "documents_collected",
+   "source": "MOM.pdf",
+   "before": "UNACCOUNTED",
+   "after": "RETAINED",
+   "after_class": null,
+   "after_disposition": "STRUCTURED_FIELD",
+   "value": "Biotubbing tally Sheet"
+  },
+  {
+   "fact_id": "71f81cf2cf2d44cdeceec934",
+   "category": "RETENTION_AND_OCR_REVIEW",
+   "semantic_type": "documents_collected",
+   "source": "MOM.pdf",
+   "before": "UNACCOUNTED",
+   "after": "RETAINED",
+   "after_class": null,
+   "after_disposition": "STRUCTURED_FIELD",
+   "value": "IOH"
+  },
+  {
+   "fact_id": "9ee9072f438aa56da253a863",
+   "category": "REPORT_OMISSION",
+   "semantic_type": "documents_requested",
+   "source": "MOM.pdf",
+   "before": "UNACCOUNTED",
+   "after": "RETAINED",
+   "after_class": null,
+   "after_disposition": "STRUCTURED_FIELD",
+   "value": "purchase invoice of the container"
+  },
+  {
+   "fact_id": "c9e06f86c285e7bf39ec6b85",
+   "category": "REPORT_OMISSION",
+   "semantic_type": "documents_requested",
+   "source": "MOM.pdf",
+   "before": "UNACCOUNTED",
+   "after": "RETAINED",
+   "after_class": null,
+   "after_disposition": "STRUCTURED_FIELD",
+   "value": "contact copy with the owner of the container"
+  },
+  {
+   "fact_id": "8d2b7a5a553b1c179044181d",
+   "category": "REPORT_OMISSION",
+   "semantic_type": "documents_requested",
+   "source": "MOM.pdf",
+   "before": "UNACCOUNTED",
+   "after": "RETAINED",
+   "after_class": null,
+   "after_disposition": "STRUCTURED_FIELD",
+   "value": "estimate of loss"
+  },
+  {
+   "fact_id": "dfeabd98284e9442cf6b2785",
+   "category": "REPORT_OMISSION",
+   "semantic_type": "documents_requested",
+   "source": "MOM.pdf",
+   "before": "UNACCOUNTED",
+   "after": "RETAINED",
+   "after_class": null,
+   "after_disposition": "STRUCTURED_FIELD",
+   "value": "CCTV footage confirming container damaged by the trailer"
+  },
+  {
+   "fact_id": "e441c81fee5cbec59957aeb4",
+   "category": "LEDGER_MAPPING_DEFECT",
+   "semantic_type": "affected_item_name",
+   "source": "MOM.pdf",
+   "before": "UNACCOUNTED",
+   "after": "RETAINED",
+   "after_class": null,
+   "after_disposition": "STRUCTURED_FIELD",
+   "value": "Condenser coil unit including fitment accessories"
+  },
+  {
+   "fact_id": "fa3063292d11dca997e80e13",
+   "category": "PARTIAL_RETENTION",
+   "semantic_type": "item_quantities",
+   "source": "MOM.pdf",
+   "before": "UNACCOUNTED",
+   "after": "RETAINED",
+   "after_class": null,
+   "after_disposition": "STRUCTURED_FIELD",
+   "value": "{'item': 'Condenser coil unit including fitment accessories', 'condition': 'bent, dented and damaged condition'}"
+  },
+  {
+   "fact_id": "d1cffd815146e5b070636607",
+   "category": "RETENTION_COMPARISON_GAP",
+   "semantic_type": "cause_of_loss_short",
+   "source": "MOM.pdf",
+   "before": "UNACCOUNTED",
+   "after": "RETAINED",
+   "after_class": null,
+   "after_disposition": "OWNER_NARRATIVE",
+   "value": "an unknown trailer truck accidentally hit the front side of the Subject Reefer Container"
+  },
+  {
+   "fact_id": "90547606e8ab70263358ba0b",
+   "category": "WITHHOLDING_MAPPING_REVIEW",
+   "semantic_type": "estimated_loss",
+   "source": "MOM.pdf",
+   "before": "UNACCOUNTED",
+   "after": "RETAINED",
+   "after_class": null,
+   "after_disposition": "STRUCTURED_FIELD",
+   "value": "Rs. 2,98,000/-"
+  },
+  {
+   "fact_id": "e59ce4a64c496d3fc38eeb18",
+   "category": "LEDGER_MAPPING_DEFECT",
+   "semantic_type": "cctv_detail",
+   "source": "MOM.pdf",
+   "before": "UNACCOUNTED",
+   "after": "RETAINED",
+   "after_class": null,
+   "after_disposition": "OWNER_NARRATIVE",
+   "value": "the CCTV system was not operational at the relevant time and, therefore, the footage was not available"
+  },
+  {
+   "fact_id": "7da68c6d46dcddb2097f7756",
+   "category": "RETENTION_COMPARISON_GAP",
+   "semantic_type": "decisions",
+   "source": "MOM.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "REPORT_OMISSION",
+   "after_disposition": null,
+   "value": "The preliminary inspection has been done, and agreed to send the allocated container to liner nominated plot or premises for further final E"
+  },
+  {
+   "fact_id": "148013fe0533cfaaeb9d5370",
+   "category": "RETENTION_COMPARISON_GAP",
+   "semantic_type": "decisions",
+   "source": "MOM.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "PARAPHRASE_REVIEW",
+   "after_disposition": null,
+   "value": "They informed that they are sending Hais container to the repair's premises and after detailed inspection, they will confirmed extent of los"
+  },
+  {
+   "fact_id": "9bde70e6576ebc655b3df640",
+   "category": "LEDGER_MAPPING_DEFECT",
+   "semantic_type": "risk_location",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "RETAINED",
+   "after_class": null,
+   "after_disposition": "STRUCTURED_FIELD",
+   "value": "CFS JJP, Hide Road, Kidderpore, Kolkata - 700088\nCFS SONAI, Block B&C, Kidderpore, Kolkata - 700088"
+  },
+  {
+   "fact_id": "f6aa63583d774aac0a8444c8",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': '2019-01-IR64-396', 'description': 'Make & Model: Indital Empty Reachstaker 8 T.,, III Eq Cat: Reachstacker', 'make': 'Indita"
+  },
+  {
+   "fact_id": "cda86a59fa12f3277a796f5b",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': '202033', 'description': 'Make & Model: Hydra 14 (4P) Eq Cat: Hydra', 'make': '', 'year': '2016', 'amount': '1,472,921.00'}"
+  },
+  {
+   "fact_id": "e3818f8461e56dad0d9e6052",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'P4170505358', 'description': 'Make & Model: Make-Ace, Fit 5 ton F4170505358, Model No. APSOD, I Eq Cat: ACE Forklift', 'make"
+  },
+  {
+   "fact_id": "5a302a41472547495cfdd799",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'DV1000L0910082', 'description': 'Make & Model: Fork Lift with Toolkit Box Voltas Ltd (Gr. 1) Eq Cat: Fork Lift', 'make': 'Vo"
+  },
+  {
+   "fact_id": "4d75cdc69e7065b3043bd918",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'DV1600111113', 'description': 'Make & Model: Disel Fork Lift, Voltas Ltd, Truck 612016mt with accessories Eq Cat: Fork Lift'"
+  },
+  {
+   "fact_id": "428ee6e404d4151336e4c350",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'DVX50A1217024', 'description': 'Make & Model: Disel Fork Lift-5mt with accessories, Voltas Ltd I Eq Cat: Fork Lift', 'make':"
+  },
+  {
+   "fact_id": "55faa32dc2685ab655fc3f0a",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': '5433-A17233', 'description': 'Make & Model: Escorts, Hydraulic Mobile Crane (Gr. 1) Eq Cat: Crane', 'make': 'Escorts', 'year"
+  },
+  {
+   "fact_id": "57a3c4f34bae348a859b48ed",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'DVX50A1217023', 'description': 'Make & Model: Disel Fork Lift-5mt with accessories, Voltas Ltd.,, I Eq Cat: Fork Lift', 'mak"
+  },
+  {
+   "fact_id": "da7e668219eac21ee46ff80a",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'C2189W015285', 'description': 'Make & Model: Reachstaker TIL Hyster Rs 45 35 CH, I Eq Cat: Reachstacker', 'make': 'TIL Hyste"
+  },
+  {
+   "fact_id": "c772ca0dd7916084f9b4a39f",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'KKFU 769412/8', 'description': 'Make & Model: Yard Cleaning Machine, Fork Seal-869222, Dulevo, 1300, DL, I Eq Cat: Cleaning "
+  },
+  {
+   "fact_id": "67bc79129ff3988df1bb8d63",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': '130DL00694', 'description': 'Make & Model: Yard Cleaning Machine, Dulevo, 1300, DL, I Eq Cat: Cleaning Machine', 'make': 'Du"
+  },
+  {
+   "fact_id": "5f760aab5779aed15c67824c",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': '201603-073-200-343', 'description': 'Make & Model: Indital Aster Reachstaker, Kalmer, III. Eq Cat: Reachstacker', 'make': 'K"
+  },
+  {
+   "fact_id": "77f9cacbcc3f778f1fed526a",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': '2012628790', 'description': 'Make & Model: Reachstaker, Kalmer, Model-DRF 4506055, III Eq Cat: Reachstacker', 'make': 'Kalme"
+  },
+  {
+   "fact_id": "484fe77fe44749792c76df80",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': '2016-07-052-350', 'description': 'Make & Model: Indital Aster Reachstaker, Kalmer, III, CS180-5, FGMH-433876 Eq Cat: Reachst"
+  },
+  {
+   "fact_id": "ad49d5ae5be30dbf434ecf03",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'DVXE16163721', 'description': 'Make & Model: Voltas Fork Lift 3 Ton,,,I Eq Cat: Fork Lift', 'make': 'Voltas', 'year': '2016'"
+  },
+  {
+   "fact_id": "31547870da0c7d07ae60232e",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'DVXG16163950', 'description': 'Make & Model: Voltas Fork Lift 3 Ton,,,I Eq Cat: Fork Lift', 'make': 'Voltas', 'year': '2016'"
+  },
+  {
+   "fact_id": "6b0b9654b133444fc80db0ab",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'DVXH08154188', 'description': 'Make & Model: DIESEL FORK LIFT, ENG NOA03491, VOLTAS LIMITED,,I Eq Cat: Fork Lift', 'make': '"
+  },
+  {
+   "fact_id": "ff23172c1a7439abe25ac947",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'DVXE15162228', 'description': 'Make & Model: FORKLIFT, VOLTAS,,I Eq Cat: Fork Lift', 'make': 'VOLTAS', 'year': '2015', 'amou"
+  },
+  {
+   "fact_id": "21ceb0a2618c788b8076d69e",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'DVXH14161332', 'description': 'Make & Model: FORK LIFT TRUCK, NOMH502113704, VOLTAS LTD,,I Eq Cat: Fork Lift', 'make': 'VOLT"
+  },
+  {
+   "fact_id": "54fc7ce96de1253fd3cd9681",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'DVXH13160114', 'description': 'Make & Model: DIESEL FORK LIFT, VOLTAS LTD,,I Eq Cat: Fork Lift', 'make': 'VOLTAS LTD', 'year"
+  },
+  {
+   "fact_id": "6a923f9a483b9db03dde3dc9",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'DVXBF10155871', 'description': 'Make & Model: DIESEL FORK LIFT TRUCK, NOMH14933, VOLTAS LIMITED,, I Eq Cat: Fork Lift', 'mak"
+  },
+  {
+   "fact_id": "465892bd01692ae3bbd11d6b",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'DVXB10155498', 'description': 'Make & Model: DIESEL FORK LIFT TRUCK, NOMH14933, VOLTAS LIMITED,, I Eq Cat: Fork Lift', 'make"
+  },
+  {
+   "fact_id": "e1191db3111f4730c5584daf",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'DVXH08154187', 'description': 'Make & Model: DIESEL FORK LIFT, ENG NOA03644, VOLTAS LIMITED,,I Eq Cat: Fork Lift', 'make': '"
+  },
+  {
+   "fact_id": "15d5456d89f6f719afdd5260",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'GCODC570H00000', 'description': 'Make & Model: RIDE ON SWEEPER MACHINE, YARDLEANING MACHINE, EUREKAFORBES,, II Eq Cat: Clean"
+  },
+  {
+   "fact_id": "c96daffc61846858ab5c9f39",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': '2014-08-073-183-322', 'description': 'Make & Model: Reachstaker, AB Volvo Penta, Sweden, Aster III Eq Cat: Reachstacker', 'm"
+  },
+  {
+   "fact_id": "85fc5192ac272bf45cc77ea9",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': '', 'description': 'Make & Model: Reach Stracker, Crane, Reach, DRT450,III Eq Cat: Reachstacker', 'make': '', 'year': '2011',"
+  },
+  {
+   "fact_id": "2d80c75cbb37d2bf27cec2f0",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': '', 'description': 'Make & Model: Diesel Forklift (NEO) Construction Equipment, GP4/2401863, Asset code-21004349 Eq Cat: ACE "
+  },
+  {
+   "fact_id": "043bcc1bc9e9fd8624f1d27b",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': '', 'description': 'Make & Model: Diesel Forklift (PRIME) Construction Equipment, GP4/2401851, Asset code-21004350 Eq Cat: AC"
+  },
+  {
+   "fact_id": "9655fc9a9de2d451dada8486",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'ACEAF30DAR0613979', 'description': 'Make & Model: Diesel Forklift (AF30D Prime)-GP4/2500876-Action Construction, (Engine No."
+  },
+  {
+   "fact_id": "72701749a5e3068e5a36131d",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'ACEAF30DCR0613980', 'description': 'Make & Model: Diesel Forklift (AF30D Prime) GP4/2500877- Action Construction, (Engine No"
+  },
+  {
+   "fact_id": "a82c9c58d48fad4da4c4682f",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': '', 'description': 'Make & Model: Hydraulic Pick & Carry Crane 20 tonne GP2/2506388-Action Construction, Asset code 21000077 "
+  },
+  {
+   "fact_id": "e0b3b8cd772acc7236575b79",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': '', 'description': 'Make & Model: Cold water HP Jet Machine Danubio-1509, SP/0621/24-25, Sachi Products, Asset code-21000078 "
+  },
+  {
+   "fact_id": "ad37f169dbe4f10c09751a68",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'CIG.08241006698', 'description': 'Make & Model: 200 KVA, 415 volts (3phase) DG set, Jackson, Asset code-21000079 Eq Cat: DG "
+  },
+  {
+   "fact_id": "fe37f53e2a481f19977038fc",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'RST 11', 'description': 'Make & Model: Reach Stacker - 45 Ton , Make - Kalmar', 'make': 'Kalmar', 'year': '2026', 'amount': "
+  },
+  {
+   "fact_id": "8b979e648424c2fbce99dc80",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': 'RST 12', 'description': 'Make & Model: Reach Stacker - 45 Ton , Make - Kalmar', 'make': 'Kalmar', 'year': '2026', 'amount': "
+  },
+  {
+   "fact_id": "58facb2dfce313aa7ced7b26",
+   "category": "FALSE_EXCLUSION_RULE",
+   "semantic_type": "insured_items",
+   "source": "Policy.pdf",
+   "before": "NOT_APPLICABLE",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'identifier': '01', 'description': 'Make & Model: LH 40M, Make - LIEBHERR, - 2Ton(3cum)', 'make': 'LIEBHERR', 'year': '2026', 'amount': '39"
+  },
+  {
+   "fact_id": "d61379e93aaf76c9c8249183",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec I', 'kind': 'cover_wording', 'text': 'Physical damage to Handling Equipment incl. electrical & Machinery Breakdown within c"
+  },
+  {
+   "fact_id": "1012a1fd195cdec14da76ef8",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec I', 'kind': 'limit', 'text': 'Total Asset Value (CPM) under Sec III: INR 29,81,60,562 (Liability is limited to Rs. 5,00,00,"
+  },
+  {
+   "fact_id": "d9ebd102ef700cc46fe6fc37",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec II', 'kind': 'cover_wording', 'text': \"It covers liability of Cargo & Containers due to any perils arising out of contractu"
+  },
+  {
+   "fact_id": "6b535026b6db2436e4149f3e",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec II', 'kind': 'limit', 'text': 'Total Liability under Sec II for AOA/AOY: Rs. 30,00,00,000/-', 'limit': '30,00,00,000'}"
+  },
+  {
+   "fact_id": "f7ffd4041875b6e19234c1c9",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec II', 'kind': 'limit', 'text': 'Fire extension Liability: INR 3,00,00,000', 'limit': '3,00,00,000'}"
+  },
+  {
+   "fact_id": "0894e726cd7761113249dbbe",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec II', 'kind': 'limit', 'text': 'Advice and Information: INR 3,00,00,000', 'limit': '3,00,00,000'}"
+  },
+  {
+   "fact_id": "6a57bbab890e351644b6ffb2",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec II', 'kind': 'limit', 'text': 'Fine and Duty Extension: INR 3,00,00,000', 'limit': '3,00,00,000'}"
+  },
+  {
+   "fact_id": "598b539ac611ca539b3bad6d",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec II', 'kind': 'limit', 'text': 'Infringement of Personal rights: INR 3,00,00,000', 'limit': '3,00,00,000'}"
+  },
+  {
+   "fact_id": "842f5451529cc081288ee536",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec II', 'kind': 'limit', 'text': 'Wrongful Delivery of Cargo: INR 3,00,00,000', 'limit': '3,00,00,000'}"
+  },
+  {
+   "fact_id": "7054691ac449b955505180ea",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec II', 'kind': 'limit', 'text': 'Legal Costs & Expenses: INR 3,00,00,000', 'limit': '3,00,00,000'}"
+  },
+  {
+   "fact_id": "cb46126413710fc287fae3ec",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec II', 'kind': 'limit', 'text': 'Detention and demurrage - AOA:AOY - 50 Lacs : 2 Cr', 'limit': '50,00,000'}"
+  },
+  {
+   "fact_id": "6124c59c58aa2ecac11219ee",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec II', 'kind': 'limit', 'text': 'Detention and demurrage - AOA:AOY - 30 Days : 120 Days', 'limit': ''}"
+  },
+  {
+   "fact_id": "6aea1699333405ca5ffbb6b8",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec II', 'kind': 'qualifier', 'text': 'No. of Containers - 14000', 'limit': ''}"
+  },
+  {
+   "fact_id": "760e5d0679ec657aa9b7a3d1",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec II', 'kind': 'qualifier', 'text': 'Maximum value of the Single empty Container - 250000', 'limit': '250000'}"
+  },
+  {
+   "fact_id": "19c6247837275db18d16d4d1",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec II', 'kind': 'qualifier', 'text': 'Type of material stored - Cargo and containers', 'limit': ''}"
+  },
+  {
+   "fact_id": "8db2b57e5ea5a04a593b1575",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec II', 'kind': 'limit', 'text': 'CFS JJP - Rs. 149,00,00,000/- per year', 'limit': '149,00,00,000'}"
+  },
+  {
+   "fact_id": "e82f9ce1e48ffb42f347a4b5",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec II', 'kind': 'limit', 'text': 'CFS Sonai - Rs. 91,26,00,000/- per year', 'limit': '91,26,00,000'}"
+  },
+  {
+   "fact_id": "f4927279661754a7a0700399",
+   "category": "UNRESOLVED_POLICY_RELEVANCE",
+   "semantic_type": "section_terms",
+   "source": "Policy.pdf",
+   "before": "UNACCOUNTED",
+   "after": "UNACCOUNTED",
+   "after_class": "POLICY_RELEVANCE_UNRESOLVED",
+   "after_disposition": null,
+   "value": "{'section': 'Sec II', 'kind': 'limit', 'text': 'Total Limit of Liability 240,26,00,000/- per year', 'limit': '240,26,00,000'}"
+  }
+ ],
+ "reviewed_rekeyed": [
+  {
+   "fact_id": "adaaf9f489adb877bf599507",
+   "category": "LEDGER_MAPPING_DEFECT",
+   "semantic_type": "key_values",
+   "source": "Container Movement Report.jpeg",
+   "value": "{'Container_Job_No': 'OTPU6845393', 'JO_Date': '29/09/2026', 'JO_No': '10308/JJ/09/26', 'Container_No': 'OTPU6845393', 'Size': '40', 'Vessel",
+   "successors": {
+    "CONFLICT_SURFACED/CONFLICT_SURFACED": 2,
+    "UNACCOUNTED/PROFILE_UNSUPPORTED": 10,
+    "UNACCOUNTED/PARAPHRASE_REVIEW": 1,
+    "RETAINED/OWNER_NARRATIVE": 3
+   }
+  },
+  {
+   "fact_id": "1c1009ff8a67946c304d4b84",
+   "category": "PLACEHOLDER_NOT_A_FACT",
+   "semantic_type": "vessel_name",
+   "source": "DeStuffing Report.jpg",
+   "value": "Not stated in this document",
+   "successors": {
+    "excluded: extractor placeholder, not a fact": 1
+   }
+  },
+  {
+   "fact_id": "cae9e52c0514ee7a3a3c115c",
+   "category": "WRONG_SEMANTIC_OWNER",
+   "semantic_type": "line_items",
+   "source": "DeStuffing Report.jpg",
+   "value": "{'description': 'ALLUMINIUM AALOY SKIRTING BOARD', 'quantity': '26.00', 'amount': '953.50'}",
+   "successors": {
+    "CONFLICT_SURFACED/CONFLICT_SURFACED": 16
+   }
+  },
+  {
+   "fact_id": "e600022780d4c4a372cebdcc",
+   "category": "WRONG_SEMANTIC_OWNER",
+   "semantic_type": "line_items",
+   "source": "DeStuffing Report.jpg",
+   "value": "{'description': 'NON ANTI STATIC ANTI PUNCTURE INSOLE', 'quantity': '167.00', 'amount': '6268.81'}",
+   "successors": {
+    "CONFLICT_SURFACED/CONFLICT_SURFACED": 16
+   }
+  },
+  {
+   "fact_id": "e4731054bb377ecac827aa47",
+   "category": "WRONG_SEMANTIC_OWNER",
+   "semantic_type": "line_items",
+   "source": "DeStuffing Report.jpg",
+   "value": "{'description': 'SIX AXIS INDUSTRIAL', 'quantity': '3.00', 'amount': '1482.00'}",
+   "successors": {
+    "CONFLICT_SURFACED/CONFLICT_SURFACED": 16
+   }
+  },
+  {
+   "fact_id": "bc4eece68b4cc492ed30b91f",
+   "category": "WRONG_SEMANTIC_OWNER",
+   "semantic_type": "line_items",
+   "source": "DeStuffing Report.jpg",
+   "value": "{'description': 'SILICONE', 'quantity': '5.00', 'amount': '2619.00'}",
+   "successors": {
+    "CONFLICT_SURFACED/CONFLICT_SURFACED": 16
+   }
+  },
+  {
+   "fact_id": "444a01dede1a25f1958c306e",
+   "category": "WRONG_SEMANTIC_OWNER",
+   "semantic_type": "line_items",
+   "source": "DeStuffing Report.jpg",
+   "value": "{'description': 'INK', 'quantity': '1.00', 'amount': '882.00'}",
+   "successors": {
+    "CONFLICT_SURFACED/CONFLICT_SURFACED": 16
+   }
+  },
+  {
+   "fact_id": "c649f924e485e6aa2a6b286a",
+   "category": "WRONG_SEMANTIC_OWNER",
+   "semantic_type": "line_items",
+   "source": "DeStuffing Report.jpg",
+   "value": "{'description': 'AS PER ATTACHED SHEET', 'quantity': '39.00', 'amount': '1592.96'}",
+   "successors": {
+    "CONFLICT_SURFACED/CONFLICT_SURFACED": 16
+   }
+  },
+  {
+   "fact_id": "9d8a3b4dc7bc2b51c29ac5d7",
+   "category": "WRONG_SEMANTIC_OWNER",
+   "semantic_type": "line_items",
+   "source": "DeStuffing Report.jpg",
+   "value": "{'description': 'LED SCREEN', 'quantity': '13.00', 'amount': '1267.00'}",
+   "successors": {
+    "CONFLICT_SURFACED/CONFLICT_SURFACED": 16
+   }
+  },
+  {
+   "fact_id": "e52761c3c84970020ead4339",
+   "category": "WRONG_SEMANTIC_OWNER",
+   "semantic_type": "line_items",
+   "source": "DeStuffing Report.jpg",
+   "value": "{'description': 'LED SCREEN AND CABLES', 'quantity': '13.00', 'amount': '1267.00'}",
+   "successors": {
+    "CONFLICT_SURFACED/CONFLICT_SURFACED": 16
+   }
+  },
+  {
+   "fact_id": "2004a15a5cea89f95a8da392",
+   "category": "LEDGER_MAPPING_DEFECT",
+   "semantic_type": "key_values",
+   "source": "DeStuffing Report.jpg",
+   "value": "{'Tally Sheet No': '2221818', 'Destuff Date': '03/10/2026 10:23', 'IGM JO No': '10308/JI/09/26', 'IGM JO Date': '29/09/2026 18:05', 'IGM No'",
+   "successors": {
+    "UNACCOUNTED/PROFILE_UNSUPPORTED": 3,
+    "RETAINED/OWNER_NARRATIVE": 2,
+    "CONFLICT_SURFACED/CONFLICT_SURFACED": 1
+   }
+  },
+  {
+   "fact_id": "99d562000c7e7f6c9df0b19a",
+   "category": "LEDGER_MAPPING_DEFECT",
+   "semantic_type": "key_values",
+   "source": "Incident Note.jpg",
+   "value": "{'Container No': 'OTPU6845393/40', 'Vessel': 'MTT Samalaju', 'Voyage': '26016S', 'IGM': '1212765', 'Agent': 'CTL Logistics (India)Pvt Ltd.',",
+   "successors": {
+    "UNACCOUNTED/PROFILE_UNSUPPORTED": 3,
+    "RETAINED/OWNER_NARRATIVE": 4,
+    "UNACCOUNTED/PARAPHRASE_REVIEW": 2
+   }
+  }
+ ]
+}

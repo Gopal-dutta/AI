@@ -1,0 +1,168 @@
+
+A-C. Policy relevance — full evidence in, case-relevant content out
+  PASS  A  every extracted exclusion is still in the policy structure
+  PASS  A  the three held-back exclusions are offered as candidates, not deleted
+  PASS  C  the exclusion the evidence connects to this loss prints
+  PASS  B  an exclusion judged irrelevant does not print
+  PASS  B  an exclusion NOBODY judged does not print either (fail closed)
+  PASS  C  policy_clauses: the relevant item prints
+  PASS  B  policy_clauses: the irrelevant item does not print
+  PASS  C  policy_warranties: the relevant item prints
+  PASS  B  policy_warranties: the irrelevant item does not print
+  PASS  C  policy_conditions: the relevant item prints
+  PASS  B  policy_conditions: the irrelevant item does not print
+  PASS  C  policy_addon_covers: the relevant item prints
+  PASS  B  policy_addon_covers: the irrelevant item does not print
+  PASS  C  policy_excess: the relevant item prints
+  PASS  B  policy_excess: the irrelevant item does not print
+  PASS  B  what was held back is reported to the surveyor, never hidden
+  PASS  C  no list auto-includes a row that carries no verdict
+  PASS  A  an explicit true verdict auto-includes on every list
+  PASS  B  an explicit false verdict never auto-includes
+  PASS  A  the re-judge pass covers all seven policy lists
+  PASS  B  the relevance prompt carries the conservative exclusion rule
+  PASS  B  ... and the extraction prompt no longer judges, so it cannot disagree
+  PASS  A  relevance is re-judged AFTER the narrative, from the case as understood
+  PASS  C  a policy with no itemised list keeps the surveyor's standard wording
+  PASS  B  a list filtered to nothing stays empty — no 'As per Policy' placeholder
+  PASS  B  a heading whose items were all held back does not print alone
+
+D-E. Sum Insured selection
+  PASS  D  the SI row for the affected property is in the table
+  PASS  D  the unrelated schedule value is kept in the DATA (evidence fails open)
+  PASS  D  ... held back with the relevance pass's own reason, never erased
+  PASS  E  Builder and renderer read the SAME verdict for that row
+  PASS  E  no empty-amount row reaches the table except a section heading
+
+F-K. Report Builder == report == PDF == DOCX
+  PASS  G  the Report Builder is handed a populated ILA occurrence
+  PASS  G  it cost exactly one generation of exactly that section
+  PASS  H  the generated occurrence is PERSISTED as the case's ILA asset
+  PASS  I  reopening the Report Builder reuses it and generates nothing
+  PASS  I  generating the report regenerates nothing either
+  PASS  H  the report carries the occurrence the Builder showed
+  PASS  H  both renderers print that one asset
+  PASS  J  the affected item NAME reaches the PDF
+  PASS  J  the affected item NAME reaches the DOCX
+  PASS  K  the itemised specification is printed beside it, not instead of it
+  PASS  K  the name is stated once in the cell, above the itemised specification
+  PASS  L  an installed quantity from another document is not in the loss list
+  PASS  M  the other document's item list is flagged, not merged
+  PASS  L  the loss list is chosen from what the ROWS say, not the doc type
+  FAIL  L  a survey's damaged-items list outranks a JIR's installed inventory
+  PASS  M  that flag is surveyor-only and never printed for the client
+  PASS  B  no irrelevant exclusion reaches the printed report
+  PASS  C  the relevant exclusion does reach it
+  PASS  E  a schedule value the loss does not engage is not printed in the PDF
+  PASS  E  ... and is a Sum Insured candidate, one click away
+  PASS  D  the relevant Sum Insured row is printed
+  PASS  F  an exclusion the surveyor selects DOES reach the report
+  PASS  F  and the DOCX agrees with the PDF
+
+P. ILA -> FSR -> ILA -> FSR
+  PASS  P  the ILA occurrence already existed and was reused twice
+  PASS  P  the FSR sections are generated at most once
+  PASS  P  each report type keeps its OWN occurrence; neither reads the other's
+
+N-O. Stale derived state
+prefetch for qg_stale carries 10 derived value(s) from an older algorithm version - dropped
+  PASS  N  an unstamped derived policy value is dropped, not served
+  PASS  N  and the surveyor is told why it is missing
+  PASS  O  a value stamped with the CURRENT version is served untouched
+  PASS  O  stamping is what decides — not the field's age on disk
+  PASS  N  nothing is deleted from disk — only the SERVED value is withheld
+
+Q. Truncation protection intact
+  PASS  Q  every doc_repo provider call still goes through the completion contract
+  PASS  Q  a truncated re-judge applies NOTHING and says which rows kept their flag
+  PASS  Q  the re-judge budget grows with the batch, never a flat cap
+  PASS  Q  ... with real per-row headroom (24.0 tokens/row)
+  PASS  Q  and a floor under it, so a small batch is never starved (1440)
+  PASS  Q  the post-narrative stage re-judges flags only; it re-extracts nothing
+  PASS  Q  report makes no raw router.complete() call
+  PASS  Q  repo_fill makes no raw router.complete() call
+  PASS  Q  'no verdict' and 'verdict false' stay distinguishable
+
+R. Case isolation
+  PASS  R  case B gets its OWN occurrence asset
+  PASS  R  the two cases' prefetch blobs never mix
+  PASS  R  case B's insured never appears in case A's report
+
+S. Automatic inclusion fails closed on every policy list
+  PASS  A  policy_clauses: a TRUE verdict is automatically printed
+  PASS  B  policy_clauses: a FALSE verdict is not printed
+  PASS  C  policy_clauses: NO verdict is not printed either
+  PASS  A  policy_warranties: a TRUE verdict is automatically printed
+  PASS  B  policy_warranties: a FALSE verdict is not printed
+  PASS  C  policy_warranties: NO verdict is not printed either
+  PASS  A  policy_conditions: a TRUE verdict is automatically printed
+  PASS  B  policy_conditions: a FALSE verdict is not printed
+  PASS  C  policy_conditions: NO verdict is not printed either
+  PASS  A  policy_exclusions: a TRUE verdict is automatically printed
+  PASS  B  policy_exclusions: a FALSE verdict is not printed
+  PASS  C  policy_exclusions: NO verdict is not printed either
+  PASS  A  policy_excess: a TRUE verdict is automatically printed
+  PASS  B  policy_excess: a FALSE verdict is not printed
+  PASS  C  policy_excess: NO verdict is not printed either
+  PASS  A  policy_addon_covers: a TRUE verdict is automatically printed
+  PASS  B  policy_addon_covers: a FALSE verdict is not printed
+  PASS  C  policy_addon_covers: NO verdict is not printed either
+  PASS  D  every unjudged wording row is offered back as a candidate
+  PASS  D  the candidate says the row carries no verdict, not that it is irrelevant
+  PASS  D  and the row itself is still in the policy structure, undeleted
+  PASS  D  the surveyor is told how many rows carried no verdict
+  PASS  A  a TRUE Sum Insured row prints
+  PASS  C  an unjudged MONETARY schedule value with no section tied to the loss is UNCERTAIN: kept in the data, not printed
+  PASS  C  ... and the renderer prints none of them
+  PASS  C  an unjudged row with NO figure is still withheld (nothing to state)
+  PASS  C  the render-time filter withholds a judged-pipeline row with no verdict
+  PASS  D  a row the surveyor selected prints whatever the verdict says
+  PASS  D  v1/legacy rows the pass never saw are not withheld
+  PASS  D  withheld Sum Insured rows are reported to the surveyor
+relevance re-judge answer for p.pdf was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+  PASS  E  a truncated relevance answer leaves every row UNJUDGED
+  PASS  E  and an unjudged row is not automatically included
+  PASS  E  the ids that kept their previous flag are reported (truncated)
+relevance re-judge answer for p.pdf was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+  PASS  F  a malformed relevance answer leaves every row UNJUDGED
+  PASS  F  and an unjudged row is not automatically included
+  PASS  F  the ids that kept their previous flag are reported (malformed)
+relevance re-judge answer for p.pdf was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+  PASS  F  a empty relevance answer leaves every row UNJUDGED
+  PASS  F  and an unjudged row is not automatically included
+  PASS  F  the ids that kept their previous flag are reported (empty)
+  PASS  G  a complete relevance answer is applied
+  PASS  G  each row takes its own verdict and nothing is reported stale
+  PASS  C  a verdict object with no applies_to_loss key does not become TRUE
+  PASS  E  the re-judge still goes through the completion contract
+
+T. Builder == report == PDF == DOCX for the ILA occurrence
+  PASS  H  <=14-day case: Builder occurrence == report occurrence, bullet for bullet
+  PASS  K  every Builder bullet is in the PDF
+  PASS  K  every Builder bullet is in the DOCX
+  PASS  I  the delay point is absent in the FINAL asset the Builder holds
+  PASS  I  and the PDF agrees
+  PASS  H  the composed asset is a fixed point — re-composing changes nothing
+  PASS  H  the section's bullet ceiling is applied in the asset
+  PASS  H  >14-day case: Builder occurrence == report occurrence, bullet for bullet
+  PASS  K  every Builder bullet is in the PDF
+  PASS  K  every Builder bullet is in the DOCX
+  PASS  J  the delay point is present in the FINAL asset the Builder holds
+  PASS  J  and the PDF agrees
+  PASS  H  the composed asset is a fixed point — re-composing changes nothing
+  PASS  H  the section's bullet ceiling is applied in the asset
+  PASS  H  composing an already-composed asset returns it unchanged (idempotent)
+  PASS  H  the asset is marked FINAL in the report the renderers read
+  PASS  H  _obs_blocks returns the asset verbatim — no render-time append
+  PASS  H  and repeated rendering is stable
+  PASS  H  a bullet the surveyor removed does not come back at render
+  PASS  K  and it is absent from the PDF too
+  PASS  L  the existing ILA occurrence is reused, never regenerated
+  PASS  L  the FSR sections are generated at most once
+  PASS  H  there is exactly ONE composer and ONE finaliser
+  PASS  B  the legacy policy regex is skipped for a structured, relevance-filtered list
+  PASS  B  and the marker reaches the fields that fallback reads
+  PASS  H  _obs_blocks computes the delay point only on the pre-asset legacy path
+  PASS  H  the composer is where the delay point is decided for a current report
+
+144 checks, 1 failed

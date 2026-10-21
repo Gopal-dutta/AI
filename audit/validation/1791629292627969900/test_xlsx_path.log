@@ -1,0 +1,43 @@
+2026-10-10 16:18:44.106 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-10 16:18:44.106 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-10 16:18:44.106 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-10 16:18:44.106 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-10 16:18:44.106 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+  FAIL: PDF: item 'Zqxitem Alpha Griller' never printed
+  FAIL: PDF: specification for 'Zqxitem Alpha Griller' never printed
+  FAIL: PDF: item 'Zqxitem Beta Induction' never printed
+  FAIL: PDF: specification for 'Zqxitem Beta Induction' never printed
+  FAIL: PDF: item 'Zqxitem Gamma Notebook' never printed
+  FAIL: PDF: specification for 'Zqxitem Gamma Notebook' never printed
+  FAIL: PDF: item 'Zqxitem Delta Cable' never printed
+  FAIL: PDF: specification for 'Zqxitem Delta Cable' never printed
+  FAIL: PDF: quantity/unit for 'Zqxitem Delta Cable' never printed
+  FAIL: DOCX: item 'Zqxitem Alpha Griller' never printed
+  FAIL: DOCX: specification for 'Zqxitem Alpha Griller' never printed
+  FAIL: DOCX: item 'Zqxitem Beta Induction' never printed
+  FAIL: DOCX: specification for 'Zqxitem Beta Induction' never printed
+  FAIL: DOCX: item 'Zqxitem Gamma Notebook' never printed
+  FAIL: DOCX: specification for 'Zqxitem Gamma Notebook' never printed
+  FAIL: DOCX: item 'Zqxitem Delta Cable' never printed
+  FAIL: DOCX: specification for 'Zqxitem Delta Cable' never printed
+  FAIL: DOCX: quantity/unit for 'Zqxitem Delta Cable' never printed
+
+194 checks, 18 failed
+  - PDF: item 'Zqxitem Alpha Griller' never printed
+  - PDF: specification for 'Zqxitem Alpha Griller' never printed
+  - PDF: item 'Zqxitem Beta Induction' never printed
+  - PDF: specification for 'Zqxitem Beta Induction' never printed
+  - PDF: item 'Zqxitem Gamma Notebook' never printed
+  - PDF: specification for 'Zqxitem Gamma Notebook' never printed
+  - PDF: item 'Zqxitem Delta Cable' never printed
+  - PDF: specification for 'Zqxitem Delta Cable' never printed
+  - PDF: quantity/unit for 'Zqxitem Delta Cable' never printed
+  - DOCX: item 'Zqxitem Alpha Griller' never printed
+  - DOCX: specification for 'Zqxitem Alpha Griller' never printed
+  - DOCX: item 'Zqxitem Beta Induction' never printed
+  - DOCX: specification for 'Zqxitem Beta Induction' never printed
+  - DOCX: item 'Zqxitem Gamma Notebook' never printed
+  - DOCX: specification for 'Zqxitem Gamma Notebook' never printed
+  - DOCX: item 'Zqxitem Delta Cable' never printed
+  - DOCX: specification for 'Zqxitem Delta Cable' never printed
+  - DOCX: quantity/unit for 'Zqxitem Delta Cable' never printed

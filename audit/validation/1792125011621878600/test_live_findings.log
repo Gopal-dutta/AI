@@ -1,0 +1,171 @@
+
+R. Regarding: distinct facts, no duplication, the contract's policy type
+  ok   R fire: no duplicated connective -- This subject claim pertains to loss/damage to stock valued at Rs. 9,00,000, which reportedly sustained damage 
+  ok   R fire: the cause is never the damaged property
+  ok   R fire: the affected property's category stands in for a cause-as-item
+  ok   R fire: policy type = the contract
+  ok   R fire: date of loss dd-mm-yyyy
+  ok   R fire: two sentences, one bold span
+  ok   R flood: no duplicated connective -- This subject claim pertains to loss/damage to stock valued at Rs. 9,00,000, which reportedly sustained damage 
+  ok   R flood: the cause is never the damaged property
+  ok   R flood: the affected property's category stands in for a cause-as-item
+  ok   R flood: policy type = the contract
+  ok   R flood: date of loss dd-mm-yyyy
+  ok   R flood: two sentences, one bold span
+  ok   R burglary: no duplicated connective -- This subject claim pertains to loss/damage to goods valued at Rs. 9,00,000, which reportedly sustained damage 
+  ok   R burglary: the cause is never the damaged property
+  ok   R burglary: the affected property's category stands in for a cause-as-item
+  ok   R burglary: policy type = the contract
+  ok   R burglary: date of loss dd-mm-yyyy
+  ok   R burglary: two sentences, one bold span
+  ok   R machinery breakdown: no duplicated connective -- This subject claim pertains to loss/damage to IGBT module of converter valued at Rs. 9,00,000, which reportedl
+  ok   R machinery breakdown: the cause is never the damaged property
+  ok   R machinery breakdown: the real affected item leads
+  ok   R machinery breakdown: policy type = the case record
+  ok   R machinery breakdown: date of loss dd-mm-yyyy
+  ok   R machinery breakdown: two sentences, one bold span
+  ok   R wind: no duplicated connective -- This subject claim pertains to loss/damage to Wind Turbine Blade valued at Rs. 9,00,000, which reportedly sust
+  ok   R wind: the cause is never the damaged property
+  ok   R wind: the real affected item leads
+  ok   R wind: policy type = the case record
+  ok   R wind: date of loss dd-mm-yyyy
+  ok   R wind: two sentences, one bold span
+  ok   R solar: no duplicated connective -- This subject claim pertains to loss/damage to Solar PV Modules valued at Rs. 9,00,000, which reportedly sustai
+  ok   R solar: the cause is never the damaged property
+  ok   R solar: the real affected item leads
+  ok   R solar: policy type = the contract
+  ok   R solar: date of loss dd-mm-yyyy
+  ok   R solar: two sentences, one bold span
+  ok   R no item, no category: the clause is simply absent (nothing invented)
+  ok   R is_cause_phrase('Due to flood.') == True
+  ok   R is_cause_phrase('FLOOD') == True
+  ok   R is_cause_phrase('Fire damage') == True
+  ok   R is_cause_phrase('Stock') == False
+  ok   R is_cause_phrase('Inverter-3') == False
+  ok   R is_cause_phrase('Theft of DC cable') == False
+  ok   R is_cause_phrase('Solar Modules') == False
+  ok   R Engineering item cell: a cause never prefixes the items
+
+H. Section-body heading leakage
+  ok   H fire_pp_cause: leading heading stripped ('# CAUSE OF LOSS The insured st')
+  ok   H cause_of_loss: leading heading stripped ('CAUSE OF LOSS\nThe generator tr')
+  ok   H about_the_insured: leading heading stripped ('About the Insured: The insured')
+  ok   H about_the_insured: leading heading stripped ('ABOUT THE INSURED The insured ')
+  ok   H fire_observations: leading heading stripped ('OBSERVATIONS & FINDINGS\n• We i')
+  ok   H observation_and_findings: leading heading stripped ('**Observations and Findings**:')
+  ok   H ila_occurrence: leading heading stripped ('## Occurrence of Loss & Observ')
+  ok   H fire_circumstances: leading heading stripped ('Circumstances of the loss - Th')
+  ok   H cause_of_loss: the same words inside a body are kept
+  ok   H about_the_insured: the same words inside a body are kept
+  ok   H fire_observations: the same words inside a body are kept
+  ok   H fire_pp_cause: the same words inside a body are kept
+  ok   H idempotent
+  ok   H Fire: no leaked Cause of Loss heading (DOCX + PDF)
+  ok   H Fire: About the Insured body without its heading (heading printed once)
+  ok   H Fire: Observations heading printed once
+  ok   H Fire: the Builder is handed the same clean bodies (SCREEN == REPORT)
+  ok   H Engineering: About the Insured body without its heading (Builder + DOCX)
+  ok   H Engineering: ... (PDF)
+  ok   R Engineering report: Regarding / item cell never carry the cause as the item
+
+D. One client date style
+  ok   D 01/10/2026, 2026-10-02, 01-10-2026 -> dd-mm-yyyy
+  ok   D Engineering prose date fixed, a model number untouched
+  ok   D the quoted statement is untouched
+  ok   D identifiers untouched
+  ok   D idempotent
+  ok   D Fire report prints no dd/mm/yyyy
+
+A. Address cleaning and casing
+  ok   A clean_address('NARAYANPUR, BLOCK-TARAIYA, -, NARA')
+  ok   A clean_address('-, Plot 7,, Sector 5 ,  Noida - 20')
+  ok   A clean_address('At Village X, Block- Y, Dist. Z')
+  ok   A clean_address('12/4, M.G. Road, Opp. SBI, Pune 41')
+  ok   A clean_address('Unit-II, A-12, GIDC\nVapi 396195')
+  ok   A casing: hyphenated words per part, PIN kept
+  ok   A casing: building ids, road numbers and GSTIN kept
+  ok   A casing: mixed case never changed
+  ok   A Fire place / risk location
+  ok   A insured / insurer address lines (both departments)
+  ok   A Engineering location of loss: no '-,' and readable casing
+  ok   A Engineering insured address cleaned
+
+C. Insured's Claim never enumerates the inventory
+  ok   C 2 items: one amount sentence, nothing enumerated -- The insured has intimated an estimated loss of Rs. 10,40,00,000 towards the affected items mentioned above.
+  ok   C 2 items: the estimated amount is kept
+  ok   C 2 items: every item in the table
+  ok   C 18 items: one amount sentence, nothing enumerated -- The insured has intimated an estimated loss of Rs. 10,40,00,000 towards the affected items mentioned above.
+  ok   C 18 items: the estimated amount is kept
+  ok   C 18 items: every item in the table
+  ok   C 30 items: one amount sentence, nothing enumerated -- The insured has intimated an estimated loss of Rs. 10,40,00,000 towards the affected items mentioned above.
+  ok   C 30 items: the estimated amount is kept
+  ok   C 30 items: every item in the table
+
+P. Narrative support provenance
+  ok   P 'Water entered on 01-10-2026.' -> JIR.pdf with an excerpt
+  ok   P 'The level was about 2 ft.' -> JIR.pdf with an excerpt
+  ok   P 'The loss was first noticed at 06:0' -> JIR.pdf with an excerpt
+  ok   P 'The survey was held on 06-10-2026.' -> case record with an excerpt
+  ok   P DERIVED keeps its calculation basis and source facts
+  ok   P a physical term carries its passage
+  ok   P a SUPPORTED claim with no locatable evidence is marked insufficient, never given a file
+  ok   P REPORT CLAIM -> NON-EMPTY INTERNAL SUPPORT SOURCE (every material kept claim)
+  ok   P provenance never printed
+
+S. What a statement on record supports outside the quote
+  ok   S incomplete + JIR: re-attributed to the JIR -- As recorded in the joint inspection report, flood water entered the go
+  ok   S incomplete + JIR: its support is the JIR, never the statement
+  ok   S incomplete + JIR: an UNattributed fact needs a claim document, never the statement's own pages
+  ok   S incomplete + JIR: statement_pending = True
+  ok   S incomplete only: the sentence goes (TESTIMONY_UNVERIFIED)
+  ok   S incomplete only: an UNattributed fact needs a claim document, never the statement's own pages
+  ok   S incomplete only: statement_pending = True
+  ok   S unaccounted + JIR: re-attributed to the JIR -- As recorded in the joint inspection report, flood water entered the go
+  ok   S unaccounted + JIR: its support is the JIR, never the statement
+  ok   S unaccounted + JIR: an UNattributed fact needs a claim document, never the statement's own pages
+  ok   S unaccounted + JIR: statement_pending = True
+  ok   S unaccounted only: the sentence goes (TESTIMONY_UNVERIFIED)
+  ok   S unaccounted only: an UNattributed fact needs a claim document, never the statement's own pages
+  ok   S unaccounted only: statement_pending = True
+  ok   S draft only: an attributed sentence citing the statement on record is kept
+  ok   S draft only: an UNattributed fact needs a claim document, never the statement's own pages
+  ok   S draft only: statement_pending = False
+  ok   S draft + JIR: an attributed sentence citing the statement on record is kept
+  ok   S draft + JIR: an UNattributed fact needs a claim document, never the statement's own pages
+  ok   S draft + JIR: statement_pending = False
+  ok   S verified only: an attributed sentence citing the statement on record is kept
+  ok   S verified only: an UNattributed fact needs a claim document, never the statement's own pages
+  ok   S verified only: statement_pending = False
+  ok   S verified + JIR: an attributed sentence citing the statement on record is kept
+  ok   S verified + JIR: an UNattributed fact needs a claim document, never the statement's own pages
+  ok   S verified + JIR: statement_pending = False
+  ok   S bare fact of an incomplete statement is re-attributed to the JIR
+  ok   S bare fact only an incomplete statement gives is removed
+  ok   S bare draft statement attribution remains admissible
+  ok   S bare verified statement attribution remains admissible
+  ok   S incomplete: the statement is dropped from a stated basis
+  ok   S draft: the statement stays in the stated basis
+  ok   S verified: the statement stays in the stated basis
+  ok   S incomplete: no testimony, no statement passage
+  ok   S draft: attributable testimony, never a claim-evidence passage
+  ok   S the surveyor typing over an incomplete statement is no approval: it still supports nothing
+
+O. OCR-garbled specifications
+  ok   O '@ S RS x 60 pouch' noise=True
+  ok   O 'Q 10 RS x 24' noise=True
+  ok   O 'O SRS' noise=True
+  ok   O '025 RS x 15' noise=True
+  ok   O 'O 2 RS' noise=True
+  ok   O '@ 5 RS x 60 pouch' noise=False
+  ok   O '500g pouch' noise=False
+  ok   O 'Type S 400 kW' noise=False
+  ok   O 'Phase A, 11 kV' noise=False
+  ok   O 'SCADA SRS module' noise=False
+  ok   O 'Rs. 250 per pc' noise=False
+  ok   O garbage spec -> '' + requires_confirmation, the read kept internally, item name kept
+  ok   O the full-width table keeps its columns; a missing spec prints '—'
+  ok   O every spec absent -> no Specification column
+  ok   O quantity missing -> no Quantity column, nothing invented
+  ok   O raw OCR garbage never reaches a printed cell
+
+live findings: 153 checks, 0 failed

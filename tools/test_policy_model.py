@@ -15,7 +15,7 @@ Offline: no provider, OCR, embedding, website-API or network call.
   F  POLICY_ENGINE flag defaults to v1; only the approved P7 integration points name the engine
   Z  offline; no case literal or insurer branch in production code
 
-    venv\\Scripts\\python.exe tools\\test_policy_model.py
+    venv\\Scripts\\python.exe tools\\test_policy_model.py`
 """
 from __future__ import annotations
 

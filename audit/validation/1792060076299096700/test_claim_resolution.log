@@ -1,0 +1,60 @@
+C1. The matrix
+  ok   C1 one policy + one paired claim
+  ok   C1 one policy + two claims paired with it -> CLAIM_NO_CONFLICT
+  ok   C1 two policies + two claims: each policy gets its own, never swapped
+  ok   C1 paired beats unpaired
+  ok   C1 the case record's claim for the primary policy
+  ok   C1 the case record's claim for a RELATED policy is never borrowed
+  ok   C1 nothing -> missing
+  ok   C1 one policy + one unpaired claim
+  ok   C1 two policies + one unpaired claim -> conflict
+  ok   C1 duplicate references are one claim
+  ok   C1 correspondence and case record disagree -> conflict, both named
+  ok   C1 every candidate: claim, policy, source, relationship, reason
+
+C2. The surveyor's selection
+  ok   C2 untouched conflict: nothing printed as settled
+  ok   C2 header selection wins
+  ok   C2 an echoed 'Awaited' is not a selection
+  ok   C2 a Builder edit (manual) wins
+
+C3. The real path
+  ok   C3 Fire ILA the Builder is handed the case record's number, the documents' one listed as a candidate
+  ok   C3 Fire ILA the disagreement is a material conflict on the Builder's screen
+  ok   C3 Fire ILA untouched: the case record's number prints in DOCX and PDF, the documents' never
+  ok   C3 Fire ILA untouched: CLAIM_NO_CONFLICT kept for the release gate
+  ok   C3 Fire ILA header echo of the documents' number: the case record's number prints in DOCX and PDF, the documents' never
+  ok   C3 Fire ILA header echo of the documents' number: CLAIM_NO_CONFLICT kept for the release gate
+  ok   C3 Fire ILA a Builder value: the case record's number prints in DOCX and PDF, the documents' never
+  ok   C3 Fire ILA a Builder value: CLAIM_NO_CONFLICT kept for the release gate
+  ok   C3 Fire ILA the typed value is named to the surveyor
+  ok   C3 Fire ILA the typed value is kept in provenance
+  ok   C3 Fire ILA FINAL refused while the claim numbers disagree
+  ok   C3 Fire ILA an explicit attributed override prints, auditable (who / basis / API value)
+  ok   C3 Fire ILA an override made against another API value is withdrawn
+  ok   C3 Fire ILA an override without basis / who / when is no override
+  ok   C3 Fire ILA zero provider / network calls
+  ok   C3 Fire ILA no competition: the case record's claim number prints, no conflict
+  ok   C3 Engineering ILA a conflict hands the Builder candidates and no pre-chosen number
+  ok   C3 Engineering ILA untouched: the user slot prints, neither candidate
+  ok   C3 Engineering ILA selection QZCLM-CORR-0001 prints identically in DOCX and PDF, the other never
+  ok   C3 Engineering ILA selection SYN-ENG-CLM-9 prints identically in DOCX and PDF, the other never
+  ok   C3 Engineering ILA no competition: the case record's claim number prints as before
+
+C5. claim_resolution(api_first=True)
+  ok   C5 API number displayed, the documents' named in the conflict
+  ok   C5 agreeing documents: resolved
+  ok   C5 a related policy's claim is not a disagreement
+  ok   C5 no API number: the relationship rule unchanged
+
+C4. The Builder's candidate view
+2026-10-15 16:00:09.330 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 16:00:09.330 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 16:00:09.333 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 16:00:09.333 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-15 16:00:09.333 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+  ok   C4 claim / policy / source / reason, plain
+  ok   C4 a malformed value shows nothing
+  ok   zero provider / network calls
+
+claim resolution: 44 checks, 0 failed

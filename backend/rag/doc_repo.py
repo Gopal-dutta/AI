@@ -120,8 +120,84 @@ _DOC_TYPE_SIGNALS: List[Tuple[str, List[str]]] = [
 ]
 
 
-def classify_document(text: str, filename: str = "") -> str:
-    """Coarse document type from filename + content. No AI."""
+# DECISIVE content: what a document IS by its own title / structure, near its head.
+# (A filename, an upload label or a ZIP folder name is never evidence of a type.)
+_TITLE_SIGNALS: List[Tuple[str, str, int]] = [
+    ("MOM", r"minutes\s+of\s+(?:the\s+)?meeting", 6),
+    ("JIR", r"joint\s+inspection\s+report|\bJ\.?I\.?R\.?\b", 6),
+    ("POLICE", r"first\s+information\s+report|\bF\.?I\.?R\.?\s+no\b|e-?complaint|daily\s+diary", 6),
+    ("INVOICE", r"tax\s+invoice|bill\s+of\s+supply|\binvoice\s+no\b", 5),
+    ("ENDORSEMENT", r"endorsement\s+(?:no|number|schedule|slip)", 5),
+    ("POLICY", r"policy\s+schedule|schedule\s+of\s+(?:the\s+)?policy", 4),
+    ("STATEMENT", r"statement\s+of\s+(?:eyewitness|witness|incident)|\bबयान\b", 4),
+]
+# content patterns the content-only classifier adds (a bill names itself only so)
+_CONTENT_SIGNALS: List[Tuple[str, List[str]]] = [
+    ("INVOICE", [r"\bbill\s+(?:no|number|date|amount)\b", r"electricity\s+bill", r"amount\s+payable"]),
+]
+# an e-mail trail: its own header block (From / Sent / To / Subject) near the head --
+# counted as DISTINCT labels, because a page's text often arrives flattened onto one line
+_MAIL_HEADER_RE = re.compile(r"\b(From|Sent|To|Cc|Subject)\s*:")
+_APPOINT_RE = re.compile(r"\b(?:we\s+(?:hereby\s+|have\s+)?appoint(?:ed)?\s+you|appointed\s+you|"
+                         r"claim\s+(?:has\s+been\s+)?(?:assigned|intimated)|regret\s+to\s+note\s+about\s+the\s+loss|"
+                         r"receipt\s+of\s+(?:the\s+)?claim)", re.I)
+_FILENAME_HINTS: List[Tuple[str, str]] = [
+    ("JIR", r"jir|inspection"), ("POLICY", r"policy|schedule"), ("ENDORSEMENT", r"endorse|endt"),
+    ("INTIMATION", r"intim|mail|appoint|deputa"), ("INVOICE", r"invoice|bill"),
+    ("POLICE", r"\bfir\b|police|complaint"), ("MOM", r"\bmom\b|minutes"),
+]
+
+
+def filename_type_hint(filename: str) -> str:
+    """The type a file's NAME suggests ('' when none) -- a routing hint, never evidence."""
+    fn = os.path.basename(str(filename or "")).lower()
+    return next((t for t, rx in _FILENAME_HINTS if re.search(rx, fn)), "")
+
+
+def classify_document(text: str, filename: str = "", content_only: bool = True) -> str:
+    """Coarse document type. No AI.
+
+    `content_only` (the Fire ILA's rule; build_repo passes it for the Fire profile): the
+    document's CONTENT alone. Decisive evidence first: its own title / structure near
+    the head (a 'Minutes of Meeting' title, an e-mail header block, a 'Joint Inspection
+    Report' title ...); then the weaker content patterns anywhere in the text. A tie is
+    settled by the fixed signal order, a document with no signal is GENERAL, so the same
+    document uploaded under any name gets the same type: a claim form named 'Policy', a
+    statement named 'Survey Report' or a mail named 'Fire' is typed by its content. The
+    file name is provenance (`filename_type_hint` names a disagreement for the surveyor)
+    and never decides. Otherwise (every other report family, unchanged): the original
+    file-name-assisted classification (`_classify_with_name`)."""
+    if not content_only:
+        return _classify_with_name(text, filename)
+    # Scan a large slice (not just the first 4k chars) — in OCR'd multi-page docs
+    # the identifying tables (Survey Particulars, Security Details, Minutes of
+    # Meeting, etc.) frequently sit tens of thousands of characters down the page.
+    body = str(text or "")
+    hay = body[:200000].lower()
+    head = body[:1500]
+    scores: Dict[str, float] = {}
+    for dtype, pats in _DOC_TYPE_SIGNALS:
+        s = sum(1 for p in pats if re.search(p, hay, re.I))
+        if s:
+            scores[dtype] = float(s)
+    for dtype, pats in _CONTENT_SIGNALS:
+        s = sum(1 for p in pats if re.search(p, hay, re.I))
+        if s:
+            scores[dtype] = scores.get(dtype, 0.0) + s
+    for dtype, rx, w in _TITLE_SIGNALS:
+        if re.search(rx, head[:600], re.I):
+            scores[dtype] = scores.get(dtype, 0.0) + w
+    if len(set(_MAIL_HEADER_RE.findall(head)) & {"From", "Sent", "To", "Subject"}) >= 3:
+        # a mail QUOTES the policy number and the survey: it is the correspondence
+        scores["INTIMATION"] = scores.get("INTIMATION", 0.0) + 5 + (3 if _APPOINT_RE.search(hay) else 0)
+    if not scores:
+        return "GENERAL"
+    return max(scores, key=scores.get)            # first of equals in the fixed signal order
+
+
+def _classify_with_name(text: str, filename: str = "") -> str:
+    """The original coarse classifier (file name + content), kept byte-for-byte for every
+    report family but the Fire ILA."""
     # Scan a large slice (not just the first 4k chars) — in OCR'd multi-page docs
     # the identifying tables (Survey Particulars, Security Details, Minutes of
     # Meeting, etc.) frequently sit tens of thousands of characters down the page.
@@ -171,6 +247,17 @@ _COMMON_RULES = (
     "- PROPERTY: item_quantities must carry the printed category and condition. "
     "Safe stock, cargo tally, shortage and insured inventory are not damage. "
     "affected_item_name requires explicit observed/reported/claimed damage or repair linkage.\n"
+    "- READING QUALITY (item_quantities): the text may be an OCR reading of handwriting. "
+    "Copy every row exactly as read. When a word of a row (item, specification or condition) "
+    "is probably a misreading -- not a meaningful word there (e.g. 'Fim' where a fin is meant, "
+    "'Range' where a damage condition belongs, a phrase that makes no sense) -- add "
+    "\"reading_uncertain\": [those words, exactly as read] and \"suggested_reading\": the most "
+    "likely intended reading of that cell. Never change the row's own values; never guess a "
+    "brand, rating, serial or quantity.\n"
+    "- TRANSCRIPTION QUALITY: if this document's text reads as a garbled transcription "
+    "(names, places or sentences that make no sense in context), add the key "
+    "\"transcription_quality\": \"garbled\" and copy nothing from the garbled parts as a "
+    "name, place or person; otherwise omit the key.\n"
     "- EVENTS: meeting, arrival, discovery, incident, intimation, survey and repair "
     "dates/times are distinct. Never put a meeting time in time_of_loss. "
     "Keep preliminary estimates, intimated loss, formal claim and assessed loss distinct.\n"
@@ -335,7 +422,13 @@ _DOC_FIELDS: Dict[str, Dict[str, str]] = {
     },
     "MOM": {
         "meeting_date": "Date of meeting.",
-        "attendees": "Designations of attendees (NOT full names). JSON array of strings.",
+        "attendees": ("Every person the document records as PRESENT at / MET during the meeting or survey "
+                      "('Person Present', 'we met ...'): JSON array of {name, designation, representing}, "
+                      "each exactly as written; name null when only a designation is written. Never a "
+                      "person the document only mentions."),
+        "survey_locations": ("Every place the document records the survey / inspection was carried out "
+                             "at, each verbatim as its own string (a survey at two sites lists both). JSON "
+                             "array of strings, or null."),
         "decisions": "Key decisions / agreed points, verbatim short. JSON array of strings.",
     },
     "GENERAL": {
@@ -519,7 +612,7 @@ Return exactly this shape:
     "policy_no": "<policy number exactly as printed>",
     "type_of_policy": "<policy type, from the document title>",
     "policy_period": "<period of insurance, from and to, as printed>",
-    "risk_location": "<risk location / insured premises address as printed in the schedule>",
+    "risk_location": "<risk location / insured premises address as printed in the schedule; when the schedule states its locations instead (e.g. 'Total 51 locations as per annexure'), that statement verbatim>",
     "occupancy": "<the occupancy / type of shop / trade / nature of business / occupation / industry the POLICY prints for the risk, verbatim>"
   }},
   "sum_insured_rows": [
@@ -559,7 +652,10 @@ RULES — follow every one:
 8. "sum_insured_rows" carries DECLARED MONETARY VALUES only. A percentage, a
    formula, an excess or a "covered upto" limit marker is not a sum insured.
 9. "excess": every excess / deductible the policy prints, each with the peril
-   or section it applies to, VERBATIM.
+   or section it applies to, VERBATIM -- the SCHEDULE's own deductible included, also
+   when the schedule prints it in a cell under another heading (a "Warranties" or
+   "Special conditions" row that reads "Deductibles - Excess of ..."), besides the
+   standard wording's general excess clauses.
 10. "property_definitions": only definitions the policy ITSELF prints of an
    insured property term (what "Contents" or "Stock" includes and excludes),
    VERBATIM.
@@ -996,15 +1092,21 @@ def _field_menu_block(profile: str = "") -> str:
     return block
 
 
-def _build_doc_question(doc_type: str, filename: str) -> str:
+def _build_doc_question(doc_type: str, filename: str, fire: bool = False) -> str:
     # Keep the FULL field vocabulary in the shared cached prefix so no evidence
     # category is removed.  But make the response SPARSE: returning hundreds of
     # null keys on every document was pure output-token overhead.  A missing key
     # means the same thing as an explicit null to the parser, while a present key
     # still carries the exact value found in this document.
-    return (
+    # Fire ILA: the type is the content's own and the upload name is provenance only;
+    # every other family keeps its question byte-for-byte.
+    head = (f"This document was auto-classified from its content as: {doc_type}; its upload "
+            f"file name is '{filename}'. Neither limits you, and the FILE NAME IS NEVER EVIDENCE: "
+            f"never take a document's role, a party, a date, a cause, an amount or any other "
+            f"value from its file name -- only from the text below.\n\n") if fire else (
         f"This document was auto-classified as: {doc_type} (file: {filename}), "
-        f"but do NOT let that limit you.\n\n"
+        f"but do NOT let that limit you.\n\n")
+    return head + (
         f"Extract EVERY field from the REQUIRED FIELD VOCABULARY given in the "
         f"cached context that actually appears anywhere in the text below. "
         f"Return ONLY fields for which the value is explicitly supported by "
@@ -2151,7 +2253,8 @@ def build_repo(
     doc_types: Dict[str, str] = {}
     for fn, fpages in groups.items():
         joined = " ".join(tx for _, _, tx in fpages)  # full text — signal tables sit deep
-        doc_types[fn] = classify_document(joined, fn)
+        # the Fire ILA types a document by its CONTENT alone; other families unchanged
+        doc_types[fn] = classify_document(joined, fn, content_only=profile == "fire")
 
     # Files that still need extraction = new files, files whose previous
     # extraction came back empty, AND files whose source text changed since
@@ -2189,6 +2292,23 @@ def build_repo(
     if reused:
         log.info("repo incremental: reusing %d doc(s), extracting %d new",
                  len(reused), len(to_extract))
+    # A document already extracted keeps the type it was extracted under: its bundle
+    # header, its routing and every saved narrative's source revision stay as they were
+    # (a re-extraction re-types it). A new or changed document is typed by its CONTENT.
+    # Where the type, the content reading and the file name disagree, the disagreement is
+    # kept for the surveyor (`_doc_type_review`) -- the file name itself is never rewritten.
+    # (the Fire profile's rule; every other family keeps re-classifying as before)
+    _content_types, _type_review = dict(doc_types), {}
+    if profile == "fire":
+        for fn in reused:
+            _t = str((prev_docs.get(fn) or {}).get("doc_type") or "")
+            if _t:
+                doc_types[fn] = _t
+        _type_review = {fn: {"type": doc_types[fn], "content": _content_types[fn],
+                             "name_hint": filename_type_hint(fn)}
+                        for fn in groups
+                        if doc_types[fn] != _content_types[fn]
+                        or filename_type_hint(fn) not in ("", doc_types[fn])}
 
     # Shared cached bundle — must cover ALL current docs so cross-reference and
     # later narrative have full context (old + new).
@@ -2363,7 +2483,7 @@ def build_repo(
             _p8_route = _pe_extract.route(_lay)
             if _p8_route["read"]:
                 return fn, _p8_policy_doc(fn, dtype, _lay, _p8_route)
-        question = _build_doc_question(dtype, fn)
+        question = _build_doc_question(dtype, fn, fire=profile == "fire")
         from backend.rag.source_roles import classify_source_roles
         roles = classify_source_roles('\n'.join(tx for _, _, tx in groups[fn]))
         question += '\nContent-derived source roles (a document may have several): ' + ', '.join(roles or ['SOURCE_ROLE_AMBIGUOUS'])
@@ -2679,6 +2799,15 @@ def build_repo(
         except Exception as e:
             log.debug("field cache refresh skipped: %s", e)
 
+    if _fire:
+        # Fire ILA: the documents in an order no FILE NAME and no upload / completion order
+        # decides -- their own content (src_hash: the page texts). Every reader that takes
+        # the first of equally ranked documents (by_field below) then follows the content,
+        # so the same documents under other names or uploaded in another order give the
+        # same facts. A name is only the tie of two IDENTICAL copies. The narrative bundle
+        # keeps its own order (`groups`), so a saved narrative's source revision is unchanged.
+        documents = dict(sorted(documents.items(), key=lambda kv: (
+            str((kv[1] or {}).get("src_hash") or src_hash.get(kv[0], "")), kv[0])))
     # Invert into by_field for source-tagged lookup (from ALL docs old+new).
     by_field: Dict[str, List[Dict[str, Any]]] = {}
     for fn, data in documents.items():
@@ -2738,6 +2867,9 @@ def build_repo(
         # from the (possibly capped) narrative bundle, so a trimmed reference
         # copy can never cost the narrative a canonical measurement.
         "_measured": _measured_from_full(groups),
+        # {file: {type, content, name_hint}}: a document whose type, content reading and
+        # file name disagree (provenance for the surveyor; never a fact)
+        **({"_doc_type_review": _type_review} if _type_review else {}),
         "built_at": datetime.utcnow().isoformat(),
         "elapsed_s": round(time.time() - t0, 2),
         **({"_profile": profile} if profile else {}),

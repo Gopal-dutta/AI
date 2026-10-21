@@ -1,0 +1,59 @@
+{
+ "review_items": [],
+ "by_severity": {},
+ "compare": {
+  "insurer": {
+   "saved": "M/s. The Oriental Insurance Co. Ltd\nPage 2 of 4 AGREED BANK CLAUSE Terrorism Damage Cover Endorsement Terrorism Cancellation Clause Terrorism Additional Exclusions Coverage now includes loss of damage caused by action taken in suppressing, controlling,preventing or minimizing the consequences of an act of terrorism by the military authority. Endorsement - Eart",
+   "now": "M/s. Oriental Insurance Company Limited\nPolicy No. : 253201"
+  },
+  "insurer_address": {
+   "saved": "Page 2 of 4 AGREED BANK CLAUSE Terrorism Damage Cover Endorsement Terrorism Cancellation Clause Terrorism Additional Exclusions Coverage now includes loss of damage caused by action taken in suppressing, controlling,preventing or minimizing the consequences of an act of terrorism by the military authority. Endorsement - Eart",
+   "now": "Policy No. : 253201"
+  },
+  "insured": {
+   "saved": "B.M Auto Sales\nSUBHASH NAGAR, SAHARANPUR ROAD DEHRADUN DEHRADUN UTTARAKHAND 248001",
+   "now": "B.M Auto Sales\nSUBHASH NAGAR, SAHARANPUR ROAD DEHRADUN DEHRADUN UTTARAKHAND 248001"
+  },
+  "insured_address": {
+   "saved": "SUBHASH NAGAR, SAHARANPUR ROAD DEHRADUN DEHRADUN UTTARAKHAND 248001",
+   "now": "SUBHASH NAGAR, SAHARANPUR ROAD DEHRADUN DEHRADUN UTTARAKHAND 248001"
+  },
+  "claim_bill_amount": {
+   "saved": null,
+   "now": null
+  },
+  "fire_statement_by": {
+   "saved": null,
+   "now": null
+  },
+  "fire_time_of_loss": {
+   "saved": "about 4:50 AM",
+   "now": null
+  },
+  "fire_loss_location": {
+   "saved": null,
+   "now": null
+  },
+  "fire_survey_location": {
+   "saved": null,
+   "now": null
+  },
+  "_survey_attendees_text": {
+   "saved": null,
+   "now": null
+  },
+  "affected_items_specification": {
+   "saved": "<b>Ground Floor – Front Partition – Showroom</b>\n• Glass door (approximately 3.5 × 2.58 m) — 1 No. (damaged to facilitate entry into the building for firefighting operations)\n• Vehicle (Reg. No. UK 07B5768) — 1 No. (total damaged, parked on the side setback area)\n• Vehicle (Reg. No. UK07FC9447) — 1 No. (total damaged, parked on the side setback area)\n• Vehicle (Reg. No. UK07DU9063) — 1 No. (total damaged, parked on the side setback area)\n<b>Ground Floor – Rear Workshop</b>\n• Hyundai Venue (white color) — 2 Nos. (new cars, partially burnt and damaged)\n• Grand i10 Nios (White color) — 1 No. (new car, partially burnt and damaged)\n• Creta (UK 08AL7785) — 1 No. (old car, partially burnt and damaged)\n<b>Mezzanine Floor – Office / Administrative Area</b>\n• Printer — 1 No. (water affected by hydrant water during firefighting operations)\n• Laptops — 2 Nos. (water affected by hydrant water during firefighting operations)\n• Two-in-one desktop computer — 1 No. (water affected by hydrant water during firefighting operations)\n<b>First Floor – Front Workshop</b>\n• Router — 1 No. (heat affected/damaged)\n• Ceiling tube lights — 15 Nos. (heat affected/damaged)\n• Ceiling fans — 2 Nos. (heat affected/damaged)\n• Two-post hydraulic lift — 1 No. (near the entrance, partially scorched and may require repair)\n<b>First Floor – Rear Partition – Spare Store Area</b>\n• Two-side-open racks (extending up to the roof) — 5 Nos. (material was stacked)\n• Desktops — 2 Nos. (stated to be damaged; remnants could not be identified)\n• Laptop — 1 No. (stated to be damaged; remnants could not be identified)\n• Printer — 1 No. (stated to be damaged; remnants could not be identified)\n• Advisor tapes — 3 Nos. (stated to be damaged; remnants could not be identified)\n• VCI 3 unit with GDS — 1 No. (stated to be damaged; remnants could not be identified)\n• Glass cladding (approximately 17.6 × 3 m) (damaged on the S-W and N-E sides)\n• Glass cladding (approximately 3 × 8.6 m) (damaged on the S-E side)\n• Aluminum cable (present in front of the Stairs section, used by the body shop advisor, completely burnt along with two desktops and two printers)\n<b>Second Floor – Rear Partition – Paint Shop</b>\n• CCTV camera — 1 No. (fire damaged)\n• Glass cladding (N-E & W-S: 3 × 20.48 m each) (totally damaged)\n• Glass cladding (E-S: 3 × 7 m) (totally damaged)\n• Fire extinguishers — 2 Nos.\n• Repaired bumpers — 20 Nos. (repair inventory, completely fire damaged)\n• Sunroof — 1 No. (repair inventory, completely fire damaged)\n• Car under repair (UK 14-M-9031) — 1 No. (partially damaged by fire)\n• Car under repair (UK 07-TE-6726) — 1 No. (partially damaged by fire)\n• Car under repair (UK 07-FS-1772) — 1 No. (partially damaged by fire)\n<b>Second Floor - Mumty Area</b>\n• Desktop — 1 No. (fire damaged, no identifiable remnants available for verification)\n• Laptop — 1 No. (fire damaged, no identifiable remnants available for verification)\n• Paint guns — 2 Nos. (fire damaged, no identifiable remnants available for verification)\n<b>Second Floor – Front Partition – Body Shop</b>\n• Router — 1 No. (heat damaged)\n• Ceiling tube lights — 12 Nos. (heat damaged)\n• Fire extinguishers — 3 Nos. (installed at the entry)\n• Hose reel box — 1 No. (installed at the entry)\n<b>Roof Top</b>\n• Vehicles — 33 Nos. (parked on the roof, awaiting repair)\n• Vehicles — 3 Nos. (totally damaged)\n• Vehicles — 9 Nos. (partially damaged)\n• Air compressors — 3 Nos. (might have been heat affected and require inspection to ascertain repairability)\n• Electrical systems — 2 Nos. (might have been heat affected and require inspection to ascertain repairability)",
+   "now": "<b>Ground Floor – Front Partition – Showroom</b>\n• Glass door (approximately 3.5 × 2.58 m) — 1 No. (damaged to facilitate entry into the building for firefighting operations)\n• Vehicle (Reg. No. UK 07B5768) — 1 No. (total damaged, parked on the side setback area)\n• Vehicle (Reg. No. UK07FC9447) — 1 No. (total damaged, parked on the side setback area)\n• Vehicle (Reg. No. UK07DU9063) — 1 No. (total damaged, parked on the side setback area) <b>Ground Floor – Rear Workshop</b>\n• Hyundai Venue (white color) — 2 Nos. (new cars, partially burnt and damaged)\n• Grand i10 Nios (White color) — 1 No. (new car, partially burnt and damaged)\n• Creta (UK 08AL7785) — 1 No. (old car, partially burnt and damaged) <b>Mezzanine Floor – Office / Administrative Area</b>\n• Printer — 1 No. (water affected by hydrant water during firefighting operations)\n• Laptops — 2 Nos. (water affected by hydrant water during firefighting operations)\n• Two-in-one desktop computer — 1 No. (water affected by hydrant water during firefighting operations) <b>First Floor – Front Workshop</b>\n• Router — 1 No. (heat affected/damaged)\n• Ceiling tube lights — 15 Nos. (heat affected/damaged)\n• Ceiling fans — 2 Nos. (heat affected/damaged)\n• Two-post hydraulic lift — 1 No. (near the entrance, partially scorched and may require repair) <b>First Floor – Rear Partition – Spare Store Area</b>\n• Two-side-open racks (extending up to the roof) — 5 Nos. (material was stacked)\n• Desktops — 2 Nos. (stated to be damaged; remnants could not be identified)\n• Laptop — 1 No. (stated to be damaged; remnants could not be identified)\n• Printer — 1 No. (stated to be damaged; remnants could not be identified)\n• Advisor tapes — 3 Nos. (stated to be damaged; remnants could not be identified)\n• VCI 3 unit with GDS — 1 No. (stated to be damaged; remnants could not be identified)\n• Glass cladding (approximately 17.6 × 3 m) (damaged on the S-W and N-E sides)\n• Glass cladding (approximately 3 × 8.6 m) (damaged on the S-E side)\n• Aluminum cable (present in front of the Stairs section, used by the body shop advisor, completely burnt along with two desktops and two printers) <b>Second Floor – Rear Partition – Paint Shop</b>\n• CCTV camera — 1 No. (fire damaged)\n• Glass cladding (N-E & W-S: 3 × 20.48 m each) (totally damaged)\n• Glass cladding (E-S: 3 × 7 m) (totally damaged)\n• Fire extinguishers — 2 Nos.\n• Repaired bumpers — 20 Nos. (repair inventory, completely fire damaged)\n• Sunroof — 1 No. (repair inventory, completely fire damaged)\n• Car under repair (UK 14-M-9031) — 1 No. (partially damaged by fire)\n• Car under repair (UK 07-TE-6726) — 1 No. (partially damaged by fire)\n• Car under repair (UK 07-FS-1772) — 1 No. (partially damaged by fire) <b>Second Floor - Mumty Area</b>\n• Desktop — 1 No. (fire damaged, no identifiable remnants available for verification)\n• Laptop — 1 No. (fire damaged, no identifiable remnants available for verification)\n• Paint guns — 2 Nos. (fire damaged, no identifiable remnants available for verification) <b>Second Floor – Front Partition – Body Shop</b>\n• Router — 1 No. (heat damaged)\n• Ceiling tube lights — 12 Nos. (heat damaged)\n• Fire extinguishers — 3 Nos. (installed at the entry)\n• Hose reel box — 1 No. (installed at the entry) <b>Roof Top</b>\n• Vehicles — 33 Nos. (parked on the roof, awaiting repair)\n• Vehicles — 3 Nos. (totally damaged)\n• Vehicles — 9 Nos. (partially damaged)\n• Air compressors — 3 Nos. (might have been heat affected and require inspection to ascertain repairability)\n• Electrical systems — 2 Nos. (might have been heat affected and require inspection to ascertain repairability)"
+  },
+  "fire_item_rows_source": {
+   "saved": null,
+   "now": null
+  },
+  "_appointment_evidence": {
+   "saved": null,
+   "now": "[{\"date\": \"05-10-2026\", \"document\": \"mail documents.pdf\", \"page\": 2, \"excerpt\": \"appointed you as surveyor for the inspection and assessment of loss. You are requested to\"}]"
+  }
+ },
+ "party_candidates": "[{\"party_role\": \"insured\", \"legal_name\": \"B.M Auto Sales\", \"address\": \"SUBHASH NAGAR, SAHARANPUR ROAD DEHRADUN DEHRADUN UTTARAKHAND 248001\", \"address_type\": \"case_record\", \"source_document\": \"case record\", \"source_page\": null, \"policy_no\": \"253201/11/2026/105\", \"claim_no\": \"\", \"document_role\": \"api\", \"confidence\": \"authoritative\", \"relationship\": \"case_record\"}, {\"party_role\": \"insurer\", \"legal_name\": \"Oriental Insurance Company Limited\", \"address\": \"\", \"address_type\": \"\", \"source_document\": \"case record\", \"source_page\": null, \"policy_no\": \"253201/11/2026/105\", \"claim_no\": \"\", \"document_role\": \"api\", \"confidence\": \"authoritative\", \"relationship\": \"case_record\"}, {\"party_role\": \"insurer\", \"legal_name\": \"The Oriental Insurance Company Limited\", \"address\": \"Policy No. : 253201\", \"address_type\": \"unspecified\", \"source_document\": \"policy_document_253201-48-2027-90_261001_083813.pdf\", \"source_page\": null, \"policy_no\": \"\", \"claim_no\": \"\", \"document_role\": \"labelled_office\", \"confidence\": \"labelled\", \"relationship\": \"primary_schedule\"}, {\"party_role\": \"insurer\", \"legal_name\": \"The Oriental Insurance Company Limited\", \"address\": \"Policy No : 253201\", \"address_type\": \"unspecified\", \"source_document\": \"policy_document_253201-11-2026-105_261001_082514.pdf\", \"source_page\": null, \"policy_no\": \"\", \"claim_no\": \"\", \"document_role\": \"labelled_office\", \"confidence\": \"labelled\", \"relationship\": \"primary_schedule\"}]"
+}

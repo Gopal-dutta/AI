@@ -1,0 +1,9 @@
+narrative for cause_of_loss was TRUNCATED — one retry at 2800 completion tokens (was 1600)
+Google Vision OCR failed: fake
+narrative gen failed for cause_of_loss: STOPPED_STRICT_PROVIDER_FAILURE: STRICT_SINGLE_ATTEMPT_TRUNCATED
+narrative gen failed for cause_of_loss: STOPPED_STRICT_PROVIDER_FAILURE: STRICT_SINGLE_ATTEMPT_TRUNCATED
+narrative gen failed for preamble: STOPPED_STRICT_PROVIDER_FAILURE: STRICT_SINGLE_ATTEMPT_TRUNCATED
+Obs LLM call failed: STOPPED_STRICT_PROVIDER_FAILURE: STRICT_OBSERVATION_INCOMPLETE
+Claude [deep] answer TRUNCATED at max_tokens — caller must treat it as incomplete
+Claude API [deep] returned no text block (usage recorded)
+OpenAI API [deep] failed after 1 attempts: TimeoutError

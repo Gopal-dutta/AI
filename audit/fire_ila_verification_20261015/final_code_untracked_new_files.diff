@@ -1,0 +1,1480 @@
+diff --git a/frontend/views/report/statement.py b/frontend/views/report/statement.py
+new file mode 100644
+index 0000000..1b074fa
+--- /dev/null
++++ b/frontend/views/report/statement.py
+@@ -0,0 +1,207 @@
++"""frontend/views/report/statement.py — the STATEMENT REVIEW (Fire ILA).
++
++VIEW + INTERACTION + STATE only. The backend states each statement's condition
++(`_statement_review`, from statement_fidelity) and re-validates every approval at
++generation; this panel shows the source pages, the original transcription, the
++English text (editable), the unreadable passages and the automated checks, and
++records the surveyor's EXPLICIT approval of exactly the text on screen. Typing,
++saving, autosaving, reopening or downloading never approves anything, and an edit
++after an approval withdraws it (the approval is bound to that text).
++"""
++from __future__ import annotations
++
++import hashlib
++import json
++import re
++import unicodedata
++from datetime import datetime
++
++import streamlit as st
++
++from services import workspace as ws
++
++# '[illegible]', '[unclear]', '[illegible in source]' -- the backend's MARKER_RE
++MARKER_RE = re.compile(r"\[\s*(?:illegible|unclear|unreadable|not\s+legible)\b[^\]]{0,80}\]", re.I)
++_STATUS = {"HUMAN_APPROVED": ("Verified — approved against the source", "ok"),
++           "AUTO_VERIFIED": ("Verified — English text read word for word from the source", "ok"),
++           "PENDING_REVIEW": ("Draft — requires source verification", "warn")}
++
++
++def text_sha(text) -> str:
++    """The identity of a statement text -- identical to the backend's
++    statement_fidelity.text_sha (layout-only differences never change it)."""
++    t = unicodedata.normalize("NFC", str(text or ""))
++    return hashlib.sha256(re.sub(r"\s+", "", t).encode("utf-8")).hexdigest()[:16]
++
++
++def review_views(fields: dict) -> list:
++    """The backend's per-statement review state (never recomputed here). Pure."""
++    try:
++        v = json.loads((fields or {}).get("_statement_review") or "[]")
++    except (TypeError, ValueError):
++        return []
++    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
++
++
++def approval_record(view: dict, text: str, reviewed_by: str, accept_unreadable: bool) -> dict:
++    """The review record the Approve action writes -- the same fields as the
++    backend's statement_fidelity.make_approval, bound to THIS text."""
++    return {"statement_id": view.get("statement_id"), "source_document": view.get("source_document"),
++            "source_hash": view.get("source_hash") or "", "transcription_sha": view.get("transcription_sha"),
++            "translation_sha": text_sha(text), "basis": ws.STATEMENT_BASIS,
++            "accept_marked_unreadable": bool(accept_unreadable),
++            "reviewed_by": str(reviewed_by or "").strip(),
++            "reviewed_at": datetime.now().isoformat(timespec="seconds"), "contract": "fire-stmt-2"}
++
++
++def approval_state(view: dict, text: str, approvals: dict) -> tuple:
++    """(approved, accepts unreadable, why not) for the text on screen. Pure."""
++    a = approvals.get(view.get("statement_id"))
++    if not a:
++        return False, False, ""
++    if a.get("translation_sha") != text_sha(text):
++        return False, False, "the English text changed after it was approved - approve it again"
++    if a.get("transcription_sha") != view.get("transcription_sha") or (
++            view.get("source_hash") and a.get("source_hash") != view.get("source_hash")):
++        return False, False, "the source or its transcription changed after it was approved"
++    return True, bool(a.get("accept_marked_unreadable")), ""
++
++
++def open_blockers(fields: dict, edited: dict | None = None) -> list:
++    """What a FINAL issue still waits for, for the text as it stands on screen
++    (the backend checks the same again and refuses a FINAL issue otherwise)."""
++    out = []
++    approvals = ws.statement_approvals()
++    for v in review_views(fields):
++        doc = v.get("source_document") or "the statement"
++        if v.get("index") is None:
++            out.append("%s: statement on record but not transcribed" % doc)
++            continue
++        if v.get("removed"):
++            out.append("%s: the statement section was removed - restore it" % doc)
++            continue
++        text = str((edited or {}).get(v.get("key")) if (edited or {}).get(v.get("key")) is not None
++                   else fields.get(v.get("key")) or "")
++        approved, accepts, _ = approval_state(v, text, approvals)
++        auto = v.get("verification") == "AUTO_VERIFIED" and text_sha(text) == v.get("translation_sha")
++        if not text.strip():
++            out.append("%s: the statement text is empty" % doc)
++            continue
++        if not (approved or auto):
++            out.append("%s: English text not yet approved against the source" % doc)
++        if v.get("content") == "INCOMPLETE" and not approved:
++            out.append("%s: transcription incomplete" % doc)
++        if MARKER_RE.search(text) and not (approved and accepts):
++            out.append("%s: unreadable passages not resolved or accepted" % doc)
++    return out
++
++
++def _pages(view: dict) -> list:
++    pages = []
++    for x in re.split(r"[,\s]+", str(view.get("source_pages") or "")):
++        a, _, b = x.partition("-")
++        if a.strip().isdigit():
++            pages += list(range(int(a), int(b if b.strip().isdigit() else a) + 1))
++    if not pages and str(view.get("page_count") or "").isdigit():
++        pages = list(range(1, int(view["page_count"]) + 1))
++    return pages or [1]
++
++
++def render(ctx) -> None:
++    """The review panel for every statement on record (one block per maker)."""
++    views = review_views(ctx.fields)
++    st.markdown('<div class="field-label">Statement of Eyewitness — statement review</div>',
++                unsafe_allow_html=True)
++    if not views:
++        st.caption("No statement is on record for this case. Nothing is printed between Quote and "
++                   "Unquote unless a genuine statement exists.")
++        return
++    approvals = ws.statement_approvals()
++    for v in views:
++        doc = v.get("source_document") or "statement"
++        with st.container(border=True):
++            st.markdown(f"**{doc}** — pages {v.get('source_pages') or '?'} · "
++                        f"{v.get('source_language') or 'language not stated'}")
++            if v.get("index") is None:
++                st.warning("A statement is recorded in this document but its text has not been transcribed "
++                           "and translated. The report shows the section with that status. Prepare the "
++                           "narrative again, or type the complete statement from the source.")
++                continue
++            if v.get("removed"):
++                st.warning("This statement's section was removed or emptied in the Builder. A genuine "
++                           "statement is on record: a FINAL report waits until it is restored.")
++            key, ikey = v.get("key"), v.get("intro_key")
++            text = str(ctx.fields.get(key) or "")
++            # attribution (a derived line: printed as composed until edited)
++            intro = st.text_area("Attribution (who made the statement and when, as the statement records it)",
++                                 value=str(ctx.fields.get(ikey) or ""), key=f"stmt_intro_{ikey}",
++                                 height=80)
++            ctx.edited[ikey] = intro
++            left, right = st.columns(2)
++            with left:
++                # fetched only when asked for (a local render on the backend, never OCR)
++                if st.toggle("Show the source pages", key=f"stmt_pages_{key}"):
++                    for p in _pages(v):
++                        png = ws.statement_page_image(doc, p, v.get("source_hash") or "")
++                        if png and png[:4] in (b"\x89PNG", b"\xff\xd8\xff\xe0", b"\xff\xd8\xff\xe1",
++                                               b"\xff\xd8\xff\xdb", b"RIFF"):
++                            st.image(png, caption=f"{doc} — page {p}", width="stretch")
++                        else:
++                            st.caption(f"Page {p} could not be shown.")
++                st.text_area("Original transcription (as read from the source)",
++                             value=v.get("transcription_original") or "", height=260,
++                             key=f"stmt_orig_{key}", disabled=True)
++            with right:
++                new = st.text_area("English text printed between Quote and Unquote (edit to correct it "
++                                   "against the source)", value=text, height=320, key=f"stmt_text_{key}")
++            ctx.edited[key] = new
++            approved, accepts, why = approval_state(v, new, approvals)
++            auto = v.get("verification") == "AUTO_VERIFIED" and text_sha(new) == v.get("translation_sha")
++            label, tone = _STATUS["HUMAN_APPROVED" if approved else "AUTO_VERIFIED" if auto
++                                  else "PENDING_REVIEW"]
++            (st.success if tone == "ok" else st.warning)(label)
++            if why:
++                st.caption("Earlier approval withdrawn: " + why + ".")
++            markers = MARKER_RE.findall(new)
++            spans = [s for s in (v.get("unreadable_spans") or []) if str(s).strip()]
++            if markers or spans:
++                st.caption("Unreadable / unclear passages: " + "; ".join(dict.fromkeys(markers + spans)))
++            if v.get("missing_pages"):
++                st.caption("Pages not transcribed: " + ", ".join(str(p) for p in v["missing_pages"]))
++            fid = v.get("fidelity") or {}
++            if fid:
++                st.caption("Automated checks (evidence for your review, not a verification): coverage %s, "
++                           "transcription %s, translation %s." % (
++                               fid.get("complete_source_coverage"), fid.get("transcription_fidelity"),
++                               fid.get("translation_fidelity")))
++                for u in (fid.get("unverified") or [])[:8]:
++                    st.caption(f"• not in the source text: {u.get('transcription')} "
++                               f"(source reads: {u.get('source') or '—'})")
++                for r in (fid.get("source_not_in_transcription") or [])[:6]:
++                    st.caption(f"• source text not in the transcription: {r}")
++                for f in (fid.get("structure") or [])[:8]:
++                    st.caption(f"• full-statement check {f.get('code')}: {f.get('detail')}")
++            if v.get("stale_summaries"):
++                st.info("This statement's text differs from the one the narrative sections were written "
++                        "from: review Circumstances / Nature & Extent / Observations / Cause of Loss, or "
++                        "regenerate the narrative.")
++            with st.form(f"stmt_approve_{key}"):
++                who = st.text_input("Reviewed by", key=f"stmt_who_{key}")
++                ok = st.checkbox("I compared this English text with every source page: it is the complete "
++                                 "statement, faithfully translated, with nothing added or left out.",
++                                 key=f"stmt_ok_{key}")
++                acc = st.checkbox("The marked [illegible] / [unclear] passages are unreadable in the source "
++                                  "and are accepted as marked.", key=f"stmt_acc_{key}") if markers else False
++                if st.form_submit_button("Approve this translation"):
++                    if not ok:
++                        st.error("Confirm that you compared the text with the source pages.")
++                    elif not str(who or "").strip():
++                        st.error("State who reviewed it.")
++                    elif not new.strip():
++                        st.error("There is no statement text to approve.")
++                    else:
++                        ws.record_statement_approval(approval_record(v, new, who, acc))
++                        st.rerun()
++            if approved and st.button("Withdraw approval", key=f"stmt_withdraw_{key}", type="tertiary"):
++                ws.withdraw_statement_approval(v.get("statement_id"))
++                st.rerun()
+diff --git a/tools/test_fire_ila_presentation.py b/tools/test_fire_ila_presentation.py
+new file mode 100644
+index 0000000..869409d
+--- /dev/null
++++ b/tools/test_fire_ila_presentation.py
+@@ -0,0 +1,520 @@
++"""tools/test_fire_ila_presentation.py -- the Fire ILA PRESENTATION and evidence-role
++rules, offline (zero network / provider calls).
++
++  P1  Claim Details: the date rows, AFFECTED ITEMS, then LOSS CLAIMED and PROVISION
++      AMOUNT only; LOSS CLAIMED is the FORMAL claim or a status -- never the
++      estimate, the gross / assessed loss or the reserve; a bill whose arithmetic
++      does not reconcile, or read only from a scan, requires confirmation; a
++      surveyor's figure prints as typed; PROVISION AMOUNT is never computed
++  P2  Insured's Claim: ONE amount sentence (estimate, else formal claim wording,
++      else the pending status), nothing enumerated
++  P3  Excess: no recorded-provisions inventory row; an undecided excess says so;
++      the inventory is held internally (provenance: presentation_excluded)
++  P4  Sum Insured: the policy's printed total, never a sum counting a total twice
++  P5  structured affected items: one row per source entry (two of one name stay
++      two), the source's group headings with the verification status, a missing
++      quantity is blank (never 1), a status is never a specification, the recorded
++      condition labelled as recorded, other documents' condition attributed,
++      review issues visible
++  P6  the claim bill's arithmetic (exact decimals, written vs recalculated, nothing
++      replaced)
++  P7  API values: kept in their fields and printed, never overwritten by a
++      documentary reading (both kept, the conflict named); the original API
++      payload file untouched by GET / generation / rendering; the survey date
++      printed without an appended explanation; the intimation date is never an
++      appointment mail's date
++  P8  locations: a documentary incident site that differs from the case record's
++      place of loss keeps both, the analysis is qualified; an address the case
++      record copies is never 'the incident site matches'
++  P9  STATUS: the LOR only from a record
++  P10 the Fire narrative rules (non-receipt, accidental conclusion, damage detail,
++      'the same day', inspection site) -- and the same text untouched outside the
++      Fire ILA
++  P11 the real path: Builder == report model == DOCX == PDF for the claim rows and
++      the items table; DOCX table values are not justified, item rows never split
++"""
++from __future__ import annotations
++
++import copy
++import hashlib
++import json
++import re
++import sys
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++for _p in (str(ROOT), str(ROOT / "tools"), str(ROOT / "frontend")):
++    if _p not in sys.path:
++        sys.path.insert(0, _p)
++sys.stdout.reconfigure(encoding="utf-8")
++
++from tools import _report_quality_fixture as FX  # noqa: E402
++
++TMP = FX.tmpdir("fire_ila_presentation_")
++FX.offline(TMP)
++
++from backend.api import report as R  # noqa: E402
++from backend.rag import repo_fill as RF  # noqa: E402
++from backend.rag import affected_items as AI  # noqa: E402
++from backend.rag import narrative_guard as NG  # noqa: E402
++
++CHECKS, FAILS = 0, []
++
++
++def ok(cond, msg):
++    global CHECKS
++    CHECKS += 1
++    print(("  ok   " if cond else "  FAIL ") + msg)
++    if not cond:
++        FAILS.append(msg)
++
++
++def section(title, fn):
++    print("\n" + title)
++    try:
++        fn()
++    except Exception as e:                          # a crash is a failure, never a pass
++        import traceback
++        traceback.print_exc()
++        ok(False, "%s crashed: %s: %s" % (title, type(e).__name__, e))
++
++
++flat = FX.flat
++
++
++def model(prov_over=None, drop=(), **over):
++    f = copy.deepcopy(FX.FIRE_FIELDS)
++    for k in drop:
++        f.pop(k, None)
++    f.update(over)
++    p = copy.deepcopy(FX.FIRE_PROV)
++    p.update(prov_over or {})
++    return R.compose_fire_ila({"raw_fields": R._apply_fmt(f), "field_provenance": p})
++
++
++def sec(m, key):
++    return next((s for s in m["sections"] if s and s.get("key") == key), None)
++
++
++def rows(m, key="claim_details"):
++    return [(r["label"], r["value"]) for r in sec(m, key)["rows"]]
++
++
++def claim(m):
++    return dict(rows(m))
++
++
++def paras(m, key):
++    return " ".join(sec(m, key).get("paras") or [])
++
++
++def prov_entries(m, field):
++    return [e for e in m.get("provenance") or [] if e.get("field") == field]
++
++
++def index(repo):
++    """The repo's per-field index exactly as doc_repo.build_repo writes it (every
++    document's extracted fields, source-tagged, with the document's source roles)."""
++    from backend.rag.source_roles import classify_source_roles
++    texts = {}
++    for d, _p, t in NG.passages_from_bundle(repo.get("_cache_bundle") or ""):
++        texts[d] = texts.get(d, "") + "\n" + t
++    by_field = {}
++    for fn, doc in repo["documents"].items():
++        doc.setdefault("source_roles", classify_source_roles(texts.get(fn, "")))
++        for k, v in (doc.get("fields") or {}).items():
++            by_field.setdefault(k, []).append({"value": v, "source": fn,
++                                               "pages": (doc.get("field_pages") or {}).get(k, ""),
++                                               "source_roles": doc["source_roles"],
++                                               "fact_status": "RECORDED_IN_DOCUMENT",
++                                               "doc_type": doc.get("doc_type")})
++    repo["by_field"] = by_field
++    repo["doc_types"] = {fn: d.get("doc_type") for fn, d in repo["documents"].items()}
++    return repo
++
++
++# ═══ P1 Claim Details ═════════════════════════════════════════════════════════
++def p1():
++    m = model()
++    labels = [lbl for lbl, _ in rows(m)]
++    ok(labels == ["DATE OF LOSS", "DATE OF INTIMATION TO US", "DATE OF SURVEY", "PLACE OF LOSS",
++                  "CAUSE OF LOSS", "AFFECTED ITEMS", "LOSS CLAIMED", "PROVISION AMOUNT"],
++       "P1 the Claim Details rows, ending LOSS CLAIMED then PROVISION AMOUNT: %s" % labels)
++    for bad in ("ESTIMATED LOSS (AS INTIMATED)", "INITIAL ESTIMATE (DOCUMENTARY)", "REPAIRER'S ESTIMATE",
++                "REPAIRER’S ESTIMATE", "EXCESS PROVISIONS RECORDED IN THE POLICY"):
++        ok(bad not in json.dumps([r for s in m["sections"] if s and s.get("kind") == "table"
++                                  for r in s["rows"]], ensure_ascii=False),
++           "P1 no %s row" % bad)
++    c = claim(m)
++    ok(c["LOSS CLAIMED"] == R.FIRE_LOSS_CLAIMED_NONE and "10,40,00,000" not in c["LOSS CLAIMED"],
++       "P1 no formal claim document: a status, never the intimated estimate")
++    ok(c["PROVISION AMOUNT"] == R.FIRE_USER_FILL, "P1 PROVISION AMOUNT stays the surveyor's")
++    # gross / assessed loss and the reserve are never the formal claim
++    m2 = model(gross_loss="6,21,550", final_assessed_loss="4,30,221", preliminary_reserve="5,00,000",
++               initial_estimate="9,74,135", repair_estimate="2,10,000")
++    c2 = claim(m2)
++    ok(c2["LOSS CLAIMED"] == R.FIRE_LOSS_CLAIMED_NONE
++       and not any(x in c2["LOSS CLAIMED"] for x in ("6,21,550", "4,30,221", "5,00,000", "9,74,135", "2,10,000")),
++       "P1 neither the gross / assessed loss, the reserve, a documentary estimate nor a quotation stands in")
++    ok(c2["PROVISION AMOUNT"] == R.FIRE_USER_FILL, "P1 the provision is never calculated from them")
++    ok(any(e.get("deterministic_or_llm") == "presentation_excluded" for e in m2["provenance"]
++           if "estimate" in str(e.get("field")).lower()),
++       "P1 the estimate rows stay in the provenance as presentation_excluded")
++    m3 = model(documents_requested=json.dumps(["Claim bill with item-wise amounts", "Fire brigade report"]))
++    ok(claim(m3)["LOSS CLAIMED"] == R.FIRE_LOSS_CLAIMED_AWAITED, "P1 a claim bill requested: Awaited")
++    m4 = model({"claim_bill_amount": {"source": "repo:qz-claim-bill.pdf"}}, claim_bill_amount="7,29,585")
++    ok(claim(m4)["LOSS CLAIMED"] == "Rs. 7,29,585", "P1 a formal claim figure prints as the claim")
++    disc = json.dumps({"status": "ARITHMETIC_DISCREPANCY", "document": "qz-claim-bill.pdf"})
++    m5 = model({"claim_bill_amount": {"source": "repo:qz-claim-bill.pdf"}}, claim_bill_amount="7,29,585",
++               _claim_bill_check=disc)
++    ok(claim(m5)["LOSS CLAIMED"] == "Requires confirmation",
++       "P1 a bill whose arithmetic does not reconcile requires confirmation")
++    m6 = model({"claim_bill_amount": {"source": "manual"}}, claim_bill_amount="7,30,000", _claim_bill_check=disc)
++    ok(claim(m6)["LOSS CLAIMED"] == "Rs. 7,30,000", "P1 the surveyor's own figure prints as typed")
++    m7 = model({"claim_bill_amount": {"source": "repo:qz-claim-bill.pdf"}},
++               claim_bill_amount="Requires confirmation")
++    ok(claim(m7)["LOSS CLAIMED"] == "Requires confirmation", "P1 a scanned-only claim figure requires confirmation")
++    ok(claim(model(provision_amount="1,00,000", fire_provision_amount="1,00,000"))["PROVISION AMOUNT"]
++       == "Rs. 1,00,000", "P1 a provision the surveyor entered prints")
++
++
++# ═══ P2 Insured's Claim ═══════════════════════════════════════════════════════
++SENT = re.compile(r"^The insured has intimated an estimated loss of Rs\. [\d,]+ towards the affected items "
++                  r"mentioned above\.$")
++
++
++def p2():
++    m = model()
++    t = paras(m, "insured_claim")
++    ok(SENT.match(t) and "10,40,00,000" in t, "P2 one sentence, the estimate as intimated: %r" % t)
++    many = "\n".join("• Item %02d — %d Nos. (burnt)" % (i, i) for i in range(1, 31))
++    t30 = paras(model(affected_items_specification=many), "insured_claim")
++    ok(SENT.match(t30) and "Item 0" not in t30, "P2 thirty affected items: nothing enumerated")
++    t_bill = paras(model({"claim_bill_amount": {"source": "repo:qz-claim-bill.pdf"}}, drop=("md_intimated_loss",),
++                         claim_bill_amount="7,29,585"), "insured_claim")
++    ok(t_bill == "The insured has lodged a formal claim of Rs. 7,29,585 towards the affected items mentioned "
++                 "above.", "P2 no estimate, a formal claim: labelled as the claim: %r" % t_bill)
++    t_none = paras(model(drop=("md_intimated_loss",)), "insured_claim")
++    ok("not yet been established" in t_none and "Rs." not in t_none,
++       "P2 neither: the pending status, no invented amount")
++    ok(SENT.match(paras(model(_api_estimate_note="x", fire_claimed_contents=json.dumps(
++        [{"description": "Batteries 6 x 25,500", "amount": "1,53,000"}])), "insured_claim")),
++       "P2 claimed contents are never appended (held for assessment)")
++
++
++# ═══ P3 Excess ════════════════════════════════════════════════════════════════
++def p3():
++    inv = "• Material Damage: 5% of claim amount subject to minimum Rs. 10,000\n• Earthquake: 5% of Sum Insured"
++    m = model({"policy_excess_inventory": {"source": "repo:policy"}}, fire_excess_rows="[]",
++              policy_excess_inventory=inv)
++    pol = dict(rows(m, "policy_particulars"))
++    ok("EXCESS PROVISIONS RECORDED IN THE POLICY" not in pol, "P3 no recorded-provisions inventory row")
++    ok(pol.get("EXCESS") == R.FIRE_EXCESS_UNDECIDED, "P3 an undecided excess says so: %r" % pol.get("EXCESS"))
++    ok(any(e.get("deterministic_or_llm") == "presentation_excluded" and "Earthquake" in str(e.get("value"))
++           for e in m["provenance"]), "P3 every recorded provision held internally (presentation_excluded)")
++    mc = model(_fact_conflicts="FACT_CONFLICT: cause of loss (peril) - the case record (API) states 'FLOOD' "
++                               "while the claim documents record 'fire' - the peril requires confirmation")
++    ex = dict(rows(mc, "policy_particulars")).get("EXCESS") or ""
++    ok(ex.endswith(R.FIRE_EXCESS_CONDITIONAL), "P3 under a peril conflict the applicable excess is conditional")
++
++
++# ═══ P4 Sum Insured ═══════════════════════════════════════════════════════════
++def p4():
++    m = model()
++    pol = dict(rows(m, "policy_particulars"))
++    ok(pol.get("TOTAL SUM INSURED") == "Rs. 13,60,00,000", "P4 the policy's own printed total")
++    si = json.loads(FX.FIRE_FIELDS["fire_si_rows"])
++    si.append(dict(si[0], description="TOTAL SUM INSURED", amount="13,60,00,000", sl_no="8"))
++    m2 = model(fire_si_rows=json.dumps(si))
++    txt = json.dumps(m2["sections"], ensure_ascii=False)
++    ok("27,20,00,000" not in txt and dict(rows(m2, "policy_particulars")).get("TOTAL SUM INSURED")
++       == "Rs. 13,60,00,000", "P4 a printed total row is never added to its components (no 27.2 Cr)")
++    ok("13,60,00,000" in paras(m, "provision"), "P4 the provision states the applicable Sum Insured once")
++
++
++# ═══ P5 structured affected items ═════════════════════════════════════════════
++LIST_DOC = "qz-stock-statement.pdf"
++
++
++def _item_repo():
++    rows_ = [
++        {"category": "Godown stock", "item": "E. Rikshaw", "specification": "Model QZ-1",
++         "quantity": "1", "unit": "PC", "condition": "Burnt (not physically verified)"},
++        {"category": "Godown stock", "item": "E. Rikshaw", "specification": "Model QZ-2",
++         "quantity": "1", "unit": "PC", "condition": "Burnt (not physically verified)"},
++        {"category": "Godown stock", "item": "Battery 12V", "specification": "",
++         "quantity": "", "unit": "", "condition": "Burnt (not physically verified)"},
++        {"category": "Electrical fittings", "item": "Wire clip", "specification": "25A.",
++         "quantity": "30", "unit": "pcs", "condition": "damaged"},
++    ]
++    return index({"documents": {LIST_DOC: {"doc_type": "CLAIM_FORM", "fields": {"item_quantities": rows_},
++                                     "field_pages": {"item_quantities": "1"}},
++                          "qz-jir.pdf": {"doc_type": "JIR", "fields": {"item_quantities": [
++                              {"item": "Battery 12V", "condition": "casing melted and burnt at the terminals"}]}}},
++            "_cache_bundle": ""})
++
++
++def p5():
++    repo = _item_repo()
++    picked = RF.pick_loss_item_list(repo)
++    ok(picked and picked[1] == LIST_DOC, "P5 the claim list is the loss list")
++    fields = {RF.AFFECTED_ITEMS_STRUCTURED_KEY: LIST_DOC}
++    src = RF._fire_source_item_rows(repo, fields, {})
++    ok([r["item"] for r in src] == ["E. Rikshaw", "E. Rikshaw", "Battery 12V", "Wire clip"],
++       "P5 one row per source entry, two of one name stay two: %s" % [r["item"] for r in src])
++    ok(len({r["row_id"] for r in src}) == 4, "P5 each row keeps its own identity")
++    ok(src[0]["verification_status"] == "NOT_PHYSICALLY_VERIFIED" and "verified" not in src[0]["condition"],
++       "P5 the verification status is read from the record, never left in the condition")
++    ok("casing melted and burnt at the terminals (as recorded in the joint inspection report)"
++       in src[2]["condition"],
++       "P5 another document's condition of the same item, attributed: %r" % src[2]["condition"])
++    m = model(**{RF.FIRE_ITEM_SOURCE_KEY: json.dumps(src, ensure_ascii=False)})
++    t = next(r for r in sec(m, "claim_details")["rows"] if r["label"] == "AFFECTED ITEMS").get("items_table")
++    ok(t is not None, "P5 the affected items print as a table")
++    groups = [b["group"] for b in t["body"] if "group" in b]
++    ok(groups == ["Godown stock — not physically verified", "Electrical fittings"],
++       "P5 the source's group headings, with the status the rows carry: %s" % groups)
++    cells = [b["cells"] for b in t["body"] if "cells" in b]
++    ok([c[1] for c in cells] == ["E. Rikshaw", "E. Rikshaw", "Battery 12V", "Wire clip"],
++       "P5 'E. Rikshaw' is an item, never an ordered-list marker")
++    hdr = t["headers"]
++    qi = hdr.index("Quantity / Extent")
++    ok(cells[2][qi] in ("—", "") and cells[0][qi] == "1 Pcs" and cells[3][qi] == "30 Pcs",
++       "P5 quantities as recorded (unit named once), a missing one never '1': %s" % [c[qi] for c in cells])
++    si_ = hdr.index("Specification / Particulars")
++    ok(cells[3][si_] == "25A." and all("verified" not in c[si_] for c in cells),
++       "P5 a specification is never a status, '25A.' kept as recorded")
++    ok(AI.RECORDED_CONDITION_HEADER in hdr, "P5 the condition column says 'as recorded'")
++    issues = AI.validate_rows([{"item": "Godown stock", "quantity": "Godown stock — not physically verified"},
++                               {"item": "£ Rikshaw", "quantity": "1"},
++                               {"item": "Clip", "specification": "not verified", "quantity": "2"}])
++    ok([i["code"] for i in issues] == ["QUANTITY_CELL_INVALID", "ITEM_READING_UNCERTAIN", "STATUS_IN_SPECIFICATION"],
++       "P5 review issues are named, nothing dropped: %s" % [i["code"] for i in issues])
++    # a manual value of the list stops the structured path; a layout-only autosave does not
++    prov = {"affected_items_specification": {"source": "manual", "original_value": "• A — 1 No."}}
++    ok(RF._fire_source_item_rows(repo, dict(fields, affected_items_specification="• A — 1 No."), prov) == src,
++       "P5 a layout-only autosave of the list is not the surveyor's reading")
++    prov2 = {"affected_items_specification": {"source": "manual", "original_value": "• A — 1 No."}}
++    ok(RF._fire_source_item_rows(repo, dict(fields, affected_items_specification="• B — 2 Nos."), prov2) == [],
++       "P5 a real edit of the list is the surveyor's (the structured rows step aside)")
++
++
++# ═══ P6 claim bill arithmetic ═════════════════════════════════════════════════
++def p6():
++    bill = "qz-claim-bill.pdf"
++    lines = [{"description": "Battery 6 x 25500", "amount": "15300"},
++             {"description": "Charger 2 x 1250.25", "amount": "2500.50"},
++             {"description": "Wiring", "amount": "1000"}]
++    bundle = ("===== DOCUMENT: %s (TYPE: CLAIM_FORM) =====\n[p1]\nBattery 6 x 25500 15300\n"
++              "Charger 2 x 1250.25 2500.50\nWiring 1000\nTotal 171500.50\n" % bill)
++    repo = index({"documents": {bill: {"doc_type": "CLAIM_FORM", "fields": {"claimed_contents": lines,
++                                                                            "claim_bill_amount": "171500.50"}}},
++                  "_cache_bundle": bundle})
++    chk = RF.claim_bill_check(repo, {})
++    ok(chk.get("status") == "ARITHMETIC_DISCREPANCY", "P6 a line whose qty x rate disagrees -> discrepancy")
++    l1 = chk["lines"][0]
++    ok(l1["recalculated"] == "153000" and l1["written_amount"] == "15300" and l1["line_consistent"] is False,
++       "P6 the written line kept beside its recalculation (153000 vs 15300)")
++    l2 = chk["lines"][1]
++    ok(l2["recalculated"] == "2500.50" and l2["line_consistent"] is True, "P6 exact decimals (2 x 1250.25)")
++    g = chk["groups"][0]
++    ok(g["recalculated_sum"] == "18800.50" and g["written_totals"] == ["171500.50"]
++       and g["differences"] == ["152700.00"], "P6 written total vs recalculated sum, the difference named")
++    note = RF._claim_bill_note(chk)
++    ok(note.startswith("CLAIM_BILL_ARITHMETIC:") and ";" not in note, "P6 one tagged surveyor line")
++    ok(chk["verified"] is False and chk["stated_claim_amount"] == "171500.50",
++       "P6 arithmetic is never verification; the stated figure kept as written")
++    good = [{"description": "Battery 6 x 25500", "amount": "153000"}, {"description": "Wiring", "amount": "1000"}]
++    repo2 = index({"documents": {bill: {"doc_type": "CLAIM_FORM", "fields": {"claimed_contents": good,
++                                                                             "claim_bill_amount": "154000"}}},
++                   "_cache_bundle": ("===== DOCUMENT: %s (TYPE: CLAIM_FORM) =====\n[p1]\nBattery 6 x 25500 "
++                                     "153000\nWiring 1000\nTotal 154000\n" % bill)})
++    ok(RF.claim_bill_check(repo2, {}).get("status") == "ARITHMETIC_CONSISTENT", "P6 a bill that adds up")
++
++
++# ═══ P7 / P8 API values, chronology and locations ═════════════════════════════
++MAIL_DOC = "qz-deputation-mail.pdf"
++INC_DOC = "qz-claim-intimation.pdf"
++
++
++def _evidence_repo():
++    bundle = (
++        "===== DOCUMENT: %s (TYPE: INTIMATION) =====\n[p1]\nFrom: claims@insurer.example\n"
++        "Sent: Monday, October 5, 2026 11:32 AM\nTo: surveyor@example\nSubject: Survey\n"
++        "We hereby appoint you to carry out the survey of the fire loss.\n"
++        "===== DOCUMENT: %s (TYPE: CLAIM_FORM) =====\n[p1]\nFire broke out in the godown located at "
++        "Qzzpur Industrial Area.\n" % (MAIL_DOC, INC_DOC))
++    return index({"documents": {MAIL_DOC: {"doc_type": "INTIMATION", "fields": {}},
++                          INC_DOC: {"doc_type": "CLAIM_FORM", "fields": {
++                              "location_of_loss": "godown located at Qzzpur Industrial Area",
++                              "cause_of_loss_short": "Fire due to short circuit"}}},
++            "_cache_bundle": bundle})
++
++
++def p7_p8():
++    api = {"cause_of_loss_brief": "FLOOD", "location_of_loss": "Shop 4, Qzz Market, Qzznagar",
++           "date_of_intimation": "04 Oct 2026", "date_of_appointment": "04 Oct 2026"}
++    fields = dict(api)
++    prov = {k: {"source": "website_api"} for k in api}
++    RF.fire_read_evidence(_evidence_repo(), fields, prov)
++    ok(all(fields[k] == v for k, v in api.items()), "P7 the API values stay in their fields")
++    fc = str(fields.get("_fact_conflicts") or "")
++    ok("FACT_CONFLICT: cause of loss (peril)" in fc and "'FLOOD'" in fc and "Fire due to short circuit" in fc,
++       "P7 the peril the documents record is kept beside the API's, named to the surveyor")
++    ok("FACT_CONFLICT: place of loss (incident site)" in fc and "Qzzpur Industrial Area" in fc,
++       "P8 the documentary incident site is kept beside the API's place of loss")
++    appt = json.loads(fields.get(RF.APPOINTMENT_KEY) or "[]")
++    ok(appt and appt[0]["date"] == "05-10-2026" and appt[0]["document"] == MAIL_DOC,
++       "P7 the appointment date is the appointing mail's own date")
++    ok("APPOINTMENT_DATE_DIFFERS:" in fc and "intimation date as 04-10-2026" in fc,
++       "P7 the intimation date and the appointment mail's date stay two events")
++    snapshot = json.dumps(fields, sort_keys=True)
++    RF.fire_read_evidence(_evidence_repo(), fields, prov)
++    ok(json.dumps(fields, sort_keys=True) == snapshot, "P7 the read-time evidence is idempotent")
++    # the composer: the API values print in their rows, the analysis is qualified
++    raw = dict(copy.deepcopy(FX.FIRE_FIELDS), **fields)
++    raw.pop("fire_loss_location", None)
++    raw["date_of_survey"] = "06 Oct 2026"               # after the appointment mail
++    p = dict(copy.deepcopy(FX.FIRE_PROV), **prov)
++    p.pop("fire_loss_location", None)
++    m = R.compose_fire_ila({"raw_fields": R._apply_fmt(raw), "field_provenance": p})
++    c = claim(m)
++    ok(c["CAUSE OF LOSS"].lower() == "flood" and "Qzz Market" in c["PLACE OF LOSS"],
++       "P7 the Claim Details print the case record's cause and place")
++    ok(c["DATE OF SURVEY"] == "06-10-2026" and "As per Instruction" not in json.dumps(m),
++       "P7 the survey date prints as recorded, nothing appended")
++    pre = paras(m, "preamble")
++    ok("vide email dated 05-10-2026" in pre and "04-10-2026" not in pre,
++       "P7 the preamble cites the appointment mail's own date, never the intimation date: %r" % pre[:160])
++    m0 = R.compose_fire_ila({"raw_fields": R._apply_fmt(dict(raw, **{RF.APPOINTMENT_KEY: "[]"})),
++                             "field_provenance": p})
++    pre0 = paras(m0, "preamble")
++    ok("vide email" not in pre0 and "04-10-2026" not in pre0,
++       "P7 with no appointment mail, the case record's intimation date is not stated as an instruction date")
++    pur = {x["title"]: " ".join(x["paras"]) for x in sec(m, "purview")["subsections"]}
++    ok("Qzzpur Industrial Area" in pur["PLACE (RISK LOCATION)"] and "requires confirmation" in pur["PLACE (RISK LOCATION)"]
++       and "which matches" not in pur["PLACE (RISK LOCATION)"],
++       "P8 the place purview states both readings, the match is not concluded")
++    ok("requires confirmation of the peril and the place of loss" in paras(m, "provision"),
++       "P7 / P8 the applicable Sum Insured is stated, its applicability to this loss left open")
++    # an address the case record copies into both fields is not an incident-site match
++    same = model(drop=("fire_loss_location",), location_of_loss=FX.FIRE_FIELDS["fire_risk_location"])
++    pp = {x["title"]: " ".join(x["paras"]) for x in sec(same, "purview")["subsections"]}["PLACE (RISK LOCATION)"]
++    ok("gives the same address" in pp and "which matches" not in pp,
++       "P8 a copied API address never 'matches the incident site'")
++
++
++# ═══ P9 STATUS ════════════════════════════════════════════════════════════════
++def p9():
++    ok(paras(model(), "status").startswith(R.FIRE_LOR_PENDING), "P9 no LOR record: its status requires confirmation")
++    ok(paras(model(lor_date="07 Oct 2026"), "status").startswith(R.FIRE_LOR_STATUS.format(date="07-10-2026")),
++       "P9 an LOR date on record: shared on that date")
++    ok("not furnished" not in paras(model(), "status").lower(), "P9 nothing 'not furnished' without a request")
++
++
++# ═══ P10 the Fire narrative rules ═════════════════════════════════════════════
++def p10():
++    docs = [("qz-jir.pdf", 1, "Joint inspection held on 06-10-2026 at the godown. Stock burnt. "
++                              "Documents requested: stock register."),
++            ("qz-mail.pdf", 1, "Loss intimated on 04-10-2026.")]
++    cases = (
++        ("The purchase invoices have not been furnished by the insured.", "fire_observations"),
++        ("The fire appears to be accidental in nature.", "fire_pp_cause"),
++        ("The batteries were charred and melted.", "fire_nature_extent"),
++        ("The survey was assigned on the same day.", "fire_circumstances"),
++    )
++    ev_f = NG.Evidence(docs, fire_ila=True, requested=["stock register"])
++    ev_o = NG.Evidence(docs, fire_ila=False, requested=["stock register"])
++    for s, key in cases:
++        out_f, _ = NG.guard_text(s, ev_f, {"fire"}, key)
++        ok(out_f.strip() == "", "P10 Fire ILA removes: %r" % s)
++    ok(NG.guard_text("The stock register has not been furnished by the insured.", ev_f, {"fire"},
++                     "fire_observations")[0].strip() != "",
++       "P10 a requested document recorded as not received may be stated")
++    ev_site = NG.Evidence(docs + [("qz-jir.pdf", 2, "During the joint inspection the burnt stock was "
++                                                  "seen.")], fire_ila=True, incident_premises={"godown"})
++    out_s, _ = NG.guard_text("During the joint inspection at the godown premises, the burnt stock was seen.",
++                             ev_site, {"fire"}, "fire_observations")
++    ok("godown" not in out_s and "joint inspection" in out_s,
++       "P10 our inspection is never placed at an incident site the documents give elsewhere: %r" % out_s)
++    out_o, _ = NG.guard_text("The fire appears to be accidental in nature.", ev_o, {"fire"}, "fire_pp_cause")
++    ok(out_o.strip() == "The fire appears to be accidental in nature.",
++       "P10 outside the Fire ILA the Fire-only rules do not run")
++
++
++# ═══ P11 the real path: Builder == model == DOCX == PDF ═══════════════════════
++def p11():
++    import docx as _docx
++    from docx.enum.text import WD_ALIGN_PARAGRAPH
++    case = FX.fire_case()
++    case["repo"]["documents"].update(_item_repo()["documents"])
++    index(case["repo"])
++    case["fields"][RF.AFFECTED_ITEMS_STRUCTURED_KEY] = LIST_DOC
++    sid = "zqx_fire_presentation"
++    up = Path(TMP) / "uploads" / sid
++    up.mkdir(parents=True, exist_ok=True)
++    api = up / "_api_fields.json"
++    api.write_text(json.dumps({"causeLoss": "FLOOD", "estimatedLoss": "1300000", "grossLoss": "621550",
++                               "finalAssessedLoss": "430221", "caseStatus": "FINAL"}), encoding="utf-8")
++    before = hashlib.sha256(api.read_bytes()).hexdigest()
++    H = FX.Harness(case, sid)
++    H.prepare_narrative()
++    n0 = len(case["router"].calls)
++    handed = H.handed()
++    rep = H.generate(dict(handed))
++    d, p = H.render(rep)
++    d2, p2 = H.render(rep)
++    ok(len(case["router"].calls) == n0, "P11 GET, generation and two downloads: zero provider calls")
++    ok(hashlib.sha256(api.read_bytes()).hexdigest() == before, "P7 the original API payload file is untouched")
++    m = rep["fire_ila"]
++    c = claim(m)
++    dt, pt = flat(FX.docx_text(d)), flat(FX.pdf_text(p))
++    for name, t in (("DOCX", dt), ("PDF", pt)):
++        ok("LOSS CLAIMED" in t and "PROVISION AMOUNT" in t and t.find("LOSS CLAIMED") < t.find("PROVISION AMOUNT")
++           and "ESTIMATED LOSS (AS INTIMATED)" not in t and "INITIAL ESTIMATE" not in t,
++           "P11 %s: LOSS CLAIMED then PROVISION AMOUNT, no estimate rows" % name)
++        ok(flat(c["LOSS CLAIMED"]) in t, "P11 %s: LOSS CLAIMED as the model holds it" % name)
++        ok(t.count("E. Rikshaw") >= 2 and "Godown stock — not physically verified" in t,
++           "P11 %s: both entries of one name and the group heading print" % name)
++        ok(flat(paras(m, "insured_claim")) in t, "P11 %s: the Insured's Claim sentence prints" % name)
++    ok(json.loads(handed.get(AI.ROWS_KEY) or "[]") and [r["item"] for r in json.loads(handed[AI.ROWS_KEY])]
++       == ["E. Rikshaw", "E. Rikshaw", "Battery 12V", "Wire clip"], "P11 the Builder holds the same rows")
++    doc = _docx.Document(d)
++    claim_tbl = next((t for t in doc.tables if any(c.text.strip() == "LOSS CLAIMED" for row in t.rows
++                                                  for c in row.cells)), None)
++    ok(claim_tbl is not None, "P11 DOCX: the Claim Details table")
++    if claim_tbl is not None:
++        just = [p_.text[:30] for row in claim_tbl.rows for c in row.cells[1:] for p_ in c.paragraphs
++                if p_.text.strip() and p_.alignment == WD_ALIGN_PARAGRAPH.JUSTIFY]
++        ok(not just, "P11 DOCX: table values are left aligned, never justified: %s" % just[:4])
++    items = next((t for t in doc.tables if any("E. Rikshaw" in c.text for row in t.rows for c in row.cells)
++                  and len(t.columns) >= 3), None)
++    ok(items is not None, "P11 DOCX: the affected items table")
++    if items is not None:
++        from docx.oxml.ns import qn
++
++        def _pr(r, tag):
++            pr = r._tr.find(qn("w:trPr"))
++            return pr is not None and pr.find(qn(tag)) is not None
++        groups = [r for r in items.rows if len({id(c._tc) for c in r.cells}) == 1
++                  and "verified" in r.cells[0].text or r.cells[0].text.strip() == "Electrical fittings"]
++        ok(groups and all(_pr(r, "w:cantSplit") and all(p_.paragraph_format.keep_with_next
++                                                         for p_ in r.cells[0].paragraphs) for r in groups),
++           "P11 DOCX: a group heading never ends a page apart from its first item (%d headings)" % len(groups))
++        ok(any(_pr(r, "w:tblHeader") for r in items.rows[:2]),
++           "P11 DOCX: the column headings repeat on a continued page")
++
++
++section("P1. Claim Details", p1)
++section("P2. Insured's Claim", p2)
++section("P3. Excess", p3)
++section("P4. Sum Insured", p4)
++section("P5. Structured affected items", p5)
++section("P6. Claim bill arithmetic", p6)
++section("P7 / P8. API values, chronology and locations", p7_p8)
++section("P9. STATUS", p9)
++section("P10. The Fire narrative rules", p10)
++section("P11. The real path", p11)
++ok(FX.NET["calls"] == 0, "zero network / provider calls")
++print("\nfire ila presentation: %d checks, %d failed" % (CHECKS, len(FAILS)))
++sys.exit(1 if FAILS else 0)
+diff --git a/tools/test_fire_ila_statement_contract.py b/tools/test_fire_ila_statement_contract.py
+new file mode 100644
+index 0000000..ea5feb0
+--- /dev/null
++++ b/tools/test_fire_ila_statement_contract.py
+@@ -0,0 +1,735 @@
++"""tools/test_fire_ila_statement_contract.py -- the Fire ILA STATEMENT CONTRACT
++(statement_fidelity `fire-stmt-2` + repo_narrative.statement_path), offline.
++
++Zero network / provider calls: a scripted provider answers the full-statement
++transcription request PAGE BY PAGE from the fixtures below, whose approved English
++translations are written independently here; every other prompt comes from the
++report-quality fixture. The production path runs end to end: explicit narrative
++preparation -> GET (the Builder's hand-over) -> generation -> DOCX + PDF, and the
++REAL Builder's statement review through Streamlit AppTest.
++
++  S1  multi-page handwritten Hindi: complete, in order, first / last page facts,
++      hearsay, negation, uncertainty, money, names, the closing declaration;
++      letterhead / addressee / date / signature kept apart (not testimony, not
++      missing); the record's identity, hash, maker, date, pages, segments
++  S2  the quoted body in the Builder, the saved narrative asset, the report model,
++      DOCX and PDF == the approved translation (layout-only normalisation)
++  S3  section order; a pending review keeps the section, labelled BEFORE Quote;
++      the attribution names the maker and date as the statement records them
++  S4  saving / autosaving / editing / reopening / downloading is never approval;
++      an explicit approval of the exact text is, and it persists; an edit, a new
++      transcription or a replaced source withdraws it; FINAL never bypasses (a
++      case record saying FINAL included)
++  S5  hiding / deleting / emptying the section never satisfies the gate
++  S6  an English typed statement read from digital text verifies word for word
++  S7  bilingual; several makers never merged; no statement -> no section
++  S8  incomplete: a window the provider never completed is decomposed and the
++      missing page is marked WHERE it stands; detected-but-not-transcribed keeps
++      the section with its status
++  S9  the full-statement contract: a summary (even one naming every headline
++      fact), a duplicated and a reordered segment are detected; a summary-shaped
++      answer is refused
++  S10 generic sanitizers never touch the quotation; summaries elsewhere stay
++      attributed and never replace it; a statement edit marks them stale
++  S11 the REAL Builder: the review panel, the explicit Approve action, an edit
++      withdrawing it
++  S12 zero provider calls on GET / generation / rendering / repeated downloads
++"""
++from __future__ import annotations
++
++import copy
++import json
++import re
++import sys
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++for _p in (str(ROOT), str(ROOT / "tools"), str(ROOT / "frontend")):
++    if _p not in sys.path:
++        sys.path.insert(0, _p)
++sys.stdout.reconfigure(encoding="utf-8")
++
++from tools import _report_quality_fixture as FX  # noqa: E402
++
++TMP = FX.tmpdir("fire_stmt_contract_")
++FX.offline(TMP)
++
++from fastapi import HTTPException  # noqa: E402
++from backend.api import report as R  # noqa: E402
++from backend.rag import statement_fidelity as SF  # noqa: E402
++from backend.rag import repo_narrative as RN  # noqa: E402
++
++CHECKS, FAILS = 0, []
++
++
++def ok(cond, msg):
++    global CHECKS
++    CHECKS += 1
++    print(("  ok   " if cond else "  FAIL ") + msg)
++    if not cond:
++        FAILS.append(msg)
++
++
++def section(title, fn):
++    print("\n" + title)
++    try:
++        fn()
++    except Exception as e:                          # a crash is a failure, never a pass
++        import traceback
++        traceback.print_exc()
++        ok(False, "%s crashed: %s: %s" % (title, type(e).__name__, e))
++
++
++flat = FX.flat
++
++# ═══ Fixtures: the statements as their sources print them ════════════════════
++# A handwritten Hindi statement over three pages (a scan: never auto-verified).
++HI_DOC = "qz-proprietor-statement.pdf"
++HI_PAGES = {
++    1: ("QZZ TRADERS\nदिनांक: 06/10/2026\nसेवा में,\nशाखा प्रबंधक, क्यूज़ेड बीमा कंपनी\n"
++        "विषय: आग से हुए नुकसान के संबंध में बयान\n"
++        "मैं क्यूज़ेड कुमार, क्यूज़ेड ट्रेडर्स का प्रोपराइटर हूँ। दिनांक 04/10/2026 को शाम लगभग 5 बजे "
++        "हमारे गोदाम में आग लग गई।"),
++    2: ("मुझे पड़ोसी दुकानदार ने फोन पर बताया कि गोदाम से धुआँ निकल रहा है। मैं लगभग 10 मिनट में पहुँचा। "
++        "मैंने आग लगते हुए नहीं देखा। मेरे अनुसार आग शायद बिजली के शॉर्ट सर्किट से लगी होगी, लेकिन "
++        "मुझे पक्का नहीं पता। गोदाम में रखे [अस्पष्ट] और बैटरियाँ जल गईं। अनुमानित नुकसान लगभग "
++        "रु. 9,74,135/- है।"),
++    3: ("फायर ब्रिगेड को 101 पर फोन किया गया। उस समय गोदाम में कोई व्यक्ति नहीं था।\n"
++        "मैं घोषणा करता हूँ कि ऊपर दी गई जानकारी मेरी जानकारी के अनुसार सत्य है।\n"
++        "हस्ताक्षर\nक्यूज़ेड कुमार\nप्रोपराइटर"),
++}
++# The APPROVED English translation, paragraph by paragraph (first-page facts,
++# hearsay, negation, uncertainty, the figure, the last page and the declaration).
++HI_EN = [
++    "I, Qzz Kumar, am the proprietor of Qzz Traders. On 04/10/2026 at about 5 PM a fire broke out "
++    "in our godown.",
++    "I was told on the phone by a neighbouring shopkeeper that smoke was coming out of the godown. "
++    "I reached in about 10 minutes. I did not see the fire start. In my opinion the fire was possibly "
++    "caused by an electrical short circuit, but I do not know for certain. The [unclear] and the "
++    "batteries kept in the godown were burnt. The estimated loss is about Rs. 9,74,135/-.",
++    "The fire brigade was called on 101. Nobody was in the godown at that time.",
++    "I declare that the above information is true to the best of my knowledge.",
++]
++HI_EXPECTED = "\n\n".join(HI_EN)
++
++
++def _seg(kind, original, english=""):
++    return {"kind": kind, "original": original, "english": english, "unclear": []}
++
++
++HI_SEGMENTS = {
++    1: [_seg("letterhead", "QZZ TRADERS"), _seg("date", "दिनांक: 06/10/2026"),
++        _seg("addressee", "सेवा में,\nशाखा प्रबंधक, क्यूज़ेड बीमा कंपनी"),
++        _seg("heading", "विषय: आग से हुए नुकसान के संबंध में बयान"),
++        _seg("body", HI_PAGES[1].split("बयान\n", 1)[1], HI_EN[0])],
++    2: [dict(_seg("body", HI_PAGES[2], HI_EN[1]), unclear=["[unclear]"])],
++    3: [_seg("body", HI_PAGES[3].split("\n")[0], HI_EN[2]),
++        _seg("declaration", HI_PAGES[3].split("\n")[1], HI_EN[3]),
++        _seg("signature", "हस्ताक्षर\nक्यूज़ेड कुमार\nप्रोपराइटर")],
++}
++HI_META = {"maker_name": "Qzz Kumar", "maker_role": "Proprietor", "statement_date": "06/10/2026",
++           "source_language": "Hindi"}
++
++# A typed English statement over two pages (digital text: verifiable word for word).
++EN_DOC = "qz-guard-statement.txt"
++EN_BODY1 = ("I am working as security guard at the godown since 2023. On 04-10-2026 I was on day duty "
++            "at the gate. At about 4:45 PM I noticed smoke from the rear side of the godown. I did not "
++            "see anybody near the godown.")
++EN_BODY2 = ("I informed the proprietor on phone at about 4:50 PM. I was told by the driver that the fire "
++            "started near the battery rack, but I did not see it myself.")
++EN_DECL = "I declare that the above statement is true."
++EN_PAGES = {1: "Statement of Security Guard\n" + EN_BODY1,
++            2: EN_BODY2 + "\n" + EN_DECL + "\nSd/- Security Guard"}
++EN_SEGMENTS = {1: [_seg("heading", "Statement of Security Guard"), _seg("body", EN_BODY1, EN_BODY1)],
++               2: [_seg("body", EN_BODY2, EN_BODY2), _seg("declaration", EN_DECL, EN_DECL),
++                   _seg("signature", "Sd/- Security Guard")]}
++EN_META = {"maker_name": "", "maker_role": "Security Guard", "statement_date": "",
++           "source_language": "English"}
++EN_EXPECTED = "\n\n".join([EN_BODY1, EN_BODY2, EN_DECL])
++
++# A bilingual statement (Hindi and English in one account).
++BI_DOC = "qz-driver-statement.pdf"
++BI_SRC = ("मेरा नाम क्यूज़ेड सिंह है, मैं ड्राइवर हूँ। On 04/10/2026 I was loading batteries in the "
++          "godown till 4:30 PM. मैं 4:30 बजे गोदाम से निकल गया था। I did not smoke inside the godown.")
++BI_EN = ("My name is Qzz Singh, I am a driver. On 04/10/2026 I was loading batteries in the godown "
++         "till 4:30 PM. I left the godown at 4:30. I did not smoke inside the godown.")
++BI_SEGMENTS = {1: [_seg("body", BI_SRC, BI_EN)]}
++BI_META = {"maker_name": "Qzz Singh", "maker_role": "Driver", "statement_date": "",
++           "source_language": "Hindi and English"}
++
++STATEMENT_DOCS = {HI_DOC: (HI_PAGES, HI_SEGMENTS, HI_META),
++                  EN_DOC: (EN_PAGES, EN_SEGMENTS, EN_META),
++                  BI_DOC: ({1: BI_SRC}, BI_SEGMENTS, BI_META)}
++
++# Circumstances that summarise the statement ATTRIBUTED, and copy one sentence of it
++# word for word (which the contract removes: the full text is quoted in its section).
++CIRCUMSTANCES = (
++    "According to the written statement on record, the proprietor was told on the phone by a "
++    "neighbouring shopkeeper that smoke was coming out of the godown.\n\n"
++    "I declare that the above information is true to the best of my knowledge.")
++
++
++class Router(FX.ScriptRouter):
++    """The report-quality router, plus the FULL-STATEMENT request answered page by
++    page from the fixtures. `fail`: (document, page) whose request never completes;
++    `mode`: 'summary' | 'duplicate' | 'reorder' | 'refuse' answers."""
++
++    def __init__(self, fail=(), mode=""):
++        super().__init__()
++        self.fail, self.mode = set(fail), mode
++
++    def cached_complete(self, prompt, cache_context="", task="deep", max_tokens=2048, system="", **kw):
++        p = str(prompt or "")
++        if "Split the text into SEGMENTS" in p:
++            self.calls.append({"task": task, "max_tokens": max_tokens, "head": p[:120], "stmt": True})
++            doc = re.search(r"(?m)^DOCUMENT: (.+)$", p).group(1).strip()
++            pages = [int(x) for x in re.findall(r"(?m)^\[PAGE (\d+)\]$", p)]
++            if any((doc, pg) in self.fail for pg in pages):
++                return ""                              # the provider never completed it
++            _src, segs_by_page, meta = STATEMENT_DOCS[doc]
++            segs = [dict(g, page=pg) for pg in pages for g in segs_by_page.get(pg, [])]
++            body = [g for g in segs if g["kind"] == "body"]
++            if self.mode == "duplicate" and body:
++                segs = segs + [copy.deepcopy(body[0])]
++            if self.mode == "reorder" and len(body) > 1:
++                segs = [g for g in segs if g is not body[0] and g is not body[1]] + [body[1], body[0]]
++            if self.mode == "summary":
++                # every original kept, ONE short English summary naming every headline fact
++                segs = [dict(g, english="") for g in segs]
++                segs[-2 if len(segs) > 1 else -1]["english"] = (
++                    "On 04/10/2026 at about 5 PM a fire broke out in the godown, possibly due to a "
++                    "short circuit; the loss is about Rs. 9,74,135/-.")
++            if self.mode == "refuse":
++                segs = [dict(g, english="In brief, a fire broke out in the godown.") for g in segs]
++            return json.dumps({"found": True, "statements": [dict(meta, segments=segs)],
++                               "pages_without_statement_text": []}, ensure_ascii=False)
++        if "TRANSCRIBE the written STATEMENT" in p:
++            # the whole-case search (no candidate statement document): nothing found
++            self.calls.append({"task": task, "max_tokens": max_tokens, "head": p[:120], "stmt": True})
++            return json.dumps({"found": False})
++        if "CIRCUMSTANCES OF LOSS" in p and "Write the" in p:
++            self.calls.append({"task": task, "max_tokens": max_tokens, "head": p[:120]})
++            return CIRCUMSTANCES
++        return super().cached_complete(prompt, cache_context, task, max_tokens, system)
++
++
++def make_case(stmt_docs=(HI_DOC,), router=None, detected_only=(), case_status=None):
++    """The report-quality Fire case with `stmt_docs` as its statement documents (each
++    page in the bundle as the OCR / digital text the pipeline stored). A document in
++    `detected_only` is a statement whose extraction records it but whose pages hold
++    no stored text (an unreadable scan)."""
++    c = FX.fire_case()
++    repo = c["repo"]
++    repo["documents"].pop(FX.FIRE_STMT_FILE, None)
++    head = "===== DOCUMENT: %s (TYPE: STATEMENT) =====\n[p1]\n%s" % (FX.FIRE_STMT_FILE, FX.STATEMENT_EN)
++    bundle = repo["_cache_bundle"].replace(head, "").rstrip("\n")
++    for d in stmt_docs:
++        pages = STATEMENT_DOCS[d][0]
++        bundle += "\n===== DOCUMENT: %s (TYPE: STATEMENT) =====\n%s" % (
++            d, "\n".join("[p%d]\n%s" % (pg, t) for pg, t in sorted(pages.items())))
++        repo["documents"][d] = {"doc_type": "STATEMENT", "src_hash": "sha-" + d,
++                                "fields": {"statement_by": STATEMENT_DOCS[d][2]["maker_role"]}}
++    for d in detected_only:
++        bundle += "\n===== DOCUMENT: %s (TYPE: STATEMENT) =====\n[p1]\n" % d
++        repo["documents"][d] = {"doc_type": "STATEMENT", "src_hash": "sha-" + d,
++                                "fields": {"statement_by": "Proprietor", "statement_date": "06/10/2026"},
++                                "field_pages": {"statement_by": "1"}}
++    repo["_cache_bundle"] = bundle + "\n"
++    c["fields"].pop("fire_eyewitness", None)
++    if case_status:
++        c["fields"]["case_status"] = case_status
++    c["router"] = router or Router()
++    return c
++
++
++SIDS = iter("zqx_stmtc_%02d" % i for i in range(1, 99))
++
++
++def run_case(case):
++    H = FX.Harness(case, next(SIDS))
++    H.prepare_narrative()
++    return H
++
++
++def quotes(text):
++    """Every Quote ... Unquote body of a rendered text, flattened, in order."""
++    t = flat(text)
++    return [m.group(1).strip() for m in re.finditer(r"(?:^| )Quote (.*?) Unquote(?: |$)", t)]
++
++
++def stmt_sec(rep):
++    return next((s for s in rep["fire_ila"]["sections"] if s.get("key") == "eyewitness"), None)
++
++
++def generate(H, payload, **extra):
++    return H.generate(payload, **extra)
++
++
++def finalize_error(H, payload, **extra):
++    """The 409 detail of a FINAL issue, {} when it is issued."""
++    try:
++        H.generate(payload, finalize=True, **extra)
++        return {}
++    except HTTPException as e:
++        return e.detail if isinstance(e.detail, dict) else {"code": str(e.detail)}
++
++
++def approval_for(fields, idx=0, text=None, accept=True, who="QA Reviewer"):
++    rec = SF.container(fields.get(SF.STATEMENT_KEY))["statements"][idx]
++    return SF.make_approval(rec, fields.get(SF.text_key(idx)) if text is None else text,
++                            who, "2026-10-14T10:00:00", accept_marked_unreadable=accept)
++
++
++# ═══ S1 / S2 / S3 the multi-page Hindi statement end to end ═══════════════════
++STATE = {}
++
++
++def s1_s3():
++    case = make_case()
++    H = run_case(case)
++    r = case["router"]
++    handed = H.handed()
++    cont = SF.container(handed.get(SF.STATEMENT_KEY))
++    ok(cont.get("contract") == SF.CONTRACT and len(cont["statements"]) == 1,
++       "S1 one statement record under the current contract")
++    rec = cont["statements"][0]
++    ok(rec.get("source_document") == HI_DOC and rec.get("pages") == [1, 2, 3]
++       and rec.get("source_hash") == "sha-" + HI_DOC, "S1 identity: document, every page, content hash")
++    ok(rec.get("speaker_name") == "Qzz Kumar" and rec.get("speaker_role") == "Proprietor"
++       and rec.get("statement_date") == "06/10/2026", "S1 maker and date as the statement records them")
++    ok(rec.get("completeness") == SF.COMPLETE and not rec.get("missing_pages"),
++       "S1 every page accounted for: COMPLETE")
++    kinds = [g["kind"] for g in rec.get("segments") or []]
++    ok(kinds == ["letterhead", "date", "addressee", "heading", "body", "body", "body", "declaration",
++                 "signature"], "S1 ordered segments, metadata kept apart: %s" % kinds)
++    ok(all(m["kind"] not in ("body", "declaration") for m in rec.get("metadata_segments") or [])
++       and len(rec.get("metadata_segments") or []) == 5, "S1 letterhead / date / addressee / heading / "
++                                                         "signature are metadata, never testimony")
++    ok(flat(rec.get("translation_english")) == flat(HI_EXPECTED),
++       "S1 the record's English == the approved translation")
++    ok("QZZ TRADERS" not in rec["translation_english"] and "हस्ताक्षर" not in rec["transcription_original"],
++       "S1 letterhead and signature are not quoted")
++    fid = rec.get("fidelity") or {}
++    ok(fid.get("status") == SF.REQUIRES and fid.get("transcription_fidelity") == SF.UNVERIFIABLE,
++       "S1 a handwritten scan is never verified automatically")
++    ok(fid.get("complete_source_coverage") == SF.PASS and not fid.get("structure"),
++       "S1 the full-statement contract holds (coverage incl. metadata, no structural finding)")
++    # S2 the quoted body everywhere it lives
++    ok(flat(handed.get("fire_eyewitness")) == flat(HI_EXPECTED), "S2 Builder: the complete English statement")
++    asset = Path(TMP) / "uploads" / H.sid / "reports" / "ILA.narrative.json"
++    saved = json.loads(asset.read_text(encoding="utf-8")) if asset.exists() else {}
++    saved_f = saved.get("fields") or saved
++    ok(flat(saved_f.get("fire_eyewitness")) == flat(HI_EXPECTED)
++       and SF.container(saved_f.get(SF.STATEMENT_KEY))["statements"][0]["translation_english"]
++       == rec["translation_english"], "S2 the saved narrative asset holds the same statement")
++    rep = H.generate(dict(handed))
++    sec = stmt_sec(rep)
++    ok(sec is not None and flat(" ".join(sec["blocks"][0]["quote"])) == flat(HI_EXPECTED),
++       "S2 report model: the quotation == the approved translation")
++    ok(len(sec["blocks"][0]["quote"]) == 4, "S2 the substantive paragraph sequence is kept (4 paragraphs)")
++    docx, pdf = H.render(rep)
++    dt, pt = FX.docx_text(docx), FX.pdf_text(pdf)
++    for name, t in (("DOCX", dt), ("PDF", pt)):
++        q = quotes(t)
++        ok(len(q) == 1 and q[0] == flat(HI_EXPECTED), "S2 %s: Quote ... Unquote == the approved translation"
++           % name)
++        ft = flat(t)
++        ci, si, ni = ft.find("CIRCUMSTANCES OF LOSS"), ft.find("STATEMENT OF EYEWITNESS"), ft.find("NATURE & EXTENT")
++        ok(0 <= ci < si < ni, "S3 %s: CIRCUMSTANCES -> STATEMENT OF EYEWITNESS -> NATURE & EXTENT" % name)
++        qi = ft.find("Quote ", si)
++        ok(si < ft.find(SF.DRAFT_NOTE, si) < qi, "S3 %s: the draft label prints BEFORE Quote" % name)
++        intro = ft[si:qi]
++        ok("Written statement of Qzz Kumar, Proprietor, dated 06-10-2026." in intro
++           and "Full English translation of the written statement (original in Hindi):" in intro,
++           "S3 %s: attribution names the maker and date the statement records: %r" % (name, intro[:200]))
++        ok(not re.search(r"(?i)we (?:met|recorded)|during (?:our|the) survey", intro),
++           "S3 %s: never 'during our survey we met / recorded'" % name)
++        ok(SF.DRAFT_NOTE not in (q[0] if q else ""), "S3 %s: the label is not part of the quotation" % name)
++    keys = [s.get("key") for s in rep["fire_ila"]["sections"] if s]
++    ok(keys.index("circumstances") + 1 == keys.index("eyewitness") == keys.index("nature") - 1,
++       "S3 report model order: circumstances, eyewitness, nature")
++    rel = rep.get("release") or {}
++    ok(rel.get("state") == "DRAFT_STATEMENT_REVIEW_PENDING"
++       and {b["code"] for b in rel.get("statement_blockers") or []}
++       == {"STATEMENT_REVIEW_REQUIRED", "STATEMENT_UNREADABLE_UNRESOLVED"},
++       "S3 a pending review is a DRAFT with its reasons: %s" % rel.get("statement_blockers"))
++    STATE.update(H=H, case=case, handed=handed, rec=rec, rep=rep, router=r)
++
++
++# ═══ S4 / S5 the review workflow and the release gate ═════════════════════════
++def s4_s5():
++    H, handed, r = STATE["H"], STATE["handed"], STATE["router"]
++    n0 = len(r.calls)
++    # saving / autosaving / reopening / downloading the Builder's own values: no approval
++    rep = H.generate(dict(handed))
++    H.render(rep)
++    H.render(rep)
++    ok({b["code"] for b in rep["release"]["statement_blockers"]} >= {"STATEMENT_REVIEW_REQUIRED"},
++       "S4 an autosave of the handed statement is no approval")
++    err = finalize_error(H, dict(handed))
++    ok(err.get("code") == "STATEMENT_REVIEW_REQUIRED" and "Statement review" in str(err.get("detail")),
++       "S4 FINAL is refused with an actionable reason: %s" % str(err.get("detail"))[:160])
++    # the case record saying FINAL never bypasses the report's own gate
++    ok(finalize_error(H, dict(handed, case_status="FINAL")).get("code") == "STATEMENT_REVIEW_REQUIRED",
++       "S4 a case record status FINAL does not bypass the review")
++    # an echoed copy of the statement RECORD is never an edit (it is derived, not typed)
++    stale = SF.container(handed[SF.STATEMENT_KEY])
++    stale["statements"][0]["translation_english"] = "QA stale record text."
++    rep_r = H.generate(dict(handed, **{SF.STATEMENT_KEY: json.dumps(stale)}))
++    ok("QA stale record text" not in json.dumps(rep_r["raw_fields"].get(SF.STATEMENT_KEY), ensure_ascii=False),
++       "S4 a statement record posted back by the Builder never replaces the current one")
++    # an EDIT of the text (manual provenance) is a new translation, not an approval
++    edited = dict(handed, fire_eyewitness=handed["fire_eyewitness"].replace("about 10 minutes",
++                                                                             "about ten minutes"))
++    rep_e = H.generate(edited)
++    ok("about ten minutes" in " ".join(stmt_sec(rep_e)["blocks"][0]["quote"])
++       and SF.DRAFT_NOTE in stmt_sec(rep_e)["blocks"][0]["note"],
++       "S4 an edited statement prints as typed, still labelled a draft")
++    ok(finalize_error(H, edited).get("code") == "STATEMENT_REVIEW_REQUIRED",
++       "S4 manual provenance alone is never proof of a faithful translation")
++    ok(len(r.calls) == n0, "S12 every generation / render above made zero provider calls")
++
++    # the APPROVAL on a fresh case (the Builder posts what it holds)
++    case2 = make_case()
++    H2 = run_case(case2)
++    h2 = H2.handed()
++    n2 = len(case2["router"].calls)
++    # an explicit approval WITHOUT accepting the marked passage still waits for it
++    rep_a = H2.generate(dict(h2, **{SF.APPROVAL_KEY: json.dumps([approval_for(h2, accept=False)])}))
++    ok([b["code"] for b in rep_a["release"]["statement_blockers"]] == ["STATEMENT_UNREADABLE_UNRESOLVED"],
++       "S4 an approval that does not accept the [unclear] passage leaves it open")
++    # the explicit approval of exactly this text, accepting the marked passage
++    appr = approval_for(h2)
++    approved = dict(h2, **{SF.APPROVAL_KEY: json.dumps([appr])})
++    rep_ok = H2.generate(approved)
++    sec = stmt_sec(rep_ok)
++    ok(not rep_ok["release"]["statement_blockers"] and rep_ok["release"]["state"] == "DRAFT",
++       "S4 the explicit approval clears the statement")
++    ok(not sec["blocks"][0]["note"] and sec["blocks"][0]["verification"] == SF.HUMAN_APPROVED,
++       "S4 an approved statement carries no draft label")
++    ok("[unclear]" in " ".join(sec["blocks"][0]["quote"]),
++       "S4 accepting an unreadable passage keeps its marker, nothing is manufactured")
++    ok(not finalize_error(H2, approved), "S4 FINAL issues once the statement is approved")
++    d1, p1 = H2.render(rep_ok)
++    for name, t in (("DOCX", FX.docx_text(d1)), ("PDF", FX.pdf_text(p1))):
++        ok(SF.DRAFT_NOTE not in flat(t) and quotes(t) == [flat(HI_EXPECTED)],
++           "S4 %s: the approved statement prints unlabelled and complete" % name)
++    # the approval persists: reopening (a fresh read) + the same approval record
++    again = H2.handed()
++    ok(not H2.generate(dict(again, **{SF.APPROVAL_KEY: json.dumps([appr])}))["release"]["statement_blockers"],
++       "S4 the approval persists for the exact version across a reopen")
++    # a layout-only change (line wraps, spacing) keeps it
++    wrapped = dict(approved, fire_eyewitness=approved["fire_eyewitness"].replace(". ", ".\n", 2))
++    ok(not H2.generate(wrapped)["release"]["statement_blockers"], "S4 a layout-only change keeps the approval")
++    # a new transcription (the original text changed) withdraws it
++    f_tx = dict(approved)
++    cont = SF.container(f_tx[SF.STATEMENT_KEY])
++    cont["statements"][0]["transcription_original"] = cont["statements"][0]["transcription_original"].replace(
++        "10 मिनट", "दस मिनट")
++    f_tx[SF.STATEMENT_KEY] = json.dumps(cont, ensure_ascii=False)
++    v_tx = SF.statement_views(f_tx)[0]
++    ok(v_tx["verification"] == SF.PENDING_REVIEW and any("transcription" in x for x in v_tx["approval_rejected"]),
++       "S4 a changed transcription withdraws the approval: %s" % v_tx["approval_rejected"])
++    # a REPLACED source document (another content hash) withdraws it
++    case2["repo"]["documents"][HI_DOC]["src_hash"] = "sha-replaced"
++    codes = {b["code"] for b in H2.generate(approved)["release"]["statement_blockers"]}
++    ok({"STATEMENT_SOURCE_CHANGED", "STATEMENT_REVIEW_REQUIRED"} <= codes,
++       "S4 a replaced source document withdraws the approval: %s" % sorted(codes))
++    case2["repo"]["documents"][HI_DOC]["src_hash"] = "sha-" + HI_DOC
++    ok(not H2.generate(approved)["release"]["statement_blockers"], "S4 ... restored, the approval holds again")
++    # S5 hiding / deleting the section never satisfies the gate
++    for label, extra in (("hidden", {"hidden_sections": ["3. REPORT NARRATIVE"]}),
++                         ("deleted", {"deleted_fields": {"3. REPORT NARRATIVE": ["fire_eyewitness"]}})):
++        err = finalize_error(H2, approved, **extra)
++        ok(err.get("code") == "STATEMENT_REVIEW_REQUIRED"
++           and any(b["code"] == "STATEMENT_SECTION_REMOVED" for b in err.get("statement_blockers") or []),
++           "S5 a %s statement section blocks FINAL (STATEMENT_SECTION_REMOVED)" % label)
++    # a word changed after the approval withdraws it (this edit persists in the case)
++    changed = dict(approved, fire_eyewitness=approved["fire_eyewitness"].replace("Nobody", "No one"))
++    rep_c = H2.generate(changed)
++    ok("STATEMENT_REVIEW_REQUIRED" in {b["code"] for b in rep_c["release"]["statement_blockers"]},
++       "S4 an edit after the approval withdraws it")
++    err = finalize_error(H2, dict(approved, fire_eyewitness=""))
++    ok(err.get("code") == "STATEMENT_REVIEW_REQUIRED"
++       and any(b["code"] == "STATEMENT_SECTION_REMOVED" for b in err.get("statement_blockers") or []),
++       "S5 an emptied statement section blocks FINAL (STATEMENT_SECTION_REMOVED)")
++    ok(len(case2["router"].calls) == n2, "S12 approvals, generations and renders made zero provider calls")
++
++
++# ═══ S6 / S7 English typed, bilingual, several makers, none ═══════════════════
++def s6_s7():
++    case = make_case((HI_DOC, EN_DOC, BI_DOC))
++    H = run_case(case)
++    handed = H.handed()
++    cont = SF.container(handed.get(SF.STATEMENT_KEY))
++    docs = [r["source_document"] for r in cont["statements"]]
++    ok(sorted(docs) == sorted([HI_DOC, EN_DOC, BI_DOC]), "S7 three makers, three statements: %s" % docs)
++    idx = {d: i for i, d in enumerate(docs)}
++    views = {v["record"]["source_document"]: v for v in SF.statement_views(handed)}
++    ok(views[EN_DOC]["verification"] == SF.AUTO_VERIFIED and not views[EN_DOC]["blockers"],
++       "S6 a typed English statement read from digital text is verified word for word")
++    ok(flat(handed.get(SF.text_key(idx[EN_DOC]))) == flat(EN_EXPECTED),
++       "S6 the English statement is its own transcription (body + declaration)")
++    ok(views[BI_DOC]["verification"] == SF.PENDING_REVIEW, "S7 a bilingual statement needs review")
++    rep = H.generate(dict(handed))
++    blocks = stmt_sec(rep)["blocks"]
++    ok(len(blocks) == 3, "S7 one block per maker, never merged")
++    docx, pdf = H.render(rep)
++    for name, t in (("DOCX", FX.docx_text(docx)), ("PDF", FX.pdf_text(pdf))):
++        q = quotes(t)
++        ok(sorted(q) == sorted([flat(HI_EXPECTED), flat(EN_EXPECTED), flat(BI_EN)]),
++           "S7 %s: each maker's complete statement between its own Quote / Unquote" % name)
++        ft = flat(t)
++        ok("Written statement of the security guard." in ft and "Written statement of Qzz Singh, Driver."
++           in ft and "(original in Hindi and English)" in ft,
++           "S7 %s: each block attributed to its own maker" % name)
++        ok(ft.count(SF.DRAFT_NOTE) == 2 and SF.DRAFT_NOTE_EN not in ft,
++           "S7 %s: the two translations awaiting review are labelled, the verified one is not" % name)
++    # FINAL waits for BOTH translations, not the verified one
++    err = finalize_error(H, dict(handed))
++    ok(err.get("code") == "STATEMENT_REVIEW_REQUIRED" and len(err.get("statement_blockers") or []) >= 2,
++       "S7 FINAL waits for every maker's review")
++    apprs = [approval_for(handed, idx[HI_DOC]), approval_for(handed, idx[BI_DOC])]
++    ok(not finalize_error(H, dict(handed, **{SF.APPROVAL_KEY: json.dumps(apprs)})),
++       "S7 both approvals (the English one verified) -> FINAL")
++    # no statement at all: no section, no empty Quote / Unquote, no gate
++    c0 = make_case(())
++    H0 = run_case(c0)
++    h0 = H0.handed()
++    rep0 = H0.generate(dict(h0))
++    d0, p0 = H0.render(rep0)
++    ok(stmt_sec(rep0) is None and not rep0["release"]["statement_blockers"],
++       "S7 no statement on record: no section, nothing to review")
++    ok(all("Quote" not in flat(t).split() and "STATEMENT OF EYEWITNESS" not in flat(t)
++           for t in (FX.docx_text(d0), FX.pdf_text(p0))), "S7 no fabricated / empty Quote ... Unquote")
++    ok(any(c.get("stmt") for c in c0["router"].calls), "S7 the case was searched once for a statement")
++
++
++# ═══ S8 incomplete and detected-but-not-transcribed ═══════════════════════════
++def s8():
++    case = make_case(router=Router(fail={(HI_DOC, 2)}))
++    H = run_case(case)
++    calls = [c for c in case["router"].calls if c.get("stmt")]
++    ok(len(calls) == 4, "S8 the incomplete window is decomposed into its pages (1 + 3 requests): %d"
++       % len(calls))
++    handed = H.handed()
++    rec = SF.container(handed[SF.STATEMENT_KEY])["statements"][0]
++    ok(rec.get("completeness") == SF.INCOMPLETE and rec.get("missing_pages") == [2],
++       "S8 the page never completed is MISSING, never 'ready'")
++    paras = [x for x in rec["translation_english"].split("\n\n") if x.strip()]
++    ok(paras == [HI_EN[0], "[source page 2 not transcribed]", HI_EN[2], HI_EN[3]],
++       "S8 the hole is marked where the page stands: %s" % [p[:30] for p in paras])
++    rep = H.generate(dict(handed))
++    note = " ".join(stmt_sec(rep)["blocks"][0]["note"])
++    ok("page(s) 2" in note and "not the complete statement" in note and SF.DRAFT_NOTE in note,
++       "S8 the specific completeness status prints before Quote")
++    ok("STATEMENT_INCOMPLETE" in {b["code"] for b in rep["release"]["statement_blockers"]},
++       "S8 FINAL waits for the complete statement")
++    ok("9,74,135" not in json.dumps(stmt_sec(rep), ensure_ascii=False),
++       "S8 nothing of the missing page is invented")
++    # a statement the documents record but whose pages hold no readable text
++    c2 = make_case((), detected_only=("qz-unreadable-statement.pdf",))
++    H2 = run_case(c2)
++    h2 = H2.handed()
++    rep2 = H2.generate(dict(h2))
++    sec2 = stmt_sec(rep2)
++    ok(sec2 is not None and not sec2["blocks"][0]["quote"]
++       and "not yet been transcribed" in " ".join(sec2["blocks"][0]["intro"]),
++       "S8 detected but not transcribed: the section stays with its status, no empty quotation")
++    ok("STATEMENT_NOT_TRANSCRIBED" in {b["code"] for b in rep2["release"]["statement_blockers"]},
++       "S8 ... and FINAL waits for it")
++    d2, p2 = H2.render(rep2)
++    for name, t in (("DOCX", FX.docx_text(d2)), ("PDF", FX.pdf_text(p2))):
++        ok("STATEMENT OF EYEWITNESS" in flat(t) and not quotes(t),
++           "S8 %s: the section prints its status, never Quote ... Unquote" % name)
++    # an explicit regeneration whose statement read comes back incomplete never
++    # replaces the complete statement already on record
++    c3 = make_case()
++    H3 = run_case(c3)
++    c3["router"].fail = {(HI_DOC, 2)}
++    n3 = len(c3["router"].calls)
++    R.prepare_report_narrative(H3.sid, regenerate=True, **H3.args())
++    ok(len(c3["router"].calls) > n3, "S8 the explicit regeneration ran (billed by design)")
++    h3 = H3.handed()
++    rec3 = SF.container(h3[SF.STATEMENT_KEY])["statements"][0]
++    ok(rec3.get("completeness") == SF.COMPLETE and flat(h3.get("fire_eyewitness")) == flat(HI_EXPECTED),
++       "S8 an incomplete regeneration never replaces the complete statement on record")
++    ok("STATEMENT_REGENERATION_KEPT" in str(h3.get("_coverage_notes") or ""),
++       "S8 ... and every read names it to the surveyor")
++
++
++# ═══ S9 the full-statement contract ═══════════════════════════════════════════
++def s9():
++    for mode, code in (("summary", "TRANSLATION_SHORTER_THAN_SOURCE"), ("duplicate", "DUPLICATED_SEGMENT"),
++                       ("reorder", "REORDERED_SEGMENTS")):
++        case = make_case(router=Router(mode=mode))
++        H = run_case(case)
++        handed = H.handed()
++        recs = SF.container(handed[SF.STATEMENT_KEY])["statements"]
++        found = [f["code"] for r in recs for f in (r.get("fidelity") or {}).get("structure") or []]
++        ok(code in found, "S9 a %s answer is detected (%s): %s" % (mode, code, found))
++        ok(all((r.get("fidelity") or {}).get("contract") == SF.FAIL for r in recs if r.get("fidelity")),
++           "S9 ... the full-statement contract FAILS for it")
++        rep = H.generate(dict(handed))
++        ok("STATEMENT_REVIEW_REQUIRED" in {b["code"] for b in rep["release"]["statement_blockers"]},
++           "S9 ... and it cannot be issued without the surveyor's review")
++    # the summary names every headline fact and still fails
++    s = ("On 04/10/2026 at about 5 PM a fire broke out in the godown, possibly due to a short circuit; "
++         "the loss is about Rs. 9,74,135/-.")
++    rec = {"source_language": "Hindi", "transcription_original": "\n\n".join(HI_PAGES.values()),
++           "translation_english": s}
++    ok([f["code"] for f in SF.structure_findings(rec, "\n".join(HI_PAGES.values()))]
++       == ["TRANSLATION_SHORTER_THAN_SOURCE"], "S9 a summary naming every headline fact fails the contract")
++    ok(not SF.structure_findings({"source_language": "Hindi", "translation_english": HI_EXPECTED,
++                                  "transcription_original": "\n\n".join(
++                                      g["original"] for p in (1, 2, 3) for g in HI_SEGMENTS[p]
++                                      if g["kind"] in ("body", "declaration"))},
++                                 "\n".join(HI_PAGES.values())),
++       "S9 the approved translation passes it")
++    # a summary-shaped answer is refused outright; presence is never lost
++    case = make_case(router=Router(mode="refuse"))
++    H = run_case(case)
++    handed = H.handed()
++    ok(not SF.container(handed.get(SF.STATEMENT_KEY))["statements"],
++       "S9 an answer that opens like a summary is never stored as the statement")
++    rep = H.generate(dict(handed))
++    sec = stmt_sec(rep)
++    ok(sec is not None and not sec["blocks"][0]["quote"]
++       and "STATEMENT_NOT_TRANSCRIBED" in {b["code"] for b in rep["release"]["statement_blockers"]},
++       "S9 ... the statement on record keeps its section with the not-transcribed status")
++
++
++# ═══ S10 sanitizers, summaries elsewhere, stale summaries ═════════════════════
++def s10():
++    H, handed = STATE["H"], STATE["handed"]
++    rep = STATE["rep"]
++    quote = " ".join(stmt_sec(rep)["blocks"][0]["quote"])
++    for tok in ("Rs. 9,74,135/-", "Qzz Kumar", "Qzz Traders", "04/10/2026", "101", "I did not see the fire start",
++                "but I do not know for certain", "possibly caused", "I was told on the phone"):
++        ok(tok in quote, "S10 the quotation keeps %r untouched (money / names / dates / negation / hearsay)" % tok)
++    circ = handed.get("fire_circumstances") or ""
++    ok("According to the written statement on record, the proprietor was told on the phone" in circ,
++       "S10 Circumstances keep the ATTRIBUTED summary of the statement")
++    ok("I declare that the above information" not in circ,
++       "S10 a statement sentence copied word for word outside the quote is removed")
++    ok(flat(handed["fire_eyewitness"]) == flat(HI_EXPECTED), "S10 the summary never replaces the quotation")
++    views = SF.statement_views(handed)
++    ok(views and not views[0]["stale_summaries"], "S10 the summaries were written from this text")
++    edited = dict(handed, fire_eyewitness=handed["fire_eyewitness"].replace("about 10 minutes", "about 20 minutes"))
++    pv = {"fire_eyewitness": {"source": "manual"}}
++    ok(SF.statement_views(edited, pv)[0]["stale_summaries"],
++       "S10 a statement edit marks the summaries written from it stale")
++    rev = json.loads(R.compose_fire_ila({"raw_fields": R._apply_fmt(dict(edited)), "field_provenance": pv})
++                     ["values"]["_statement_review"])
++    ok(rev and rev[0].get("stale_summaries") is True, "S10 ... and the Builder is told")
++
++
++# ═══ S11 the REAL Builder's statement review (AppTest) ════════════════════════
++def s11():
++    import requests
++
++    class _Resp:
++        status_code = 200
++        content = b""
++        headers = {}
++
++        def __init__(self, data):
++            self._d = data
++
++        def raise_for_status(self):
++            return None
++
++        def json(self):
++            return self._d
++
++    def _route(method, url, **kw):
++        path = url.split("/api", 1)[-1].split("?")[0]
++        if path == "/health":
++            return {"status": "ok", "llm_available": True, "mode": "cloud", "provider": "x",
++                    "models": ["m"], "llm_failures": 0, "degraded": False}
++        if path == "/credits":
++            return {"budget_usd": 25, "spent_usd": 1, "left_usd": 24, "low": False, "exhausted": False,
++                    "degraded": False, "llm_failures": 0}
++        if path == "/workspaces":
++            return {"workspaces": ["zqx_stmt_builder"]}
++        if path == "/case/list":
++            return {"cases": []}
++        if path.startswith("/workspace/") and path.endswith("/files"):
++            return {"files": [{"name": "qz-proprietor-statement.pdf", "indexed": True, "fields": 3}]}
++        if path.startswith("/overrides/") and path.endswith("/clauses"):
++            return {"candidates": [], "selections": []}
++        if path.startswith("/overrides/"):
++            return {"overrides": {}, "field_overrides": {}, "header_overrides": {}}
++        if path.startswith("/photos"):
++            return {"photos": []}
++        return {}
++    real = (requests.get, requests.post, requests.delete)
++    requests.get = lambda url, **kw: _Resp(_route("GET", url, **kw))
++    requests.post = lambda url, **kw: _Resp(_route("POST", url, **kw))
++    requests.delete = lambda url, **kw: _Resp(_route("DELETE", url, **kw))
++    try:
++        from streamlit.testing.v1 import AppTest
++        # a fresh case: what the Builder is handed, untouched by any earlier edit
++        H3 = run_case(make_case())
++        handed = H3.handed()
++        at = AppTest.from_file(str(ROOT / "frontend" / "app.py"), default_timeout=180)
++        at.session_state["session_id"] = "zqx_stmt_builder"
++        for k, v in {"page": "report", "rb_step": 3, "rb_department": "Fire", "rb_report_type": "ILA",
++                     "rb_sub_type": "Fire", "rb_prefetch_status": "ready",
++                     "rb_fields": copy.deepcopy(handed)}.items():
++            at.session_state[k] = v
++        at.run()
++        ok(not at.exception, "S11 the Fire Builder renders: %s" % [str(e.value)[:160] for e in at.exception])
++        texts = {w.key: w for w in at.text_area}
++        tw = texts.get("stmt_text_fire_eyewitness")
++        ok(tw is not None and flat(tw.value) == flat(HI_EXPECTED),
++           "S11 the review shows the complete English text, editable")
++        ok(texts.get("stmt_orig_fire_eyewitness") is not None
++           and "क्यूज़ेड" in texts["stmt_orig_fire_eyewitness"].value,
++           "S11 ... beside the original transcription")
++        ok(any("requires source verification" in str(w.value) for w in at.warning),
++           "S11 the draft state is shown")
++        who = next((w for w in at.text_input if w.key == "stmt_who_fire_eyewitness"), None)
++        cb = next((w for w in at.checkbox if w.key == "stmt_ok_fire_eyewitness"), None)
++        acc = next((w for w in at.checkbox if w.key == "stmt_acc_fire_eyewitness"), None)
++        btn = next((b for b in at.button if "Approve this translation" in str(b.label)), None)
++        ok(all(x is not None for x in (who, cb, acc, btn)),
++           "S11 the explicit approval form (reviewer, comparison, unreadable passages)")
++        ok(not json.loads(at.session_state["rb_fields"].get(SF.APPROVAL_KEY) or "[]"),
++           "S11 opening / rendering the Builder approves nothing")
++        who.set_value("QA Reviewer")
++        cb.check()
++        acc.check()
++        btn.click()
++        at.run()
++        recs = json.loads(at.session_state["rb_fields"].get(SF.APPROVAL_KEY) or "[]")
++        ok(len(recs) == 1 and recs[0].get("translation_sha") == SF.text_sha(handed["fire_eyewitness"])
++           and recs[0].get("reviewed_by") == "QA Reviewer" and recs[0].get("accept_marked_unreadable"),
++           "S11 Approve writes ONE review record bound to the text on screen")
++        rep = H3.generate(dict(at.session_state["rb_fields"]))
++        ok(not rep["release"]["statement_blockers"], "S11 the backend accepts the Builder's approval")
++        tw = next(w for w in at.text_area if w.key == "stmt_text_fire_eyewitness")
++        tw.set_value(handed["fire_eyewitness"].replace("Nobody", "No one"))
++        at.run()
++        ok(any("Earlier approval withdrawn" in str(c.value) for c in at.caption),
++           "S11 an edit after the approval withdraws it on screen")
++        rep2 = H3.generate(dict(at.session_state["rb_fields"],
++                                        fire_eyewitness=handed["fire_eyewitness"].replace("Nobody", "No one")))
++        ok("STATEMENT_REVIEW_REQUIRED" in {b["code"] for b in rep2["release"]["statement_blockers"]},
++           "S11 ... and the backend agrees")
++    except ImportError as e:                      # streamlit missing: say so, never pass
++        ok(False, "S11 AppTest unavailable: %s" % e)
++    finally:
++        requests.get, requests.post, requests.delete = real
++
++
++section("S1 / S2 / S3. A multi-page handwritten Hindi statement, end to end", s1_s3)
++section("S4 / S5. Review workflow and the release gate", s4_s5)
++section("S6 / S7. English typed, bilingual, several makers, none", s6_s7)
++section("S8. Incomplete and not transcribed", s8)
++section("S9. The full-statement contract", s9)
++section("S10. Sanitizers, summaries elsewhere, stale summaries", s10)
++section("S11. The real Builder's statement review", s11)
++ok(FX.NET["calls"] == 0, "S12 zero network / provider calls")
++print("\nfire ila statement contract: %d checks, %d failed" % (CHECKS, len(FAILS)))
++sys.exit(1 if FAILS else 0)

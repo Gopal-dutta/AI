@@ -1,0 +1,439 @@
+
+A  policy_ontology.json
+  PASS  A  recognition: unique, snake/upper case
+  PASS  A  recognition declares kind + doc
+  PASS  A  recognition_level: unique, snake/upper case
+  PASS  A  recognition_level declares kind + doc
+  PASS  A  program_family: unique, snake/upper case
+  PASS  A  program_family declares kind + doc
+  PASS  A  section_family: unique, snake/upper case
+  PASS  A  section_family declares kind + doc
+  PASS  A  section_interest: unique, snake/upper case
+  PASS  A  section_interest declares kind + doc
+  PASS  A  section_role: unique, snake/upper case
+  PASS  A  section_role declares kind + doc
+  PASS  A  insuring_status: unique, snake/upper case
+  PASS  A  insuring_status declares kind + doc
+  PASS  A  subject_matter: unique, snake/upper case
+  PASS  A  subject_matter declares kind + doc
+  PASS  A  property_category: unique, snake/upper case
+  PASS  A  property_category declares kind + doc
+  PASS  A  location_type: unique, snake/upper case
+  PASS  A  location_type declares kind + doc
+  PASS  A  coverage_basis: unique, snake/upper case
+  PASS  A  coverage_basis declares kind + doc
+  PASS  A  valuation_basis: unique, snake/upper case
+  PASS  A  valuation_basis declares kind + doc
+  PASS  A  aggregation_basis: unique, snake/upper case
+  PASS  A  aggregation_basis declares kind + doc
+  PASS  A  value_concept: unique, snake/upper case
+  PASS  A  value_concept declares kind + doc
+  PASS  A  never_operative_primary: unique, snake/upper case
+  PASS  A  never_operative_primary declares kind + doc
+  PASS  A  policy_side_concepts: unique, snake/upper case
+  PASS  A  policy_side_concepts declares kind + doc
+  PASS  A  limit_type: unique, snake/upper case
+  PASS  A  limit_type declares kind + doc
+  PASS  A  value_state: unique, snake/upper case
+  PASS  A  value_state declares kind + doc
+  PASS  A  currency_status: unique, snake/upper case
+  PASS  A  currency_status declares kind + doc
+  PASS  A  provision_type: unique, snake/upper case
+  PASS  A  provision_type declares kind + doc
+  PASS  A  wording_status: unique, snake/upper case
+  PASS  A  wording_status declares kind + doc
+  PASS  A  addon_state: unique, snake/upper case
+  PASS  A  addon_state declares kind + doc
+  PASS  A  addon_dimension: unique, snake/upper case
+  PASS  A  addon_dimension declares kind + doc
+  PASS  A  exclusion_engagement: unique, snake/upper case
+  PASS  A  exclusion_engagement declares kind + doc
+  PASS  A  exclusion_effect: unique, snake/upper case
+  PASS  A  exclusion_effect declares kind + doc
+  PASS  A  warranty_compliance: unique, snake/upper case
+  PASS  A  warranty_compliance declares kind + doc
+  PASS  A  tri_state: unique, snake/upper case
+  PASS  A  tri_state declares kind + doc
+  PASS  A  sublimit_state: unique, snake/upper case
+  PASS  A  sublimit_state declares kind + doc
+  PASS  A  excess_status: unique, snake/upper case
+  PASS  A  excess_status declares kind + doc
+  PASS  A  operative_value_status: unique, snake/upper case
+  PASS  A  operative_value_status declares kind + doc
+  PASS  A  coverage_status: unique, snake/upper case
+  PASS  A  coverage_status declares kind + doc
+  PASS  A  claim_admissibility: unique, snake/upper case
+  PASS  A  claim_admissibility declares kind + doc
+  PASS  A  reason_code: unique, snake/upper case
+  PASS  A  reason_code declares kind + doc
+  PASS  A  document_role: unique, snake/upper case
+  PASS  A  document_role declares kind + doc
+  PASS  A  document_subrole: unique, snake/upper case
+  PASS  A  document_subrole declares kind + doc
+  PASS  A  temporal_trigger: unique, snake/upper case
+  PASS  A  temporal_trigger declares kind + doc
+  PASS  A  status_at_loss: unique, snake/upper case
+  PASS  A  status_at_loss declares kind + doc
+  PASS  A  risk_stage: unique, snake/upper case
+  PASS  A  risk_stage declares kind + doc
+  PASS  A  normalized_peril: unique, snake/upper case
+  PASS  A  normalized_peril declares kind + doc
+  PASS  A  expense_head: unique, snake/upper case
+  PASS  A  expense_head declares kind + doc
+  PASS  A  relation_type: unique, snake/upper case
+  PASS  A  relation_type declares kind + doc
+  PASS  A  effect_relation_types: unique, snake/upper case
+  PASS  A  effect_relation_types declares kind + doc
+  PASS  A  relation_strength: unique, snake/upper case
+  PASS  A  relation_strength declares kind + doc
+  PASS  A  scope_match: unique, snake/upper case
+  PASS  A  scope_match declares kind + doc
+  PASS  A  reference_resolution: unique, snake/upper case
+  PASS  A  reference_resolution declares kind + doc
+  PASS  A  reference_target_type: unique, snake/upper case
+  PASS  A  reference_target_type declares kind + doc
+  PASS  A  source_type: unique, snake/upper case
+  PASS  A  source_type declares kind + doc
+  PASS  A  policy_sources: unique, snake/upper case
+  PASS  A  policy_sources declares kind + doc
+  PASS  A  derivation_method: unique, snake/upper case
+  PASS  A  derivation_method declares kind + doc
+  PASS  A  grounding: unique, snake/upper case
+  PASS  A  grounding declares kind + doc
+  PASS  A  total_scope: unique, snake/upper case
+  PASS  A  total_scope declares kind + doc
+  PASS  A  trigger_step: unique, snake/upper case
+  PASS  A  trigger_step declares kind + doc
+  PASS  A  page_source_kind: unique, snake/upper case
+  PASS  A  page_source_kind declares kind + doc
+  PASS  A  page_mode: unique, snake/upper case
+  PASS  A  page_mode declares kind + doc
+  PASS  A  table_format: unique, snake/upper case
+  PASS  A  table_format declares kind + doc
+  PASS  A  layout_block_kind: unique, snake/upper case
+  PASS  A  layout_block_kind declares kind + doc
+  PASS  A  layout_unit_kind: unique, snake/upper case
+  PASS  A  layout_unit_kind declares kind + doc
+  PASS  A  heading_relation: unique, snake/upper case
+  PASS  A  heading_relation declares kind + doc
+  PASS  A  layout_warning: unique, snake/upper case
+  PASS  A  layout_warning declares kind + doc
+  PASS  A  derivation_role: unique, snake/upper case
+  PASS  A  derivation_role declares kind + doc
+  PASS  A  confidence: unique, snake/upper case
+  PASS  A  confidence declares kind + doc
+  PASS  A  numeric_fact_kind: unique, snake/upper case
+  PASS  A  numeric_fact_kind declares kind + doc
+  PASS  A  evidence_mode: unique, snake/upper case
+  PASS  A  evidence_mode declares kind + doc
+  PASS  A  parse_ambiguity: unique, snake/upper case
+  PASS  A  parse_ambiguity declares kind + doc
+  PASS  A  date_precision: unique, snake/upper case
+  PASS  A  date_precision declares kind + doc
+  PASS  A  formula_operator: unique, snake/upper case
+  PASS  A  formula_operator declares kind + doc
+  PASS  A  formula_comparison: unique, snake/upper case
+  PASS  A  formula_comparison declares kind + doc
+  PASS  A  temporal_kind: unique, snake/upper case
+  PASS  A  temporal_kind declares kind + doc
+  PASS  A  relation_signal: unique, snake/upper case
+  PASS  A  relation_signal declares kind + doc
+  PASS  A  corroborative_signals: unique, snake/upper case
+  PASS  A  corroborative_signals declares kind + doc
+  PASS  A  relation_status: unique, snake/upper case
+  PASS  A  relation_status declares kind + doc
+  PASS  A  lineage_kind: unique, snake/upper case
+  PASS  A  lineage_kind declares kind + doc
+  PASS  A  effect_state: unique, snake/upper case
+  PASS  A  effect_state declares kind + doc
+  PASS  A  document_state: unique, snake/upper case
+  PASS  A  document_state declares kind + doc
+  PASS  A  check_kind: unique, snake/upper case
+  PASS  A  check_kind declares kind + doc
+  PASS  A  check_status: unique, snake/upper case
+  PASS  A  check_status declares kind + doc
+  PASS  A  claim_event_type: unique, snake/upper case
+  PASS  A  claim_event_type declares kind + doc
+  PASS  A  claim_source_category: unique, snake/upper case
+  PASS  A  claim_source_category declares kind + doc
+  PASS  A  confirming_source_categories: unique, snake/upper case
+  PASS  A  confirming_source_categories declares kind + doc
+  PASS  A  claim_fact_status: unique, snake/upper case
+  PASS  A  claim_fact_status declares kind + doc
+  PASS  A  claim_date_role: unique, snake/upper case
+  PASS  A  claim_date_role declares kind + doc
+  PASS  A  claim_location_role: unique, snake/upper case
+  PASS  A  claim_location_role declares kind + doc
+  PASS  A  location_precision: unique, snake/upper case
+  PASS  A  location_precision declares kind + doc
+  PASS  A  cause_level: unique, snake/upper case
+  PASS  A  cause_level declares kind + doc
+  PASS  A  cause_status: unique, snake/upper case
+  PASS  A  cause_status declares kind + doc
+  PASS  A  claim_event_relation: unique, snake/upper case
+  PASS  A  claim_event_relation declares kind + doc
+  PASS  A  identifier_kind: unique, snake/upper case
+  PASS  A  identifier_kind declares kind + doc
+  PASS  A  identity_status: unique, snake/upper case
+  PASS  A  identity_status declares kind + doc
+  PASS  A  claim_amount_kind: unique, snake/upper case
+  PASS  A  claim_amount_kind declares kind + doc
+  PASS  A  quantity_role: unique, snake/upper case
+  PASS  A  quantity_role declares kind + doc
+  PASS  A  exactness: unique, snake/upper case
+  PASS  A  exactness declares kind + doc
+  PASS  A  salvage_fact_kind: unique, snake/upper case
+  PASS  A  salvage_fact_kind declares kind + doc
+  PASS  A  recovery_fact_kind: unique, snake/upper case
+  PASS  A  recovery_fact_kind declares kind + doc
+  PASS  A  claim_attribute_kind: unique, snake/upper case
+  PASS  A  claim_attribute_kind declares kind + doc
+  PASS  A  calc_kind: unique, snake/upper case
+  PASS  A  calc_kind declares kind + doc
+  PASS  A  calc_status: unique, snake/upper case
+  PASS  A  calc_status declares kind + doc
+  PASS  A  conclusion_status: unique, snake/upper case
+  PASS  A  conclusion_status declares kind + doc
+  PASS  A  limit_kind: unique, snake/upper case
+  PASS  A  limit_kind declares kind + doc
+  PASS  A  limit_relationship: unique, snake/upper case
+  PASS  A  limit_relationship declares kind + doc
+  PASS  A  mapping_status: unique, snake/upper case
+  PASS  A  mapping_status declares kind + doc
+  PASS  A  admissibility_check: unique, snake/upper case
+  PASS  A  admissibility_check declares kind + doc
+  PASS  A  admissibility_outcome: unique, snake/upper case
+  PASS  A  admissibility_outcome declares kind + doc
+  PASS  A  mapping_record_type: unique, snake/upper case
+  PASS  A  mapping_record_type declares kind + doc
+  PASS  A  mapping_answer: unique, snake/upper case
+  PASS  A  mapping_answer declares kind + doc
+  PASS  A  applicability_answer: unique, snake/upper case
+  PASS  A  applicability_answer declares kind + doc
+  PASS  A  mapping_record_status: unique, snake/upper case
+  PASS  A  mapping_record_status declares kind + doc
+  PASS  A  mapping_run_status: unique, snake/upper case
+  PASS  A  mapping_run_status declares kind + doc
+  PASS  A  trigger_dimension: unique, snake/upper case
+  PASS  A  trigger_dimension declares kind + doc
+  PASS  A  domain (open) vocabulary is exactly ['aggregation_basis', 'claim_event_type', 'coverage_basis', 'document_subrole', 'expense_head', 'location_type', 'normalized_peril', 'program_family', 'property_category', 'risk_stage', 'section_family', 'subject_matter', 'temporal_trigger', 'valuation_basis']
+  PASS  A  control semantics are closed: ['addon_state', 'claim_admissibility', 'confidence', 'coverage_status', 'derivation_method', 'derivation_role', 'document_role', 'insuring_status', 'limit_type', 'reason_code', 'reference_resolution', 'section_interest', 'source_type', 'value_concept', 'value_state']
+  PASS  A  value_concept is exactly the canonical list
+  PASS  A  no derivation role is a value_concept (operative_primary is a role only)
+  PASS  A  never_operative_primary excludes policy_si / declared_value
+  PASS  A  policy_side_concepts ⊂ value_concept
+  PASS  A  source_type answers WHERE only (no derived states)
+  PASS  A  source_type and derivation_method share no value
+  PASS  A  claim_policy_derivation is a derivation METHOD
+  PASS  A  admissibility is prima facie; not_admissible no longer exists; 'mixed' is the C10 known mixture
+  PASS  A  C10: coverage / admissibility / an admissibility input can be a KNOWN mixture, documented as internal (P7 words it)
+  PASS  A  operative_value_status distinguishes not_determined
+  PASS  A  excess_status distinguishes not_determined
+  PASS  A  sublimit_state distinguishes not_determined
+  PASS  A  coverage_status distinguishes not_determined
+  PASS  A  claim_admissibility distinguishes not_determined
+  PASS  A  addon_state distinguishes not_determined
+  PASS  A  reason_code DIFFERENT_INTEREST defined
+  PASS  A  reason_code DIFFERENT_SECTION defined
+  PASS  A  reason_code SI_COMPONENT defined
+  PASS  A  reason_code SUBLIMIT_NOT_PRIMARY_SI defined
+  PASS  A  reason_code ADDON_NOT_PRIMARY_SI defined
+  PASS  A  reason_code LIABILITY_NOT_MD defined
+  PASS  A  reason_code STAGE_NOT_TRIGGERED defined
+  PASS  A  reason_code PERIL_NOT_TRIGGERED defined
+  PASS  A  reason_code NOT_CLAIMED defined
+  PASS  A  reason_code NOT_SUPPORTED defined
+  PASS  A  reason_code REFERENCE_UNRESOLVED defined
+  PASS  A  reason_code ITEM_MATCH_UNRESOLVED defined
+  PASS  A  reason_code SI_CONFLICT defined
+  PASS  A  reason_code WORDING_AMBIGUOUS defined
+  PASS  A  currency: explicit or unknown
+  PASS  A  P5 claim vocabularies: no claim amount kind is policy-side; only OEM / RCA sources confirm a cause
+  PASS  A  no case literal in the ontology
+
+B  golden.schema.json
+  PASS  B  every x-ontology key exists (48 keys)
+  PASS  B  resolved schema carries no unresolved marker
+  PASS  B  resolved schema is a valid Draft 2020-12 schema
+
+C  goldens on disk
+  PASS  C  goldens found: 24
+  PASS  C  cases\AKG_DL_26-27_03790.json validates
+  PASS  C  cases\AKG_DL_26-27_03843.json validates
+  PASS  C  cases\AKG_DL_26-27_03887.json validates
+  PASS  C  cases\AKG_DL_26-27_03888.json validates
+  PASS  C  cases\AKG_DL_26-27_03989.json validates
+  PASS  C  cases\AKG_DL_26-27_04118.json validates
+  PASS  C  cases\AKG_MB_26-27_03986.json validates
+  PASS  C  examples\ex_resolved_sfsp_stock_fire.json validates
+  PASS  C  examples\ex_uncertain_base_vs_extension_si.json validates
+  PASS  C  synthetic\syn_claim_value_trap.json validates
+  PASS  C  synthetic\syn_endorsement_evidenced.json validates
+  PASS  C  synthetic\syn_endorsement_unevidenced.json validates
+  PASS  C  synthetic\syn_floater_shared_si.json validates
+  PASS  C  synthetic\syn_identical_amounts.json validates
+  PASS  C  synthetic\syn_mb_item_unresolved.json validates
+  PASS  C  synthetic\syn_mce_A_inland_transit.json validates
+  PASS  C  synthetic\syn_mce_B_flood_site_storage.json validates
+  PASS  C  synthetic\syn_mce_C_flood_erected.json validates
+  PASS  C  synthetic\syn_mce_D_testing_failure.json validates
+  PASS  C  synthetic\syn_mce_E_third_party.json validates
+  PASS  C  synthetic\syn_mce_F_alop_only.json validates
+  PASS  C  synthetic\syn_mce_G_excess_requires_confirmation.json validates
+  PASS  C  synthetic\syn_package_fire.json validates
+  PASS  C  synthetic\syn_package_theft.json validates
+  PASS  C  the uncertainty example expects conflict_unresolved
+
+D  violations are rejected
+  PASS  D  out-of-ontology value_concept ('primary_si')
+  PASS  D  explicit currency without evidence (a defaulted INR)
+  PASS  D  unknown currency that still carries a code
+  PASS  D  currency 'source' default key
+  PASS  D  singular applicable_section
+  PASS  D  derivation_role stored on a policy value
+  PASS  D  a derived state used as an origin source_type
+  PASS  D  'model_classified' used as an origin source_type
+  PASS  D  a derived record without input evidence references
+  PASS  D  (control) a derived record naming its inputs is accepted
+  PASS  D  absolute 'not_admissible' (must be prima_facie_not_admissible)
+  PASS  D  requires_confirmation without the missing fact
+  PASS  D  (control) requires_confirmation naming the missing fact
+  PASS  D  (control) not_determined needs no missing fact (the contract itself is indeterminate)
+  PASS  D  a 'why' without its stable reason_code
+  PASS  D  an out-of-ontology reason_code
+  PASS  D  a policy_si grounded only in a claim document
+  PASS  D  a policy_si grounded only in the website API
+  PASS  D  a claim-side amount classified policy_si
+  PASS  D  a claim-side amount attributed to a policy source
+  PASS  D  a strong 'modifies' from same policy number + later date alone
+  PASS  D  a strong 'modifies' whose scope match is unproven
+  PASS  D  a strong 'supersedes' with no modifying wording
+  PASS  D  an effect whose target does not exist
+  PASS  D  (control) a fully evidenced strong 'modifies' is accepted
+  PASS  D  an engaged section whose insuring_status is zero_si
+  PASS  D  an engaged section that is optional_not_selected
+  PASS  D  a section without heading_present
+  PASS  D  uncertainty golden without expected_uncertain
+  PASS  D  a liability_limit as operative_primary
+  PASS  D  a must_never_be_primary_si label as operative_primary
+  PASS  D  a 'resolved' operative value naming two values
+  PASS  D  a 'conflict_unresolved' operative value naming one value
+  PASS  D  requires_confirmation excess without two candidates and the missing fact
+  PASS  D  a binary 'not_applicable' add-on state
+  PASS  D  an operative value id that does not exist
+  PASS  D  a provision whose wording is referenced but unavailable cannot carry wording
+  PASS  D  an empty wording string
+  PASS  D  a stage boundary without the stated stage scope it is the edge of
+  PASS  D  (control) a stated stage scope with its boundary
+  PASS  D  a stated scope names ontology terms (bare unseen stage)
+  PASS  D  scopes carry only the model's scope dimensions
+  PASS  D  (control) a claim interest fact with its claim source
+  PASS  D  a claim interest fact without a source
+  PASS  D  a claim source naming neither a document nor a quote
+  PASS  D  a claim fact sourced from the policy
+  PASS  D  a claim interest fact is tri-state
+
+E  unseen vocabulary
+  PASS  E  unseen program / section family / subject matter / asset / basis / peril / stage parse  -> []
+  PASS  E  ... and an unseen peril is never evidence: the guard refuses 'covered' for a peril no wording names
+  PASS  E  an unseen domain value must say recognition 'unknown' (not a bare string)
+  PASS  E  a LISTED value written as unknown
+  PASS  E  control vocabulary (value_concept) does not accept unknown terms
+  PASS  E  policy_truth_ref is inlined and validates
+
+F  P0B corpus
+  PASS  F  real-case goldens: 7
+  PASS  F  every real golden carries a review status
+  PASS  F  the 7 MCE scenarios on ONE policy all expect different derivations
+  PASS  F  uncertainty goldens cover conflict_unresolved, item_unresolved, requires_confirmation
+  PASS  F  package fixture: every heading printed; zero-SI, not-selected and granted sections coexist
+  PASS  F  claim-value trap: larger claim-side 'sum' figures stay claim-side; the policy value is operative
+  PASS  F  scorecard: counts found values, detects a missing operative value and a banned label printed
+  PASS  F  scorecard: printing anything on an unresolved conflict fails
+  PASS  F  scorecard: a DRAFT real golden is advisory, never normative; only a confirmed one is
+  PASS  F  baseline_v1.json labels every case with its golden's review status (drafts not normative)
+
+G  golden sufficiency
+  PASS  G  every normative golden on disk (17) carries the evidence its definite results need
+  PASS  G  'covered' on a fire-policy FAMILY name alone (insuring wording removed)
+  PASS  G  'covered' on insuring wording that names another peril
+  PASS  G  wording read literally: a peril named only after an exclusion marker is not granted
+  PASS  G  referenced-but-unavailable insuring wording grants nothing
+  PASS  G  insuring wording quoted in a CLAIM document is not policy evidence
+  PASS  G  an indicator naming OTHER perils (an STFI 'YES') never grants a breakdown loss
+  PASS  G  a transit section's family name never grants a transit loss
+  PASS  G  a liability section's family name never grants a liability loss
+  PASS  G  'covered' for an unknown cause
+  PASS  G  prima facie admissibility past a policy period the golden does not supply
+  PASS  G  site-regime cover 'covered' with the loss stage unstated and nothing placing the property
+  PASS  G  one placing fact whose stages exceed the regime (not yet taken over) does not answer the stage
+  PASS  G  a limit 'as per' a clause whose wording / stated scope is absent (catalogue regime only)
+  PASS  G  a stage-specific limit result with the loss stage unknown
+  PASS  G  a section 'outside its stage scope' with no stated stage scope
+  PASS  G  'not_granted' with the material-damage fact unstated (an unknown is never a 'no')
+  PASS  G  'not_granted' where a granted section's peril scope is not stated
+  PASS  G  a liability section responding to an unstated third-party loss
+  PASS  G  a consequential section responding to an unstated interruption
+  PASS  G  a definite exclusion effect without the exclusion's wording
+  PASS  G  coverage 'excluded' with no exclusion expected to exclude
+  PASS  G  a definite exclusion engagement with the cause unknown
+  PASS  G  a warranty expected 'breached'
+  PASS  G  a warranty expected 'verified'
+  PASS  G  a warranty's consequence 'known' without its wording
+  PASS  G  a definite warranty applicability without the provision present
+  PASS  G  an add-on 'triggered' that the policy does not grant
+  PASS  G  an add-on 'claimed' with no expense stated as claimed
+  PASS  G  one excess chosen among several with the peril and the stage unknown
+  PASS  A44  fire scope + fire claim + 'not engaged'
+  PASS  A44  fire scope + flood claim + 'not engaged' (outside)
+  PASS  A44  fire scope + unknown peril + 'not engaged'
+  PASS  A44  a claim peril OF THE KIND of the stated peril (impact within accidental damage) is inside
+  PASS  A44  a peril only POSSIBLY within the stated scope is for the wording, never 'outside'
+  PASS  A44  a sibling under a shared umbrella (storm scope, flood claim) is outside (A39)
+  PASS  A44  every stated scope of the section counts (an insuring clause's fire scope beside a flood one)
+  PASS  A44  testing scope + testing claim + 'not engaged'
+  PASS  A44  testing scope + transit claim + 'not engaged' (outside)
+  PASS  A44  testing scope + unknown stage + 'not engaged'
+  PASS  A44  a claim stage at the scope's BOUNDARY is open, never 'not engaged'
+  PASS  A45  an unrelated denying indicator (earthquake NO) never negates a fire loss
+  PASS  A45  a related denying indicator (flood NO, flood claim) negates
+  PASS  A45  a denying indicator beside a grant of the same peril is a clash, never 'not engaged'
+  PASS  A45  another section's denying indicator never negates this one
+  PASS  A45  an unrelated denying indicator leaves 'covered' standing
+  PASS  A45  'covered' while an indicator denies cover for this loss's peril
+  PASS  A46  interest known, cause unknown, exclusion 'direct'
+  PASS  A46  interest known, cause unknown, exclusion 'not_triggered'
+  PASS  A46  a stated cause the exclusion's own wording names: 'direct' is sufficient
+  PASS  A46  a stated cause the exclusion names, expected 'not_triggered'
+  PASS  A46  a stated cause outside a clearly named exclusion (theft vs fire): 'not_triggered'
+  PASS  A46  the claim's cause IS the exclusion's (theft), expected 'not_triggered'
+  PASS  A46  an exclusion nothing characterises is never 'not_triggered' by a stated cause
+  PASS  A46  'direct' for an exclusion that does not name the claim's cause
+  PASS  A46  an INTEREST exclusion is decided on the interest (BI stated not lost)
+  PASS  A46  an interest exclusion 'not_triggered' while that interest is claimed
+  PASS  A47  the policy period contains the loss, expected 'not admissible'
+  PASS  A47  the policy period excludes the loss, expected 'admissible'
+  PASS  A47  a loss after expiry leaves the operative policy unconfirmed — never 'not admissible' either
+  PASS  A47  a loss in a stated break period, expected 'not admissible'
+  PASS  A47  a loss in a stated break period, expected 'admissible'
+  PASS  A47  a stated status at loss the dates contradict decides nothing
+  PASS  A47  a stated status 'after expiry', expected 'admissible'
+  PASS  A47  an applicable / engaged section its own stated scope rules out
+  PASS  A47  a transit section insuring cargo is never 'outside' its subjects for property carried
+  PASS  A47  an exclusion that 'excludes' without being engaged
+  PASS  A47  a stage limit 'not triggered' with the loss stage INSIDE its stated scope
+  PASS  A47  a stage limit 'not triggered' with the loss stage at its boundary
+  PASS  A47  a location limit 'not triggered' — claim_truth carries no loss location to compare
+  PASS  A47  an excess selected whose own label scope (testing) does not reach the loss (maintenance)
+  PASS  A47  an excess selected whose stated peril scope excludes the loss peril
+  PASS  A47  an add-on 'triggered_not_claimed' whose expense IS claimed
+  PASS  A47  an add-on 'not_granted' that the policy grants
+  PASS  A47  a warranty 'applicable' in a section the claim does not engage
+  PASS  G  5 DRAFT real golden(s) validate as advisory; the same golden CONFIRMED is refused until its evidence is in
+  PASS  G  the guard never branches on a program / section family and names no golden or case
+  PASS  G  no family value is a literal in the guard (an interest named like a family is an interest)
+
+Z  offline
+  PASS  Z  nothing from backend/ was imported
+
+421 checks, 0 failed

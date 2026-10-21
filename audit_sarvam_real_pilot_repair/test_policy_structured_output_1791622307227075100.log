@@ -1,0 +1,113 @@
+
+S1  parse_reply stays strict
+  PASS  S1 rejected: '```json\n{"event_id":"E1"'
+  PASS  S1 rejected: '```\n{"event_id":"E1","re'
+  PASS  S1 rejected: 'Here it is:\n{"event_id":'
+  PASS  S1 rejected: '{"event_id":"E1","record'
+  PASS  S1 the bare contract object is accepted
+  PASS  S1 parse_reply has no fence stripping and no substring extraction
+
+S2  mapping.output_schema(request): one branch per requested record TYPE (A89)
+  PASS  S2 top object: exactly event_id (const) + records
+  PASS  S2-1 branch count == distinct requested record types (8), not requested ids (16)
+  PASS  S2-2 every requested id is in exactly one branch enum
+  PASS  S2-2 each type's id enum keeps the request order
+  PASS  S2 the id is a string enum per type (no per-id const branch)
+  PASS  S2 branches use only the existing record keys; id / answer / claim_ids / reason required
+  PASS  S2-4 section: answer enum == its legal vocabulary ['false', 'true', 'uncertain']
+  PASS  S2-4 insured_value: answer enum == its legal vocabulary ['false', 'true', 'uncertain']
+  PASS  S2-4 limit: answer enum == its legal vocabulary ['false', 'true', 'uncertain']
+  PASS  S2-4 excess: answer enum == its legal vocabulary ['false', 'true', 'uncertain']
+  PASS  S2-4 addon: answer enum == its legal vocabulary ['false', 'true', 'uncertain']
+  PASS  S2-4 limit_clause: answer enum == its legal vocabulary ['false', 'true', 'uncertain']
+  PASS  S2-4 exclusion: answer enum == its legal vocabulary ['direct', 'insufficient_facts', 'not_triggered', 'potential']
+  PASS  S2-4 condition: answer enum == its legal vocabulary ['applicable', 'insufficient_facts', 'not_applicable']
+  PASS  S2-6 maps_affected_subject / subject_ids only on the insured_value branch
+  PASS  S2-7 a trigger only on the limit / add-on / limit_clause branches
+  PASS  S2 trigger: the existing contract, unchanged (no presence flag, not nullable)
+  PASS  S2 no branch for a record type the request does not carry
+  PASS  S2 every object closes additionalProperties
+  PASS  S2 only anyOf / const / enum / $ref (no construct the provider refuses)
+  PASS  S2-11 no nullable, no type-array union, no presence flag: ONE anyOf location (records.items)
+  PASS  S2-12 the maximal eight-type schema has 13 optional properties (provider limit 24)
+  PASS  S2-13 union locations 1, anyOf branches 8 (provider limit 16)
+  PASS  S2-10 deterministic (same request, same bytes)
+  PASS  S2 every type's open answer is representable
+  PASS  S2 legal answers and type-specific fields stay representable
+  PASS  S2-5 all 166 cross-type (id, answer) pairs are schema-impossible []
+  PASS  S2-5 schema-impossible: excess -> applicable
+  PASS  S2-5 schema-impossible: excess -> not_triggered
+  PASS  S2-5 schema-impossible: excess -> potential
+  PASS  S2-5 schema-impossible: limit -> not_applicable
+  PASS  S2-5 schema-impossible: condition -> uncertain
+  PASS  S2-5 schema-impossible: exclusion -> true
+  PASS  S2-5 schema-impossible: section -> direct
+  PASS  S2-3 schema-impossible: an unrequested id
+  PASS  S2-7 schema-impossible: a trigger on an excess
+  PASS  S2-6 schema-impossible: subject fields off an insured value
+  PASS  S2 schema-impossible: another event id
+  PASS  S2-8 duplicates / omissions are NOT schema-level (representable) ...
+  PASS  S2 no request -> no schema (ValueError, never a generic one)
+  PASS  S2 MAPPING_VERSION p9.5 (a p9.4 request / raw reply is never reused)
+  PASS  S2-9 per-type answers, maps_affected_subject and trigger stay with validate_record (authoritative)
+  PASS  S2-9 map_policy still rejects duplicate / omitted / unknown ids (batch completion unchanged)
+
+S3  router output_schema (mocked httpx: the real Anthropic request builder)
+  PASS  S3 the caller still receives the provider text (-> str)
+  PASS  S3 output_config.format = {type: json_schema, schema: <the mapping schema>}
+  PASS  S3 classify stays on the configured Haiku tier (claude-haiku-4-5)
+  PASS  S3 no beta header (GA)
+  PASS  S3 the request-aware timeout is unchanged
+  PASS  S3 the cached prefix block is unchanged
+  PASS  S3 the ledger row is written as before
+  PASS  S3 without a schema the request body is exactly the previous shape (no output_config)
+  PASS  S3 an ordinary deep call is byte-for-byte the old body
+  PASS  S3 no schema -> the provider function is called exactly as before (no new keyword)
+  PASS  S3 LLMRouter.cached_complete forwards the schema to the provider function
+  PASS  S3 OpenAI path with a schema fails closed BEFORE transport (no silent drop)
+  PASS  S3 local mode with a schema fails closed (no native schema mechanism)
+
+S4  P9 call seams
+  PASS  S4 report_prefetch._mapping_call: classify, policy_mapping, THIS request's schema
+  PASS  S4 the validation runner's P9 call IS the prefetch's (same schema)
+  PASS  S4 a prompt carrying no request is refused BEFORE the router (no schema-less call)
+  PASS  S4 the runner's P8 call carries no schema
+  PASS  S4 doc_repo's P8 read never passes a schema
+  PASS  S4 no other backend call site passes a schema (P9 only)
+  PASS  S4 the router's schema plumbing names no insurance / P9 concept
+
+S5  A85 labelled single-figure cells (synthetic)
+  PASS  S5 complete read, reader p8.7
+  PASS  S5 Rail/Road: amount 100000000 kept, still a sublimit
+  PASS  S5 Air/Sea: amount 100000000 kept, still a sublimit
+  PASS  S5 the cell's printed text stays the raw value
+  PASS  S5 a scalar scope stays one whole string (A77)
+  PASS  S5 no figure proposed -> the printed wording, never an amount the reader did not read
+  PASS  S5 a percentage-with-minimum cell is never read as the amount 75000
+  PASS  S5 a figure-only cell is unchanged
+  PASS  S5 a proposed figure the cell does not print is still quarantined (NUMERIC_CONFLICT)
+  PASS  S5 a repaired limit with an amount is never the primary insured value
+
+S6  A87 sectionless values
+  PASS  S6 the 'outside the engaged sections' shortcut is gone
+  PASS  S6 no sectionless value is DIFFERENT_SECTION
+  PASS  S6 the value in an unproven 'modifies' relation is a conflict / candidate, never ranked away (competitor SI_CONFLICT)
+  PASS  S6 ... and requires confirmation
+  PASS  S6 no latest-wins: the amending value is never silently operative
+  PASS  S6 a sectionless value with no relation: section not established (FACT_MISSING), never DIFFERENT_SECTION
+
+S7  A89 duplicates and omissions are rejected by map_policy, never by the schema
+  PASS  S2-8 a schema-valid duplicate is rejected by map_policy (batch failed, MAPPING_INVALID)
+  PASS  S2-8 a schema-valid omission is rejected by map_policy (batch failed, MAPPING_INVALID)
+  PASS  S2-8 the exact cover of every requested id completes the batch
+
+S8  the real 03986 P9 request under the p9.5 schema (offline; P9_SCHEMA_03986=0 skips)
+  PASS  S8 the rebuilt request IS the one p9.3 answered and p9.4 sent (request hash a0f1fd9057835135)
+         records 64, by type {'condition': 6, 'excess': 22, 'insured_value': 13, 'limit': 21, 'section': 2}, branches 5, optional 11, unions 1, anyOf branches 5
+  PASS  S8 03986: 64 records -> 5 branches, 11 optional, 1 union location(s)
+  PASS  S8 03986: every requested id in exactly one branch enum
+  PASS  S8 every p9.3 answer validate_record accepted (43) stays representable
+  PASS  S8 all 21 p9.3 cross-type vocabulary errors are schema-impossible
+  PASS  S8 the real 03986 request (offline)
+
+94 checks, 0 failed

@@ -1,0 +1,42 @@
+
+F1. Retention by kind
+  ok   F1 one date, any printed format
+  ok   F1c a different date is not retained
+  ok   F1 a period: both its dates
+  ok   F1c a different expiry is not retained
+  ok   F1 one company: 'Ltd.' / 'Limited', with or without 'M/s.'
+  ok   F1c a different company is not retained
+  ok   F1 one person: honorific, designation and phone are context
+  ok   F1c a designation alone is not the person the report names
+  ok   F1 one place written by two documents
+  ok   F1c another place is not retained
+  ok   F1c a different amount is not retained
+  ok   F1 a recorded excess printed with another dash style is retained
+  ok   F1c ... another section's provision is not
+  ok   F1c ... nor another percentage
+
+F2. The material-fact audit on the real failure shapes
+  ok   F2 qz-02-scan.jpg date_of_loss is no longer a false 'unaccounted'
+  ok   F2 qz-05.pdf date_of_loss is no longer a false 'unaccounted'
+  ok   F2 qz-05.pdf date_of_survey is no longer a false 'unaccounted'
+  ok   F2 qz-06.pdf date_of_survey is no longer a false 'unaccounted'
+  ok   F2 qz-01-schedule.pdf policy_period is no longer a false 'unaccounted'
+  ok   F2 qz-01-schedule.pdf insured is no longer a false 'unaccounted'
+  ok   F2 qz-05.pdf insured is no longer a false 'unaccounted'
+  ok   F2 qz-02-scan.jpg location_of_loss is no longer a false 'unaccounted'
+  ok   F2 qz-05.pdf held_in_presence_of is no longer a false 'unaccounted'
+  ok   F2c a value the report does not carry (a designation alone) is still unaccounted
+  ok   F2 narrative evidence AWAITS the on-demand report narrative
+  ok   F2c a report with no destination for it never lets a narrative fact wait: unaccounted
+  ok   F2c once the owning narrative is written WITHOUT the fact, it is unaccounted
+  ok   F2 tally rows (not affected property) are withheld, not lost
+  ok   F2 the scanned-only estimate is a surfaced conflict
+  ok   F2 every material fact has exactly one state ({'mapped': 17, 'unresolved': 2, 'not_applicable': 4, 'unaccounted': 4, 'awaiting_owner_stage': 8})
+  ok   F2c a document value the case record outranks AND contradicts is named as such
+
+F3. The ledger's withheld-but-printed check
+  ok   F3 a withheld statement's date that is also the survey date: withheld (SAFETY_WITHHELD)
+  ok   F3c a withheld statement's TEXT in the artefact is still a failure
+  ok   Z zero network / provider attempts
+
+fact lifecycle semantics: 34 checks, 0 failed

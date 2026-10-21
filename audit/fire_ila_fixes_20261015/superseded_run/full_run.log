@@ -1,0 +1,49 @@
+START test_affected_items_delete
+{"suite": "test_affected_items_delete", "return_code": 0, "duration_s": 9.734, "checks": 7, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_affected_items_delete.log", "passed": true}
+START test_affected_items_table
+{"suite": "test_affected_items_table", "return_code": 0, "duration_s": 65.422, "checks": 89, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_affected_items_table.log", "passed": true}
+START test_applicability
+{"suite": "test_applicability", "return_code": 0, "duration_s": 4.234, "checks": 85, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_applicability.log", "passed": true}
+START test_audit_fixes
+{"suite": "test_audit_fixes", "return_code": 0, "duration_s": 9.703, "checks": 15, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_audit_fixes.log", "passed": true}
+START test_builder_structured_policy
+{"suite": "test_builder_structured_policy", "return_code": 0, "duration_s": 11.219, "checks": 178, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_builder_structured_policy.log", "passed": true}
+START test_case_api_base
+{"suite": "test_case_api_base", "return_code": 0, "duration_s": 1.235, "checks": null, "failed_checks": null, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_case_api_base.log", "passed": true}
+START test_chat_query
+{"suite": "test_chat_query", "return_code": 0, "duration_s": 32.875, "checks": 64, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_chat_query.log", "passed": true}
+START test_chat_regression
+{"suite": "test_chat_regression", "return_code": 0, "duration_s": 18.25, "checks": 96, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_chat_regression.log", "passed": true}
+START test_claim_amount_business
+{"suite": "test_claim_amount_business", "return_code": 0, "duration_s": 4.656, "checks": 47, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_claim_amount_business.log", "passed": true}
+START test_claim_resolution
+{"suite": "test_claim_resolution", "return_code": 0, "duration_s": 25.812, "checks": 44, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_claim_resolution.log", "passed": true}
+START test_common_layer
+{"suite": "test_common_layer", "return_code": 0, "duration_s": 7.86, "checks": 172, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_common_layer.log", "passed": true}
+START test_cost_pass
+{"suite": "test_cost_pass", "return_code": 0, "duration_s": 0.547, "checks": 92, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_cost_pass.log", "passed": true}
+START test_document_agnostic
+{"suite": "test_document_agnostic", "return_code": 0, "duration_s": 9.343, "checks": 364, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_document_agnostic.log", "passed": true}
+START test_dynamic_layout
+{"suite": "test_dynamic_layout", "return_code": 0, "duration_s": 86.703, "checks": 117, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_dynamic_layout.log", "passed": true}
+START test_efficiency_fixes
+{"suite": "test_efficiency_fixes", "return_code": 0, "duration_s": 7.156, "checks": 49, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_efficiency_fixes.log", "passed": true}
+START test_excess_completeness
+{"suite": "test_excess_completeness", "return_code": 0, "duration_s": 0.735, "checks": 79, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_excess_completeness.log", "passed": true}
+START test_excess_decision_scope
+{"suite": "test_excess_decision_scope", "return_code": 0, "duration_s": 0.64, "checks": 5, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_excess_decision_scope.log", "passed": true}
+START test_fact_lifecycle
+{"suite": "test_fact_lifecycle", "return_code": 0, "duration_s": 0.453, "checks": 23, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_fact_lifecycle.log", "passed": true}
+START test_fact_lifecycle_semantics
+{"suite": "test_fact_lifecycle_semantics", "return_code": 0, "duration_s": 0.563, "checks": 44, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_fact_lifecycle_semantics.log", "passed": true}
+START test_field_matrix
+{"suite": "test_field_matrix", "return_code": 0, "duration_s": 27.266, "checks": 1053, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_field_matrix.log", "passed": true}
+START test_final_blocker_e2e
+{"suite": "test_final_blocker_e2e", "return_code": 0, "duration_s": 52.875, "checks": 1525, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_final_blocker_e2e.log", "passed": true}
+START test_final_validation
+{"suite": "test_final_validation", "return_code": 0, "duration_s": 5.765, "checks": 88, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_final_validation.log", "passed": true}
+START test_fire_04518_regression
+{"suite": "test_fire_04518_regression", "return_code": 0, "duration_s": 5.188, "checks": 81, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_fire_04518_regression.log", "passed": true}
+START test_fire_04555_regression
+{"suite": "test_fire_04555_regression", "return_code": 0, "duration_s": 43.703, "checks": 112, "failed_checks": 0, "safety_refusals": [], "log": "audit\\validation\\1792052247460011200\\test_fire_04555_regression.log", "passed": true}
+START test_fire_ila

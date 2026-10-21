@@ -1,0 +1,61 @@
+G1. Atomic claims
+  ok   G1 the supported claim stays, the unsupported second claim goes: 'The insured noticed flood water at 06:00 AM on 02-10-2026.'
+  ok   G1 clauses split at new claims
+  ok   G1 an independent clause survives its removed head: 'Our survey was deputed on 05-10-2026.'
+  ok   G1 a trailing unsupported clause is cut: 'Safe stock comprised rice and sugar.'
+
+G2. Event semantics
+  ok   G2 a notice date is never the date of intimation
+  ok   G2 the recorded intimation date may be stated
+  ok   G2 a notice time is never an intimation time
+  ok   G2 a time recorded as NOTICED is never when the loss commenced
+  ok   G2 noticed stated as noticed
+  ok   G2 'immediately informed' needs a document recording it
+  ok   G2 an approximate / recorded time never becomes 'exactly'
+  ok   G2 no recorded intimation date -> an intimation date is unsupported
+  ok   G2 dates parsed in every printed form
+
+G3. Document status
+  ok   G3 a list recorded as requested is never 'furnished' (damaged ~ damage)
+  ok   G3 requested never received
+  ok   G3 a collected document may be stated
+  ok   G3 requested stated as requested
+  ok   G3 a list the case HOLDS is not thereby furnished (stock list exists vs furnished)
+
+G4. Physical facts
+  ok   G4 flood is not rainfall
+  ok   G4 two floors is not a ground-floor shop
+  ok   G4 'two floors' is recorded
+  ok   G4 a floor material needs a record
+  ok   G4 a letterhead address's 'Basement' never supports a basement
+  ok   G4 goods present / safe is not goods stored separately
+  ok   G4 the same facts print when a document records them
+
+G5. Support records
+  ok   G5 a supported figure carries its source: {'claim_text': 'We noticed a 2 ft water mark on the wall.', 'claim_type': ['number'], 'support_type': 'SUPPORTED', 'source_document': 'JIR', 'source_page': 2, 'source_excerpt': 'Date of Loss : IN Between 01/10/2026 & 02/10/2026 at Midnight Date & Time of loss notice : 02/10/2026', 'entailment_status': 'entailed'}
+  ok   G5 every record field present
+  ok   G5 a same-unit sum is DERIVED: DERIVED
+  ok   G5 an unsupported claim says why
+  ok   G5 a clause with no material fact is not claimed as supported
+  ok   G5 apply: removed claim named to the surveyor, support kept internally
+  ok   G5 the removed claim's record is kept
+
+G6. The five escaped real-pilot claim shapes (synthetic evidence)
+  ok   G6 fails closed: 'The insured intimated the loss to the underwriters on 02-10-2026.' -> ''
+  ok   G6 fails closed: 'Lists of damaged and safe stock were prepared and furnished during the survey.' -> ''
+  ok   G6 fails closed: 'Flood water inundated the premises during heavy rainfall in the area.' -> ''
+  ok   G6 fails closed: 'Water ingress reached the ground-floor shop premises.' -> ''
+  ok   G6 fails closed: 'Safe stock was recorded, stored separately and unaffected by the water ingress.' -> 'Safe stock was recorded.'
+
+G7. The REAL saved 04518 narrative against its REAL stored evidence
+  ok   G7 'heavy rainfall' never survives
+  ok   G7 'ground-floor' / 'ground-level' / 'first-floor' never survive
+  ok   G7 'stored separately' never survives
+  ok   G7 'lists ... furnished' never survives
+  ok   G7 the notice date is never the intimation date
+  ok   G7 the independent supported clause survives (where the narrative carries it)
+  ok   G7 supported facts still print
+  ok   G7 every kept claim is SUPPORTED / DERIVED / ATTRIBUTED / not material -- none UNSUPPORTED
+  ok   G7 no metadata in the text
+
+narrative grounding: 46 checks, 0 failed

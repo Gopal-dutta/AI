@@ -1,0 +1,20 @@
+prefetch ready 77 fields 13.3 s
+rendered AKG_ILA_26-27_04516.docx
+rendered AKG_ILA_26-27_04516.pdf
+provider / network attempts: 0
+real storage unchanged: True
+narrative stale by source revision: False
+consistency findings: 4 ['INVENTORY_REPEATED', 'ORPHAN_CONNECTIVE']
+release review: {'major': 4, 'critical': 3} open: 4
+CHANGED insured | Pratyush Traders
+AC NO 508/2 AT ARA BUXAR ROAD FLAT NO 3 ROHIT COMPLEX PAKRI ARA Bhojpur, Bihar => M/s. Pratyush Traders
+AC NO 508/2 AT ARA BUXAR ROAD FLAT NO 3 ROHIT COMPLEX PAKRI ARA Bhojpur, Bihar
+CHANGED affected_items_specification | <b>Damage list claimed by Insured which was Physically not verified</b>
+• Damage Acceserios — 30 Pcs (not verified)
+• Battery — 6 PC (not verified)
+• charger —  => <b>Damage list claimed by Insured which was Physically not verified</b>
+• Damage Acceserios — 30 Pcs (not verified)
+• Battery — 6 PC (not verified)
+• charger — 
+CHANGED fire_item_rows_source | None => [{"row_id": "DocScanner Oct 6_ 2026 5-35 PM.pdf#1", "source_document": "DocScanner Oct 6_ 2026 5-35 PM.pdf", "source_page": "1-2", "source_index": 1, "group": "
+CHANGED _appointment_evidence | None => [{"date": "05-10-2026", "document": "deputation mail.pdf", "page": 1, "excerpt": "hereby appoint you to carry out the Survey inspection of captioned claim and k

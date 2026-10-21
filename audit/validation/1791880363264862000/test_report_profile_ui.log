@@ -1,0 +1,62 @@
+2026-10-13 14:02:53.180 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-13 14:02:53.180 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+PASS missing or unsupported profile renders without an invalid widget default
+FAIL no automatic department for missing or unsupported profile
+PASS report preparation waits for a valid selection
+2026-10-13 14:02:54.206 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-13 14:02:54.207 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+PASS missing or unsupported profile renders without an invalid widget default
+PASS no automatic department for missing or unsupported profile
+PASS report preparation waits for a valid selection
+2026-10-13 14:02:54.225 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-13 14:02:54.225 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-13 14:02:54.235 Uncaught app execution
+Traceback (most recent call last):
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\runtime\scriptrunner\exec_code.py", line 129, in exec_func_with_error_handling
+    result = func()
+             ^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\runtime\scriptrunner\script_runner.py", line 689, in code_to_exec
+    exec(code, module.__dict__)  # noqa: S102
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\hp\AppData\Local\Temp\tmp3mm5as1n\e085599567d0aa76422c8b00d76fe0c3", line 10, in <module>
+    report._setup()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_crgkkorl\frontend\views\report\__init__.py", line 93, in _setup
+    dept = st.segmented_control(
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\runtime\metrics_util.py", line 563, in wrapped_func
+    result = non_optional_func(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\elements\widgets\button_group.py", line 909, in segmented_control
+    return self._internal_button_group(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\runtime\metrics_util.py", line 563, in wrapped_func
+    result = non_optional_func(*args, **kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\elements\widgets\button_group.py", line 988, in _internal_button_group
+    default_values = get_default_indices(indexable_options, default)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\elements\lib\options_selector_utils.py", line 137, in get_default_indices
+    default_indices = check_and_convert_to_indices(indexable_options, default)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\New_2.0\venv\Lib\site-packages\streamlit\elements\lib\options_selector_utils.py", line 120, in check_and_convert_to_indices
+    raise StreamlitAPIException(
+streamlit.errors.StreamlitAPIException: The default value 'Unsupported' is not part of the options. Please make sure that every default values also exists in the options.
+FAIL missing or unsupported profile renders without an invalid widget default
+2026-10-13 14:02:54.265 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-13 14:02:54.265 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+PASS explicit Fire selection is usable
+PASS Fire to Engineering does not reuse an invalid Fire subtype
+PASS Engineering needs an explicit project subtype
+PASS explicit Engineering and WTG selection is usable
+2026-10-13 14:02:54.295 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+FAIL reset removes the previous case department widget state
+2026-10-13 14:02:54.302 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-13 14:02:54.302 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+PASS supported resolved department renders: Fire
+2026-10-13 14:02:54.316 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-13 14:02:54.316 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+PASS supported resolved department renders: Marine
+2026-10-13 14:02:54.333 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-13 14:02:54.333 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+PASS supported resolved department renders: Engineering
+15 checks, 3 failed

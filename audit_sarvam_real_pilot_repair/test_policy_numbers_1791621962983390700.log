@@ -1,0 +1,300 @@
+
+N  numbers
+  PASS  N  '0' -> 0 number
+  PASS  N  '0.00' -> 0 number
+  PASS  N  '1' -> 1 number
+  PASS  N  '-1' -> -1 number
+  PASS  N  '2.5' -> 2.5 number
+  PASS  N  '3045120000' -> 3045120000 number
+  PASS  N  '1000000' -> 1000000 number
+  PASS  N  '10,00,00,000' -> 100000000 number
+  PASS  N  '1,25,00,000' -> 12500000 number
+  PASS  N  '2,50,000' -> 250000 number
+  PASS  N  '10,000,000' -> 10000000 number
+  PASS  N  '1,250,000' -> 1250000 number
+  PASS  N  '1,250,000.50' -> 1250000.5 number
+  PASS  N  '-5,000' -> -5000 number
+  PASS  N  '1 lakh' -> 100000 amount
+  PASS  N  '5 lakhs' -> 500000 amount
+  PASS  N  '1 lac' -> 100000 amount
+  PASS  N  '5 lacs' -> 500000 amount
+  PASS  N  '50 Lacs' -> 5000000 amount
+  PASS  N  '1 crore' -> 10000000 amount
+  PASS  N  '2.5 crore' -> 25000000 amount
+  PASS  N  '10 Cr' -> 100000000 amount
+  PASS  N  '1.5 lakh' -> 150000 amount
+  PASS  N  '0.75 Crores' -> 7500000 amount
+  PASS  N  '2.5 million' -> 2500000 amount
+  PASS  N  'Rs 0' -> 0 amount INR
+  PASS  N  'INR 0.00' -> 0 amount INR
+  PASS  N  '₹3045120000' -> 3045120000 amount INR
+  PASS  N  'Rs. 1,25,00,000' -> 12500000 amount INR
+  PASS  N  'Rs.5,000/-' -> 5000 amount INR
+  PASS  N  'Rs 5 Cr' -> 50000000 amount INR
+  PASS  N  '0.5%' -> 0.5 percentage
+  PASS  N  '5%' -> 5 percentage
+  PASS  N  '10.00%' -> 10 percentage
+  PASS  N  '5 per cent' -> 5 percentage
+  PASS  N  '2 times' -> 2 multiplier
+  PASS  N  '5 times' -> 5 multiplier
+  PASS  N  '10x' -> 10 multiplier
+  PASS  N  raw numeral kept beside the value; Indian grouping recorded
+  PASS  N  Western grouping recorded; 25,000 is valid in both (same value)
+  PASS  N  scale word kept as printed with its factor
+  PASS  N  1.250 is ambiguous (decimal or thousands): candidates kept, NO value
+  PASS  N  12,50 (decimal comma or typo) is ambiguous, no value
+  PASS  N  a following scale word proves the decimal point
+  PASS  N  irregular grouping with a 3-digit tail: value is the digits, grouping flagged 'irregular'
+  PASS  N  European grouping
+  PASS  N  a section number (2.4.2) is not a number
+  PASS  N  numerals inside identifiers are not numbers
+  PASS  N  a long unmarked digit run in prose is an identifier
+  PASS  N  a bare year in prose is not an amount
+  PASS  N  ':-' is a separator, not a minus sign
+  PASS  N  'EXCESS-5%' is a percentage, not an identifier
+  PASS  N  ordinals are not numbers
+  PASS  N  a unit is kept and is never money
+  PASS  N  a whole-cell bare year is still what the cell prints (a figure)
+  PASS  N  a leading-zero code is not a figure
+  PASS  N  ParsedNumber round-trips through JSON
+
+S  value states
+  PASS  S  37 printed values -> their own distinct state 
+  PASS  S  zero / NIL / blank / dash / N/A / NOT COVERED / NOT SELECTED / INCLUDED / YES / NO never collapse
+  PASS  S  YES / NO are cover indicators, never monetary amounts
+  PASS  S  'As per Annexure II' keeps its reference, unresolved, no content filled in
+
+K  currency
+  PASS  K  '₹ 500' -> INR (marker kept: '₹')
+  PASS  K  'Rs 500' -> INR (marker kept: 'Rs')
+  PASS  K  'Rs. 500' -> INR (marker kept: 'Rs.')
+  PASS  K  'INR 500' -> INR (marker kept: 'INR')
+  PASS  K  '500 INR' -> INR (marker kept: 'INR')
+  PASS  K  '£ 500' -> GBP (marker kept: '£')
+  PASS  K  'GBP 500' -> GBP (marker kept: 'GBP')
+  PASS  K  'USD 500' -> USD (marker kept: 'USD')
+  PASS  K  'US$ 500' -> USD (marker kept: 'US$')
+  PASS  K  'EUR 500' -> EUR (marker kept: 'EUR')
+  PASS  K  '€ 500' -> EUR (marker kept: '€')
+  PASS  K  'JPY 500' -> JPY (marker kept: 'JPY')
+  PASS  K  'SGD 500' -> SGD (marker kept: 'SGD')
+  PASS  K  '500 Rupees' -> INR (marker kept: 'Rupees')
+  PASS  K  '$ 500' -> currency UNKNOWN, candidates ['USD', 'AUD', 'CAD', 'HKD', 'NZD', 'SGD']
+  PASS  K  '¥ 500' -> currency UNKNOWN, candidates ['JPY', 'CNY']
+  PASS  K  '500 dollars' -> currency UNKNOWN, candidates ['USD', 'AUD', 'CAD', 'HKD', 'NZD', 'SGD']
+  PASS  K  '500 dollar' -> currency UNKNOWN, candidates ['USD', 'AUD', 'CAD', 'HKD', 'NZD', 'SGD']
+  PASS  K  an unmarked figure has NO currency (never defaulted)
+  PASS  K  a capital word that is not an ISO code is not a currency
+  PASS  K  header markers: ₹ / Rs. / USD explicit, $ unresolved
+  PASS  K  'Rs' inside a word is never a marker
+
+F  formulas
+  PASS  F  '5%% of claim amount subject to minimum Rs 75,000' -> structure; base unresolved; NOT computed
+  PASS  F  a minimum that is a REFERENCE stays text, unresolved
+  PASS  F  percentage with no printed base: min + max kept, base_stated false, unresolved
+  PASS  F  '&' ends a minimum operand: the reference is 'testing period excess', the maximum is read (P4 closure)
+  PASS  F  '0.5%% of Total Sum Insured'
+  PASS  F  '5 times AOG excess' -> multiple_of
+  PASS  F  'multiple of' with 'of'
+  PASS  F  '2%% of machinery value ... minimum of Rs. 25,000'
+  PASS  F  'minimum of X and Y' -> min_of operands
+  PASS  F  'maximum of X and Y' -> max_of
+  PASS  F  'whichever is lower' -> min_of, comparison_rule lower
+  PASS  F  'whichever is higher' -> max_of
+  PASS  F  abbreviations (SUB. TO MIN. OF RS) do not split the clause
+  PASS  F  minimum and maximum amounts
+  PASS  F  'maximum of 20 persons' keeps its unit — a count, never money
+  PASS  F  a plain amount is not a formula
+  PASS  F  Formula round-trips through JSON
+  PASS  F  no binding -> not computed, FORMULA_BASE_UNRESOLVED
+  PASS  F  bound to ONE grounded INR amount -> 500000 INR (original formula untouched)
+  PASS  F  an UNGROUNDED base is never used
+  PASS  F  a base with no stated currency is never used
+  PASS  F  two different candidate bases -> ambiguous, not computed
+  PASS  F  minimum applied as a floor only when everything is bound (5000 -> 75000)
+  PASS  F  base in USD, minimum in INR -> CURRENCY_NOT_CONVERTED, no arithmetic
+  PASS  F  an unbound minimum reference blocks the computation
+  PASS  F  whichever is lower (2.5 Cr vs 1 Cr)
+  PASS  F  unstated base: never computed
+
+D  dates
+  PASS  D  '13/02/2026' -> 2026-02-13 (dmy)
+  PASS  D  '13-02-2026' -> 2026-02-13 (dmy)
+  PASS  D  '13.02.2026' -> 2026-02-13 (dmy)
+  PASS  D  '2026-02-13' -> 2026-02-13 (ymd)
+  PASS  D  '02/13/2026' -> 2026-02-13 (mdy)
+  PASS  D  '1 February 2026' -> 2026-02-01 (d_month_y)
+  PASS  D  '1st February 2026' -> 2026-02-01 (d_month_y)
+  PASS  D  '18th of August 2026' -> 2026-08-18 (d_month_y)
+  PASS  D  '19-Feb-2026' -> 2026-02-19 (d_month_y)
+  PASS  D  'Feb 1, 2026' -> 2026-02-01 (month_d_y)
+  PASS  D  '05/05/2026' -> 2026-05-05 (dmy)
+  PASS  D  01/02/2026 stays AMBIGUOUS: both readings kept, no value (never DD/MM by assumption)
+  PASS  D  a printed DD/MM/YYYY format establishes the order
+  PASS  D  two conflicting format hints establish nothing
+  PASS  D  month / year keeps MONTH precision (never padded to a day)
+  PASS  D  a year printed alone in a date slot -> year precision
+  PASS  D  a bare year in prose is not a date
+  PASS  D  two-digit year is ambiguous (century not assumed)
+  PASS  D  invalid dates and section numbers are not dates
+  PASS  D  DateParse round-trips
+  PASS  D  a date's digits are not also read as numbers
+
+T  periods
+  PASS  T  policy period range (inception / expiry) with its label
+  PASS  T  '00:00 hrs' is a time, not a duration
+  PASS  T  a range whose inception carries a time with SECONDS ('12:00:01 AM to') is still one range (P4 closure)
+  PASS  T  extension period range
+  PASS  T  break period range
+  PASS  T  testing period: duration, label kept VERBATIM as an unknown domain term
+  PASS  T  'including 30 days testing' (label after the duration)
+  PASS  T  '12 months from the date of commissioning': anchor kept as text, not resolved to a date
+  PASS  T  an anchored duration never invents its start date
+  PASS  T  'with effect from 13/02/2026' -> start
+  PASS  T  'w.e.f. 13/02/2026' -> start
+  PASS  T  'valid until 30/04/2027' -> end
+  PASS  T  'up to 31/03/2027' -> end
+  PASS  T  'Effective date: 13/02/2026' -> start
+  PASS  T  retroactive date (a labelled point)
+  PASS  T  'Discovery period 90 days' -> discovery_period
+  PASS  T  'reporting period of 30 days after expiry' -> reporting_period
+  PASS  T  'storage period not exceeding 3 months': label kept verbatim (open domain), never coerced
+  PASS  T  'transit period of 60 days': label kept verbatim (open domain), never coerced
+  PASS  T  'commissioning period of 6 weeks': label kept verbatim (open domain), never coerced
+  PASS  T  a range does not resolve an ambiguous date inside it
+  PASS  T  TemporalExpr round-trips (unknown term preserved)
+
+R  references
+  PASS  R  'As per Annexure' -> document 'Annexure', unresolved
+  PASS  R  'As per Schedule' -> document 'Schedule', unresolved
+  PASS  R  'as per policy wording' -> document 'policy wording', unresolved
+  PASS  R  'Refer Memo 6' -> memo 'Memo 6', unresolved
+  PASS  R  'See Annexure II' -> document 'Annexure II', unresolved
+  PASS  R  'as per Clause 12' -> clause 'Clause 12', unresolved
+  PASS  R  'As attached' -> document 'As attached', unresolved
+  PASS  R  'Testing Period Excess' is a VALUE reference inside the formula, unresolved, never filled in
+
+G  grounding
+  PASS  G  fixtures: two schedules and a surveyor's report (P2 roles)
+  PASS  G  provenance from the document role: schedule -> policy_document, survey report -> claim_document
+  PASS  G  every fact is found in the source it was read from
+  PASS  G  raw_quote is ALWAYS the verbatim slice source_raw[raw_start:raw_end]
+  PASS  G  a cell figure keeps document / page / printed page / table / cell / header / row label / heading path / quotes
+  PASS  G  currency from the column header, WITH the header as evidence
+  PASS  G  figure state + value
+  PASS  G  a blank value slot is a BLANK fact, not zero
+  PASS  G  NOT SELECTED / NIL / NOT COVERED / blank cells stay four different states {'Terrorism cover': 'not_selected', 'Earthquake cover': 'nil', 'Money': 'not_covered', 'Floater': 'blank'}
+  PASS  G  STRUCTURE_LOSS block: figures read in QUOTE mode, no fabricated table / cell / header / row, low confidence
+  PASS  G  no explicit currency without evidence (never a default)
+  PASS  G  every flagged fact is in the quarantine list and vice versa (nothing silently dropped)
+  PASS  G  every quarantine entry keeps reason_code, explanation, proposed value and evidence
+  PASS  G  an ambiguous date is quarantined (DATE_PARSE_AMBIGUOUS) and never selectable
+  PASS  G  FactSet (facts, grounding, currency, quarantine) round-trips through JSON
+  PASS  G  a fact carries NO value_concept: P3 does not say what a figure is for
+  PASS  G  a caller-known source (API / manual / survey) is kept on every fact
+
+A  adversarial
+  PASS  A  the identical figure is parsed 11 times (8 policy, 3 survey report), each at its own cell
+  PASS  A  each occurrence keeps its own row label (SI / component / location / TPL / debris / excess minimum / premium / estimate / invoice / quoted SI) ['Building', 'Claim estimate', 'Excess', 'Invoice value', 'Limit any one location', 'Plant & Machinery', 'Premium', 'Removal of debris', 'Sum insured as per policy', 'Third party liability any one accident', 'Total Sum Insured']
+  PASS  A  the survey report's identical figures stay claim-side, whatever they equal
+  PASS  A  valid: Total Sum Insured as policy_si -> verified
+  PASS  A  a verified result carries the EVIDENCE's number and currency
+  PASS  A  valid: Building as si_component -> verified
+  PASS  A  valid: location limit as sublimit -> verified
+  PASS  A  valid: TPL as liability_limit -> verified
+  PASS  A  valid: debris as addon_limit -> verified
+  PASS  A  valid: excess minimum as deductible -> verified
+  PASS  A  valid: premium as premium_tax -> verified
+  PASS  A  valid: claim estimate as claim_value -> verified
+  PASS  A  valid: invoice as invoice_value -> verified
+  PASS  A  valid: quote, exact -> verified
+  PASS  A  valid: quote, fuzzy (` rupee glyph, spacing) -> fuzzy
+  PASS  A  a representation-only difference is FUZZY, not verified
+  PASS  A  valid: quote, OCR confusable 1O,00,00,000 -> fuzzy
+  PASS  A  valid: printed page 1 cited for the evidence on structural page 2 -> verified
+  PASS  A  page reconciliation is METADATA: status verified + page_reconciled, source_page 1, pdf page 2
+  PASS  A  nonexistent number in the cited cell -> NUMERIC_CONFLICT
+  PASS  A  nonexistent number by quote -> UNGROUNDED_VALUE
+  PASS  A  one digit changed (cell) -> NUMERIC_CONFLICT
+  PASS  A  one digit changed (quote) -> UNGROUNDED_VALUE
+  PASS  A  correct number, wrong page (cell) -> GROUNDING_PAGE_MISMATCH
+  PASS  A  correct number, wrong page (quote) -> GROUNDING_PAGE_MISMATCH
+  PASS  A  correct number, wrong table -> GROUNDING_CELL_MISMATCH
+  PASS  A  neighbouring table's amount (7,50,00,000 cited in table 1) -> GROUNDING_CELL_MISMATCH
+  PASS  A  ... and the result says where that figure really is (['p2.t2.r4.c1'])
+  PASS  A  correct number, wrong cell (nonexistent cell id) -> GROUNDING_CELL_MISMATCH
+  PASS  A  correct number, wrong row label (same figure!) -> GROUNDING_LABEL_MISMATCH
+  PASS  A  correct number, wrong heading -> GROUNDING_LABEL_MISMATCH
+  PASS  A  invented currency (USD for a ₹ column) -> CURRENCY_UNGROUNDED
+  PASS  A  currency where the evidence states none ('$ 500' -> USD) -> CURRENCY_UNGROUNDED
+  PASS  A  premium presented as policy SI -> VALUE_CONCEPT_DISAGREEMENT
+  PASS  A  deductible presented as SI -> VALUE_CONCEPT_DISAGREEMENT
+  PASS  A  claim estimate presented as policy SI -> CLAIM_VALUE_NOT_POLICY
+  PASS  A  a survey report QUOTING the sum insured is still not a policy source -> CLAIM_VALUE_NOT_POLICY
+  PASS  A  an API figure offered as policy SI -> CLAIM_VALUE_NOT_POLICY
+  PASS  A  a document whose policy role is unconfirmed -> POLICY_SOURCE_UNCONFIRMED
+  PASS  A  a figure whose evidence is itself quarantined (currency conflict) -> CURRENCY_CONFLICT
+  PASS  A  a document not in the case -> UNGROUNDED_VALUE
+  PASS  A  no citation at all -> UNGROUNDED_VALUE
+  PASS  A  a different currency in the quote -> UNGROUNDED_VALUE
+  PASS  A  value state: NOT SELECTED proposed from a NIL cell -> GROUNDING_CELL_MISMATCH
+  PASS  A  valid: value state NOT SELECTED from its own cell -> verified
+  PASS  A  a bare-figure quote matching several cells on the page -> GROUNDING_CELL_MISMATCH
+  PASS  A  ... it names every element the quote matches (6)
+  PASS  A  valid: the same bare quote WITH its row label identifies one cell -> verified
+  PASS  A  ... the debris cell, not the first match
+  PASS  A  a printed page number is 'Page N of M' or a line that is only 'Page N' — never prose
+  PASS  X  '$ 500' under a USD header -> USD, grounded by the header
+  PASS  X  '$ 700' under an INR header -> conflict, quarantined
+  PASS  X  '@ Rs 83.25 per USD' is a rate; an ambiguous '$' never states one
+  PASS  S  '-1' is a negative figure, '-' a dash
+
+X  currencies
+  PASS  X  INR / USD / EUR each keep their own grounded currency; a contradicting marker is not resolved {'Imported turbine': ('USD', 'explicit'), 'Local civil works': ('INR', 'explicit'), 'Control spares': ('EUR', 'explicit'), 'Transformer': (None, 'unknown')}
+  PASS  X  'USD 40,000' in the INR column -> CURRENCY_CONFLICT, quarantined
+  PASS  X  '$ 500' under a currency-less header: currency unknown (candidates kept), NOT defaulted
+  PASS  X  totals are PER currency, never combined; quarantined amounts excluded: {'USD': '2500000', 'INR': '100000000', 'EUR': '150000', None: '500'}
+  PASS  X  unknown-currency amounts sit under None, never added to a code
+  PASS  X  stated rate '1 USD = 83.25 INR' parsed and grounded
+  PASS  X  conversion keeps source amount / currency, rate + evidence, target, converted amount, derivation method + inputs
+  PASS  X  Conversion round-trips
+  PASS  X  EUR -> INR with no stated EUR rate: NOT converted
+  PASS  X  an unknown-currency amount is never converted
+  PASS  X  a quarantined amount is never converted
+  PASS  X  a rate stated by a SURVEY REPORT never converts a policy figure
+  PASS  X  two different stated rates -> not converted
+  PASS  X  the model carries a stated-rate conversion (from / to codes)
+  PASS  X  a same-currency 'rate' is rejected by the model
+
+C  real corpus
+  PASS  C  OCR cache (55 docs): every parsed fact is located in its own source []
+  PASS  C  OCR cache (55 docs): raw_quote == source_raw[start:end] for every fact []
+  PASS  C  OCR cache (55 docs): STRUCTURE_LOSS facts never carry a fabricated cell / header / row []
+  PASS  C  OCR cache (55 docs): no explicit currency without evidence []
+  PASS  C  OCR cache (55 docs): quarantine list == quarantined facts []
+  PASS  C  OCR cache (55 docs): every FactSet round-trips through JSON []
+  PASS  C  OCR cache (55 docs): every certain cell figure grounds at its own cell []
+  PASS  C  OCR cache (55 docs): a changed digit / a wrong page never grounds []
+  PASS  C  OCR cache (55 docs): no claim-side / unconfirmed figure ever grounds as policy_si []
+  PASS  C  Cases/ policy PDFs (17): every parsed fact is located in its own source []
+  PASS  C  Cases/ policy PDFs (17): raw_quote == source_raw[start:end] for every fact []
+  PASS  C  Cases/ policy PDFs (17): STRUCTURE_LOSS facts never carry a fabricated cell / header / row []
+  PASS  C  Cases/ policy PDFs (17): no explicit currency without evidence []
+  PASS  C  Cases/ policy PDFs (17): quarantine list == quarantined facts []
+  PASS  C  Cases/ policy PDFs (17): every FactSet round-trips through JSON []
+  PASS  C  Cases/ policy PDFs (17): every certain cell figure grounds at its own cell []
+  PASS  C  Cases/ policy PDFs (17): a changed digit / a wrong page never grounds []
+  PASS  C  Cases/ policy PDFs (17): no claim-side / unconfirmed figure ever grounds as policy_si []
+  corpus: 72 documents, facts {'date': 789, 'state': 4464, 'number': 7175, 'period': 692, 'reference': 138, 'amount': 1408, 'percentage': 822, 'formula': 425, 'multiplier': 13}, quarantine {'DATE_PARSE_AMBIGUOUS': 257, 'NUMBER_PARSE_AMBIGUOUS': 9}, 4328 self-grounding proposals
+
+Z  interpretation-free / offline
+  PASS  Z  numbers.py: no decision identifier (operative / applicable / admissible / engaged ...) []
+  PASS  Z  numbers.py imports no provider / pipeline / network module ['__future__', 'backend.policy_engine', 'backend.policy_engine.model', 'backend.policy_engine.ontology', 'calendar', 'dataclasses', 'decimal', 're', 'typing']
+  PASS  Z  grounding.py: no decision identifier (operative / applicable / admissible / engaged ...) []
+  PASS  Z  grounding.py imports no provider / pipeline / network module ['__future__', 'backend.policy_engine', 'backend.policy_engine.layout', 'backend.policy_engine.model', 'dataclasses', 'decimal', 're', 'typing']
+  PASS  Z  facts carry no concept / derivation role field
+  PASS  Z  no case / insurer / insured literal in numbers.py / grounding.py []
+  PASS  Z  POLICY_ENGINE still defaults to v1
+  PASS  Z  only the approved P7 integration points name the engine, through their approved names (plan 15.1) []
+
+273 checks, 0 failed

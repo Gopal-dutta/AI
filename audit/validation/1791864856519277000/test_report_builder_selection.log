@@ -1,0 +1,134 @@
+
+1. Report Builder selection flow
+  ok   A clauses: extracted + relevant appears on its own
+  ok   B clauses: extracted + not relevant stays out
+  ok   A warranties: extracted + relevant appears on its own
+  ok   B warranties: extracted + not relevant stays out
+  ok   A conditions: extracted + relevant appears on its own
+  ok   B conditions: extracted + not relevant stays out
+  ok   A exclusions: extracted + relevant appears on its own
+  ok   B exclusions: extracted + not relevant stays out
+  ok   A addon_covers: extracted + relevant appears on its own
+  ok   B addon_covers: extracted + not relevant stays out
+  ok   A excess: extracted + relevant appears on its own
+  ok   B excess: extracted + not relevant stays out
+  ok   A sum_insured: a relevant row is in the table
+  ok   B sum_insured: an irrelevant row is not printed
+  ok   C clauses: an explicitly selected item reaches the report
+  ok   C warranties: an explicitly selected item reaches the report
+  ok   C conditions: an explicitly selected item reaches the report
+  ok   C exclusions: an explicitly selected item reaches the report
+  ok   C addon_covers: an explicitly selected item reaches the report
+  ok   C excess: an explicitly selected item reaches the report
+  ok   C sum_insured: an explicitly selected row reaches the report
+  ok   C: selecting never removes what extraction already inserted
+  ok   E: a selection survives regeneration
+  ok   D clauses: an unselected item disappears
+  ok   D warranties: an unselected item disappears
+  ok   D conditions: an unselected item disappears
+  ok   D exclusions: an unselected item disappears
+  ok   D addon_covers: an unselected item disappears
+  ok   D excess: an unselected item disappears
+  ok   D sum_insured: an unselected row disappears
+  ok   F: removal survives regeneration
+  ok   G: a stale `selected` mark in the posted rows cannot re-add a row
+  ok   H: a selection in case A never appears in case B
+  ok   H: case B still shows its own auto-inserted items
+  ok   I: an ILA honours the selection
+  ok   I: an FSR honours the same selection
+
+2. PDF / DOCX rendering
+  ok   J clauses: the selected item is in the PDF
+  ok   K clauses: the selected item is in the DOCX
+  ok   J warranties: the selected item is in the PDF
+  ok   K warranties: the selected item is in the DOCX
+  ok   J conditions: the selected item is in the PDF
+  ok   K conditions: the selected item is in the DOCX
+  ok   J exclusions: the selected item is in the PDF
+  ok   K exclusions: the selected item is in the DOCX
+  ok   J addon_covers: the selected item is in the PDF
+  ok   K addon_covers: the selected item is in the DOCX
+  ok   J excess: the selected item is in the PDF
+  ok   K excess: the selected item is in the DOCX
+  ok   J sum_insured: the selected row is in the PDF
+  ok   K sum_insured: the selected row is in the DOCX
+  ok   PDF renders no literal <b> markup
+  ok   DOCX renders no literal <b> markup
+  ok   PDF renders no NUL boxes
+  ok   J: an unselected item is absent from the rendered PDF
+  ok   K: an unselected item is absent from the rendered DOCX
+
+3. Relevant policy risk location
+  ok   only the matching policy location is kept
+  ok   every extracted location is still in the source value
+  ok   a partial-but-strong address still matches
+  ok   two genuinely matching locations are both kept
+  ok   a single location is never filtered
+  ok   no Location of Loss to judge against -> unchanged
+  ok   no supported match -> not identified rather than all of them
+  ok   a different case selects its own location
+  ok   numbered locations inside one line are split
+  ok   the rendered report prints only the relevant location
+  ok   the raw field still holds every extracted location
+
+4. About the Insured
+  ok   About prompt never names the Solar project type
+  ok   About prompt never names the WTG project type
+  ok   About prompt never names the Erection project type
+  ok   About prompt forbids deriving the business from the project type
+  ok   About prompt names the document evidence it may use
+  ok   About prompt still forbids project/plant description
+  ok   About prompt forbids fabricating a business
+  ok   About prompt excludes contact details and marketing language
+  ok   the legacy consolidated About prompt carries the same rule
+
+5. Security guards / CCTV
+  ok   a CCTV row alone yields no security-personnel window
+  ok   a CCTV count is not readable as a guard count
+  ok   an explicit guard label opens a window
+  ok   the guard count is read from the guard window
+  ok   the window stops before the CCTV row
+  ok   an equivalent supported term is accepted: Security Personnel
+  ok   an equivalent supported term is accepted: Watchman
+  ok   an equivalent supported term is accepted: Chowkidar
+  ok   an equivalent supported term is accepted: Security Staff
+  ok   a stock/invoice total is not a guard count
+  ok   a bare number with no label at all is not a guard count
+  ok   security wording: 'no. of clock' is corrected and pluralised
+  ok   security wording: a single item is not pluralised
+  ok   security wording never pluralises an acronym qualifier
+  ok   security wording leaves an ordinary value alone
+  ok   the CCTV field is independent of the guard field
+  ok   CCTV detail is reported as given
+  ok   no guard count is manufactured from the CCTV count
+
+6. Regarding
+  ok   Regarding carries the affected item
+  ok   Regarding carries the authoritative claim amount
+  ok   Regarding prefers the lodged claim over the first estimate
+  ok   Regarding carries a concise incident description
+  ok   Regarding carries the date of loss
+  ok   Regarding carries the policy name and number
+  ok   Regarding bolds the policy name and number
+  ok   Regarding excludes the location of loss
+  ok   Regarding excludes the insured address
+  ok   Regarding stops at the policy sentence
+  ok   Regarding omits the amount when none is supported
+  ok   Regarding omits the incident clause when none is supported
+  ok   Regarding drops a survey opener and keeps only the cause
+  ok   Regarding omits the clause when the narrative states no cause
+  ok   the authoritative amount falls back to the intimated estimate
+  ok   the legacy Regarding prompt no longer asks for the premises address
+
+7. Hardcoding scan
+  ok   no backend module mentions '03790'
+  ok   no backend module mentions 'FFF'
+  ok   no backend module mentions 'Terrorism Damage Exclusion'
+  ok   no backend module mentions 'Warehouse 5'
+  ok   no backend module mentions 'Trufrost'
+  ok   no backend module mentions 'Butler'
+  ok   no backend module mentions 'Ekshara'
+  ok   no backend module mentions 'Liluah'
+  ok   no backend module mentions 'Chamrail'
+
+118 checks, 0 failed

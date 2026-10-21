@@ -1,0 +1,16 @@
+{
+ "pdf_word_gaps": {
+  "count": 1479,
+  "median_em": 0.32,
+  "p99_em": 0.34,
+  "max_em": 0.777,
+  "gaps_over_0.5em": 8
+ },
+ "docx_narrative_band_paragraph_alignment": {
+  "LEFT/None": 39,
+  "JUSTIFY": 0,
+  "CENTER": 0,
+  "RIGHT": 0
+ },
+ "docx_narrative_paragraphs_with_double_space_nbsp_or_tab": 13
+}

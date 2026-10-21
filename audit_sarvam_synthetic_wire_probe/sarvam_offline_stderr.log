@@ -1,0 +1,2 @@
+C:\Program Files\Python311\Lib\zipfile.py:1566: UserWarning: Duplicate name: 'scan.jpg/metadata/page_001.json'
+  return self._open_to_write(zinfo, force_zip64=force_zip64)

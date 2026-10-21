@@ -32,6 +32,7 @@ from __future__ import annotations
 from backend import strict_runtime as SR
 
 import logging
+import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -919,7 +920,14 @@ def _p_ila_occurrence(facts: str, sub_type: str, depth: str = "ila") -> str:
 _FIRE_NO_POLICY = (
     "- Never state policy particulars (policy number, sum insured, period, "
     "excess) and never state whether the loss is covered: coverage is dealt "
-    "with elsewhere in the report.\n")
+    "with elsewhere in the report.\n"
+    "- Never describe policy metadata (a policy number, a schedule heading, a sum insured line) "
+    "as insured or damaged property, and never conclude that an exclusion, warranty or "
+    "restriction applies to an asset because a RELATED line, structure or component is excluded "
+    "(a restriction on lines is not one on a transformer): its applicability stays open.\n"
+    "- REPLACEMENT is not the loss: equipment installed after the loss in place of the damaged "
+    "unit is never described as damaged, and its rating or serial number is never the damaged "
+    "unit's.\n")
 # Every Fire section that writes from the documents. Document names and types
 # are never named here on purpose: any supplied document is evidence.
 _FIRE_EVIDENCE_RULE = (
@@ -997,24 +1005,49 @@ _FIRE_EVIDENCE_RULE = (
     "never attach an unrecorded clause ('... and immediately informed the "
     "insurer') to a recorded one.\n"
     "- STATEMENT FACTS: outside the quoted statement, a fact only the insured's / "
-    "a witness's VERIFIED or SURVEYOR_CONFIRMED statement gives stays ATTRIBUTED "
-    "('The insured stated that ...', 'According to the insured, ...', 'The security "
-    "guard reported ...'). A pending statement supports nothing. Keep its event, "
+    "a witness's statement gives stays ATTRIBUTED ('The insured stated that ...', "
+    "'According to the written statement on record, ...', 'The security guard "
+    "reported ...'), and only from the STATEMENT(S) ON RECORD text given below - never "
+    "from your own reading of the statement's OCR text. Keep its event, "
     "time, approximation ('about 6:00 AM' never becomes "
     "'6:00 AM' or 'exactly'), negation and kind of knowledge ('I noticed' is never "
     "'the flood commenced'; 'I was informed' is never 'I saw'); never turn it into "
     "our own observation ('we observed'). Never copy a statement sentence word for "
-    "word - the full statement is quoted in its own section. Circumstances may use "
-    "statement facts for the chronology; Observations keep them attributed; Nature "
-    "& Extent rests on the physical / documentary evidence; a cause the statement "
-    "gives is a REPORTED cause, never a technical one.\n"
+    "word - the full statement is quoted in its own section. Circumstances may give a "
+    "concise attributed chronology; Observations keep statement facts attributed; "
+    "Nature & Extent rests on the physical / documentary evidence; a cause the "
+    "statement gives is a REPORTED cause, never a technical one. Never attribute a "
+    "statement fact to another document ('as recorded in the claim intimation').\n"
+    "- CAUSE CONCLUSIONS: never conclude that a loss was accidental, not deliberate or "
+    "free of foul play unless a claim document records that finding.\n"
+    "- NON-RECEIPT: never write that a document 'has not been furnished / submitted / "
+    "provided' unless the case records it as requested; a file the case does not hold is "
+    "not a document withheld.\n"
+    "- DAMAGE DETAIL: a record of 'damaged' or 'burnt' never establishes charring, melting, "
+    "deformation, smoke staining, heat damage or internal component damage - state only "
+    "the condition the documents record.\n"
+    "- INSPECTION SITE: state where WE inspected only as the documents record it; never "
+    "place our inspection at the site of origin because damaged property was inspected "
+    "elsewhere.\n"
+    "- COMPARISONS: 'on the same day' / 'the same date' only beside the dated event it "
+    "compares with, and only when the recorded dates agree.\n"
     "- PRESENT IS NOT DAMAGED: equipment recorded only as installed or present (fire "
     "extinguishers, hose reels, sprinklers, hydrants) is not damaged property, and "
     "property recorded as possibly affected and requiring testing or inspection "
     "stays possibly affected - never call it damaged.\n"
     "- CORROBORATION: a fact several documents record (a bank / account "
     "statement, a cheque, a police report, a statement, an authority letter, "
-    "the survey notes) is stated with each document that corroborates it.\n")
+    "the survey notes) is stated with each document that corroborates it.\n"
+    "- SOURCE AUTHORITY: a document's author speaks for what they REPORT. The insured's "
+    "intimation, claim form, damage list or statement records the insured's account - it never "
+    "establishes the cause or the extent of the loss on its own. A FILE NAME is an upload label, "
+    "never evidence: a document named 'Survey Report', 'Claim Bill', 'Statement', 'Fire' or "
+    "'Policy' is whatever its CONTENT shows it to be.\n"
+    "- LENGTH AND STYLE: concise professional surveyor English, chronological where it narrates. "
+    "Write only what the evidence supports - never a sentence to fill space, never another "
+    "section's chronology or inventory. Name a source once per sentence ('The insured stated "
+    "that ...'), never twice ('According to the written statement on record, the statement "
+    "records ...').\n")
 
 
 def _fire_facts_block(fields: Dict[str, str], with_policy: bool = False) -> str:
@@ -1030,13 +1063,19 @@ def _fire_facts_block(fields: Dict[str, str], with_policy: bool = False) -> str:
         ("Author of the eyewitness statement, as the statement records it",
          "fire_statement_by"),
         ("Location of loss", "fire_loss_location"), ("Location of loss", "location_of_loss"),
-        ("Place of our survey / inspection (NOT the place of loss)", "fire_survey_location"),
+        ("Place of our survey / inspection, where it differs from the place of loss", "fire_survey_location"),
         ("Place the property was sent for repair (NOT the place of loss)", "fire_repair_location"),
         ("Date of survey", "date_of_survey"),
-        ("Cause of loss as intimated", "cause_of_loss_brief"),
+        ("Cause of loss as recorded in the case record (a display value - never write it as the "
+         "established cause or mechanism)", "cause_of_loss_brief"),
+        ("Cause / mechanism of the loss as the CLAIM DOCUMENTS describe it (state it as reported, "
+         "attributed to its documents; never as a fire unless they record one)", "_fire_documented_cause"),
         ("Affected items", "affected_item_name"),
         ("Affected items and specification", "affected_items_specification"),
-        ("Survey held in presence of", "held_in_presence_of"),
+        ("Persons the survey records as met / present (meeting record or inspection report)",
+         "_survey_attendees_text"),
+        ("Loss contact person in the case record (NOT a record of who attended the survey)",
+         "held_in_presence_of"),
         ("Police document type", "_police_doc_type"),
     ]
     def _rows(key):
@@ -1087,6 +1126,16 @@ def _p_fire_circumstances(facts: str, sub_type: str, depth: str = "ila") -> str:
         "response (fire brigade / police) as the documents record it.\n"
         "- Include the event sequence and emergency response only when recorded. "
         "Leave causal reasoning to Cause of Loss; a brief context reference is allowed.\n"
+        "- In date order: the INITIATING event first, then each subsequent event, every material "
+        "assertion with its source ('as reported in the claim intimation', 'the insured stated "
+        "that ...'). What the insured's own documents record is what the insured REPORTED, never an "
+        "established fact.\n"
+        "- The MECHANISM is the one the claim documents describe (the fact 'Cause / mechanism of "
+        "the loss as the CLAIM DOCUMENTS describe it'), stated as reported and attributed to its "
+        "documents. The case record's cause is a display value: never present it as what "
+        "happened, and never describe a fire, flames or burning that no claim document records.\n"
+        "- Name a person only as a met attendee or as the statement's maker the facts give; "
+        "never a contact person from the case record.\n"
         "- Do NOT repeat the claim-details values as a list, do NOT describe the "
         "extent of the damage item by item (that is 'Nature & Extent of Damage') "
         "and do NOT describe our survey (that is 'Observations & Findings').\n"
@@ -1151,6 +1200,13 @@ def _p_fire_nature(facts: str, sub_type: str, depth: str = "ila") -> str:
         "was affected.\n"
         "- No item-by-item specification or quantity list, no incident "
         "narrative, no survey findings.\n"
+        "- Start with the damage itself. Do NOT restate the date, time, place, how the loss was "
+        "reported or the statement's account (Circumstances of Loss says that), and do NOT list "
+        "every damaged part (the Affected Items table does): group the parts by equipment.\n"
+        "- For each equipment group: its damaged components, quantities and condition AS RECORDED, "
+        "with their verification status ('recorded at our joint inspection', 'as per the list of "
+        "damaged items furnished by the insured'). A component the INVENTORY does not carry is named "
+        "only attributed to the document that records it.\n"
         f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_EVIDENCE_RULE}\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn only the paragraph."
     )
@@ -1169,6 +1225,15 @@ def _p_fire_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
         "and each document's recorded status (requested / collected).\n"
         "- Do NOT restate the Circumstances of Loss, the Nature & Extent of "
         "Damage or the claim details, and write no summary bullet.\n"
+        "- OUR observation ('we inspected', 'we observed', 'was evident') only where a survey "
+        "record of ours (joint inspection report, minutes of meeting) records it. What the "
+        "insured's own documents record (a damage list, a statement) is attributed to them "
+        "('As per the list of damaged items furnished by the insured, ...'), never our finding.\n"
+        "- KEEP FIVE KINDS OF FINDING APART, each worded as what it is: (1) what WE physically "
+        "observed (only with our survey record); (2) documentary findings, each attributed to its "
+        "document; (3) what the insured reports, attributed to the insured; (4) items NOT verified "
+        "(where the record says not physically verified, say so - never 'we observed'); (5) "
+        "technical investigations still pending (a report or test awaited), stated as pending.\n"
         "- Do NOT write the stock valuation comparison: it is added from the "
         "stock statement's own figures.\n"
         "- Do NOT write a bullet on the ratings listed under DOCUMENTS DISAGREE: "
@@ -1192,10 +1257,15 @@ def _p_fire_pp_cause(facts: str, sub_type: str, depth: str = "ila") -> str:
         "other documents. State a finding about forced entry, a malicious act or "
         "third-party involvement ONLY where a document records it; silence is "
         "never a negative finding.\n"
-        "- You may conclude whether the loss appears accidental in nature; make "
-        "the cause only as strong as the evidence makes it, and where the "
-        "documents do not establish a cause, say so plainly.\n"
+        "- Make the cause only as strong as the evidence makes it; never conclude that "
+        "the loss was accidental (or not deliberate) unless a claim document records that "
+        "finding, and where the documents do not establish a cause, say so plainly.\n"
         "- Do not merely repeat the one-word cause as intimated.\n"
+        "- Two to five sentences: the mechanism as reported and which documents report it, what "
+        "the evidence establishes and what remains only reported, and what needs confirmation. "
+        "No retelling of the chronology (Circumstances of Loss) and no list of damaged parts "
+        "(the Affected Items table). Where the case record's cause and the documented mechanism "
+        "differ, state the documented mechanism and that the peril requires confirmation.\n"
         f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_EVIDENCE_RULE}\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn only the paragraph(s)."
     )
@@ -1325,6 +1395,365 @@ def _fire_statement(text: str) -> str:
     import json as _j
     rec = statement_record(text)
     return _j.dumps(rec, ensure_ascii=False) if rec else ""
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# The FULL-STATEMENT path (Fire ILA, statement contract fire-stmt-2)
+# A dedicated transcription + translation of the statement document's OWN pages,
+# read in order from what the pipeline already stored (the OCR cache of the
+# case's upload, else the bundle's per-page text) -- never retrieval excerpts, a
+# case summary, extracted key facts or another report. Long statements go in
+# ordered page windows; a window the provider did not complete is decomposed to
+# single pages and a page that still cannot be completed is MISSING, named, never
+# 'ready'. Every page is accounted for exactly once.
+# ═════════════════════════════════════════════════════════════════════════════
+STATEMENT_WINDOW_CHARS = 9000
+STATEMENT_MAX_TOKENS = 6000
+
+
+def _statement_facts_block(container: Optional[Dict[str, Any]]) -> str:
+    """The statement(s) on record, for the OTHER Fire sections: the maker's own
+    English text, to be summarised ATTRIBUTED and never copied (the full text is
+    quoted in its own section). '' when there is none."""
+    sts = [r for r in ((container or {}).get("statements") or []) if r.get("translation_english")
+           and (r.get("fidelity") or {}).get("status") != "NOT_A_STATEMENT"]
+    if not sts:
+        return ""
+    lines = ["\nSTATEMENT(S) ON RECORD - each maker's own account, English text awaiting source "
+             "verification by the surveyor. Use it ONLY attributed ('The insured stated that ...', "
+             "'According to the written statement on record, ...'), never as our observation and never "
+             "word for word; keep its approximations, negations, uncertainty and what the maker saw "
+             "versus what they were told; a cause it gives is a REPORTED cause. A passage marked "
+             "[illegible] / [unclear] supports nothing."]
+    for r in sts:
+        lines.append("- Statement of %s%s (%s):" % (
+            r.get("speaker_name") or ("the " + (r.get("speaker_role") or "maker").lower()),
+            (", dated " + r["statement_date"]) if r.get("statement_date") else "",
+            r.get("source_document") or "statement"))
+        lines.append(str(r["translation_english"]))
+    return "\n".join(lines) + "\n"
+_QUOTED_KINDS = ("body", "declaration")
+_SEGMENT_KINDS = ("body", "declaration", "heading", "addressee", "date", "signature", "letterhead")
+
+
+def statement_sources(repo: Dict[str, Any], cache_bundle: str = "") -> List[Dict[str, Any]]:
+    """[{document, pages: [(page, text)], page_count, origin}] of every claim
+    document a statement may be in: its own extraction records a statement
+    (repo_fill.statement_detection) or it carries a statement title / a
+    first-person account. Pages come from the stored OCR / digital text."""
+    from backend.rag.repo_fill import statement_detection, _schedule_docs
+    from backend.rag.narrative_guard import passages_from_bundle
+    from backend.rag.statement_fidelity import testimony_title, _FIRST_PERSON
+    schedule = _schedule_docs(repo or {})
+    by_doc: Dict[str, List[Tuple[int, str]]] = {}
+    for d, p, t in passages_from_bundle(cache_bundle or str((repo or {}).get("_cache_bundle") or ""), schedule):
+        by_doc.setdefault(d, []).append((int(p) if p else len(by_doc.get(d, [])) + 1, t or ""))
+    names = [x["document"] for x in statement_detection(repo or {})]
+    for d, pages in by_doc.items():
+        txt = "\n".join(t for _, t in pages)
+        if d not in names and (testimony_title(txt[:600]) or len(_FIRST_PERSON.findall(txt)) >= 3):
+            names.append(d)
+    upload = ""
+    try:
+        from backend.rag.ingestion import session_upload_dir
+        if (repo or {}).get("_session_id"):
+            upload = session_upload_dir(str(repo["_session_id"]))
+    except Exception:
+        upload = ""
+    out = []
+    for d in names:
+        pages, origin, count = [], "bundle", 0
+        fp = os.path.join(upload, d) if upload else ""
+        if fp and os.path.isfile(fp):
+            try:
+                from backend.ocr.engine import _load_cache            # a READ: never a new OCR run
+                cached = _load_cache(fp) or {}
+                pages = [(int(pg.get("page") or i + 1), str(pg.get("text") or ""))
+                         for i, pg in enumerate(cached.get("pages") or []) if isinstance(pg, dict)]
+                count = int(cached.get("page_count") or 0)
+                origin = "ocr_cache" if any(t.strip() for _, t in pages) else "bundle"
+            except Exception:
+                pages = []
+            if fp.lower().endswith(".pdf") and not count:
+                try:
+                    import fitz
+                    with fitz.open(fp) as _d:
+                        count = len(_d)
+                except Exception:
+                    count = 0
+        if not any(t.strip() for _, t in pages):
+            pages, origin = sorted(by_doc.get(d) or []), "bundle"
+        if any(t.strip() for _, t in pages):
+            out.append({"document": d, "pages": sorted(pages), "page_count": count or len(pages),
+                        "origin": origin})
+    return out
+
+
+def _p_fire_statement_pages(doc: str, pages: List[Tuple[int, str]]) -> str:
+    """The full-statement request: ONE document's pages, in order, verbatim."""
+    body = "\n\n".join("[PAGE %d]\n%s" % (p, t.strip()) for p, t in pages)
+    return (
+        "TRANSCRIBE the written STATEMENT on the pages below (the statement of the insured, a "
+        "representative or a witness), for the 'STATEMENT OF EYEWITNESS' of a property "
+        "(Fire-department) Immediate Loss Advice. This is a transcription and translation task, "
+        "NOT a summary.\n"
+        "- Read EVERY page below, in order. Split the text into SEGMENTS in reading order; each "
+        "segment carries its page, its kind and its own words:\n"
+        "  body (the account itself) | declaration (a closing declaration or signed statement "
+        "wording, e.g. 'I declare that ...') | heading (a title such as 'Statement') | addressee "
+        "('To, ...') | date (the statement's own date line) | signature (name / designation "
+        "under the signature) | letterhead (printed company header, contact lines).\n"
+        "- original: the segment exactly as written, in its own language and script - do not "
+        "select, shorten, reorder, correct grammar, improve wording or merge repeated sentences.\n"
+        "- english: a COMPLETE, faithful English translation of that segment (for an English "
+        "source, repeat it exactly): every sentence, in the maker's own person ('I', 'my'), with "
+        "dates, times, numbers, names and places exactly as written; keep negations, uncertainty "
+        "('approximately', 'I think'), who told the maker what, and allegations as allegations. "
+        "Add nothing, drop nothing, infer no cause.\n"
+        "- A word or passage you cannot read: write [illegible] (nothing legible) or [unclear] "
+        "(partly legible) for THAT span only and list it under 'unclear' - never guess a word.\n"
+        "- A page with no statement text at all (a blank page, a page of letterhead only) is "
+        "listed under pages_without_statement_text with the reason.\n"
+        "- Several makers' statements on these pages are SEPARATE statements, never merged.\n"
+        "- maker_name: only a name the statement itself gives as its maker, else \"\". "
+        "maker_role: as the statement records it (e.g. 'Proprietor', 'Security Guard').\n"
+        "Answer STRICT JSON only:\n"
+        "{\"found\": true, \"statements\": [{\"maker_name\": \"\", \"maker_role\": \"\", "
+        "\"statement_date\": \"\", \"source_language\": \"\", \"segments\": [{\"page\": 1, "
+        "\"kind\": \"body\", \"original\": \"\", \"english\": \"\", \"unclear\": []}]}], "
+        "\"pages_without_statement_text\": [{\"page\": 0, \"reason\": \"\"}]}\n"
+        "If these pages hold no statement of the insured or of a witness, answer "
+        "{\"found\": false}.\n\n"
+        "DOCUMENT: %s\n\n%s\n\nReturn ONLY the JSON object." % (doc, body))
+
+
+def _statement_windows(pages: List[Tuple[int, str]], limit: int = STATEMENT_WINDOW_CHARS
+                       ) -> List[List[Tuple[int, str]]]:
+    """Ordered windows of whole pages, each under `limit` characters where a page
+    allows (a longer page is a window of its own) -- every page in exactly one."""
+    out, cur, n = [], [], 0
+    for p, t in pages:
+        if cur and n + len(t) > limit:
+            out.append(cur)
+            cur, n = [], 0
+        cur.append((p, t))
+        n += len(t)
+    if cur:
+        out.append(cur)
+    return out
+
+
+def _parse_statement_reply(text: str, window_pages: List[int]) -> Optional[Dict[str, Any]]:
+    """The window's statements + page accounting, or None when the reply is not the
+    asked object. A reply in the earlier single-record shape is read as one
+    statement whose paragraphs are its body segments (no page accounting)."""
+    import json as _j
+    t = _clean_out(text) if text else ""
+    m = re.search(r"\{.*\}", t, re.S)
+    try:
+        d = _j.loads(m.group(0)) if m else None
+    except ValueError:
+        return None
+    if not isinstance(d, dict):
+        return None
+    if not d.get("found"):
+        return {"found": False, "statements": [], "blank_pages": {}}
+    s = lambda v: re.sub(r"[ \t]+", " ", str(v or "")).strip()
+    sts = []
+    if isinstance(d.get("statements"), list):
+        for x in d["statements"]:
+            if not isinstance(x, dict):
+                continue
+            segs = []
+            for g in x.get("segments") or []:
+                if not isinstance(g, dict):
+                    continue
+                try:
+                    pg = int(g.get("page"))
+                except (TypeError, ValueError):
+                    pg = None
+                kind = s(g.get("kind")).lower()
+                segs.append({"page": pg if pg in window_pages else None,
+                             "kind": kind if kind in _SEGMENT_KINDS else "body",
+                             "original": _statement_text(g.get("original")),
+                             "english": _statement_text(g.get("english")),
+                             "unclear": [s(u) for u in (g.get("unclear") or []) if s(u)]
+                             if isinstance(g.get("unclear"), list) else []})
+            sts.append({"maker_name": s(x.get("maker_name")), "maker_role": s(x.get("maker_role")),
+                        "statement_date": s(x.get("statement_date")),
+                        "source_language": s(x.get("source_language")) or "unknown", "segments": segs,
+                        "accounted": True})
+    elif d.get("transcription_original") or d.get("translation_english"):
+        lang = s(d.get("source_language")) or "unknown"
+        orig = _statement_text(d.get("transcription_original"))
+        eng = orig if lang.lower().startswith("english") else _statement_text(d.get("translation_english"))
+        op, ep = [x for x in orig.split("\n\n") if x.strip()], [x for x in eng.split("\n\n") if x.strip()]
+        segs = [{"page": None, "kind": "body", "original": op[i] if i < len(op) else "",
+                 "english": ep[i] if i < len(ep) else "", "unclear": []}
+                for i in range(max(len(op), len(ep)))]
+        sts.append({"maker_name": s(d.get("speaker_name")), "maker_role": s(d.get("speaker_role")),
+                    "statement_date": "", "source_language": lang, "segments": segs,
+                    "unreadable_spans": [s(x) for x in (d.get("unreadable_spans") or []) if s(x)]
+                    if isinstance(d.get("unreadable_spans"), list) else [],
+                    "accounted": False})
+    blank = {}
+    for b in d.get("pages_without_statement_text") or []:
+        try:
+            if isinstance(b, dict) and int(b.get("page")) in window_pages:
+                blank[int(b["page"])] = s(b.get("reason")) or "no statement text"
+        except (TypeError, ValueError):
+            continue
+    return {"found": bool(sts), "statements": sts, "blank_pages": blank}
+
+
+def statement_path(repo: Dict[str, Any], router, cache_bundle: str = "") -> Optional[Dict[str, Any]]:
+    """The statement container (statement_fidelity.CONTRACT) from the full pages of
+    every candidate document, or None when no reply could be read at all (the
+    caller then writes nothing -- an earlier valid asset is never overwritten)."""
+    import hashlib
+    from backend.llm.router import call_with_completion
+    from backend.rag.statement_fidelity import CONTRACT, COMPLETE, INCOMPLETE, MARKER_RE
+    sources = statement_sources(repo, cache_bundle)
+    system = ("Faithfully transcribe and translate the complete source statement. Preserve wording, "
+              "uncertainty, numbers, dates and repetition. Follow the JSON contract, not prose style rules.")
+
+    def ask(doc, win):
+        oc = call_with_completion(router, "cached_complete", _p_fire_statement_pages(doc, win),
+                                  cache_context="", task="deep", max_tokens=STATEMENT_MAX_TOKENS,
+                                  system=system)
+        if not oc.complete or not oc.text:
+            return None
+        return _parse_statement_reply(oc.text, [p for p, _ in win])
+
+    statements, searched, any_reply = [], [], False
+    for src in sources:
+        doc = src["document"]
+        searched.append(doc)
+        units: List[Tuple[List[Tuple[int, str]], Optional[Dict[str, Any]]]] = []
+        for win in _statement_windows(src["pages"]):
+            try:
+                rep = ask(doc, win)
+            except Exception as e:
+                log.warning("statement window %s %s failed: %s", doc, [p for p, _ in win], e)
+                rep = None
+            if rep is None and len(win) > 1:
+                # DECOMPOSE: the same unit is never re-sent with a bigger budget;
+                # each page is read on its own and a page still incomplete is missing
+                for page in win:
+                    try:
+                        units.append(([page], ask(doc, [page])))
+                    except Exception as e:
+                        log.warning("statement page %s p%s failed: %s", doc, page[0], e)
+                        units.append(([page], None))
+            else:
+                units.append((win, rep))
+        if any(r is not None for _, r in units):
+            any_reply = True
+        missing = sorted(p for w, r in units if r is None for p, _ in w)
+        # merge the windows of ONE document in order: a statement continues across
+        # windows while its maker is the same (or not restated); another maker is
+        # another statement
+        merged: List[Dict[str, Any]] = []
+        accounted = set()
+        all_accounted = True
+        for w, r in units:
+            if not r:
+                continue
+            accounted |= set(r.get("blank_pages") or {})
+            for st in r.get("statements") or []:
+                all_accounted = all_accounted and st.get("accounted", False)
+                for g in st["segments"]:
+                    if g.get("page") is not None:
+                        accounted.add(g["page"])
+                same = (merged and (not st["maker_role"] and not st["maker_name"]
+                                    or (st["maker_role"].lower() == merged[-1]["maker_role"].lower()
+                                        and st["maker_name"].lower() == merged[-1]["maker_name"].lower())))
+                if same:
+                    merged[-1]["segments"] += st["segments"]
+                    merged[-1]["windows"].append([p for p, _ in w])
+                    merged[-1]["unreadable_spans"] += st.get("unreadable_spans") or []
+                else:
+                    merged.append(dict(st, windows=[[p for p, _ in w]],
+                                       unreadable_spans=list(st.get("unreadable_spans") or [])))
+        page_texts = {p: t for p, t in src["pages"]}
+        unaccounted = sorted(p for p, t in src["pages"] if t.strip() and p not in accounted
+                             and p not in missing) if all_accounted else []
+        doc_rec = (repo.get("documents") or {}).get(doc) or {}
+        for st in merged:
+            body = [g for g in st["segments"] if g["kind"] in _QUOTED_KINDS]
+            orig = "\n\n".join(g["original"] for g in body if g["original"])
+            eng = "\n\n".join(g["english"] for g in body if g["english"])
+            if not eng.strip():
+                continue
+            if _STATEMENT_SUMMARY_RE.match(eng):
+                log.warning("fire statement refused: the answer is a summary, not the statement")
+                continue
+            # a page never transcribed is marked WHERE it stands in the statement
+            lost, parts = sorted(set(missing) | set(unaccounted)), []
+            pending = list(lost)
+            for g in body:
+                while pending and g.get("page") is not None and g["page"] > pending[0]:
+                    parts.append("[source page %d not transcribed]" % pending.pop(0))
+                if g["english"]:
+                    parts.append(g["english"])
+            parts += ["[source page %d not transcribed]" % p for p in pending]
+            eng = "\n\n".join(parts)
+            pages = sorted({p for win in st["windows"] for p in win})
+            name = st["maker_name"]
+            if name and name.lower() not in orig.lower() and name.lower() not in eng.lower():
+                name = ""                         # a name the statement does not give is not its maker
+            date = st["statement_date"]
+            if date and not any(date in page_texts.get(p, "") for p in pages):
+                date = ""                         # a date the source does not print is not its date
+            rid = hashlib.sha256(("%s|%s|%s|%s" % (doc.lower(), pages, st["maker_role"].lower(),
+                                                    name.lower())).encode("utf-8")).hexdigest()[:12]
+            statements.append({
+                "contract": CONTRACT, "statement_id": rid, "source_document": doc,
+                "source_pages": ("%d-%d" % (pages[0], pages[-1]) if len(pages) > 1 else str(pages[0]))
+                if pages else "", "pages": pages, "page_count": src["page_count"],
+                "page_text_origin": src["origin"], "source_hash": str(doc_rec.get("src_hash") or ""),
+                "speaker_role": st["maker_role"], "speaker_name": name, "statement_date": date,
+                "source_language": st["source_language"], "segments": st["segments"],
+                "transcription_original": orig, "translation_english": eng,
+                "metadata_segments": [g for g in st["segments"] if g["kind"] not in _QUOTED_KINDS],
+                "unreadable_spans": list(dict.fromkeys(
+                    (st.get("unreadable_spans") or []) + [u for g in body for u in g.get("unclear") or []]
+                    + MARKER_RE.findall(eng))),
+                # INCOMPLETE: a page the provider never completed or a page with text no
+                # segment accounts for; UNACCOUNTED: a reply that gave no page accounting
+                "completeness": INCOMPLETE if lost else (COMPLETE if st.get("accounted") else "UNACCOUNTED"),
+                "missing_pages": lost,
+                "confidence": "segmented",
+                "provenance": {"method": "segmented transcription + translation of the document's own "
+                                         "pages (%s)" % src["origin"],
+                               "rule": "complete statement; never a summary"}})
+    if not sources:
+        # no document's own evidence names a statement: the whole case is searched
+        # once (the earlier single-call shape), so a statement the detection missed
+        # is still found; it carries no page accounting (UNACCOUNTED) and is reviewed
+        try:
+            oc = call_with_completion(router, "cached_complete", _p_fire_eyewitness(
+                "(read every document in the DOCUMENTS block)", "", "ila"),
+                cache_context=cache_bundle, task="deep", max_tokens=STATEMENT_MAX_TOKENS, system=system)
+        except Exception as e:
+            log.warning("statement search failed: %s", e)
+            return None
+        if not oc.complete or not oc.text:
+            return None
+        legacy = statement_record(oc.text)
+        if legacy:
+            legacy.update(contract=CONTRACT, completeness="UNACCOUNTED", missing_pages=[],
+                          statement_id=hashlib.sha256(("%s|%s" % (str(legacy.get("source_document")).lower(),
+                                                                  legacy.get("source_pages"))).encode()
+                                                      ).hexdigest()[:12],
+                          source_hash=str(((repo.get("documents") or {}).get(legacy.get("source_document"))
+                                           or {}).get("src_hash") or ""))
+            return {"contract": CONTRACT, "found": True, "statements": [legacy], "searched": ["(case)"]}
+        return {"contract": CONTRACT, "found": False, "statements": [], "searched": ["(case)"]}
+    if not any_reply:
+        return None
+    return {"contract": CONTRACT, "found": bool(statements), "statements": statements,
+            "searched": searched}
 
 
 def group_micro_bullets(items: List[str], max_words: int = 7, min_run: int = 3) -> List[str]:
@@ -1503,6 +1932,52 @@ _NARRATIVE_SPEC = [
     ("fire_semantic",              _p_fire_semantic, _fire_semantic_json, "field"),
 ]
 
+# ── Fire ILA: ONE controlled correction of a failed model-written section ────
+# Never automatic: report.revise_fire_narrative makes it only on the surveyor's explicit,
+# attributed and cost-capped request (and only while FIRE_NARRATIVE_REVISION_ENABLED is
+# on), at most once per section text, and keeps the result only when the guard and the
+# consistency check pass it. Never a surveyor's own text, never the statement quotation.
+REVISABLE_FIRE_KEYS = ("fire_circumstances", "fire_nature_extent", "fire_observations", "fire_pp_cause")
+_FIRE_HEADINGS = {"fire_circumstances": "CIRCUMSTANCES OF LOSS", "fire_nature_extent": "NATURE & EXTENT OF DAMAGE",
+                  "fire_observations": "OBSERVATIONS & FINDINGS", "fire_pp_cause": "CAUSE OF LOSS (Policy Purview)"}
+
+
+def fire_revision_prompt(key: str, text: str, problems: List[Dict[str, Any]], package_text: str) -> str:
+    """The correction request for ONE failed Fire section: its current text, the problems
+    the consistency check / guard named (each with its sentence and required action), the
+    section's evidence package -- never another section, never the statement. Pure."""
+    from backend.rag.fire_evidence import RESPONSIBILITY
+    lines = ["- [%s] %s: %s%s%s" % (
+        str(p.get("severity") or "").upper(), p.get("code") or "", p.get("note") or p.get("detail") or "",
+        (' -- sentence: "%s"' % p["text"]) if p.get("text") else "",
+        (" -- required: %s" % p["action"]) if p.get("action") else "") for p in problems]
+    fmt = ("ONE bullet per line, each starting with '- '" if key == "fire_observations"
+           else "the paragraph(s), separated by a blank line")
+    return (
+        "Revise ONE section of a property (Fire-department) Immediate Loss Advice: '%s'. A "
+        "deterministic check found the problems below in its CURRENT TEXT.\n"
+        "PROBLEMS:\n%s\n"
+        "RULES:\n"
+        "- Correct ONLY what the problems name: remove, attribute or reword the sentences they quote. "
+        "Keep every other sentence exactly as it is, word for word, in its order.\n"
+        "- Add NO fact, figure, date, name, place or finding that the CURRENT TEXT or the EVIDENCE "
+        "PACKAGE does not already state. Never turn a reported account into our observation.\n"
+        "- Where a problem cannot be corrected from the evidence, remove the sentence.\n"
+        "- The section's job: %s\n"
+        "%s%s%s"
+        "%s\n"
+        "CURRENT TEXT:\n%s\n\n"
+        "Return ONLY the revised section text: %s." % (
+            _FIRE_HEADINGS.get(key, key), "\n".join(lines) or "- (none)", RESPONSIBILITY.get(key, ""),
+            "- " + _NO_AMOUNT_RULE, _FIRE_NO_POLICY, _FIRE_EVIDENCE_RULE, package_text or "", text, fmt))
+
+
+def fire_revision_post(key: str, reply: str) -> str:
+    """The revised section through the SAME post-processor its generation used."""
+    post = next((f for k, _p, f, _kind in _NARRATIVE_SPEC if k == key), None)
+    return (post(reply) if post else str(reply or "")).strip()
+
+
 # Narrative that belongs to ONE report type and must never be reused by the
 # other. generate_narrative() skips these unless the caller names them in
 # `keys`, so the case-level prefetch never pays for a report nobody asked for.
@@ -1543,6 +2018,8 @@ def generate_narrative(
     from backend.rag.repo_fill import report_department
     _ledger_department = report_department(repo)
     record_gate(repo, fields, _ledger_department, 'PRE_NARRATIVE')
+    # (`our_observations`, an Engineering / FSR key, only: the Fire ILA's survey record is
+    # decided by content -- narrative_guard.our_survey_records)
     survey_present = has_doc_type(repo, "JIR") or has_doc_type(repo, "MOM")
     if not survey_present:
         # Scanned JIRs sometimes miss classification — fall back to filename
@@ -1687,9 +2164,53 @@ def generate_narrative(
             _min = 120 if fkey in SURVEY_FIELDS or fkey == "preamble" else 20
             if existing and len(existing) > _min:
                 continue
+        if fkey == "fire_eyewitness":
+            continue          # the dedicated full-statement path below, never a prose job
         jobs.append((fkey, build_prompt, postproc, dest))
 
+    # ── The STATEMENT first (Fire ILA): its complete English text is what the
+    #    other sections may summarise -- attributed, never as our observation.
+    _stmt_container = None
+    if keys is not None and "fire_eyewitness" in keys:
+        try:
+            _stmt_container = statement_path(repo, router, cache_bundle or "")
+        except Exception as _se:
+            log.warning("fire statement path failed: %s", _se)
+            _stmt_container = None
+        if _stmt_container is not None:
+            import json as _sj
+            # the automated checks first (statement_fidelity.apply, zero AI): a source
+            # that reads as an incident notice / form is no statement -- its pages stay
+            # claim evidence for the sections written below and for the guard
+            try:
+                from backend.rag import statement_fidelity as _SFA
+                _tf = {FIRE_STATEMENT_KEY: _sj.dumps(_stmt_container, ensure_ascii=False)}
+                _SFA.apply(_tf, {}, repo or {})
+                _stmt_container = _SFA.container(_tf[FIRE_STATEMENT_KEY])
+            except Exception as _ae:
+                log.warning("statement checks deferred to the read path: %s", _ae)
+            out_fields[FIRE_STATEMENT_KEY] = _sj.dumps(_stmt_container, ensure_ascii=False)
+            if _stmt_container.get("statements"):
+                _st0 = _stmt_container["statements"][0]
+                out_fields["fire_eyewitness"] = (
+                    "" if (_st0.get("fidelity") or {}).get("status") == "NOT_A_STATEMENT"
+                    else _st0["translation_english"])
+    _stmt_block = _statement_facts_block(_stmt_container)
+
     _event_rule = {}
+    _pkg = {}
+
+    def _fire_package():
+        # the Fire evidence package (fire_evidence, zero AI), built once per run with the
+        # statement this run read: chronology, statements, survey, inventory, conflicts
+        if "p" not in _pkg:
+            try:
+                from backend.rag import fire_evidence as _FE
+                _pkg["p"] = _FE.package(repo, fields, repo.get("_prov") or {}, statements=_stmt_container)
+            except Exception as _pe:
+                log.warning("fire evidence package skipped: %s", _pe)
+                _pkg["p"] = None
+        return _pkg["p"]
 
     def _facts_for(fkey):
         if fkey in FIRE_NARRATIVE_KEYS:
@@ -1709,8 +2230,13 @@ def generate_narrative(
                                     + "\n".join(_ln) + "\n") if _ln else ""
             # Policy facts go only to the one call that compares the claim
             # against them; the prose sections get the claim facts alone.
+            _ep = ""
+            if fkey in _FIRE_PROSE_KEYS and _fire_package():
+                from backend.rag.fire_evidence import render as _render_pkg
+                _ep = _render_pkg(_fire_package(), fkey)
             return (_fire_facts_block(fields, with_policy=(fkey == "fire_semantic"))
-                    + _event_rule["r"] + _measured_rule + _ALL_DOCS_RULE + _NO_ANNEX_RULE)
+                    + _event_rule["r"] + _measured_rule + _ALL_DOCS_RULE + _NO_ANNEX_RULE
+                    + (_stmt_block if fkey in _FIRE_PROSE_KEYS else "") + _ep)
         if fkey == "preamble":
             return facts_preamble
         if fkey == "about_the_insured":
@@ -1835,10 +2361,19 @@ def generate_narrative(
                     for fkey, dest, val in _res:
                         _collect(fkey, dest, val)
 
-    # Fire statement: the call returns the RECORD; the report quotes its English
-    # text (fire_eyewitness) and keeps the record (source, pages, speaker,
-    # language, original transcription) as FIRE_STATEMENT_KEY.
-    if "fire_eyewitness" in out_fields:
+    # Fire statement (an earlier single-record answer only): the call returned the
+    # RECORD; the report quotes its English text (fire_eyewitness) and keeps the
+    # record as FIRE_STATEMENT_KEY. The full-statement path wrote both already.
+    if _stmt_container is not None and _stmt_container.get("statements") and any(
+            k in out_fields for k in _FIRE_PROSE_KEYS):
+        # the summaries were written FROM these texts: a later edit of a statement
+        # marks them stale (statement_fidelity.statement_views)
+        import json as _sj
+        from backend.rag.statement_fidelity import record_id as _rid, text_sha as _tsha
+        _stmt_container["summaries_basis"] = {_rid(r): _tsha(r.get("translation_english"))
+                                              for r in _stmt_container["statements"]}
+        out_fields[FIRE_STATEMENT_KEY] = _sj.dumps(_stmt_container, ensure_ascii=False)
+    if "fire_eyewitness" in out_fields and FIRE_STATEMENT_KEY not in out_fields:
         import json as _j
         try:
             _rec = _j.loads(out_fields["fire_eyewitness"])
@@ -1867,7 +2402,8 @@ def generate_narrative(
             _tmp.update(out_fields)
             _xd = _sd(repo or {})
             _NG.apply(_tmp, {}, _NG.evidence_for(dict(repo or {}, _cache_bundle=cache_bundle or ""),
-                                                 _tmp, _xd), keys=_gk)
+                                                 _tmp, _xd, fire_ila=any(k in FIRE_NARRATIVE_KEYS
+                                                                         for k in _gk)), keys=_gk)
             for _k in _gk:
                 out_fields[_k] = _tmp.get(_k, "")
                 if _k in detailed:

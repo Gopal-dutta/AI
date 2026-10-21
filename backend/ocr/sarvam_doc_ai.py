@@ -130,6 +130,39 @@ def _record(run, row):
     run.outcomes += 1
 
 
+def case_ocr_ledger(case_id, ledger_dir=None):
+    """The OCR document-processing charges this case's own runs RECORDED (a read; native
+    INR, no FX): jobs, pages, the known cost, the jobs whose cost is unknown (never 0)."""
+    out = {'provider': 'sarvam', 'jobs': 0, 'pages': 0, 'cost_inr_known': '0',
+           'unknown_cost_jobs': 0, 'documents': [], 'currency': 'INR'}
+    total = Decimal('0')
+    folder = Path(ledger_dir) if ledger_dir else LEDGER_DIR
+    for p in sorted(folder.glob('*.jsonl')) if folder.is_dir() else []:
+        try:
+            lines = p.read_text(encoding='utf-8').splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(r, dict) or str(r.get('case') or '') != str(case_id):
+                continue
+            out['jobs'] += 1
+            out['pages'] += int(r.get('pages_processed') or 0)
+            try:
+                if r.get('cost_status') != 'known':
+                    raise InvalidOperation
+                total += Decimal(str(r.get('cost_inr')))
+            except (InvalidOperation, TypeError):
+                out['unknown_cost_jobs'] += 1
+            if r.get('document') and r['document'] not in out['documents']:
+                out['documents'].append(r['document'])
+    out['cost_inr_known'] = str(total)
+    return out
+
+
 def _usage(payload, expected):
     usage = payload.get('usage')
     if not isinstance(usage, dict):

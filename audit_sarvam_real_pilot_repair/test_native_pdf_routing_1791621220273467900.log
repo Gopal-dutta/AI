@@ -1,0 +1,36 @@
+PASS digital native routing
+PASS digital OCR routing
+PASS background native routing
+PASS background OCR routing
+PASS large background is a signal, not veto
+PASS scan native routing
+PASS scan OCR routing
+PASS hidden native routing
+PASS hidden OCR routing
+PASS hidden scanner text remains ambiguous: hidden
+PASS garbled native routing
+PASS garbled OCR routing
+PASS hidden scanner text remains ambiguous: garbled
+PASS mixed PDF page decisions
+PASS mixed PDF original page mapping
+PASS real adapter shares local-only classifier
+PASS native adapter dispatches zero OCR requests
+PASS NARRATIVE_WORKERS strict=1
+PASS LLM concurrency strict=1
+PASS OCR option precedence strict=1
+PASS policy engine precedence strict=1
+PASS NARRATIVE_WORKERS strict=0
+PASS LLM concurrency strict=0
+PASS OCR option precedence strict=0
+PASS policy engine precedence strict=0
+PASS Policy.pdf actual native page count
+PASS Policy.pdf actual OCR page count
+PASS Policy.pdf actual total page count
+PASS JIR.pdf actual native page count
+PASS JIR.pdf actual OCR page count
+PASS JIR.pdf actual total page count
+PASS MOM.pdf actual native page count
+PASS MOM.pdf actual OCR page count
+PASS MOM.pdf actual total page count
+PASS local seven-page plan INR3.50 within INR20
+35 checks, 0 failed

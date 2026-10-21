@@ -46,7 +46,19 @@ def llm_ledger(session_id: str):
     billed one.
     """
     from backend.llm.router import get_case_ledger
-    return get_case_ledger(session_id)
+    out = get_case_ledger(session_id)
+    # the OCR document-processing charges the case's own OCR runs recorded (native INR;
+    # a read, nothing estimated): where none are recorded, the cost is unknown, not zero
+    try:
+        from backend.ocr.sarvam_doc_ai import case_ocr_ledger
+        from backend.rag.ingestion import sanitize_id
+        ocr = case_ocr_ledger(session_id)
+        if not ocr["jobs"] and sanitize_id(session_id) != session_id:
+            ocr = case_ocr_ledger(sanitize_id(session_id))
+        out["ocr"] = ocr
+    except Exception:
+        out["ocr"] = None
+    return out
 
 
 @router.delete("/llm/ledger/{session_id}")

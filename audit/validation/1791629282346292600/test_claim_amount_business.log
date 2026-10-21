@@ -1,0 +1,62 @@
+
+1. Claim amount semantics
+  ok   estimate only -> Regarding quotes the estimate
+  ok   estimate + claim bill -> Regarding quotes the claim bill
+  ok   estimate + claim bill -> Regarding does NOT quote the estimate
+  ok   the estimate field is untouched by the claim bill
+  ok   both values coexist in the same field set
+  ok   an unrelated later amount never becomes the claim amount
+  ok   an unrelated later amount never replaces the estimate
+  ok   the claim-bill key ranks above the estimate for Regarding
+  ok   Regarding no longer reads a key that nothing writes
+  ok   no amount at all -> Regarding carries no figure
+
+2. Extraction mapping
+  ok   the extraction menu asks for a claim bill
+  ok   the estimate key is described as an estimate, not a claim
+  ok   the claim-bill key requires the document to label it as claimed
+  ok   the claim-bill key forbids inferring from an invoice total
+  ok   the claim bill has its own report field
+  ok   the claim bill does not write the estimate field
+  ok   a later claim bill lands in the claim-bill field
+  ok   the estimate field still holds the estimate after the bill arrives
+  ok   both fields are populated at once
+  ok   Regarding built from the filled fields quotes the claim bill
+
+3. About the Insured
+  ok   the About prompt never names the Solar project type
+  ok   the About prompt never names the WTG project type
+  ok   the About prompt never names the Erection project type
+  ok   the About prompt forbids deriving the business from the project type
+  ok   documented business evidence -> no external lookup is made
+  FAIL the lookup is driven by the insured's own name
+  FAIL the M/s prefix is not searched for
+  FAIL a mocked official description yields the business
+  ok   contact details are not carried into the report facts
+  ok   marketing language is not carried into the report facts
+  FAIL the external note is labelled UNCONFIRMED
+  FAIL the external note is scoped to the line of business only
+  ok   the business description stays about two lines
+  ok   a Solar case does not turn a foodservice business into power generation
+  ok   an irrelevant search result is not used as business evidence
+  ok   no result -> no business is fabricated
+  ok   the lookup can be switched off entirely
+  ok   a failing lookup never breaks narrative generation
+
+4. Hardcoding scan
+  ok   no backend module mentions '03790'
+  ok   no backend module mentions 'Trufrost'
+  ok   no backend module mentions 'Butler'
+  ok   no backend module mentions 'Ekshara'
+  ok   no backend module mentions 'Warehouse 5'
+  ok   no backend module mentions '10,00,000'
+  ok   no backend module mentions '14,14,343'
+  ok   no backend module mentions '1414343'
+  ok   the lookup compares no insured name to a literal
+
+47 checks, 5 failed
+  FAILED: the lookup is driven by the insured's own name
+  FAILED: the M/s prefix is not searched for
+  FAILED: a mocked official description yields the business
+  FAILED: the external note is labelled UNCONFIRMED
+  FAILED: the external note is scoped to the line of business only

@@ -1,0 +1,140 @@
+N  file names are never evidence
+  ok   N1 MAIL content: the same type under every file name (['INTIMATION'])
+  ok   N1 POLICY content: the same type under every file name (['POLICY'])
+  ok   N1 JIR content: the same type under every file name (['JIR'])
+  ok   N1 STMT content: the same type under every file name (['STATEMENT'])
+  ok   N1 LIST content: the same type under every file name (['GENERAL'])
+  ok   N1 a mail trail named 'Policy Schedule' is the correspondence it is
+  ok   N1 a joint inspection named 'Claim Bill' is a JIR
+  ok   N1 a statement named 'Survey Report' is a statement, never a survey record
+  ok   N1 a damage list named 'FIRE ...' is never a police record ('fir' in 'fire')
+  ok   N1 a scanned joint inspection with its heading cut off is typed by its content, whatever its name
+  ok   N1 no content signal -> GENERAL, whatever the name ('Policy.pdf')
+  ok   N1 a bill is typed INVOICE by its own content
+  ok   N2 the file-name hint is computed apart (provenance only)
+  ok   N2 one DOCUMENT_TYPE_REVIEW note per disagreeing document, one line each
+  ok   N2 the name's suggestion is named, not used
+  ok   N2 a stored type the content no longer supports is named, kept until re-extraction
+  ok   N3 Fire: the extraction prompt keeps the name as provenance and says it is no evidence
+  ok   N3 other report families: the extraction question is unchanged
+  ok   N3 Fire types by content (POLICY); other families keep the original name-assisted classifier
+  ok   N3 every Fire prose prompt: a name is no evidence; an insured account is what the insured reported
+  ok   N4 content kinds: {'Claim Bill.pdf': 'JIR', 'Survey Report.jpg': 'STATEMENT'}
+  ok   N4 Fire: the JIR named 'Claim Bill' is the survey record, the statement named 'Survey Report' is not
+  ok   N4 other report families: the legacy file-name keywords, unchanged
+  ok   N5 our survey record by content: the verification list and the JIR, never the mail, never an unreliable transcription, never a list that NEGATES or REQUESTS a verification (['a.pdf', 'c.pdf'])
+  ok   N5 Fire: our observation with no survey record of ours goes in EVERY case (not only an unreliable one)
+  ok   N5 other report families: the observation rule is the Fire ILA's own, unchanged
+  ok   N6 (misleading names) the attribution is checked against the document whose CONTENT is a JIR: 'As recorded in the claim intimation, the roof sheets collapsed at two locations.'
+  ok   N6 (honest names) the attribution is checked against the document whose CONTENT is a JIR: 'As recorded in the claim intimation, the roof sheets collapsed at two locations.'
+  ok   N7 a rating conflict names its documents by kind, never by file name: 'The documents record differing ratings for the affected item - RPM: 2950 RPM (claim intimation), 2900 RPM (invoice). The correct value is subject to verification.'
+R  the real path under honest and misleading / swapped file names
+relevance re-judge answer for 02-Policy Schedule.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+  ok   R1 honest: prefetch ready
+  ok   R1 honest: only scripted prompt families []
+  ok   R1 honest: GET / generation / rendering make no provider call
+relevance re-judge answer for Statement of the guard.txt was truncated — only the verdicts that arrived are applied; the rest keep their existing flag
+  ok   R1 swapped: prefetch ready
+  ok   R1 swapped: only scripted prompt families []
+  ok   R1 swapped: GET / generation / rendering make no provider call
+  ok   R2 every document gets the same type under either naming: {'honest': {'MAIL': 'INTIMATION', 'POLICY': 'POLICY', 'JIR': 'JIR', 'STMT': 'STATEMENT', 'LIST': 'GENERAL'}, 'swapped': {'MAIL': 'INTIMATION', 'POLICY': 'POLICY', 'JIR': 'JIR', 'STMT': 'STATEMENT', 'LIST': 'GENERAL'}}
+  ok   R2 types follow content: {'MAIL': 'INTIMATION', 'POLICY': 'POLICY', 'JIR': 'JIR', 'STMT': 'STATEMENT', 'LIST': 'GENERAL'}
+  ok   R3 the composed Fire ILA prints the same report under either naming (first difference: 'uired documents (LOR) to the insured is not on record and requires confirmation.' vs 'uired documents (LOR) to the insured is not on record and requires confirmation.')
+  ok   R3 the DOCX text is the same under either naming
+  ok   R3 the PDF text is the same under either naming
+  ok   R4 honest: no file name printed in the report []
+  ok   R4 swapped: no file name printed in the report []
+  ok   R5 the statement named 'Policy copy' is quoted as the statement it is
+  ok   R6 the misleading names are named to the surveyor (DOCUMENT_TYPE_REVIEW)
+  ok   R6 honest names: no type review note
+  ok   R7 the survey record is the document whose CONTENT is a JIR (named 'Claim Bill')
+  ok   R7 every chronology source is named by its kind, never its file name
+P  the evidence package and the section responsibilities
+  ok   P1 chronology: the case record's date AND the intimation's, each with its source and kind
+  ok   P1 chronology: the appointing mail's own date
+  ok   P1 chronology in date order
+  ok   P2 our survey record: the joint inspection report, reliable
+  ok   P3 the inventory is the printed list, recorded at our joint inspection
+  ok   P3 the insured's list is OTHER DAMAGE, reported, never merged: ['Breather', 'HT Bushing', 'Radiator fins']
+  ok   P4 mechanism as reported, the case record's cause a display value
+  ok   P5 the schedule's scope restriction is carried
+  ok   P6 Nature's package: its job, the inventory, other damage
+  ok   P6 a file name appears only as a provenance tag (file '...')
+  ok   P6 each section is given what its job needs (no chronology for Nature)
+  ok   P7 each Fire prose prompt carries the evidence package and its own responsibility
+  ok   P7 the circumstances prompt gets the chronology, Nature the inventory
+  ok   P7 zero network
+C  cross-section consistency (the eight checks)
+  ok   C0 a consistent report: no finding []
+  ok   C1 a capacity the table does not state is named: [{'check': 1, 'code': 'CAPACITY_DIFFERS', 'section': 'nature', 'detail': 'the nature states 100 kVA; the affected-items table states 63 kVA', 'severity': 'major', 'category': 'Equipment capacity', 'action': 'Reconcile the rating with the affected-items table, or state both readings with their sources.', 'text': "The 100 kVA transformer's HT bushings were broken.", 'values': ['100 kVA (nature)', '63 kVA (affected-items table)'], 'evidence': []}, {'check': 6, 'code': 'POLICY_TERM_NOT_ADDRESSED', 'section': 'purview', 'detail': "the schedule's restriction 'Warranted that T&D lines are not covered' (page 2) is not addressed in the policy purview", 'severity': 'critical', 'category': 'Material policy term', 'action': 'Address the term in the policy purview, or record why it does not bear on this loss.', 'text': 'Warranted that T&D lines are not covered', 'values': [], 'evidence': [{'document': '', 'label': 'policy schedule', 'page': 2}]}]
+  ok   C1 a rating the documents dispute is a recorded conflict, not a finding
+  ok   C1 an identifier read two ways across sections is named
+  ok   C2/C3 a component only another list records: named in Nature (unattributed) and missing from the table
+  ok   C3 'HT Bushings' is the table's 'HT Bushing' (inflection), never an omission
+  ok   C2 the same component attributed to its document is fine
+  ok   C4 our observation without a survey record of ours is named
+  ok   C4 with our reliable survey record: no finding
+  ok   C5 only the unattributed reported account is named: [{'check': 5, 'code': 'ALLEGATION_AS_FINDING', 'section': 'observations', 'detail': "'The truck hit the pole at full speed.' rests only on a reported account (mail.pdf) and is not attributed to it", 'severity': 'major', 'category': 'Source attribution', 'action': 'Attribute the sentence to the document that reports it, or record the evidence that establishes it.', 'text': 'The truck hit the pole at full speed.', 'values': [], 'evidence': [{'document': 'mail.pdf', 'label': 'reported account', 'page': None}]}]
+  ok   C6 a scope restriction the purview never addresses is named
+  ok   C6 an exclusion judged to apply must be addressed
+  ok   C7 an occurrence dated off the date of loss is named
+  ok   C7 a date the documents dispute is already a named conflict
+  ok   C7 a quantity the table states differently is named
+  ok   C8 the dated incident retold in Nature is named
+  ok   C8 a section re-listing the table is named
+     findings: [{'check': 6, 'code': 'POLICY_TERM_NOT_ADDRESSED', 'section': 'purview', 'detail': "the schedule's restriction 'Warranted that T&D lines are not covered' (page 2) is not addressed in the policy purview", 'severity': 'critical', 'category': 'Material policy term', 'action': 'Address the term in the policy purview, or record why it does not bear on this loss.', 'text': 'Warranted that T&D lines are not covered', 'values': [], 'evidence': [{'document': '', 'label': 'policy schedule', 'page': 2}]}, {'check': 8, 'code': 'INVENTORY_REPEATED', 'section': 'observations', 'detail': 'the observations names 4 of the 4 affected items the table already lists', 'severity': 'major', 'category': 'Repetition', 'action': 'Group the items instead of re-listing the affected-items table.', 'text': '', 'values': [], 'evidence': [], 'scope': 'a3f169e54235'}]
+  ok   C9 one '; '-free surveyor note per finding
+  ok   C9 the check replaces its own notes, keeps every other
+D  narrative verification: claimed source, surveyor edits reviewed
+  ok   D1 the sentence's claimed source beside the documents whose text records it: {'claimed_source': 'joint inspection report', 'recorded_in': ['joint inspection report'], 'recorded_docs': ['notes.pdf']}
+  ok   D2 the surveyor's own text is never changed
+  ok   D2 its unsupported claims are named for review (NARRATIVE_EDIT_REVIEW): ['OBSERVATION_UNSUPPORTED (no reliable survey record']
+F  scenarios through the read-path guard, the composer and the check
+  ok   F1 transformer impact: removed - caught fire and burnt completely
+  ok   F1 transformer impact: printed - a loaded truck hit the transformer pole
+  ok   F1 transformer impact: never printed - caught fire and burnt completely
+  ok   F1 transformer impact: finding COMPONENT_NOT_IN_TABLE (['ALLEGATION_AS_FINDING', 'COMPONENT_NOT_IN_TABLE', 'NATURE_COMPONENT_NOT_IN_TABLE'])
+  ok   F1 transformer impact: finding NATURE_COMPONENT_NOT_IN_TABLE (['ALLEGATION_AS_FINDING', 'COMPONENT_NOT_IN_TABLE', 'NATURE_COMPONENT_NOT_IN_TABLE'])
+  ok   F1 transformer impact: finding ALLEGATION_AS_FINDING (['ALLEGATION_AS_FINDING', 'COMPONENT_NOT_IN_TABLE', 'NATURE_COMPONENT_NOT_IN_TABLE'])
+  ok   F1 transformer impact: conflict named - cause of loss (peril)
+  ok   F1 transformer impact: no surveyor note is printed
+  ok   F2 MB-related loss: removed - We observed that the winding had melted completely
+  ok   F2 MB-related loss: never printed - We observed that the winding had melted completely
+  ok   F2 MB-related loss: finding ALLEGATION_AS_FINDING (['ALLEGATION_AS_FINDING'])
+  ok   F2 MB-related loss: no surveyor note is printed
+  ok   F3 fire stock: removed - charred beyond recognition
+  ok   F3 fire stock: printed - the steel racks were damaged
+  ok   F3 fire stock: never printed - charred beyond recognition
+  ok   F3 fire stock: no OBSERVATION_WITHOUT_SURVEY_RECORD finding
+  ok   F3 fire stock: no COMPONENT_NOT_IN_TABLE finding
+  ok   F3 fire stock: no surveyor note is printed
+  ok   F4 flood: removed - The stock was burnt and covered in soot
+  ok   F4 flood: removed - We observed a water mark
+  ok   F4 flood: printed - the footwear stock and the display shelves were wet
+  ok   F4 flood: never printed - The stock was burnt and covered in soot
+  ok   F4 flood: never printed - We observed a water mark
+  ok   F4 flood: no surveyor note is printed
+  ok   F5 several assets / locations: printed - 63 kVA transformer at site A
+  ok   F5 several assets / locations: printed - 100 kVA transformer at site B
+  ok   F5 several assets / locations: no CAPACITY_DIFFERS finding
+  ok   F5 several assets / locations: no COMPONENT_NOT_IN_TABLE finding
+  ok   F5 several assets / locations: no surveyor note is printed
+  ok   F6 conflicting accounts: conflict named - date of loss
+  ok   F6 conflicting accounts: no surveyor note is printed
+  ok   F6 the package keeps both dates with their sources, never one chosen: [('27-09-2026', 'police complaint'), ('28-09-2026', 'case record'), ('28-09-2026', 'claim intimation')]
+  ok   F6 a date the documents dispute is already a named conflict, not a consistency finding
+  ok   F6 the conflict reaches the package the narrative is written from
+W  wiring: the Builder hand-over and the client's report
+  ok   W1 the Builder is handed the consistency findings
+  ok   W1 the package and the findings are machine records (never formatted as report text)
+  ok   W2 the package and its findings are never a source a claim is located in
+  ok   W3 no case literal '04508' in fire_evidence
+  ok   W3 no case literal '04516' in fire_evidence
+  ok   W3 no case literal 'Bikaner' in fire_evidence
+  ok   W3 no case literal 'BIKANER' in fire_evidence
+  ok   W3 no case literal 'Dilip' in fire_evidence
+  ok   W3 no case literal 'Jaipur' in fire_evidence
+  ok   W3 no case literal 'MUR/12' in fire_evidence
+  ok   W3 no case literal 'RJ-19' in fire_evidence
+
+Fire ILA narrative engine: 128 checks, 0 failed

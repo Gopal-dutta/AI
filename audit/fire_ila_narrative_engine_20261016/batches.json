@@ -1,0 +1,1118 @@
+{
+ "batches": [
+  {
+   "suites": [
+    "test_affected_items_delete",
+    "test_affected_items_table",
+    "test_applicability",
+    "test_audit_fixes",
+    "test_builder_structured_policy",
+    "test_case_api_base",
+    "test_chat_query",
+    "test_chat_regression"
+   ],
+   "snapshot": "533d91b85feace3125b74b7669dca2fdd2e07a8110501b44d85f56065f589be0",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792130833964784100\\result.json",
+   "seconds": 137.1,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_affected_items_delete",
+    "test_affected_items_table",
+    "test_applicability",
+    "test_audit_fixes",
+    "test_builder_structured_policy",
+    "test_case_api_base",
+    "test_chat_query",
+    "test_chat_regression"
+   ]
+  },
+  {
+   "suites": [
+    "test_claim_amount_business",
+    "test_claim_resolution",
+    "test_common_layer",
+    "test_cost_pass",
+    "test_document_agnostic",
+    "test_dynamic_layout",
+    "test_efficiency_fixes",
+    "test_excess_completeness"
+   ],
+   "snapshot": "533d91b85feace3125b74b7669dca2fdd2e07a8110501b44d85f56065f589be0",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792130971071363700\\result.json",
+   "seconds": 144.4,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_claim_amount_business",
+    "test_claim_resolution",
+    "test_common_layer",
+    "test_cost_pass",
+    "test_document_agnostic",
+    "test_dynamic_layout",
+    "test_efficiency_fixes",
+    "test_excess_completeness"
+   ]
+  },
+  {
+   "suites": [
+    "test_excess_decision_scope",
+    "test_fact_lifecycle",
+    "test_fact_lifecycle_semantics",
+    "test_field_matrix",
+    "test_final_blocker_e2e",
+    "test_final_validation",
+    "test_fire_04518_regression",
+    "test_fire_04555_regression"
+   ],
+   "snapshot": "533d91b85feace3125b74b7669dca2fdd2e07a8110501b44d85f56065f589be0",
+   "runner_rc": 1,
+   "result": "D:\\New_2.0\\audit\\validation\\1792131122121037000\\result.json",
+   "seconds": 166.7,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_excess_decision_scope",
+    "test_fact_lifecycle",
+    "test_fact_lifecycle_semantics",
+    "test_field_matrix",
+    "test_final_blocker_e2e",
+    "test_final_validation",
+    "test_fire_04518_regression",
+    "test_fire_04555_regression"
+   ]
+  },
+  {
+   "suites": [
+    "test_fire_ila",
+    "test_fire_ila_corrections",
+    "test_fire_ila_display_rules",
+    "test_fire_ila_narrative_engine",
+    "test_fire_ila_presentation",
+    "test_fire_ila_rootcause",
+    "test_fire_ila_statement_contract",
+    "test_frontend_chat_index"
+   ],
+   "snapshot": "533d91b85feace3125b74b7669dca2fdd2e07a8110501b44d85f56065f589be0",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792131288818831600\\result.json",
+   "seconds": 144.4,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_fire_ila",
+    "test_fire_ila_corrections",
+    "test_fire_ila_display_rules",
+    "test_fire_ila_narrative_engine",
+    "test_fire_ila_presentation",
+    "test_fire_ila_rootcause",
+    "test_fire_ila_statement_contract",
+    "test_frontend_chat_index"
+   ]
+  },
+  {
+   "suites": [
+    "test_affected_items_delete",
+    "test_affected_items_table",
+    "test_applicability",
+    "test_audit_fixes",
+    "test_builder_structured_policy",
+    "test_case_api_base",
+    "test_chat_query",
+    "test_chat_regression"
+   ],
+   "snapshot": "8e7f9eac09f45d4efab53e8fdca6665f4071d13b5c91c31926bddd4966be6002",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792131513318965000\\result.json",
+   "seconds": 130.9,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_affected_items_delete",
+    "test_affected_items_table",
+    "test_applicability",
+    "test_audit_fixes",
+    "test_builder_structured_policy",
+    "test_case_api_base",
+    "test_chat_query",
+    "test_chat_regression"
+   ]
+  },
+  {
+   "suites": [
+    "test_claim_amount_business",
+    "test_claim_resolution",
+    "test_common_layer",
+    "test_cost_pass",
+    "test_document_agnostic",
+    "test_dynamic_layout",
+    "test_efficiency_fixes",
+    "test_excess_completeness"
+   ],
+   "snapshot": "8e7f9eac09f45d4efab53e8fdca6665f4071d13b5c91c31926bddd4966be6002",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792131644231060300\\result.json",
+   "seconds": 147.1,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_claim_amount_business",
+    "test_claim_resolution",
+    "test_common_layer",
+    "test_cost_pass",
+    "test_document_agnostic",
+    "test_dynamic_layout",
+    "test_efficiency_fixes",
+    "test_excess_completeness"
+   ]
+  },
+  {
+   "suites": [
+    "test_excess_decision_scope",
+    "test_fact_lifecycle",
+    "test_fact_lifecycle_semantics",
+    "test_field_matrix",
+    "test_final_blocker_e2e",
+    "test_final_validation",
+    "test_fire_04518_regression",
+    "test_fire_04555_regression"
+   ],
+   "snapshot": "8e7f9eac09f45d4efab53e8fdca6665f4071d13b5c91c31926bddd4966be6002",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792131797532124100\\result.json",
+   "seconds": 167.3,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_excess_decision_scope",
+    "test_fact_lifecycle",
+    "test_fact_lifecycle_semantics",
+    "test_field_matrix",
+    "test_final_blocker_e2e",
+    "test_final_validation",
+    "test_fire_04518_regression",
+    "test_fire_04555_regression"
+   ]
+  },
+  {
+   "suites": [
+    "test_fire_ila",
+    "test_fire_ila_corrections",
+    "test_fire_ila_display_rules",
+    "test_fire_ila_narrative_engine",
+    "test_fire_ila_presentation",
+    "test_fire_ila_rootcause",
+    "test_fire_ila_statement_contract",
+    "test_frontend_chat_index"
+   ],
+   "snapshot": "8e7f9eac09f45d4efab53e8fdca6665f4071d13b5c91c31926bddd4966be6002",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792131964827119500\\result.json",
+   "seconds": 141.5,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_fire_ila",
+    "test_fire_ila_corrections",
+    "test_fire_ila_display_rules",
+    "test_fire_ila_narrative_engine",
+    "test_fire_ila_presentation",
+    "test_fire_ila_rootcause",
+    "test_fire_ila_statement_contract",
+    "test_frontend_chat_index"
+   ]
+  },
+  {
+   "suites": [
+    "test_frontend_contract",
+    "test_frontend_render",
+    "test_full_workflow",
+    "test_global_acceptance",
+    "test_global_blocker_closure",
+    "test_global_concurrency",
+    "test_global_hardening",
+    "test_global_review_safety"
+   ],
+   "snapshot": "8e7f9eac09f45d4efab53e8fdca6665f4071d13b5c91c31926bddd4966be6002",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792132116097256300\\result.json",
+   "seconds": 123.5,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_frontend_contract",
+    "test_frontend_render",
+    "test_full_workflow",
+    "test_global_acceptance",
+    "test_global_blocker_closure",
+    "test_global_concurrency",
+    "test_global_hardening",
+    "test_global_review_safety"
+   ]
+  },
+  {
+   "suites": [
+    "test_human_narrative",
+    "test_integrity_gate",
+    "test_live_findings",
+    "test_llm_provider",
+    "test_narrative_grounding",
+    "test_narrative_integrity",
+    "test_narrative_quality",
+    "test_native_pdf_routing"
+   ],
+   "snapshot": "8e7f9eac09f45d4efab53e8fdca6665f4071d13b5c91c31926bddd4966be6002",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792132239672319800\\result.json",
+   "seconds": 36.6,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_human_narrative",
+    "test_integrity_gate",
+    "test_live_findings",
+    "test_llm_provider",
+    "test_narrative_grounding",
+    "test_narrative_integrity",
+    "test_narrative_quality",
+    "test_native_pdf_routing"
+   ]
+  },
+  {
+   "suites": [
+    "test_optimization_pass",
+    "test_party_resolution",
+    "test_plan_guards",
+    "test_policy_adapter",
+    "test_policy_claim",
+    "test_policy_controlled_repairs",
+    "test_policy_derivation_panel",
+    "test_policy_derive"
+   ],
+   "snapshot": "8e7f9eac09f45d4efab53e8fdca6665f4071d13b5c91c31926bddd4966be6002",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792132283999323200\\result.json",
+   "seconds": 102.5,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_optimization_pass",
+    "test_party_resolution",
+    "test_plan_guards",
+    "test_policy_adapter",
+    "test_policy_claim",
+    "test_policy_controlled_repairs",
+    "test_policy_derivation_panel",
+    "test_policy_derive"
+   ]
+  },
+  {
+   "suites": [
+    "test_policy_extract",
+    "test_policy_golden_spec",
+    "test_policy_hardening",
+    "test_policy_interest_typing",
+    "test_policy_layout",
+    "test_policy_mapping",
+    "test_policy_model",
+    "test_policy_numbers"
+   ],
+   "snapshot": "8e7f9eac09f45d4efab53e8fdca6665f4071d13b5c91c31926bddd4966be6002",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792132386546793000\\result.json",
+   "seconds": 64.2,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_policy_extract",
+    "test_policy_golden_spec",
+    "test_policy_hardening",
+    "test_policy_interest_typing",
+    "test_policy_layout",
+    "test_policy_mapping",
+    "test_policy_model",
+    "test_policy_numbers"
+   ]
+  },
+  {
+   "suites": [
+    "test_policy_particulars",
+    "test_policy_reconcile",
+    "test_policy_report_data",
+    "test_policy_structured_output",
+    "test_policy_validation_runner",
+    "test_policy_windowing",
+    "test_production_safety",
+    "test_provider_accounting"
+   ],
+   "snapshot": "8e7f9eac09f45d4efab53e8fdca6665f4071d13b5c91c31926bddd4966be6002",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792132457788391200\\result.json",
+   "seconds": 207.6,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_policy_particulars",
+    "test_policy_reconcile",
+    "test_policy_report_data",
+    "test_policy_structured_output",
+    "test_policy_validation_runner",
+    "test_policy_windowing",
+    "test_production_safety",
+    "test_provider_accounting"
+   ]
+  },
+  {
+   "suites": [
+    "test_quality_gate",
+    "test_realtest_fixes",
+    "test_render_fact_destinations",
+    "test_render_subprocess_cleanup",
+    "test_report_builder_rows",
+    "test_report_builder_selection",
+    "test_report_canonical_e2e",
+    "test_report_content_42"
+   ],
+   "snapshot": "8e7f9eac09f45d4efab53e8fdca6665f4071d13b5c91c31926bddd4966be6002",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792132665407295200\\result.json",
+   "seconds": 132.1,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_quality_gate",
+    "test_realtest_fixes",
+    "test_render_fact_destinations",
+    "test_render_subprocess_cleanup",
+    "test_report_builder_rows",
+    "test_report_builder_selection",
+    "test_report_canonical_e2e",
+    "test_report_content_42"
+   ]
+  },
+  {
+   "suites": [
+    "test_report_content_43",
+    "test_report_flexible_pagination",
+    "test_report_profile_ui",
+    "test_report_quality_contract",
+    "test_report_reuse",
+    "test_report_source_reconciliation",
+    "test_report_spec",
+    "test_report_text"
+   ],
+   "snapshot": "8e7f9eac09f45d4efab53e8fdca6665f4071d13b5c91c31926bddd4966be6002",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792132817579014500\\result.json",
+   "seconds": 202.4,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_report_content_43",
+    "test_report_flexible_pagination",
+    "test_report_profile_ui",
+    "test_report_quality_contract",
+    "test_report_reuse",
+    "test_report_source_reconciliation",
+    "test_report_spec",
+    "test_report_text"
+   ]
+  },
+  {
+   "suites": [
+    "test_sarvam_doc_ai",
+    "test_si_extraction",
+    "test_si_workflow_end_to_end",
+    "test_statement_bridge",
+    "test_statement_fidelity",
+    "test_strict_runtime",
+    "test_xlsx_path"
+   ],
+   "snapshot": "8e7f9eac09f45d4efab53e8fdca6665f4071d13b5c91c31926bddd4966be6002",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792133020004906900\\result.json",
+   "seconds": 80.6,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_sarvam_doc_ai",
+    "test_si_extraction",
+    "test_si_workflow_end_to_end",
+    "test_statement_bridge",
+    "test_statement_fidelity",
+    "test_strict_runtime",
+    "test_xlsx_path"
+   ]
+  },
+  {
+   "suites": [
+    "test_affected_items_delete",
+    "test_affected_items_table",
+    "test_applicability",
+    "test_audit_fixes",
+    "test_builder_structured_policy",
+    "test_case_api_base",
+    "test_chat_query",
+    "test_chat_regression"
+   ],
+   "snapshot": "69b3e7cda5c6ec14d85ffca36fbcf59fd908c4e868c71ddcfa7a494d74264729",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792133255754866300\\result.json",
+   "seconds": 140.3,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_affected_items_delete",
+    "test_affected_items_table",
+    "test_applicability",
+    "test_audit_fixes",
+    "test_builder_structured_policy",
+    "test_case_api_base",
+    "test_chat_query",
+    "test_chat_regression"
+   ]
+  },
+  {
+   "suites": [
+    "test_claim_amount_business",
+    "test_claim_resolution",
+    "test_common_layer",
+    "test_cost_pass",
+    "test_document_agnostic",
+    "test_dynamic_layout",
+    "test_efficiency_fixes",
+    "test_excess_completeness"
+   ],
+   "snapshot": "69b3e7cda5c6ec14d85ffca36fbcf59fd908c4e868c71ddcfa7a494d74264729",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792133396130493500\\result.json",
+   "seconds": 143.4,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_claim_amount_business",
+    "test_claim_resolution",
+    "test_common_layer",
+    "test_cost_pass",
+    "test_document_agnostic",
+    "test_dynamic_layout",
+    "test_efficiency_fixes",
+    "test_excess_completeness"
+   ]
+  },
+  {
+   "suites": [
+    "test_excess_decision_scope",
+    "test_fact_lifecycle",
+    "test_fact_lifecycle_semantics",
+    "test_field_matrix",
+    "test_final_blocker_e2e",
+    "test_final_validation",
+    "test_fire_04518_regression",
+    "test_fire_04555_regression"
+   ],
+   "snapshot": "69b3e7cda5c6ec14d85ffca36fbcf59fd908c4e868c71ddcfa7a494d74264729",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792133547036536000\\result.json",
+   "seconds": 167.8,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_excess_decision_scope",
+    "test_fact_lifecycle",
+    "test_fact_lifecycle_semantics",
+    "test_field_matrix",
+    "test_final_blocker_e2e",
+    "test_final_validation",
+    "test_fire_04518_regression",
+    "test_fire_04555_regression"
+   ]
+  },
+  {
+   "suites": [
+    "test_fire_ila",
+    "test_fire_ila_corrections",
+    "test_fire_ila_display_rules",
+    "test_fire_ila_narrative_engine",
+    "test_fire_ila_presentation",
+    "test_fire_ila_rootcause",
+    "test_fire_ila_statement_contract",
+    "test_frontend_chat_index"
+   ],
+   "snapshot": "69b3e7cda5c6ec14d85ffca36fbcf59fd908c4e868c71ddcfa7a494d74264729",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792133714891454500\\result.json",
+   "seconds": 142.3,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_fire_ila",
+    "test_fire_ila_corrections",
+    "test_fire_ila_display_rules",
+    "test_fire_ila_narrative_engine",
+    "test_fire_ila_presentation",
+    "test_fire_ila_rootcause",
+    "test_fire_ila_statement_contract",
+    "test_frontend_chat_index"
+   ]
+  },
+  {
+   "suites": [
+    "test_frontend_contract",
+    "test_frontend_render",
+    "test_full_workflow",
+    "test_global_acceptance",
+    "test_global_blocker_closure",
+    "test_global_concurrency",
+    "test_global_hardening",
+    "test_global_review_safety"
+   ],
+   "snapshot": "69b3e7cda5c6ec14d85ffca36fbcf59fd908c4e868c71ddcfa7a494d74264729",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792133864044278200\\result.json",
+   "seconds": 118.3,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_frontend_contract",
+    "test_frontend_render",
+    "test_full_workflow",
+    "test_global_acceptance",
+    "test_global_blocker_closure",
+    "test_global_concurrency",
+    "test_global_hardening",
+    "test_global_review_safety"
+   ]
+  },
+  {
+   "suites": [
+    "test_human_narrative",
+    "test_integrity_gate",
+    "test_live_findings",
+    "test_llm_provider",
+    "test_narrative_grounding",
+    "test_narrative_integrity",
+    "test_narrative_quality",
+    "test_native_pdf_routing"
+   ],
+   "snapshot": "69b3e7cda5c6ec14d85ffca36fbcf59fd908c4e868c71ddcfa7a494d74264729",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792133982361520200\\result.json",
+   "seconds": 35.3,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_human_narrative",
+    "test_integrity_gate",
+    "test_live_findings",
+    "test_llm_provider",
+    "test_narrative_grounding",
+    "test_narrative_integrity",
+    "test_narrative_quality",
+    "test_native_pdf_routing"
+   ]
+  },
+  {
+   "suites": [
+    "test_optimization_pass",
+    "test_party_resolution",
+    "test_plan_guards",
+    "test_policy_adapter",
+    "test_policy_claim",
+    "test_policy_controlled_repairs",
+    "test_policy_derivation_panel",
+    "test_policy_derive"
+   ],
+   "snapshot": "69b3e7cda5c6ec14d85ffca36fbcf59fd908c4e868c71ddcfa7a494d74264729",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792134024288609600\\result.json",
+   "seconds": 98.1,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_optimization_pass",
+    "test_party_resolution",
+    "test_plan_guards",
+    "test_policy_adapter",
+    "test_policy_claim",
+    "test_policy_controlled_repairs",
+    "test_policy_derivation_panel",
+    "test_policy_derive"
+   ]
+  },
+  {
+   "suites": [
+    "test_policy_extract",
+    "test_policy_golden_spec",
+    "test_policy_hardening",
+    "test_policy_interest_typing",
+    "test_policy_layout",
+    "test_policy_mapping",
+    "test_policy_model",
+    "test_policy_numbers"
+   ],
+   "snapshot": "69b3e7cda5c6ec14d85ffca36fbcf59fd908c4e868c71ddcfa7a494d74264729",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792134122455820500\\result.json",
+   "seconds": 73.3,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_policy_extract",
+    "test_policy_golden_spec",
+    "test_policy_hardening",
+    "test_policy_interest_typing",
+    "test_policy_layout",
+    "test_policy_mapping",
+    "test_policy_model",
+    "test_policy_numbers"
+   ]
+  },
+  {
+   "suites": [
+    "test_policy_particulars",
+    "test_policy_reconcile",
+    "test_policy_report_data",
+    "test_policy_structured_output",
+    "test_policy_validation_runner",
+    "test_policy_windowing",
+    "test_production_safety",
+    "test_provider_accounting"
+   ],
+   "snapshot": "69b3e7cda5c6ec14d85ffca36fbcf59fd908c4e868c71ddcfa7a494d74264729",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792134204005546500\\result.json",
+   "seconds": 222.5,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_policy_particulars",
+    "test_policy_reconcile",
+    "test_policy_report_data",
+    "test_policy_structured_output",
+    "test_policy_validation_runner",
+    "test_policy_windowing",
+    "test_production_safety",
+    "test_provider_accounting"
+   ]
+  },
+  {
+   "suites": [
+    "test_quality_gate",
+    "test_realtest_fixes",
+    "test_render_fact_destinations",
+    "test_render_subprocess_cleanup",
+    "test_report_builder_rows",
+    "test_report_builder_selection",
+    "test_report_canonical_e2e",
+    "test_report_content_42"
+   ],
+   "snapshot": "69b3e7cda5c6ec14d85ffca36fbcf59fd908c4e868c71ddcfa7a494d74264729",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792134426522870700\\result.json",
+   "seconds": 131.0,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_quality_gate",
+    "test_realtest_fixes",
+    "test_render_fact_destinations",
+    "test_render_subprocess_cleanup",
+    "test_report_builder_rows",
+    "test_report_builder_selection",
+    "test_report_canonical_e2e",
+    "test_report_content_42"
+   ]
+  },
+  {
+   "suites": [
+    "test_report_content_43",
+    "test_report_flexible_pagination",
+    "test_report_profile_ui",
+    "test_report_quality_contract",
+    "test_report_reuse",
+    "test_report_source_reconciliation",
+    "test_report_spec",
+    "test_report_text"
+   ],
+   "snapshot": "69b3e7cda5c6ec14d85ffca36fbcf59fd908c4e868c71ddcfa7a494d74264729",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792134573603328200\\result.json",
+   "seconds": 189.3,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_report_content_43",
+    "test_report_flexible_pagination",
+    "test_report_profile_ui",
+    "test_report_quality_contract",
+    "test_report_reuse",
+    "test_report_source_reconciliation",
+    "test_report_spec",
+    "test_report_text"
+   ]
+  },
+  {
+   "suites": [
+    "test_sarvam_doc_ai",
+    "test_si_extraction",
+    "test_si_workflow_end_to_end",
+    "test_statement_bridge",
+    "test_statement_fidelity",
+    "test_strict_runtime",
+    "test_xlsx_path"
+   ],
+   "snapshot": "69b3e7cda5c6ec14d85ffca36fbcf59fd908c4e868c71ddcfa7a494d74264729",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792134762988032800\\result.json",
+   "seconds": 70.7,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_sarvam_doc_ai",
+    "test_si_extraction",
+    "test_si_workflow_end_to_end",
+    "test_statement_bridge",
+    "test_statement_fidelity",
+    "test_strict_runtime",
+    "test_xlsx_path"
+   ]
+  },
+  {
+   "suites": [
+    "test_affected_items_delete",
+    "test_affected_items_table",
+    "test_applicability",
+    "test_audit_fixes",
+    "test_builder_structured_policy",
+    "test_case_api_base",
+    "test_chat_query",
+    "test_chat_regression"
+   ],
+   "snapshot": "267a033e1e1e5b739cb1229d96427c436d3173c75363394a002fc5d094f76d85",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792135296234397700\\result.json",
+   "seconds": 133.1,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_affected_items_delete",
+    "test_affected_items_table",
+    "test_applicability",
+    "test_audit_fixes",
+    "test_builder_structured_policy",
+    "test_case_api_base",
+    "test_chat_query",
+    "test_chat_regression"
+   ]
+  },
+  {
+   "suites": [
+    "test_claim_amount_business",
+    "test_claim_resolution",
+    "test_common_layer",
+    "test_cost_pass",
+    "test_document_agnostic",
+    "test_dynamic_layout",
+    "test_efficiency_fixes",
+    "test_excess_completeness"
+   ],
+   "snapshot": "267a033e1e1e5b739cb1229d96427c436d3173c75363394a002fc5d094f76d85",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792135716992814700\\result.json",
+   "seconds": 153.8,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_claim_amount_business",
+    "test_claim_resolution",
+    "test_common_layer",
+    "test_cost_pass",
+    "test_document_agnostic",
+    "test_dynamic_layout",
+    "test_efficiency_fixes",
+    "test_excess_completeness"
+   ]
+  },
+  {
+   "suites": [
+    "test_excess_decision_scope",
+    "test_fact_lifecycle",
+    "test_fact_lifecycle_semantics",
+    "test_field_matrix",
+    "test_final_blocker_e2e",
+    "test_final_validation",
+    "test_fire_04518_regression",
+    "test_fire_04555_regression"
+   ],
+   "snapshot": "267a033e1e1e5b739cb1229d96427c436d3173c75363394a002fc5d094f76d85",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792135870875430900\\result.json",
+   "seconds": 173.8,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_excess_decision_scope",
+    "test_fact_lifecycle",
+    "test_fact_lifecycle_semantics",
+    "test_field_matrix",
+    "test_final_blocker_e2e",
+    "test_final_validation",
+    "test_fire_04518_regression",
+    "test_fire_04555_regression"
+   ]
+  },
+  {
+   "suites": [
+    "test_fire_ila",
+    "test_fire_ila_corrections",
+    "test_fire_ila_display_rules",
+    "test_fire_ila_narrative_engine",
+    "test_fire_ila_presentation",
+    "test_fire_ila_rootcause",
+    "test_fire_ila_statement_contract",
+    "test_frontend_chat_index"
+   ],
+   "snapshot": "267a033e1e1e5b739cb1229d96427c436d3173c75363394a002fc5d094f76d85",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792136052244382200\\result.json",
+   "seconds": 151.3,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_fire_ila",
+    "test_fire_ila_corrections",
+    "test_fire_ila_display_rules",
+    "test_fire_ila_narrative_engine",
+    "test_fire_ila_presentation",
+    "test_fire_ila_rootcause",
+    "test_fire_ila_statement_contract",
+    "test_frontend_chat_index"
+   ]
+  },
+  {
+   "suites": [
+    "test_frontend_contract",
+    "test_frontend_render",
+    "test_full_workflow",
+    "test_global_acceptance",
+    "test_global_blocker_closure",
+    "test_global_concurrency",
+    "test_global_hardening",
+    "test_global_review_safety"
+   ],
+   "snapshot": "267a033e1e1e5b739cb1229d96427c436d3173c75363394a002fc5d094f76d85",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792136203590883300\\result.json",
+   "seconds": 109.9,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_frontend_contract",
+    "test_frontend_render",
+    "test_full_workflow",
+    "test_global_acceptance",
+    "test_global_blocker_closure",
+    "test_global_concurrency",
+    "test_global_hardening",
+    "test_global_review_safety"
+   ]
+  },
+  {
+   "suites": [
+    "test_human_narrative",
+    "test_integrity_gate",
+    "test_live_findings",
+    "test_llm_provider",
+    "test_narrative_grounding",
+    "test_narrative_integrity",
+    "test_narrative_quality",
+    "test_native_pdf_routing"
+   ],
+   "snapshot": "267a033e1e1e5b739cb1229d96427c436d3173c75363394a002fc5d094f76d85",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792136320044414600\\result.json",
+   "seconds": 32.7,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_human_narrative",
+    "test_integrity_gate",
+    "test_live_findings",
+    "test_llm_provider",
+    "test_narrative_grounding",
+    "test_narrative_integrity",
+    "test_narrative_quality",
+    "test_native_pdf_routing"
+   ]
+  },
+  {
+   "suites": [
+    "test_optimization_pass",
+    "test_party_resolution",
+    "test_plan_guards",
+    "test_policy_adapter",
+    "test_policy_claim",
+    "test_policy_controlled_repairs",
+    "test_policy_derivation_panel",
+    "test_policy_derive"
+   ],
+   "snapshot": "267a033e1e1e5b739cb1229d96427c436d3173c75363394a002fc5d094f76d85",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792136352768242000\\result.json",
+   "seconds": 89.8,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_optimization_pass",
+    "test_party_resolution",
+    "test_plan_guards",
+    "test_policy_adapter",
+    "test_policy_claim",
+    "test_policy_controlled_repairs",
+    "test_policy_derivation_panel",
+    "test_policy_derive"
+   ]
+  },
+  {
+   "suites": [
+    "test_policy_extract",
+    "test_policy_golden_spec",
+    "test_policy_hardening",
+    "test_policy_interest_typing",
+    "test_policy_layout",
+    "test_policy_mapping",
+    "test_policy_model",
+    "test_policy_numbers"
+   ],
+   "snapshot": "267a033e1e1e5b739cb1229d96427c436d3173c75363394a002fc5d094f76d85",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792136448714123600\\result.json",
+   "seconds": 64.6,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_policy_extract",
+    "test_policy_golden_spec",
+    "test_policy_hardening",
+    "test_policy_interest_typing",
+    "test_policy_layout",
+    "test_policy_mapping",
+    "test_policy_model",
+    "test_policy_numbers"
+   ]
+  },
+  {
+   "suites": [
+    "test_policy_particulars",
+    "test_policy_reconcile",
+    "test_policy_report_data",
+    "test_policy_structured_output",
+    "test_policy_validation_runner",
+    "test_policy_windowing",
+    "test_production_safety",
+    "test_provider_accounting"
+   ],
+   "snapshot": "267a033e1e1e5b739cb1229d96427c436d3173c75363394a002fc5d094f76d85",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792136513362236800\\result.json",
+   "seconds": 200.3,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_policy_particulars",
+    "test_policy_reconcile",
+    "test_policy_report_data",
+    "test_policy_structured_output",
+    "test_policy_validation_runner",
+    "test_policy_windowing",
+    "test_production_safety",
+    "test_provider_accounting"
+   ]
+  },
+  {
+   "suites": [
+    "test_quality_gate",
+    "test_realtest_fixes",
+    "test_render_fact_destinations",
+    "test_render_subprocess_cleanup",
+    "test_report_builder_rows",
+    "test_report_builder_selection",
+    "test_report_canonical_e2e",
+    "test_report_content_42"
+   ],
+   "snapshot": "267a033e1e1e5b739cb1229d96427c436d3173c75363394a002fc5d094f76d85",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792136719779826800\\result.json",
+   "seconds": 125.0,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_quality_gate",
+    "test_realtest_fixes",
+    "test_render_fact_destinations",
+    "test_render_subprocess_cleanup",
+    "test_report_builder_rows",
+    "test_report_builder_selection",
+    "test_report_canonical_e2e",
+    "test_report_content_42"
+   ]
+  },
+  {
+   "suites": [
+    "test_report_content_43",
+    "test_report_flexible_pagination",
+    "test_report_profile_ui",
+    "test_report_quality_contract",
+    "test_report_reuse",
+    "test_report_source_reconciliation",
+    "test_report_spec",
+    "test_report_text"
+   ],
+   "snapshot": "267a033e1e1e5b739cb1229d96427c436d3173c75363394a002fc5d094f76d85",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792136844800670300\\result.json",
+   "seconds": 178.1,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_report_content_43",
+    "test_report_flexible_pagination",
+    "test_report_profile_ui",
+    "test_report_quality_contract",
+    "test_report_reuse",
+    "test_report_source_reconciliation",
+    "test_report_spec",
+    "test_report_text"
+   ]
+  },
+  {
+   "suites": [
+    "test_sarvam_doc_ai",
+    "test_si_extraction",
+    "test_si_workflow_end_to_end",
+    "test_statement_bridge",
+    "test_statement_fidelity",
+    "test_strict_runtime",
+    "test_xlsx_path"
+   ],
+   "snapshot": "267a033e1e1e5b739cb1229d96427c436d3173c75363394a002fc5d094f76d85",
+   "runner_rc": 0,
+   "result": "D:\\New_2.0\\audit\\validation\\1792137030331364700\\result.json",
+   "seconds": 62.1,
+   "complete": true,
+   "manifest_matches_frozen": true,
+   "ran": [
+    "test_sarvam_doc_ai",
+    "test_si_extraction",
+    "test_si_workflow_end_to_end",
+    "test_statement_bridge",
+    "test_statement_fidelity",
+    "test_strict_runtime",
+    "test_xlsx_path"
+   ]
+  }
+ ]
+}

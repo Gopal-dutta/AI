@@ -1,0 +1,30 @@
+
+A1. a locked local Qdrant is never deleted
+  PASS  a concurrent-access failure raises instead of repairing
+  PASS  the other case's vectors are still on disk
+
+A2. .ingestion_meta.json survives concurrent writers
+  PASS  no writer raised
+  PASS  the file on disk is still valid JSON
+  PASS  the prefetch blob survived
+  PASS  every file row survived (no lost update): 75
+  PASS  no temp files left behind
+
+A3. a document that raises is reported as failed
+Local extract failed bad.txt: simulated reader crash
+  PASS  the crashing document is named in `failed`
+  PASS  every uploaded document is accounted for: ['bad.txt', 'good.txt']
+
+A4. local-mode retrieval returns context and cites it
+  PASS  the retrieved chunk reaches the context
+  PASS  the chunk that built the context is citable
+
+A5. the OCR cleaner never drops the part of the page it did not send
+  PASS  the fixture page is longer than one cleaner window
+  PASS  the cleaned window is used (the call is not wasted)
+  PASS  the whole page survives: 5500 chars in, 5499 out
+  PASS  the tail is re-attached verbatim
+
+======================================================================
+15 checks, 0 failed
+======================================================================

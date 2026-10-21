@@ -1,0 +1,114 @@
+  PASS  a document value never overwrites a non-blank API value
+  PASS  the intimation-mail paragraph is gone from Appointed By
+  PASS  Appointed By carries the API person and address
+  PASS  a blank field is filled from the API
+  PASS  an API value of 'Awaited' does not lock the field
+  PASS  provenance is corrected to website_api
+  PASS  API -> document fallback keeps the document value when the API is empty
+  PASS  insured and insurer are not locked (address enrichment)
+  PASS  _normalize_appointed_by never emits a mail-body sentence
+  PASS  Email: is rendered as Vide:
+  PASS  an e-mail address inside prose is untouched
+  PASS  all four narrative fields are registered in both schemas
+  PASS  every repo_narrative output is classified common-or-report-specific
+  PASS  no narrative output is both common and report-specific
+  PASS  the occurrence family is report-specific, never cached as common
+  PASS  the ILA occurrence section is report-specific and generated on demand
+  PASS  the four narrative fields carry no extraction hints (AI-written by design)
+  PASS  the FSR occurrence sections are all in the narrative spec
+  PASS  the ILA occurrence section is NOT produced by the case-level pass
+  PASS  an ILA prints ONE occurrence block, not four
+  PASS  the ILA block carries no sub-heading of its own
+  PASS  the ILA block is a bullet list
+  PASS  the ILA block keeps content from all four stored fields
+  PASS  an FSR keeps the four separate sub-sections
+  PASS  an ILA with its own occurrence section prints that, not the FSR merge
+  PASS  the ILA occurrence section is never shown on an FSR
+  PASS  a sentence repeated across two fields is bulleted once
+  PASS  every occurrence prompt carries the section-boundary rule
+  PASS  Cause of Loss is told not to retell the incident
+  PASS  Nature and Extent is told not to restate cause or survey
+  PASS  About the Insured prompt forbids plant capacities
+  PASS  a plant-capacity sentence is dropped from About the Insured
+  PASS  the sentences actually about the insured survive
+  PASS  text with no project content is returned untouched
+  PASS  the policy's own A./B./1. outline prefix is stripped
+  PASS  an ALL-CAPS heading is printed in title case
+  PASS  a mixed-case description is left exactly as the policy wrote it
+  PASS  Sl. No. is generated 1..N over the rows actually printed
+  PASS  a serial from the AI is overwritten, never trusted
+  PASS  a Sum Insured row that does not govern this loss is not printed
+  PASS  a row carrying no relevance verdict is not auto-included either
+  PASS  a row the surveyor selected is printed whatever the verdict says
+  PASS  an all-irrelevant Sum Insured list empties the table rather than printing rows nothing judged
+  PASS  a heading keeps its place when a relevant row survives under it
+  PASS  a heading left with no children is dropped with them
+  PASS  an FSR prints every Sum Insured row
+  PASS  an ILA prints every Sum Insured row too — no row cap
+  PASS  no row is ever replaced by an 'and N more' count
+  PASS  an FSR prints every clause
+  PASS  an ILA prints every policy-list item in full — no list cap
+  PASS  a long clause keeps its complete wording, never an ellipsis
+  PASS  an ILA is held to its page target by content, not by typography
+  PASS  the sign-off flows instead of reserving a block
+  PASS  every ILA narrative field carries an evidence-driven depth rule
+  PASS  an FSR carries no word budget
+  PASS  the ILA budget cuts elaboration, never facts
+  PASS  an insurer is named without M/s
+  PASS  only the name line is touched, the address survives
+  PASS  an insured keeps its M/s (the rule is per field, not global)
+  PASS  the manufactured BI line is dropped
+  PASS  an inline BI placeholder is dropped too
+  PASS  a real business-interruption sentence is left alone
+  PASS  the reserve is a user-fill prompt, not an awaited fact
+  PASS  shared contract allows natural surveyor openings
+  PASS  a run of We-sentences retains evidential attribution
+  PASS  a single We-opener is left as written
+  PASS  the PDF Sum Insured continuation carries NO repeated header
+  PASS  the DOCX Sum Insured header row is NOT marked w:tblHeader
+  PASS  the DOCX affected-items header rows repeat on every page (w:tblHeader)
+  PASS  the photo grid is 2 x 2
+  PASS  a missing image falls back to 4:3 rather than raising
+  PASS  both photo renderers no-op on paths that do not exist
+  PASS  0 photos draw no grid at all
+  PASS  1 photo is one 1x2 row, the empty cell kept so the grid stays square
+  PASS  1 photo in the DOCX is one 1x2 table
+  PASS  2 photos are a single row of two
+  PASS  3 photos are one 2x2 block with the last cell blank
+  PASS  4 photos are exactly one full 2 x 2 grid
+  PASS  4 photos in the DOCX are one full 2 x 2 table
+  PASS  5 photos are a full block then a short one, source order kept
+  PASS  5 photos in the DOCX split the same way as the PDF
+  PASS  every PDF photo cell is the same size
+  PASS  the DOCX grid is fixed-width, equal columns (Word ignores widths when autofit is on)
+  PASS  a photo is contain-fitted, never stretched to the cell
+  PASS  the PHOTOGRAPHS band gate uses the same existence filter as the renderers, so stale paths cannot print an empty band
+  PASS  the loss brief carries the cause, the damage and our findings
+  PASS  the loss brief carries the API/case facts and the coverage in force
+  PASS  the loss brief names the affected equipment, markup stripped
+  PASS  the loss brief is empty when nothing about the loss is known yet
+  PASS  a long narrative is capped so the brief cannot swamp the prompt
+  PASS  the structure pass is NOT given the reported loss — it judges nothing
+  PASS  ... and asks for no verdict field
+  PASS  the relevance call IS given the reported loss
+  PASS  the relevance call carries no document bundle
+  PASS  relevance is judged semantically, never from nearby money words
+  PASS  the relevance stage changes a flag and a reason, nothing else
+  PASS  build_repo still threads the loss context through
+  PASS  only the Sum Insured that governs this loss reaches the table
+  PASS  the deterministic Sl. No. still runs 1..N over what is printed
+  PASS  the relevance verdict and its reason survive normalisation
+  PASS  only the excess that governs this loss is printed
+  PASS  an excess clause never becomes a Sum Insured row
+  PASS  the Sum Insured rows are not governed by the excess's verdicts
+  PASS  an all-irrelevant excess list prints nothing rather than everything
+  PASS  and every held-back excess is offered as a candidate
+  PASS  an excess entry with no flag is NOT auto-included
+  PASS  neither report type caps the Sum Insured rows
+  PASS  neither report type truncates the excess/clause lists
+  PASS  _apply_fmt leaves the Sum Insured JSON payload byte-identical
+  PASS  the underscored JSON keys survive normalisation
+  PASS  an irrelevant row really is filtered after a full _apply_fmt pass
+  PASS  prose fields still get their markdown stripped
+
+112 checks, 0 failed

@@ -1,0 +1,44 @@
+{
+ "saved_asset_source_revision": "74d8eeb42ca08a20e45ad1bb6d7f8caaa0fbbdc0b6710e887b018c23194f3392",
+ "recomputed_source_revision": "dcb237691a708aea767fdea65a1b5594a7e9215c9bf6e979ca888b5937ef7c1a",
+ "narrative_stale_by_revision": true,
+ "doc_types": {
+  "Policy.pdf": "POLICY"
+ },
+ "doc_type_review": {},
+ "type_review_notes": [],
+ "consistency_findings": [
+  {
+   "check": 4,
+   "code": "OBSERVATION_WITHOUT_SURVEY_RECORD",
+   "section": "observations",
+   "detail": "'During our survey on 08-10-2026, we visited the CFS premises at Century Infra Ltd, CFS, JSP, 3, Hide Road, near FCI Godown, Kolkata - 700088, in the presence of' states our observation, but no reliable survey record of ours is on record"
+  },
+  {
+   "check": 4,
+   "code": "OBSERVATION_WITHOUT_SURVEY_RECORD",
+   "section": "observations",
+   "detail": "'During our inspection, we observed that the damaged portion of the front side body of the container had already been repaired for safety purposes.' states our observation, but no reliable survey record of ours is on record"
+  },
+  {
+   "check": 4,
+   "code": "OBSERVATION_WITHOUT_SURVEY_RECORD",
+   "section": "observations",
+   "detail": "'We inspected the internal condenser coil unit and observed that certain portions were in bent, dented and damaged condition.' states our observation, but no reliable survey record of ours is on record"
+  },
+  {
+   "check": 8,
+   "code": "CHRONOLOGY_REPEATED",
+   "section": "nature",
+   "detail": "the nature restates the dated incident the Circumstances of Loss already narrates"
+  },
+  {
+   "check": 8,
+   "code": "CHRONOLOGY_REPEATED",
+   "section": "observations",
+   "detail": "the observations restates the dated incident the Circumstances of Loss already narrates"
+  }
+ ],
+ "package_summary": {},
+ "package_survey": null
+}

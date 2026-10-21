@@ -1,0 +1,534 @@
+[
+  {
+    "case": "Fire accidental impact",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-001",
+        "source": "source_01.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Fire actual fire",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-002",
+        "source": "source_02.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Flood",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-003",
+        "source": "source_03.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Theft",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-004",
+        "source": "source_04.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "WTG breakdown",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-007",
+        "source": "source_07.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Solar electrical failure",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-008",
+        "source": "source_08.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Erection accident",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-009",
+        "source": "source_09.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Data-centre equipment",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-010",
+        "source": "source_10.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Native digital policy",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-011",
+        "source": "source_11.pdf",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Bilingual policy",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-012",
+        "source": "source_12.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Mixed scanned/native policy",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-013",
+        "source": "source_13.pdf",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Handwritten JIR",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-014",
+        "source": "source_14.png",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Actual statement",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-015",
+        "source": "source_15.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "No statement",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-016",
+        "source": "source_16.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Tally shortage without damage",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-017",
+        "source": "source_17.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Inventory with one damaged item",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-018",
+        "source": "source_18.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Multiple SI",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-019",
+        "source": "source_19.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Ambiguous excess",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-020",
+        "source": "source_20.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Conflicting dates",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-021",
+        "source": "source_21.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Preliminary estimate and formal claim",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-022",
+        "source": "source_22.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Third-party property",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-023",
+        "source": "source_23.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Unknown insurable interest",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-024",
+        "source": "source_24.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Cropped source",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-025",
+        "source": "source_25.pdf",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Long affected table",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-026",
+        "source": "source_26.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Multi-sheet XLSX",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-027",
+        "source": "source_27.xlsx",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Same filename changed source",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-028",
+        "source": "source_28.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Optional OCR metadata",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SYN-POL-029",
+        "source": "source_29.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  },
+  {
+    "case": "Regeneration after manual edit",
+    "facts": [
+      {
+        "field": "policy_no",
+        "value": "SURVEYOR-VERIFIED-030",
+        "source": "source_30.txt",
+        "page": 1,
+        "stages": {
+          "extracted": "MATCH",
+          "canonical": "MATCH",
+          "builder": "MATCH",
+          "docx": "MATCH",
+          "pdf": "MATCH"
+        }
+      }
+    ],
+    "note": "Exact-value trace; paraphrases require review. Presence alone does not establish meaning."
+  }
+]

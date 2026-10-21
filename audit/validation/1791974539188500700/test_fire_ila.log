@@ -1,0 +1,13 @@
+statement window typed-statement.txt [1] failed: unhandled Fire stub prompt: TRANSCRIBE the written STATEMENT on the pages below (the statement of the insured, a representative or a witness), for the 'STATEMENT OF EYEWITNESS' of a property (Fire-department) Immediate Loss Advice. This is a transcription and translation task, NOT a summary.
+- Read EVERY page below, in order. 
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\tools\test_fire_ila.py", line 847, in <module>
+    _run()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\tools\test_fire_ila.py", line 538, in _run
+    _value_chain(fields, prov, report, pdf, docx)
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\tools\test_fire_ila.py", line 355, in _value_chain
+    ok(n(printed) in ptxt, f"chain {label}: PDF prints {printed!r}")
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_dkq57_ru\tools\test_fire_ila.py", line 45, in ok
+    assert cond, msg
+           ^^^^
+AssertionError: chain survey date: PDF prints '10-09-2026 (As per Instruction received by the Insured Representative)'

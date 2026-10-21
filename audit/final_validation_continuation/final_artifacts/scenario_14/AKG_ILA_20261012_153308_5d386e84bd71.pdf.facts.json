@@ -1,0 +1,103 @@
+{
+  "stage": "POST_RENDER",
+  "material_facts": 12,
+  "accounted": 12,
+  "unaccounted": 0,
+  "pending": 0,
+  "dispositions": {
+    "STRUCTURED_FIELD": 11,
+    "OWNER_NARRATIVE": 1
+  },
+  "withheld_but_printed": 0,
+  "supported_fields_missing": 0,
+  "artifact": "C:\\Users\\hp\\AppData\\Local\\Temp\\blocker_e2e_pupc4m26\\reports\\635bc47f839a447185a0ec765c7b7b5e\\AKG_ILA_20261012_153308_5d386e84bd71.pdf",
+  "sha256": "c56819f32d2355acf3c9a0be1572517f46ced2c7f94f0a02a38869bb4eb640f1",
+  "passed": true,
+  "failed": [],
+  "facts": [
+    {
+      "fact_id": "345daea83ead63ba4d89ac1c",
+      "semantic_type": "date_of_loss",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "0fe718032a002d918af56500",
+      "semantic_type": "location_of_loss",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "e2beedaf802e4057433c15da",
+      "semantic_type": "item_quantities",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "0e0d437c6d22f98d8670f549",
+      "semantic_type": "reported_loss",
+      "source": "jir.txt",
+      "status": "RETAINED",
+      "disposition": "OWNER_NARRATIVE"
+    },
+    {
+      "fact_id": "b440c99dfafba1dfdde35a13",
+      "semantic_type": "policy_excess_candidate",
+      "source": "policy.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "e8b2fc6505bf276418cfc8f4",
+      "semantic_type": "policy_excess_candidate",
+      "source": "policy.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "8d5aef933ff1bf5c21fb3a7d",
+      "semantic_type": "policy_no",
+      "source": "policy.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "b9a0fd89ee3aa51a58ad4f22",
+      "semantic_type": "policy_period",
+      "source": "policy.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "095527f20f9bc4b89b25ea99",
+      "semantic_type": "insured",
+      "source": "policy.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "ce5d807b3936b379f0db2398",
+      "semantic_type": "insurer",
+      "source": "policy.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "4e0ffa1a87371e4ddd534b11",
+      "semantic_type": "type_of_policy",
+      "source": "policy.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    },
+    {
+      "fact_id": "7a7ae0e10ded8e59db8425b6",
+      "semantic_type": "sum_insured_rows",
+      "source": "policy.pdf",
+      "status": "RETAINED",
+      "disposition": "STRUCTURED_FIELD"
+    }
+  ]
+}

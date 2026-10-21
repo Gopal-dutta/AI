@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_yeuemzr2\tools\test_fire_ila.py", line 843, in <module>
+    _run()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_yeuemzr2\tools\test_fire_ila.py", line 820, in _run
+    _docx_checks(docx, si, ex, sections)
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_yeuemzr2\tools\test_fire_ila.py", line 437, in _docx_checks
+    ok("Burglary" not in text and "Money in Safe" not in text,
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_yeuemzr2\tools\test_fire_ila.py", line 45, in ok
+    assert cond, msg
+           ^^^^
+AssertionError: DOCX prints no irrelevant SI row

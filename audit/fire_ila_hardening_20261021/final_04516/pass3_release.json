@@ -1,0 +1,184 @@
+{
+ "review_items": [
+  {
+   "id": "5564f921d3b4df52",
+   "kind": "narrative",
+   "code": "INVENTORY_REPEATED",
+   "severity": "major",
+   "category": "Repetition",
+   "section": "nature",
+   "note": "the nature names 9 of the 13 affected items the table already lists",
+   "text": "",
+   "values": [],
+   "evidence": [],
+   "action": "Group the items instead of re-listing the affected-items table.",
+   "resolution": "confirmation",
+   "record": null,
+   "status": "open"
+  },
+  {
+   "id": "9f91e9dfbdec1285",
+   "kind": "narrative",
+   "code": "INVENTORY_REPEATED",
+   "severity": "major",
+   "category": "Repetition",
+   "section": "observations",
+   "note": "the observations names 7 of the 13 affected items the table already lists",
+   "text": "",
+   "values": [],
+   "evidence": [],
+   "action": "Group the items instead of re-listing the affected-items table.",
+   "resolution": "confirmation",
+   "record": null,
+   "status": "open"
+  },
+  {
+   "id": "ab73e4855ba38128",
+   "kind": "narrative",
+   "code": "INVENTORY_REPEATED",
+   "severity": "major",
+   "category": "Repetition",
+   "section": "cause",
+   "note": "the cause names 4 of the 13 affected items the table already lists",
+   "text": "",
+   "values": [],
+   "evidence": [],
+   "action": "Group the items instead of re-listing the affected-items table.",
+   "resolution": "confirmation",
+   "record": null,
+   "status": "open"
+  },
+  {
+   "id": "8e551b07d4f15213",
+   "kind": "narrative",
+   "code": "ORPHAN_CONNECTIVE",
+   "severity": "major",
+   "category": "Narrative coherence",
+   "section": "cause",
+   "note": "the cause opens with 'However', answering a sentence that is not in the section",
+   "text": "However, the documents and evidence available point to a different peril.",
+   "values": [],
+   "evidence": [],
+   "action": "The section opens by answering a sentence that is not there: complete or remove the sentence.",
+   "resolution": "confirmation",
+   "record": null,
+   "status": "open"
+  },
+  {
+   "id": "statement:STATEMENT_COMPLETENESS_UNACCOUNTED:f8af5a26",
+   "kind": "statement",
+   "code": "STATEMENT_COMPLETENESS_UNACCOUNTED",
+   "severity": "critical",
+   "category": "Witness statement",
+   "section": "statement",
+   "note": "whether the text of the statement in statement ara.pdf covers its whole source has never been established (a record from before the source-coverage check) - compare it with the source pages and approve it, or prepare it again",
+   "text": "",
+   "values": [],
+   "evidence": [],
+   "action": "Complete the statement review in the Statement panel.",
+   "resolution": "statement_review",
+   "record": null,
+   "status": "statement_review"
+  },
+  {
+   "id": "statement:STATEMENT_REVIEW_REQUIRED:1fe1e8e2",
+   "kind": "statement",
+   "code": "STATEMENT_REVIEW_REQUIRED",
+   "severity": "critical",
+   "category": "Witness statement",
+   "section": "statement",
+   "note": "the English text of the statement in statement ara.pdf has not been verified against its source pages - review it under Statement review and approve it",
+   "text": "",
+   "values": [],
+   "evidence": [],
+   "action": "Complete the statement review in the Statement panel.",
+   "resolution": "statement_review",
+   "record": null,
+   "status": "statement_review"
+  },
+  {
+   "id": "statement:STATEMENT_UNREADABLE_UNRESOLVED:28edef6f",
+   "kind": "statement",
+   "code": "STATEMENT_UNREADABLE_UNRESOLVED",
+   "severity": "critical",
+   "category": "Witness statement",
+   "section": "statement",
+   "note": "the statement in statement ara.pdf carries 1 unreadable / unclear passage(s) - resolve them from the source or accept them as unreadable when approving",
+   "text": "",
+   "values": [],
+   "evidence": [],
+   "action": "Complete the statement review in the Statement panel.",
+   "resolution": "statement_review",
+   "record": null,
+   "status": "statement_review"
+  }
+ ],
+ "by_severity": {
+  "major": [
+   "INVENTORY_REPEATED",
+   "INVENTORY_REPEATED",
+   "INVENTORY_REPEATED",
+   "ORPHAN_CONNECTIVE"
+  ],
+  "critical": [
+   "STATEMENT_COMPLETENESS_UNACCOUNTED",
+   "STATEMENT_REVIEW_REQUIRED",
+   "STATEMENT_UNREADABLE_UNRESOLVED"
+  ]
+ },
+ "compare": {
+  "insurer": {
+   "saved": "M/s. Bajaj General Insurance Limited\n6th Floor, Alankar Place, Boring Road Crossing, Patna 800001",
+   "now": "M/s. Bajaj General Insurance Limited\n6th Floor, Alankar Place, Boring Road Crossing, Patna 800001"
+  },
+  "insurer_address": {
+   "saved": "6th Floor, Alankar Place, Boring Road Crossing, Patna 800001",
+   "now": "6th Floor, Alankar Place, Boring Road Crossing, Patna 800001"
+  },
+  "insured": {
+   "saved": "Pratyush Traders\nAC NO 508/2 AT ARA BUXAR ROAD FLAT NO 3 ROHIT COMPLEX PAKRI ARA Bhojpur, Bihar",
+   "now": "M/s. Pratyush Traders\nAC NO 508/2 AT ARA BUXAR ROAD FLAT NO 3 ROHIT COMPLEX PAKRI ARA Bhojpur, Bihar"
+  },
+  "insured_address": {
+   "saved": "AC NO 508/2 AT ARA BUXAR ROAD FLAT NO 3 ROHIT COMPLEX PAKRI ARA Bhojpur, Bihar",
+   "now": "AC NO 508/2 AT ARA BUXAR ROAD FLAT NO 3 ROHIT COMPLEX PAKRI ARA Bhojpur, Bihar"
+  },
+  "claim_bill_amount": {
+   "saved": "Requires confirmation",
+   "now": "Requires confirmation"
+  },
+  "fire_statement_by": {
+   "saved": "Proprietor",
+   "now": "Proprietor"
+  },
+  "fire_time_of_loss": {
+   "saved": null,
+   "now": null
+  },
+  "fire_loss_location": {
+   "saved": null,
+   "now": null
+  },
+  "fire_survey_location": {
+   "saved": null,
+   "now": null
+  },
+  "_survey_attendees_text": {
+   "saved": null,
+   "now": null
+  },
+  "affected_items_specification": {
+   "saved": "<b>Damage list claimed by Insured which was Physically not verified</b>\n• Damage Acceserios — 30 Pcs (not verified)\n• Battery — 6 PC (not verified)\n• charger — 15 pcs (not verified)\n• wire clip — 200 Pcs (not verified)\n<b>Physically verified damage list during our visit</b>\n• E. Rikshaw — 1 PC (Partially damage)\n• E. Rikshaw — 1 PC (Partially damage)\n• Komaki X-one (1.75) — 3 PC (Fully Burnt)\n• Komaki X-one (1.5 - 25A. with Black - HFC) — 1 PC (partially damage)\n• & Scooty £4 — 3 PC (Partially damage)\n• & Scooty (loader) — 1 PC (Fully Burned)\n• Disk Pad — 12 PC (Partially damage)\n• Bearing — 12 PC (Damage)\n• Side mirror — 6 PC (Partially damage)",
+   "now": "<b>Damage list claimed by Insured which was Physically not verified</b>\n• Damage Acceserios — 30 Pcs (not verified)\n• Battery — 6 PC (not verified)\n• charger — 15 pcs (not verified)\n• wire clip — 200 Pcs (not verified) <b>Physically verified damage list during our visit</b>\nE. Rikshaw — 1 PC (Partially damage)\nE. Rikshaw — 1 PC (Partially damage)\n• Komaki X-one (1.75) — 3 PC (Fully Burnt)\n• Komaki X-one (1.5 - 25 A. with Black - HFC) — 1 PC (partially damage)\n• & Scooty £4 — 3 PC (Partially damage)\n• & Scooty (loader) — 1 PC (Fully Burned)\n• Disk Pad — 12 PC (Partially damage)\n• Bearing — 12 PC (Damage)\n• Side mirror — 6 PC (Partially damage)"
+  },
+  "fire_item_rows_source": {
+   "saved": null,
+   "now": "[{\"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#1\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"source_index\": 1, \"group\": \"Damage list claimed by Insured which was Physically not verified\", \"item\": \"Damage Acceserios\", \"specification\": \"\", \"quantity\": \"30\", \"unit\": \"Pcs\", \"condition\": \"\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"NOT_PHYSICALLY_VERIFIED\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Damage list claimed by Insured which was Physically not verified\\\", \\\"condition\\\": \\\"not verified\\\", \\\"context\\\": null, \\\"item\\\": \\\"Damage Acceserios\\\", \\\"quantity\\\": \\\"30\\\", \\\"specification\\\": null, \\\"unit\\\": \\\"Pcs\\\"}\"}, {\"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#2\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"source_index\": 2, \"group\": \"Damage list claimed by Insured which was Physically not verified\", \"item\": \"Battery\", \"specification\": \"\", \"quantity\": \"6\", \"unit\": \"PC\", \"condition\": \"\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"NOT_PHYSICALLY_VERIFIED\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Damage list claimed by Insured which was Physically not verified\\\", \\\"condition\\\": \\\"not verified\\\", \\\"context\\\": null, \\\"item\\\": \\\"Battery\\\", \\\"quantity\\\": \\\"6\\\", \\\"specification\\\": null, \\\"unit\\\": \\\"PC\\\"}\"}, {\"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#3\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"source_index\": 3, \"group\": \"Damage list claimed by Insured which was Physically not verified\", \"item\": \"charger\", \"specification\": \"\", \"quantity\": \"15\", \"unit\": \"pcs\", \"condition\": \"\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"NOT_PHYSICALLY_VERIFIED\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Damage list claimed by Insured which was Physically not verified\\\", \\\"condition\\\": \\\"not verified\\\", \\\"context\\\": null, \\\"item\\\": \\\"charger\\\", \\\"quantity\\\": \\\"15\\\", \\\"specification\\\": null, \\\"unit\\\": \\\"pcs\\\"}\"}, {\"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#4\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"source_index\": 4, \"group\": \"Damage list claimed by Insured which was Physically not verified\", \"item\": \"wire clip\", \"specification\": \"\", \"quantity\": \"200\", \"unit\": \"Pcs\", \"condition\": \"\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"NOT_PHYSICALLY_VERIFIED\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Damage list claimed by Insured which was Physically not verified\\\", \\\"condition\\\": \\\"not verified\\\", \\\"context\\\": null, \\\"item\\\": \\\"wire clip\\\", \\\"quantity\\\": \\\"200\\\", \\\"specification\\\": null, \\\"unit\\\": \\\"Pcs\\\"}\"}, {\"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#5\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"source_index\": 5, \"group\": \"Physically verified damage list during our visit\", \"item\": \"E. Rikshaw\", \"specification\": \"\", \"quantity\": \"1\", \"unit\": \"PC\", \"condition\": \"Partially damage\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Physically verified damage list during our visit\\\", \\\"condition\\\": \\\"Partially damage\\\", \\\"context\\\": null, \\\"item\\\": \\\"E. Rikshaw\\\", \\\"quantity\\\": \\\"1\\\", \\\"specification\\\": null, \\\"unit\\\": \\\"PC\\\"}\"}, {\"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#6\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"source_index\": 6, \"group\": \"Physically verified damage list during our visit\", \"item\": \"E. Rikshaw\", \"specification\": \"\", \"quantity\": \"1\", \"unit\": \"PC\", \"condition\": \"Partially damage\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Physically verified damage list during our visit\\\", \\\"condition\\\": \\\"Partially damage\\\", \\\"context\\\": null, \\\"item\\\": \\\"E. Rikshaw\\\", \\\"quantity\\\": \\\"1\\\", \\\"specification\\\": null, \\\"unit\\\": \\\"PC\\\"}\"}, {\"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#7\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"source_index\": 7, \"group\": \"Physically verified damage list during our visit\", \"item\": \"Komaki X-one\", \"specification\": \"1.75\", \"quantity\": \"3\", \"unit\": \"PC\", \"condition\": \"Fully Burnt\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Physically verified damage list during our visit\\\", \\\"condition\\\": \\\"Fully Burnt\\\", \\\"context\\\": null, \\\"item\\\": \\\"Komaki X-one\\\", \\\"quantity\\\": \\\"3\\\", \\\"specification\\\": \\\"1.75\\\", \\\"unit\\\": \\\"PC\\\"}\"}, {\"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#8\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"source_index\": 8, \"group\": \"Physically verified damage list during our visit\", \"item\": \"Komaki X-one\", \"specification\": \"1.5 - 25A. with Black - HFC\", \"quantity\": \"1\", \"unit\": \"PC\", \"condition\": \"partially damage\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Physically verified damage list during our visit\\\", \\\"condition\\\": \\\"partially damage\\\", \\\"context\\\": null, \\\"item\\\": \\\"Komaki X-one\\\", \\\"quantity\\\": \\\"1\\\", \\\"specification\\\": \\\"1.5 - 25A. with Black - HFC\\\", \\\"unit\\\": \\\"PC\\\"}\"}, {\"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#9\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"source_index\": 9, \"group\": \"Physically verified damage list during our visit\", \"item\": \"& Scooty £4\", \"specification\": \"\", \"quantity\": \"3\", \"unit\": \"PC\", \"condition\": \"Partially damage\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Physically verified damage list during our visit\\\", \\\"condition\\\": \\\"Partially damage\\\", \\\"context\\\": null, \\\"item\\\": \\\"& Scooty £4\\\", \\\"quantity\\\": \\\"3\\\", \\\"specification\\\": null, \\\"unit\\\": \\\"PC\\\"}\"}, {\"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#10\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"source_index\": 10, \"group\": \"Physically verified damage list during our visit\", \"item\": \"& Scooty (loader)\", \"specification\": \"\", \"quantity\": \"1\", \"unit\": \"PC\", \"condition\": \"Fully Burned\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Physically verified damage list during our visit\\\", \\\"condition\\\": \\\"Fully Burned\\\", \\\"context\\\": null, \\\"item\\\": \\\"& Scooty (loader)\\\", \\\"quantity\\\": \\\"1\\\", \\\"specification\\\": null, \\\"unit\\\": \\\"PC\\\"}\"}, {\"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#11\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"source_index\": 11, \"group\": \"Physically verified damage list during our visit\", \"item\": \"Disk Pad\", \"specification\": \"\", \"quantity\": \"12\", \"unit\": \"PC\", \"condition\": \"Partially damage\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Physically verified damage list during our visit\\\", \\\"condition\\\": \\\"Partially damage\\\", \\\"context\\\": null, \\\"item\\\": \\\"Disk Pad\\\", \\\"quantity\\\": \\\"12\\\", \\\"specification\\\": null, \\\"unit\\\": \\\"PC\\\"}\"}, {\"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#12\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"source_index\": 12, \"group\": \"Physically verified damage list during our visit\", \"item\": \"Bearing\", \"specification\": \"\", \"quantity\": \"12\", \"unit\": \"PC\", \"condition\": \"Damage\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Physically verified damage list during our visit\\\", \\\"condition\\\": \\\"Damage\\\", \\\"context\\\": null, \\\"item\\\": \\\"Bearing\\\", \\\"quantity\\\": \\\"12\\\", \\\"specification\\\": null, \\\"unit\\\": \\\"PC\\\"}\"}, {\"row_id\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf#13\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"source_index\": 13, \"group\": \"Physically verified damage list during our visit\", \"item\": \"Side mirror\", \"specification\": \"\", \"quantity\": \"6\", \"unit\": \"PC\", \"condition\": \"Partially damage\", \"condition_basis\": \"as_recorded\", \"verification_status\": \"PHYSICALLY_VERIFIED\", \"reading_uncertain\": [], \"suggested_reading\": \"\", \"context\": \"\", \"original\": \"{\\\"category\\\": \\\"Physically verified damage list during our visit\\\", \\\"condition\\\": \\\"Partially damage\\\", \\\"context\\\": null, \\\"item\\\": \\\"Side mirror\\\", \\\"quantity\\\": \\\"6\\\", \\\"specification\\\": null, \\\"unit\\\": \\\"PC\\\"}\"}]"
+  },
+  "_appointment_evidence": {
+   "saved": null,
+   "now": "[{\"date\": \"05-10-2026\", \"document\": \"deputation mail.pdf\", \"page\": 1, \"excerpt\": \"hereby appoint you to carry out the Survey inspection of captioned claim and kindly advise\"}]"
+  }
+ },
+ "party_candidates": "[{\"party_role\": \"insured\", \"legal_name\": \"Pratyush Traders\", \"address\": \"AC NO 508/2 AT ARA BUXAR ROAD FLAT NO 3 ROHIT COMPLEX PAKRI ARA Bhojpur, Bihar\", \"address_type\": \"case_record\", \"source_document\": \"case record\", \"source_page\": null, \"policy_no\": \"OG-27-2450-4056-00005230\", \"claim_no\": \"\", \"document_role\": \"api\", \"confidence\": \"authoritative\", \"relationship\": \"case_record\"}, {\"party_role\": \"insurer\", \"legal_name\": \"Bajaj General Insurance Limited\", \"address\": \"\", \"address_type\": \"\", \"source_document\": \"case record\", \"source_page\": null, \"policy_no\": \"OG-27-2450-4056-00005230\", \"claim_no\": \"\", \"document_role\": \"api\", \"confidence\": \"authoritative\", \"relationship\": \"case_record\"}, {\"party_role\": \"insured\", \"legal_name\": \"PRATYUSH TRADERS\", \"address\": \"A/C NO- 508/2, AT-ARA BUXAR ROAD, FLAT NO - 03, ROHIT COMPLEX, PAKRI, ARRAH, BHOJPUR, BIHAR, 802301\", \"address_type\": \"risk\", \"source_document\": \"deputation mail.pdf\", \"source_page\": \"1-3\", \"policy_no\": \"OG-27-2450-4056-00005230\", \"claim_no\": \"\", \"document_role\": \"intimation\", \"confidence\": \"extracted\", \"relationship\": \"primary_policy\"}, {\"party_role\": \"insurer\", \"legal_name\": \"Bajaj General Insurance Ltd\", \"address\": \"6th Floor, Alankar Place, Boring Road Crossing, Patna 800001\", \"address_type\": \"issuing\", \"source_document\": \"deputation mail.pdf\", \"source_page\": \"1-3\", \"policy_no\": \"OG-27-2450-4056-00005230\", \"claim_no\": \"\", \"document_role\": \"intimation\", \"confidence\": \"extracted\", \"relationship\": \"primary_policy\"}, {\"party_role\": \"insured\", \"legal_name\": \"PRATYUSH TRADERS\", \"address\": \"\", \"address_type\": \"\", \"source_document\": \"DocScanner Oct 6_ 2026 5-35 PM.pdf\", \"source_page\": \"1-2\", \"policy_no\": \"\", \"claim_no\": \"\", \"document_role\": \"general\", \"confidence\": \"extracted\", \"relationship\": \"unpaired\"}, {\"party_role\": \"insured\", \"legal_name\": \"PRATYUSH TRADERS\", \"address\": \"03, Rohit Complex, Arrah Buxar Road, Pakri, Arrah, Bhojpur, Bihar 802301\", \"address_type\": \"unspecified\", \"source_document\": \"GST REGISTRATION CERTIFICATE.pdf\", \"source_page\": \"1-3\", \"policy_no\": \"\", \"claim_no\": \"\", \"document_role\": \"general\", \"confidence\": \"extracted\", \"relationship\": \"unpaired\"}, {\"party_role\": \"insured\", \"legal_name\": \"PRATYUSH TRADERS\", \"address\": \"Ara-Buxar Road Chandwa, Ara (Bhojpur)\", \"address_type\": \"unspecified\", \"source_document\": \"safe stock.pdf\", \"source_page\": \"1\", \"policy_no\": \"\", \"claim_no\": \"\", \"document_role\": \"general\", \"confidence\": \"extracted\", \"relationship\": \"unpaired\"}, {\"party_role\": \"insured\", \"legal_name\": \"PRATYUSH TRADERS\", \"address\": \"AC NO 508/2 AT ARA BUXAR ROAD FLAT NO 3, ROHIT COMPLEX PAKRI ARA\\nBHOJPUR-802301\\nBIHAR\", \"address_type\": \"correspondence\", \"source_document\": \"PRATYUSH  TRADERS.pdf\", \"source_page\": \"1-12\", \"policy_no\": \"OG-27-2450-4056-00005230\", \"claim_no\": \"\", \"document_role\": \"policy_schedule\", \"confidence\": \"extracted\", \"relationship\": \"primary_schedule\"}, {\"party_role\": \"insurer\", \"legal_name\": \"BAJAJ GENERAL INSURANCE LIMITED\", \"address\": \"Verma Complex, Civil Line G. T. Road, Sasaram (Rohtas), Sasaram - 821115 PH:9135007147\", \"address_type\": \"correspondence\", \"source_document\": \"PRATYUSH  TRADERS.pdf\", \"source_page\": \"1-12\", \"policy_no\": \"OG-27-2450-4056-00005230\", \"claim_no\": \"\", \"document_role\": \"policy_schedule\", \"confidence\": \"extracted\", \"relationship\": \"primary_schedule\"}, {\"party_role\": \"insured\", \"legal_name\": \"PRATYUSH TRADERS\", \"address\": \"Ara-Buxar Road Chandwa, Ara (Bhojpur)\", \"address_type\": \"unspecified\", \"source_document\": \"statement ara.pdf\", \"source_page\": \"1-2\", \"policy_no\": \"\", \"claim_no\": \"\", \"document_role\": \"general\", \"confidence\": \"extracted\", \"relationship\": \"unpaired\"}, {\"party_role\": \"insurer\", \"legal_name\": \"Bajaj Allianz General Insurance\", \"address\": \"Patna, Bihar\", \"address_type\": \"unspecified\", \"source_document\": \"statement ara.pdf\", \"source_page\": \"1-2\", \"policy_no\": \"\", \"claim_no\": \"\", \"document_role\": \"general\", \"confidence\": \"extracted\", \"relationship\": \"unpaired\"}, {\"party_role\": \"insurer\", \"legal_name\": \"\", \"address\": \"Bajaj Insurance House, Airport Road, Yerwada, Pune-411006 (India)\", \"address_type\": \"registered\", \"source_document\": \"PRATYUSH  TRADERS.pdf\", \"source_page\": null, \"policy_no\": \"OG-27-2450-4056-00005230\", \"claim_no\": \"\", \"document_role\": \"labelled_office\", \"confidence\": \"labelled\", \"relationship\": \"primary_schedule\"}]"
+}

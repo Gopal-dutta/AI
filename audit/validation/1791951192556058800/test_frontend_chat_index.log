@@ -1,0 +1,38 @@
+frontend chat/index wiring (stubbed, no backend)
+
+2026-10-14 09:43:49.834 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-14 09:43:49.837 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-14 09:43:49.838 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-14 09:43:49.838 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-14 09:43:49.838 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+  PASS  staged documents are uploaded through the existing upload call
+  PASS  indexing state is entered after a successful upload
+  PASS  the staged selection is cleared only on success
+  PASS  a second send while indexing uploads nothing
+  PASS  and the selection is kept, not dropped
+  PASS  with nothing staged, indexing is not started
+  PASS  with nothing staged, send asks the question
+  PASS  send with attached documents indexes them
+  PASS  no empty question is posted alongside the upload
+  PASS  a question typed while documents are staged indexes instead of asking
+  PASS  and the user is told the question was not sent
+  PASS  send while indexing starts no second run
+  PASS  and says why
+  PASS  an indexed document reports Indexed
+  PASS  an unindexed document is never called Indexed
+  PASS  while ingestion runs it reports Indexing
+  PASS  a failed run reports Failed
+  PASS  the counts come from the backend's own file list
+  PASS  no INDEX DOCUMENTS button remains in the staging panel
+  PASS  Report Builder has no uploader
+  PASS  Report Builder offers no Add documents action
+  PASS  Report Builder does not stage or index
+  PASS  the empty case names the next step instead
+  PASS  Report Builder reports what is indexed
+  PASS  the supported report types are unchanged
+  PASS  Chat paints the shared AKG room
+  PASS  Report Builder paints the shared AKG room
+  PASS  the room is scoped to both of Streamlit's main containers
+  PASS  no second asset loader was introduced
+
+29 checks, 0 failed

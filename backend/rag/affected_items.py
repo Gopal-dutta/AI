@@ -23,6 +23,7 @@ separate stays whole in the safest cell, so no fact is lost.
 from __future__ import annotations
 
 import json
+import os
 import re
 from typing import Any, Callable, Dict, List, Optional
 
@@ -245,9 +246,10 @@ def cell(r: Dict[str, Any], col: str, cols: List[str]) -> str:
     return v or DASH
 
 
-def table(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+def table(rows: List[Dict[str, Any]], headers: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """{'title', 'columns', 'headers', 'widths', 'align', 'body'} -- body items are
-    {'cells': [...]} or {'group': heading}. S. No. runs through the groups."""
+    {'cells': [...]} or {'group': heading}. S. No. runs through the groups.
+    `headers` renames a column for one profile (the Fire ILA's recorded condition)."""
     cols = columns(rows)
     body, cat, n = [], None, 0
     for r in rows:
@@ -257,7 +259,8 @@ def table(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         cat = c
         n += 1
         body.append({"cells": [str(n) if k == "sno" else cell(r, k, cols) for k in cols]})
-    return {"title": TITLE, "columns": cols, "headers": [HEADERS[c] for c in cols],
+    names = dict(HEADERS, **(headers or {}))
+    return {"title": TITLE, "columns": cols, "headers": [names[c] for c in cols],
             "widths": widths(cols), "align": [ALIGN[c] for c in cols], "body": body}
 
 
@@ -290,6 +293,145 @@ def drop_inventory(points: List[str], min_items: int = 4) -> tuple:
 
 def dumps(rows: List[Dict[str, Any]]) -> str:
     return json.dumps(rows, ensure_ascii=False)
+
+
+# ── Fire ILA: rows carried STRUCTURED from extraction (never re-parsed from text) ──
+# repo_fill._fire_source_item_rows hands every row of the printed list with its own
+# identity (document#position), group, quantity + unit as recorded, the condition AS
+# RECORDED and the verification status the list states. Two entries of the same
+# name are two rows; a group heading is a group, never a cell; a missing quantity
+# stays missing; 'not verified' is a status, never a specification.
+STATUS_LABEL = {"NOT_PHYSICALLY_VERIFIED": "not physically verified",
+                "PARTLY_VERIFIED": "partly verified", "PHYSICALLY_VERIFIED": "physically verified"}
+RECORDED_CONDITION_HEADER = "Condition / Damage (as recorded)"
+_UNIT_DISPLAY = {"pc": "Pcs", "pcs": "Pcs", "pcs.": "Pcs", "piece": "Pcs", "pieces": "Pcs",
+                 "no": "Nos.", "no.": "Nos.", "nos": "Nos.", "nos.": "Nos.", "number": "Nos.",
+                 "numbers": "Nos.", "kg": "kg", "kgs": "kg", "kg.": "kg", "set": "Sets", "sets": "Sets",
+                 "unit": "Units", "units": "Units", "mtr": "m", "mtrs": "m", "meter": "m", "meters": "m",
+                 "metre": "m", "metres": "m", "ltr": "L", "ltrs": "L", "litre": "L", "litres": "L"}
+_VERIFY_WORDS_RE = re.compile(r"\bverified\b|\bverification\b", re.I)
+# an OCR misreading inside an item NAME: a symbol where a letter or digit belongs
+_NAME_NOISE_RE = re.compile(r"^[&£€¥§#@~^]|[£€¥§]|[^\x00-\x7fऀ-ॿ–—×]")
+
+
+def _cap(v: str) -> str:
+    """A table cell starts with a capital ('oil Leaked (All)' -> 'Oil Leaked (All)'); the
+    rest of the reading is untouched."""
+    return v[:1].upper() + v[1:] if v[:1].islower() else v
+
+
+def display_quantity(qty: Any, unit: Any) -> str:
+    """'30 Pcs' from ('30', 'PC'): the unit named one way for display; the raw
+    quantity and unit stay in the row. No quantity -> '' (never '1')."""
+    q, u = _s(qty), _s(unit)
+    if not q:
+        return ""
+    if not u:
+        return q
+    return "%s %s" % (q, _UNIT_DISPLAY.get(u.lower(), u))
+
+
+def rows_from_source(src_rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Canonical table rows from structured source rows, in source order. The group
+    shown is the source's own heading; when the heading does not state the rows'
+    verification status, the status is added to it ('Stock — not physically
+    verified'), so claimed / unverified rows never sit under a verified heading."""
+    out: List[Dict[str, Any]] = []
+    for r in src_rows or []:
+        if not isinstance(r, dict) or not (_s(r.get("item")) or _s(r.get("quantity"))):
+            continue
+        st = str(r.get("verification_status") or "")
+        grp = _s(r.get("group"))
+        if st and not _VERIFY_WORDS_RE.search(grp):
+            label = STATUS_LABEL.get(st, "").capitalize()
+            grp = "%s — %s" % (grp, label[:1].lower() + label[1:]) if grp else label
+        out.append({"item": _cap(_s(r.get("item"))), "specification": _s(r.get("specification")),
+                    "quantity": display_quantity(r.get("quantity"), r.get("unit")),
+                    "condition": _cap(_s(r.get("condition"))), "location": "", "category": grp,
+                    "row_id": str(r.get("row_id") or ""), "source_document": str(r.get("source_document") or ""),
+                    "source_page": r.get("source_page"), "verification_status": st,
+                    "quantity_raw": _s(r.get("quantity")), "unit_raw": _s(r.get("unit")),
+                    "condition_basis": str(r.get("condition_basis") or "as_recorded"),
+                    "reading_uncertain": [w for w in r.get("reading_uncertain") or [] if isinstance(w, str)],
+                    "confidence": "extracted"})
+    return out
+
+
+UNCLEAR = "[unclear]"
+
+
+def condition_unrecognised(cond: Any) -> bool:
+    """A recorded condition cell that states no condition at all ('Range', 'Range & next
+    Shauum'): a handwritten word OCR misread. Never true for a cell naming a damage,
+    an intact state or a verification status."""
+    from backend.rag.source_roles import _NEGATIVE, _STATE_DAMAGE
+    c = _s(cond).replace(UNCLEAR, "").strip()
+    return bool(c) and not (_STATE_DAMAGE.search(c) or _NEGATIVE.search(c) or _CONDITION_RE.search(c)
+                            or _VERIFY_WORDS_RE.search(c) or re.search(r"\b(?:ok|good|fine|intact|safe|"
+                                                                       r"normal|new|used|old)\b", c, re.I))
+
+
+def mark_unclear(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Rows from a source list with every reading that cannot be relied on marked in
+    place ('Range [unclear]'): a condition cell that states no condition, and a word the
+    extraction itself flagged as a probable misreading (`reading_uncertain`). The reading
+    is kept, never replaced by a guess; the surveyor's own table is never marked."""
+    out = []
+    for r in rows or []:
+        r = dict(r)
+        flagged = [w for w in (r.get("reading_uncertain") or []) if isinstance(w, str) and w.strip()]
+        for col in ("item", "specification", "condition"):
+            v = _s(r.get(col))
+            if not v or UNCLEAR in v:
+                continue
+            if (col == "condition" and condition_unrecognised(v)) or any(
+                    re.search(r"(?<!\w)" + re.escape(w.strip()) + r"(?!\w)", v, re.I) for w in flagged):
+                r[col] = "%s %s" % (v, UNCLEAR)
+                r.setdefault("unclear_cells", []).append(col)
+        out.append(r)
+    return out
+
+
+def validate_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+    """Visible review issues of a table before it renders: a quantity cell holding
+    a heading or a phrase, a verification status in a specification cell, an item
+    name with an OCR misreading, a reading marked unclear, one item spelled two ways
+    in the same list. Pure; nothing is changed or dropped."""
+    from difflib import SequenceMatcher
+    issues = []
+    words: Dict[str, List[int]] = {}
+    for i, r in enumerate(rows or [], 1):
+        for w in re.findall(r"[A-Za-z]{5,}", _s(r.get("item"))):
+            words.setdefault(w.lower(), []).append(i)
+    for i, r in enumerate(rows or [], 1):
+        q, spec, name = _s(r.get("quantity")), _s(r.get("specification")), _s(r.get("item"))
+        if q and (len(q.split()) > 4 or not re.match(r"^[\d.,/]", q)):
+            issues.append({"row": str(i), "code": "QUANTITY_CELL_INVALID",
+                           "detail": "the quantity cell of '%s' holds '%s'" % (name, q[:80])})
+        if _VERIFY_WORDS_RE.search(spec):
+            issues.append({"row": str(i), "code": "STATUS_IN_SPECIFICATION",
+                           "detail": "'%s' carries a verification status as its specification" % name})
+        if _NAME_NOISE_RE.search(name):
+            issues.append({"row": str(i), "code": "ITEM_READING_UNCERTAIN",
+                           "detail": "'%s' reads like an OCR misreading - printed as recorded, confirm it "
+                                     "against the source" % name})
+        for col in ("item", "specification", "condition"):
+            if UNCLEAR in _s(r.get(col)):
+                issues.append({"row": str(i), "code": "READING_UNCLEAR",
+                               "detail": "the %s of '%s' ('%s') is not a reliable reading of the source - "
+                                         "printed as read and marked %s; correct it against the source"
+                                         % (col, name.replace(UNCLEAR, "").strip(),
+                                            _s(r.get(col)).replace(UNCLEAR, "").strip(), UNCLEAR)})
+        for w in dict.fromkeys(x.lower() for x in re.findall(r"[A-Za-z]{5,}", name)):
+            # 'Brether' / 'Breather' -- never an inflection ('Battery' / 'Batteries')
+            alt = [o for o in words if o != w and abs(len(o) - len(w)) <= 2
+                   and SequenceMatcher(None, w, o).ratio() >= 0.85
+                   and len(os.path.commonprefix([w, o])) < min(len(w), len(o)) - 2]
+            if alt:
+                issues.append({"row": str(i), "code": "ITEM_SPELLING_VARIANT",
+                               "detail": "'%s' and '%s' are spelled differently in the same list - one may "
+                                         "be an OCR misreading; confirm against the source" % (w, alt[0])})
+    return issues
 
 
 if __name__ == "__main__":                                   # self-check, offline

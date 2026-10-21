@@ -260,7 +260,9 @@ ev = NG.evidence_for({}, {Q.QUALITY_KEY: json.dumps({"text": "Invented flood lev
 ok("99 feet" not in " ".join(ev.values), "quality findings excluded from evidence")
 # ng4 (2026-10-12): abbreviation-safe sentences, negation-aware document status, disputed
 # identifiers / event dates / scanned amounts, attribution checked, dangling sentences.
-ok(NG.VERSION == "ng4", "ng4 authority (the post-real-test guard rules)")
+# ng5 (2026-10-15): statement-only content checked with or without a figure (Fire ILA).
+# ng6 (2026-10-15): Fire ILA proper names / our observations / one attribution / documented peril.
+ok(NG.VERSION == "ng6", "ng6 authority (statement-only content + names, observations, attribution, peril)")
 
 # Prompt wiring through the real generation dispatcher; all calls are stubbed.
 class Router:

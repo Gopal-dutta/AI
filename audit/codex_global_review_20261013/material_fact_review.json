@@ -1,0 +1,3771 @@
+{
+  "summary": {
+    "prior_unaccounted": 66,
+    "prior_not_applicable": 33,
+    "reviewed_rows": 99,
+    "by_category": {
+      "LEDGER_MAPPING_DEFECT": 8,
+      "PLACEHOLDER_NOT_A_FACT": 1,
+      "UNSUPPORTED_PROFILE_REQUIREMENT": 10,
+      "WRONG_SEMANTIC_OWNER": 8,
+      "RETENTION_COMPARISON_GAP": 5,
+      "PARTIAL_RETENTION": 2,
+      "REPORT_OMISSION_OR_INCOMPLETE_SOURCE": 2,
+      "INCOMPLETE_SOURCE": 1,
+      "RETENTION_AND_OCR_REVIEW": 3,
+      "REPORT_OMISSION": 4,
+      "WITHHOLDING_MAPPING_REVIEW": 1,
+      "FALSE_EXCLUSION_RULE": 33,
+      "UNRESOLVED_POLICY_RELEVANCE": 21
+    },
+    "note": "Review classifications are not engine dispositions. No row is declared covered, admissible or irrelevant by this report.",
+    "destination_review": {
+      "affected_item_name": {
+        "facts": [
+          "cb8acd238ed4eb8aa5240772",
+          "a52079d2cd39802232ca436d",
+          "e441c81fee5cbec59957aeb4"
+        ],
+        "categories": [
+          "LEDGER_MAPPING_DEFECT"
+        ]
+      },
+      "affected_items_rows": {
+        "facts": [
+          "9ff0a750ad6dee1bcee40392",
+          "fa3063292d11dca997e80e13"
+        ],
+        "categories": [
+          "PARTIAL_RETENTION"
+        ]
+      },
+      "affected_items_specification": {
+        "facts": [
+          "9ff0a750ad6dee1bcee40392",
+          "fa3063292d11dca997e80e13"
+        ],
+        "categories": [
+          "PARTIAL_RETENTION"
+        ]
+      },
+      "cctv_detail": {
+        "facts": [
+          "e59ce4a64c496d3fc38eeb18"
+        ],
+        "categories": [
+          "LEDGER_MAPPING_DEFECT"
+        ]
+      },
+      "documents_collected": {
+        "facts": [
+          "da4b543e2bfce1bd70e3bcb0",
+          "bb4159e0b01fa5c95adc6fda",
+          "71f81cf2cf2d44cdeceec934"
+        ],
+        "categories": [
+          "RETENTION_AND_OCR_REVIEW"
+        ]
+      },
+      "documents_requested": {
+        "facts": [
+          "9ee9072f438aa56da253a863",
+          "c9e06f86c285e7bf39ec6b85",
+          "8d2b7a5a553b1c179044181d",
+          "dfeabd98284e9442cf6b2785"
+        ],
+        "categories": [
+          "REPORT_OMISSION"
+        ]
+      },
+      "erection_project_location": {
+        "facts": [
+          "9bde70e6576ebc655b3df640"
+        ],
+        "categories": [
+          "LEDGER_MAPPING_DEFECT"
+        ]
+      },
+      "fire_affected_items": {
+        "facts": [
+          "9ff0a750ad6dee1bcee40392",
+          "fa3063292d11dca997e80e13"
+        ],
+        "categories": [
+          "PARTIAL_RETENTION"
+        ]
+      },
+      "fire_circumstances": {
+        "facts": [
+          "9e89a3993a521eb0397b48b4",
+          "888555075168d601773af7bc",
+          "d1cffd815146e5b070636607"
+        ],
+        "categories": [
+          "RETENTION_COMPARISON_GAP"
+        ]
+      },
+      "fire_insured_claim": {
+        "facts": [
+          "cae9e52c0514ee7a3a3c115c",
+          "e600022780d4c4a372cebdcc",
+          "e4731054bb377ecac827aa47",
+          "bc4eece68b4cc492ed30b91f",
+          "444a01dede1a25f1958c306e",
+          "c649f924e485e6aa2a6b286a",
+          "9d8a3b4dc7bc2b51c29ac5d7",
+          "e52761c3c84970020ead4339"
+        ],
+        "categories": [
+          "WRONG_SEMANTIC_OWNER"
+        ]
+      },
+      "fire_observations": {
+        "facts": [
+          "adaaf9f489adb877bf599507",
+          "2004a15a5cea89f95a8da392",
+          "99d562000c7e7f6c9df0b19a",
+          "61d54535dc2143aaf8437599",
+          "7da68c6d46dcddb2097f7756",
+          "148013fe0533cfaaeb9d5370"
+        ],
+        "categories": [
+          "INCOMPLETE_SOURCE",
+          "LEDGER_MAPPING_DEFECT",
+          "RETENTION_COMPARISON_GAP"
+        ]
+      },
+      "fire_observations_final": {
+        "facts": [
+          "adaaf9f489adb877bf599507",
+          "2004a15a5cea89f95a8da392",
+          "99d562000c7e7f6c9df0b19a",
+          "61d54535dc2143aaf8437599",
+          "7da68c6d46dcddb2097f7756",
+          "148013fe0533cfaaeb9d5370"
+        ],
+        "categories": [
+          "INCOMPLETE_SOURCE",
+          "LEDGER_MAPPING_DEFECT",
+          "RETENTION_COMPARISON_GAP"
+        ]
+      },
+      "fire_pp_cause": {
+        "facts": [
+          "9e89a3993a521eb0397b48b4",
+          "888555075168d601773af7bc",
+          "d1cffd815146e5b070636607"
+        ],
+        "categories": [
+          "RETENTION_COMPARISON_GAP"
+        ]
+      },
+      "fire_risk_location": {
+        "facts": [
+          "9bde70e6576ebc655b3df640"
+        ],
+        "categories": [
+          "LEDGER_MAPPING_DEFECT"
+        ]
+      },
+      "held_in_presence_of": {
+        "facts": [
+          "8c96884d2fcac48d5e729c64",
+          "e6524efacb3ba434263f9696"
+        ],
+        "categories": [
+          "REPORT_OMISSION_OR_INCOMPLETE_SOURCE"
+        ]
+      },
+      "initial_estimate": {
+        "facts": [
+          "90547606e8ab70263358ba0b"
+        ],
+        "categories": [
+          "WITHHOLDING_MAPPING_REVIEW"
+        ]
+      },
+      "insured_claim": {
+        "facts": [
+          "cae9e52c0514ee7a3a3c115c",
+          "e600022780d4c4a372cebdcc",
+          "e4731054bb377ecac827aa47",
+          "bc4eece68b4cc492ed30b91f",
+          "444a01dede1a25f1958c306e",
+          "c649f924e485e6aa2a6b286a",
+          "9d8a3b4dc7bc2b51c29ac5d7",
+          "e52761c3c84970020ead4339"
+        ],
+        "categories": [
+          "WRONG_SEMANTIC_OWNER"
+        ]
+      },
+      "policy_insured_items": {
+        "facts": [
+          "4d75cdc69e7065b3043bd918",
+          "428ee6e404d4151336e4c350",
+          "57a3c4f34bae348a859b48ed"
+        ],
+        "categories": [
+          "UNRESOLVED_POLICY_RELEVANCE"
+        ]
+      },
+      "policy_section_terms": {
+        "facts": [
+          "d61379e93aaf76c9c8249183",
+          "1012a1fd195cdec14da76ef8",
+          "d9ebd102ef700cc46fe6fc37",
+          "6b535026b6db2436e4149f3e",
+          "f7ffd4041875b6e19234c1c9",
+          "0894e726cd7761113249dbbe",
+          "6a57bbab890e351644b6ffb2",
+          "598b539ac611ca539b3bad6d",
+          "842f5451529cc081288ee536",
+          "7054691ac449b955505180ea",
+          "cb46126413710fc287fae3ec",
+          "6124c59c58aa2ecac11219ee",
+          "6aea1699333405ca5ffbb6b8",
+          "760e5d0679ec657aa9b7a3d1",
+          "19c6247837275db18d16d4d1",
+          "8db2b57e5ea5a04a593b1575",
+          "e82f9ce1e48ffb42f347a4b5",
+          "f4927279661754a7a0700399"
+        ],
+        "categories": [
+          "UNRESOLVED_POLICY_RELEVANCE"
+        ]
+      },
+      "solar_risk_location": {
+        "facts": [
+          "9bde70e6576ebc655b3df640"
+        ],
+        "categories": [
+          "LEDGER_MAPPING_DEFECT"
+        ]
+      },
+      "wtg_location": {
+        "facts": [
+          "9bde70e6576ebc655b3df640"
+        ],
+        "categories": [
+          "LEDGER_MAPPING_DEFECT"
+        ]
+      }
+    }
+  },
+  "facts": [
+    {
+      "fact_id": "adaaf9f489adb877bf599507",
+      "semantic_type": "key_values",
+      "value": {
+        "Container_Job_No": "OTPU6845393",
+        "JO_Date": "29/09/2026",
+        "JO_No": "10308/JJ/09/26",
+        "Container_No": "OTPU6845393",
+        "Size": "40",
+        "Vessel_Name": "MITT SAMALAU",
+        "VG_No": "26016/1212765/26",
+        "RT_No": "10.1",
+        "Type": "IMPORT",
+        "Date_of_Arrival": "02/10/2026 08:39",
+        "Tentative_Location": "SW-A-1-1",
+        "CFS_Location": "JIP-CFS",
+        "Date_of_Delivery_Destuff": "05/10/2026 17:20",
+        "Last_Activity_Seal_Cut": "06/10/2026 15:45",
+        "Last_Activity_Destuffed": "05/10/2026 17:20",
+        "Line_Name": "WAN HAI LINES (INDIA) PRIVATE LIMITED"
+      },
+      "source": "Container Movement Report.jpeg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_observations",
+        "fire_observations_final"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "LEDGER_MAPPING_DEFECT",
+      "importance": "mixed",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Split the dictionary into typed event, identity and shipment facts; a whole dictionary cannot be credited by one narrative span. Event conflicts must stay visible.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "1c1009ff8a67946c304d4b84",
+      "semantic_type": "vessel_name",
+      "value": "Not stated in this document",
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "PLACEHOLDER_NOT_A_FACT",
+      "importance": "low",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "The literal value says Not stated in this document; ingestion blank-value handling should distinguish missing data from a material vessel name.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "f047f2de196df5424e0f34cb",
+      "semantic_type": "igm_no",
+      "value": "1212765/26",
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+      "importance": "contextual",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Shipment reference; printed in observations but no Fire destination. Custody/shipment schema and materiality need definition.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "b57280a648d7e9e65d104ab5",
+      "semantic_type": "igm_jo_no",
+      "value": "10308/JI/09/26",
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+      "importance": "contextual",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Shipment job reference has no Fire destination; do not treat it as a claim or policy identifier.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "3236a8a579680103668b94f2",
+      "semantic_type": "igm_jo_date",
+      "value": "29/09/2026 18:05",
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+      "importance": "contextual",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Shipment job date has no Fire destination; it must not become the loss date.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "422bca7c51df641ccc040e43",
+      "semantic_type": "tally_sheet_no",
+      "value": "2221818",
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+      "importance": "contextual",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Document reference with no Fire destination; relevance depends on report purpose.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "cae9e52c0514ee7a3a3c115c",
+      "semantic_type": "line_items",
+      "value": {
+        "description": "ALLUMINIUM AALOY SKIRTING BOARD",
+        "quantity": "26.00",
+        "amount": "953.50"
+      },
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_insured_claim",
+        "insured_claim"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "WRONG_SEMANTIC_OWNER",
+      "importance": "requires_review",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Cargo tally descriptions/quantities were mapped to insured claim; intact cargo and tally weights are not proved damaged items or monetary claims.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "e600022780d4c4a372cebdcc",
+      "semantic_type": "line_items",
+      "value": {
+        "description": "NON ANTI STATIC ANTI PUNCTURE INSOLE",
+        "quantity": "167.00",
+        "amount": "6268.81"
+      },
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_insured_claim",
+        "insured_claim"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "WRONG_SEMANTIC_OWNER",
+      "importance": "requires_review",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Cargo tally descriptions/quantities were mapped to insured claim; intact cargo and tally weights are not proved damaged items or monetary claims.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "e4731054bb377ecac827aa47",
+      "semantic_type": "line_items",
+      "value": {
+        "description": "SIX AXIS INDUSTRIAL",
+        "quantity": "3.00",
+        "amount": "1482.00"
+      },
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_insured_claim",
+        "insured_claim"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "WRONG_SEMANTIC_OWNER",
+      "importance": "requires_review",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Cargo tally descriptions/quantities were mapped to insured claim; intact cargo and tally weights are not proved damaged items or monetary claims.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "bc4eece68b4cc492ed30b91f",
+      "semantic_type": "line_items",
+      "value": {
+        "description": "SILICONE",
+        "quantity": "5.00",
+        "amount": "2619.00"
+      },
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_insured_claim",
+        "insured_claim"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "WRONG_SEMANTIC_OWNER",
+      "importance": "requires_review",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Cargo tally descriptions/quantities were mapped to insured claim; intact cargo and tally weights are not proved damaged items or monetary claims.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "444a01dede1a25f1958c306e",
+      "semantic_type": "line_items",
+      "value": {
+        "description": "INK",
+        "quantity": "1.00",
+        "amount": "882.00"
+      },
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_insured_claim",
+        "insured_claim"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "WRONG_SEMANTIC_OWNER",
+      "importance": "requires_review",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Cargo tally descriptions/quantities were mapped to insured claim; intact cargo and tally weights are not proved damaged items or monetary claims.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "c649f924e485e6aa2a6b286a",
+      "semantic_type": "line_items",
+      "value": {
+        "description": "AS PER ATTACHED SHEET",
+        "quantity": "39.00",
+        "amount": "1592.96"
+      },
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_insured_claim",
+        "insured_claim"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "WRONG_SEMANTIC_OWNER",
+      "importance": "requires_review",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Cargo tally descriptions/quantities were mapped to insured claim; intact cargo and tally weights are not proved damaged items or monetary claims.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "9d8a3b4dc7bc2b51c29ac5d7",
+      "semantic_type": "line_items",
+      "value": {
+        "description": "LED SCREEN",
+        "quantity": "13.00",
+        "amount": "1267.00"
+      },
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_insured_claim",
+        "insured_claim"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "WRONG_SEMANTIC_OWNER",
+      "importance": "requires_review",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Cargo tally descriptions/quantities were mapped to insured claim; intact cargo and tally weights are not proved damaged items or monetary claims.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "e52761c3c84970020ead4339",
+      "semantic_type": "line_items",
+      "value": {
+        "description": "LED SCREEN AND CABLES",
+        "quantity": "13.00",
+        "amount": "1267.00"
+      },
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_insured_claim",
+        "insured_claim"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "WRONG_SEMANTIC_OWNER",
+      "importance": "requires_review",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Cargo tally descriptions/quantities were mapped to insured claim; intact cargo and tally weights are not proved damaged items or monetary claims.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "5dcd9995ab5af912f81024cb",
+      "semantic_type": "consignees",
+      "value": "ACHINTYA INTERIOR AND FLOOR SOLUTIONS PVT LTD",
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+      "importance": "requires_review",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Multiple cargo parties have no Fire destination; their relevance to custody/ownership is unresolved, not automatically irrelevant.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "3acc2eac78076d1d4d7da2d5",
+      "semantic_type": "consignees",
+      "value": "MALLCOM INDIA LIMITED",
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+      "importance": "requires_review",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Multiple cargo parties have no Fire destination; their relevance to custody/ownership is unresolved, not automatically irrelevant.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "6aa94602b8b168885ed500fa",
+      "semantic_type": "consignees",
+      "value": "KROSS LIMITED",
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+      "importance": "requires_review",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Multiple cargo parties have no Fire destination; their relevance to custody/ownership is unresolved, not automatically irrelevant.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "993b7689821734815d874d48",
+      "semantic_type": "consignees",
+      "value": "KESARI INTERNATIONAL",
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+      "importance": "requires_review",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Multiple cargo parties have no Fire destination; their relevance to custody/ownership is unresolved, not automatically irrelevant.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "30307b1eebaf6dcac1ddcb41",
+      "semantic_type": "consignees",
+      "value": "MAHADEV TRADERS",
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+      "importance": "requires_review",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Multiple cargo parties have no Fire destination; their relevance to custody/ownership is unresolved, not automatically irrelevant.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "9ef48c52a947700e6fb01ca4",
+      "semantic_type": "consignees",
+      "value": "ROOTS ADVENTURE PVT LTD",
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNSUPPORTED_PROFILE_REQUIREMENT",
+      "importance": "requires_review",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Multiple cargo parties have no Fire destination; their relevance to custody/ownership is unresolved, not automatically irrelevant.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "2004a15a5cea89f95a8da392",
+      "semantic_type": "key_values",
+      "value": {
+        "Tally Sheet No": "2221818",
+        "Destuff Date": "03/10/2026 10:23",
+        "IGM JO No": "10308/JI/09/26",
+        "IGM JO Date": "29/09/2026 18:05",
+        "IGM No": "1212765/26",
+        "Container No": "OTPU6845393",
+        "User Name": "Aditya Pandey",
+        "Print Date": "06/10/2026 12:10"
+      },
+      "source": "DeStuffing Report.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_observations",
+        "fire_observations_final"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "LEDGER_MAPPING_DEFECT",
+      "importance": "mixed",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Split the dictionary into typed event, identity and shipment facts; a whole dictionary cannot be credited by one narrative span. Event conflicts must stay visible.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "9e89a3993a521eb0397b48b4",
+      "semantic_type": "cause_of_loss_short",
+      "value": "front side of the container got damaged by outside unknown trailer",
+      "source": "Incident Note.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_circumstances",
+        "fire_pp_cause"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "RETENTION_COMPARISON_GAP",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Impact account is printed in Circumstances and Policy Purview in paraphrase. Keep source attribution and uncertainty; lexical equality cannot certify equivalence.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "cb8acd238ed4eb8aa5240772",
+      "semantic_type": "affected_item_name",
+      "value": "condenser coil unit including fitment accessories",
+      "source": "Incident Note.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "affected_item_name"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "LEDGER_MAPPING_DEFECT",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Affected item is present in specification table; ledger expects a separate affected_item_name label. OCR spelling variants require source confirmation.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "9ff0a750ad6dee1bcee40392",
+      "semantic_type": "item_quantities",
+      "value": {
+        "item": "condenser coil unit including fitment accessories",
+        "condition": "damaged due to the said hit"
+      },
+      "source": "Incident Note.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "affected_items",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "affected_items_rows",
+        "affected_items_specification",
+        "fire_affected_items"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "PARTIAL_RETENTION",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Item and damage appear across the table and narrative, but not every recorded condition is retained at the required table destination.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "99d562000c7e7f6c9df0b19a",
+      "semantic_type": "key_values",
+      "value": {
+        "Container No": "OTPU6845393/40",
+        "Vessel": "MTT Samalaju",
+        "Voyage": "26016S",
+        "IGM": "1212765",
+        "Agent": "CTL Logistics (India)Pvt Ltd.",
+        "Shipping Line": "Wan Hai Lines India Pvt Ltd.",
+        "Arrival date": "02-10-2026 at 08:39 hrs",
+        "Destuff date": "05-10-26",
+        "Location": "Century Infra Limited KOLKATA CFS JP"
+      },
+      "source": "Incident Note.jpg",
+      "page": "1",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_observations",
+        "fire_observations_final"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "LEDGER_MAPPING_DEFECT",
+      "importance": "mixed",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Split the dictionary into typed event, identity and shipment facts; a whole dictionary cannot be credited by one narrative span. Event conflicts must stay visible.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "8c96884d2fcac48d5e729c64",
+      "semantic_type": "held_in_presence_of",
+      "value": "Mr. Joydeep Dutta - Dy. Manager, Operations",
+      "source": "JIR.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "held_in_presence_of"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "REPORT_OMISSION_OR_INCOMPLETE_SOURCE",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Named survey participant is absent: artifact says insured representative. Designation-only source is incomplete; do not invent a person.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "888555075168d601773af7bc",
+      "semantic_type": "cause_of_loss_short",
+      "value": "Accident",
+      "source": "JIR.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_circumstances",
+        "fire_pp_cause"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "RETENTION_COMPARISON_GAP",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Impact account is printed in Circumstances and Policy Purview in paraphrase. Keep source attribution and uncertainty; lexical equality cannot certify equivalence.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "a52079d2cd39802232ca436d",
+      "semantic_type": "affected_item_name",
+      "value": "Condensar Coil unit including fitment accessories of Reefer Container",
+      "source": "JIR.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "affected_item_name"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "LEDGER_MAPPING_DEFECT",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Affected item is present in specification table; ledger expects a separate affected_item_name label. OCR spelling variants require source confirmation.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "61d54535dc2143aaf8437599",
+      "semantic_type": "attendees",
+      "value": "Dy. Manager, operation",
+      "source": "MOM.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_observations",
+        "fire_observations_final"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "INCOMPLETE_SOURCE",
+      "importance": "medium",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Source records a designation, not a reliably identified attendee. No truthful explicit disposition is stored.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "e6524efacb3ba434263f9696",
+      "semantic_type": "held_in_presence_of",
+      "value": "Dy. Manager, operation",
+      "source": "MOM.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "held_in_presence_of"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "REPORT_OMISSION_OR_INCOMPLETE_SOURCE",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Named survey participant is absent: artifact says insured representative. Designation-only source is incomplete; do not invent a person.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "da4b543e2bfce1bd70e3bcb0",
+      "semantic_type": "documents_collected",
+      "value": "Copy of Container movement Report",
+      "source": "MOM.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "documents_collected"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "RETENTION_AND_OCR_REVIEW",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Report lists collected documents in observations, not documents_collected. OCR labels Biotubbing and IOH are not automatically equivalent to the printed names.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "bb4159e0b01fa5c95adc6fda",
+      "semantic_type": "documents_collected",
+      "value": "Biotubbing tally Sheet",
+      "source": "MOM.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "documents_collected"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "RETENTION_AND_OCR_REVIEW",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Report lists collected documents in observations, not documents_collected. OCR labels Biotubbing and IOH are not automatically equivalent to the printed names.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "71f81cf2cf2d44cdeceec934",
+      "semantic_type": "documents_collected",
+      "value": "IOH",
+      "source": "MOM.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "documents_collected"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "RETENTION_AND_OCR_REVIEW",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Report lists collected documents in observations, not documents_collected. OCR labels Biotubbing and IOH are not automatically equivalent to the printed names.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "9ee9072f438aa56da253a863",
+      "semantic_type": "documents_requested",
+      "value": "purchase invoice of the container",
+      "source": "MOM.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "documents_requested"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "REPORT_OMISSION",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Required-document list does not print in this artifact. The surviving they would be provided by email has lost the document-list antecedent.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "c9e06f86c285e7bf39ec6b85",
+      "semantic_type": "documents_requested",
+      "value": "contact copy with the owner of the container",
+      "source": "MOM.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "documents_requested"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "REPORT_OMISSION",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Required-document list does not print in this artifact. The surviving they would be provided by email has lost the document-list antecedent.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "8d2b7a5a553b1c179044181d",
+      "semantic_type": "documents_requested",
+      "value": "estimate of loss",
+      "source": "MOM.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "documents_requested"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "REPORT_OMISSION",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Required-document list does not print in this artifact. The surviving they would be provided by email has lost the document-list antecedent.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "dfeabd98284e9442cf6b2785",
+      "semantic_type": "documents_requested",
+      "value": "CCTV footage confirming container damaged by the trailer",
+      "source": "MOM.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "documents_requested"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "REPORT_OMISSION",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Required-document list does not print in this artifact. The surviving they would be provided by email has lost the document-list antecedent.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "e441c81fee5cbec59957aeb4",
+      "semantic_type": "affected_item_name",
+      "value": "Condenser coil unit including fitment accessories",
+      "source": "MOM.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "affected_item_name"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "LEDGER_MAPPING_DEFECT",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Affected item is present in specification table; ledger expects a separate affected_item_name label. OCR spelling variants require source confirmation.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "fa3063292d11dca997e80e13",
+      "semantic_type": "item_quantities",
+      "value": {
+        "item": "Condenser coil unit including fitment accessories",
+        "condition": "bent, dented and damaged condition"
+      },
+      "source": "MOM.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "affected_items",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "affected_items_rows",
+        "affected_items_specification",
+        "fire_affected_items"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "PARTIAL_RETENTION",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Item and damage appear across the table and narrative, but not every recorded condition is retained at the required table destination.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "d1cffd815146e5b070636607",
+      "semantic_type": "cause_of_loss_short",
+      "value": "an unknown trailer truck accidentally hit the front side of the Subject Reefer Container",
+      "source": "MOM.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_circumstances",
+        "fire_pp_cause"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "RETENTION_COMPARISON_GAP",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Impact account is printed in Circumstances and Policy Purview in paraphrase. Keep source attribution and uncertainty; lexical equality cannot certify equivalence.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "90547606e8ab70263358ba0b",
+      "semantic_type": "estimated_loss",
+      "value": "Rs. 2,98,000/-",
+      "source": "MOM.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "amounts",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "initial_estimate"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "WITHHOLDING_MAPPING_REVIEW",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Report prints Requires confirmation, but this source amount has no matching visible fact disposition. Do not count a generic placeholder as accounting for the amount.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "e59ce4a64c496d3fc38eeb18",
+      "semantic_type": "cctv_detail",
+      "value": "the CCTV system was not operational at the relevant time and, therefore, the footage was not available",
+      "source": "MOM.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "cctv_detail"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "LEDGER_MAPPING_DEFECT",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "CCTV unavailability is explicitly printed in Circumstances/Policy Purview; ledger expects cctv_detail label.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "7da68c6d46dcddb2097f7756",
+      "semantic_type": "decisions",
+      "value": "The preliminary inspection has been done, and agreed to send the allocated container to liner nominated plot or premises for further final Estimated of loss",
+      "source": "MOM.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_observations",
+        "fire_observations_final"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "RETENTION_COMPARISON_GAP",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Repair transfer and deferred final estimate are paraphrased in observations; verify tense and destination without automatic lexical credit.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "148013fe0533cfaaeb9d5370",
+      "semantic_type": "decisions",
+      "value": "They informed that they are sending Hais container to the repair's premises and after detailed inspection, they will confirmed extent of loss and provide the estimate of loss",
+      "source": "MOM.pdf",
+      "page": "1-2",
+      "epistemic_status": "recorded",
+      "owner": "narrative",
+      "lifecycle_stage": "POST_NARRATIVE",
+      "report_destination": [
+        "fire_observations",
+        "fire_observations_final"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "RETENTION_COMPARISON_GAP",
+      "importance": "high",
+      "policy_relevance": "claim_context",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "ocr",
+          "2": "ocr"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Repair transfer and deferred final estimate are paraphrased in observations; verify tense and destination without automatic lexical credit.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "9bde70e6576ebc655b3df640",
+      "semantic_type": "risk_location",
+      "value": "CFS JJP, Hide Road, Kidderpore, Kolkata - 700088\nCFS SONAI, Block B&C, Kidderpore, Kolkata - 700088",
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "extraction",
+      "lifecycle_stage": "POST_EXTRACTION",
+      "report_destination": [
+        "fire_risk_location",
+        "solar_risk_location",
+        "wtg_location",
+        "erection_project_location"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "LEDGER_MAPPING_DEFECT",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy locations are printed under PLACE (RISK LOCATION), a missing ledger alias. Blanket matching of a multi-location policy to one site remains a separate concern.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "f6aa63583d774aac0a8444c8",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "2019-01-IR64-396",
+        "description": "Make & Model: Indital Empty Reachstaker 8 T.,, III Eq Cat: Reachstacker",
+        "make": "Indital",
+        "year": "2019",
+        "amount": "14,219,000.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "cda86a59fa12f3277a796f5b",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "202033",
+        "description": "Make & Model: Hydra 14 (4P) Eq Cat: Hydra",
+        "make": "",
+        "year": "2016",
+        "amount": "1,472,921.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "e3818f8461e56dad0d9e6052",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "P4170505358",
+        "description": "Make & Model: Make-Ace, Fit 5 ton F4170505358, Model No. APSOD, I Eq Cat: ACE Forklift",
+        "make": "Ace",
+        "year": "2017",
+        "amount": "1,601,491.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "5a302a41472547495cfdd799",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "DV1000L0910082",
+        "description": "Make & Model: Fork Lift with Toolkit Box Voltas Ltd (Gr. 1) Eq Cat: Fork Lift",
+        "make": "Voltas Ltd",
+        "year": "2010",
+        "amount": "2,195,940.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "4d75cdc69e7065b3043bd918",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "DV1600111113",
+        "description": "Make & Model: Disel Fork Lift, Voltas Ltd, Truck 612016mt with accessories Eq Cat: Fork Lift",
+        "make": "Voltas Ltd",
+        "year": "2011",
+        "amount": "5,358,716.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "428ee6e404d4151336e4c350",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "DVX50A1217024",
+        "description": "Make & Model: Disel Fork Lift-5mt with accessories, Voltas Ltd I Eq Cat: Fork Lift",
+        "make": "Voltas Ltd",
+        "year": "2012",
+        "amount": "1,699,159.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "55faa32dc2685ab655fc3f0a",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "5433-A17233",
+        "description": "Make & Model: Escorts, Hydraulic Mobile Crane (Gr. 1) Eq Cat: Crane",
+        "make": "Escorts",
+        "year": "2010",
+        "amount": "807,834.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "57a3c4f34bae348a859b48ed",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "DVX50A1217023",
+        "description": "Make & Model: Disel Fork Lift-5mt with accessories, Voltas Ltd.,, I Eq Cat: Fork Lift",
+        "make": "Voltas Ltd",
+        "year": "2012",
+        "amount": "1,699,159.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "da7e668219eac21ee46ff80a",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "C2189W015285",
+        "description": "Make & Model: Reachstaker TIL Hyster Rs 45 35 CH, I Eq Cat: Reachstacker",
+        "make": "TIL Hyster",
+        "year": "2018",
+        "amount": "22,892,000.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "c772ca0dd7916084f9b4a39f",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "KKFU 769412/8",
+        "description": "Make & Model: Yard Cleaning Machine, Fork Seal-869222, Dulevo, 1300, DL, I Eq Cat: Cleaning Machine",
+        "make": "Dulevo",
+        "year": "2013",
+        "amount": "1,835,562.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "67bc79129ff3988df1bb8d63",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "130DL00694",
+        "description": "Make & Model: Yard Cleaning Machine, Dulevo, 1300, DL, I Eq Cat: Cleaning Machine",
+        "make": "Dulevo",
+        "year": "2016",
+        "amount": "1,832,175.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "5f760aab5779aed15c67824c",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "201603-073-200-343",
+        "description": "Make & Model: Indital Aster Reachstaker, Kalmer, III. Eq Cat: Reachstacker",
+        "make": "Kalmer",
+        "year": "2016",
+        "amount": "23,186,250.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "77f9cacbcc3f778f1fed526a",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "2012628790",
+        "description": "Make & Model: Reachstaker, Kalmer, Model-DRF 4506055, III Eq Cat: Reachstacker",
+        "make": "Kalmer",
+        "year": "2008",
+        "amount": "21,200,000.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "484fe77fe44749792c76df80",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "2016-07-052-350",
+        "description": "Make & Model: Indital Aster Reachstaker, Kalmer, III, CS180-5, FGMH-433876 Eq Cat: Reachstacker",
+        "make": "Kalmer",
+        "year": "2016",
+        "amount": "14,813,438.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "ad49d5ae5be30dbf434ecf03",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "DVXE16163721",
+        "description": "Make & Model: Voltas Fork Lift 3 Ton,,,I Eq Cat: Fork Lift",
+        "make": "Voltas",
+        "year": "2016",
+        "amount": "963,906.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "31547870da0c7d07ae60232e",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "DVXG16163950",
+        "description": "Make & Model: Voltas Fork Lift 3 Ton,,,I Eq Cat: Fork Lift",
+        "make": "Voltas",
+        "year": "2016",
+        "amount": "963,906.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "6b0b9654b133444fc80db0ab",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "DVXH08154188",
+        "description": "Make & Model: DIESEL FORK LIFT, ENG NOA03491, VOLTAS LIMITED,,I Eq Cat: Fork Lift",
+        "make": "VOLTAS LIMITED",
+        "year": "2008",
+        "amount": "867,000.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "ff23172c1a7439abe25ac947",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "DVXE15162228",
+        "description": "Make & Model: FORKLIFT, VOLTAS,,I Eq Cat: Fork Lift",
+        "make": "VOLTAS",
+        "year": "2015",
+        "amount": "1,025,859.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "21ceb0a2618c788b8076d69e",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "DVXH14161332",
+        "description": "Make & Model: FORK LIFT TRUCK, NOMH502113704, VOLTAS LTD,,I Eq Cat: Fork Lift",
+        "make": "VOLTAS LTD",
+        "year": "2014",
+        "amount": "1,180,400.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "54fc7ce96de1253fd3cd9681",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "DVXH13160114",
+        "description": "Make & Model: DIESEL FORK LIFT, VOLTAS LTD,,I Eq Cat: Fork Lift",
+        "make": "VOLTAS LTD",
+        "year": "2013",
+        "amount": "983,038.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "6a923f9a483b9db03dde3dc9",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "DVXBF10155871",
+        "description": "Make & Model: DIESEL FORK LIFT TRUCK, NOMH14933, VOLTAS LIMITED,, I Eq Cat: Fork Lift",
+        "make": "VOLTAS LIMITED",
+        "year": "2010",
+        "amount": "610,000.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "465892bd01692ae3bbd11d6b",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "DVXB10155498",
+        "description": "Make & Model: DIESEL FORK LIFT TRUCK, NOMH14933, VOLTAS LIMITED,, I Eq Cat: Fork Lift",
+        "make": "VOLTAS LIMITED",
+        "year": "2010",
+        "amount": "621,038.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "e1191db3111f4730c5584daf",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "DVXH08154187",
+        "description": "Make & Model: DIESEL FORK LIFT, ENG NOA03644, VOLTAS LIMITED,,I Eq Cat: Fork Lift",
+        "make": "VOLTAS LIMITED",
+        "year": "2008",
+        "amount": "867,000.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "15d5456d89f6f719afdd5260",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "GCODC570H00000",
+        "description": "Make & Model: RIDE ON SWEEPER MACHINE, YARDLEANING MACHINE, EUREKAFORBES,, II Eq Cat: Cleaning Machine",
+        "make": "EUREKAFORBES",
+        "year": "2009",
+        "amount": "561,000.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "c96daffc61846858ab5c9f39",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "2014-08-073-183-322",
+        "description": "Make & Model: Reachstaker, AB Volvo Penta, Sweden, Aster III Eq Cat: Reachstacker",
+        "make": "AB Volvo Penta",
+        "year": "2014",
+        "amount": "22,732,830.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "85fc5192ac272bf45cc77ea9",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "",
+        "description": "Make & Model: Reach Stracker, Crane, Reach, DRT450,III Eq Cat: Reachstacker",
+        "make": "",
+        "year": "2011",
+        "amount": "30,300,000.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "2d80c75cbb37d2bf27cec2f0",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "",
+        "description": "Make & Model: Diesel Forklift (NEO) Construction Equipment, GP4/2401863, Asset code-21004349 Eq Cat: ACE Forklift",
+        "make": "",
+        "year": "",
+        "amount": "1,003,000.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "043bcc1bc9e9fd8624f1d27b",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "",
+        "description": "Make & Model: Diesel Forklift (PRIME) Construction Equipment, GP4/2401851, Asset code-21004350 Eq Cat: ACE Forklift",
+        "make": "",
+        "year": "",
+        "amount": "1,097,400.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "9655fc9a9de2d451dada8486",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "ACEAF30DAR0613979",
+        "description": "Make & Model: Diesel Forklift (AF30D Prime)-GP4/2500876-Action Construction, (Engine No. 24081351 Bharat Stage III CEV, Chassis No. ACEAF30DAR0613979), Asset code-21000073 Eq Cat: ACE Forklift",
+        "make": "Action Construction",
+        "year": "2024",
+        "amount": "1,097,400.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "72701749a5e3068e5a36131d",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "ACEAF30DCR0613980",
+        "description": "Make & Model: Diesel Forklift (AF30D Prime) GP4/2500877- Action Construction, (Engine No. 24081357 Bharat Stage III CEV, Chassis No. ACEAF30DCR0613980), Asset code-21000074 Eq Cat: ACE Forklift",
+        "make": "Action Construction",
+        "year": "2024",
+        "amount": "1,097,400.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "a82c9c58d48fad4da4c4682f",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "",
+        "description": "Make & Model: Hydraulic Pick & Carry Crane 20 tonne GP2/2506388-Action Construction, Asset code 21000077 Eq Cat: Hydra",
+        "make": "Action Construction",
+        "year": "2024",
+        "amount": "2,720,000.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "e0b3b8cd772acc7236575b79",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "",
+        "description": "Make & Model: Cold water HP Jet Machine Danubio-1509, SP/0621/24-25, Sachi Products, Asset code-21000078 Eq Cat: HP Jet Machine",
+        "make": "Sachi Products",
+        "year": "2024",
+        "amount": "75,000.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "ad37f169dbe4f10c09751a68",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "CIG.08241006698",
+        "description": "Make & Model: 200 KVA, 415 volts (3phase) DG set, Jackson, Asset code-21000079 Eq Cat: DG set",
+        "make": "Jackson",
+        "year": "2024",
+        "amount": "2,398,940.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "fe37f53e2a481f19977038fc",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "RST 11",
+        "description": "Make & Model: Reach Stacker - 45 Ton , Make - Kalmar",
+        "make": "Kalmar",
+        "year": "2026",
+        "amount": "36,512,000.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "8b979e648424c2fbce99dc80",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "RST 12",
+        "description": "Make & Model: Reach Stacker - 45 Ton , Make - Kalmar",
+        "make": "Kalmar",
+        "year": "2026",
+        "amount": "36,512,000.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "58facb2dfce313aa7ced7b26",
+      "semantic_type": "insured_items",
+      "value": {
+        "identifier": "01",
+        "description": "Make & Model: LH 40M, Make - LIEBHERR, - 2Ton(3cum)",
+        "make": "LIEBHERR",
+        "year": "2026",
+        "amount": "39,157,800.00"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_insured_items"
+      ],
+      "status": "NOT_APPLICABLE",
+      "disposition": "NOT_APPLICABLE_TO_REPORT",
+      "review_category": "FALSE_EXCLUSION_RULE",
+      "importance": "requires_policy_review",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Excluded solely by lexical mismatch. No fact-specific relevance decision. Equipment descriptions appear different from the damaged component, but word mismatch cannot establish non-applicability or the operative interest.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "d61379e93aaf76c9c8249183",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec I",
+        "kind": "cover_wording",
+        "text": "Physical damage to Handling Equipment incl. electrical & Machinery Breakdown within confines of Port/terminal location",
+        "limit": ""
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "1012a1fd195cdec14da76ef8",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec I",
+        "kind": "limit",
+        "text": "Total Asset Value (CPM) under Sec III: INR 29,81,60,562 (Liability is limited to Rs. 5,00,00,000/- for AOA/AOY)",
+        "limit": "5,00,00,000"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Main monetary value is printed as a reference value; full qualifier/wording retention remains unverified. Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "d9ebd102ef700cc46fe6fc37",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec II",
+        "kind": "cover_wording",
+        "text": "It covers liability of Cargo & Containers due to any perils arising out of contractual liability stemming from the insured's and their employees' Error & Omission / Professional Negligence, resulting in loss/damage to containers/cargo whilst in the insured's care & custody.",
+        "limit": ""
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "6b535026b6db2436e4149f3e",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec II",
+        "kind": "limit",
+        "text": "Total Liability under Sec II for AOA/AOY: Rs. 30,00,00,000/-",
+        "limit": "30,00,00,000"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Main monetary value is printed as a reference value; full qualifier/wording retention remains unverified. Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "f7ffd4041875b6e19234c1c9",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec II",
+        "kind": "limit",
+        "text": "Fire extension Liability: INR 3,00,00,000",
+        "limit": "3,00,00,000"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "0894e726cd7761113249dbbe",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec II",
+        "kind": "limit",
+        "text": "Advice and Information: INR 3,00,00,000",
+        "limit": "3,00,00,000"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "6a57bbab890e351644b6ffb2",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec II",
+        "kind": "limit",
+        "text": "Fine and Duty Extension: INR 3,00,00,000",
+        "limit": "3,00,00,000"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "598b539ac611ca539b3bad6d",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec II",
+        "kind": "limit",
+        "text": "Infringement of Personal rights: INR 3,00,00,000",
+        "limit": "3,00,00,000"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "842f5451529cc081288ee536",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec II",
+        "kind": "limit",
+        "text": "Wrongful Delivery of Cargo: INR 3,00,00,000",
+        "limit": "3,00,00,000"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "7054691ac449b955505180ea",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec II",
+        "kind": "limit",
+        "text": "Legal Costs & Expenses: INR 3,00,00,000",
+        "limit": "3,00,00,000"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "cb46126413710fc287fae3ec",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec II",
+        "kind": "limit",
+        "text": "Detention and demurrage - AOA:AOY - 50 Lacs : 2 Cr",
+        "limit": "50,00,000"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "6124c59c58aa2ecac11219ee",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec II",
+        "kind": "limit",
+        "text": "Detention and demurrage - AOA:AOY - 30 Days : 120 Days",
+        "limit": ""
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "6aea1699333405ca5ffbb6b8",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec II",
+        "kind": "qualifier",
+        "text": "No. of Containers - 14000",
+        "limit": ""
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "760e5d0679ec657aa9b7a3d1",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec II",
+        "kind": "qualifier",
+        "text": "Maximum value of the Single empty Container - 250000",
+        "limit": "250000"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "19c6247837275db18d16d4d1",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec II",
+        "kind": "qualifier",
+        "text": "Type of material stored - Cargo and containers",
+        "limit": ""
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "8db2b57e5ea5a04a593b1575",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec II",
+        "kind": "limit",
+        "text": "CFS JJP - Rs. 149,00,00,000/- per year",
+        "limit": "149,00,00,000"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "e82f9ce1e48ffb42f347a4b5",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec II",
+        "kind": "limit",
+        "text": "CFS Sonai - Rs. 91,26,00,000/- per year",
+        "limit": "91,26,00,000"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    },
+    {
+      "fact_id": "f4927279661754a7a0700399",
+      "semantic_type": "section_terms",
+      "value": {
+        "section": "Sec II",
+        "kind": "limit",
+        "text": "Total Limit of Liability 240,26,00,000/- per year",
+        "limit": "240,26,00,000"
+      },
+      "source": "Policy.pdf",
+      "page": "1-9",
+      "epistemic_status": "recorded",
+      "owner": "policy",
+      "lifecycle_stage": "POST_POLICY",
+      "report_destination": [
+        "policy_section_terms"
+      ],
+      "status": "UNACCOUNTED",
+      "disposition": null,
+      "review_category": "UNRESOLVED_POLICY_RELEVANCE",
+      "importance": "high",
+      "policy_relevance": "unresolved",
+      "source_confidence": {
+        "epistemic_status": "recorded",
+        "page_kinds": {
+          "1": "digital",
+          "2": "digital",
+          "3": "digital",
+          "4": "digital",
+          "5": "digital",
+          "6": "digital",
+          "7": "digital",
+          "8": "digital",
+          "9": "digital"
+        },
+        "note": "Recorded extraction, not independent source-image verification"
+      },
+      "review_reason": "Policy interpretation must establish scope and interest. No policy_section_terms destination exists in the artifact; monetary rows alone do not account for cover wording, qualifiers or sublimits.",
+      "required_action": "Keep failure visible until source/semantic review supplies a truthful disposition."
+    }
+  ]
+}

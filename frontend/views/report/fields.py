@@ -13,7 +13,7 @@ import uuid
 import streamlit as st
 
 from services.workspace import save_overrides
-from views.report import items, policy
+from views.report import items, policy, statement
 from views.report.schema import LONG_FIELDS, SI_ANCHOR_FIELD, SI_CARRIER_SECTION
 
 _SI_PREFIXES = ("si_ai_row_", "sum_insured_")
@@ -21,20 +21,24 @@ _SI_PREFIXES = ("si_ai_row_", "sum_insured_")
 
 def statement_verification_note(raw) -> str:
     """The Builder's 'Requires statement verification' line for a statement record
-    whose fidelity gate did not pass ('' otherwise). Pure; reads the stored record."""
+    whose automated checks did not pass ('' otherwise). Pure; reads the stored record
+    (a single record, or the {'statements': [...]} container -- its first one)."""
     import json
     try:
         rec = json.loads(raw) if isinstance(raw, str) and raw.strip() else (raw or {})
     except ValueError:
         return ""
+    if isinstance(rec, dict) and isinstance(rec.get("statements"), list):
+        rec = next((r for r in rec["statements"] if isinstance(r, dict)), {})
     fid = (rec or {}).get("fidelity") if isinstance(rec, dict) else None
     if not isinstance(fid, dict) or fid.get("status") != "STATEMENT_REQUIRES_CONFIRMATION":
         return ""
     words = [f"{u.get('transcription')} (source reads: {u.get('source') or '—'})"
              for u in (fid.get("unverified") or [])[:8] if isinstance(u, dict)]
-    return ("Requires statement verification — the draft below could not be verified "
-            "against the source document and will NOT be quoted in the report until you "
-            "correct / confirm it here (your edit becomes the quotation). Coverage: "
+    return ("Requires statement verification — the report prints this text between Quote and "
+            "Unquote as a DRAFT English translation, labelled 'requires source verification', until "
+            "you compare it with the source pages and approve it (saving or editing never approves "
+            "it; a FINAL report waits for the approval). Coverage: "
             f"{fid.get('complete_source_coverage')}; transcription: "
             f"{fid.get('transcription_fidelity')}; translation: {fid.get('translation_fidelity')}."
             + (" Unverified words: " + "; ".join(words) if words else ""))
@@ -163,6 +167,11 @@ def render_section(ctx, sec_name: str, field_list: list, title: str | None = Non
         if key in policy.FIRE_ROW_TABLES:
             # Structured rows: a table of plain values, never the JSON behind it.
             policy.fire_rows_editor(ctx, key, label, sec_name)
+            continue
+        if key == "fire_eyewitness" and ctx.dept == "Fire":
+            # the STATEMENT REVIEW: every statement on record, its source pages,
+            # transcription, English text and the explicit approval (statement.py)
+            statement.render(ctx)
             continue
 
         override = str(st.session_state.rb_fields.get(f"_label_{key}", "")).strip()

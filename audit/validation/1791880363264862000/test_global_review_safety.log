@@ -1,0 +1,25 @@
+FAIL transport medium and corroboration counts cannot adjudicate an event conflict
+FAIL transport medium and corroboration counts cannot adjudicate an event conflict
+PASS agreement is not manufactured into a conflict
+FAIL a passing checksum cannot establish which object was damaged
+FAIL conflicting identifiers are withheld without substituting a different object
+PASS an undisputed valid identifier is retained
+FAIL lexical mismatch cannot exclude schedule item: Plant and machinery
+FAIL lexical mismatch cannot exclude schedule item: Property held in trust
+FAIL lexical mismatch cannot exclude schedule item: All contents
+FAIL lexical mismatch cannot exclude schedule item: Forklift truck
+PASS an actually printed schedule item is accounted
+FAIL one inapplicable monetary row does not adjudicate every contractual duty in a section
+PASS an explicit visible fact-specific disposition remains available
+PASS a retained exact referent survives
+FAIL a noun prefix is not the same referent
+FAIL a shared surname alone cannot account for a named survey participant
+PASS removing an honorific preserves the complete person name
+PASS supported sentence survives shared guard: fire_observations
+PASS unsupported amount is removed by shared guard: fire_observations
+PASS supported sentence survives shared guard: ila_occurrence
+PASS unsupported amount is removed by shared guard: ila_occurrence
+PASS supported sentence survives shared guard: observation_and_findings
+PASS unsupported amount is removed by shared guard: observation_and_findings
+PASS zero network attempts
+24 checks, 11 failed

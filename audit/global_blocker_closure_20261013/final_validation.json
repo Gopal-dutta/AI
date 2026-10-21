@@ -1,0 +1,30 @@
+{
+ "suites": 90,
+ "passed": 90,
+ "checks": 10664,
+ "failures": 0,
+ "safety": 0,
+ "provider_calls": 0,
+ "compileall": [
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "static": 0,
+ "diff_check": [
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "runs": [
+  "audit/validation/1791951777791886800",
+  "audit/validation/1791949973592920500",
+  "audit/validation/1791950297096616900",
+  "audit/validation/1791950762216126200",
+  "audit/validation/1791951192556058800"
+ ]
+}

@@ -1,0 +1,33 @@
+2026-10-13 15:54:42.491 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-13 15:54:42.491 WARNING streamlit.runtime.scriptrunner_utils.script_run_context: Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+PASS missing or unsupported profile renders without an invalid widget default
+PASS no automatic department for missing or unsupported profile
+PASS report preparation waits for a valid selection
+2026-10-13 15:54:43.013 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-13 15:54:43.014 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+PASS missing or unsupported profile renders without an invalid widget default
+PASS no automatic department for missing or unsupported profile
+PASS report preparation waits for a valid selection
+2026-10-13 15:54:43.027 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-13 15:54:43.027 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+PASS missing or unsupported profile renders without an invalid widget default
+PASS no automatic department for missing or unsupported profile
+PASS report preparation waits for a valid selection
+2026-10-13 15:54:43.038 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-13 15:54:43.038 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+PASS explicit Fire selection is usable
+PASS Fire to Engineering does not reuse an invalid Fire subtype
+PASS Engineering needs an explicit project subtype
+PASS explicit Engineering and WTG selection is usable
+2026-10-13 15:54:43.074 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+PASS reset removes the previous case department widget state
+2026-10-13 15:54:43.086 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-13 15:54:43.086 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+PASS supported resolved department renders: Fire
+2026-10-13 15:54:43.097 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-13 15:54:43.097 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+PASS supported resolved department renders: Marine
+2026-10-13 15:54:43.103 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+2026-10-13 15:54:43.103 Thread 'MainThread': missing ScriptRunContext! This warning can be ignored when running in bare mode.
+PASS supported resolved department renders: Engineering
+17 checks, 0 failed

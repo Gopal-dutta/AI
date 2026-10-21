@@ -1,0 +1,233 @@
+ok flood: all material facts accounted
+ok flood: no factual/identifier/quote mutation
+ok flood: plain factual prose clean
+ok flood: style and ownership
+ok fire: all material facts accounted
+ok fire: no factual/identifier/quote mutation
+ok fire: plain factual prose clean
+ok fire: style and ownership
+ok burglary: all material facts accounted
+ok burglary: no factual/identifier/quote mutation
+ok burglary: plain factual prose clean
+ok burglary: style and ownership
+ok machinery: all material facts accounted
+ok machinery: no factual/identifier/quote mutation
+ok machinery: plain factual prose clean
+ok machinery: style and ownership
+ok wind: all material facts accounted
+ok wind: no factual/identifier/quote mutation
+ok wind: plain factual prose clean
+ok wind: style and ownership
+ok solar: all material facts accounted
+ok solar: no factual/identifier/quote mutation
+ok solar: plain factual prose clean
+ok solar: style and ownership
+ok cargo: all material facts accounted
+ok cargo: no factual/identifier/quote mutation
+ok cargo: plain factual prose clean
+ok cargo: style and ownership
+ok long: all material facts accounted
+ok long: no factual/identifier/quote mutation
+ok long: plain factual prose clean
+ok long: style and ownership
+ok few: all material facts accounted
+ok few: no factual/identifier/quote mutation
+ok few: plain factual prose clean
+ok few: style and ownership
+ok conflict: all material facts accounted
+ok conflict: no factual/identifier/quote mutation
+ok conflict: plain factual prose clean
+ok conflict: style and ownership
+ok pending: all material facts accounted
+ok pending: no factual/identifier/quote mutation
+ok pending: plain factual prose clean
+ok pending: style and ownership
+ok verified: all material facts accounted
+ok verified: no factual/identifier/quote mutation
+ok verified: plain factual prose clean
+ok verified: style and ownership
+ok bad wording flagged
+ok good wording accepted, no rewrite
+ok bad wording flagged
+ok good wording accepted, no rewrite
+ok bad wording flagged
+ok good wording accepted, no rewrite
+ok bad wording flagged
+ok good wording accepted, no rewrite
+ok entry and observed marks remain distinct
+ok exact example fixture independently records all facts
+ok exact BAD paragraph: REQUIRES_SURVEYOR_REVIEW
+ok BAD: no prose, quantity or location rewritten
+ok BAD: 12/12 facts retained
+ok BAD: quantity, approximation and locations retained
+ok BAD: event and damage/cause meaning retained
+ok BAD: independently observed finding never relabelled as testimony
+ok exact GOOD paragraph: PASS
+ok GOOD: no prose, quantity or location rewritten
+ok GOOD: 12/12 facts retained
+ok GOOD: quantity, approximation and locations retained
+ok GOOD: event and damage/cause meaning retained
+ok GOOD: independently observed finding never relabelled as testimony
+ok exact BAD has contextual complexity signal
+ok ordinary complex wording flagged: The premises were inundated, resulting in water ingress up to 2 feet.
+ok ordinary complex wording flagged: Flood water inundated the shop.
+ok ordinary complex wording flagged: Flood water inundated the storeroom.
+ok ordinary complex wording flagged: Water ingress up to approximately 3 feet was recorded in the shop.
+ok ordinary complex wording flagged: Water marks corroborated the stated level of flooding.
+ok ordinary complex wording flagged: Water marks corroborated the insured's account.
+ok ordinary complex wording flagged: The stock comprising pulses, flour and other grocery merchandise was wet.
+ok ordinary complex wording flagged: The stock comprising pulses, flour and spices comprised items comprising rice, salt and oil.
+ok simple/technical/exhaustive/quoted semantics preserved: Flood water entered the premises up to approximately 2 feet.
+ok simple/technical/exhaustive/quoted semantics preserved: Water marks of approximately 2 feet were observed on the walls.
+ok simple/technical/exhaustive/quoted semantics preserved: The OEM found water ingress through the cable gland.
+ok simple/technical/exhaustive/quoted semantics preserved: The OEM recorded water ingress up to 3 cm inside the enclosure.
+ok simple/technical/exhaustive/quoted semantics preserved: The affected items consisted of A, B and C.
+ok simple/technical/exhaustive/quoted semantics preserved: The affected stock included pulses, flour, spices and other grocery items.
+ok simple/technical/exhaustive/quoted semantics preserved: The stock comprising pulses, flour and spices was wet.
+ok simple/technical/exhaustive/quoted semantics preserved: The policy explicitly covers damage from inundation.
+ok simple/technical/exhaustive/quoted semantics preserved: The OEM stated "The premises were inundated, resulting in water ingress up to 2 feet."
+ok policy wording and quoted statement fields outside prose checks
+ok shared contract preserves exhaustive list semantics
+ok style example cannot supply unsupported heavy-rainfall evidence
+PLAIN_EXAMPLE_MATERIAL_FACTS=12 REPRESENTED=12 UNACCOUNTED=0 FACTUAL_MISMATCH=0
+ok LONG_SENTENCE flagged
+ok LONG_SENTENCE never rewritten
+ok SEMICOLON_CHAIN flagged
+ok SEMICOLON_CHAIN never rewritten
+ok REPEATED_WORD flagged
+ok REPEATED_WORD never rewritten
+ok DUPLICATE_PUNCTUATION flagged
+ok DUPLICATE_PUNCTUATION never rewritten
+ok MARKDOWN_LEAK flagged
+ok MARKDOWN_LEAK never rewritten
+ok RAW_JSON flagged
+ok RAW_JSON never rewritten
+ok OCR_NOISE flagged
+ok OCR_NOISE never rewritten
+ok FRAGMENT flagged
+ok FRAGMENT never rewritten
+ok NO_INFORMATION flagged
+ok NO_INFORMATION never rewritten
+ok OBVIOUS_SPELLING flagged
+ok OBVIOUS_SPELLING never rewritten
+ok GRAMMAR flagged
+ok GRAMMAR never rewritten
+ok UNBALANCED_BRACKETS flagged
+ok UNBALANCED_BRACKETS never rewritten
+ok five mechanical openings flagged
+ok natural repeated observation verb allowed
+ok paraphrased measured finding flagged
+ok paraphrase not deleted
+ok distinct fact signature retained
+ok distinct fact signature retained
+ok distinct fact signature retained
+ok distinct fact signature retained
+ok exact versus approximate distinct
+ok statement excluded even with explicit key
+ok quoted technical semicolon preserved
+ok all valid JSON container leaks detected
+ok all valid JSON container leaks detected
+ok all valid JSON container leaks detected
+ok missing fact detected
+ok wrong owner detected
+ok split fact not accepted
+ok changed numeric value cannot satisfy a substring match
+ok style-driven fact omission cannot pass as a safety disposition
+ok pending + JIR reattributed: As recorded in the joint inspection report, water reached the godown to a depth of 2 ft.
+ok pending-only fact excluded
+ok quality findings excluded from evidence
+ok ng5 authority (the post-real-test guard rules + statement-only content)
+ok flood/incident_in_brief: actual generator retains source answer
+ok flood/our_observations: actual generator retains source answer
+ok flood: full generation coverage
+ok fire/incident_in_brief: actual generator retains source answer
+ok fire/nature_extent_of_damage: actual generator retains source answer
+ok fire: full generation coverage
+ok burglary/incident_in_brief: actual generator retains source answer
+ok burglary: full generation coverage
+ok machinery/cause_of_loss: actual generator retains source answer
+ok machinery/our_observations: actual generator retains source answer
+ok machinery: full generation coverage
+ok wind/nature_extent_of_damage: actual generator retains source answer
+ok wind/our_observations: actual generator retains source answer
+ok wind: full generation coverage
+ok solar/nature_extent_of_damage: actual generator retains source answer
+ok solar: full generation coverage
+ok cargo/incident_in_brief: actual generator retains source answer
+ok cargo: full generation coverage
+ok long/nature_extent_of_damage: actual generator retains source answer
+ok long: full generation coverage
+ok few/our_observations: actual generator retains source answer
+ok few: full generation coverage
+ok conflict/our_observations: actual generator retains source answer
+ok conflict: full generation coverage
+ok pending/our_observations: actual generator retains source answer
+ok pending: full generation coverage
+ok verified/incident_in_brief: actual generator retains source answer
+ok verified: full generation coverage
+ok ila: shared contract dispatched
+ok ila: generation quality attached internally
+ok fsr: shared contract dispatched
+ok fsr: generation quality attached internally
+ok Fire dispatcher uses same writing contract
+ok fire_eyewitness: non-prose task has no contradictory style instructions
+ok fire_semantic: non-prose task has no contradictory style instructions
+ok fallback/retry shares writing contract
+ok fallback/retry completion guards retained
+ok fallback/retry retains every scripted fact
+ok fallback/retry has no contradictory quota/date
+observation response incomplete (empty, parser_complete=False); decomposing its sections
+ok fallback/retry shares writing contract
+ok fallback/retry completion guards retained
+ok fallback/retry retains every scripted fact
+ok fallback/retry has no contradictory quota/date
+ok consolidated fallback includes the same shared contract
+ok consolidated prose instructions have no old quotas/date conflicts
+ok report quality does not rewrite manual edits
+ok report explicitly requires review
+ok report also reviews prose supplied through the observation asset
+ok observation asset receives new rule without rewriting
+ok observation asset receives new rule without rewriting
+ok quality metadata never becomes a client section row
+ok incident_in_brief/ila: no quota/date conflict
+ok incident_in_brief/fsr: no quota/date conflict
+ok cause_of_loss/ila: no quota/date conflict
+ok cause_of_loss/fsr: no quota/date conflict
+ok our_observations/ila: no quota/date conflict
+ok our_observations/fsr: no quota/date conflict
+ok nature_extent_of_damage/ila: no quota/date conflict
+ok nature_extent_of_damage/fsr: no quota/date conflict
+ok observation_and_findings/ila: no quota/date conflict
+ok observation_and_findings/fsr: no quota/date conflict
+ok preamble/ila: no quota/date conflict
+ok preamble/fsr: no quota/date conflict
+ok about_the_insured/ila: no quota/date conflict
+ok about_the_insured/fsr: no quota/date conflict
+ok item_description/ila: no quota/date conflict
+ok item_description/fsr: no quota/date conflict
+ok page1_survey_brief/ila: no quota/date conflict
+ok page1_survey_brief/fsr: no quota/date conflict
+ok project_description/ila: no quota/date conflict
+ok project_description/fsr: no quota/date conflict
+ok affected_items_specification/ila: no quota/date conflict
+ok affected_items_specification/fsr: no quota/date conflict
+ok ila_occurrence/ila: no quota/date conflict
+ok ila_occurrence/fsr: no quota/date conflict
+ok fire_circumstances/ila: no quota/date conflict
+ok fire_circumstances/fsr: no quota/date conflict
+ok fire_nature_extent/ila: no quota/date conflict
+ok fire_nature_extent/fsr: no quota/date conflict
+ok fire_observations/ila: no quota/date conflict
+ok fire_observations/fsr: no quota/date conflict
+ok fire_pp_cause/ila: no quota/date conflict
+ok fire_pp_cause/fsr: no quota/date conflict
+ok attribution unchanged
+ok no forced Fire paragraph count
+{
+  "MATERIAL_FACTS_TOTAL": 55,
+  "MATERIAL_FACTS_REPRESENTED": 54,
+  "MATERIAL_FACTS_SAFETY_OMITTED": 1,
+  "MATERIAL_FACTS_UNACCOUNTED": 0
+}
+FACTUAL_MISMATCH_COUNT=0
+narrative quality: 223 checks, 0 failed

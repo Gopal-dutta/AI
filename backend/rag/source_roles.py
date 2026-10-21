@@ -30,10 +30,29 @@ _SIGNALS = {
 # stolen item WAS) is a location, never negative evidence: the row's context
 # is not read for it, and 'safe' counts only as a state ('found safe').
 _NEGATIVE = re.compile(r'\b(?:undamaged|unaffected|intact|no\s+damage|not\s+damaged|sound\s+condition|'
-                       r'(?:found|remained|kept|is|was|were)\s+safe|safe\s+(?:and\s+sound|stock|condition))\b|'
+                       r'(?:found|remained|kept|is|was|were)\s+safe|safe\s+(?:and\s+sound|stock|condition)|'
+                       r'good\s+(?:condition|order|state)|nil\s+damage|'
+                       r'no\s+(?:visible\s+|apparent\s+)?(?:leak\w*|crack\w*|dent\w*|loss))\b|'
                        r'^\s*safe\s*$', re.I)
 _DAMAGE = re.compile(r'\b(?:damaged?|affected|bent|dented|cracked|broken|burnt|burned|charred|'
                      r'destroyed|stolen|loss\s+items?)\b', re.I)
+# A row's OWN recorded state -- its condition / damage cell -- in the words damage
+# lists actually use, stem-matched ('Bend', 'Leaked', 'Tilted', 'Burn'): a handwritten
+# list rarely writes the participle _DAMAGE knows. Only the state cells are read this
+# widely; the item's NAME counts only with a damage participle ('Oil Leaked'), so a
+# 'Pipe Bend' fitting, a 'Burner' or a 'Smoke Detector' in an inventory stays inventory.
+_STATE_DAMAGE = re.compile(
+    r'\b(?:bend\w*|bent|leak\w*|tilt\w*|fell|fallen|fall\s+down|collaps\w*|crack\w*|dent(?:ed|s)?|'
+    r'deform\w*|twist\w*|snap\w*|torn|tear(?:s|ing)?|ruptur\w*|burst\w*|melt\w*|scorch\w*|soot\w*|'
+    r'smoke\w*|burn(?:t|ed|ing|s)?|char(?:red|ring)|wet|soak\w*|submerg\w*|inundat\w*|water[\s-]*logg\w*|'
+    r'flood\w*|shatter\w*|smash\w*|crush\w*|chipped|scratch\w*|faulty|defective|not\s+working|'
+    r'non[\s-]*functional|inoperative|failed|failure|short[\s-]*circuit\w*|destroy\w*|damag\w*|affected|'
+    r'stolen|theft|break(?:age|s)?|broken?|total\s+loss|lost|spoil\w*|contaminat\w*|rust\w*|corro\w*|'
+    r'punctur\w*|dislodg\w*|uproot\w*)\b', re.I)
+_NAME_DAMAGE = re.compile(
+    r'\b(?:damaged?|broken|bent|cracked|dented|leaked|leaking|leakage|burnt|burned|charred|melted|'
+    r'collapsed|tilted|fallen|shattered|smashed|crushed|destroyed|ruptured|twisted|deformed|soaked|'
+    r'submerged|scorched)\b', re.I)
 _SHORTAGE = re.compile(r'\b(?:shortage|short\s+received|missing)\b', re.I)
 
 
@@ -60,20 +79,66 @@ def classify_source_roles(text: str) -> list[str]:
     return roles
 
 
+def _row_damaged(row: dict[str, Any]) -> bool:
+    """The row's OWN damage linkage: its context, its state cells, its name."""
+    context = ' '.join(str(row.get(k) or '') for k in ('category', 'item', 'name', 'condition', 'damage', 'specification', 'context'))
+    repair = re.search(r'\b(?:requires?|required|needs?)\s+(?:repair|replacement)|\b(?:repair|replacement)\s+(?:of|for|required)\b',
+                       str(row.get('condition') or row.get('damage') or ''), re.I)
+    return bool(_DAMAGE.search(context) or repair
+                or _STATE_DAMAGE.search(' '.join(str(row.get(k) or '') for k in ('condition', 'damage')))
+                or _NAME_DAMAGE.search(' '.join(str(row.get(k) or '') for k in ('item', 'name'))))
+
+
+def _damage_column(document: dict[str, Any]) -> bool:
+    """The list's condition column records DAMAGE: at least two rows' own condition is a
+    damage state, those are at least two thirds of the filled cells, and no cell records
+    safe / intact property (a mixed safe + damaged list promotes nothing)."""
+    conds = [str(r.get('condition') or r.get('damage') or '').strip()
+             for r in (document.get('fields') or {}).get('item_quantities') or [] if isinstance(r, dict)]
+    conds = [c for c in conds if c]
+    dmg = [c for c in conds if _STATE_DAMAGE.search(c)]
+    return len(dmg) >= 2 and len(dmg) * 3 >= len(conds) * 2 and not any(_NEGATIVE.search(c) for c in conds)
+
+
+def _group_parent(row: dict[str, Any], document: dict[str, Any]) -> bool:
+    """The equipment a list's damaged parts are listed UNDER ('Transformer 100 kVA,
+    Serial No 77001' followed by its damaged fins, tank ...): a damaged sibling's own
+    group label carries this row's name and every figure of its specification. The
+    list's structure links the two -- it is the group heading, never unrelated stock."""
+    name = str(row.get('item') or row.get('name') or '').strip().lower()
+    if len(name) < 3:
+        return False
+    figs = set(re.findall(r'\d+', str(row.get('specification') or '')))
+    for sib in (document.get('fields') or {}).get('item_quantities') or []:
+        if not isinstance(sib, dict) or sib is row:
+            continue
+        grp = str(sib.get('category') or sib.get('group') or '').lower()
+        if (re.search(r'(?<!\w)' + re.escape(name) + r'(?!\w)', grp) and figs <= set(re.findall(r'\d+', grp))
+                and not any(_NEGATIVE.search(str(sib.get(k) or '')) for k in ('condition', 'damage'))
+                and _row_damaged(sib)):
+            return True
+    return False
+
+
 def property_evidence(row: dict[str, Any], document: dict[str, Any]) -> dict[str, Any]:
     """Classify one row; never let a damaged sibling promote unrelated stock."""
     label = str(row.get('item') or row.get('name') or '').strip()
     context = ' '.join(str(row.get(k) or '') for k in ('category', 'item', 'name', 'condition', 'damage', 'specification', 'context'))
     state = [str(row.get(k) or '') for k in ('condition', 'damage', 'category', 'item', 'name')]
-    repair = re.search(r'\b(?:requires?|required|needs?)\s+(?:repair|replacement)|\b(?:repair|replacement)\s+(?:of|for|required)\b',
-                       str(row.get('condition') or row.get('damage') or ''), re.I)
     category = str(row.get('category') or '').upper()
     if any(_NEGATIVE.search(s) for s in state):
         relationship, reason = 'UNAFFECTED_PROPERTY', 'row explicitly records safe/intact property'
     elif _SHORTAGE.search(context) and not _DAMAGE.search(context):
         relationship, reason = 'SHORTAGE', 'shortage alone is not physical damage'
-    elif _DAMAGE.search(context) or repair:
+    elif _row_damaged(row):
         relationship, reason = 'DAMAGED_PROPERTY', 'row explicitly links this property to damage/loss/repair'
+    elif str(row.get('condition') or row.get('damage') or '').strip() and _damage_column(document):
+        # its own condition cell is filled but unreadable ('Range'): in a list whose condition
+        # column records damage and nothing safe, it is a row of that damage list -- kept,
+        # printed marked [unclear] for review, never silently dropped
+        relationship, reason = 'DAMAGED_PROPERTY', 'CONDITION_UNREADABLE: listed in the damage column of this list - requires review'
+    elif _group_parent(row, document):
+        relationship, reason = 'GROUP_PARENT', 'the equipment its listed damaged parts belong to (their group heading)'
     else:
         # An exact affected-item field from this same document is a linkage;
         # doc_type alone (including JIR, INVOICE and POLICY) is never one.

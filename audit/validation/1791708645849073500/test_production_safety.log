@@ -1,0 +1,13 @@
+test_blank_pdf_page_preserves_ingestion_provenance (test_production_safety.OfflineOnly.test_blank_pdf_page_preserves_ingestion_provenance) ... ok
+test_business_lookup_is_off_unless_explicitly_enabled (test_production_safety.OfflineOnly.test_business_lookup_is_off_unless_explicitly_enabled) ... ok
+test_empty_ocr_page_is_cached_and_not_retried (test_production_safety.OfflineOnly.test_empty_ocr_page_is_cached_and_not_retried) ... doctr unavailable: No module named 'doctr'. Install: pip install python-doctr[torch]
+ok
+test_empty_sarvam_prepass_is_not_sent_to_paid_page_ocr_again (test_production_safety.OfflineOnly.test_empty_sarvam_prepass_is_not_sent_to_paid_page_ocr_again) ... ok
+test_override_prefetch_profile_is_department_aware (test_production_safety.OfflineOnly.test_override_prefetch_profile_is_department_aware) ... ok
+test_prefetches_are_isolated_by_department_and_storage_is_temporary (test_production_safety.OfflineOnly.test_prefetches_are_isolated_by_department_and_storage_is_temporary) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 3.162s
+
+OK
+6 checks, 0 failed

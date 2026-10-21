@@ -1,0 +1,96 @@
+========================================================================
+CHAT QUERY + DOCUMENT-AGNOSTIC INTAKE
+mode=cloud  indexed case=AKG_DL_26-27_03790
+========================================================================
+
+1. Vector retrieval
+  PASS  _qdrant_search_direct returns hits
+  PASS  a hit carries text
+  PASS  a hit carries a score
+  PASS  a hit carries a file name
+  PASS  the removed client.search() API is not used
+
+2. Keyword retrieval
+  PASS  _full_text_search_from_qdrant returns text
+  PASS  the qdrant fallback is not gated on the llama_index index
+
+3. Provenance
+Reranker unavailable, falling back to lexical/vector fusion only: 'NoneType' object has no attribute 'endswith'
+  PASS  vector path: reports the chunks it used
+  PASS  vector path: a citation names its file
+  PASS  vector path: a citation carries a page key
+  PASS  vector path: a citation carries a score
+  PASS  keyword path: reports the chunks it used
+  PASS  keyword path: a citation names its file
+  PASS  keyword path: a citation carries a page key
+  PASS  keyword path: a citation carries a score
+  PASS  qdrant fallback: reports the chunks it used
+  PASS  qdrant fallback: a citation names its file
+  PASS  qdrant fallback: a citation carries a page key
+  PASS  qdrant fallback: a citation carries a score
+
+4. Case isolation
+  PASS  unknown case 'no_such_case_xyz' retrieves nothing
+  PASS  unknown case 'AKG_LOOKALIKE_00000' retrieves nothing
+  PASS  every cited file belongs to the queried case
+  PASS  retrieval is scoped through sanitize_id
+
+5. HTTP contract
+  PASS  empty question is refused with 400
+  PASS  unknown case answers 200, not 500
+  PASS  unknown case says it cannot find it
+  PASS  unknown case cites nothing
+  PASS  indexed case answers 200
+  PASS  the stubbed provider is what answered
+  PASS  the answer carries context
+  PASS  the answer echoes its session id
+  PASS  a long question is accepted
+
+6. Completion contract
+  PASS  router exposes last_call_truncated
+  PASS  router exposes call_with_completion
+  PASS  chat never imports the extraction or report pipeline
+
+7. Document-agnostic intake
+  PASS  txt extracts
+  PASS  txt carries its file name
+  PASS  xlsx extracts
+  PASS  xlsx keeps the cell values verbatim
+  PASS  xlsx gives each sheet its own page
+  PASS  xlsx rows use the same ' | ' cell join as DOCX tables
+  PASS  .xlsx is accepted at upload
+  PASS  report extraction globs the same extensions upload accepts
+  PASS  the picker offers docx
+  PASS  the picker offers jpeg
+  PASS  the picker offers jpg
+  PASS  the picker offers pdf
+  PASS  the picker offers png
+  PASS  the picker offers tif
+  PASS  the picker offers tiff
+  PASS  the picker offers txt
+  PASS  the picker offers xlsx
+  PASS  no extractor branch is keyed to a project type
+
+8. No industry bias in naming
+  PASS  organisation gets M/s.: Shree Traders
+  PASS  organisation gets M/s.: Gupta Enterprises
+  PASS  organisation gets M/s.: Coastal Marine Exports LLP
+  PASS  organisation gets M/s.: Harbour Cold Storage Pvt Ltd
+  PASS  organisation gets M/s.: Sunrise Solar Energy Private Limited
+  PASS  person keeps their name: Rajesh Kumar
+  PASS  person keeps their name: Mr. Anil Sharma
+  PASS  an existing M/s is not doubled
+  PASS  no insurer/example brand in the name test: bajaj
+  PASS  no insurer/example brand in the name test: hdfc
+  PASS  no insurer/example brand in the name test: acme
+
+========================================================================
+64 checks, 0 failed
+provider calls: 2 (all stubbed, zero cost)
+========================================================================
+Exception ignored in: <function QdrantClient.__del__ at 0x0000015A1BC91C60>
+Traceback (most recent call last):
+  File "D:\New_2.0\venv\Lib\site-packages\qdrant_client\qdrant_client.py", line 169, in __del__
+  File "D:\New_2.0\venv\Lib\site-packages\qdrant_client\qdrant_client.py", line 178, in close
+  File "D:\New_2.0\venv\Lib\site-packages\qdrant_client\local\qdrant_local.py", line 85, in close
+ImportError: sys.meta_path is None, Python is likely shutting down

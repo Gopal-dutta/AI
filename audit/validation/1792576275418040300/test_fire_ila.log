@@ -1,0 +1,10 @@
+Fire ILA offline verification
+checks: 222
+stub provider calls: 15
+real API calls: 0
+real provider calls: 0
+web calls: 0
+policy rereads after initial extraction: 0
+PDF: D:\tmp_claude_val\akg_validation_8rpoxp7y\storage\fire_ila_demo\reports\26c8f8fd10c54f2f88ece976c8391c8f\AKG_ILA_26-27_09901.pdf
+DOCX: D:\tmp_claude_val\akg_validation_8rpoxp7y\storage\fire_ila_demo\reports\8a4d43e6e0d34507af2753aa3baa8e35\AKG_ILA_26-27_09901.docx
+Provenance: D:\tmp_claude_val\akg_validation_8rpoxp7y\storage\fire_ila_demo\reports\26c8f8fd10c54f2f88ece976c8391c8f\AKG_ILA_26-27_09901_provenance.json

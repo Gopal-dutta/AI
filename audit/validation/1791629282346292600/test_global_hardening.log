@@ -1,0 +1,9 @@
+PASS unrelated affected rows
+PASS statement omission
+PASS statement changed translation
+PASS statement metadata only
+PASS statement exact source
+PASS material fact actually retained
+PASS structured document order and columns
+PASS cache case identity
+8 checks, 0 failed

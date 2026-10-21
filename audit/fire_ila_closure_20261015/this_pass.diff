@@ -1,0 +1,807 @@
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -100,7 +100,7 @@
+ | `test_narrative_grounding.py` | the proposition-level narrative guard: atomic claims, SUPPORTED / DERIVED / ATTRIBUTED_TESTIMONY / UNSUPPORTED (never word overlap), event times AND dates (noticed / occurred / intimated / appointed), requested vs received (stemmed; a held file is not furnished), weather / floor / floor material / storage arrangement, the support record, the escaped real-pilot shapes, the REAL saved 04518 narrative (`NARRATIVE_04518_REAL=0` skips) |
+ | `test_statement_bridge.py` | statement facts outside Quote / Unquote: `statement_fidelity.statement_facts`, attribution required, the semantic lock (approximation, negation, knowledge type, noticed vs occurred, never our observation), a complete statement (verified or awaiting review) supports only ATTRIBUTED clauses, an incomplete one supports nothing, no verbatim copy, the quotation untouched |
+ | `test_fire_ila_statement_contract.py` | the Fire ILA statement contract `fire-stmt-2` through the real path (scripted page-by-page transcription, prepare -> GET -> generation -> DOCX + PDF, the REAL Builder via AppTest): multi-page handwritten Hindi with first / last page facts, hearsay, negation, uncertainty, money and the declaration; metadata segments apart; the quotation in the Builder, saved asset, model, DOCX and PDF == the approved translation; section order; the draft label before Quote; attribution from the record; saving / editing / manual provenance / a case record's FINAL never approve; an explicit approval of the exact text does, persists, and is withdrawn by an edit, a new transcription or a replaced source; hidden / deleted / emptied sections block FINAL; English typed auto-verified; bilingual; several makers never merged; no statement -> no section; an incomplete window decomposed and its hole marked in place; detected-but-not-transcribed keeps its section; summary / duplicated / reordered segments fail the full-statement contract, a summary-shaped answer is refused; sanitizers never touch the quote; attributed summaries elsewhere, stale after an edit; zero provider calls on reads / renders |
+-| `test_fire_ila_display_rules.py` | the Fire ILA display rules (2026-10-15): API DISPLAY PRECEDENCE (a present case-record value stays in its designated field -- period, type, place, dates, cause, estimate, claim number -- whatever a document, a cached field, a Builder value or a header echo says; the documentary reading kept in provenance / the policy analysis / a conflict; only an attributed `_api_display_overrides` record bound to the API value prints another; blank API locks nothing; amounts never cross roles; Engineering keeps the schedule's period); inline capitalisation of a shouted address / name / bank SEGMENT in Fire prose (identifiers, acronyms, units, the quote untouched; Builder == model == DOCX == PDF); left-aligned Fire narrative bodies in DOCX and PDF (no stretched word gap), Engineering still justified; statement attribution by FIGURE (a bill-only / API-only figure, a range, conflicting timings), UNACCOUNTED / INCOMPLETE statements support nothing but keep their labelled section, COMPLETE pending ones support attributed drafts, the quote untouched by cleanup, FINAL refused |
++| `test_fire_ila_display_rules.py` | the Fire ILA display rules (2026-10-15): API DISPLAY PRECEDENCE (a present case-record value stays in its designated field -- period, type, place, dates, cause, estimate, claim number -- whatever a document, a cached field, a Builder value or a header echo says; the documentary reading kept in provenance / the policy analysis / a conflict; only an attributed `_api_display_overrides` record bound to the API value prints another; blank API locks nothing; amounts never cross roles; Engineering keeps the schedule's period); inline capitalisation of a shouted address / name / bank SEGMENT in Fire prose (identifiers, acronyms, units, the quote untouched; Builder == model == DOCX == PDF); left-aligned Fire narrative bodies in DOCX and PDF (no stretched word gap), Engineering still justified; statement attribution by FIGURE (a bill-only / API-only figure, a range, conflicting timings), UNACCOUNTED / INCOMPLETE statements support nothing but keep their labelled section, COMPLETE pending ones support attributed drafts, the quote untouched by cleanup, FINAL refused; the API place of loss is never taken as where the loss occurred or as proof of cover; the Fire presentation of About the Insured (stored value and Engineering unchanged); STATEMENT-ONLY claims with no figure (withheld / attributed / never our observation, one shared word or two place names never decide, a statement-only clock time, a surveyor edit named for review on the Builder read and at generation) |
+ | `test_fire_ila_presentation.py` | the Fire ILA presentation: Claim Details end LOSS CLAIMED + PROVISION AMOUNT (the formal claim or a status; never the estimate / gross / assessed / reserve; arithmetic discrepancy / scan-only -> Requires confirmation; a typed figure as typed); ONE Insured's Claim sentence; no excess inventory row (held internally), the undecided / conditional excess; no Sum Insured total counted twice; structured affected-item rows (two of one name, group headings with the verification status, no default quantity, no status as a specification, conditions as recorded / attributed, review issues); the claim bill's exact-decimal arithmetic; API values kept beside documentary readings (peril, place, appointment mail vs intimation date) and the API payload file untouched; location conflicts qualified; LOR status; the Fire-only narrative rules (and none outside Fire); Builder == model == DOCX == PDF, table values not justified, group headings kept with their first row |
+ | `test_human_narrative.py` | evidence-driven points in both departments, natural opener/attribution retention, micro-bullet grouping, cross-section repeat removal (never a section's last sentence, never the cause section's cited evidence) |
+ | `test_narrative_quality.py` | the shared AKG Human Surveyor Writing Contract, read-only quality gate, 12 loss/technical/evidence fixtures with owner/table/safety fact inventory, generation dispatcher with injected answers, bad/good wording examples, conservative repetition flags, manual text unchanged, no client metadata leakage |
+@@ -1108,7 +1108,10 @@
+   gives natural capitalisation to a run of upper-case tokens holding >= 2 shouted words inside a
+   mixed-case sentence (an address, a person / business / bank name); acronyms, identifier labels
+   (GSTIN, IFSC ...), units, identifiers glued to a digit and vowel-less tokens stay; never the quoted
+-  statement, never a surveyor's typed text, never another report family's keys.
++  statement, never a surveyor's typed text, never another report family's keys. The COMMON
++  `about_the_insured` gets it only in the Fire ILA's PRESENTATION (`compose_fire_ila` and the Fire
++  Builder hand-over copy, which `_builder_handed` reproduces, so its autosave is no edit); the stored
++  value and every other family's report keep the whole-sentence rule.
+ - **CASING.** Only SHOUTING text (>= 70% upper case) is restyled -- `style_prose`
+   (sentence case, abbreviation-safe sentences) for prose keys, `smart_title`
+   (per item for a comma list) for item / SI labels; protected acronyms
+@@ -1603,6 +1606,17 @@
+   `statement_fidelity.statement_facts`) keeps its event, time, approximation, negation and
+   kind of knowledge; never "we observed", never a verbatim copy; a translation review never
+   makes the account true; the quotation is complete.
++- **Statement-only content, figures or not** (`narrative_guard.testimony_only`, Fire ILA): a model
++  clause restating what ONLY the statement records -- two or more of its fact words (not only place
++  names; a godown is a warehouse) in ONE statement sentence and in no claim-document passage or
++  case-record value (`CASE_RECORD_KEYS` / API provenance; never a derived note or the policy
++  wording, which can quote the statement; About the Insured may also read the policy), or a clock
++  time only the statement states -- rests on the statement. Statement supports nothing ->
++  withheld (`TESTIMONY_ONLY_UNVERIFIED`, removal record + surveyor note); usable -> stands only
++  attributed ('According to the written statement on record, ...', `TESTIMONY_ATTRIBUTED`), never
++  as our observation. One shared word never decides; a figure found elsewhere never supports a time.
++  The surveyor's own text is never rewritten: it is named (`NARRATIVE_EDIT_REVIEW`, `review_edits`)
++  on the Builder read (saved edits, `_saved_edit_review`) and at generation (`release.narrative_edit_review`).
+ - **A surveyor-edited narrative section prints as typed** (the composer never re-cases it).
+ - **Automated statement checks** (`statement_fidelity.check`, evidence for the reviewer,
+   never a verification): source coverage (every segment incl. metadata accounts for the
+--- a/backend/api/report.py
++++ b/backend/api/report.py
+@@ -662,6 +662,27 @@
+             "evidence (%s) - review every narrative section" % type(e).__name__])
+ 
+ 
++def _review_fire_edits(session_id: str, fields: Dict[str, Any],
++                       prov: Dict[str, Any]) -> List[Dict[str, Any]]:
++    """Fire ILA, after the Builder's edits: a sentence the surveyor typed that states what
++    only the statement records is named (narrative_guard.review_edits, NARRATIVE_EDIT_REVIEW)
++    and printed as typed. Zero AI; a failure is logged, never raised into generation."""
++    try:
++        from backend.rag import narrative_guard as NG
++        if not any(str((prov.get(k) or {}).get("source") or "") in NG._MANUAL for k in NG.EDIT_REVIEW_KEYS):
++            return []
++        from backend.rag.doc_repo import load_repo
++        from backend.rag.repo_fill import _schedule_docs
++        repo = load_repo(session_id) or {}
++        if not str(repo.get("_cache_bundle") or "").strip():
++            return []
++        return NG.review_edits(fields, prov, NG.evidence_for(repo, fields, _schedule_docs(repo), prov,
++                                                             fire_ila=True))
++    except Exception as e:
++        log.warning("narrative edit review skipped: %s", e)
++        return []
++
++
+ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
+                               is_fsr, generate: bool = True) -> None:
+     dept = getattr(req, "department", "") or ""
+@@ -5536,6 +5557,13 @@
+     # ── Narrative sections ──────────────────────────────────────────────────
+     about = [p.strip() for p in _vary_we(_about_scrub(strip_heading_for(
+         "about_the_insured", _gc(raw.get("about_the_insured"))))).split("\n\n") if p.strip()]
++    if about and not _typed("about_the_insured"):
++        # the Fire ILA's PRESENTATION of the shared narrative (its copy here and the
++        # Builder's, never the stored COMMON value an Engineering report also reads): a
++        # shouted address / name segment takes natural capitalisation, as in every Fire
++        # prose section; the surveyor's own text prints as typed
++        about = [deshout_segments(p, keep=_STYLE_KEEP.get()) for p in about]
++        V["about_the_insured"] = "\n\n".join(about)
+     rec("About the Insured", "\n\n".join(about) or FIRE_USER_FILL, "about_the_insured" if about else "")
+     circ = _fire_drop_title(_fire_paras(raw.get("fire_circumstances"), _typed("fire_circumstances")),
+                             "CIRCUMSTANCES OF LOSS")
+@@ -6408,6 +6436,11 @@
+     out.update({k: vals.get(k, "") for k in FIRE_DERIVED_KEYS})
+     out.update({k: vals[k] for k in intro_keys})
+     out.update({k: vals[k] for k in _FIRE_SHOWN_DATA_KEYS if vals.get(k)})
++    if vals.get("about_the_insured"):
++        # the Fire presentation of the shared About the Insured (this hand-over's copy
++        # only: a read never writes, and an autosave of it is not an edit -- the same
++        # composition is what _builder_handed compares with)
++        out["about_the_insured"] = vals["about_the_insured"]
+     # what the surveyor reviews (never printed): each statement's state, and the
+     # affected-item rows' review issues
+     out["_statement_review"] = vals.get("_statement_review") or "[]"
+@@ -7022,6 +7055,10 @@
+             fields.update(_apply_fmt({k: fields[k] for k in _api_keys if k in fields}))
+         _reported_conflicts = _replace_notes(_reported_conflicts, _FIRE_API_CONFLICT_TAGS,
+                                              fire_api_conflicts(fields, prov))
++    # the surveyor's own narrative text prints as typed; what in it only the statement
++    # records is named to them (surveyor-only, never printed, never rewritten)
++    _edit_review = (_review_fire_edits(req.session_id, fields, prov)
++                    if _is_fire_ila(req.department, req.report_type) else [])
+ 
+     # The FINAL ILA occurrence asset, composed ONCE, here — after the manual
+     # edits and the Report Builder's selections, before the report object is
+@@ -7107,6 +7144,7 @@
+         "rejected_confirmations": _release["rejected"]}
+     if _is_fire_ila(req.department, req.report_type):
+         report["release"]["statement_blockers"] = _stmt_blockers
++        report["release"]["narrative_edit_review"] = _edit_review
+     report["custom_fields"]    = custom_fields
+     report["custom_sections"]  = custom_sections
+     report["hidden_sections"]  = hidden_sections
+@@ -11006,6 +11044,7 @@
+     pf = IngestionPipeline(session_id).get_report_prefetch(department) or {"status":"not_started"}
+     if pf.get("fields"):
+         _f = pf["fields"]
++        _sup: Dict[str, List[str]] = {}
+         if report_type and pf.get("status") == "ready":
+             # A READ: polled every few seconds by the Report Builder, so it must
+             # never pay for anything. It hands back the SAVED narrative asset when
+@@ -11033,12 +11072,40 @@
+         if pf.get("status") == "ready" and _is_fire_ila(department, report_type):
+             # SCREEN == REPORT: the Fire editor shows what the report prints.
+             _f = fire_builder_fields(_f, pf.get("field_provenance") or {}, _case_photos(session_id))
++            _f = _saved_edit_review(session_id, department, report_type, _f,
++                                    pf.get("field_provenance") or {}, _sup)
+             if "material_conflicts" in pf:   # incl. the API display conflicts
+                 from backend.rag.evidence_reconcile import material_conflicts as _mc2
+                 pf = dict(pf, material_conflicts=_mc2(_f))
+         pf = dict(pf, fields=_f)
+     return {"prefetch": pf}
+ 
++def _saved_edit_review(session_id: str, department: str, report_type: str,
++                       fields: Dict[str, Any], prov: Dict[str, Any],
++                       superseded: Dict[str, List[str]]) -> Dict[str, Any]:
++    """Fire ILA Builder read: a narrative section the surveyor SAVED that is a genuine
++    edit (it differs from what is handed and is no older model copy) is reviewed as
++    generation reviews it -- NARRATIVE_EDIT_REVIEW on the handed _coverage_notes, so the
++    reconciliation panel names it. A read: nothing written, nothing generated."""
++    try:
++        from backend.db.user_overrides_db import get_overrides, report_fields
++        from backend.rag.narrative_guard import EDIT_REVIEW_KEYS
++        saved = report_fields(get_overrides(session_id) or {}, department, report_type)
++        edits = {k: v for k, v in saved.items()
++                 if k in EDIT_REVIEW_KEYS and isinstance(v, str) and v.strip()
++                 and builder_value_changed(fields.get(k), v)
++                 and _fire_fp(v) not in set((superseded or {}).get(k) or ())}
++        if not edits:
++            return fields
++        f2, p2 = dict(fields, **edits), dict(prov or {}, **{k: {"source": "manual"} for k in edits})
++        if not _review_fire_edits(session_id, f2, p2):
++            return fields
++        return dict(fields, _coverage_notes=f2.get("_coverage_notes", ""))
++    except Exception as e:
++        log.debug("saved narrative edits not reviewed: %s", e)
++        return fields
++
++
+ def _saved_superseded_keys(session_id: str, department: str, report_type: str,
+                            superseded: Dict[str, List[str]]) -> List[str]:
+     """Keys whose value the Builder SAVED is a superseded model copy (an autosave,
+--- a/backend/rag/narrative_guard.py
++++ b/backend/rag/narrative_guard.py
+@@ -43,6 +43,9 @@
+              a letterhead's 'C Block Basement' -- records no loss fact).
+   EVENT      a DATE too: an intimation date must be the recorded date of intimation;
+              "immediately informed" / "exactly" need a record.
++  TESTIMONY  (Fire ILA) what ONLY the written statement records -- found by its fact
++             words and clock times, never by its figures alone -- stands only attributed
++             to a statement that supports testimony, else it is withheld (testimony_only).
+ 
+ PROPOSITIONS, not words. A sentence is split into ATOMIC claims (`clauses`); each
+ material claim is SUPPORTED (a passage records that very term / figure / event),
+@@ -66,8 +69,9 @@
+ # path (which only ever sees the already-guarded text) still names them.
+ REMOVED_KEY = "_narrative_removed"
+ NOTE_TAG = "NARRATIVE_CLAIM_REMOVED"
+-VERSION = "ng4"   # ng4: abbreviation-safe sentences; disputed identifiers / dates / OCR
++VERSION = "ng5"   # ng4: abbreviation-safe sentences; disputed identifiers / dates / OCR
+ #                   amounts; attribution checked; a sentence left dangling goes too
++#                   ng5: statement-only content checked with or without a figure (Fire ILA)
+ 
+ # ── Perils ──────────────────────────────────────────────────────────────────
+ _PERIL_CAUSE = {
+@@ -140,7 +144,9 @@
+                  unverified_amounts: Iterable[Any] = (),
+                  doc_labels: Optional[Dict[str, str]] = None,
+                  fire_ila: bool = False, appointment_dates: Iterable[Any] = (),
+-                 incident_premises: Iterable[str] = ()):
++                 incident_premises: Iterable[str] = (),
++                 record_values: Optional[Iterable[str]] = None,
++                 contract_passages: Sequence[Tuple[str, Optional[int], str]] = ()):
+         times = list(times)
+         # the Fire ILA profile's own rules (non-receipt of a document nobody requested,
+         # an accidental cause nobody recorded, a damage detail nobody recorded, a
+@@ -212,6 +218,14 @@
+         self.received = [_doc_tokens(x) for x in received if _doc_tokens(x)]
+         self.requested = [_doc_tokens(x) for x in requested if _doc_tokens(x)]
+         self.times = [t for t in times if isinstance(t, dict)]
++        # Fire ILA, statement-only content: what a source OTHER than the statement records
++        # -- the claim documents and the case record's own values (never a derived note,
++        # a reconciliation finding or the policy wording, which can quote the statement or
++        # name a fire-safety term) -- and, for About the Insured only, the policy schedule
++        self.record_values = [_clean(str(v)) for v in (values if record_values is None
++                                                       else record_values) if v]
++        self.contract_text = "\n".join(_clean(t) for _, _, t in contract_passages if str(t or "").strip())
++        self._t_index: Dict[str, Any] = {}
+ 
+     def records(self, rx: "re.Pattern") -> bool:
+         """True when a passage RECORDS the term: an occurrence that is not an option
+@@ -635,6 +649,202 @@
+     return re.sub(r"\s+", " ", str(t or "")).strip()[:n]
+ 
+ 
++# ── Statement-only content (Fire ILA) ────────────────────────────────────────
++# A clause restating what ONLY the written statement records rests on the statement,
++# whatever its figures: numbers are one signal, never the only one. It is found
++# deterministically, two ways --
++#   TERMS  two or more of its fact words -- not only place names -- recorded together
++#          in ONE statement sentence and by no claim document / case-record value ('the
++#          warehouse was filled with thick smoke' <- 'a large cloud of smoke was rising'
++#          in the godown);
++#   TIME   a clock time only the statement states ('at approximately 5:00 PM' <-
++#          'approximately 5 o'clock').
++# Such a clause stands only ATTRIBUTED to a statement that supports testimony
++# (COMPLETE or verified); one known incomplete / unaccounted supports nothing, so the
++# clause is withheld and recorded for review. A single shared word is never enough.
++TESTIMONY_ONLY = "TESTIMONY_ONLY_UNVERIFIED"
++TESTIMONY_UNATTRIBUTED = "TESTIMONY_UNATTRIBUTED"
++TESTIMONY_ATTRIBUTED = "TESTIMONY_ATTRIBUTED"
++# Words that state no fact of their own: function words, hedges, attribution /
++# knowledge verbs, location verbs and report vocabulary.
++_FACT_STOP = frozenset((
++    "about", "above", "according", "across", "after", "again", "against", "along", "already",
++    "also", "although", "among", "another", "approx", "approximately", "around", "away", "because",
++    "been", "before", "being", "below", "between", "both", "came", "come", "comes", "could",
++    "date", "dated", "days", "document", "documents", "does", "done", "during", "each",
++    "either", "even", "every", "further", "furthermore", "given", "have", "having", "hence",
++    "here", "however", "immediately", "informed", "insured", "insurer", "insurers", "into",
++    "just", "know", "known", "later", "located", "made", "make", "many", "mentioned", "more",
++    "most", "much", "near", "nearby", "nearly", "neither", "noted", "noticed", "observed",
++    "only", "onto", "other", "over", "place", "placed", "premise", "premises", "record",
++    "recorded", "records", "reportedly", "reported", "roughly", "said", "same", "seen",
++    "several", "should", "shall", "since", "situated", "some", "such", "stated", "states",
++    "statement", "still", "subsequently", "surveyor", "surveyors", "than", "that", "their",
++    "them", "then", "there", "thereafter", "therefore", "these", "they", "this", "those",
++    "through", "thus", "time", "told", "toward", "towards", "under", "until", "upon", "very",
++    "were", "what", "when", "where", "whether", "which", "while", "whom", "whose", "will",
++    "with", "within", "without", "would", "written", "found", "saw", "witnessed", "loss",
++    "claim", "claimed", "from", "your", "yours", "ours", "theirs", "itself", "himself",
++    "herself", "themselves", "myself", "ourselves", "might", "must", "cannot", "behind",
++    "beside", "besides", "beyond", "down", "else", "enough", "ever", "except", "inside",
++    "instead", "less", "like", "maybe", "never", "next", "none", "nothing", "once", "otherwise",
++    "outside", "perhaps", "quite", "rather", "really", "something", "soon", "though", "till",
++    "together", "unless", "whatever", "took", "take", "taken", "takes", "give", "gave", "gives",
++    "getting", "gets"))
++# Spelling variants of one fact word (premises: a godown IS a warehouse).
++_TERM_SYNONYMS = {"godown": ("godown", "warehouse"), "warehouse": ("godown", "warehouse")}
++# The case's PLACES name where something is, not what happened: two of them listed
++# together ('my showroom, godown and outlet are rented') state no fact of the clause
++# naming them, so a match needs at least one word that is not a place.
++_PLACE_WORDS = frozenset(("godown", "warehouse", "store", "storeroom", "factory", "plant",
++                          "showroom", "outlet", "shop", "office", "branch", "building", "workshop",
++                          "unit", "site", "house", "shed", "room"))
++_OCLOCK_RE = re.compile(r"\b(\d{1,2})\s*o['’]?\s*clock\b", re.I)
++# OUR observation: never re-attributed to a statement ('According to the statement, we observed')
++_OUR_OBS_RE = re.compile(r"\bwe\s+(?:\w+\s+){0,2}?(?:observed|noticed|found|saw|inspected|verified|"
++                         r"confirmed|recorded)\b|\bour\s+(?:\w+\s+){0,2}?(?:inspection|observation|"
++                         r"survey|verification)\b", re.I)
++
++
++def _singular(w: str) -> str:
++    """The singular of a plural fact word, never shorter than four letters ('keys' stays)."""
++    if len(w) > 5 and w.endswith("ies"):
++        return w[:-3] + "y"
++    if len(w) > 5 and re.search(r"(?:ss|x|z|ch|sh)es$", w):
++        return w[:-2]
++    if len(w) > 4 and w.endswith("s") and not w.endswith("ss"):
++        return w[:-1]
++    return w
++
++
++def _tkey(w: str) -> str:
++    """A spelling-insensitive key of a fact word: possessive, plural and British /
++    American spelling folded, the first six letters (a word and its inflections share
++    one: 'installed' / 'installation')."""
++    w = re.sub(r"['’]s$", "", str(w or "").lower())
++    w = _singular(w)
++    w = re.sub(r"our$", "or", w)          # neighbour / neighbor
++    w = re.sub(r"tre$", "ter", w)         # metre / meter
++    return w[:6]
++
++
++def _fact_words(text: str) -> List[str]:
++    """The fact words of a clause, in order, once each (>= 4 letters, not _FACT_STOP)."""
++    out = []
++    for w in re.findall(r"[a-z]+(?:['’][a-z]+)?", str(text or "").lower()):
++        w = re.sub(r"['’]s$", "", w)
++        if len(w) >= 4 and w not in _FACT_STOP and w not in out:
++            out.append(w)
++    return out
++
++
++def _key_index(text: str) -> Dict[str, set]:
++    """{first four letters: {keys}} of every word of `text` -- a fast prefix lookup."""
++    idx: Dict[str, set] = {}
++    for w in re.findall(r"[a-z]+(?:['’][a-z]+)?", str(text or "").lower()):
++        k = _tkey(w)
++        if len(k) >= 4:
++            idx.setdefault(k[:4], set()).add(k)
++    return idx
++
++
++def _has_word(idx: Dict[str, set], word: str) -> bool:
++    """True when the indexed text holds `word` (or a synonym), inflection-insensitive:
++    two keys match on their common prefix of at least four letters."""
++    for alt in _TERM_SYNONYMS.get(_singular(word), (word,)):
++        k = _tkey(alt)
++        for c in idx.get(k[:4], ()):
++            n = min(len(k), len(c))
++            if n >= 4 and k[:n] == c[:n]:
++                return True
++    return False
++
++
++def _clock_times(text: str) -> set:
++    """Every clock time a text states: '5:00 PM', '17.00 hrs', and 'N o'clock' (either
++    half of the day -- the statement's own words do not say which)."""
++    out = set(_times_in(text))
++    for m in _OCLOCK_RE.finditer(str(text or "")):
++        h = int(m.group(1))
++        out.update({(h % 24, 0)} | ({(h + 12, 0)} if h < 12 else set()))
++    return out
++
++
++def _t_sources(ev: "Evidence", section: str) -> Dict[str, Any]:
++    """Cached per Evidence: the index of what the non-statement sources record, its
++    clock times, and each statement sentence's index and times."""
++    key = "about" if section == "about_the_insured" else "loss"
++    hit = ev._t_index.get(key)
++    if hit is None:
++        other = "\n".join([ev.text] + ev.record_values + ([ev.contract_text] if key == "about" else []))
++        hit = {"index": _key_index(other),
++               "times": _clock_times(other) | {tuple(t.get("hm") or ()) for t in ev.times if t.get("hm")},
++               "statement": [(st, _key_index(st), _clock_times(st)) for st in ev.statement_sentences]}
++        ev._t_index[key] = hit
++    return hit
++
++
++def testimony_only(claim: str, ev: "Evidence", section: str = "") -> Optional[Dict[str, Any]]:
++    """Fire ILA: {terms, times, statement} when `claim` restates what only the written
++    statement on record records -- two or more of its fact words (not only place names)
++    found together in ONE statement sentence and in no claim document / case-record
++    value, or a clock time only the statement states. None otherwise (no statement, a
++    non-Fire report, a single shared word). Pure; a claim with no figure is checked too."""
++    if not ev.fire_ila or not ev.statement_sentences:
++        return None
++    src = _t_sources(ev, section)
++    words = [w for w in _fact_words(claim) if not _has_word(src["index"], w)]
++    times = [t for t in _times_in(claim) if t not in src["times"]]
++    if not (words or times):
++        return None
++    best = None
++    for st, idx, st_times in src["statement"]:
++        hw = [w for w in words if _has_word(idx, w)]
++        ht = [t for t in times if t in st_times]
++        terms = len(hw) >= 2 and any(_singular(w) not in _PLACE_WORDS for w in hw)
++        if (terms or ht) and (best is None or len(hw) + len(ht) > best[0]):
++            best = (len(hw) + len(ht), hw, ht, st)
++    if not best:
++        return None
++    return {"terms": best[1], "times": ["%02d:%02d" % t for t in best[2]], "statement": best[3]}
++
++
++def _testimony_issue(s: str, ev: "Evidence", section: str, attributed: bool
++                     ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
++    """(statement-only content, the reason it does not stand as written). The reason is
++    None when there is no such content, or when the clause keeps it attributed to a
++    statement that supports testimony (COMPLETE or verified)."""
++    tm = testimony_only(s, ev, section)
++    if not tm:
++        return None, None
++    what = ", ".join(["'%s'" % w for w in tm["terms"]] + tm["times"])
++    if not ev.testimony:
++        return tm, ("%s (only the written statement on record records %s; its completeness is not "
++                    "established, so it supports nothing)" % (TESTIMONY_ONLY, what))
++    if attributed:
++        return tm, None
++    return tm, ("%s (only the written statement on record records %s; stated as an established fact)"
++                % (TESTIMONY_UNATTRIBUTED, what))
++
++
++_LOWER_FIRST = frozenset(("a", "an", "the", "upon", "on", "at", "in", "during", "after", "before",
++                          "when", "while", "it", "this", "that", "these", "those", "there", "his",
++                          "her", "their", "its", "some", "several", "many", "one", "two", "three",
++                          "by", "from", "as", "following", "subsequently", "thereafter", "then"))
++
++
++def _attribute_to_statement(s: str) -> str:
++    """'According to the written statement on record, ...' + the sentence -- '' when it
++    already names a source or states OUR observation (never 'the statement says we saw')."""
++    s = s.strip()
++    if not s or _ATTR_LEAD.search(s[:60]) or _OUR_OBS_RE.search(s):
++        return ""
++    first = re.match(r"[A-Za-z]+", s)
++    if first and first.group(0).lower() in _LOWER_FIRST and s[1:2].islower():
++        s = s[0].lower() + s[1:]
++    return "According to the written statement on record, " + s
++
++
+ def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: bool = False
+               ) -> Tuple[List[str], List[Dict[str, Any]], Optional[str]]:
+     """(claim types, support sources, reason) of ONE claim. The reason is the first
+@@ -862,6 +1072,17 @@
+             types.append("event:actor")
+             return types, srcs, ("EVENT_ACTOR_CHANGED (a time the insured / a witness recorded is not "
+                                  "the surveyor's own observation)")
++    if ev.fire_ila and ev.statement_sentences:
++        # what only the written statement records, with or without a figure (Fire ILA)
++        tm, why_t = _testimony_issue(s, ev, section, attributed)
++        if tm:
++            if why_t:
++                types.append("testimony")
++                return types, srcs, why_t
++            testimony[0] = True
++            srcs.append({"claim": "testimony", "testimony": True,
++                         "document": ev.testimony[0][0], "page": ev.testimony[0][1],
++                         "excerpt": _excerpt(tm["statement"])})
+     why = _testimony_lock(s, ev) if attributed else None
+     if why:
+         types.append("testimony")
+@@ -1021,6 +1242,13 @@
+     why = _check(s, ev, perils, section)
+     if not why:
+         return s, None
++    if why.startswith(TESTIMONY_UNATTRIBUTED):
++        # Fire ILA: what only a statement that supports testimony records stands only as
++        # ITS account -- the whole sentence attributed to it, else withheld
++        new = _attribute_to_statement(s)
++        if new and not _check(new, ev, perils, section):
++            return new, why.replace(TESTIMONY_UNATTRIBUTED, TESTIMONY_ATTRIBUTED, 1).replace(
++                "stated as an established fact", "attributed to it")
+     parts = clauses(s)
+     if why.startswith("EVENT_TIME_RELABELLED") and len(parts) == 1:
+         # the recorded event, under its own name, in place of the relabelled one
+@@ -1664,6 +1892,42 @@
+         or "").replace(";", ",") + ")") for r in removed]
+     if prev or notes:
+         fields["_coverage_notes"] = "; ".join(prev + notes)
++    return recs + review_edits(fields, prov, ev)
++
++
++EDIT_TAG = "NARRATIVE_EDIT_REVIEW"
++_MANUAL = ("manual", "user", "user_saved")
++# the narrative sections a surveyor edits: the guarded ones, and the Fire Builder's
++# Observations (the model's points plus the composed ones, edited as one text)
++EDIT_REVIEW_KEYS = GUARDED_KEYS + ("fire_observations_final",)
++
++
++def review_edits(fields: Dict[str, Any], prov: Dict[str, Any], ev: Evidence,
++                 keys: Sequence[str] = EDIT_REVIEW_KEYS) -> List[Dict[str, Any]]:
++    """The surveyor's OWN text (manual provenance) is never rewritten; a sentence of it
++    stating as fact what only an unusable statement records -- or, unattributed, what
++    only a usable one records -- is named to the surveyor (NARRATIVE_EDIT_REVIEW in
++    _coverage_notes, surveyor-only) and printed as typed. Replaces its own notes."""
++    recs: List[Dict[str, Any]] = []
++    for k in keys:
++        v = fields.get(k)
++        if not (isinstance(v, str) and v.strip()
++                and str(((prov or {}).get(k) or {}).get("source") or "") in _MANUAL):
++            continue
++        for ln in v.split("\n"):
++            m = _LEAD_RE.match(ln)
++            for sent in _sentences(ln[m.end():] if m else ln):
++                sent = sent.strip()
++                why = _testimony_issue(sent, ev, k, bool(_ATTRIB_RE.search(sent)))[1] if sent else None
++                if why:
++                    recs.append({"section": k, "text": sent, "status": "review", "reason": why})
++    notes = ["%s: %s - '%s' (%s, the edit is printed as typed)" % (
++        EDIT_TAG, r["section"], re.sub(r"[;\s]+", " ", r["text"])[:140], r["reason"].replace(";", ","))
++        for r in recs]
++    prev = [n.strip() for n in str(fields.get("_coverage_notes") or "").split(";")
++            if n.strip() and not n.strip().startswith(EDIT_TAG)]
++    if notes or len(prev) != len([n for n in str(fields.get("_coverage_notes") or "").split(";") if n.strip()]):
++        fields["_coverage_notes"] = "; ".join(prev + notes)
+     return recs
+ 
+ 
+@@ -1790,7 +2054,22 @@
+             v = str((r or {}).get("value") or "") if isinstance(r, dict) else ""
+             if v and place and not location_match(place, v)[0]:
+                 inc_prem |= {w for w in re.findall(r"[a-z]+", v.lower()) if w in _PREMISES_SYNONYMS}
++    # what a source other than the statement records (statement-only content, Fire ILA):
++    # the case record's own values -- never a derived note that can quote the statement --
++    # and, for About the Insured, the policy documents' text
++    record = [str(v) for k, v in (fields or {}).items() if isinstance(v, (str, int, float))
++              and (k in CASE_RECORD_KEYS
++                   or str(((prov or {}).get(k) or {}).get("source") or "") in ("website_api", "api"))]
++    ex_docs = {str(x).strip() for x in exclude_docs}
++    contract = ([(d, p, t) for d, p, t in passages_from_bundle(str((repo or {}).get("_cache_bundle") or ""))
++                 if d in ex_docs]
++                # the policy as READ (its structured particulars): the bundle may carry no policy
++                # text at all, and a financier / occupancy the statement also names is still the
++                # policy's fact
++                + [("policy", None, str((fields or {}).get(k))) for k in POLICY_FACT_KEYS
++                   if str((fields or {}).get(k) or "").strip()]) if fire_ila else []
+     return Evidence(passages, values, qty, received, requested, times, incident_premises=inc_prem,
++                    record_values=record, contract_passages=contract,
+                     testimony=testimony, intimation_dates=intim,
+                     statement_text="\n".join(str(v or "") for k, v in (fields or {}).items()
+                                              if is_text_key(k)),
+@@ -1810,6 +2089,16 @@
+ 
+ # The case-record keys that hold the date the loss was intimated to the insurer.
+ INTIMATION_DATE_KEYS = ("date_of_intimation", "intimation_date")
++# The case record's own keys (case_api's mapping of the website API claim record): a
++# source other than the statement whatever the provenance map says.
++CASE_RECORD_KEYS = frozenset((
++    "insured", "insurer", "ref_no", "date_of_appointment", "date_of_intimation", "policy_no",
++    "type_of_policy", "policy_period", "insurer_claim_no", "appointed_by", "date_of_survey",
++    "held_in_presence_of", "location_of_loss", "date_of_loss", "md_intimated_loss",
++    "cause_of_loss_brief", "intimate_person", "insured_claim_no"))
++# The policy's facts as read from the contract (deterministic, never the claim narrative):
++# a source of About the Insured, never of a loss fact.
++POLICY_FACT_KEYS = ("policy_particulars", "fire_policy_occupancy", "fire_risk_location", "fire_si_rows")
+ 
+ 
+ # ── Typed event times ───────────────────────────────────────────────────────
+@@ -1891,4 +2180,8 @@
+     assert _check("A copy of the Udyam Certificate was received.", ev, fl, "x")
+     assert _check("The loss was intimated on 02-10-2026 at 06:00 AM.", ev, fl, "x")
+     assert sum_quantities([(20, "packets"), (124, "pcs"), (8, "pkt")]) == {"pkt": 28.0, "pcs": 124.0}
++    st = Evidence([("JIR", 1, "Fire at the shop; stock burnt.")], fire_ila=True, statement_pending=True,
++                  statement_text="I saw thick black smoke rising from the rear shed.")
++    assert _check("Thick black smoke was rising from the rear shed.", st, {"fire"}, "x")   # no figure
++    assert not _check("Stock was burnt at the shop.", st, {"fire"}, "x")
+     print("narrative_guard self-check OK")
+--- a/tools/test_fire_ila_display_rules.py
++++ b/tools/test_fire_ila_display_rules.py
+@@ -22,6 +22,13 @@
+      figure; an UNACCOUNTED / INCOMPLETE statement supports no summary but keeps its
+      section with specific labels; a COMPLETE pending statement supports attributed
+      draft summaries; ordinary cleanup never changes the quotation; FINAL is refused.
++  E  STATEMENT-ONLY NARRATIVE CLAIMS WITH NO FIGURE: a model sentence restating what only
++     the written statement records (two of its fact words in one statement sentence, not
++     only place names, or a clock time only the statement states) is withheld when the
++     statement supports nothing, attributed to it when it does, never 'our observation';
++     a claim document recording the fact keeps it; one shared word or two place names
++     never decide; a surveyor's edit prints as typed and is named for review (Builder
++     read and generation); the statement section and its quotation are untouched.
+ """
+ import copy
+ import json
+@@ -200,6 +207,29 @@
+ etx = FX.flat(FX.docx_text(edx))
+ ok("01-07-2025" in etx and "01-04-2026" not in etx and "fire_ila" not in erep,
+    "A14 Engineering ILA unchanged: the schedule's period prints")
++# display precedence is not verification: the case record's place of loss equals the
++# policy's risk address while a claim document records the incident elsewhere, or no
++# claim document records the site at all -- the analysis concludes neither
++for _inc, _want in (([{"document": "07-Fire Service Report.pdf", "doc_type": "GENERAL", "pages": "1",
++                       "value": "Qzz Godown, Plot 44, Qzz Nagar, Faridabad"}],
++                     "records the incident at “Qzz Godown, Plot 44, Qzz Nagar, Faridabad”"),
++                    ([], "no claim document separately records the site of the incident")):
++    pcase = FX.fire_case()
++    PF, PP = pcase["fields"], pcase["prov"]
++    PF["location_of_loss"], PP["location_of_loss"] = PF["fire_risk_location"], {"source": "website_api"}
++    PF["_incident_locations"] = json.dumps(_inc)
++    m15 = R.compose_fire_ila({"raw_fields": R._apply_fmt(dict(PF)), "field_provenance": PP})
++    pur15 = {x["title"]: " ".join(x["paras"]) for s in m15["sections"] if s["key"] == "purview"
++             for x in s["subsections"]}
++    rows15 = {r["label"]: r["value"] for s in m15["sections"] if s["key"] == "claim_details" for r in s["rows"]}
++    pl = pur15["PLACE (RISK LOCATION)"]
++    ok(rows15["PLACE OF LOSS"].startswith("Plot 9, Sector 4") and _want in pl and "matches" not in pl
++       and pl.count("occurred at") == pl.count("Whether the loss occurred at the insured risk location "
++                                               "requires confirmation"),
++       "A15 the case record's place is displayed, never taken as where the loss occurred (%s): %r"
++       % ("a document records another site" if _inc else "no document records the site", pl[-170:]))
++    ok(not re.search(r"\b(?:is|are|stands)\s+covered\b|\bfalls\s+within\s+the\s+cover", pur15["PROPERTY (ITEM COVERED)"]),
++       "A15 ... and display precedence is never proof of cover: %r" % pur15["PROPERTY (ITEM COVERED)"][-160:])
+ 
+ # ═══ B. Inline capitalisation ════════════════════════════════════════════════
+ print("\nB. Inline capitalisation (Fire ILA)")
+@@ -255,6 +285,49 @@
+ erep2 = BH.generate(edited)
+ ok(ADDR in " ".join(next(s for s in erep2["fire_ila"]["sections"] if s["key"] == "observations")["items"]),
+    "B10 a surveyor's own edit prints as typed")
++# About the Insured is the SHARED narrative (an Engineering report of the same case reads
++# it): the Fire ILA restyles its own presentation -- the Builder's copy and the report --
++# never the stored value, never another family's report
++ABOUT = ("Qzvolt Motors is a proprietorship concern engaged in the sale of electric scooters, with its "
++         "principal place of business at FLAT NO - 03, QZZIT COMPLEX, PAKRI, QZZRAH, BIHAR 802301, and is "
++         "registered under GST as 07QZZPQ1234Q1Z5.")
++WANT_A = "Flat No - 03, Qzzit Complex, Pakri, Qzzrah, Bihar 802301"
++GST_DOC = "06-GST Certificate.pdf"
++GST_TXT = ("\n===== DOCUMENT: %s (TYPE: GENERAL) =====\n[p1]\nGST registration certificate: Qzvolt Motors, "
++           "proprietorship, sale of electric scooters; principal place of business FLAT NO - 03, QZZIT COMPLEX, "
++           "PAKRI, QZZRAH, BIHAR 802301; GSTIN 07QZZPQ1234Q1Z5.\n" % GST_DOC)
++acase = FX.fire_case()
++acase["fields"]["about_the_insured"] = ABOUT
++acase["repo"]["documents"][GST_DOC] = {"doc_type": "GENERAL"}
++acase["repo"]["_cache_bundle"] += GST_TXT
++AH = FX.Harness(acase, "zqx_fire_about")
++AH.prepare_narrative()
++ah = AH.handed()
++ok(WANT_A in ah["about_the_insured"] and "07QZZPQ1234Q1Z5" in ah["about_the_insured"]
++   and "GST" in ah["about_the_insured"], "B11 the Fire Builder is handed About the Insured in natural "
++   "capitalisation, GSTIN / acronym untouched: %r" % ah["about_the_insured"][60:200])
++arep = AH.generate(dict(ah))
++about_m = " ".join(next(s for s in arep["fire_ila"]["sections"] if s["key"] == "about")["paras"])
++adtx, aptx, _, _ = texts(AH, arep)
++ok(WANT_A in about_m and WANT_A in adtx and WANT_A in aptx and "QZZIT" not in adtx + aptx
++   and "07QZZPQ1234Q1Z5" in adtx and "07QZZPQ1234Q1Z5" in aptx, "B11 Builder == model == DOCX == PDF")
++ok(str((arep["field_provenance"].get("about_the_insured") or {}).get("source")) not in ("manual", "user", "user_saved"),
++   "B11 the handed copy posted back is not a surveyor edit")
++ok("QZZIT COMPLEX" in arep["raw_fields"]["about_the_insured"] and acase["fields"]["about_the_insured"] == ABOUT,
++   "B11 the shared stored narrative is not re-cased (prefetch / report data keep the source text)")
++arep2 = AH.generate(dict(ah, about_the_insured=ABOUT))
++ok("FLAT NO - 03, QZZIT COMPLEX" in " ".join(next(s for s in arep2["fire_ila"]["sections"]
++                                                  if s["key"] == "about")["paras"]),
++   "B11 a surveyor's own About the Insured prints as typed")
++ecase2 = FX.eng_case("ILA")
++ecase2["fields"]["about_the_insured"] = ABOUT
++ecase2["repo"]["documents"][GST_DOC] = {"doc_type": "GENERAL"}
++ecase2["repo"]["_cache_bundle"] += GST_TXT
++EH2 = FX.Harness(ecase2, "zqx_eng_about")
++EH2.prepare_narrative()
++erep3 = EH2.generate(dict(EH2.handed()))
++ok("FLAT NO - 03, QZZIT COMPLEX" in FX.flat(FX.docx_text(EH2.render(erep3)[0])),
++   "B11 the Engineering ILA of the same text is unchanged (the whole-sentence rule only)")
+ 
+ # ═══ C. Alignment ════════════════════════════════════════════════════════════
+ print("\nC. Alignment")
+@@ -443,5 +516,157 @@
+    "D11 the quotation survives ordinary narrative cleanup unchanged")
+ ok(FX.NET["calls"] == 0, "D zero provider / network calls")
+ 
++# ═══ E. Statement-only narrative claims with no figure ═══════════════════════
++print("\nE. Statement-only narrative claims (no numbers, no technical units)")
++STMT_E = ("I reached the store room after the call. I saw thick black smoke rising from the rear shed. "
++          "A small fire extinguisher kept in the shed melted in the fire. My shop, store and shed are all "
++          "taken on rent. At about 9.30 pm the night watchman locked the gate.")
++CLAIM_E = [("qz-intimation.pdf", 1, "Fire intimation: fire at the insured's premises; stock damaged."),
++           ("qz-list.pdf", 1, "Damaged items list: 9 cartons and 30 packets of stock damaged.")]
++LBL_E = {"qz-intimation.pdf": "claim intimation", "qz-list.pdf": "list of damaged items"}
++evE = NG.Evidence(CLAIM_E, fire_ila=True, statement_pending=True, statement_text=STMT_E, doc_labels=LBL_E)
++
++
++def gE(s, ev=None, k="fire_circumstances"):
++    return NG.guard_text(s, ev or evE, {"fire"}, k)
++
++
++SMOKE = "On arrival, thick black smoke was seen rising from the rear shed."
++EXT = "The shed had a small fire extinguisher, which was lost during the fire."
++for s in (SMOKE, EXT):
++    new, recs = gE(s)
++    why = " ".join(str(r.get("reason") or "") for r in recs)
++    ok(not NG.claim_figures(s) and new == "" and NG.TESTIMONY_ONLY in why,
++       "E1 a figure-free sentence only the unusable statement records is withheld: %r -> %r" % (s[:40], why[:110]))
++_godown = NG.Evidence(CLAIM_E, fire_ila=True, statement_pending=True, doc_labels=LBL_E, statement_text=(
++    "After that I saw that fire had broken out in the warehouse and a large cloud of smoke was rising."))
++ok(gE("Upon arrival, the insured observed that the godown was filled with thick smoke.", _godown)[0] == "",
++   "E1 the same fact in other words (a godown IS a warehouse) is still the statement's")
++evE2 = NG.Evidence(CLAIM_E + [("qz-brigade.pdf", 1, "Fire service report: thick black smoke was rising from the "
++                                                    "rear shed when the crew arrived.")],
++                   fire_ila=True, statement_pending=True, statement_text=STMT_E,
++                   doc_labels=dict(LBL_E, **{"qz-brigade.pdf": "fire service report"}))
++ok(gE(SMOKE, evE2)[0] == SMOKE, "E2 a claim document recording the same fact keeps the sentence")
++for s, why in (("Smoke was seen near the ceiling of the shop during our inspection.", "one shared word"),
++               ("The insured's shop and store were not part of our inspection.", "two place names only")):
++    ok(gE(s)[0] == s, "E3 never decided by %s: %r" % (why, s))
++s5 = "The incident began at about 9:30 PM."
++new5, recs5 = gE(s5)
++ok(new5 == "" and "21:30" in " ".join(str(r.get("reason") or "") for r in recs5),
++   "E4 a clock time only the statement states is withheld -- 9 and 30 found elsewhere (a carton / packet "
++   "count) do not support it")
++evE4 = NG.Evidence(CLAIM_E + [("qz-intim2.pdf", 1, "Fire noticed at 21:30 hrs by the neighbours.")],
++                   fire_ila=True, statement_pending=True, statement_text=STMT_E, doc_labels=LBL_E)
++ok(gE(s5, evE4)[0] == s5, "E4 ... and kept where a claim document records that time")
++ok(gE("The fire reportedly spread from the rear shed with thick black smoke.")[0] == "",
++   "E5 a vague attribution ('reportedly') to an unusable statement supports nothing")
++evU = NG.Evidence(CLAIM_E, fire_ila=True, testimony=[("qz-stmt.pdf", 1, STMT_E)], doc_labels=LBL_E)
++new6, recs6 = gE(SMOKE, evU)
++ok(new6 == "According to the written statement on record, on arrival, thick black smoke was seen rising "
++          "from the rear shed." and any(str(r.get("reason") or "").startswith(NG.TESTIMONY_ATTRIBUTED)
++                                       for r in recs6),
++   "E6 a usable (COMPLETE / verified) statement: the unattributed fact stands only as its account: %r" % new6)
++s6b = "The insured stated that thick black smoke was rising from the rear shed."
++ok(gE(s6b, evU)[0] == s6b, "E6 an attributed statement fact stays as written")
++ok(gE("We observed thick black smoke rising from the rear shed.", evU)[0] == "",
++   "E6 a statement-only fact is never 'our observation', and never 'the statement says we observed'")
++# the policy as READ is a source of About the Insured (never of a loss fact): a financier the
++# statement also names, with no policy text in the narrative bundle
++_fe = {"fire_statement": json.dumps({"statements": [{"source_document": "qz-stmt.pdf", "source_pages": "1",
++                                                     "translation_english": STMT_E + " I took a cash credit loan "
++                                                     "from Qzbank Nagar branch."}]}),
++       "fire_eyewitness": STMT_E + " I took a cash credit loan from Qzbank Nagar branch.",
++       "policy_particulars": json.dumps({"primary": {"financiers": ["Qzbank Nagar branch (cash credit)"]}})}
++_evp = NG.evidence_for({"_cache_bundle": "===== DOCUMENT: qz-intimation.pdf (TYPE: INTIMATION) =====\n[p1]\n"
++                                         "Fire intimation: fire at the insured's premises.\n"}, _fe, prov={},
++                       fire_ila=True)
++FIN = "The insured has a cash credit loan from Qzbank Nagar branch."
++ok(NG.guard_text(FIN, _evp, {"fire"}, "about_the_insured")[0] == FIN
++   and NG.guard_text(FIN, _evp, {"fire"}, "fire_circumstances")[0] == "",
++   "E1 the policy's own particulars support About the Insured, never a loss section")
++evN = NG.Evidence(CLAIM_E, fire_ila=False, statement_pending=True, statement_text=STMT_E)
++ok(NG.guard_text(SMOKE, evN, {"fire"}, "ila_occurrence")[0] == SMOKE,
++   "E7 other report families are unchanged (no statement contract there)")
++f9 = {"fire_circumstances": SMOKE + " " + EXT, "_coverage_notes": "OTHER_NOTE: kept"}
++NG.apply(f9, {"fire_circumstances": {"source": "manual"}}, evE)
++ok(f9["fire_circumstances"] == SMOKE + " " + EXT and f9["_coverage_notes"].count(NG.EDIT_TAG) == 2
++   and "OTHER_NOTE: kept" in f9["_coverage_notes"] and NG.NOTE_TAG not in f9["_coverage_notes"],
++   "E8 a surveyor's edit is never rewritten; each statement-only sentence is named for review")
++NG.apply(f9, {"fire_circumstances": {"source": "manual"}}, evE)
++ok(f9["_coverage_notes"].count(NG.EDIT_TAG) == 2, "E8 ... its notes replaced, never accumulated")
++f10 = {"fire_observations_final": "• " + SMOKE}
++NG.review_edits(f10, {"fire_observations_final": {"source": "manual"}}, evE)
++ok(NG.EDIT_TAG in f10.get("_coverage_notes", "") and f10["fire_observations_final"] == "• " + SMOKE,
++   "E8 ... the Builder's Observations text too")
++# the real path: an older statement record (completeness UNACCOUNTED) and a model sentence
++# restating, with no figure, what only that statement records
++KEYS_S = "The shutter keys were handed over to the manager."
++_circ = FX.FIRE_NARRATIVE["fire_circumstances"]
++FX.FIRE_NARRATIVE["fire_circumstances"] = _circ + "\n\n" + KEYS_S
++try:
++    vcase = FX.fire_case(statement_answer=FX.STATEMENT_HI_ANSWER, statement_source="Statement page image.")
++    VH = FX.Harness(vcase, "zqx_fire_stmt_only")
++    VH.prepare_narrative()
++    _vp = glob.glob(os.path.join(TMP, "uploads", "zqx_fire_stmt_only", "reports", "ILA.narrative.json"))[0]
++    _va = json.load(open(_vp, encoding="utf-8"))
++    _vc = SF.container(_va.get("fire_statement"))
++    for r in _vc["statements"]:
++        r.pop("completeness", None)
++        r.setdefault("fidelity", {}).pop("complete_source_coverage", None)
++    _va["fire_statement"] = (json.dumps(_vc, ensure_ascii=False)
++                             if isinstance(_va.get("fire_statement"), str) else _vc)
++    json.dump(_va, open(_vp, "w", encoding="utf-8"), ensure_ascii=False)
++    vh = VH.handed()
++    cont_v = SF.container(vh.get("fire_statement"))
++    for r in cont_v["statements"]:
++        r.pop("completeness", None)
++        r.setdefault("fidelity", {}).pop("complete_source_coverage", None)
++    vh["fire_statement"] = json.dumps(cont_v, ensure_ascii=False)
++    vrep = VH.generate(dict(vh))
++    vdtx, vptx, _, _ = texts(VH, vrep)
++    circ_m = " ".join(next(s for s in vrep["fire_ila"]["sections"] if s["key"] == "circumstances")["paras"])
++    ok("shutter keys" not in (vh.get("fire_circumstances") or "").lower() and "shutter keys" not in circ_m.lower()
++       and "shutter keys" not in vdtx.lower() and "shutter keys" not in vptx.lower(),
++       "E9 withheld everywhere: Builder, model, DOCX, PDF")
++    _rm = (vrep["raw_fields"].get("_narrative_removed") or "") + (vrep["raw_fields"].get("_coverage_notes") or "")
++    ok("shutter keys" in _rm.lower() and ("TESTIMONY_ONLY_UNVERIFIED" in _rm or "TESTIMONY_UNVERIFIED" in _rm),
++       "E9 ... and recorded for review (removal record, surveyor note)")
++    vsec = next(s for s in vrep["fire_ila"]["sections"] if s["key"] == "eyewitness")
++    vblk = R._statement_blocks(vsec)[0]
++    ok(" ".join(vblk["quote"]) == " ".join(R._fire_statement_paras(FX.STATEMENT_HI_EN))
++       and SF.DRAFT_NOTE in vblk["note"] and any("Completeness not established" in n for n in vblk["note"]),
++       "E9 the statement section keeps the complete candidate translation as a labelled draft")
++    # a COMPLETE (English, read word for word) statement: the same sentence is its account
++    ccase = FX.fire_case()
++    CH = FX.Harness(ccase, "zqx_fire_stmt_attr")
++    CH.prepare_narrative()
++    ch = CH.handed()
++    crep = CH.generate(dict(ch))
++    cdtx, cptx, _, _ = texts(CH, crep)
++    attr = "According to the written statement on record, the shutter keys were handed over to the manager."
++    ok(attr in (ch.get("fire_circumstances") or "") and attr in FX.flat(cdtx) and attr in FX.flat(cptx),
++       "E10 a usable statement: printed attributed to it, Builder == DOCX == PDF")
++    # the surveyor types the same fact as established: printed as typed, named for review --
++    # in the Builder (a saved edit, read) and at generation (the release record)
++    import backend.db.user_overrides_db as UO              # noqa: E402
++    _typed_c = "The fire was first seen in the rear store. " + KEYS_S
++    _get = UO.get_overrides
++    UO.get_overrides = lambda *a, **k: {"report_field_overrides": {"fire:ILA": {"fire_circumstances": _typed_c}}}
++    try:
++        vh2 = VH.handed()
++    finally:
++        UO.get_overrides = _get
++    ok(NG.EDIT_TAG in (vh2.get("_coverage_notes") or "") and "shutter keys" in (vh2.get("_coverage_notes") or ""),
++       "E11 a saved surveyor edit stating a statement-only fact is named in the Builder's reconciliation notes")
++    erep9 = VH.generate(dict(vh, fire_circumstances=_typed_c))
++    circ9 = " ".join(next(s for s in erep9["fire_ila"]["sections"] if s["key"] == "circumstances")["paras"])
++    rev9 = erep9["release"].get("narrative_edit_review") or []
++    ok(KEYS_S in circ9 and any("shutter keys" in r["text"] for r in rev9)
++       and NG.EDIT_TAG in (erep9["raw_fields"].get("_coverage_notes") or ""),
++       "E11 at generation: printed as typed, recorded for review (release record + surveyor note)")
++finally:
++    FX.FIRE_NARRATIVE["fire_circumstances"] = _circ
++ok(FX.NET["calls"] == 0, "E zero provider / network calls")
++
+ print("\nfire ila display rules: %d checks, %d failed" % (CHECKS, len(FAILS)))
+ sys.exit(1 if FAILS else 0)
+--- a/tools/test_narrative_quality.py
++++ b/tools/test_narrative_quality.py
+@@ -260,7 +260,8 @@
+ ok("99 feet" not in " ".join(ev.values), "quality findings excluded from evidence")
+ # ng4 (2026-10-12): abbreviation-safe sentences, negation-aware document status, disputed
+ # identifiers / event dates / scanned amounts, attribution checked, dangling sentences.
+-ok(NG.VERSION == "ng4", "ng4 authority (the post-real-test guard rules)")
++# ng5 (2026-10-15): statement-only content checked with or without a figure (Fire ILA).
++ok(NG.VERSION == "ng5", "ng5 authority (the post-real-test guard rules + statement-only content)")
+ 
+ # Prompt wiring through the real generation dispatcher; all calls are stubbed.
+ class Router:

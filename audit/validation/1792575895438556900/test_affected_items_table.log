@@ -1,0 +1,106 @@
+T1. Columns, chosen once
+  ok   T1 2 columns: names only
+  ok   T1 3 columns: + specification
+  ok   T1 3 columns: + quantity
+  ok   T1 4 columns
+  ok   T1 5 columns: + sourced condition
+  ok   T1 location-driven fifth column (no condition, no spec)
+  ok   T1 never a sixth: location folds into particulars
+  ok   T1 'Main entrance, 20 x 80 mm'
+  ok   T1 four-column targets (S. No. floor 9%)
+  ok   T1 five-column targets (S. No. floor 9%)
+  ok   T1 every variant fills the width
+  ok   T1 at most five columns
+
+T2. Missing cells, nothing invented
+  ok   T2 a missing quantity prints '—' (never '1 No.' / Nil / N/A)
+  ok   T2 'not quantified' kept as written
+  ok   T2 S. No. runs 1..n
+  ok   T2 no quantity anywhere -> no quantity column
+  ok   T2 S. No. centred, item left
+
+T3. Legacy bullet text
+  ok   T3 items separated; the summary name line is not a row (its names are rows)
+  ok   T3 item / specification / quantity / condition separated
+  ok   T3 group + location kept
+  ok   T3 a sub-bullet joins its item's particulars
+  ok   T3 a population with its subsets stays whole
+  ok   T3 an unstructured line stays whole in one cell (no guess, no loss)
+  ok   T3 text round trip (location folds into particulars)
+
+T4. Observations are findings, not inventory
+  ok   T4 the inventory sentence goes, every finding stays
+
+T5. Fire ILA
+  ok   T5 Fire ILA the Builder is handed the table (5 rows)
+  ok   T5 Fire ILA untouched: report rows == Builder rows
+  ok   T5 Fire ILA 1 rows: every Builder cell prints in PDF and DOCX
+  ok   T5 Fire ILA 2 rows: every Builder cell prints in PDF and DOCX
+  ok   T5 Fire ILA 5 rows: every Builder cell prints in PDF and DOCX
+  ok   T5 Fire ILA 10 rows: every Builder cell prints in PDF and DOCX
+  ok   T5 Fire ILA 30 rows: every Builder cell prints in PDF and DOCX
+  ok   T6 Fire ILA 30 rows continue on the next page, header repeated (2 pages)
+  ok   T6 Fire ILA DOCX: the items table is TOP-LEVEL
+  ok   T6 Fire ILA DOCX: autofit off
+  ok   T6 Fire ILA DOCX: label + column header repeat on every page
+  ok   T6 Fire ILA DOCX: no fixed row height, rows may break
+  ok   T6 Fire ILA DOCX: a paragraph on each side (Word merges touching tables, and a merged header never repeats)
+  ok   T6 Fire ILA DOCX: full content width (18.60 cm)
+  ok   T6 Fire ILA PDF: the table spans the content width (527 of 527 pt)
+  ok   T5 Fire ILA first edit prints
+  ok   T5 Fire ILA second edit replaces the first
+  ok   T5 Fire ILA added row prints
+  ok   T5 Fire ILA removed row no longer prints as a row
+  ok   T5 Fire ILA a long specification wraps, never clipped
+  ok   T5 Fire ILA acronyms kept
+
+T5. Engineering ILA
+  ok   T5 Engineering ILA the Builder is handed the table (2 rows)
+  ok   T5 Engineering ILA untouched: report rows == Builder rows
+  ok   T5 Engineering ILA 1 rows: every Builder cell prints in PDF and DOCX
+  ok   T5 Engineering ILA 2 rows: every Builder cell prints in PDF and DOCX
+  ok   T5 Engineering ILA 5 rows: every Builder cell prints in PDF and DOCX
+  ok   T5 Engineering ILA 10 rows: every Builder cell prints in PDF and DOCX
+  ok   T5 Engineering ILA 30 rows: every Builder cell prints in PDF and DOCX
+  ok   T6 Engineering ILA 30 rows continue on the next page, header repeated (2 pages)
+  ok   T6 Engineering ILA DOCX: the items table is TOP-LEVEL
+  ok   T6 Engineering ILA DOCX: autofit off
+  ok   T6 Engineering ILA DOCX: label + column header repeat on every page
+  ok   T6 Engineering ILA DOCX: no fixed row height, rows may break
+  ok   T6 Engineering ILA DOCX: a paragraph on each side (Word merges touching tables, and a merged header never repeats)
+  ok   T6 Engineering ILA DOCX: full content width (18.60 cm)
+  ok   T6 Engineering ILA PDF: the table spans the content width (525 of 527 pt)
+  ok   T5 Engineering ILA first edit prints
+  ok   T5 Engineering ILA second edit replaces the first
+  ok   T5 Engineering ILA added row prints
+  ok   T5 Engineering ILA removed row no longer prints as a row
+  ok   T5 Engineering ILA a long specification wraps, never clipped
+  ok   T5 Engineering ILA acronyms kept
+
+T5. Engineering FSR
+  ok   T5 Engineering FSR the Builder is handed the table (2 rows)
+  ok   T5 Engineering FSR untouched: report rows == Builder rows
+  ok   T5 Engineering FSR 1 rows: every Builder cell prints in PDF and DOCX
+  ok   T5 Engineering FSR 2 rows: every Builder cell prints in PDF and DOCX
+  ok   T5 Engineering FSR 5 rows: every Builder cell prints in PDF and DOCX
+  ok   T5 Engineering FSR 10 rows: every Builder cell prints in PDF and DOCX
+  ok   T5 Engineering FSR 30 rows: every Builder cell prints in PDF and DOCX
+  ok   T6 Engineering FSR 30 rows continue on the next page, header repeated (2 pages)
+  ok   T6 Engineering FSR DOCX: the items table is TOP-LEVEL
+  ok   T6 Engineering FSR DOCX: autofit off
+  ok   T6 Engineering FSR DOCX: label + column header repeat on every page
+  ok   T6 Engineering FSR DOCX: no fixed row height, rows may break
+  ok   T6 Engineering FSR DOCX: a paragraph on each side (Word merges touching tables, and a merged header never repeats)
+  ok   T6 Engineering FSR DOCX: full content width (18.60 cm)
+  ok   T6 Engineering FSR PDF: the table spans the content width (525 of 527 pt)
+  ok   T5 Engineering FSR first edit prints
+  ok   T5 Engineering FSR second edit replaces the first
+  ok   T5 Engineering FSR added row prints
+  ok   T5 Engineering FSR removed row no longer prints as a row
+  ok   T5 Engineering FSR a long specification wraps, never clipped
+  ok   T5 Engineering FSR acronyms kept
+
+T6. zero network
+  ok   T6 zero provider / network calls
+
+affected items table: 89 checks, 0 failed

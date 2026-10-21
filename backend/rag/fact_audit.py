@@ -404,8 +404,18 @@ def unaccounted_notes(audit: Dict[str, Any]) -> List[str]:
 #                       are visible in its named destination
 # Being sent in a prompt, a similar value in another field, raw JSON and a cover
 # line are never retention. Facts whose owner stage has not run yet AWAIT it.
+#   PRESENTATION_EXCLUDED  a value the approved Fire ILA presentation deliberately does
+#                       not print (the estimate rows of Claim Details, the recorded
+#                       excess provisions): retained internally in its own canonical
+#                       field (Report Builder, audit, policy reasoning) -- never
+#                       credited as printed, never treated as lost evidence; a value
+#                       its field no longer holds stays UNACCOUNTED
 DISPOSITIONS = ('STRUCTURED_FIELD', 'OWNER_NARRATIVE', 'CONFLICT_SURFACED',
-                'REQUIRES_CONFIRMATION', 'SAFETY_WITHHELD', 'NOT_APPLICABLE_TO_REPORT')
+                'REQUIRES_CONFIRMATION', 'SAFETY_WITHHELD', 'NOT_APPLICABLE_TO_REPORT',
+                'PRESENTATION_EXCLUDED')
+# Fire ILA: canonical fields retained internally and not printed as rows of their own
+_FIRE_PRESENTATION_EXCLUDED = ('initial_estimate', 'repair_estimate', 'policy_excess_inventory',
+                               'md_intimated_loss')
 # The Builder's reconciliation panel (frontend/views/report/_reconciliation):
 # surveyor-only, never printed in the client's report.
 _CONFLICT_SURFACES = ('_fact_conflicts', '_amount_discrepancies')
@@ -539,11 +549,18 @@ def canonical_ledger(repo, department):
         owner = owner or (OWNERS.get(destinations[0], 'extraction') if destinations else 'extraction')
         # only a place THIS department's report prints is a destination
         destinations = _printable(destinations, department)
+        if dept == 'fire' and destinations and destinations[0] in ('initial_estimate', 'md_intimated_loss'):
+            # the Fire ILA states the estimate in its Insured's Claim sentence
+            destinations = destinations + ['fire_insured_claim']
         stable = json.dumps([source, page, key, path, value], ensure_ascii=False, sort_keys=True, default=str)
-        ledger.append(dict(fact_id=hashlib.sha256(stable.encode()).hexdigest()[:24],
+        fact = dict(fact_id=hashlib.sha256(stable.encode()).hexdigest()[:24],
             semantic_type=key, value=value, source=source, page=page,
             epistemic_status='recorded', owner=owner, lifecycle_stage=OWNER_STAGE[owner],
-            report_destination=destinations, status='UNACCOUNTED'))
+            report_destination=destinations, status='UNACCOUNTED')
+        excluded = [d for d in destinations if dept == 'fire' and d in _FIRE_PRESENTATION_EXCLUDED]
+        if excluded:
+            fact['presentation_excluded'] = excluded
+        ledger.append(fact)
     for source, doc in sorted((repo.get('documents') or {}).items()):
         # the documentary excess inventory of a contract document (doc_repo,
         # deterministic): every located provision prints in the inventory row
@@ -589,7 +606,8 @@ def canonical_ledger(repo, department):
                         continue
                     relationship = property_evidence(row, doc)['relationship']
                     name = row.get('item') or row.get('name') or row.get('description')
-                    if relationship == 'DAMAGED_PROPERTY':
+                    if relationship in ('DAMAGED_PROPERTY', 'GROUP_PARENT'):
+                        # a group parent prints as the heading of its damaged parts
                         detail = {k: row.get(k) for k in ('item', 'name', 'quantity', 'condition', 'damage')
                                   if not _blank(row.get(k))}
                         add(source, page, key, detail, str(i),
@@ -651,14 +669,6 @@ def _notes(fields, keys, tags):
     return out
 
 
-def _statement_record(fields):
-    try:
-        rec = json.loads(fields.get('fire_statement') or '{}')
-    except (TypeError, ValueError):
-        return {}
-    return rec if isinstance(rec, dict) else {}
-
-
 def _withheld_candidates(fields):
     """The policy rows the Builder lists as available but not printed, each with
     the reason it was held back (the surveyor's one-click candidate lists)."""
@@ -682,11 +692,12 @@ def _status(fact, fields, actual, decisions, stage, artifact_text):
     if STAGES.index(stage) < STAGES.index(fact['lifecycle_stage']):
         return 'AWAITING_OWNER_STAGE', None
     value, destinations = fact['value'], fact['report_destination']
-    rec = _statement_record(fields) if fact['owner'] == 'statement' else {}
-    unverified = bool(rec) and (rec.get('fidelity') or {}).get('status') not in (None, 'VERIFIED')
+    # The statement contract (statement_fidelity): a genuine statement is PRINTED --
+    # as a labelled draft until its text is verified -- so its facts are accounted
+    # where the report prints them; nothing of a statement is withheld.
     printed = any(_retained(value, [actual.get(k, '')], fact.get('semantic_type') or '')
                   for k in destinations)
-    if printed and not unverified:
+    if printed:
         return 'RETAINED', 'OWNER_NARRATIVE' if fact['owner'] in ('narrative', 'statement') else 'STRUCTURED_FIELD'
     source = str(fact.get('source') or '')
     flat = value if not isinstance(value, dict) else ' '.join(str(v) for v in value.values() if not _blank(v))
@@ -695,21 +706,21 @@ def _status(fact, fields, actual, decisions, stage, artifact_text):
         if (not source or source in note) and _retained(value, [note]):
             return 'CONFLICT_SURFACED', 'CONFLICT_SURFACED'
     withheld = False
-    if fact['owner'] == 'statement' and unverified and str(rec.get('source_document') or '') == source:
-        withheld = True                  # the Builder shows it as requiring verification
-    elif fact['semantic_type'] == 'property_not_affected':
+    if fact['semantic_type'] == 'property_not_affected':
         withheld = any(source in n and _retained(flat, [n])
                        for n in _notes(fields, (), _WITHHELD_TAGS))
     elif fact['owner'] == 'policy':
         withheld = any(_retained(value, [c]) for c in _withheld_candidates(fields))
     if withheld:
-        # a statement's TEXT printed outside its gate is a failure; a bare date or
-        # name it shares with another fact (its signing date = the survey date) is
-        # not the statement being printed
-        if stage == 'POST_RENDER' and artifact_text and fact['owner'] == 'statement' and flat \
-                and len(re.findall(r'[A-Za-z]{2,}', str(flat))) >= 4 and _retained(flat, [artifact_text]):
-            return 'WITHHELD_BUT_PRINTED', None
         return 'SAFETY_WITHHELD', 'SAFETY_WITHHELD'
+    # deliberately not printed by the approved presentation, still held internally by
+    # its own canonical field (never by a similar value elsewhere) -- unless a PRINTED
+    # destination of this report holds the same value: printing it there is then the
+    # obligation, and an artefact without it is an omission, never an exclusion
+    _excl, _st = fact.get('presentation_excluded') or (), fact.get('semantic_type') or ''
+    if _excl and not any(_retained(value, [fields.get(k, '')], _st) for k in destinations if k not in _excl) \
+            and any(_retained(value, [fields.get(k, '')], _st) for k in _excl):
+        return 'PRESENTATION_EXCLUDED', 'PRESENTATION_EXCLUDED'
     decision = decisions.get(fact['fact_id'], {})
     target = decision.get('report_destination')
     if decision.get('status') in ('CONFLICT', 'REQUIRES_CONFIRMATION', 'SAFETY_WITHHELD') and target \

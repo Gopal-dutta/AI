@@ -1,0 +1,11 @@
+2026-10-13 09:55:10.333 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-13 09:55:10.339 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-13 09:55:10.347 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-13 09:55:10.347 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-13 09:55:10.351 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+payload builder resolved from: frontend/views/report/payload.py
+
+SKIPPED - no saved case state on disk for: AKG_DL_26-27_03598, AKG_DL_26-27_03155
+Process a case, then re-run (add --record once to set a new
+baseline). The payload invariants themselves are guarded
+independently by tools/test_plan_guards.py (U-1, W-9).

@@ -1,0 +1,138 @@
+
+A. Insurer identity never absorbs policy wording
+  ok   A1 a page marker + clause list after the legal form is no address
+  ok   A2 merge keeps the authoritative name and drops the clause 'address'
+  ok   A3 a real address tail is still kept (Unit / Plot)
+  ok   A4 the legacy address cleaner stops at a page marker / policy heading
+  ok   A5 ... and keeps the address before it
+
+B. Claim number precedence
+  ok   B1 the claim paired with THIS policy ('/'-separated) is read
+  ok   B2 the related policy's claim is its own, never the primary's
+  ok   B3 a claim paired with ANOTHER policy is never borrowed
+  ok   B4 a single unpaired '/'-number in a one-policy case
+
+C. Policy particulars: own total, items, excess, related policy
+  ok   C1 the primary policy is the case's policy, read from the printed schedule
+  ok   C2 total Sum Insured = the policy's own total (in words AND digits)
+  ok   C3 seven schedule items, adding up to the printed total
+  ok   C4 each item paired with its OWN row's amount (multi-line labels joined)
+  ok   C5 the premium column is never a Sum Insured
+  ok   C6 the grounded deductible clause, every item as printed
+  ok   C7 the primary's claim number
+  ok   C8 the related policy kept separate with its own claim and Sum Insured
+  ok   C9 the duplicated plate-glass cover is flagged as possible concurrent cover
+  ok   C10 rows that do not add up to the printed total are never accepted
+  ok   C11 with no case policy number the printed schedule (not the claim summary) is primary
+
+D. Schedule documents ranked by the schedule facts they carry
+  ok   D1 a document S0 did not read as a contract is claim evidence
+  ok   D2 the printed schedule ranks first
+  ok   D3 the risk location comes from the printed schedule, never a claim summary
+  ok   D4 the statement's own author and the intimated time are kept as separate facts
+  ok   D5 the policy identity reads the printed schedule
+
+E0. The Fire narrative: a possible electrical source is never a confirmed cause
+fire narrative fire_circumstances: removed 1 sentence(s) naming a cause no claim document states: The fire is stated to have originated in the spare store area, originating from 
+fire narrative fire_pp_cause: removed 1 sentence(s) naming a cause no claim document states: The loss appears to have originated from an electrical short circuit in the spar
+  ok   E0a no section names a technical cause the claim documents never state
+  ok   E0b the cause section says the cause is not established, the observation kept
+  ok   E0c the policy's own exclusion wording is never evidence of a cause
+  ok   E0d a cause a claim document DOES state is kept
+  ok   E0e empty text stays empty
+
+G. GET /report/prefetch is a READ; one explicit generation; DOCX + PDF share it
+  ok   G1 50 polls with NO narrative saved: zero generations, zero provider calls
+  ok   G2 the read says the narrative is missing (the Builder asks once)
+  ok   G3 50 polls change nothing on disk
+  ok   G4 80 concurrent polls generate nothing
+save_fields failed for AKG/QZ/26-27/99901: [WinError 5] Access is denied: 'C:\\Users\\hp\\AppData\\Local\\Temp\\fire04555_reg_q4bd3az1\\field_cache\\AKG_QZ_26-27_99901-0242ed895c4dc9adc72e2193.json.vsndfzet.tmp' -> 'C:\\Users\\hp\\AppData\\Local\\Temp\\fire04555_reg_q4bd3az1\\field_cache\\AKG_QZ_26-27_99901-0242ed895c4dc9adc72e2193.json'
+  ok   G5 five concurrent EXPLICIT narrative requests generate exactly once (got 1)
+  ok   G6 50 polls after the asset exists: zero generations, the asset served, nothing changed on disk
+  ok   G7 the served asset carries its completion marker
+  ok   G8 a legitimately blank narrative key is never regenerated (50 polls + 50 explicit requests: 1 generation)
+  ok   G9 a stale (unmarked) Fire narrative is not served as current, the read says why (STALE, older rules) and generates nothing
+  ok   G10 two concurrent report jobs (DOCX + PDF) pay for ONE narrative
+  ok   G11 ... and both carry the same narrative text
+  ok   G12 every generated report records the engine that produced its data
+  ok   G13 zero provider / network calls in the cost section
+
+E. The Fire composer
+  ok   E1 a sourced claim number beats 'Awaited' (header echo included)
+  ok   E2 the insurer header carries no page marker / clause text
+  ok   E3 TOTAL SUM INSURED = the policy's own total
+  ok   E4 the schedule's item-wise Sum Insured, with its own total
+  ok   E5 the policy's deductible clause as printed
+  ok   E6 the related policy printed separately, never added, overlap flagged
+  ok   E7 no Sum Insured is ever summed across the two policies (15.60 Cr + 55 L, 50 L + 55 L)
+  ok   E8 every survey day printed
+  ok   E8b day lists against one month are each a date, a range stays a range, dd/mm/yyyy untouched
+  ok   E9 an intimation date is never stated as an appointment mail's date
+  ok   E9b an appointment mail dated after the survey never 'caused' it
+  ok   E10 narrative-only testimony without a source statement record is omitted
+  ok   E11 cause of loss stays 'not established'
+  ok   E12 the estimate is an estimate (Insured's Claim), never LOSS CLAIMED (no claim bill)
+  ok   E13 a claim bill prints as LOSS CLAIMED; the estimate stays the estimate, neither replacing the other
+  ok   E14 'LOR will be shared' never becomes 'LOR has been shared'
+  ok   E15 an LOR date on record prints the shared sentence with that date
+  ok   E16 roof: 33 vehicles, of which 3 totally and 9 partially damaged -- never 45
+  ok   E17 installed / present-only equipment is never an affected item
+  ok   E18 'might have been heat affected / requires inspection' kept as written
+  ok   E19 harmed items all kept
+  ok   E20 property: affected items related to the schedule's own items, no coverage verdict
+  ok   E21 insurable interest: what the policy establishes, ownership never asserted
+  ok   E22 the Builder is handed what the report prints, every value seeded
+  ok   E23 an untouched autosave (fingerprint == seed) is not an edit
+  ok   E24 a real edit still wins
+
+F. PDF + DOCX: long content paginates, both carry the same text
+  ok   F1 the long Fire ILA renders: no LayoutError / Flowable too large (None)
+  ok   F2 rendered into the suite's temp folder only
+  ok   F3 AFFECTED ITEMS spans more than one PDF page
+  ok   F4 nothing of the long list is truncated
+  ok   F5 PDF == DOCX: 800014/11/2027/00030015
+  ok   F5 PDF == DOCX: Rs. 15,60,00,000
+  ok   F5 PDF == DOCX: Rs. 6,50,00,000
+  ok   F5 PDF == DOCX: Rs. 55,00,000
+  ok   F5 PDF == DOCX: 900201/48/2027/90
+  ok   F5 PDF == DOCX: 800014/48/2027/00030034
+  ok   F5 PDF == DOCX: of which 3 Nos. totally damaged and 9 Nos. partially damaged
+  ok   F5 PDF == DOCX: 02-10-2026, 03-10-2026 & 04-10-2026
+  ok   F5 PDF == DOCX: The status of our List of preliminary required documents (LO
+  ok   F5 PDF == DOCX: 1. 5% of each claim
+  ok   F5 PDF == DOCX: Pursuant to the instructions received from your office
+  ok   F5 PDF == DOCX: The exact cause of the fire has not been conclusively establ
+  ok   F5 PDF == DOCX: Repaired bumper set 45
+  ok   F6 neither prints 'Page 2 of 4'
+  ok   F6 neither prints 'short circuit'
+  ok   F6 neither prints 'We have shared our List'
+  ok   F6 neither prints 'Awaited'
+  ok   F6 neither prints 'extinguisher'
+  ok   F6 neither prints 'ESTIMATED LOSS (AS INTIMATED)'
+  ok   F6 neither prints 'Hose reel'
+
+H. Policy engine mode, versions, health
+  ok   H1 v1 is the default (POLICY_ENGINE unset)
+  ok   H2 v2 only when explicitly selected; its stamp carries the engine suffix
+  ok   H3 P8 p8.7 / P9 p9.5 / +policy_engine.v2.p9.a87 unchanged; the reported versions are the engine's
+  ok   H4 /api/health states the engine mode and versions
+  ok   H5 /api/health leaks no key value
+  ok   H6 /api/health follows an explicit v2
+
+Z. Offline, generic
+  ok   Z1 no case literal '04555' in the production code
+  ok   Z1 no case literal '253201' in the production code
+  ok   Z1 no case literal '250014' in the production code
+  ok   Z1 no case literal 'B.M.AUTO' in the production code
+  ok   Z1 no case literal 'B.M Auto' in the production code
+  ok   Z1 no case literal 'BM Hyundai' in the production code
+  ok   Z1 no case literal 'Subhash' in the production code
+  ok   Z1 no case literal 'Dehradun' in the production code
+  ok   Z1 no case literal 'Saharanpur' in the production code
+  ok   Z1 no case literal 'Rashid' in the production code
+  ok   Z1 no case literal 'Ajmani' in the production code
+  ok   Z1 no case literal 'Virmani' in the production code
+  ok   Z2 zero network / provider calls (the narrative ran on the scripted router: 6 sections)
+
+112 checks, 0 failed
+network calls: 0  provider calls: 0

@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_g_l35t_h\tools\test_fire_ila.py", line 894, in <module>
+    _run()
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_g_l35t_h\tools\test_fire_ila.py", line 789, in _run
+    ok(len(stmt_calls) == 1 and "DOCUMENT: Statement of Insured.txt" in stmt_calls[0]["prompt"],
+  File "C:\Users\hp\AppData\Local\Temp\akg_validation_g_l35t_h\tools\test_fire_ila.py", line 45, in ok
+    assert cond, msg
+           ^^^^
+AssertionError: exactly 1 statement read, of the statement document (2)

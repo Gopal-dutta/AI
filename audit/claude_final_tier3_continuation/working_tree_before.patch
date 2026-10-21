@@ -1,0 +1,3015 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 45fe456..deeea51 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -107,6 +107,9 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
+ | `test_dynamic_layout.py` | dynamic content never damages formatting: SI / Excess / items growth, custom field + section, rename / remove / restore, long content, second edits, and measured DOCX / PDF invariants (page size, margins, font, header / footer, section table widths, spacing, band extent, fonts, footer position) |
+ | `test_live_findings.py` | the 04518 final live findings, generic + synthetic: Regarding (a cause phrase never the affected item, never 'due to due to', the contract's policy type; Fire / Flood / Burglary / MB / Wind / Solar), the section-body heading sanitizer (Fire + Engineering, real path), one dd-mm-yyyy prose date style (statement quote untouched), address cleaning + casing (Fire + Engineering), Insured's Claim never enumerating 18 / 30 items, narrative support provenance (SUPPORTED located or SUPPORT_INSUFFICIENT, DERIVED with its basis), the unverified-statement gate (4 scenarios + basis lists), OCR-garbled specifications. The REAL saved 04518 state is checked in `test_fire_04518_regression.py` PART B (B24 - B37) |
+ | `test_render_subprocess_cleanup.py` | offline Fire ILA and Engineering ILA DOCX/PDF renders leave no new Python or office helper in the test's own process tree; unrelated user processes are excluded |
++| `test_excess_completeness.py` | the documentary excess inventory (`policy_engine/excess.py`): values / sections / perils / interests per candidate, every page shape (native lines, a flattened text layer + wrapped [TABLE] blocks, markup tables, transposed excess tables, flattened package schedules), the false-positive guards (limits, sums insured, identifiers, furniture, 'in excess of', a flattened column header), the conversion / P9 cache key keep it, plus a read-only sweep of the stored OCR corpus (`POLICY_EXCESS_CORPUS=0` skips) |
++| `test_fact_lifecycle.py` | the canonical fact ledger's owner / stage contract: no credit for empty, wrong-field or raw-field values, POST_RENDER needs artifact fields, explicit dispositions only with visible wording |
++| `test_final_blocker_e2e.py` | twenty scenarios (Fire / Engineering / Marine cargo) through the REAL prefetch -> narrative -> GET -> generation -> DOCX + PDF, every value checked under its labelled destination in BOTH artifacts; the corpus invariants (excess candidates missing, material facts unaccounted, fabricated statements, inventory in affected items, cross-peril, DOCX/PDF mismatch, read-time calls, amount roles, cross-talk) written to `audit/final_blocker_acceptance.json` |
+ 
+ `tools/report_final_quality_offline.py [OUT_DIR]` is not a test -- it writes the STRESS
+ simulated-AI Fire ILA, Engineering ILA and FSR (DOCX + PDF) for the visual gate (default
+@@ -464,6 +467,24 @@ print two, none print none, and an unused slot is never filled. Sum Insured is
+ NOT capped. What the cap held back is a candidate with that reason, and
+ `POLICY_ITEMS_CAPPED` says how many.
+ 
++**The documentary excess inventory is separate from the applicable excess.**
++`policy_engine/excess.py` locates every excess / deductible clause a CONTRACT
++document prints in its own page text, deterministically (no provider call;
++`doc_repo` stamps it on each policy document as `excess_candidates` on every build,
++cached documents included, so it never re-bills a read; the P9 cache key excludes
++it). Its scope is conservative -- a labelled clause with its value, an item of a
++block an excess heading opens, a row / cell of an excess table, a schedule entry of
++a flattened text layer -- and a limit, a sum insured, an identifier, page furniture,
++'in excess of' or a flattened column header is never a candidate. Each candidate
++keeps source file, page, section, interest, peril, percentage, minimum, maximum,
++fixed amount, the clause and an applicability state (REQUIRES_CONFIRMATION until a
++decision says otherwise). `repo_fill.project_excess` prints EVERY recorded provision
++(located + every reader row, decided or not, one line per distinct provision) as
++"Excess provisions recorded in the policy"; the applicable excess stays where it
++always was (policy_excess / deductible_excess / fire_excess_rows), and with no
++decision `applicable_excess` reads "Requires confirmation" -- no clause is ever
++picked to fill a blank, and once the repo decided, no legacy excess writer runs.
++
+ ### 5.6 Claim amount semantics
+ 
+ `estimatedLoss` and `claim_bill_amount` are DIFFERENT fields and neither
+@@ -471,6 +492,13 @@ overwrites the other. Insured's Claim / estimated-loss fields use the
+ authoritative `estimatedLoss`; the Claim Bill stays separate. Formatting never
+ changes which field a figure came from.
+ 
++Every amount ROLE keeps its own field and its own labelled row: preliminary /
++initial estimate (`initial_estimate`), intimated loss (`md_intimated_loss`),
++formal claim (`claim_bill_amount`), a repairer's estimate / quotation
++(`repair_estimate`), the surveyor's own assessment (FSR assessment fields) and
++the reserve (`preliminary_reserve`, surveyor-entered). Two figures being rupee
++values is never a reason for one to populate another.
++
+ ### 5.7 Sum Insured classification
+ 
+ `repo_fill.is_si_amount` is the one qualifier, used at build time AND at render
+@@ -581,6 +609,15 @@ untouched value's source and the sentence form. An observation sentence that is
+ inventory belongs to the table (`drop_inventory`); a sentence never re-lists more than six
+ names.
+ 
++A row's own recorded damage / loss wording reaches the table's Observed Condition
++column (`repo_fill._item_rows` keeps `condition`). A recorded row that is NOT
++affected property (intact, safe stock, cargo / tally without damage linkage, a
++shortage without claim linkage, reference-only inventory) is never a table row: a
++Marine cargo report states it in its own shipment fields, any other report names it
++to the surveyor (`PROPERTY_NOT_AFFECTED` in `_coverage_notes`). Negative evidence is
++read from the row's condition / name, never its context: 'kept in the safe' is
++where a stolen item was, not a sign it was unaffected.
++
+ ### 5.9 Evidence, never inference
+ 
+ Insured's business, project summary, affected items, incident, cause, nature and
+@@ -664,6 +701,27 @@ to apply) or **unaccounted** — named to the surveyor as
+ counts, policy rows selected vs excluded with the reason) is stored beside the
+ prefetch as `payload["audit"]`, never in the fields and never printed.
+ 
++**The canonical fact ledger and the lifecycle gates** (`fact_audit.canonical_ledger`
++/ `evaluate_ledger` / `record_gate`): one record per recorded fact (one per list
++row, per excess provision, per item row), each with ONE owner, the stage that owner
++completes at (`report_contract.OWNER_STAGE`) and its report destination(s) in THIS
++department's report. Gates are recorded at POST_INGEST, POST_EXTRACTION,
++POST_POLICY, PRE_NARRATIVE, POST_NARRATIVE (the REPORT's narrative stage: a
++generation that wrote a report-type section, persisted with the narrative asset),
++PRE_RENDER and POST_RENDER (`render_fact_audit`, the artifact re-read; beside each
++file as `<file>.facts.json`); a gate keeps a summary, never the ledger again, and
++`record_gate` never raises. A fact is accounted only by a disposition the report
++SHOWS: STRUCTURED_FIELD / OWNER_NARRATIVE (its value under its own labelled
++destination; at POST_RENDER read from the artifact), CONFLICT_SURFACED (a
++reconciliation note naming the value and its source in the Builder's panel),
++SAFETY_WITHHELD (deliberately not printed -- unverified testimony, a row that is
++not affected property, a policy row not judged to apply -- and named where the
++surveyor decides; a withheld value printed in an artifact is a FAILURE) or an
++explicit disposition with visible wording. A prompt, a similar value elsewhere, raw
++JSON or a cover line is never retention; a fact whose owner stage has not run
++AWAITS it. Conflicts, confirmations and property that is not affected are
++surveyor surfaces, never rows of the client's report.
++
+ ### 5.12 POLICY_ENGINE=v2 — one policy projection
+ 
+ Under `POLICY_ENGINE=v2` (read at call time; unset / `v1` / anything else is v1, which is
+@@ -1137,6 +1195,18 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
+   whose own item list states two values describes two items; that unit is not
+   compared. An AFFECTED ITEMS text the surveyor typed is a human reading: printed
+   as typed, and it settles its rating for the documents that carry it.
++- **Preamble paragraph 2 states only evidenced acts** (`report.fire_survey_acts`):
++  a statement only when one exists (verified, or the surveyor's own), naming the
++  author the statement records; photographs only when the report carries them and
++  the loss is physical damage; the documents reviewed for a loss with no physical
++  damage; the required documents only when documents were requested. Nothing
++  evidenced -> no paragraph. A template never establishes that a statement was
++  recorded.
++- **SUM INSURED with no applicable row and no schedule table** prints the values
++  the policy records, each labelled with its own section, applicability to this
++  loss requiring confirmation -- never a blank slot beside source-supported
++  values, never one of them chosen as the figure. A generic 'POLICY SCHEDULE'
++  heading is never the policy type (`policy_particulars.schedule_title`).
+ - **Manual placeholders** are `FIRE_USER_FILL` ("To Be Filled By User") and
+   print RED in both renderers (`FIRE_USER_FILL_RE`): provision amount,
+   insurable interest, reserve, the LOR date slot. They never stand in for an
+@@ -1668,9 +1738,16 @@ redirects persistence, and installs an audit-hook network/live-write guard. Safe
+ refusals fail the suite. Logs, durations, failed-check counts and slowest suites are
+ saved under `audit/validation`. Never interpret an exit-code-only suite as a known
+ number of assertions. The synthetic corpus uses scripted model output and does
+-not certify real OCR/model accuracy. Marine and Fire FSR remain unimplemented;
++not certify real OCR/model accuracy. Fire FSR and Marine FSR remain unimplemented;
+ unsupported layouts must never borrow another department's schema silently.
+ 
++**Marine cargo ILA** (department Marine, sub-type Cargo, `report_schema.ILA_MARINE`)
++is its own profile: the common sections plus SHIPMENT PARTICULARS
++(`repo_fill.fill_marine_fields` from the consignment note / invoice; cargo condition
++and shortage from the item rows' own relationship, `material_projection`) and no
++project or security section -- no solar / WTG / erection fact or guard count is ever
++asked of a cargo case. A shortage is never physical damage.
++
+ `tools/field_trace.py` compares saved source facts, extracted/canonical/Builder
+ values and DOCX/PDF text. Missing stages remain `STAGE_UNAVAILABLE`; textual
+ presence does not establish semantic correctness. Keep real audit traces local.
+diff --git a/audit/global_acceptance.json b/audit/global_acceptance.json
+index 2d9ebc7..352e777 100644
+--- a/audit/global_acceptance.json
++++ b/audit/global_acceptance.json
+@@ -5,11 +5,11 @@
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.111,
+-        "builder_read_s": 0.0033,
+-        "canonical_generation_s": 0.0236,
+-        "docx_s": 0.3292,
+-        "pdf_s": 0.5009
++        "scripted_narrative_s": 0.0992,
++        "builder_read_s": 0.0053,
++        "canonical_generation_s": 0.0504,
++        "docx_s": 0.9063,
++        "pdf_s": 1.059
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -18,19 +18,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\3d31bd16da254dbc970275775358d34f\\AKG_ILA_20261011_142503_5ffc233bdb30.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\4d6757ac777748b99310bc1044c17776\\AKG_ILA_20261011_142504_5ffc233bdb30.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\576eee5d3b8647f8a1c43935cfcee329\\AKG_ILA_20261012_134705_5ffc233bdb30.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\eb286cc3cb2745cfb6f0239e985ca73a\\AKG_ILA_20261012_134706_5ffc233bdb30.pdf"
+     },
+     {
+       "case": "Fire actual fire",
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.0203,
+-        "builder_read_s": 0.0058,
+-        "canonical_generation_s": 0.0293,
+-        "docx_s": 0.1836,
+-        "pdf_s": 0.3664
++        "scripted_narrative_s": 0.015,
++        "builder_read_s": 0.0039,
++        "canonical_generation_s": 0.0255,
++        "docx_s": 0.2997,
++        "pdf_s": 0.6533
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -39,19 +39,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\23bc92c641914df68768f52634cd8c0e\\AKG_ILA_20261011_142504_85e33f1ab84c.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\340db4636905458cb9c7108dcb381fdf\\AKG_ILA_20261011_142504_85e33f1ab84c.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\976ad9d4dc744a64b74f45d657459758\\AKG_ILA_20261012_134707_85e33f1ab84c.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\3c073a76063e4537a1a03399cf51ee66\\AKG_ILA_20261012_134707_85e33f1ab84c.pdf"
+     },
+     {
+       "case": "Flood",
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.0172,
+-        "builder_read_s": 0.0025,
+-        "canonical_generation_s": 0.0272,
+-        "docx_s": 0.1679,
+-        "pdf_s": 0.3751
++        "scripted_narrative_s": 0.0303,
++        "builder_read_s": 0.004,
++        "canonical_generation_s": 0.0279,
++        "docx_s": 0.2756,
++        "pdf_s": 0.5964
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -60,19 +60,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\33f88596ac8f4894933c557e8b9ba5dd\\AKG_ILA_20261011_142505_a5ce787705de.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\83b13531bbf1413f9354aba47729cfe2\\AKG_ILA_20261011_142505_a5ce787705de.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\ce4421bb760d415b9e2250e791b5fad9\\AKG_ILA_20261012_134708_a5ce787705de.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\e4c715fc2a634a84be2bfc12fdc6236d\\AKG_ILA_20261012_134708_a5ce787705de.pdf"
+     },
+     {
+       "case": "Theft",
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.0164,
+-        "builder_read_s": 0.0026,
+-        "canonical_generation_s": 0.027,
+-        "docx_s": 0.1687,
+-        "pdf_s": 0.3666
++        "scripted_narrative_s": 0.0231,
++        "builder_read_s": 0.0025,
++        "canonical_generation_s": 0.0198,
++        "docx_s": 0.306,
++        "pdf_s": 0.5834
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -81,31 +81,31 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\a312cfde5ace4eb2b4842b8b6a27ad1f\\AKG_ILA_20261011_142506_9b4fdc4a889b.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\4a2926f6df3a4055bd2a62e42267f040\\AKG_ILA_20261011_142506_9b4fdc4a889b.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\a48ea236e9c841a3ab35a30529796c80\\AKG_ILA_20261012_134709_9b4fdc4a889b.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\927c0412257a4a6199e057cfdf9bb136\\AKG_ILA_20261012_134709_9b4fdc4a889b.pdf"
+     },
+     {
+       "case": "Marine road accident",
+-      "status": "SAFE_UNSUPPORTED",
+-      "checks": 7,
+-      "limitation": "Marine output is not implemented; shared cargo evidence tested, no output certification."
++      "status": "MARINE_CARGO_PROFILE",
++      "checks": 9,
++      "limitation": "Marine cargo ILA output is certified end to end by test_final_blocker_e2e; Marine FSR is not implemented."
+     },
+     {
+       "case": "Wet cargo",
+-      "status": "SAFE_UNSUPPORTED",
+-      "checks": 7,
+-      "limitation": "Marine output is not implemented; shared cargo evidence tested, no output certification."
++      "status": "MARINE_CARGO_PROFILE",
++      "checks": 9,
++      "limitation": "Marine cargo ILA output is certified end to end by test_final_blocker_e2e; Marine FSR is not implemented."
+     },
+     {
+       "case": "WTG breakdown",
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.0143,
+-        "builder_read_s": 0.0029,
+-        "canonical_generation_s": 0.0274,
+-        "docx_s": 0.1662,
+-        "pdf_s": 0.3642
++        "scripted_narrative_s": 0.0244,
++        "builder_read_s": 0.0035,
++        "canonical_generation_s": 0.0233,
++        "docx_s": 0.3015,
++        "pdf_s": 0.5343
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -114,19 +114,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\c171c2137ad445739e08606743d02993\\AKG_ILA_20261011_142506_54ece7bcf440.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\4625fee76967455fad032d04669ff9c8\\AKG_ILA_20261011_142507_54ece7bcf440.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\6059d3f0e40c47b9bc29653f307de345\\AKG_ILA_20261012_134710_54ece7bcf440.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\1db7c92771bc46f684731c2d746e27da\\AKG_ILA_20261012_134710_54ece7bcf440.pdf"
+     },
+     {
+       "case": "Solar electrical failure",
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.0138,
+-        "builder_read_s": 0.0023,
+-        "canonical_generation_s": 0.0256,
+-        "docx_s": 0.1762,
+-        "pdf_s": 0.366
++        "scripted_narrative_s": 0.0234,
++        "builder_read_s": 0.0034,
++        "canonical_generation_s": 0.0253,
++        "docx_s": 0.318,
++        "pdf_s": 0.7272
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -135,19 +135,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\7e5e55225ed5452eb33980a71940f8de\\AKG_ILA_20261011_142507_067f43be4986.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\f4d095240760468f8e37d0922bab9ad5\\AKG_ILA_20261011_142507_067f43be4986.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\2dc56ae0ae24469eb81f9a3072f6eb87\\AKG_ILA_20261012_134711_067f43be4986.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\99a2c8813b1043bcb51a0fbb291f1ac7\\AKG_ILA_20261012_134711_067f43be4986.pdf"
+     },
+     {
+       "case": "Erection accident",
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.0159,
+-        "builder_read_s": 0.0025,
+-        "canonical_generation_s": 0.1152,
+-        "docx_s": 0.1669,
+-        "pdf_s": 0.3661
++        "scripted_narrative_s": 0.0281,
++        "builder_read_s": 0.0024,
++        "canonical_generation_s": 0.0194,
++        "docx_s": 0.2915,
++        "pdf_s": 0.5856
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -156,19 +156,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\b60ed7689d3c41c8b8a424ef65a3d5a5\\AKG_ILA_20261011_142508_03d76662f5b0.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\4e3631da46e54ec7ae73df405c6378a4\\AKG_ILA_20261011_142508_03d76662f5b0.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\b2e5cd4ec4df4ae180ced39ffa15a6b5\\AKG_ILA_20261012_134712_03d76662f5b0.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\6b783c4b5b3e4135a81fbdad589e1fbb\\AKG_ILA_20261012_134712_03d76662f5b0.pdf"
+     },
+     {
+       "case": "Data-centre equipment",
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.0143,
+-        "builder_read_s": 0.0023,
+-        "canonical_generation_s": 0.0261,
+-        "docx_s": 0.1618,
+-        "pdf_s": 0.3714
++        "scripted_narrative_s": 0.0268,
++        "builder_read_s": 0.0024,
++        "canonical_generation_s": 0.0213,
++        "docx_s": 0.3224,
++        "pdf_s": 0.5817
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -177,40 +177,40 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\41785a70f6b1462e828e530149828c65\\AKG_ILA_20261011_142508_5e5fad76c4c7.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\dddeab338b114833bdbf6e0a66b0b68f\\AKG_ILA_20261011_142509_5e5fad76c4c7.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\0be8b1bea2cb4d328446b2c8fd18c561\\AKG_ILA_20261012_134713_5e5fad76c4c7.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\96032eac95174e519846b6b1d69cf85c\\AKG_ILA_20261012_134714_5e5fad76c4c7.pdf"
+     },
+     {
+       "case": "Native digital policy",
+       "status": "PASS_SHARED_PATH",
+       "checks": 14,
+       "timings": {
+-        "scripted_narrative_s": 0.0144,
+-        "builder_read_s": 0.0024,
+-        "canonical_generation_s": 0.0179,
+-        "docx_s": 0.1661,
+-        "pdf_s": 0.3649
++        "scripted_narrative_s": 0.0159,
++        "builder_read_s": 0.0039,
++        "canonical_generation_s": 0.0259,
++        "docx_s": 0.312,
++        "pdf_s": 0.6161
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+-      "source_sha256": "55cf672a0b1a232b5e8787004b7af32cfd7ee89e7d8a44a5ea91616b9c4eaee1",
++      "source_sha256": "71e4d30e780add0017a7fd08caeeabd31778b574b1ade56a15960fc2d72e76ff",
+       "roles": [
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\19939f40f9ef4d8cb90260d46b2199cb\\AKG_ILA_20261011_142509_2996ac6e8942.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\43d5e1618f2e48e291e4f45078edac3c\\AKG_ILA_20261011_142509_2996ac6e8942.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\3d6144ecc60a4c0cb641cd912729be6d\\AKG_ILA_20261012_134714_2996ac6e8942.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\6e6ba13c2ad747418e5348d45bf4d513\\AKG_ILA_20261012_134715_2996ac6e8942.pdf"
+     },
+     {
+       "case": "Bilingual policy",
+       "status": "PASS_SHARED_PATH",
+       "checks": 14,
+       "timings": {
+-        "scripted_narrative_s": 0.0142,
+-        "builder_read_s": 0.0024,
+-        "canonical_generation_s": 0.0254,
+-        "docx_s": 0.1704,
+-        "pdf_s": 0.3644
++        "scripted_narrative_s": 0.0347,
++        "builder_read_s": 0.0039,
++        "canonical_generation_s": 0.0222,
++        "docx_s": 0.317,
++        "pdf_s": 0.5981
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -219,40 +219,40 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\15525365d50d48d89763582d973cb547\\AKG_ILA_20261011_142510_1493c5cce544.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\df22e39700e04ccc84c0675532acfad5\\AKG_ILA_20261011_142510_1493c5cce544.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\d6290af4be314560ad0eded825f4e707\\AKG_ILA_20261012_134716_1493c5cce544.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\b2467cb5ab0a4c9da3f24e8d60d5ca27\\AKG_ILA_20261012_134716_1493c5cce544.pdf"
+     },
+     {
+       "case": "Mixed scanned/native policy",
+       "status": "PASS_SHARED_PATH",
+       "checks": 15,
+       "timings": {
+-        "scripted_narrative_s": 0.0205,
+-        "builder_read_s": 0.0027,
+-        "canonical_generation_s": 0.027,
+-        "docx_s": 0.1702,
+-        "pdf_s": 0.3821
++        "scripted_narrative_s": 0.0161,
++        "builder_read_s": 0.0034,
++        "canonical_generation_s": 0.0228,
++        "docx_s": 0.3195,
++        "pdf_s": 0.598
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+-      "source_sha256": "5c9b5ff167c0d0e43936e027b1fb2f3f31fc848ab5c01129e02e3ca569d96a51",
++      "source_sha256": "601f81488f24d7f664f07eba138235abaed7840a961667665ed4c976fb481e52",
+       "roles": [
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\6e4714f8c7cf41028f2b79a92f3823aa\\AKG_ILA_20261011_142511_148d27279551.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\d4b8858871c148398310fdf1da1b6da3\\AKG_ILA_20261011_142511_148d27279551.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\ec2a9d7043bd4de194706a8b29ec8193\\AKG_ILA_20261012_134718_148d27279551.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\2bee8d9fea584738a3fc2f079bc87401\\AKG_ILA_20261012_134718_148d27279551.pdf"
+     },
+     {
+       "case": "Handwritten JIR",
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.0207,
+-        "builder_read_s": 0.0025,
+-        "canonical_generation_s": 0.0206,
+-        "docx_s": 0.1787,
+-        "pdf_s": 0.3805
++        "scripted_narrative_s": 0.0188,
++        "builder_read_s": 0.0034,
++        "canonical_generation_s": 0.0224,
++        "docx_s": 0.3189,
++        "pdf_s": 0.644
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -261,19 +261,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\74c741cfd6e8482f9672bab9fe01de12\\AKG_ILA_20261011_142512_1510c30cabb1.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\4ebd32ee520f4d5f9d99a96c3903e592\\AKG_ILA_20261011_142512_1510c30cabb1.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\f87b0488de3e4bdea83da60605b74da7\\AKG_ILA_20261012_134719_1510c30cabb1.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\8fc6821729fc4016a00657789ddc7106\\AKG_ILA_20261012_134719_1510c30cabb1.pdf"
+     },
+     {
+       "case": "Actual statement",
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.0162,
+-        "builder_read_s": 0.0026,
+-        "canonical_generation_s": 0.0264,
+-        "docx_s": 0.162,
+-        "pdf_s": 0.4652
++        "scripted_narrative_s": 0.0216,
++        "builder_read_s": 0.0037,
++        "canonical_generation_s": 0.0249,
++        "docx_s": 0.2682,
++        "pdf_s": 0.604
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -282,19 +282,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\0cc8441d08e8477cb553474fade731bf\\AKG_ILA_20261011_142513_ae50e6cdc91d.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\de73f12441d24bc894bd946547f20a45\\AKG_ILA_20261011_142513_ae50e6cdc91d.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\f76a31a7a3ba4fb5bdde5ef79f47869e\\AKG_ILA_20261012_134720_ae50e6cdc91d.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\e8653d0f408b4a7f85fa9e4c25b2d40d\\AKG_ILA_20261012_134720_ae50e6cdc91d.pdf"
+     },
+     {
+       "case": "No statement",
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.0146,
+-        "builder_read_s": 0.0023,
+-        "canonical_generation_s": 0.0259,
+-        "docx_s": 0.1639,
+-        "pdf_s": 0.3733
++        "scripted_narrative_s": 0.0203,
++        "builder_read_s": 0.0036,
++        "canonical_generation_s": 0.0214,
++        "docx_s": 0.2993,
++        "pdf_s": 0.6267
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -303,19 +303,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\63fb283f155242728d0de73f10f57128\\AKG_ILA_20261011_142513_181c924320a3.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\4be628ced642405c82a53ec8f5906468\\AKG_ILA_20261011_142513_181c924320a3.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\ba01c4051267476798a90640e56f4fe6\\AKG_ILA_20261012_134721_181c924320a3.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\ed44fb1b9f964a3697ac8a98b55e8125\\AKG_ILA_20261012_134721_181c924320a3.pdf"
+     },
+     {
+       "case": "Tally shortage without damage",
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.0214,
+-        "builder_read_s": 0.0022,
+-        "canonical_generation_s": 0.0265,
+-        "docx_s": 0.1578,
+-        "pdf_s": 0.3694
++        "scripted_narrative_s": 0.0135,
++        "builder_read_s": 0.0021,
++        "canonical_generation_s": 0.0233,
++        "docx_s": 0.2798,
++        "pdf_s": 0.5851
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -324,19 +324,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\38af343f6c1646a0b2b229fd648b8364\\AKG_ILA_20261011_142514_322578c28519.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\09a5aff0ee2a46348e7a9e0234a59f50\\AKG_ILA_20261011_142514_322578c28519.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\3dc0a29e7a644d2a9d569c71d461a934\\AKG_ILA_20261012_134722_322578c28519.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\7f43a3cb0498485dabb3ab613d9d49a5\\AKG_ILA_20261012_134722_322578c28519.pdf"
+     },
+     {
+       "case": "Inventory with one damaged item",
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.0224,
+-        "builder_read_s": 0.0026,
+-        "canonical_generation_s": 0.0261,
+-        "docx_s": 0.1648,
+-        "pdf_s": 0.3756
++        "scripted_narrative_s": 0.0151,
++        "builder_read_s": 0.0034,
++        "canonical_generation_s": 0.0319,
++        "docx_s": 0.3119,
++        "pdf_s": 0.7513
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -345,19 +345,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\c1be25805f694224820c6184a47b03f3\\AKG_ILA_20261011_142515_b9981e6f3075.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\36fa91ead21441089a62641fb2b62358\\AKG_ILA_20261011_142515_b9981e6f3075.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\b303a33ff3014eaca2df04c568935d05\\AKG_ILA_20261012_134723_b9981e6f3075.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\fd6da0bc5fe54f8f92945c72450f23d5\\AKG_ILA_20261012_134723_b9981e6f3075.pdf"
+     },
+     {
+       "case": "Multiple SI",
+       "status": "PASS_SHARED_PATH",
+       "checks": 15,
+       "timings": {
+-        "scripted_narrative_s": 0.0157,
+-        "builder_read_s": 0.0022,
+-        "canonical_generation_s": 0.0257,
+-        "docx_s": 0.1637,
+-        "pdf_s": 0.3689
++        "scripted_narrative_s": 0.0336,
++        "builder_read_s": 0.0027,
++        "canonical_generation_s": 0.0211,
++        "docx_s": 0.3227,
++        "pdf_s": 0.6031
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -366,19 +366,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\e25ddb95fc1a4bf1abeab961b3e58a23\\AKG_ILA_20261011_142515_b2571c590570.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\1941c70b9ef84c2cafe434f076be5eb1\\AKG_ILA_20261011_142515_b2571c590570.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\7d6aa2d92a764405889e3b0c03f5cb64\\AKG_ILA_20261012_134724_b2571c590570.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\da88593bd76842f39834275d2117a5a2\\AKG_ILA_20261012_134724_b2571c590570.pdf"
+     },
+     {
+       "case": "Ambiguous excess",
+       "status": "PASS_SHARED_PATH",
+       "checks": 16,
+       "timings": {
+-        "scripted_narrative_s": 0.0158,
+-        "builder_read_s": 0.0024,
+-        "canonical_generation_s": 0.0287,
+-        "docx_s": 0.1683,
+-        "pdf_s": 0.3687
++        "scripted_narrative_s": 0.0289,
++        "builder_read_s": 0.0032,
++        "canonical_generation_s": 0.0241,
++        "docx_s": 0.3303,
++        "pdf_s": 0.7012
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -387,19 +387,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\ff561fe7f88448c09544a1fb7c8f3eb1\\AKG_ILA_20261011_142516_68615b4418e9.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\09de57452c024e50b72c43c7437fd3c1\\AKG_ILA_20261011_142516_68615b4418e9.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\33dc8a7ed7944c4fae5349169f55bb4b\\AKG_ILA_20261012_134725_68615b4418e9.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\33db4c3df8cc48beb10276021d245702\\AKG_ILA_20261012_134725_68615b4418e9.pdf"
+     },
+     {
+       "case": "Conflicting dates",
+       "status": "PASS_SHARED_PATH",
+       "checks": 15,
+       "timings": {
+-        "scripted_narrative_s": 0.0174,
+-        "builder_read_s": 0.0025,
+-        "canonical_generation_s": 0.0216,
+-        "docx_s": 0.1571,
+-        "pdf_s": 0.4849
++        "scripted_narrative_s": 0.033,
++        "builder_read_s": 0.0028,
++        "canonical_generation_s": 0.0261,
++        "docx_s": 0.3727,
++        "pdf_s": 0.5378
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -408,19 +408,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\c371571f08834677ae0cae45a5f6dd70\\AKG_ILA_20261011_142517_abc3a2c5d135.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\3d11d475e76846e3848c15325eb381ab\\AKG_ILA_20261011_142517_abc3a2c5d135.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\c42d539763784cdd92b2d1cdbbbd5daa\\AKG_ILA_20261012_134726_abc3a2c5d135.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\ece84ab4d8a64d5eb36434152f456b05\\AKG_ILA_20261012_134727_abc3a2c5d135.pdf"
+     },
+     {
+       "case": "Preliminary estimate and formal claim",
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.0221,
+-        "builder_read_s": 0.0027,
+-        "canonical_generation_s": 0.0281,
+-        "docx_s": 0.1694,
+-        "pdf_s": 0.3694
++        "scripted_narrative_s": 0.0353,
++        "builder_read_s": 0.0025,
++        "canonical_generation_s": 0.0216,
++        "docx_s": 0.3088,
++        "pdf_s": 0.6409
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -429,19 +429,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\64ffb676a9e445bd897f2c12c236fef3\\AKG_ILA_20261011_142517_d064e80e9ad9.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\51b92bd4d5734d13ba1d13c513164930\\AKG_ILA_20261011_142518_d064e80e9ad9.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\e4a2b7625bc347e79314e779c074dc0e\\AKG_ILA_20261012_134727_d064e80e9ad9.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\8fe49dbf9c1e4b8dbf8006d308e840ea\\AKG_ILA_20261012_134728_d064e80e9ad9.pdf"
+     },
+     {
+       "case": "Third-party property",
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.0149,
+-        "builder_read_s": 0.0026,
+-        "canonical_generation_s": 0.028,
+-        "docx_s": 0.1716,
+-        "pdf_s": 0.378
++        "scripted_narrative_s": 0.0346,
++        "builder_read_s": 0.0028,
++        "canonical_generation_s": 0.0212,
++        "docx_s": 0.2733,
++        "pdf_s": 0.5482
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -450,19 +450,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\06733a3565544e3a9d891a5038f40864\\AKG_ILA_20261011_142518_8243088ae091.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\573010753b8a4b9593fc5ad752c3e507\\AKG_ILA_20261011_142518_8243088ae091.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\535563d8d838416ea180494ed7f46ea7\\AKG_ILA_20261012_134729_8243088ae091.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\d0432940606d4603a79a1bc94a299ec2\\AKG_ILA_20261012_134729_8243088ae091.pdf"
+     },
+     {
+       "case": "Unknown insurable interest",
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.0151,
++        "scripted_narrative_s": 0.0297,
+         "builder_read_s": 0.0025,
+-        "canonical_generation_s": 0.026,
+-        "docx_s": 0.167,
+-        "pdf_s": 0.3831
++        "canonical_generation_s": 0.0243,
++        "docx_s": 0.3025,
++        "pdf_s": 0.5492
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -471,40 +471,40 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\070fe0b6f3b54a44866ec83c83331010\\AKG_ILA_20261011_142519_c80582c9433b.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\0eed3c7dbc044f5a979dd89ff6b4bbb6\\AKG_ILA_20261011_142519_c80582c9433b.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\89acc7cf4db646529be81554e0ec0104\\AKG_ILA_20261012_134730_c80582c9433b.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\8a80c73e514344af8266d35286f7cea7\\AKG_ILA_20261012_134730_c80582c9433b.pdf"
+     },
+     {
+       "case": "Cropped source",
+       "status": "PASS_SHARED_PATH",
+       "checks": 15,
+       "timings": {
+-        "scripted_narrative_s": 0.0317,
+-        "builder_read_s": 0.0045,
+-        "canonical_generation_s": 0.0288,
+-        "docx_s": 0.1642,
+-        "pdf_s": 0.3678
++        "scripted_narrative_s": 0.0218,
++        "builder_read_s": 0.0023,
++        "canonical_generation_s": 0.0184,
++        "docx_s": 0.3087,
++        "pdf_s": 0.6891
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+-      "source_sha256": "0a6d4d569ae7a01115f331539f037d9957ab14a5a7cfa0d12055f31cd7df4680",
++      "source_sha256": "ceb04afdda93cc84e997d0d0bba66e350ada5ab2cc3abc0d228e22b2303a21ac",
+       "roles": [
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\5df60c0063474ada83e5a6e455426400\\AKG_ILA_20261011_142520_026e016ae719.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\8dfcfc0674e84b73a59241a6ccd96724\\AKG_ILA_20261011_142520_026e016ae719.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\9fd62927840a4514876d74f7cea71176\\AKG_ILA_20261012_134731_026e016ae719.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\89037816e92b4ae798d54df383eaa998\\AKG_ILA_20261012_134731_026e016ae719.pdf"
+     },
+     {
+       "case": "Long affected table",
+       "status": "PASS_SHARED_PATH",
+       "checks": 14,
+       "timings": {
+-        "scripted_narrative_s": 0.0323,
+-        "builder_read_s": 0.0113,
+-        "canonical_generation_s": 0.0369,
+-        "docx_s": 0.412,
+-        "pdf_s": 0.6845
++        "scripted_narrative_s": 0.5482,
++        "builder_read_s": 0.0202,
++        "canonical_generation_s": 0.522,
++        "docx_s": 0.9666,
++        "pdf_s": 1.3703
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -513,41 +513,41 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\8949bc83524049ae8a7833295b241bf1\\AKG_ILA_20261011_142520_888ec5dc05e4.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\1e5bc4dc8fbd4a66bc4177a103a67aa7\\AKG_ILA_20261011_142521_888ec5dc05e4.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\4ffb64da6c254668a9678a221766202e\\AKG_ILA_20261012_134733_888ec5dc05e4.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\bb7a1524f8084e728fb6efa241e153a2\\AKG_ILA_20261012_134734_888ec5dc05e4.pdf"
+     },
+     {
+       "case": "Multi-sheet XLSX",
+       "status": "PASS_SHARED_PATH",
+       "checks": 15,
+       "timings": {
+-        "scripted_narrative_s": 0.023,
+-        "builder_read_s": 0.0028,
+-        "canonical_generation_s": 0.021,
+-        "docx_s": 0.1685,
+-        "pdf_s": 0.3748
++        "scripted_narrative_s": 0.0274,
++        "builder_read_s": 0.0035,
++        "canonical_generation_s": 0.0242,
++        "docx_s": 0.315,
++        "pdf_s": 0.732
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+-      "source_sha256": "d6c7f867515ed921ebb3ee4d3bd668d46881c63cb7bfe9478af1c9b55de40302",
++      "source_sha256": "582efea0d45a7c5d6c98ac36716f566d581328eafd3454d0a767d0fa54c93c82",
+       "roles": [
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION",
+         "INVENTORY"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\fce18209d74d41b1a4114f44660e54f7\\AKG_ILA_20261011_142522_e3a5f76ca6b9.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\4b23cba184e642169b8e5e062b960c4c\\AKG_ILA_20261011_142522_e3a5f76ca6b9.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\bf7317a14f364253aac4b2d2658f707c\\AKG_ILA_20261012_134736_e3a5f76ca6b9.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\7731f17d924a4c55bf9c81eb56ad8118\\AKG_ILA_20261012_134737_e3a5f76ca6b9.pdf"
+     },
+     {
+       "case": "Same filename changed source",
+       "status": "PASS_SHARED_PATH",
+       "checks": 14,
+       "timings": {
+-        "scripted_narrative_s": 0.0156,
+-        "builder_read_s": 0.0025,
+-        "canonical_generation_s": 0.027,
+-        "docx_s": 0.1633,
+-        "pdf_s": 0.3665
++        "scripted_narrative_s": 0.0338,
++        "builder_read_s": 0.0022,
++        "canonical_generation_s": 0.0187,
++        "docx_s": 0.2789,
++        "pdf_s": 0.609
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -556,19 +556,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\754aceac1a0e4c3a9a1a1cc0a04223c8\\AKG_ILA_20261011_142522_bea98f97d246.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\4a519598dc0244088cb02e1d13fea0cc\\AKG_ILA_20261011_142523_bea98f97d246.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\8aaf04c78e454390871e21218c8a363a\\AKG_ILA_20261012_134738_bea98f97d246.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\d59cdb8be2cf4827b0eb0da00a454df2\\AKG_ILA_20261012_134738_bea98f97d246.pdf"
+     },
+     {
+       "case": "Optional OCR metadata",
+       "status": "PASS_SHARED_PATH",
+       "checks": 14,
+       "timings": {
+-        "scripted_narrative_s": 0.0228,
+-        "builder_read_s": 0.0026,
+-        "canonical_generation_s": 0.0205,
+-        "docx_s": 0.1569,
+-        "pdf_s": 0.4865
++        "scripted_narrative_s": 0.0271,
++        "builder_read_s": 0.0023,
++        "canonical_generation_s": 0.0189,
++        "docx_s": 0.2841,
++        "pdf_s": 0.5342
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -577,19 +577,19 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\b19cbd595f784a4b9730e3782ee70afa\\AKG_ILA_20261011_142523_96fb8a1a58e3.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\af2e8ef7615048ba92a394c4b6e6b23d\\AKG_ILA_20261011_142523_96fb8a1a58e3.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\1560258bd1a14c01ad24c579680997e2\\AKG_ILA_20261012_134739_96fb8a1a58e3.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\da2a80f3ef094211b6094a9def6e728f\\AKG_ILA_20261012_134739_96fb8a1a58e3.pdf"
+     },
+     {
+       "case": "Regeneration after manual edit",
+       "status": "PASS_SHARED_PATH",
+       "checks": 13,
+       "timings": {
+-        "scripted_narrative_s": 0.0236,
+-        "builder_read_s": 0.0028,
+-        "canonical_generation_s": 0.0216,
+-        "docx_s": 0.1662,
+-        "pdf_s": 0.363
++        "scripted_narrative_s": 0.0359,
++        "builder_read_s": 0.0044,
++        "canonical_generation_s": 0.0192,
++        "docx_s": 0.2938,
++        "pdf_s": 0.5782
+       },
+       "fake_narrative_calls": 1,
+       "read_render_calls": 0,
+@@ -598,11 +598,11 @@
+         "POLICY_CONTRACT",
+         "SURVEY_OBSERVATION"
+       ],
+-      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\20fff698f4c24bbfb2803f527927db55\\AKG_ILA_20261011_142524_e59fc2c889fe.docx",
+-      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_cn5kkxj8\\reports\\a18fef07bbe34ce390a758aa3a464da9\\AKG_ILA_20261011_142524_e59fc2c889fe.pdf"
++      "docx": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\f8d67c1f3d0443dda97c5e878aeec96f\\AKG_ILA_20261012_134740_e59fc2c889fe.docx",
++      "pdf": "C:\\Users\\hp\\AppData\\Local\\Temp\\acceptance_pmlm8nz8\\reports\\e85c00c4ab3041779c95fa216176057b\\AKG_ILA_20261012_134740_e59fc2c889fe.pdf"
+     }
+   ],
+   "scope": "Scripted extraction outputs; real shared mapping, guards, Builder payload and renderers. Scenario names do not certify specialized peril inference, handwriting recognition or real translation.",
+   "real_provider_calls": 0,
+-  "checks": 397
++  "checks": 401
+ }
+\ No newline at end of file
+diff --git a/backend/api/report.py b/backend/api/report.py
+index e26153c..a9bdce5 100644
+--- a/backend/api/report.py
++++ b/backend/api/report.py
+@@ -227,6 +227,9 @@ def _write_narrative_asset(session_id: str, report_type: str,
+     payload = {k: str(fields[k]) for k in keys if str(fields.get(k) or "").strip()}
+     payload[NARRATIVE_ASSET_KEY] = str(fields.get(NARRATIVE_ASSET_KEY) or "")
+     payload['source_revision'] = str(fields.get('source_revision') or '')
++    gates = _narrative_gates(fields.get('_lifecycle_gates'))
++    if gates:
++        payload['_lifecycle_gates'] = json.dumps(gates, ensure_ascii=False)
+     try:
+         path = _narrative_asset_path(session_id, report_type)
+         from backend.rag.atomic_state import write_json
+@@ -235,6 +238,33 @@ def _write_narrative_asset(session_id: str, report_type: str,
+         log.warning("narrative asset persist failed (%s): %s", report_type, e)
+ 
+ 
++_NARRATIVE_STAGES = ('PRE_NARRATIVE', 'POST_NARRATIVE')
++
++
++def _narrative_gates(raw) -> Dict[str, Any]:
++    """The narrative stages' lifecycle gates out of a `_lifecycle_gates` value."""
++    try:
++        gates = json.loads(raw) if isinstance(raw, str) else (raw or {})
++    except (TypeError, ValueError):
++        return {}
++    return {k: v for k, v in gates.items() if k in _NARRATIVE_STAGES} if isinstance(gates, dict) else {}
++
++
++def _merge_narrative_gates(fields: Dict[str, Any], raw) -> None:
++    """The narrative stages' gates (from a generation, or the asset that holds
++    them) joined to the gates the prefetch recorded -- never replacing those."""
++    new = _narrative_gates(raw)
++    if not new:
++        return
++    try:
++        cur = json.loads(fields.get('_lifecycle_gates') or '{}')
++    except (TypeError, ValueError):
++        cur = {}
++    cur = cur if isinstance(cur, dict) else {}
++    cur.update(new)
++    fields['_lifecycle_gates'] = json.dumps(cur, ensure_ascii=False)
++
++
+ def _saved_narrative(session_id: str, report_type: str, keys,
+                      ref_no: str = "", department: str = "", source_revision: str = "") -> Dict[str, str]:
+     """Report-type-specific narrative persisted for THIS report type only.
+@@ -262,6 +292,8 @@ def _saved_narrative(session_id: str, report_type: str, keys,
+                         out[k] = str(v)
+                 if str(sf.get(NARRATIVE_ASSET_KEY) or "").strip():
+                     out[NARRATIVE_ASSET_KEY] = str(sf[NARRATIVE_ASSET_KEY]).strip()
++                    if _narrative_gates(sf.get('_lifecycle_gates')):
++                        out['_lifecycle_gates'] = sf['_lifecycle_gates']
+     except Exception as e:
+         log.debug("saved narrative read skipped (%s): %s", report_type, e)
+     if NARRATIVE_ASSET_KEY in out:
+@@ -280,6 +312,8 @@ def _saved_narrative(session_id: str, report_type: str, keys,
+                             out[k] = str(v)
+                     if NARRATIVE_ASSET_KEY not in out and str(snap.get(NARRATIVE_ASSET_KEY) or "").strip():
+                         out[NARRATIVE_ASSET_KEY] = str(snap[NARRATIVE_ASSET_KEY]).strip()
++                    if _narrative_gates(snap.get('_lifecycle_gates')):
++                        out.setdefault('_lifecycle_gates', snap['_lifecycle_gates'])
+         except Exception as e:
+             log.debug("narrative asset read skipped (%s): %s", report_type, e)
+     if NARRATIVE_ASSET_KEY in out:
+@@ -321,6 +355,7 @@ def _gen_report_narrative(req: "ReportRequest", fields: Dict[str, Any],
+             log.info("narrative gen skipped — no repo on disk for %s",
+                      req.session_id)
+             return {}
++        repo["_department"] = getattr(req, "department", "") or "Engineering"
+         return generate_narrative(
+             repo, fields, get_router(), sub_type=req.sub_type,
+             cache_bundle=repo.get("_cache_bundle", ""),
+@@ -460,6 +495,7 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
+             ref_no=str(fields.get("ref_no") or fields.get("akg_ref") or ""),
+             department=dept, source_revision=str(fields.get('source_revision') or ''))
+         marker = saved.pop(NARRATIVE_ASSET_KEY, "")
++        _merge_narrative_gates(fields, saved.pop('_lifecycle_gates', ''))
+         for k, v in saved.items():
+             fields[k] = v
+             prov[k] = {"source": f"{rtype.lower()}_saved"}
+@@ -486,6 +522,7 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
+                                  depth="fsr" if is_fsr else "ila")
+     if not narr:
+         return
++    _merge_narrative_gates(fields, (narr.get("fields") or {}).get("_lifecycle_gates"))
+     src = f"{rtype.lower()}_narrative"
+     for k, v in (narr.get("fields") or {}).items():
+         if v and k in keys:
+@@ -1678,7 +1715,7 @@ def _compose_preamble_paras(raw, report_type="ILA"):
+ 
+ _V2_SECTION_ORDER = ["3. INSURED DETAILS", "4. POLICY PARTICULARS",
+                      "5. APPOINTMENT DETAIL", "6. LOSS DETAILS",
+-                     "7. PROJECT DETAILS", "8. DETAIL ABOUT THE SECURITY",
++                     "7. PROJECT DETAILS", "7. SHIPMENT PARTICULARS", "8. DETAIL ABOUT THE SECURITY",
+                      "9. SURVEY PARTICULARS"]
+ _V2_PREAMBLE = "1. PREAMBLE"
+ _V2_ABOUT    = "2. ABOUT THE INSURED"
+@@ -1866,8 +1903,15 @@ def _v2_regroup(all_secs, raw, report_type):
+                        "Affected Items Name and Specification", spec_val)
+         if _aff_row:
+             _aff_row.pop("items_table", None)
++    # Each amount role in its own labelled row, never one role standing in for
++    # another: the initial estimate, the repair estimate, the formal claim (and,
++    # for an FSR that prints no Policy Liability section, the intimated loss).
+     s6 = [x for x in (row("date_of_loss", "Date of Loss"),
+                       row("initial_estimate", "Initial estimate (documentary)"),
++                      row("repair_estimate", "Repairer's estimate (documentary)"),
++                      row("claim_bill_amount", "Formal claim amount (documentary)"),
++                      (row("md_intimated_loss", "Intimated loss (documentary)")
++                       if str(report_type or "").upper() == "FSR" else None),
+                       row("location_of_loss", "Location of Loss"),
+                       (row("affected_items_description", "Description of Loss", _aff_desc)
+                        if _aff_desc and _aff_rows else None),
+@@ -1897,11 +1941,18 @@ def _v2_regroup(all_secs, raw, report_type):
+             if (r or {}).get("key") != "project_description"]
+     if proj:
+         out["7. PROJECT DETAILS"] = proj
++    # A Marine cargo report prints its SHIPMENT PARTICULARS where an Engineering
++    # report prints the project, and no security section: no project or guard
++    # fact is ever asked of a cargo case (report_schema.ILA_MARINE).
++    shipment = sec_like('SHIPMENT PARTICULARS')
++    if shipment:
++        out.pop('7. PROJECT DETAILS', None)
++        out['7. SHIPMENT PARTICULARS'] = shipment
+ 
+     # Security section — placed BEFORE Survey Particulars. Data is reused from
+     # the schema-built "DETAIL ABOUT THE SECURITY" section (matched by substring,
+     # so it works for both the ILA "5." and FSR "6." schema numbering).
+-    secu = sec_or_fields("DETAIL ABOUT THE SECURITY", _SECURITY_FIELD_LABELS)
++    secu = [] if shipment else sec_or_fields("DETAIL ABOUT THE SECURITY", _SECURITY_FIELD_LABELS)
+     if secu:
+         out["8. DETAIL ABOUT THE SECURITY"] = secu
+ 
+@@ -3804,6 +3855,10 @@ _JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
+                       # POLICY_ENGINE=v2: the surveyor-only derivation and the
+                       # applicable-limits block data (never money-formatted)
+                       "_policy_derivation", "policy_applicable_limits",
++                      # the fact ledger, its lifecycle gates and the typed source
++                      # facts: machine records, never human text to format
++                      "_canonical_fact_ledger", "_lifecycle_gates", "_fact_dispositions",
++                      "policy_excess_candidates", "_event_facts", "_amount_facts",
+                       # the policy's own particulars (policy_particulars.py)
+                       "policy_particulars"}
+ 
+@@ -3978,6 +4033,10 @@ def _compute_completeness(fields, schema):
+ FIRE_USER_FILL = "To Be Filled By User"
+ FIRE_NOT_FOUND = "Not found in the document."
+ FIRE_EXCESS_NOT_EVIDENCED = "Not evidenced in the supplied policy documents."
++FIRE_EXCESS_UNDECIDED = ("Applicability to this loss requires confirmation; the excess provisions "
++                         "recorded in the policy are listed below.")
++FIRE_EXCESS_INVENTORY_LABEL = "EXCESS PROVISIONS RECORDED IN THE POLICY"
++FIRE_SI_RECORDED = "Applicability of these recorded values to this loss requires confirmation."
+ _FIRE_SLOT = f"[{FIRE_USER_FILL}]"
+ FIRE_USER_FILL_RE = re.compile(r"\[?To Be Filled By User\]?", re.I)
+ FIRE_USER_FILL_HEX = "#C00000"
+@@ -4020,21 +4079,11 @@ FIRE_ILA_TITLE = "IMMEDIATE LOSS ADVICE REPORT"
+ FIRE_ILA_SUBTITLE = "(ISSUED WITHOUT PREJUDICE)"
+ _FIRE_PP_INTRO = ("The relevant details of the Policy of Insurance procured by "
+                   "the Insured are provided as under:")
+-_FIRE_PREAMBLE_P2 = ("During the survey, we recorded the statement of the "
+-                     "insured/representative, took photographs evidencing the "
+-                     "damage, and explained the list of required documents.")
+ _FIRE_PREAMBLE_P3 = ("Based on our inspection, preliminary verification, and "
+                      "discussions held during the survey, we hereby submit this "
+                      "Immediate Loss Advice Report (ILA).")
+ # No physical damage evidenced (theft / cash / missing property), or the kind
+ # of loss not established: nothing claims damage was inspected or photographed.
+-_FIRE_PREAMBLE_P2_NONPHYS = ("During the survey, we recorded the statement of the "
+-                             "insured/representative, reviewed the documents made "
+-                             "available in support of the reported loss, and explained "
+-                             "the list of required documents.")
+-_FIRE_PREAMBLE_P2_NEUTRAL = ("During the survey, we recorded the statement of the "
+-                             "insured/representative and explained the list of required "
+-                             "documents.")
+ _FIRE_PREAMBLE_P3_NONPHYS = ("Based on our survey, preliminary verification, and "
+                              "discussions held during the survey, we hereby submit this "
+                              "Immediate Loss Advice Report (ILA).")
+@@ -4589,6 +4638,9 @@ def compose_fire_ila(report: dict) -> dict:
+     if raw.get('initial_estimate'):
+         claim_rows.append(['INITIAL ESTIMATE (DOCUMENTARY)',
+                            rec('Initial estimate', fmt_money(raw['initial_estimate']), 'initial_estimate')])
++    if raw.get('repair_estimate'):
++        claim_rows.append(["REPAIRER'S ESTIMATE (DOCUMENTARY)",
++                           rec("Repairer's estimate", fmt_money(raw['repair_estimate']), 'repair_estimate')])
+ 
+     # ── Policy particulars ───────────────────────────────────────────────────
+     _per = _dates_in(raw.get("policy_period"))
+@@ -4616,7 +4668,12 @@ def compose_fire_ila(report: dict) -> dict:
+     prim_items = [r for r in prim.get("items") or [] if isinstance(r, dict) and r.get("description")]
+     tsi_edit = edited("fire_total_sum_insured")
+     total_txt = (fmt_money(tsi_edit) if tsi_edit else pol_total_txt or sel_total_txt)
+-    V["fire_total_sum_insured"] = total_txt or FIRE_USER_FILL
++    unresolved_si = any(isinstance(e, dict) and e.get("list") == "sum_insured"
++                        and e.get("decision") == "uncertain" and str(e.get("amount") or "").strip()
++                        for e in (_fire_json(raw, "_policy_selection") or []))
++    total_display = total_txt or ("Requires confirmation; see the recorded policy values below."
++                                  if unresolved_si else FIRE_USER_FILL)
++    V["fire_total_sum_insured"] = total_display
+     si_src = _fire_source(prov, "fire_si_rows")
+     for r, c in zip(si_rows, counted):
+         rec("Sum Insured: " + str(r.get("description") or ""),
+@@ -4637,9 +4694,11 @@ def compose_fire_ila(report: dict) -> dict:
+             kind="deterministic", evidence="the policy's own printed total (%s, page %s)"
+             % (_pt.get("method") or "", _pt.get("page") or ""))
+     else:
+-        rec("Total Sum Insured", total_txt or FIRE_USER_FILL,
+-            source="DETERMINISTIC" if total_txt else "",
+-            doc="sum of the printed sum insured rows", kind="deterministic" if total_txt else "")
++        rec("Total Sum Insured", total_display,
++            source="DETERMINISTIC" if total_txt or unresolved_si else "",
++            doc=("recorded policy values; applicability unresolved" if unresolved_si and not total_txt
++                 else "sum of the printed sum insured rows"),
++            kind="deterministic" if total_txt or unresolved_si else "")
+     ex_rows = [r for r in (_fire_json(raw, "fire_excess_rows") or []) if isinstance(r, dict)]
+     def _ex_text(v):
+         return money_in_text(style_prose(collapse_source_soft_wraps(_gc(v), phrase=True)))
+@@ -4662,7 +4721,11 @@ def compose_fire_ila(report: dict) -> dict:
+                    if isinstance(e, dict)}
+     ex_empty = (FIRE_EXCESS_NOT_EVIDENCED if (_sel_lists or _cand_lists)
+                 and "excess" not in (_sel_lists | _cand_lists) else FIRE_USER_FILL)
+-    if not ex_rows and prim.get("excess"):
++    if raw.get('policy_excess_inventory'):
++        # the recorded provisions print in their own row; which one applies to
++        # THIS loss is not decided, and is never picked to fill this one
++        ex_empty = FIRE_EXCESS_UNDECIDED
++    if not ex_rows and prim.get("excess") and not raw.get('policy_excess_inventory'):
+         ex_lines = [money_in_text(str(x)) for x in prim["excess"] if str(x).strip()]
+         rec("Excess (policy deductible clause, as printed)", "\n".join(ex_lines), source="POLICY",
+             doc=str(prim.get("source_document") or ""), kind="grounded_policy_wording")
+@@ -4683,6 +4746,30 @@ def compose_fire_ila(report: dict) -> dict:
+                     "rows": [[_fire_label(r["description"]), fmt_money(r.get("amount")), False]
+                              for r in prim_items],
+                     "total": pol_total_txt}
++    si_recorded = False
++    if si_table is None:
++        # No row judged applicable and no schedule table: the Sum Insured values the
++        # policy records, each labelled with its own section -- never a blank slot
++        # beside source-supported values, never one of them chosen as THE figure.
++        _rec = [e for e in (_fire_json(raw, "_policy_selection") or []) if isinstance(e, dict)
++                and e.get("list") == "sum_insured" and e.get("decision") == "uncertain"
++                and str(e.get("amount") or "").strip()]
++        _seen_si = set()
++        _rows_si = []
++        for e in _rec:
++            _sec = re.sub(r"\s+", " ", str(e.get("section") or "")).strip()
++            _nm = re.sub(r"\s+", " ", str(e.get("name") or "")).strip()
++            from backend.rag.repo_fill import si_value_type
++            _lbl = _fire_label(f"{_sec} — {_nm}" if _sec and _nm and _sec.lower() not in _nm.lower()
++                               else (_nm or _sec)) + f" ({si_value_type(e)})"
++            if (_lbl, str(e.get("amount"))) not in _seen_si:
++                _seen_si.add((_lbl, str(e.get("amount"))))
++                _rows_si.append([_lbl, fmt_money(e.get("amount")), False])
++        if _rows_si:
++            si_table = {"header": ["Insured Item / Section (as recorded in the policy; applicability "
++                                   "to this loss requires confirmation)", "Sum Insured"],
++                        "rows": _rows_si, "total": None}
++            si_recorded = True
+     # RELATED POLICIES: every other policy supplied with, or named for, this loss --
+     # each with its own number, claim, period and Sum Insured, never added to the
+     # primary's; a cover the primary schedule also lists is flagged, not allocated.
+@@ -4729,12 +4816,17 @@ def compose_fire_ila(report: dict) -> dict:
+                      else "about_the_insured") + " (insured business as the documents state it)", kind="llm_phrase+deterministic_short")
+             if shop else rec("Type of Shop", FIRE_NOT_FOUND))},
+         {"label": "EXCESS", "value": "\n".join(ex_lines) or ex_empty},
+-        {"label": "TOTAL SUM INSURED", "value": total_txt or FIRE_USER_FILL},
+-        {"label": "SUM INSURED", "value": "" if si_table else FIRE_USER_FILL, "table": si_table},
++        {"label": "TOTAL SUM INSURED", "value": total_display},
++        {"label": "SUM INSURED", "value": (FIRE_SI_RECORDED if si_recorded else "") if si_table
++                                          else FIRE_USER_FILL, "table": si_table},
+     ] + [{"label": "RELATED POLICY", "value": ln} for ln in rel_lines]
+-    if raw.get('policy_reference_values'):
++    if raw.get('policy_reference_values') and not si_recorded:
+         pol_rows.append({'label': 'RECORDED POLICY VALUES — APPLICABILITY REQUIRES CONFIRMATION',
+                         'value': str(raw['policy_reference_values'])})
++    if raw.get('policy_excess_inventory'):
++        pol_rows.append({'label': FIRE_EXCESS_INVENTORY_LABEL, 'value': raw['policy_excess_inventory']})
++        rec("Excess provisions recorded in the policy", raw['policy_excess_inventory'],
++            "policy_excess_inventory")
+     rec("Insured", "\n".join(insd_lines) or FIRE_USER_FILL, "insured")
+ 
+     # ── Preamble ─────────────────────────────────────────────────────────────
+@@ -4769,11 +4861,10 @@ def compose_fire_ila(report: dict) -> dict:
+                f"We carried out the survey at {where} on ")
+               + f"{dos}, in the presence of the insured. The formal appointment from your "
+                 f"office was received vide email dated {doi}.")
+-    p2, p3 = ((_FIRE_PREAMBLE_P2, _FIRE_PREAMBLE_P3) if physical else
+-              (_FIRE_PREAMBLE_P2_NONPHYS if lkind == NON_PHYSICAL_LOSS
+-               else _FIRE_PREAMBLE_P2_NEUTRAL, _FIRE_PREAMBLE_P3_NONPHYS))
++    p3 = _FIRE_PREAMBLE_P3 if physical else _FIRE_PREAMBLE_P3_NONPHYS
++    p2 = fire_survey_acts(raw, report, physical, lkind == NON_PHYSICAL_LOSS)
+     pre_edit = edited("fire_preamble")
+-    preamble = paras_of(pre_edit) if pre_edit else [p1, p2, p3]
++    preamble = paras_of(pre_edit) if pre_edit else [p for p in (p1, p2, p3) if p]
+     V["fire_preamble"] = "\n\n".join(preamble)
+     if pre_edit:
+         rec("Preamble", V["fire_preamble"], source="USER", doc="Report Builder edit",
+@@ -5710,6 +5801,8 @@ def _build_report(fields, obs, schema, department, report_type, sub_type, proven
+                 pass
+         # 5 bullet-style fields — pulled as long text, renderer handles bullets
+         for _bkey, _blbl in [
++            ("policy_excess_inventory", "Excess provisions recorded in the policy"),
++            ("applicable_excess", "Applicable excess"),
+             ("policy_reference_values", "Recorded policy values — applicability requires confirmation"),
+             ("policy_clauses",      "Clauses"),
+             ("policy_warranties",   "Warranties"),
+@@ -6005,6 +6098,11 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
+         except Exception as _e:
+             log.warning("ILA occurrence finalisation skipped: %s", _e)
+ 
++    # PRE_RENDER: the canonical report state both renderers print (telemetry:
++    # record_gate never raises and never changes a printed value)
++    from backend.rag.doc_repo import load_repo as _ledger_repo
++    from backend.rag.fact_audit import record_gate
++    record_gate(_ledger_repo(req.session_id) or {}, fields, req.department, 'PRE_RENDER')
+     report = _build_report(fields, clean_obs, schema, req.department, req.report_type, req.sub_type, prov, req.deleted_fields)
+     report["quality"] = _compute_completeness(fields, schema)
+     from backend.rag.report_contract import lint_text
+@@ -6036,6 +6134,14 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
+         # The ONE Fire ILA model both renderers print, and its provenance.
+         # Deterministic, zero AI. Both renderers consume this saved model.
+         report["fire_ila"] = compose_fire_ila(report)
++    try:
++        from backend.rag.fact_audit import evaluate_ledger, gate_summary
++        _ledger = json.loads(report['raw_fields'].get('_canonical_fact_ledger') or '[]')
++        report['quality']['fact_gate'] = gate_summary(evaluate_ledger(
++            _ledger, report['raw_fields'], 'PRE_RENDER',
++            dispositions=json.loads(report['raw_fields'].get('_fact_dispositions') or '[]')))
++    except Exception as _fg:                       # telemetry never blocks the report
++        report['quality']['fact_gate'] = {'stage': 'PRE_RENDER', 'error': type(_fg).__name__}
+     reports_dir = os.getenv("REPORTS_DIR","./storage/generated_reports")
+     if not os.path.isabs(reports_dir): reports_dir = os.path.join(PROJECT_ROOT, reports_dir)
+     os.makedirs(reports_dir, exist_ok=True)
+@@ -6517,6 +6623,31 @@ _FIRE_ROLE_WORD_RE = re.compile(
+     r"witness|occupant|tenant)\b", re.I)
+ 
+ 
++def fire_survey_acts(raw: dict, report: dict, physical: bool, nonphysical: bool) -> str:
++    """The preamble's second paragraph: what WE did during the survey. A
++    statement is named only when one exists (verified, or the surveyor's own),
++    with the author the statement itself records -- a template never establishes
++    that a statement was recorded. The surveyor's own acts of the approved format
++    follow the kind of loss: photographs for physical damage, the documents
++    reviewed for a loss with no physical damage, and the required documents."""
++    from backend.rag.statement_fidelity import verified_statement
++    acts = []
++    if verified_statement(raw, report.get("field_provenance")):
++        srec = _fire_json(raw, "fire_statement")
++        srec = srec if isinstance(srec, dict) else {}
++        author = re.sub(r"^(?:the|a|an)\s+", "", str(srec.get("speaker_role") or
++                        _gc(raw.get("fire_statement_by")) or "").strip(), flags=re.I)
++        acts.append("obtained the statement of the " + (author.lower() if author and
++                    _FIRE_ROLE_WORD_RE.search(author) else "insured / insured's representative"))
++    if physical:
++        acts.append("took photographs evidencing the damage")
++    if nonphysical:
++        acts.append("reviewed the documents made available in support of the reported loss")
++    acts.append("explained the list of required documents")
++    body = acts[0] if len(acts) == 1 else ", ".join(acts[:-1]) + " and " + acts[-1]
++    return f"During the survey, we {body}."
++
++
+ def fire_eyewitness_intro(person: str, is_insured: bool = True, author: str = "") -> str:
+     """The Fire eyewitness opening. The pronoun comes ONLY from a title the
+     name itself carries (Mr./Shri -> his, Mrs./Ms./Smt. -> her); a bare name
+@@ -6954,6 +7085,8 @@ def _render_pdf(report: Dict, session_id: str) -> str:
+         # Page 1 carries no number in the Fire layout; pages 2+ "Page X of Y".
+         _stamp_page_numbers(pdf_path, first_page_y_mm=None, later_y_mm=8.0)
+         _write_fire_provenance_json(report, _fire_model, pdf_path)
++        from backend.rag.render_fact_audit import audit_artifact
++        audit_artifact(report, pdf_path)
+         return pdf_path
+ 
+     # ── Header ────────────────────────────────────────────────────────────────
+@@ -8114,6 +8247,8 @@ def _render_pdf(report: Dict, session_id: str) -> str:
+     # Page 1: the number sits above the bottom border/footnote band.
+     _stamp_page_numbers(pdf_path)
+     _write_features_json(report, reports_dir, session_id)
++    from backend.rag.render_fact_audit import audit_artifact
++    audit_artifact(report, pdf_path)
+     return pdf_path
+ 
+ 
+@@ -9274,6 +9409,8 @@ def _render_docx(report: Dict, session_id: str) -> str:
+                          _bullet_hang, _page_of_pages, NAVY, WHITE, NSTR)
+         doc.save(path)
+         _write_fire_provenance_json(report, _fire_model, path)
++        from backend.rag.render_fact_audit import audit_artifact
++        audit_artifact(report, path)
+         return path
+ 
+     # Ref / WP / Date
+@@ -9665,6 +9802,8 @@ def _render_docx(report: Dict, session_id: str) -> str:
+ 
+     doc.save(path)
+     _write_features_json(report, reports_dir, session_id)
++    from backend.rag.render_fact_audit import audit_artifact
++    audit_artifact(report, path)
+     return path
+ 
+ 
+diff --git a/backend/api/upload.py b/backend/api/upload.py
+index 48bd56b..7b14441 100644
+--- a/backend/api/upload.py
++++ b/backend/api/upload.py
+@@ -219,6 +219,8 @@ def case_report_profile(session_id: str) -> tuple:
+         ct = ""
+     if ct == "FIRE":
+         return "Fire", "ILA", "Fire"
++    if ct.startswith("MARINE"):
++        return "Marine", "ILA", "Cargo"
+     return "Engineering", "ILA", "Solar"
+ 
+ 
+diff --git a/backend/policy_engine/adapter.py b/backend/policy_engine/adapter.py
+index a2293ae..d4475fb 100644
+--- a/backend/policy_engine/adapter.py
++++ b/backend/policy_engine/adapter.py
+@@ -677,7 +677,12 @@ class _Converter:
+ def convert_v1(repo: dict, pages: Dict[str, List[dict]], loss_date: Optional[str] = None) -> Conversion:
+     """The stored / current v1 policy extraction of ONE case -> Conversion (PolicyModel + what v1 lacks).
+     Deterministic; reads only its inputs; raises ConversionError when the model would be invalid."""
+-    return _Converter(repo, pages, loss_date).run()
++    result = _Converter(repo, pages, loss_date).run()
++    # The documentary excess inventory (policy_engine.excess): every excess clause located in a contract
++    # document's own text, whatever the v1 reader returned. Applicability stays REQUIRES_CONFIRMATION.
++    from backend.policy_engine.excess import candidates_for, contract_names
++    result.policy.policy_excess_candidates = candidates_for(repo, contract_names(repo), pages)
++    return result
+ 
+ 
+ # ═════════════════════════════════════════════════════════════════════════════
+diff --git a/backend/policy_engine/extract.py b/backend/policy_engine/extract.py
+index 023afe9..bc6f54f 100644
+--- a/backend/policy_engine/extract.py
++++ b/backend/policy_engine/extract.py
+@@ -201,6 +201,13 @@ def _tag(doc_id: str) -> str:
+ # ═════════════════════════════════════════════════════════════════════════════
+ # Routing and structural windows
+ # ═════════════════════════════════════════════════════════════════════════════
++def source_excess_candidates(doc_id, pages):
++    """doc_repo's access to the deterministic excess inventory (policy_engine.excess):
++    every located excess / deductible clause of ONE document, no provider call."""
++    from backend.policy_engine.excess import extract_candidates
++    return extract_candidates(doc_id, pages)
++
++
+ def layout_for(doc_id: str, pages: List[dict]) -> LY.LayoutDocument:
+     """P2 over the page text the pipeline already holds ({page_no, text, method?})."""
+     return LY.parse_document(doc_id, [{"page_no": int(p.get("page_no")), "text": p.get("text") or "",
+@@ -2425,6 +2432,11 @@ def build_conversion(repo: dict, pages: Dict[str, List[dict]], loss_date: Option
+                        values=values, provisions=provisions, subjects=subjects, locations=locations,
+                        relations=relations, references=references, state=state, core=core,
+                        quarantine=quarantine, incomplete_units=incomplete)
++    # The documentary excess inventory of every policy document in the model, located
++    # deterministically in its page text: never a reader output, so an older native read
++    # is never re-read (re-billed) to obtain it, and never a claim applicability.
++    from backend.policy_engine.excess import candidates_for
++    pm.policy_excess_candidates = candidates_for(repo, [r.doc_id for r in reads] + legacy, pages)
+     try:
+         conv.policy = M.PolicyModel.from_dict(json.loads(json.dumps(pm.to_dict())))
+     except (M.ModelError, O.OntologyError) as e:
+diff --git a/backend/policy_engine/mapping.py b/backend/policy_engine/mapping.py
+index 37d9647..8ff45b0 100644
+--- a/backend/policy_engine/mapping.py
++++ b/backend/policy_engine/mapping.py
+@@ -633,7 +633,9 @@ def validate_record(raw: dict, rec: dict, event_id: str, batch_id: str, n: int,
+ def cache_key(policy: M.PolicyModel, claim: M.ClaimModel, grounding: Dict[str, M.FactGrounding]) -> str:
+     """The identity of a mapping's inputs: the mapping version, the whole policy model, the whole claim model
+     (its events included) and the claim grounding. Any change -> another key (never keyed by the case)."""
+-    blob = json.dumps({"v": MAPPING_VERSION, "p": policy.to_dict(), "c": claim.to_dict(),
++    # The documentary excess inventory is never part of a mapping request, so it never stales one.
++    pd = {k: v for k, v in policy.to_dict().items() if k != "policy_excess_candidates"}
++    blob = json.dumps({"v": MAPPING_VERSION, "p": pd, "c": claim.to_dict(),
+                        "g": {k: g.to_dict() for k, g in sorted(grounding.items())},
+                        "rules": hashlib.sha256(RULES.encode("utf-8")).hexdigest()},
+                       sort_keys=True, ensure_ascii=False, default=str)
+diff --git a/backend/policy_engine/model.py b/backend/policy_engine/model.py
+index 5b68651..1dc50e0 100644
+--- a/backend/policy_engine/model.py
++++ b/backend/policy_engine/model.py
+@@ -679,6 +679,9 @@ class PolicyModel(_Rec):
+     quarantine: List[QuarantineEntry] = L()
+     incomplete_units: List[str] = L()
+ 
++    # Documentary inventory, independent of claim applicability and provider omissions.
++    policy_excess_candidates: List[Dict[str, Any]] = L()
++
+     def ids(self) -> Dict[str, str]:
+         out: Dict[str, str] = {}
+         for kind, items, attr in (("section", self.sections, "sid"), ("value", self.values, "vid"),
+diff --git a/backend/rag/derived_version.py b/backend/rag/derived_version.py
+index 0540e06..7264efb 100644
+--- a/backend/rag/derived_version.py
++++ b/backend/rag/derived_version.py
+@@ -62,7 +62,15 @@ from typing import Any, Dict, Iterable, Tuple
+ #   * party_resolver: insurer / insured address by contractual relationship,
+ #     INSURER_ADDRESS_CONFLICT / INSURED_IDENTITY_CONFLICT, _party_candidates
+ # ---------------------------------------------------------------------------
+-DERIVED_VERSION = "2026-10-10.global1"
++# 2026-10-12.global3  Final blocker closure:
++#   * the documentary excess inventory (policy_engine.excess, conservative scope)
++#     always prints; applicable excess separate (Requires confirmation)
++#   * an affected item's recorded condition reaches the items table; rows that are
++#     not affected property are Marine shipment fields or surveyor notes, never
++#     client-printed notes; a generic 'POLICY SCHEDULE' heading is no policy type
++#   * repair estimate is its own amount role; Marine cargo shipment particulars
++# ---------------------------------------------------------------------------
++DERIVED_VERSION = "2026-10-12.global3"
+ 
+ # POLICY_ENGINE=v2 (P7) derives the policy fields with a DIFFERENT algorithm (the Policy
+ # Intelligence Engine). Its stamp carries this suffix, so a field set derived by one
+@@ -93,6 +101,7 @@ STAMP_KEY = "_derived_version"
+ # version is not wrong data to keep around — it is data the current rules would
+ # not have produced, so it must not be served as if the current rules had.
+ VERSIONED_FIELDS: Tuple[str, ...] = (
++    "policy_excess_candidates", "policy_excess_inventory", "applicable_excess",
+     "affected_items_specification", "affected_items_rows", "item_quantity",
+     "fire_statement", "fire_eyewitness", "fire_time_of_loss",
+     "policy_clauses", "policy_warranties", "policy_conditions",
+@@ -105,6 +114,10 @@ VERSIONED_FIELDS: Tuple[str, ...] = (
+     # 2026-10-06.f1: the policy's own particulars; the schedule-ranked Fire facts
+     "policy_particulars", "fire_risk_location", "fire_policy_occupancy",
+     "fire_time_intimated", "fire_statement_by",
++    # 2026-10-12.global3: SI-only reference values, Marine property relationships,
++    # and the client-printed material keys an earlier build wrote (now retired)
++    "policy_reference_values", "cargo_condition", "shortage_details",
++    "property_observations", "property_context", "fact_conflicts", "fact_confirmations",
+ )
+ 
+ STALE_NOTE = ("DERIVED_DATA_STALE: policy particulars were produced by an "
+diff --git a/backend/rag/doc_repo.py b/backend/rag/doc_repo.py
+index 2cd6745..5038b74 100644
+--- a/backend/rag/doc_repo.py
++++ b/backend/rag/doc_repo.py
+@@ -271,6 +271,7 @@ _DOC_FIELDS: Dict[str, Dict[str, str]] = {
+         "held_in_presence_of": "Persons in whose presence the survey was held (designations if given).",
+         "place_held_at": "Place where the survey/inspection was held.",
+         "estimated_loss": "The INITIAL ESTIMATE of the loss — an amount the document itself labels as estimated / estimate / approximate / intimated loss. Keep all digits. This is NOT the amount later claimed: never put a figure labelled claim bill, claim amount, final claim or revised claim here, and never put an invoice total here.",
++        "repair_estimate": "The amount a REPAIRER / service provider quotes or estimates for repairing or replacing the damaged property (a repair estimate / repair quotation), exactly as printed. Never an initial loss estimate, an intimated loss, a claim bill, a reserve or an invoice for the original purchase. If the document states no repair estimate, return null.",
+         "cause_of_loss_short": "Cause of loss as stated in the JIR (short, verbatim — not your own words).",
+         "security_guards": "Security guard count if stated, e.g. 'Day: 11, Night: 11'. Verbatim. If not stated, null.",
+         "cctv_detail": "Complete CCTV count AND functionality/footage status with all negations and attribution. Do not truncate after the camera count. If absent, null.",
+@@ -310,6 +311,7 @@ _DOC_FIELDS: Dict[str, Dict[str, str]] = {
+         "invoice_date": "Invoice date exactly as written.",
+         "invoice_amount": "Invoice total / value. Keep all digits.",
+         "claim_bill_amount": "The amount CLAIMED, taken only from a figure the document itself identifies as a claim bill, claim amount, amount claimed, final claim or revised claim. Keep all digits, exactly as printed. Never put an estimated / approximate / intimated loss figure here, and never infer this from an invoice total, a sum insured or any other amount that is not labelled as claimed. If the document does not label an amount that way, return null.",
++        "repair_estimate": "The amount a REPAIRER quotes or estimates for repairing or replacing the damaged property (a repair estimate / repair quotation), exactly as printed. Never the invoice for the original purchase, a claimed amount or an intimated loss. If this document is not a repair estimate / quotation, return null.",
+         "supplier": "Supplier / seller / consignor name.",
+         "buyer": "Buyer / consignee name.",
+         "line_items": "Line items with quantity and amount. JSON array of {description, quantity, amount}.",
+@@ -320,6 +322,11 @@ _DOC_FIELDS: Dict[str, Dict[str, str]] = {
+         "transporter": "Transporter / carrier name.",
+         "consignor": "Consignor name.",
+         "consignee": "Consignee name.",
++        "vehicle_no": "Vehicle / truck registration number exactly as printed.",
++        "cargo_description": "Description of the goods / cargo as printed (nature of goods, packing).",
++        "packages": "Number of packages / quantity of the goods as printed, with its unit.",
++        "transit_from": "Place of dispatch / origin of the transit as printed.",
++        "transit_to": "Destination of the transit as printed.",
+     },
+     "STATEMENT": {
+         "statement_by": "Designation of person giving the statement (NOT full name).",
+@@ -1340,7 +1347,12 @@ def _ps_row_key(r: Dict[str, Any]) -> str:
+         name = "%s %s %s" % (r.get("section") or "", r.get("kind") or "", r["text"])
+     val = str(r.get("amount") or r.get("value") or r.get("limit")
+               or r.get("share") or "")
+-    return (re.sub(r"\s+", " ", name).strip().lower() + "|"
++    # The same wording under two SECTIONS (or interests) is two provisions. The
++    # window a row was read from is not part of its identity: overlapping
++    # windows read the same printed row twice.
++    context = "|".join(re.sub(r"\s+", " ", str(r.get(k) or "")).strip().lower()
++                       for k in ("section", "interest"))
++    return (context + "|" + re.sub(r"\s+", " ", name).strip().lower() + "|"
+             + re.sub(r"[^\w.%]", "", val).lower())
+ 
+ 
+@@ -2098,6 +2110,11 @@ def build_repo(
+     """
+     t0 = time.time()
+     groups = _group_pages_by_file(pages)
++    ingest_gate = {'stage': 'POST_INGEST', 'documents': len(groups), 'accounted': 0,
++                   'material_facts': None, 'status': 'AWAITING_EXTRACTION',
++                   'source_pages': [{'source': fn, 'page': pn,
++                                    'sha256': hashlib.sha256(tx.encode('utf-8')).hexdigest()}
++                                   for fn, pn, tx in pages]}
+     if not groups:
+         # Nothing uploaded now — but if an incremental repo exists, keep it.
+         if incremental and session_id:
+@@ -2650,6 +2667,18 @@ def build_repo(
+     for fn, data in documents.items():
+         # ensure doc_types reflects every doc we kept
+         doc_types.setdefault(fn, data.get("doc_type", "GENERAL"))
++        if str(doc_types[fn]).upper() in ("POLICY", "ENDORSEMENT"):
++            # The documentary excess inventory: every excess / deductible clause
++            # located in the document's own text, whatever the model returned.
++            # Deterministic and recomputed on every build, cached documents
++            # included, so it never re-bills an extraction. Kept OUT of the
++            # extracted fields: it is not a reader's answer, and a policy-typed
++            # claim document must not look like a read schedule.
++            from backend.policy_engine import extract as _excess_reader
++            data["excess_candidates"] = _excess_reader.source_excess_candidates(
++                fn, [{"page": pn, "text": tx} for _, pn, tx in groups.get(fn, [])])
++        else:
++            data.pop("excess_candidates", None)
+         from backend.rag.source_roles import classify_source_roles, ROLE_VERSION
+         data["source_roles"] = classify_source_roles("\n".join(tx for _, _, tx in groups.get(fn, [])))
+         data["source_role_version"] = ROLE_VERSION
+@@ -2683,6 +2712,7 @@ def build_repo(
+             fire_narrative_groups(groups, _claim_groups, documents), doc_types=doc_types)
+ 
+     repo = {
++        '_ingest_gate': ingest_gate,
+         "documents": documents,
+         "by_field": by_field,
+         "doc_types": doc_types,
+diff --git a/backend/rag/fact_audit.py b/backend/rag/fact_audit.py
+index 52cc0c5..23cd7ac 100644
+--- a/backend/rag/fact_audit.py
++++ b/backend/rag/fact_audit.py
+@@ -114,7 +114,11 @@ def _retained(value, rendered):
+     def norm(v):
+         text = re.sub(r'<[^>]+>', ' ', str(v)).casefold()
+         text = re.sub(r'(?<=\d),(?=\d)', '', text)
+-        text = re.sub(r'\b(\d{1,2})/(\d{1,2})/(\d{4})\b', r'\1-\2-\3', text)
++        text = re.sub(r'(?<=\d)\s+%', '%', text)
++        text = re.sub(r'(?:\binr\b|\brs\.?|₹)\s*(?=\d)', 'INR ', text)
++        # one date, three printed styles: 4/10/2026, 04.10.2026, 04-10-2026
++        text = re.sub(r'(?<![\d.])(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?![\d])',
++                      lambda m: '%02d-%02d-%s' % (int(m.group(1)), int(m.group(2)), m.group(3)), text)
+         return re.sub(r'\s+', ' ', text).strip()
+     if isinstance(value, list):
+         return all(_retained(v, rendered) for v in value)
+@@ -176,10 +180,8 @@ def audit_facts(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[str, An
+                 # Being sent in a prompt is not evidence of surviving output.
+                 # Exact retention is deliberately conservative; a paraphrase
+                 # requires an explicit later semantic review, never a free PASS.
+-                value = re.sub(r"\s+", " ", str(v)).strip().casefold()
+-                rendered = " ".join(re.sub(r"\s+", " ", str(fields.get(f) or "")).casefold()
+-                                    for f in printed)
+-                if value and value in rendered:
++                destinations = narrative_destinations(k, department)
++                if _retained(v, [fields.get(f, '') for f in destinations if f in printed]):
+                     mapped.setdefault(k, []).append(fn)
+                 else:
+                     unacc.append(dict(fact, why="narrative retention requires confirmation" if fn in in_bundle
+@@ -236,3 +238,318 @@ def unaccounted_notes(audit: Dict[str, Any]) -> List[str]:
+     return ["MATERIAL_FACT_UNACCOUNTED: %s states %s = '%s' but %s"
+             % (f["doc"], f["key"], f["value"].replace(";", ","), f["why"])
+             for f in audit.get("unaccounted") or []]
++
++
++# ═════════════════════════════════════════════════════════════════════════════
++# The canonical fact ledger and the lifecycle gates
++# ═════════════════════════════════════════════════════════════════════════════
++# One record per recorded fact (a list fact: one per row), each with ONE owner,
++# the lifecycle stage that owner completes at, and its report destination(s).
++# A fact is accounted only by a DISPOSITION the report actually shows:
++#   STRUCTURED_FIELD    its value sits in its own labelled field
++#   OWNER_NARRATIVE     its value sits in the narrative section that owns it
++#   CONFLICT_SURFACED   a reconciliation note naming the value and its source is
++#                       in the Builder's panel (_fact_conflicts / amounts)
++#   SAFETY_WITHHELD     deliberately not printed -- unverified testimony, a row
++#                       that is not affected property, a policy row not judged
++#                       to apply -- and named to the surveyor where they decide
++#                       (the statement record, PROPERTY_NOT_AFFECTED, the policy
++#                       candidate lists); a withheld value printed in an
++#                       artifact is a failure, never a credit
++#   REQUIRES_CONFIRMATION  an explicit disposition record whose reason and value
++#                       are visible in its named destination
++# Being sent in a prompt, a similar value in another field, raw JSON and a cover
++# line are never retention. Facts whose owner stage has not run yet AWAIT it.
++DISPOSITIONS = ('STRUCTURED_FIELD', 'OWNER_NARRATIVE', 'CONFLICT_SURFACED',
++                'REQUIRES_CONFIRMATION', 'SAFETY_WITHHELD')
++# The Builder's reconciliation panel (frontend/views/report/_reconciliation):
++# surveyor-only, never printed in the client's report.
++_CONFLICT_SURFACES = ('_fact_conflicts', '_amount_discrepancies')
++_CONFLICT_TAGS = ('FACT_CONFLICT', 'SPEC_CONFLICT', 'OCR_VARIANT', 'ITEM_LIST_NOT_RECONCILED',
++                  'FIRE_LOSS_LOCATION', 'FIRE_STOCK', 'CLAIM_NO_CONFLICT', 'POLICY_TYPE_CONFLICT',
++                  'INSURED_IDENTITY_CONFLICT', 'INSURER_ADDRESS_CONFLICT')
++_WITHHELD_TAGS = ('PROPERTY_NOT_AFFECTED',)
++# Amount roles: each to its own field, never another role's.
++_AMOUNT_DESTINATIONS = {'estimated_loss': ['initial_estimate'], 'claim_bill_amount': ['claim_bill_amount'],
++                        'reported_loss_amount': ['md_intimated_loss']}
++# The Marine cargo report's shipment particulars (report_schema.SECTION_SHIPMENT).
++_MARINE_DESTINATIONS = {'consignor': ['consignor'], 'supplier': ['consignor'], 'consignee': ['consignee'],
++                        'buyer': ['consignee'], 'transporter': ['transporter'], 'lr_no': ['lr_no'],
++                        'lr_date': ['lr_date'], 'invoice_no': ['invoice_no'], 'invoice_date': ['invoice_date'],
++                        'invoice_amount': ['consignment_value'], 'vehicle_no': ['vehicle_no'],
++                        'cargo_description': ['cargo_description'], 'transit_from': ['transit_from'],
++                        'transit_to': ['transit_to'], 'packages': ['packages'],
++                        'salvage': ['salvage_details']}
++_MARINE_MATERIAL = {'consignor', 'consignee', 'lr_no', 'lr_date', 'transporter', 'invoice_no',
++                    'invoice_date', 'supplier', 'buyer'}
++
++
++def narrative_destinations(key, department):
++    """Explicit semantic owners, never a search across unrelated report fields."""
++    fire = str(department).lower() == 'fire'
++    if key == 'statement_by':
++        # the statement's own record of its author: the Fire statement section
++        # names them ('the statement of the security guard ...')
++        return ['fire_statement_by', 'fire_eyewitness'] if fire else ['ila_occurrence', 'our_observations']
++    if key.startswith('statement_'):
++        return ['fire_eyewitness'] if fire else ['ila_occurrence', 'our_observations', 'incident_in_brief',
++                                                  'observation_and_findings']
++    if key in ('cause_of_loss_short',):
++        return ['fire_circumstances', 'fire_pp_cause'] if fire else ['cause_of_loss', 'incident_in_brief',
++                                                                     'ila_occurrence']
++    if key in ('reported_loss', 'loss_site', 'incident_count'):
++        return ['fire_circumstances'] if fire else ['incident_in_brief', 'occurrence_of_loss', 'ila_occurrence']
++    if key in ('invoice_amount', 'reported_loss_amount', 'line_items'):
++        return ['fire_insured_claim', 'insured_claim'] if fire else ['insured_claim', 'insureds_claim']
++    return ['fire_observations', 'fire_observations_final'] if fire else [
++        'our_observations', 'occurrence_of_loss', 'ila_occurrence', 'observation_and_findings']
++
++
++def _excess_fact(row):
++    """What a recorded excess provision must show to be retained: its section,
++    its own label and every figure it prints (as printed)."""
++    from backend.rag.repo_fill import excess_section
++    t = re.sub(r'(?<=\d),(?=\d)', '', str(row.get('condition') or ''))
++    figures = sorted({re.sub(r'\s+', '', m) for m in re.findall(r'\d+(?:\.\d+)?\s*%?', t)})
++    out = {'section': excess_section(row) or None, 'label': row.get('label') or None,
++           'figures': figures or [str(row.get('condition') or '')]}
++    return {k: v for k, v in out.items() if v}
++
++
++def canonical_ledger(repo, department):
++    """Lossless source-fact inventory. Status is never inferred from prompt use.
++
++    Unknown material keys remain unaccounted. Policy lists, excess provisions and
++    item lists use one record per row, so one retained row never credits its
++    siblings. Department-aware: Fire / Engineering / Marine print different
++    fields, so the same fact has a different destination in each."""
++    import hashlib
++    from backend.rag.report_contract import OWNERS, OWNER_STAGE
++    from backend.rag.source_roles import property_evidence
++    dept = str(department or '').strip().lower()
++    marine = dept == 'marine'
++    fmap = _field_map(dept == 'fire')
++    fmap.update(_AMOUNT_DESTINATIONS)
++    if marine:
++        fmap.update(_MARINE_DESTINATIONS)
++    admin = _ADMIN_KEYS - (_MARINE_MATERIAL if marine else set()) - {'policy_structure'}
++    contracts = None
++    ledger = []
++
++    def add(source, page, key, value, path, destinations, owner=None):
++        owner = owner or (OWNERS.get(destinations[0], 'extraction') if destinations else 'extraction')
++        stable = json.dumps([source, page, key, path, value], ensure_ascii=False, sort_keys=True, default=str)
++        ledger.append(dict(fact_id=hashlib.sha256(stable.encode()).hexdigest()[:24],
++            semantic_type=key, value=value, source=source, page=page,
++            epistemic_status='recorded', owner=owner, lifecycle_stage=OWNER_STAGE[owner],
++            report_destination=destinations, status='UNACCOUNTED'))
++    for source, doc in sorted((repo.get('documents') or {}).items()):
++        # the documentary excess inventory of a contract document (doc_repo,
++        # deterministic): every located provision prints in the inventory row
++        if isinstance(doc.get('excess_candidates'), list) and doc['excess_candidates']:
++            if contracts is None:
++                from backend.rag.repo_fill import _schedule_docs
++                contracts = set(_schedule_docs(repo))
++            if source in contracts:
++                for i, row in enumerate(doc['excess_candidates']):
++                    if isinstance(row, dict) and row.get('condition'):
++                        add(source, row.get('page'), 'policy_excess_candidate', _excess_fact(row),
++                            str(row.get('candidate_id') or i), ['policy_excess_inventory'], 'policy')
++        for key, value in (doc.get('fields') or {}).items():
++            if _blank(value) or key.startswith('_') or key in admin:
++                continue
++            page = (doc.get('field_pages') or {}).get(key)
++            if key == 'policy_structure':
++                for group, rows in value.items():
++                    if group.startswith('_') or _blank(rows) or group == 'policy_excess_candidates':
++                        continue
++                    destinations = {
++                        'excess': ['policy_excess_inventory', 'policy_excess', 'fire_excess_rows'],
++                        'sum_insured_rows': ['fire_si_rows', 'si_ai_rows', 'sum_insured_table',
++                                             'policy_reference_values', 'fire_total_sum_insured'],
++                        'co_insurance': ['co_insurance_rows'], 'covers': ['policy_addon_covers'],
++                        'facts': []}.get(group, ['policy_' + group])
++                    if not destinations:
++                        continue            # the core facts are mapped through their own keys
++                    for i, row in enumerate(rows if isinstance(rows, list) else [rows]):
++                        material = {k: v for k, v in row.items() if k not in (
++                            'level', 'value_kind', 'source_file', 'source_pages', 'selected',
++                            'applies_to_loss', 'relevance', 'sl_no', 'candidate_id', 'source_label',
++                            'code', 'reason', 'section_evidence', 'role', 'office')} if isinstance(row, dict) else row
++                        add(source, row.get('source_pages', page) if isinstance(row, dict) else page,
++                            group, material, str(i), destinations, 'policy')
++                continue
++            destinations = fmap.get(key, [])
++            owner = None
++            if key == 'item_quantities' and isinstance(value, list):
++                for i, row in enumerate(value):
++                    if not isinstance(row, dict):
++                        add(source, page, key, {'item': str(row)}, str(i), ['affected_items_rows'], 'affected_items')
++                        continue
++                    relationship = property_evidence(row, doc)['relationship']
++                    name = row.get('item') or row.get('name') or row.get('description')
++                    if relationship == 'DAMAGED_PROPERTY':
++                        detail = {k: row.get(k) for k in ('item', 'name', 'quantity', 'condition', 'damage')
++                                  if not _blank(row.get(k))}
++                        add(source, page, key, detail, str(i),
++                            ['affected_items_rows', 'affected_items_specification', 'fire_affected_items'],
++                            'affected_items')
++                    elif marine and relationship == 'SHORTAGE':
++                        add(source, page, 'shortage', {'item': name, 'quantity': row.get('quantity')},
++                            str(i), ['shortage_details'], 'affected_items')
++                    elif marine and relationship in ('CARGO_CONTENT', 'TALLY', 'UNAFFECTED_PROPERTY'):
++                        add(source, page, 'cargo_condition', {'item': name, 'quantity': row.get('quantity')},
++                            str(i), ['cargo_condition'], 'affected_items')
++                    else:
++                        # never affected property: withheld, named to the surveyor
++                        add(source, page, 'property_not_affected', {'item': name}, str(i), [],
++                            'affected_items')
++                continue
++            if key in _NARRATIVE_EVIDENCE and key not in _AMOUNT_DESTINATIONS and not (
++                    marine and key in _MARINE_DESTINATIONS):
++                destinations = narrative_destinations(key, department)
++                owner = 'statement' if key.startswith('statement_') else 'narrative'
++            if isinstance(value, list):
++                for i, row in enumerate(value):
++                    add(source, page, key, row, str(i), destinations, owner)
++            else:
++                add(source, page, key, value, '', destinations, owner)
++    return ledger
++
++
++def _notes(fields, keys, tags):
++    out = []
++    for k in keys:
++        out += [n.strip() for n in str(fields.get(k) or '').split(';') if n.strip()]
++    if tags:
++        out += [n.strip() for n in str(fields.get('_coverage_notes') or '').split(';')
++                if n.strip().startswith(tags)]
++    return out
++
++
++def _statement_record(fields):
++    try:
++        rec = json.loads(fields.get('fire_statement') or '{}')
++    except (TypeError, ValueError):
++        return {}
++    return rec if isinstance(rec, dict) else {}
++
++
++def _withheld_candidates(fields):
++    """The policy rows the Builder lists as available but not printed, each with
++    the reason it was held back (the surveyor's one-click candidate lists)."""
++    out = []
++    for key in ('_policy_selection', '_clause_candidates', '_fire_candidates'):
++        for e in _json_rows(fields.get(key)):
++            if not isinstance(e, dict):
++                continue
++            if key == '_policy_selection' and str(e.get('decision') or '') == 'APPLICABLE':
++                continue
++            text = ' '.join(str(e.get(k) or '') for k in ('section', 'name', 'text', 'wording', 'amount', 'limit'))
++            if text.strip() and str(e.get('reason') or e.get('decision') or '').strip():
++                out.append(text)
++    return out
++
++
++def _status(fact, fields, actual, decisions, stage, artifact_text):
++    from backend.rag.report_contract import STAGES
++    if STAGES.index(stage) < STAGES.index(fact['lifecycle_stage']):
++        return 'AWAITING_OWNER_STAGE', None
++    value, destinations = fact['value'], fact['report_destination']
++    rec = _statement_record(fields) if fact['owner'] == 'statement' else {}
++    unverified = bool(rec) and (rec.get('fidelity') or {}).get('status') not in (None, 'VERIFIED')
++    printed = any(_retained(value, [actual.get(k, '')]) for k in destinations)
++    if printed and not unverified:
++        return 'RETAINED', 'OWNER_NARRATIVE' if fact['owner'] in ('narrative', 'statement') else 'STRUCTURED_FIELD'
++    source = str(fact.get('source') or '')
++    flat = value if not isinstance(value, dict) else ' '.join(str(v) for v in value.values() if not _blank(v))
++    # a reconciliation note naming this value and its own source (surveyor panel)
++    for note in _notes(fields, _CONFLICT_SURFACES, _CONFLICT_TAGS):
++        if (not source or source in note) and _retained(value, [note]):
++            return 'CONFLICT_SURFACED', 'CONFLICT_SURFACED'
++    withheld = False
++    if fact['owner'] == 'statement' and unverified and str(rec.get('source_document') or '') == source:
++        withheld = True                  # the Builder shows it as requiring verification
++    elif fact['semantic_type'] == 'property_not_affected':
++        withheld = any(source in n and _retained(flat, [n])
++                       for n in _notes(fields, (), _WITHHELD_TAGS))
++    elif fact['owner'] == 'policy':
++        withheld = any(_retained(value, [c]) for c in _withheld_candidates(fields))
++    if withheld:
++        if stage == 'POST_RENDER' and artifact_text and fact['owner'] == 'statement' and flat \
++                and _retained(flat, [artifact_text]):
++            return 'WITHHELD_BUT_PRINTED', None
++        return 'SAFETY_WITHHELD', 'SAFETY_WITHHELD'
++    decision = decisions.get(fact['fact_id'], {})
++    target = decision.get('report_destination')
++    if decision.get('status') in ('CONFLICT', 'REQUIRES_CONFIRMATION', 'SAFETY_WITHHELD') and target \
++            and decision.get('reason'):
++        visible = fields.get(target, '') if str(target).startswith('_') else actual.get(target, '')
++        if _retained(value, [visible]) and _retained(decision['reason'], [visible]):
++            st = {'CONFLICT': 'CONFLICT_SURFACED'}.get(decision['status'], decision['status'])
++            return st, st
++    return 'UNACCOUNTED', None
++
++
++def evaluate_ledger(ledger, fields, stage, *, dispositions=(), rendered_fields=None, artifact_text=''):
++    """Account facts only at their owners' destinations, using actual stage state.
++
++    At POST_RENDER callers supply the fields re-read from the artifact itself
++    (render_fact_audit); the canonical fields alone never certify a renderer.
++    Surveyor surfaces (reconciliation notes, the statement record, candidate
++    lists) are read from the canonical fields: they are never printed."""
++    from backend.rag.report_contract import STAGES
++    if stage not in STAGES:
++        raise ValueError('unknown lifecycle stage')
++    actual = (rendered_fields or {}) if stage == 'POST_RENDER' else fields
++    decisions = {d['fact_id']: d for d in dispositions if isinstance(d, dict) and d.get('fact_id')}
++    facts = []
++    for original in ledger:
++        fact = dict(original)
++        status, disposition = _status(fact, fields, actual, decisions, stage, artifact_text)
++        fact.update(status=status, disposition=disposition, evaluated_stage=stage)
++        facts.append(fact)
++    pending = sum(f['status'] == 'AWAITING_OWNER_STAGE' for f in facts)
++    failed = [f for f in facts if f['status'] in ('UNACCOUNTED', 'WITHHELD_BUT_PRINTED')]
++    by = {}
++    for f in facts:
++        if f['disposition']:
++            by[f['disposition']] = by.get(f['disposition'], 0) + 1
++    return dict(stage=stage, material_facts=len(facts), accounted=len(facts) - pending - len(failed),
++                unaccounted=len(failed), pending=pending, dispositions=by,
++                withheld_but_printed=sum(f['status'] == 'WITHHELD_BUT_PRINTED' for f in facts),
++                supported_fields_missing=len({d for f in failed for d in f['report_destination']}),
++                facts=facts)
++
++
++def gate_summary(result):
++    """What a lifecycle gate keeps: counts and the facts that failed (capped) --
++    never the whole ledger again for every stage."""
++    return {k: v for k, v in result.items() if k != 'facts'} | {
++        'failed': [{k: f.get(k) for k in ('fact_id', 'semantic_type', 'source', 'page', 'status',
++                                          'report_destination')}
++                   for f in result.get('facts') or [] if f['status'] in ('UNACCOUNTED', 'WITHHELD_BUT_PRINTED')][:50]}
++
++
++def record_gate(repo, fields, department, stage):
++    """Evaluate the ledger at `stage` into fields['_lifecycle_gates'] (summary per
++    stage) and fields['_canonical_fact_ledger']. Telemetry: never raises, never
++    blocks the report; a failure is recorded as the gate's own error."""
++    try:
++        ledger = canonical_ledger(repo or {}, department)
++        fields['_canonical_fact_ledger'] = json.dumps(ledger, ensure_ascii=False)
++        result = evaluate_ledger(ledger, fields, stage,
++                                 dispositions=_json_rows(fields.get('_fact_dispositions')))
++        summary = gate_summary(result)
++    except Exception as e:                 # telemetry never blocks the report
++        result, summary = None, {'stage': stage, 'error': '%s: %s' % (type(e).__name__, e)}
++    try:
++        gates = json.loads(fields.get('_lifecycle_gates') or '{}')
++        gates = gates if isinstance(gates, dict) else {}
++    except (TypeError, ValueError):
++        gates = {}
++    if (repo or {}).get('_ingest_gate'):
++        gates['POST_INGEST'] = repo['_ingest_gate']
++    gates[stage] = summary
++    fields['_lifecycle_gates'] = json.dumps(gates, ensure_ascii=False)
++    return result
+diff --git a/backend/rag/policy_particulars.py b/backend/rag/policy_particulars.py
+index ed8ae35..5778cd8 100644
+--- a/backend/rag/policy_particulars.py
++++ b/backend/rag/policy_particulars.py
+@@ -486,9 +486,11 @@ def schedule_title(pages: List[Tuple[int, str]]) -> str:
+     from the first page that prints one -- a proposal transcript or a cover letter
+     in front of the schedule does not hide it."""
+     for _, t in sorted(pages, key=lambda p: p[0]):
+-        m = _SCHEDULE_TITLE_RE.search(_flat(t))
+-        if m:
+-            return re.sub(r"\s+", " ", m.group(1)).strip()
++        for m in _SCHEDULE_TITLE_RE.finditer(_flat(t)):
++            title = re.sub(r"\s+", " ", m.group(1)).strip()
++            # 'POLICY SCHEDULE' alone names no product: never 'Policy' as a type
++            if _type_tokens(title):
++                return title
+     return ""
+ 
+ 
+diff --git a/backend/rag/repo_fill.py b/backend/rag/repo_fill.py
+index 92f78b2..bce30c0 100644
+--- a/backend/rag/repo_fill.py
++++ b/backend/rag/repo_fill.py
+@@ -180,6 +180,9 @@ _FIELD_MAP: List[Tuple[str, str, List[str], str]] = [
+     # the document itself labels it as claimed (see doc_repo claim_bill_amount);
+     # a later document carrying some other amount changes nothing here.
+     ("claim_bill_amount",      "claim_bill_amount",  ["INVOICE", "STATEMENT", "GENERAL"], "amount"),
++    # A repairer's estimate / quotation is its own amount role: never the initial
++    # estimate, the intimated loss or the formal claim (and never the reverse).
++    ("repair_estimate",        "repair_estimate",    ["INVOICE", "JIR", "GENERAL"],   "amount"),
+ 
+     # Project details — Solar
+     ("solar_project_capacity", "project_capacity",   ["JIR", "POLICY"],               "scalar"),
+@@ -270,10 +273,14 @@ def _item_rows(value: Any) -> List[Dict[str, str]]:
+                 "unit":     _s(it, "unit", "uom"),
+                 "category": _s(it, "category", "group"),
+                 "context":  _s(it, "context"),
++                # the row's own recorded damage / loss wording: the table's
++                # Observed Condition column, never dropped on the way
++                "condition": _s(it, "condition", "damage"),
+             })
+         elif str(it).strip():
+             rows.append({"name": _normalize_lengths_to_km(str(it).strip()),
+-                         "spec": "", "qty": "", "unit": "", "category": "", "context": ""})
++                         "spec": "", "qty": "", "unit": "", "category": "", "context": "",
++                         "condition": ""})
+     return [r for r in rows if r["name"] or r["qty"]]
+ 
+ 
+@@ -290,8 +297,12 @@ def _item_line(r: Dict[str, str]) -> str:
+     else:
+         qty = " ".join(x for x in (r["qty"], r["unit"]) if x).strip()
+     line = f"{head} — {qty}" if head and qty else (head or qty)
+-    ctx = str(r.get("context") or "").strip().rstrip(".")
+-    if ctx and line and ctx.lower() not in line.lower():
++    # condition first: affected_items._split_body reads a parenthetical that
++    # states what happened to the item as the row's Observed Condition
++    ctx = "; ".join(x for x in dict.fromkeys(
++        str(r.get(k) or "").strip().rstrip(".") for k in ("condition", "context"))
++        if x and x.lower() not in line.lower())
++    if ctx and line:
+         line = f"{line} ({ctx})"
+     return line
+ 
+@@ -764,6 +775,15 @@ def fill_exact_fields(
+     # policy lists from doc_repo's structured extraction, then runs the
+     # deterministic validators. Runs BEFORE the "As per Policy" fallback so a
+     # structured list counts as present.
++    # Marine cargo shipment particulars; every recorded item row that is not
++    # affected property keeps its own relationship (material_projection).
++    _dept = report_department(repo)
++    if _dept == "Marine":
++        fill_marine_fields(repo, fields, prov)
++    from backend.rag.material_projection import project as _project_material
++    _project_material(repo, fields, prov, marine=_dept == "Marine")
++    from backend.rag.fact_audit import record_gate
++    record_gate(repo, fields, _dept, "POST_EXTRACTION")       # telemetry: never raises
+     _apply_policy_structure(repo, fields, prov)
+ 
+     # ── Surveyor-convention fallback ──────────────────────────────────────
+@@ -837,6 +857,55 @@ def _digits(s: Any) -> str:
+     return re.sub(r"[^\d]", "", str(s or ""))
+ 
+ 
++# Marine cargo SHIPMENT PARTICULARS: report key -> [(repo key, preferred doc types)],
++# first found wins. Only what a consignment note / invoice prints; nothing inferred.
++_SHIPMENT_MAP: List[Tuple[str, List[Tuple[str, List[str]]]]] = [
++    ("consignor", [("consignor", ["GR_LR"]), ("supplier", ["INVOICE"])]),
++    ("consignee", [("consignee", ["GR_LR"]), ("buyer", ["INVOICE"])]),
++    ("transporter", [("transporter", ["GR_LR"])]),
++    ("lr_no", [("lr_no", ["GR_LR"])]),
++    ("lr_date", [("lr_date", ["GR_LR"])]),
++    ("vehicle_no", [("vehicle_no", ["GR_LR"])]),
++    ("invoice_no", [("invoice_no", ["INVOICE"])]),
++    ("invoice_date", [("invoice_date", ["INVOICE"])]),
++    ("consignment_value", [("invoice_amount", ["INVOICE"])]),
++    ("cargo_description", [("cargo_description", ["GR_LR", "INVOICE"])]),
++    ("packages", [("packages", ["GR_LR", "INVOICE"])]),
++    ("transit_from", [("transit_from", ["GR_LR"])]),
++    ("transit_to", [("transit_to", ["GR_LR"])]),
++]
++
++
++def fill_marine_fields(repo: Dict[str, Any], fields: Dict[str, str], prov: Dict[str, Any]) -> None:
++    """The Marine cargo report's shipment particulars from the documents that
++    print them (consignment note, invoice). A website-API or surveyor value is
++    never replaced; a key no document supplies is left blank, never guessed."""
++    for fkey, sources in _SHIPMENT_MAP:
++        if str((prov.get(fkey) or {}).get("source") or "").lower() in ("website_api", "api", "manual"):
++            continue
++        for rkey, pref in sources:
++            got = repo_get(repo, rkey, prefer_doc_types=pref)
++            if got and not _blank(got[0]):
++                value, source = got
++                fields[fkey] = (_format_amount(value) or str(value)) if fkey == "consignment_value" \
++                    else str(value).strip()
++                prov[fkey] = {"source": f"repo:{source}"}
++                break
++        else:
++            if str((prov.get(fkey) or {}).get("source") or "").startswith("repo:"):
++                fields.pop(fkey, None)
++                prov.pop(fkey, None)
++
++
++def report_department(repo: Dict[str, Any]) -> str:
++    """The department whose report this repo's fields are filled for: the one
++    the prefetch named (repo['_department']), else the extraction profile's."""
++    d = str((repo or {}).get("_department") or "").strip()
++    if d:
++        return d
++    return "Fire" if (repo or {}).get("_profile") == "fire" else "Engineering"
++
++
+ def _norm_name(s: Any) -> str:
+     return re.sub(r"[^a-z0-9]+", " ", str(s or "").lower()).strip()
+ 
+@@ -1200,22 +1269,260 @@ def policy_selection_entry(row: Dict[str, Any], list_key: str, decision: str,
+                if row.get("section_evidence") else {})}
+ 
+ 
+-def policy_reference_values(selection):
+-    """Recorded monetary provisions remain visible while selection is unresolved."""
+-    lines = []
+-    for entry in selection:
+-        if entry.get('decision') != UNCERTAIN or entry.get('list') not in ('sum_insured', 'excess'):
++def _ws(v: Any) -> str:
++    return re.sub(r"\s+", " ", str(v or "")).strip()
++
++
++_SI_LIMIT_WORDS = [
++    (re.compile(r"\bAOA\b.*\bAOY\b|any\s+one\s+accident.*any\s+one\s+year", re.I),
++     "limit, any one accident / any one year"),
++    (re.compile(r"\bAOA\b|any\s+one\s+(?:accident|occurrence|event|loss)", re.I), "limit, any one accident"),
++    (re.compile(r"\bAOY\b|any\s+one\s+year|per\s+(?:year|annum)|\baggregate\b", re.I), "aggregate limit"),
++    (re.compile(r"\blocation\b", re.I), "location limit"),
++]
++
++
++def si_value_type(entry: Dict[str, Any]) -> str:
++    """What a recorded Sum Insured / limit value IS, in plain words, from the
++    row's own type and its printed label -- never inferred from the amount:
++    sum insured, declared value, sub-limit, limit (any one accident / any one
++    year / aggregate / location), limit of liability."""
++    kind = str(entry.get("value_kind") or "").strip().lower()
++    label = " ".join(str(entry.get(k) or "") for k in ("name", "description", "section"))
++    if re.search(r"\bdeclared\s+value\b|\bdeclaration\b", label, re.I):
++        return "declared value"
++    if kind in ("sub_limit", "sublimit") or re.search(r"\bsub[\s-]*limit\b|\bextension\b", label, re.I):
++        return "sub-limit"
++    if kind in ("limit", "limit_of_indemnity", "limit_of_liability") or re.search(r"\blimit", label, re.I):
++        for rx, words in _SI_LIMIT_WORDS:
++            if rx.search(label):
++                return words
++        return "limit of liability" if re.search(r"liabilit", label, re.I) else "limit"
++    return "sum insured" if kind in ("main_si", "") else kind.replace("_", " ")
++
++
++def policy_reference_values(selection) -> str:
++    """The Sum Insured values the policy records whose applicability to THIS loss
++    is unresolved: one plain line each (section, item, figure), never a file name
++    and never a machine state. Extraction and applicability are separate: a
++    value the selection could not decide stays visible, labelled, rather than
++    disappearing. Excess provisions have their own inventory (excess_projection)."""
++    lines: List[str] = []
++    for entry in selection or []:
++        if (not isinstance(entry, dict) or entry.get("decision") != UNCERTAIN
++                or entry.get("list") != "sum_insured"):
++            continue
++        name, sec, amt = _ws(entry.get("name")), _ws(entry.get("section")), _ws(entry.get("amount"))
++        if not (name or amt):
+             continue
+-        parts = [str(entry.get(k) or '').strip() for k in ('section', 'name', 'amount', 'wording')]
+-        parts = list(dict.fromkeys(p for p in parts if p))
+-        source = str(entry.get('source_file') or '')
+-        pages = str(entry.get('source_pages') or '')
+-        line = ' | '.join(parts) + ' — applicability requires confirmation'
+-        if source:
+-            line += f' ({source}' + (f', page {pages}' if pages else '') + ')'
++        label = (f"{sec} — {name}" if sec and name and _norm_name(sec) not in _norm_name(name)
++                 else name or sec)
++        label = f"{label} ({si_value_type(entry)})"
++        line = f"{BULLET} {label}: {fmt_money(amt) or amt}" if amt else f"{BULLET} {label}"
+         if line not in lines:
+             lines.append(line)
+-    return '\n'.join(lines)
++    return "\n".join(lines)
++
++
++# ── The excess: what applies, and every provision the policy records ──────────
++# Two different things, never one field. APPLICABLE excess is a decision (an
++# explicit verdict, the surveyor, or the v2 derivation) and lives where it always
++# did: policy_excess / deductible_excess (Engineering), fire_excess_rows (Fire).
++# The RECORDED excess provisions are documentary: every clause located in a
++# contract document's own text (doc_repo excess_candidates, deterministic) plus
++# every clause the structured reader returned without a decision. They ALWAYS
++# print (policy_excess_inventory), decided or not; nothing here decides
++# applicability and no clause is chosen to fill a blank: with no decision,
++# applicable_excess says the applicability requires confirmation.
++EXCESS_REQUIRES_CONFIRMATION = "Requires confirmation"
++EXCESS_KEYS = ("policy_excess_candidates", "policy_excess_inventory", "applicable_excess")
++
++
++def _clause_signature(text: Any) -> Tuple[str, ...]:
++    """The figures a clause prints (amounts, percentages): two readings of ONE
++    printed clause share them whatever their wording or currency marker."""
++    t = re.sub(r"(?<=\d),(?=\d)", "", str(text or ""))
++    return tuple(sorted({re.sub(r"\s+", "", m) for m in re.findall(r"\d+(?:\.\d+)?\s*%?", t)}))
++
++
++def excess_section(row: Dict[str, Any]) -> str:
++    """The section a recorded excess provision belongs to, as printed and short:
++    its own reference ('Sec I', 'SECTION III - Machinery Breakdown'), else the
++    heading it sat under, cut at its first colon."""
++    ref = _ws(row.get("section_ref"))
++    if ref:
++        return ref
++    sec = _ws(row.get("policy_section")).split(":")[0].strip()
++    return sec if len(sec) <= 60 else " ".join(sec[:60].split()[:-1])
++
++
++def _excess_sec_id(section: Any) -> str:
++    """'Section I - Material Damage' / 'Sec I' / 'SECTION I' -> 'I'; any other
++    heading normalised; '' when none."""
++    # (word boundaries built without a backslash-b literal, which an editor once
++    # turned into a backspace character here)
++    m = re.search(r"(?<![A-Za-z])(?:sections?|sec\.?|part)\s+([IVXLC]{1,6}|\d{1,2}[A-Z]?)(?![A-Za-z0-9])", str(section or ""), re.I)
++    return m.group(1).upper() if m else _norm_name(section)
++
++
++def _excess_line(section: str, label: str, text: str) -> str:
++    text = _ws(text)
++    if label and _norm_name(label) not in _norm_name(text):
++        text = f"{label}: {text}"
++    if section and _norm_name(section) not in _norm_name(text):
++        text = f"{section} — {text}"
++    return f"{BULLET} {text}"
++
++
++def excess_inventory_lines(record: List[Dict[str, Any]]) -> List[str]:
++    """One plain line per distinct recorded excess provision. A clause the
++    policy prints twice (the schedule and the wording, '1 %' and '1%') prints
++    once; the same figures under two sections, or under two named categories of
++    one section ('For India claims' / 'For USA claims'), stay two lines."""
++    lines: List[str] = []
++    seen: List[Tuple[str, Tuple[str, ...], str]] = []
++    for r in record:
++        sec, sig = _norm_name(excess_section(r)), _clause_signature(r.get("condition"))
++        label = _norm_name(r.get("label"))
++        dup = False
++        for s2, g2, l2 in seen:
++            if s2 == sec and sig and g2 == sig and (not label or not l2 or label == l2):
++                dup = True
++                break
++        if dup:
++            continue
++        seen.append((sec, sig, label))
++        ln = _excess_line(excess_section(r), "", r.get("condition"))
++        if ln not in lines:
++            lines.append(ln)
++    return lines
++
++
++def project_excess(repo: Dict[str, Any], fields: Dict[str, str], prov: Dict[str, Any]) -> None:
++    """Applicable excess vs the recorded excess inventory, for both engines and
++    both departments. Mutates in place; owned (v2) and protected values are never
++    rewritten: they ARE decisions."""
++    import json as _json
++    from backend.policy_engine import engine_version as _pe_version
++    v2 = _pe_version() == "v2"
++    fire = repo.get("_profile") == "fire"
++    docs = repo.get("documents") or {}
++    found: List[Dict[str, Any]] = []
++    for fn in sorted(_schedule_docs(repo)):
++        for r in (docs.get(fn) or {}).get("excess_candidates") or []:
++            if isinstance(r, dict) and r.get("condition"):
++                found.append(dict(r))
++    selection = [e for e in _json_rows_any(fields.get("_policy_selection"))
++                 if isinstance(e, dict) and e.get("list") == "excess"]
++    reader_only: List[Tuple[str, str, str]] = []       # (section, label, wording) never decided
++    if fire:
++        decided = bool(_json_rows_any(fields.get("fire_excess_rows")))
++    else:
++        pe = str(fields.get("policy_excess") or "").strip()
++        src = str((prov.get("policy_excess") or {}).get("source") or "").lower()
++        if pe and not v2 and src not in _PROTECTED_SOURCES and src != "repo:policy_structure":
++            # A reader / regex list of EVERY clause is not the applicable excess
++            # (no verdict chose it): it joins the recorded provisions instead.
++            reader_only += [("", "", ln.lstrip("•➤◦-* ").strip())
++                            for ln in re.sub(r"</?b>", "", pe).splitlines() if ln.strip()]
++            fields.pop("policy_excess", None)
++            prov.pop("policy_excess", None)
++            pe = ""
++        decided = bool(pe)
++        if not v2 and not _is_protected(prov, "deductible_excess"):
++            # The deductible is the applicable excess, never a clause picked to
++            # fill the row: every applicable clause, or nothing.
++            app = [_ws(e.get("wording") or e.get("name")) for e in selection
++                   if e.get("decision") == APPLICABLE and e.get("printed")]
++            app = [a for a in dict.fromkeys(app) if a]
++            if decided and app:
++                fields["deductible_excess"] = (app[0] if len(app) == 1
++                                               else "\n".join(f"{BULLET} {a}" for a in app))
++                prov["deductible_excess"] = {"source": "repo:policy_structure"}
++            elif decided and src in _PROTECTED_SOURCES:
++                pass
++            else:
++                fields.pop("deductible_excess", None)
++                prov.pop("deductible_excess", None)
++    # Every provision the structured reader returned is a RECORDED provision,
++    # whatever its decision (the decision is its state, never its absence).
++    _state_of = {APPLICABLE: "APPLICABLE", NOT_APPLICABLE: "NOT_APPLICABLE"}
++    reader_only = [(sec, label, text, "REQUIRES_CONFIRMATION") for sec, label, text in reader_only]
++    for e in selection:
++        reader_only.append((_ws(e.get("section")), _ws(e.get("name")), _ws(e.get("wording") or e.get("name")),
++                            _state_of.get(e.get("decision"), "REQUIRES_CONFIRMATION")))
++    # Equal figures alone do not identify a clause. The section and source must
++    # agree too; conflicting readings remain unresolved rather than first-wins.
++    for r in found:
++        sig = _clause_signature(r.get("condition"))
++        sid = _excess_sec_id(excess_section(r))
++        source = _ws(r.get("source_file"))
++        decisions = {e.get("decision") for e in selection
++                     if sig and _clause_signature(e.get("wording") or e.get("name")) == sig
++                     and _excess_sec_id(e.get("section")) == sid
++                     and not (source and _ws(e.get("source_file"))
++                              and source != _ws(e.get("source_file")))}
++        st = next(iter(decisions)) if len(decisions) == 1 else None
++        r["applicability_state"] = _state_of.get(st, "REQUIRES_CONFIRMATION")
++    # a reader row is a located clause read again only when its figures AND its
++    # section agree: the same figures under another section are another provision
++    located = [(_excess_sec_id(excess_section(r)), _clause_signature(r.get("condition"))) for r in found]
++    extra = []
++    for sec, label, text, state in reader_only:
++        sig, sid = _clause_signature(text), _excess_sec_id(sec)
++        again = bool(sig) and any(lsig == sig and (not sid or not lsid or lsid == sid) for lsid, lsig in located)
++        if text and not again and not any(x[:3] == (sec, label, text) for x in extra):
++            extra.append((sec, label, text, state))
++    src = {"source": "repo:excess_inventory"}
++    record = found + [{"source": "policy_structure", "policy_section": sec, "label": label or None,
++                       "condition": (f"{label}: {text}" if label and _norm_name(label) not in _norm_name(text)
++                                     else text),
++                       "applicability_state": state}
++                      for sec, label, text, state in extra]
++    # Every recorded provision prints, decided or not: the inventory is what the
++    # policy says, the applicable excess what applies to THIS loss.
++    lines = excess_inventory_lines(record)
++    values = {"policy_excess_candidates": _json.dumps(record, ensure_ascii=False) if record else "",
++              "policy_excess_inventory": "\n".join(lines),
++              "applicable_excess": EXCESS_REQUIRES_CONFIRMATION if lines and not decided else ""}
++    for key, val in values.items():
++        if _is_protected(prov, key):
++            continue
++        if val:
++            fields[key] = val
++            prov[key] = dict(src, status="RECORDED_IN_DOCUMENT")
++        else:
++            fields.pop(key, None)
++            prov.pop(key, None)
++    if found or selection or reader_only:
++        # The repo decided the excess (or that it requires confirmation): a blank
++        # policy_excess is a decision, never a hole for a fallback writer to fill.
++        fields["_excess_decision"] = "repo"
++
++
++def _json_rows_any(v: Any) -> list:
++    import json as _json
++    try:
++        rows = _json.loads(v) if isinstance(v, str) else v
++    except (ValueError, TypeError):
++        return []
++    return rows if isinstance(rows, list) else []
++
++
++def project_policy_references(repo: Dict[str, Any], fields: Dict[str, str],
++                              prov: Dict[str, Any]) -> None:
++    """The documentary policy values beside the applicability decision, after
++    either engine wrote it: unresolved Sum Insured rows, the excess inventory."""
++    if not _is_protected(prov, "policy_reference_values"):
++        val = policy_reference_values(_json_rows_any(fields.get("_policy_selection")))
++        if val:
++            fields["policy_reference_values"] = val
++            prov["policy_reference_values"] = {"source": "repo:policy_structure",
++                                               "status": "RECORDED_IN_DOCUMENT"}
++        else:
++            fields.pop("policy_reference_values", None)
++            prov.pop("policy_reference_values", None)
++    project_excess(repo, fields, prov)
+ 
+ 
+ def _si_row(desc: str, amount: str = "", sl_no: str = "", level: int = 1,
+@@ -1994,7 +2301,17 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
+     from backend.policy_engine import engine_version as _pe_version
+     if _pe_version() == "v2":
+         _apply_policy_v2(repo, fields, prov)
+-        return
++    else:
++        _apply_policy_structure_v1(repo, fields, prov)
++    # Either engine decided applicability; the documentary values it could not
++    # decide stay visible beside that decision (never chosen to fill a blank).
++    project_policy_references(repo, fields, prov)
++    from backend.rag.fact_audit import record_gate
++    record_gate(repo, fields, report_department(repo), "POST_POLICY")   # telemetry: never raises
++
++
++def _apply_policy_structure_v1(repo: Dict[str, Any], fields: Dict[str, str],
++                               prov: Dict[str, Any]) -> None:
+     import json as _json
+     ps = _merge_policy_structures(repo)
+     if repo.get("_profile") == "fire":
+@@ -2374,9 +2691,6 @@ def _apply_policy_structure(repo: Dict[str, Any], fields: Dict[str, str],
+     else:
+         fields.pop("_policy_selection", None)
+         prov.pop("_policy_selection", None)
+-    if not _is_protected(prov, 'policy_reference_values'):
+-        fields['policy_reference_values'] = policy_reference_values(_selection)
+-        prov['policy_reference_values'] = {'source': src, 'status': 'RECORDED_IN_DOCUMENT'}
+ 
+     # Everything discovered but not auto-inserted reaches the surveyor through
+     # the existing Policy Particulars dropdown.
+@@ -2876,6 +3190,7 @@ _NONPHYS_RE = re.compile(r"theft|stolen|steal|robber|burglar|dacoit|pilfer|snatc
+                          r"infidelity|fidelity|house-?\s*breaking", re.I)
+ _PHYS_RE = re.compile(r"fire|burn|smoke|flood|water|inundat|short[\s-]*circuit|breakdown|"
+                       r"damag|crack|collapse|explosi|lightning|storm|cyclone|impact|burst|"
++                      r"\bhit\b|struck|collid|collision|"
+                       r"leak|rain|earthquake|landslide|overheat|failure|broken|"
+                       r"break-?in|lock\s+(?:was\s+)?broken", re.I)
+ _LOSS_KIND_KEYS = ("cause_of_loss_brief", "cause_of_loss_short", "cause_of_loss",
+@@ -3361,9 +3676,6 @@ def apply_fire_policy(repo: Dict[str, Any], ps: Dict[str, Any],
+             for r in ps.get("property_definitions") or [] if isinstance(r, dict)]
+     defs = [d for d in defs if d["name"] and d["definition"]]
+ 
+-    if not _is_protected(prov, 'policy_reference_values'):
+-        fields['policy_reference_values'] = policy_reference_values(selection)
+-        prov['policy_reference_values'] = dict(src, status='RECORDED_IN_DOCUMENT')
+     for key, val in (("fire_si_rows", si), ("fire_excess_rows", ex),
+                      ("fire_property_definitions", defs), ("_fire_candidates", cands),
+                      ("_policy_selection", selection)):
+diff --git a/backend/rag/repo_narrative.py b/backend/rag/repo_narrative.py
+index d618c2b..b9d61e5 100644
+--- a/backend/rag/repo_narrative.py
++++ b/backend/rag/repo_narrative.py
+@@ -1506,6 +1506,9 @@ _NARRATIVE_SPEC = [
+ # other. generate_narrative() skips these unless the caller names them in
+ # `keys`, so the case-level prefetch never pays for a report nobody asked for.
+ _ON_DEMAND_FIELDS = {"ila_occurrence"} | set(FIRE_NARRATIVE_KEYS)
++# the sections a REPORT type owns (its narrative stage), never the common ones
++_REPORT_NARRATIVE_KEYS = _ON_DEMAND_FIELDS | {"incident_in_brief", "cause_of_loss",
++                                             "nature_extent_of_damage", "observation_and_findings"}
+ 
+ 
+ @SR.boundary
+@@ -1534,6 +1537,11 @@ def generate_narrative(
+     Returns: {"fields": {...}, "detailed_observations": {...}}
+     """
+     from backend.rag.doc_repo import has_doc_type
++    # lifecycle telemetry (fact_audit.record_gate never raises, changes no value)
++    from backend.rag.fact_audit import record_gate
++    from backend.rag.repo_fill import report_department
++    _ledger_department = report_department(repo)
++    record_gate(repo, fields, _ledger_department, 'PRE_NARRATIVE')
+     survey_present = has_doc_type(repo, "JIR") or has_doc_type(repo, "MOM")
+     if not survey_present:
+         # Scanned JIRs sometimes miss classification — fall back to filename
+@@ -1904,4 +1912,14 @@ def generate_narrative(
+ 
+     log.info("narrative generated: %d fields (survey_present=%s)",
+              len(out_fields), survey_present)
++    # POST_NARRATIVE is the REPORT's narrative stage: the generation that wrote a
++    # report-type section (the ILA occurrence, the Fire sections, the FSR four).
++    # The case-level common narrative (About the Insured, the preamble context)
++    # is an input to it: the report-type sections' facts still await their owner.
++    if set(out_fields) & _REPORT_NARRATIVE_KEYS:
++        _ledger_fields = dict(fields, **out_fields)
++        record_gate(repo, _ledger_fields, _ledger_department, 'POST_NARRATIVE')
++        for _k in ('_canonical_fact_ledger', '_lifecycle_gates'):
++            if _ledger_fields.get(_k):
++                out_fields[_k] = _ledger_fields[_k]
+     return {"fields": out_fields, "detailed_observations": detailed}
+diff --git a/backend/rag/report_contract.py b/backend/rag/report_contract.py
+index b736f08..0952099 100644
+--- a/backend/rag/report_contract.py
++++ b/backend/rag/report_contract.py
+@@ -5,14 +5,24 @@ import re
+ STAGES = ('PRE_INGEST', 'POST_INGEST', 'POST_EXTRACTION', 'POST_POLICY',
+           'PRE_NARRATIVE', 'POST_NARRATIVE', 'PRE_RENDER', 'POST_RENDER')
+ OWNERS = {
++    'policy_excess_inventory': 'policy', 'policy_excess_candidates': 'policy',
++    'applicable_excess': 'policy', 'fire_si_rows': 'policy', 'si_ai_rows': 'policy',
++    'fire_excess_rows': 'policy', 'render_page_count': 'renderer',
++    'fire_nature_extent': 'narrative', 'fire_observations': 'narrative',
++    'fire_pp_cause': 'narrative', 'incident_in_brief': 'narrative',
++    'occurrence_of_loss': 'narrative',
+     'policy_no': 'policy', 'policy_period': 'policy', 'sum_insured_table': 'policy',
+     'policy_excess': 'policy', 'date_of_loss': 'chronology', 'initial_estimate': 'amounts',
+-    'md_intimated_loss': 'amounts', 'claim_bill_amount': 'amounts',
++    'md_intimated_loss': 'amounts', 'claim_bill_amount': 'amounts', 'repair_estimate': 'amounts',
+     'affected_items_specification': 'affected_items', 'fire_eyewitness': 'statement',
+     'preamble': 'narrative', 'fire_circumstances': 'narrative',
+     'cause_of_loss': 'narrative', 'nature_extent_of_damage': 'narrative',
+     'our_observations': 'narrative', 'insureds_claim': 'narrative',
+ }
++OWNER_STAGE = {'policy': 'POST_POLICY', 'narrative': 'POST_NARRATIVE',
++               'statement': 'POST_NARRATIVE', 'renderer': 'POST_RENDER',
++               'chronology': 'POST_EXTRACTION', 'amounts': 'POST_EXTRACTION',
++               'affected_items': 'POST_EXTRACTION', 'extraction': 'POST_EXTRACTION'}
+ 
+ 
+ def diagnostic(code, stage, source='', *, provider_called=False, cost_known=True,
+@@ -32,7 +42,7 @@ def field_statuses(fields, supported, stage='PRE_RENDER', conflicts=(), withheld
+             status = 'CONFLICT'
+         elif key in withheld:
+             status = 'SAFETY_WITHHELD'
+-        elif owner == 'narrative' and STAGES.index(stage) < STAGES.index('POST_NARRATIVE'):
++        elif STAGES.index(stage) < STAGES.index(OWNER_STAGE[owner]):
+             status = 'AWAITING_OWNER_STAGE'
+         elif fields.get(key) not in (None, '', [], {}):
+             status = 'SUPPORTED_AND_POPULATED' if key in supported else 'REQUIRES_CONFIRMATION'
+diff --git a/backend/rag/report_prefetch.py b/backend/rag/report_prefetch.py
+index 76ca3c9..58544f2 100644
+--- a/backend/rag/report_prefetch.py
++++ b/backend/rag/report_prefetch.py
+@@ -5151,6 +5151,8 @@ def _precompute_report_assets(
+                 # property of this run's page reads.
+                 from backend.rag.ingestion import sanitize_id as _sid_pk
+                 repo["_page_kinds"] = _PAGE_KINDS.get(_sid_pk(session_id)) or {}
++                # the department whose report these fields are for (not persisted)
++                repo["_department"] = str(department or "Engineering").strip() or "Engineering"
+                 if _pe_v2:
+                     _prime_policy_v2(repo, session_id, all_pages, router)
+                 log.info("⏱ [%.1fs] repo built (%d docs)", time.time()-start,
+@@ -5361,14 +5363,19 @@ def _precompute_report_assets(
+         # in the case does not trigger it either.
+         # POLICY_ENGINE=v2: none of the v1 excess writers below runs — a blank
+         # excess from the engine is "requires confirmation", never a hole.
+-        if _defer_excess and not _fire and not _pe_v2 and _is_blankish(fields.get("policy_excess")):
++        # The repo's excess decision (repo_fill.project_excess) is final: a blank
++        # policy_excess then means "requires confirmation", never a hole to fill
++        # with every clause or a picked one (and never a paid call to do so).
++        _repo_excess = fields.get("_excess_decision") == "repo"
++        if (_defer_excess and not _fire and not _pe_v2 and not _repo_excess
++                and _is_blankish(fields.get("policy_excess"))):
+             log.info("policy_excess not supplied by the repo pipeline — "
+                      "running the legacy excess extraction as a fallback")
+             _ai_policy_excess(fields, all_pages)
+             _derive_deductible_excess(fields)
+ 
+         # Smart policy excess selection (handles multi-tier excess tables)
+-        if not _fire and not _pe_v2 and _is_blankish(fields.get("policy_excess")):
++        if not _fire and not _pe_v2 and not _repo_excess and _is_blankish(fields.get("policy_excess")):
+             from backend.llm.router import get_router
+             smart_excess = _smart_excess_selection(full_text, fields, get_router())
+             if smart_excess:
+@@ -5386,7 +5393,8 @@ def _precompute_report_assets(
+             log.debug("date_of_appointment validation skipped: %s", e)
+ 
+         # Liability mapping: when deductible is blank but policy excess exists, pick the applicable one
+-        if not _pe_v2 and _is_blankish(fields.get("deductible_excess")) and not _is_blankish(fields.get("policy_excess")):
++        if (not _pe_v2 and not _repo_excess and _is_blankish(fields.get("deductible_excess"))
++                and not _is_blankish(fields.get("policy_excess"))):
+             pe = fields.get("policy_excess", "")
+             if "•" in pe or "➤" in pe:
+                 # Multiple bullets — pick first material damage / general one
+diff --git a/backend/rag/report_schema.py b/backend/rag/report_schema.py
+index 4b0c014..a48aadb 100644
+--- a/backend/rag/report_schema.py
++++ b/backend/rag/report_schema.py
+@@ -200,6 +200,8 @@ SECTION_INSURED_DETAIL: List[FieldDef] = [
+ # No regex_hints / llm_question on purpose: these are produced by the
+ # structured policy pass, never by a label regex or a per-field LLM question.
+ SECTION_POLICY_PARTICULARS: List[FieldDef] = [
++    FieldDef(key="policy_excess_inventory", label="Excess provisions recorded in the policy", section="2. POLICY PARTICULARS"),
++    FieldDef(key="applicable_excess", label="Applicable excess", section="2. POLICY PARTICULARS"),
+     FieldDef(key="policy_reference_values", label="Recorded policy values — applicability requires confirmation",
+              section="2. POLICY PARTICULARS"),
+     FieldDef(key="policy_clauses", label="Clauses",
+@@ -245,7 +247,9 @@ SECTION_APPOINTMENT: List[FieldDef] = [
+             #   "From: <Name>/<Location>/<Dept>/<Role> <name@insurer.com>"
+             r"From:\s*([A-Za-z][A-Za-z\s\.]{3,40}?)\s*/[^<]*<([^>]+@[^>]+)>",
+             r"From:\s*([A-Za-z][A-Za-z\s\.]{3,40}?)\s*<([^>]+@[^>]+)>",
+-            r"(?:sent\s*by|from)\s*[:\-]?\s*([A-Z][a-z]+(?:\s+[A-Z][A-Za-z]+){1,3})[^\n]{0,30}",
++            # 'Sent by <Name>' only: a bare 'From:' is also a consignment note's
++            # place of dispatch ('From: <Port> To: <City>'), never an appointer.
++            r"\bsent\s*by\s*[:\-]?\s*([A-Z][a-z]+(?:\s+[A-Z][A-Za-z]+){1,3})[^\n]{0,30}",
+         ],
+         llm_question=(
+             "Who appointed the surveyor? From the intimation email, get the sender name and email. "
+@@ -270,6 +274,11 @@ SECTION_APPOINTMENT: List[FieldDef] = [
+ # ─── 3. LOSS DETAILS ─────────────────────────────────────────────────────────
+ SECTION_LOSS_DETAILS: List[FieldDef] = [
+     FieldDef(key="initial_estimate", label="Initial estimate (documentary)", section="3. LOSS DETAILS", is_amount=True),
++    # Each amount role keeps its own field (report_contract owner 'amounts'):
++    # a repairer's estimate and the formal claim are never the initial estimate,
++    # the intimated loss or one another.
++    FieldDef(key="repair_estimate", label="Repairer's estimate (documentary)", section="3. LOSS DETAILS", is_amount=True),
++    FieldDef(key="claim_bill_amount", label="Formal claim amount (documentary)", section="3. LOSS DETAILS", is_amount=True),
+     FieldDef(
+         key="date_of_loss",
+         label="Date of Loss",
+@@ -588,6 +597,27 @@ ILA_ENGINEERING_SOLAR    = _build_schema(SECTION_PROJECT_SOLAR)
+ ILA_ENGINEERING_WTG      = _build_schema(SECTION_PROJECT_WTG)
+ ILA_ENGINEERING_ERECTION = _build_schema(SECTION_PROJECT_ERECTION)
+ 
++# ─── MARINE CARGO ILA ────────────────────────────────────────────────────────
++# Department Marine, report type ILA, sub-type Cargo. The common insured, policy,
++# appointment, loss, survey, occurrence, liability and remarks sections plus the
++# SHIPMENT PARTICULARS a cargo loss turns on -- who shipped what to whom, by which
++# carrier and consignment note, its value, and the cargo's recorded condition /
++# shortage (repo_fill.fill_marine_fields + material_projection, documents only).
++# No project or security section: no solar / WTG / erection fact, no guard or
++# CCTV count is ever asked of a cargo case. A shortage is not physical damage.
++SECTION_SHIPMENT: List[FieldDef] = [FieldDef(key=k, label=label, section='7. SHIPMENT PARTICULARS',
++                                             is_amount=(k == 'consignment_value')) for k, label in (
++    ('consignor', 'Consignor'), ('consignee', 'Consignee'), ('transporter', 'Carrier'),
++    ('lr_no', 'Consignment note (GR / LR)'), ('lr_date', 'Consignment note date'),
++    ('vehicle_no', 'Vehicle'), ('invoice_no', 'Invoice No.'), ('invoice_date', 'Invoice date'),
++    ('consignment_value', 'Consignment value'), ('cargo_description', 'Cargo description'),
++    ('packages', 'Packages / quantity (as recorded)'), ('transit_from', 'Transit from'),
++    ('transit_to', 'Transit to'), ('cargo_condition', 'Cargo condition (as recorded)'),
++    ('shortage_details', 'Shortage (as recorded)'), ('salvage_details', 'Salvage'))]
++ILA_MARINE = (SECTION_INSURED_DETAIL + SECTION_POLICY_PARTICULARS + SECTION_APPOINTMENT
++              + SECTION_LOSS_DETAILS + SECTION_SHIPMENT + SECTION_SURVEY
++              + SECTION_OBSERVATIONS + SECTION_LIABILITY + SECTION_REMARKS)
++
+ # FSR = the ILA schema (sections 1-10 are identical) + the FSR-only
+ # assessment sections. Section 9 POLICY LIABILITY / 10 REMARKS are ILA-only at
+ # render time (_v2_regroup drops them for FSR); they stay in the extraction
+@@ -703,6 +733,8 @@ def detect_sub_type(text):
+     return best if scores[best] > 0 else "Solar"
+ 
+ def get_schema(department, report_type, sub_type):
++    if department == 'Marine' and report_type == 'ILA' and sub_type == 'Cargo':
++        return ILA_MARINE
+     if department not in ('Engineering', 'Fire') or (department == 'Fire' and report_type == 'FSR'):
+         raise ValueError('REPORT_PROFILE_UNSUPPORTED: this department/report type has no implemented report schema')
+     # FSR shares every extraction field with ILA and adds the FSR-only
+@@ -733,7 +765,9 @@ CATEGORY_TREE = {
+         "ILA": {"label":"ILA (Immediate Loss Advice)","sub_types":["Solar","WTG","Erection"],"implemented":True},
+         "FSR": {"label":"FSR (Final Survey Report)","sub_types":["Solar","WTG","Erection"],"implemented":True},
+     }},
+-    "Marine": {"implemented":False,"message":"Marine coming soon."},
++    "Marine": {"implemented": True, "report_types": {
++        "ILA": {"label": "ILA (Immediate Loss Advice)", "sub_types": ["Cargo"], "implemented": True},
++    }},
+     # Backend capability. The Report Builder's department picker
+     # (frontend/views/report DEPARTMENT_READY) does not offer Fire yet.
+     "Fire":   {"implemented": True, "report_types": {
+diff --git a/backend/rag/source_roles.py b/backend/rag/source_roles.py
+index 6ee05c5..ff2ad1a 100644
+--- a/backend/rag/source_roles.py
++++ b/backend/rag/source_roles.py
+@@ -26,7 +26,12 @@ _SIGNALS = {
+     'MEETING_RECORD': r'minutes\s+of\s+meeting',
+     'DOCUMENT_REQUEST': r'letter\s+of\s+requirement|documents\s+(?:requested|required)',
+ }
+-_NEGATIVE = re.compile(r'\b(?:undamaged|unaffected|intact|safe|no\s+damage|not\s+damaged)\b', re.I)
++# Explicit 'nothing happened to this row' wording. 'kept in the safe' (where a
++# stolen item WAS) is a location, never negative evidence: the row's context
++# is not read for it, and 'safe' counts only as a state ('found safe').
++_NEGATIVE = re.compile(r'\b(?:undamaged|unaffected|intact|no\s+damage|not\s+damaged|sound\s+condition|'
++                       r'(?:found|remained|kept|is|was|were)\s+safe|safe\s+(?:and\s+sound|stock|condition))\b|'
++                       r'^\s*safe\s*$', re.I)
+ _DAMAGE = re.compile(r'\b(?:damaged?|affected|bent|dented|cracked|broken|burnt|burned|charred|'
+                      r'destroyed|stolen|loss\s+items?)\b', re.I)
+ _SHORTAGE = re.compile(r'\b(?:shortage|short\s+received|missing)\b', re.I)
+@@ -41,10 +46,11 @@ def property_evidence(row: dict[str, Any], document: dict[str, Any]) -> dict[str
+     """Classify one row; never let a damaged sibling promote unrelated stock."""
+     label = str(row.get('item') or row.get('name') or '').strip()
+     context = ' '.join(str(row.get(k) or '') for k in ('category', 'item', 'name', 'condition', 'damage', 'specification', 'context'))
++    state = [str(row.get(k) or '') for k in ('condition', 'damage', 'category', 'item', 'name')]
+     repair = re.search(r'\b(?:requires?|required|needs?)\s+(?:repair|replacement)|\b(?:repair|replacement)\s+(?:of|for|required)\b',
+                        str(row.get('condition') or row.get('damage') or ''), re.I)
+     category = str(row.get('category') or '').upper()
+-    if _NEGATIVE.search(context):
++    if any(_NEGATIVE.search(s) for s in state):
+         relationship, reason = 'UNAFFECTED_PROPERTY', 'row explicitly records safe/intact property'
+     elif _SHORTAGE.search(context) and not _DAMAGE.search(context):
+         relationship, reason = 'SHORTAGE', 'shortage alone is not physical damage'
+diff --git a/frontend/views/report/__init__.py b/frontend/views/report/__init__.py
+index 905674f..c306015 100644
+--- a/frontend/views/report/__init__.py
++++ b/frontend/views/report/__init__.py
+@@ -29,7 +29,7 @@ from views.report.context import RB
+ from views.report.schema import FSR_DEFAULTS, TAB_GROUPS, field_sections
+ 
+ DEPARTMENTS = ["Engineering", "Marine", "Fire", "MISC"]
+-DEPARTMENT_READY = {"Engineering", "Fire"}
++DEPARTMENT_READY = {"Engineering", "Fire", "Marine"}
+ REPORT_TYPES = {
+     "ILA": "Immediate Loss Advice — first advice to underwriters: policy, loss "
+            "details and reserve, concise narrative.",
+@@ -42,6 +42,7 @@ SUB_TYPES = {
+     "Erection": "Contractors' All Risk / Erection All Risk",
+ }
+ FIRE_SUB_TYPE = "Fire"
++MARINE_SUB_TYPE = "Cargo"
+ 
+ POLICY_SECTION = "4. POLICY PARTICULARS"
+ SURVEY_TAB = "Survey"
+@@ -90,7 +91,7 @@ def _setup() -> None:
+                 f"department this build covers.")
+ 
+     st.markdown('<p class="eyebrow">Report type</p>', unsafe_allow_html=True)
+-    report_options = ["ILA"] if dept == "Fire" else list(REPORT_TYPES)
++    report_options = ["ILA"] if dept in ("Fire", "Marine") else list(REPORT_TYPES)
+     default_rtype = st.session_state.rb_report_type
+     if default_rtype not in report_options:
+         default_rtype = report_options[0]
+@@ -99,14 +100,19 @@ def _setup() -> None:
+         default=default_rtype, label_visibility="collapsed")
+     if rtype:
+         st.caption(REPORT_TYPES[rtype])
+-    if dept == "Fire":
+-        st.caption("Fire FSR is not enabled in this build.")
++    if dept in ("Fire", "Marine"):
++        st.caption(f"{dept} FSR is not enabled in this build.")
+ 
+     if dept == "Fire":
+         st.session_state.setup_sub = FIRE_SUB_TYPE
+         sub = FIRE_SUB_TYPE
+         st.markdown('<p class="eyebrow">Profile</p>', unsafe_allow_html=True)
+         st.caption("Fire ILA profile")
++    elif dept == "Marine":
++        st.session_state.setup_sub = MARINE_SUB_TYPE
++        sub = MARINE_SUB_TYPE
++        st.markdown('<p class="eyebrow">Profile</p>', unsafe_allow_html=True)
++        st.caption("Marine cargo ILA profile: shipment particulars, cargo condition and shortage")
+     else:
+         st.markdown('<p class="eyebrow">Project type</p>', unsafe_allow_html=True)
+         sub = st.segmented_control(
+@@ -117,7 +123,7 @@ def _setup() -> None:
+ 
+     st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
+     ready = bool(dept in DEPARTMENT_READY and rtype and sub
+-                 and not (dept == "Fire" and rtype == "FSR"))
++                 and not (dept in ("Fire", "Marine") and rtype == "FSR"))
+     c1, _ = st.columns([2, 5])
+     if c1.button("Open report workspace", type="primary", disabled=not ready,
+                  use_container_width=True, key="setup_go"):
+diff --git a/frontend/views/report/schema.py b/frontend/views/report/schema.py
+index 255c9af..6d2df67 100644
+--- a/frontend/views/report/schema.py
++++ b/frontend/views/report/schema.py
+@@ -54,6 +54,7 @@ FSR_DEFAULTS = {
+ 
+ LONG_FIELDS = {
+     "insured", "insurer", "insured_address", "insurer_address", "policy_excess", "policy_reference_values",
++    "policy_excess_inventory", "cargo_description", "cargo_condition", "shortage_details", "salvage_details",
+     "location_of_loss", "affected_item_name", "security_guards", "cctv_detail",
+     "item_description", "affected_items_specification", "erection_project_location",
+     "page1_survey_brief", "project_description",
+@@ -109,6 +110,8 @@ _SHARED = {
+     ],
+     "6. LOSS DETAILS": [
+         ('initial_estimate', 'Initial estimate (documentary)'),
++        ("repair_estimate",   "Repairer's estimate (documentary)"),
++        ("claim_bill_amount", "Formal claim amount (documentary)"),
+         ("date_of_loss",      "Date of Loss"),
+         ("location_of_loss",  "Location of Loss"),
+         ("affected_item_name", "Affected Item Name"),
+@@ -156,6 +159,8 @@ _POLICY_FSR = [
+     ("type_of_policy",    "Type of Policy"),
+     ("policy_period",     "Policy Period"),
+     ("policy_excess",     "Policy Excess"),
++    ("applicable_excess", "Applicable excess"),
++    ("policy_excess_inventory", "Excess provisions recorded in the policy"),
+     ("co_insurance_rows", "Co-Insurance Details (Table)"),
+     ("policy_clauses",      "Clauses"),
+     ("policy_warranties",   "Warranties"),
+@@ -186,6 +191,7 @@ _FIRE_CLAIM = [
+     ("affected_items_rows", "Affected Items / Specification"),
+     ("md_intimated_loss", "Estimated loss (as intimated)"),
+     ("initial_estimate", "Initial estimate (documentary)"),
++    ("repair_estimate", "Repairer's estimate (documentary)"),
+     ("claim_bill_amount", "Loss claimed (formal claim)"),
+     ("fire_provision_amount", "Provision Amount"),
+ ]
+@@ -201,6 +207,7 @@ _FIRE_POLICY = [
+     ("fire_total_sum_insured", "Total Sum Insured"),
+     ("fire_si_rows", "Sum Insured Details"),
+     ("fire_excess_rows", "Applicable Excess"),
++    ("policy_excess_inventory", "Excess provisions recorded in the policy"),
+     ("fire_related_policies", "Related Policies"),
+ ]
+ 
+@@ -240,10 +247,40 @@ def fire_field_sections() -> dict:
+     }
+ 
+ 
++# Marine cargo ILA: the shipment particulars a cargo loss turns on (backend
++# report_schema.SECTION_SHIPMENT), in place of project details; no security
++# section is asked of a cargo case.
++_SHIPMENT = [
++    ("consignor", "Consignor"), ("consignee", "Consignee"), ("transporter", "Carrier"),
++    ("lr_no", "Consignment note (GR / LR)"), ("lr_date", "Consignment note date"),
++    ("vehicle_no", "Vehicle"), ("invoice_no", "Invoice No."), ("invoice_date", "Invoice date"),
++    ("consignment_value", "Consignment value"), ("cargo_description", "Cargo description"),
++    ("packages", "Packages / quantity (as recorded)"), ("transit_from", "Transit from"),
++    ("transit_to", "Transit to"), ("cargo_condition", "Cargo condition (as recorded)"),
++    ("shortage_details", "Shortage (as recorded)"), ("salvage_details", "Salvage"),
++]
++
++
+ def field_sections(report_type: str, sub_type: str, department: str = "Engineering") -> dict:
+     """The editor's section map for this report type. Order mirrors the report."""
+     if (department or "").strip().lower() == "fire":
+         return fire_field_sections()
++    if (department or "").strip().lower() == "marine":
++        s = dict(_SHARED)
++        return {
++            "1. PREAMBLE": s["1. PREAMBLE"], "2. ABOUT THE INSURED": s["2. ABOUT THE INSURED"],
++            "3. INSURED DETAILS": s["3. INSURED DETAILS"], "4. POLICY PARTICULARS": list(_POLICY_ILA),
++            "5. APPOINTMENT DETAIL": s["5. APPOINTMENT DETAIL"], "6. LOSS DETAILS": s["6. LOSS DETAILS"],
++            "7. SHIPMENT PARTICULARS": list(_SHIPMENT), "9. SURVEY PARTICULARS": s["9. SURVEY PARTICULARS"],
++            "10. OCCURRENCE OF LOSS & OBSERVATIONS": list(_OCCURRENCE_ILA),
++            "11. POLICY LIABILITY": [
++                ("md_intimated_loss", "Intimated Loss Amount"), ("deductible_excess", "Deductible Excess"),
++                ("preliminary_reserve", "Preliminary Reserve Amount"), ("basis_of_reserve", "Basis of Reserve"),
++                ("liability_under_policy", "Liability Under Policy")],
++            "12. REMARKS": [("documents_collected", "Documents Collected"),
++                            ("documents_requested", "Documents Requested"),
++                            ("status", "Status (leave blank if not applicable)")],
++        }
+ 
+     s = dict(_SHARED)
+     s["4. POLICY PARTICULARS"] = list(_POLICY_FSR if report_type == "FSR" else _POLICY_ILA)
+@@ -305,7 +342,7 @@ TAB_GROUPS = [
+     ("Overview",        ["1. PREAMBLE", "2. ABOUT THE INSURED", "3. INSURED DETAILS",
+                          "5. APPOINTMENT DETAIL"]),
+     ("Policy",          ["4. POLICY PARTICULARS"]),
+-    ("Loss & Project",  ["6. LOSS DETAILS", "7. PROJECT DETAILS",
++    ("Loss & Project",  ["6. LOSS DETAILS", "7. PROJECT DETAILS", "7. SHIPMENT PARTICULARS",
+                          "8. DETAIL ABOUT THE SECURITY"]),
+     ("Survey",          ["9. SURVEY PARTICULARS",
+                          "10. OCCURRENCE OF LOSS & OBSERVATIONS"]),
+diff --git a/tools/run_validation.py b/tools/run_validation.py
+index a641328..67784f5 100644
+--- a/tools/run_validation.py
++++ b/tools/run_validation.py
+@@ -21,9 +21,9 @@ import time
+ ROOT = Path(__file__).resolve().parents[1]
+ FAMILIES = {
+     'ocr': ('native_pdf', 'sarvam', 'strict_runtime', 'xlsx', 'document_agnostic'),
+-    'policy': ('policy_', 'si_', 'applicability', 'claim_resolution'),
+-    'narrative': ('narrative', 'statement', 'human_narrative', 'claim_amount'),
+-    'builder': ('report_', 'frontend_', 'affected_items', 'fire_', 'dynamic_layout'),
++    'policy': ('policy_', 'si_', 'applicability', 'claim_resolution', 'excess_'),
++    'narrative': ('narrative', 'statement', 'human_narrative', 'claim_amount', 'fact_lifecycle'),
++    'builder': ('report_', 'frontend_', 'affected_items', 'fire_', 'dynamic_layout', 'final_blocker'),
+     'cost': ('cost_', 'provider_', 'efficiency', 'optimization', 'integrity', 'llm_provider'),
+ }
+ SMOKE = ('test_global_hardening', 'test_report_text', 'test_native_pdf_routing')
+@@ -148,7 +148,7 @@ def main():
+                                       cwd=sandbox, env=env, stdout=stream, stderr=subprocess.STDOUT)
+         result['compileall'] = compiled.returncode
+     # Copy only task-produced JSON diagnostics, never user sources or storage.
+-    for artifact in ('global_acceptance.json', 'global_field_trace.json'):
++    for artifact in ('global_acceptance.json', 'global_field_trace.json', 'final_blocker_acceptance.json'):
+         candidate = sandbox/'audit'/artifact
+         if candidate.is_file():
+             shutil.copy2(candidate, output/artifact)
+diff --git a/tools/test_document_agnostic.py b/tools/test_document_agnostic.py
+index 5868e44..b7b9ef0 100644
+--- a/tools/test_document_agnostic.py
++++ b/tools/test_document_agnostic.py
+@@ -324,7 +324,10 @@ def t_no_engineering():
+     repo, fields, prov = built()
+     # VALUES only: the Engineering key NAMES (solar_*, wtg_*) are the schema
+     # carrier keys and are blank here, which is the point.
+-    blob = json.dumps(list(fields.values()), ensure_ascii=False)
++    # (the fact ledger and its gates are machine records whose data names the
++    # report KEYS a fact may land in -- solar_* among them -- never a fact)
++    blob = json.dumps([v for k, v in fields.items()
++                       if k not in ("_canonical_fact_ledger", "_lifecycle_gates")], ensure_ascii=False)
+     for w in PROJECT_WORDS:
+         ck(w not in blob,
+            f"the word {w!r} appears in the extracted fields of a case with no "
+@@ -552,11 +555,13 @@ def t_report_type_separation():
+                 ck(w not in txt,
+                    f"{tag}: project-type word {w!r} manufactured")
+             # Items, quantities and units survive to the page.
++            # (whitespace-normalised: a narrow table cell wraps a name across lines)
++            _flat = re.sub(r"\s+", " ", txt)
+             for it in DOC_FACTS["Joint inspection report.pdf"][1]["item_quantities"]:
+-                ck(it["name"] in txt, f"{tag}: item {it['name']!r} lost")
+-                ck(it["specification"].split(",")[0] in txt,
++                ck(it["name"] in _flat, f"{tag}: item {it['name']!r} lost")
++                ck(it["specification"].split(",")[0] in _flat,
+                    f"{tag}: specification for {it['name']!r} lost")
+-                ck(it["quantity"] in txt,
++                ck(it["quantity"] in _flat,
+                    f"{tag}: quantity for {it['name']!r} lost")
+             # Money is canonical. Regarding quotes the CLAIM BILL when one is
+             # supported (§5.6: the estimate and the bill are separate fields and
+diff --git a/tools/test_field_matrix.py b/tools/test_field_matrix.py
+index 76a5df7..34cd36c 100644
+--- a/tools/test_field_matrix.py
++++ b/tools/test_field_matrix.py
+@@ -77,6 +77,12 @@ def nv(msg):
+ M = [
+     ('initial_estimate', 'doc', 'repo_fill', 'prefetch', 'both', True, 'blank'),
+     ('policy_reference_values', 'doc', 'repo_fill', 'prefetch', 'both', True, 'blank'),
++    # the recorded excess inventory and its applicability line (repo_fill.project_excess)
++    ('policy_excess_inventory', 'doc', 'repo_fill', 'prefetch', 'both', True, 'blank'),
++    ('applicable_excess', 'doc', 'repo_fill', 'prefetch', 'both', True, 'blank'),
++    # amount roles, each in its own Loss Details row
++    ('repair_estimate', 'doc', 'repo_fill', 'prefetch', 'both', True, 'blank'),
++    ('claim_bill_amount', 'doc', 'repo_fill', 'prefetch', 'both', True, 'blank'),
+     # ── 1. INSURED DETAIL ───────────────────────────────────────────────────
+     ("insured", "api", "repo_fill", "common", "both", True, "blank"),
+     ("insurer", "api", "repo_fill", "common", "both", True, "blank"),
+diff --git a/tools/test_fire_ila.py b/tools/test_fire_ila.py
+index 2870210..af8ef0a 100644
+--- a/tools/test_fire_ila.py
++++ b/tools/test_fire_ila.py
+@@ -434,10 +434,28 @@ def _docx_checks(docx, si, ex, sections):
+     for r in si:
+         if str(r.get("amount") or "").strip():
+             ok(r["description"] in text, "DOCX SI row " + r["description"])
+-    ok("Burglary" not in text and "Money in Safe" not in text,
++    # the applicable EXCESS row and the recorded inventory are two rows (repo_fill.
++    # project_excess): the decision prints only the applicable provisions, the
++    # inventory every provision the policy records -- a Burglary / Money section's
++    # own excess provision included, which is no Sum Insured row
++    _rows = []
++
++    def _cells(tables):
++        for t in tables:
++            for row in t.rows:
++                _rows.append([c.text for c in row.cells])
++                for c in row.cells:
++                    _cells(c.tables)
++    _cells(d.tables)
++    from backend.api import report as _R
++    _ex = next((c[-1] for c in _rows if c and c[0].strip() == "EXCESS"), "")
++    _inv = next((c[-1] for c in _rows if c and c[0].strip() == _R.FIRE_EXCESS_INVENTORY_LABEL), "")
++    _not_inv = text.replace(_inv, "") if _inv else text
++    ok("Burglary" not in _not_inv and "Money in Safe" not in _not_inv,
+        "DOCX prints no irrelevant SI row")
+-    ok("Section I - Fire" in text and "2,500 for each and every claim" not in text,
++    ok("Section I - Fire" in _ex and "2,500 for each and every claim" not in _ex,
+        "DOCX excess = applicable rows only")
++    ok(not _inv or "2,500" in _inv, "DOCX: a recorded provision not applied stays in the inventory row")
+     q = [p for p in paras if p.text.strip() == "Quote"]
+     uq = [p for p in paras if p.text.strip() == "Unquote"]
+     ok(len(q) == 1 and len(uq) == 1, "DOCX Quote / Unquote once each")
+@@ -536,8 +554,8 @@ def _run():
+     ok("7. PROJECT DETAILS" not in field_sections("ILA", "Fire", "Fire"),
+        "Fire frontend schema has no Engineering Project Details")
+     setup_src = (ROOT / "frontend" / "views" / "report" / "__init__.py").read_text(encoding="utf-8")
+-    ok('report_options = ["ILA"] if dept == "Fire"' in setup_src,
+-       "Fire FSR is not enabled by frontend setup")
++    ok('report_options = ["ILA"] if dept in ("Fire", "Marine")' in setup_src,
++       "Fire FSR (and Marine FSR) is not enabled by frontend setup")
+ 
+     ok(fields["date_of_loss"] == "08 Sep 2026", "API Date of Loss is preserved")
+     ok(fields["date_of_intimation"] == "10 Sep 2026", "API intimation date is preserved")
+diff --git a/tools/test_global_acceptance.py b/tools/test_global_acceptance.py
+index ed5707b..0af713a 100644
+--- a/tools/test_global_acceptance.py
++++ b/tools/test_global_acceptance.py
+@@ -191,14 +191,24 @@ for number, name in enumerate(NAMES, 1):
+         clipped = {'transcription_original': 'I saw the', 'translation_english': 'I saw the', 'source_language': 'English'}
+         ck(statement_check(clipped, 'I saw the', True)['status'] != 'VERIFIED', 'cropped image transcription withheld')
+     if number in (5, 6):
++        # Marine cargo ILA is its OWN profile (report_schema.ILA_MARINE): shipment
++        # particulars, never an Engineering project / security section. Any other
++        # Marine layout is still refused explicitly, never borrowed.
++        _ms = get_schema('Marine', 'ILA', 'Cargo')
++        _secs = {f.section for f in _ms}
++        ck('7. SHIPMENT PARTICULARS' in _secs and {'consignor', 'consignee', 'lr_no'} <= {f.key for f in _ms},
++           'Marine cargo ILA carries its own shipment particulars')
++        ck(not [x for x in _secs if 'PROJECT' in x or 'SECURITY' in x],
++           'Marine cargo ILA never borrows an Engineering project / security section')
+         try:
+-            get_schema('Marine', 'ILA', 'Cargo')
++            get_schema('Marine', 'FSR', 'Cargo')
+         except ValueError as exc:
+-            ck('REPORT_PROFILE_UNSUPPORTED' in str(exc), 'unsupported layout explicit')
++            ck('REPORT_PROFILE_UNSUPPORTED' in str(exc), 'an unimplemented Marine layout is refused explicitly')
+         else:
+-            raise AssertionError('Marine silently borrowed an Engineering layout')
+-        ROWS.append({'case': name, 'status': 'SAFE_UNSUPPORTED', 'checks': CHECKS-start_checks,
+-                     'limitation': 'Marine output is not implemented; shared cargo evidence tested, no output certification.'})
++            raise AssertionError('Marine FSR silently borrowed an Engineering layout')
++        ROWS.append({'case': name, 'status': 'MARINE_CARGO_PROFILE', 'checks': CHECKS-start_checks,
++                     'limitation': 'Marine cargo ILA output is certified end to end by test_final_blocker_e2e; '
++                                   'Marine FSR is not implemented.'})
+         continue
+     fields, prov = fill_exact_fields(repo, {}, {})
+     fields.update(ref_no='SYN/CORPUS/%03d' % number, insured='Synthetic Corpus Ltd.',
+@@ -219,8 +229,22 @@ for number, name in enumerate(NAMES, 1):
+                 ('Section I AOG', '5% minimum Rs. 10,000'), ('Section I other', 'Rs. 5,000'),
+                 ('Section II pollution', '5% minimum Rs. 10,000'),
+                 ('Section II laden reefer', '5% minimum Rs. 10,000'), ('Section II other', 'Rs. 5,000'))]
+-        fields['policy_reference_values'] = policy_reference_values(entries)
+-        ck('requires confirmation' in fields['policy_reference_values'], name+' extracted value survives uncertainty')
++        if number == 19:
++            # an unresolved Sum Insured value prints labelled, its row says why
++            fields['policy_reference_values'] = policy_reference_values(entries)
++            ck('Recorded limit' in fields['policy_reference_values'] and '9,00,000' in fields['policy_reference_values'],
++               name+' extracted value survives uncertainty')
++        else:
++            # every recorded excess provision prints; applicability stays unresolved
++            from backend.rag.repo_fill import project_excess
++            fields['_policy_selection'] = json.dumps(entries)
++            project_excess(repo, fields, prov)
++            _inv = fields.get('policy_excess_inventory', '')
++            ck(fields.get('applicable_excess') == 'Requires confirmation'
++               and all(sec in _inv for sec, _w in (('Section I AOG', 0), ('Section I other', 0),
++                                                   ('Section II pollution', 0), ('Section II laden reefer', 0),
++                                                   ('Section II other', 0))),
++               name+' extracted value survives uncertainty')
+     case = dict(fields=fields, prov=prov, repo=repo, department='Engineering', report_type='ILA',
+                 sub_type='WTG' if number == 7 else 'Erection' if number == 9 else 'Solar', router=Answers(note))
+     h = FX.Harness(case, 'synthetic_corpus_%03d' % number)
+@@ -255,7 +279,7 @@ for number, name in enumerate(NAMES, 1):
+     if number == 26:
+         ck('Damaged unit 080' in dt and 'Damaged unit 080' in pt, 'long table final row survives')
+     if number in (19, 20):
+-        ck('applicability requires confirmation' in dt.lower() and 'applicability requires confirmation' in pt.lower(),
++        ck('requires confirmation' in dt.lower() and 'requires confirmation' in pt.lower(),
+            name+' unselected policy reference renders')
+     if number == 20:
+         ck('laden reefer' in dt.lower() and 'laden reefer' in pt.lower(), 'all ambiguous excess contexts retained')
+diff --git a/tools/test_plan_guards.py b/tools/test_plan_guards.py
+index 3d031ea..10a7e2e 100644
+--- a/tools/test_plan_guards.py
++++ b/tools/test_plan_guards.py
+@@ -137,6 +137,10 @@ def _p1_1():
+                  "observation_and_findings", "ila_occurrence"}
+     derived = {"policy_reference_values", "basis_of_reserve", "is_different_than_intended",
+                "liability_under_policy", "preliminary_reserve"}
++    # the recorded excess inventory and its applicability line: written by
++    # repo_fill.project_excess from the documentary excess inventory
++    from backend.rag.repo_fill import EXCESS_KEYS
++    derived |= set(EXCESS_KEYS)
+     fsr_user_entered = {f.key for f in get_schema("Engineering", "FSR", "Erection")
+                         if f.key.startswith("fsr_")}
+     keys = {f.key for f in get_schema("Engineering", "FSR", "Erection")}
+diff --git a/tools/test_policy_adapter.py b/tools/test_policy_adapter.py
+index be6893b..6a94c17 100644
+--- a/tools/test_policy_adapter.py
++++ b/tools/test_policy_adapter.py
+@@ -912,7 +912,9 @@ q("M0 v2 defers the legacy excess AI call even when a run has no pages (it is th
+   "unchanged",
+   lambda: re.search(r"_defer_excess = \(\(\(os\.getenv\(\"USE_REPO_PIPELINE\", \"false\"\)\.lower\(\) == \"true\"\s+"
+                     r"or _fire\) and bool\(all_pages\)\) or _pe_v2\)", _pf_src)
+-  and re.search(r"if _defer_excess and not _fire and not _pe_v2 and _is_blankish", _pf_src))
++  # the v1 fallback also never runs once the repo decided the excess (repo_fill.project_excess:
++  # a blank policy_excess then means 'requires confirmation', never a hole to fill)
++  and re.search(r"if \(_defer_excess and not _fire and not _pe_v2 and not _repo_excess\s+and _is_blankish", _pf_src))
+ _cases_m = [("AKG_MB_26-27_03986", "Engineering"), ("AKG_DL_26-27_03989", "Fire")]
+ if os.environ.get("POLICY_ADAPTER_PREFETCH") == "0" or not all(
+         os.path.isdir(os.path.join(_ROOT, "storage", "uploads", c)) for c, _d in _cases_m):
+diff --git a/tools/test_policy_model.py b/tools/test_policy_model.py
+index 6bee444..a162fce 100644
+--- a/tools/test_policy_model.py
++++ b/tools/test_policy_model.py
+@@ -15,7 +15,7 @@ Offline: no provider, OCR, embedding, website-API or network call.
+   F  POLICY_ENGINE flag defaults to v1; only the approved P7 integration points name the engine
+   Z  offline; no case literal or insurer branch in production code
+ 
+-    venv\\Scripts\\python.exe tools\\test_policy_model.py
++    venv\\Scripts\\python.exe tools\\test_policy_model.py`
+ """
+ from __future__ import annotations
+ 
+diff --git a/tools/test_policy_particulars.py b/tools/test_policy_particulars.py
+index 339ee3c..0056b9a 100644
+--- a/tools/test_policy_particulars.py
++++ b/tools/test_policy_particulars.py
+@@ -380,8 +380,8 @@ _rep = {"raw_fields": R._apply_fmt(dict(_f)), "field_provenance": _p}
+ M = R.compose_fire_ila(_rep)
+ V = M["values"]
+ _txt = json.dumps(M, ensure_ascii=False)
+-ok("Cash — Rs. 3,40,000 (withdrawn by cheque" in V["fire_affected_items"],
+-   "K5 affected item: money formatted, evidence context kept")
++ok("Cash — Rs. 3,40,000 (Reported stolen; withdrawn by cheque" in V["fire_affected_items"],
++   "K5 affected item: money formatted, the row's recorded condition first, evidence context kept")
+ ok("physical inspection" not in V["fire_preamble"] and "photographs" not in V["fire_preamble"]
+    and "survey at" in V["fire_preamble"], "K6 non-physical preamble: no inspection / photographs of damage")
+ _stmt = next(s for s in M["sections"] if s["key"] == "eyewitness")
+diff --git a/tools/test_xlsx_path.py b/tools/test_xlsx_path.py
+index 92325cd..57b828b 100644
+--- a/tools/test_xlsx_path.py
++++ b/tools/test_xlsx_path.py
+@@ -14,6 +14,7 @@ each stage. Nothing here calls a provider, embeds, or touches the real storage.
+ from __future__ import annotations
+ 
+ import os
++import re
+ import sys
+ import tempfile
+ 
+@@ -256,6 +257,8 @@ def t_fields_and_report():
+         for name, txt in (("PDF", ptxt), ("DOCX", dtxt)):
+             ck("EX/XL/0000/00000001" in txt,
+                f"{name}: the spreadsheet's policy number never printed")
++            # whitespace-normalised: a narrow table cell wraps a name across lines
++            txt = re.sub(r"\s+", " ", txt)
+             for it in ITEM_ROWS:
+                 ck(it[0] in txt, f"{name}: item {it[0]!r} never printed")
+                 ck(it[1].split(",")[0] in txt,

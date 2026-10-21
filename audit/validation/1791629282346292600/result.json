@@ -1,0 +1,156 @@
+{
+  "tier": "component",
+  "subsystem": "narrative",
+  "suites": [
+    {
+      "suite": "test_claim_amount_business",
+      "return_code": 1,
+      "duration_s": 5.141,
+      "checks": 47,
+      "failed_checks": 5,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629282346292600\\test_claim_amount_business.log",
+      "passed": false
+    },
+    {
+      "suite": "test_global_hardening",
+      "return_code": 0,
+      "duration_s": 3.125,
+      "checks": 8,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629282346292600\\test_global_hardening.log",
+      "passed": true
+    },
+    {
+      "suite": "test_human_narrative",
+      "return_code": 0,
+      "duration_s": 0.219,
+      "checks": 23,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629282346292600\\test_human_narrative.log",
+      "passed": true
+    },
+    {
+      "suite": "test_narrative_grounding",
+      "return_code": 0,
+      "duration_s": 0.187,
+      "checks": 37,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629282346292600\\test_narrative_grounding.log",
+      "passed": true
+    },
+    {
+      "suite": "test_narrative_quality",
+      "return_code": 0,
+      "duration_s": 3.781,
+      "checks": 223,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629282346292600\\test_narrative_quality.log",
+      "passed": true
+    },
+    {
+      "suite": "test_statement_bridge",
+      "return_code": 0,
+      "duration_s": 0.235,
+      "checks": 30,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629282346292600\\test_statement_bridge.log",
+      "passed": true
+    },
+    {
+      "suite": "test_statement_fidelity",
+      "return_code": 1,
+      "duration_s": 35.984,
+      "checks": 101,
+      "failed_checks": 29,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629282346292600\\test_statement_fidelity.log",
+      "passed": false
+    }
+  ],
+  "static": [],
+  "real_provider_calls": 0,
+  "note": "isolated source copy; no saved real cases are available to these suites",
+  "diff_check": 0,
+  "python_files_parsed": 220,
+  "sandbox": "C:\\Users\\hp\\AppData\\Local\\Temp\\akg_validation_9_ex8khk",
+  "duration_s": 50.656,
+  "failures": 2,
+  "top_20_slowest": [
+    {
+      "suite": "test_statement_fidelity",
+      "return_code": 1,
+      "duration_s": 35.984,
+      "checks": 101,
+      "failed_checks": 29,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629282346292600\\test_statement_fidelity.log",
+      "passed": false
+    },
+    {
+      "suite": "test_claim_amount_business",
+      "return_code": 1,
+      "duration_s": 5.141,
+      "checks": 47,
+      "failed_checks": 5,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629282346292600\\test_claim_amount_business.log",
+      "passed": false
+    },
+    {
+      "suite": "test_narrative_quality",
+      "return_code": 0,
+      "duration_s": 3.781,
+      "checks": 223,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629282346292600\\test_narrative_quality.log",
+      "passed": true
+    },
+    {
+      "suite": "test_global_hardening",
+      "return_code": 0,
+      "duration_s": 3.125,
+      "checks": 8,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629282346292600\\test_global_hardening.log",
+      "passed": true
+    },
+    {
+      "suite": "test_statement_bridge",
+      "return_code": 0,
+      "duration_s": 0.235,
+      "checks": 30,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629282346292600\\test_statement_bridge.log",
+      "passed": true
+    },
+    {
+      "suite": "test_human_narrative",
+      "return_code": 0,
+      "duration_s": 0.219,
+      "checks": 23,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629282346292600\\test_human_narrative.log",
+      "passed": true
+    },
+    {
+      "suite": "test_narrative_grounding",
+      "return_code": 0,
+      "duration_s": 0.187,
+      "checks": 37,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791629282346292600\\test_narrative_grounding.log",
+      "passed": true
+    }
+  ]
+}

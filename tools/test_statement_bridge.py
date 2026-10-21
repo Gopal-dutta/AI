@@ -97,16 +97,38 @@ ok(not kept("The insured stated that she saw someone near the shutter at 2:00 AM
 ok(kept("The insured stated that the water stood about 3 feet high in the shop."), "S3 approximate quantity kept")
 ok(not kept("The insured stated that the water stood 3 feet high in the shop."), "S3 approximation lost -> removed")
 
-print("\nS4. Verification decides")
-unv = dict(REC, fidelity={"status": SF.REQUIRES})
+print("\nS4. What the statement may support outside the quote")
+# 2026-10-14 (statement contract fire-stmt-2, spec section 6): other sections MAY
+# carry ATTRIBUTED summaries of the statement on record while its translation
+# awaits review -- attributed testimony is never our observation, never more than
+# it says, and translation review never makes the account true. What supports
+# NOTHING: a statement known to be incomplete, and one a surveyor removed. (Under
+# the earlier contract an unreviewed statement supported nothing at all.)
+# 2026-10-15: "complete" means COMPLETENESS ESTABLISHED -- a record whose source
+# coverage was never accounted for (UNACCOUNTED) supports nothing either.
+unv = dict(REC, fidelity={"status": SF.REQUIRES}, completeness=SF.COMPLETE)
 EVU = ev_for(unv)
-ok(not kept("The insured stated that at about 6:00 AM she noticed flood water inside the shop.", EVU),
-   "S4 an unverified statement supports nothing outside the quote")
-EVM = ev_for(unv, prov={"fire_eyewitness": {"source": "manual"}})
-ok(kept("The insured stated that at about 6:00 AM she noticed flood water inside the shop.", EVM),
-   "S4 a surveyor-confirmed statement is testimony")
-ok(SF.verified_statement({"fire_statement": json.dumps(unv), "fire_eyewitness": STMT}) == [],
-   "S4 verified_statement empty for a statement requiring confirmation")
+una = dict(REC, fidelity={"status": SF.REQUIRES})
+ok(not kept("The insured stated that at about 6:00 AM she noticed flood water inside the shop.", ev_for(una))
+   and SF.verified_statement({"fire_statement": json.dumps(una), "fire_eyewitness": STMT}) == [],
+   "S4 an UNACCOUNTED statement awaiting review supports nothing outside the quote")
+ok(kept("The insured stated that at about 6:00 AM she noticed flood water inside the shop.", EVU),
+   "S4 a statement awaiting review supports an ATTRIBUTED clause")
+ok(not kept("At about 6:00 AM flood water was noticed inside the shop by the insured on 14-07-2026.", EVU)
+   and not kept("We observed flood water inside the shop at about 6:00 AM.", EVU),
+   "S4 ... never an unattributed one, never our own observation")
+ok(not kept("The insured stated that the flooding commenced at about 6:00 AM.", EVU),
+   "S4 ... and the semantic lock holds for a draft as for a verified statement")
+inc = dict(unv, completeness=SF.INCOMPLETE, missing_pages=[2])
+ok(not kept("The insured stated that at about 6:00 AM she noticed flood water inside the shop.", ev_for(inc)),
+   "S4 an INCOMPLETE statement awaiting review supports nothing outside the quote")
+ok(SF.verified_statement({"fire_statement": json.dumps(inc), "fire_eyewitness": STMT}) == [],
+   "S4 verified_statement empty for an incomplete statement awaiting review")
+ok(SF.verified_statement({"fire_statement": json.dumps(unv), "fire_eyewitness": ""},
+                         {"fire_eyewitness": {"source": "manual"}}) == [],
+   "S4 verified_statement empty once the surveyor emptied the statement")
+ok(len(SF.verified_statement({"fire_statement": json.dumps(unv), "fire_eyewitness": STMT})) == 1,
+   "S4 a complete statement awaiting review is attributable testimony (one record)")
 
 print("\nS5. Attribution required")
 ok(not kept("At about 6:00 AM flood water was noticed inside the shop by the insured on 14-07-2026."),
@@ -131,9 +153,13 @@ sup = json.loads(fields[NG.SUPPORT_KEY])
 ok(any(c["support_type"] == "ATTRIBUTED_TESTIMONY" for s in sup["sentences"] for c in s.get("claims", [])),
    "S7 the support record names ATTRIBUTED_TESTIMONY")
 rule = RN._FIRE_EVIDENCE_RULE
-ok("STATEMENT FACTS" in rule and "VERIFIED or SURVEYOR_CONFIRMED" in rule
-   and "A pending statement supports nothing" in rule
-   and "word for word" in rule and "REPORTED cause" in rule,
+# fire-stmt-2: the prompts read the STATEMENT(S) ON RECORD (never the model's own
+# reading of the OCR text) and keep every use attributed; the verification state
+# is the report's to label, not the prompt's to withhold (spec section 6)
+ok("STATEMENT FACTS" in rule and "STATEMENT(S) ON RECORD" in rule and "ATTRIBUTED" in rule
+   and "never turn it into our own observation" in rule
+   and "word for word" in rule and "REPORTED cause" in rule
+   and "Never attribute a statement fact to another document" in rule,
    "S7 the Fire prompts carry the attribution / lock / no-copy / section rules")
 
 print("\nstatement bridge: %d checks, %d failed" % (CHECKS, len(FAILS)))

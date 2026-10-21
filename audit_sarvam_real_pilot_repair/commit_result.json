@@ -1,0 +1,11 @@
+{
+  "branch": "sarvam-real-pilot-repair-review",
+  "starting_sha": "cfa51bd6f1b34f41afdf1e4c5c7d6be9e0aa1c0a",
+  "final_sha": "be663511063bd29471ad5eed19509b42555d948c",
+  "pushed_sha": "be663511063bd29471ad5eed19509b42555d948c",
+  "protected_remote_sha": "86c5041ac293130c3acd758581f1a0b4f86ed040",
+  "source_review_remote_sha": "cfa51bd6f1b34f41afdf1e4c5c7d6be9e0aa1c0a",
+  "requirements_staged": false,
+  "real_provider_calls": 0,
+  "merged": false
+}

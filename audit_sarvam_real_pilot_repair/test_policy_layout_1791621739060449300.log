@@ -1,0 +1,156 @@
+
+A  reference data
+  PASS  A  signals JSON holds no control characters (the heredoc \b-mangling trap)
+  PASS  A  ontology JSON holds no control characters
+  PASS  A  every role signal compiles
+  PASS  A  no insurer / case literal in the signals
+
+B  synthetic sources
+  PASS  B  src_certificate: raw text untouched and blocks tile every page
+  PASS  B  src_certificate: units are a lossless partition of the non-noise blocks
+  PASS  B  src_certificate: round-trips through JSON
+  PASS  B  src_claim_intimation: raw text untouched and blocks tile every page
+  PASS  B  src_claim_intimation: units are a lossless partition of the non-noise blocks
+  PASS  B  src_claim_intimation: round-trips through JSON
+  PASS  B  src_flattened_ocr: raw text untouched and blocks tile every page
+  PASS  B  src_flattened_ocr: units are a lossless partition of the non-noise blocks
+  PASS  B  src_flattened_ocr: round-trips through JSON
+  PASS  B  src_html_mb_annexure: raw text untouched and blocks tile every page
+  PASS  B  src_html_mb_annexure: units are a lossless partition of the non-noise blocks
+  PASS  B  src_html_mb_annexure: round-trips through JSON
+  PASS  B  src_markdown_package: raw text untouched and blocks tile every page
+  PASS  B  src_markdown_package: units are a lossless partition of the non-noise blocks
+  PASS  B  src_markdown_package: round-trips through JSON
+  PASS  B  src_markdown_values: raw text untouched and blocks tile every page
+  PASS  B  src_markdown_values: units are a lossless partition of the non-noise blocks
+  PASS  B  src_markdown_values: round-trips through JSON
+  PASS  B  src_p3_claim_side: raw text untouched and blocks tile every page
+  PASS  B  src_p3_claim_side: units are a lossless partition of the non-noise blocks
+  PASS  B  src_p3_claim_side: round-trips through JSON
+  PASS  B  src_p3_multi_currency: raw text untouched and blocks tile every page
+  PASS  B  src_p3_multi_currency: units are a lossless partition of the non-noise blocks
+  PASS  B  src_p3_multi_currency: round-trips through JSON
+  PASS  B  src_p3_same_number: raw text untouched and blocks tile every page
+  PASS  B  src_p3_same_number: units are a lossless partition of the non-noise blocks
+  PASS  B  src_p3_same_number: round-trips through JSON
+  PASS  B  src_plumber_continuation: raw text untouched and blocks tile every page
+  PASS  B  src_plumber_continuation: units are a lossless partition of the non-noise blocks
+  PASS  B  src_plumber_continuation: round-trips through JSON
+  PASS  B  src_plumber_extension: raw text untouched and blocks tile every page
+  PASS  B  src_plumber_extension: units are a lossless partition of the non-noise blocks
+  PASS  B  src_plumber_extension: round-trips through JSON
+  PASS  B  src_plumber_malformed: raw text untouched and blocks tile every page
+  PASS  B  src_plumber_malformed: units are a lossless partition of the non-noise blocks
+  PASS  B  src_plumber_malformed: round-trips through JSON
+  PASS  B  src_plumber_mce: raw text untouched and blocks tile every page
+  PASS  B  src_plumber_mce: units are a lossless partition of the non-noise blocks
+  PASS  B  src_plumber_mce: round-trips through JSON
+  PASS  B  synthetic sources: 13
+  PASS  B  mce: role schedule
+  PASS  B  mce: recurring letterhead and page numbers marked as noise on every page (kept in raw)
+  PASS  B  mce: CEV in a final total column bound to its column header under Section I > d) Civil works
+  PASS  B  mce: multi-line header cell joined for binding
+  PASS  B  mce: identical figure bound to TPL 'any one accident' vs debris 'Limit of Indemnity'
+  PASS  B  mce: '3. Add on Covers' then '2. Removal of Debris' is AMBIGUOUS (candidate parent recorded), never nested from the numbers
+  PASS  B  mce: the same figure appears in 7 distinct structural contexts, never context-free
+  PASS  B  mce: multi-line excess formula stays ONE cell under its multi-line header
+  PASS  B  mce: header repeated on the next page recognised; body bound to it
+  PASS  B  mce: header on page 3, value on page 4 — bound, page provenance kept
+  PASS  B  mce: key/value rows bind the value to the label before ':'
+  PASS  B  mce: a label + figure printed in ONE cell stays one cell (quote-level evidence)
+  PASS  B  mce: a clause wrapped over lines is not split mid-sentence into another row
+  PASS  B  mce: mojibake repaired in the normalised heading, raw evidence unchanged
+  PASS  B  mce: backtick rupee glyph normalised in norm only
+  PASS  B  mce: endorsement list recognised as a unit
+  PASS  B  mce: SI table hinted (a label, not a decision)
+  PASS  B  markdown: 0 / NIL / blank / NOT COVERED preserved as distinct raw cells
+  PASS  B  markdown: USD figure bound to its currency column
+  PASS  B  markdown: six identical figures, six different row labels
+  PASS  B  html: annexure / insured_item_list
+  PASS  B  html: merged conceptual header (colspan / rowspan) bound to every sub-column
+  PASS  B  html: <br> inside a cell kept as a line break
+  PASS  B  package: printed sections kept with their status cells; layout decides no insuring status
+  PASS  B  flattened OCR: no grid invented, quotes-only fallback
+  PASS  B  extension: endorsement / extension_of_policy
+  PASS  B  extension: applicable-SI figure bound to its label
+  PASS  B  malformed: unrecoverable grid kept verbatim as a fallback block; the sound table still parses
+  PASS  B  continuation without repeated header: bound to page-1 headers; one logical table unit over two pages
+  PASS  B  a certificate quoting a policy number and sum insured is not a schedule
+  PASS  B  a claim intimation quoting policy data is not a schedule
+  PASS  B  best schedule candidate: the schedule, not the certificate or the intimation
+  PASS  B  best schedule candidate still returns a document when no role is 'schedule'
+  PASS  B  cell ids are citable (p2.t2.r2.c3) and resolve
+
+H  P2.1 hierarchy evidence and conservative roles
+  PASS  H  SECTION -> numbered heading: confirmed by the numbering-style transition
+  PASS  H  numbering restarting inside an add-on section: ambiguous, candidate parent recorded, no level change
+  PASS  H  ... the continuing sequence inherits the ambiguity; the path stays the conservative sibling reading
+  PASS  H  ... and the document says so (HEADING_HIERARCHY_AMBIGUOUS)
+  PASS  H  two unrelated sections, second number lower: '2.' belongs to SECTION II, never to '5.'
+  PASS  H  a continuing sequence (1. then 2.) is not ambiguous
+  PASS  H  markdown heading levels are explicit source structure: confirmed
+  PASS  H  no rule changes a heading's level because of its number
+  PASS  H  unusual policy document with no known schedule title: retained as policy_candidate (low confidence)
+  PASS  H  endorsement with its first-page title lost but strong amendment language: low-confidence candidate, not discarded
+  PASS  H  generic amendment vocabulary ('Addendum') at the head of page 1 is strong endorsement evidence
+  PASS  H  a clearly non-policy document (tax invoice) is still not_policy
+  PASS  H  no evidence either way -> unknown, never not_policy by absence
+  PASS  H  a policy_candidate is still offered as the schedule to read ahead of a not_policy document
+  PASS  H2 only a tax invoice -> None (never read as the policy)
+  PASS  H2 only a police / FIR document -> None
+  PASS  H2 only a JIR quoting every policy particular (schedule score >= 5) -> not_policy, None
+  PASS  H2 only a survey report titled as such -> not_policy, None
+  PASS  H2 several non-policy documents together -> None
+  PASS  H2 an unknown document (no policy evidence) -> None; empty folder -> None
+  PASS  H2 certificate + claim intimation only -> None
+  PASS  H2 invoice / JIR / survey report + policy_candidate -> the policy_candidate
+  PASS  H2 schedule + policy_candidate (or + a survey report with a higher schedule score) -> the schedule
+  PASS  H2 endorsement only -> retained as the policy document, never replaced by non-policy material
+  PASS  H2 a policy schedule that also prints 'Tax Invoice' stays a schedule (policy title first)
+  PASS  H2 no fallback to 'all documents'; not_policy / unknown are not policy-capable
+
+C  stored OCR-cache corpus
+  PASS  C  all 55 cached documents: raw untouched, pages tile
+  PASS  C  all cached documents: units partition the blocks
+  PASS  C  'Policy No. : 31190046250100000384...' -> schedule
+  PASS  C  'SBI General Insurance Company Limi...' -> schedule
+  PASS  C  'IFFCO - TOKIO GENERAL INSURANCE...' -> schedule
+  PASS  C  'BAJAJ ALLIANZ GENERAL INSURANCE...' -> schedule
+  PASS  C  'Dear SANSKRITI STORES...' -> schedule
+  PASS  C  'UDYAM REGISTRATION CERTIFICATE...' -> certificate
+  PASS  C  'Form GST REG-06...' -> certificate
+  PASS  C  'Sl. Serial.No. Particulars...' -> annexure
+  PASS  C  'MACHINERY BREAKDOWN INSURANCE CLAI...' -> claim_form
+  PASS  C  03986: the schedule stays a schedule, the extension keeps endorsement / extension_of_policy
+  PASS  C  intimation e-mails quoting policy data never become schedules (8)
+  PASS  C  03986: CEV bound to 'Completely erected value' under Section I (was buried under civil works)
+  PASS  C  03986: the Rail/Road limit keeps its label and figure together
+  PASS  C  03986: the Location Clause wording is one cell, not split mid-sentence
+  PASS  C  03986: TPL figures bound to their liability columns under Section II (were filed as add-ons)
+  PASS  C  03986: AOG excess bound to its column
+  PASS  C  03986: 'Earth Quake Cover' header on page 4 bound to YES on page 5
+
+D  Cases/ policy PDFs
+  PASS  D  all 17 policy PDFs: raw untouched, pages tile, units partition
+  PASS  D  every policy PDF is read as a schedule or an endorsement {}
+  PASS  D  only the two genuine endorsement PDFs are endorsements ['CleanCase\\policy 2.2.pdf', 'CleanCase\\policy 2.3.pdf']
+  PASS  D  51 surveyor reports / JIRs / minutes / police / intimation PDFs: none policy-capable, none offered as the schedule {}
+
+E  structure-only guard
+  PASS  E  the layout code carries no interpretation vocabulary (no SI / excess / cover / applicability decision)
+  PASS  E  no case / insurer literal in the layout code
+  PASS  E  no family-specific branch in the layout code
+
+Z  offline
+  PASS  Z  providers poisoned and sockets blocked for the whole run (any call would have raised)
+
+Fallbacks (STRUCTURE_LOSS) seen: 6
+   src_p3_multi_currency p2: '[TABLE]\nMachinery | Rs. 7,50,000 | spare\nSpares | 2,500\nNote\n[/TABLE]'
+   src_plumber_malformed p1: '[TABLE]\nA | B | C\nD | E\nF\n[/TABLE]'
+   cache:b1213dba p45: '[TABLE]\nSr.No\n. | Description of work done by the Employees | No. of Employees | Declared '
+   cache:bb2513c7 p8: '[TABLE]\nOccupancy | Shops-Others | Risk Type | Section | Simple | III\nAddress | AT NARAYAN'
+   cache:e7fd8a07 p8: '[TABLE]\nOccupancy | Shops-Others | Risk Type | Section | Simple | III\nAddress | BOKAKHAT A'
+   Cases:03888-Manjul\PolicyRenewal_POBP000100001808-01.PDF p45: '[TABLE]\nSr.No\n. | Description of work done by the Employees | No. of Employees | Declared '
+Document-level warnings seen: {'DUPLICATE_REPRESENTATION': 37, 'EMPTY_PAGE': 3, 'HEADING_HIERARCHY_AMBIGUOUS': 14, 'MOJIBAKE_REPAIRED': 2, 'NOISE_DETECTED': 53, 'QUOTES_ONLY': 56, 'ROLE_LOW_CONFIDENCE': 19, 'STRUCTURE_LOSS': 6}
+
+131 checks, 0 failed

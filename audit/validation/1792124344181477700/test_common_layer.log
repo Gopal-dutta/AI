@@ -1,0 +1,33 @@
+  DROP  prefetch slots report_prefetch, report_prefetches.engineering, report_prefetches.fire   C:\Users\hp\AppData\Local\Temp\common_layer_9krj94p5\uploads\CASE_B-2\.ingestion_meta.json
+  MOVE  document extraction      C:\Users\hp\AppData\Local\Temp\common_layer_9krj94p5\doc_repo\CASE_B-2.json.pre_rebuild  (BILLED to rebuild)
+  MOVE  workspace report assets  C:\Users\hp\AppData\Local\Temp\common_layer_9krj94p5\uploads\CASE_B-2\reports.pre_rebuild
+  KEEP  OCR entry shared with another case  C:\Users\hp\AppData\Local\Temp\common_layer_9krj94p5\ocr_cache\520e30dffd4478b4dd1c0ca4961d6cfd.json
+  MOVE  OCR cache entry          C:\Users\hp\AppData\Local\Temp\common_layer_9krj94p5\ocr_cache\a032936da5c869ed32fc8503c72f3f06.json  (BILLED to re-OCR)
+  KEEP  2 uploaded document(s), other cases, the user overrides, the vector index,
+        the field memory, the embedding/table caches, the LLM ledger
+  (dry run -- nothing was changed. Re-run with --apply.)
+  DROP  prefetch slots report_prefetch, report_prefetches.engineering, report_prefetches.fire   C:\Users\hp\AppData\Local\Temp\common_layer_9krj94p5\uploads\CASE_B-2\.ingestion_meta.json
+  KEEP  the dropped slots at    C:\Users\hp\AppData\Local\Temp\common_layer_9krj94p5\uploads\CASE_B-2\.ingestion_meta.json.pre_rebuild
+  MOVE  document extraction      C:\Users\hp\AppData\Local\Temp\common_layer_9krj94p5\doc_repo\CASE_B-2.json.pre_rebuild  (BILLED to rebuild)
+  MOVE  workspace report assets  C:\Users\hp\AppData\Local\Temp\common_layer_9krj94p5\uploads\CASE_B-2\reports.pre_rebuild
+  KEEP  OCR entry shared with another case  C:\Users\hp\AppData\Local\Temp\common_layer_9krj94p5\ocr_cache\520e30dffd4478b4dd1c0ca4961d6cfd.json
+  MOVE  OCR cache entry          C:\Users\hp\AppData\Local\Temp\common_layer_9krj94p5\ocr_cache\a032936da5c869ed32fc8503c72f3f06.json  (BILLED to re-OCR)
+  KEEP  2 uploaded document(s), other cases, the user overrides, the vector index,
+        the field memory, the embedding/table caches, the LLM ledger
+  Done. Re-upload the same files in Chat (fresh OCR + index), then:
+        POST /api/report/prefetch/CASE_B-2/refresh?force=true
+  Then verify:  tools\rebuild_case.py CASE/B-2 --verify
+  DROP  prefetch slots report_prefetch, report_prefetches.engineering, report_prefetches.fire   C:\Users\hp\AppData\Local\Temp\common_layer_9krj94p5\uploads\CASE_A-1\.ingestion_meta.json
+  KEEP  the dropped slots at    C:\Users\hp\AppData\Local\Temp\common_layer_9krj94p5\uploads\CASE_A-1\.ingestion_meta.json.pre_rebuild
+  KEEP  2 uploaded document(s), other cases, the user overrides, the vector index,
+        the field memory, the embedding/table caches, the LLM ledger, the document extraction
+  Done. Now re-extract:
+        POST /api/report/prefetch/CASE_A-1/refresh?force=true
+  Then verify:  tools\rebuild_case.py CASE/A-1 --verify
+2026-10-16 09:52:06.486 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-16 09:52:06.486 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-16 09:52:06.486 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-16 09:52:06.486 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+2026-10-16 09:52:06.486 WARNING streamlit.runtime.caching.cache_data_api: No runtime found, using MemoryCacheStorageManager
+Common layer: 172 checks, 0 failed
+network calls: 0  provider calls: 0

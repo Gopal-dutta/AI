@@ -1,0 +1,29 @@
+PASS 1 Fire accidental impact
+PASS 2 Fire actual fire
+PASS 3 Flood
+PASS 4 Theft
+PASS 7 WTG breakdown
+PASS 8 Solar electrical failure
+PASS 9 Erection accident
+PASS 10 Data-centre equipment
+PASS 11 Native digital policy
+PASS 12 Bilingual policy
+PASS 13 Mixed scanned/native policy
+PASS 14 Handwritten JIR
+PASS 15 Actual statement
+PASS 16 No statement
+PASS 17 Tally shortage without damage
+PASS 18 Inventory with one damaged item
+PASS 19 Multiple SI
+PASS 20 Ambiguous excess
+PASS 21 Conflicting dates
+PASS 22 Preliminary estimate and formal claim
+PASS 23 Third-party property
+PASS 24 Unknown insurable interest
+PASS 25 Cropped source
+PASS 26 Long affected table
+PASS 27 Multi-sheet XLSX
+PASS 28 Same filename changed source
+PASS 29 Optional OCR metadata
+PASS 30 Regeneration after manual edit
+397 checks, 0 failed

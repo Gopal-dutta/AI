@@ -1,0 +1,156 @@
+{
+  "tier": "component",
+  "subsystem": "cost",
+  "suites": [
+    {
+      "suite": "test_cost_pass",
+      "return_code": 0,
+      "duration_s": 1.812,
+      "checks": 92,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644016147299100\\test_cost_pass.log",
+      "passed": true
+    },
+    {
+      "suite": "test_efficiency_fixes",
+      "return_code": 1,
+      "duration_s": 20.641,
+      "checks": 47,
+      "failed_checks": 1,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644016147299100\\test_efficiency_fixes.log",
+      "passed": false
+    },
+    {
+      "suite": "test_global_hardening",
+      "return_code": 0,
+      "duration_s": 6.937,
+      "checks": 8,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644016147299100\\test_global_hardening.log",
+      "passed": true
+    },
+    {
+      "suite": "test_integrity_gate",
+      "return_code": 1,
+      "duration_s": 7.266,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644016147299100\\test_integrity_gate.log",
+      "passed": false
+    },
+    {
+      "suite": "test_llm_provider",
+      "return_code": 0,
+      "duration_s": 0.89,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644016147299100\\test_llm_provider.log",
+      "passed": true
+    },
+    {
+      "suite": "test_optimization_pass",
+      "return_code": 0,
+      "duration_s": 11.125,
+      "checks": 27,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644016147299100\\test_optimization_pass.log",
+      "passed": true
+    },
+    {
+      "suite": "test_provider_accounting",
+      "return_code": 0,
+      "duration_s": 2.079,
+      "checks": 20,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644016147299100\\test_provider_accounting.log",
+      "passed": true
+    }
+  ],
+  "static": [],
+  "real_provider_calls": 0,
+  "note": "isolated source copy; no saved real cases are available to these suites",
+  "diff_check": 0,
+  "python_files_parsed": 221,
+  "sandbox": "C:\\Users\\hp\\AppData\\Local\\Temp\\akg_validation_xxerthab",
+  "duration_s": 55.766,
+  "failures": 2,
+  "top_20_slowest": [
+    {
+      "suite": "test_efficiency_fixes",
+      "return_code": 1,
+      "duration_s": 20.641,
+      "checks": 47,
+      "failed_checks": 1,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644016147299100\\test_efficiency_fixes.log",
+      "passed": false
+    },
+    {
+      "suite": "test_optimization_pass",
+      "return_code": 0,
+      "duration_s": 11.125,
+      "checks": 27,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644016147299100\\test_optimization_pass.log",
+      "passed": true
+    },
+    {
+      "suite": "test_integrity_gate",
+      "return_code": 1,
+      "duration_s": 7.266,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644016147299100\\test_integrity_gate.log",
+      "passed": false
+    },
+    {
+      "suite": "test_global_hardening",
+      "return_code": 0,
+      "duration_s": 6.937,
+      "checks": 8,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644016147299100\\test_global_hardening.log",
+      "passed": true
+    },
+    {
+      "suite": "test_provider_accounting",
+      "return_code": 0,
+      "duration_s": 2.079,
+      "checks": 20,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644016147299100\\test_provider_accounting.log",
+      "passed": true
+    },
+    {
+      "suite": "test_cost_pass",
+      "return_code": 0,
+      "duration_s": 1.812,
+      "checks": 92,
+      "failed_checks": 0,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644016147299100\\test_cost_pass.log",
+      "passed": true
+    },
+    {
+      "suite": "test_llm_provider",
+      "return_code": 0,
+      "duration_s": 0.89,
+      "checks": null,
+      "failed_checks": null,
+      "safety_refusals": [],
+      "log": "audit\\validation\\1791644016147299100\\test_llm_provider.log",
+      "passed": true
+    }
+  ]
+}

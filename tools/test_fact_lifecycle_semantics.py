@@ -143,13 +143,25 @@ def f3():
         "status": "STATEMENT_REQUIRES_CONFIRMATION"}})}
     base = dict(owner="statement", lifecycle_stage="POST_NARRATIVE", source="note.jpg",
                 report_destination=["fire_eyewitness"])
+    # 2026-10-14 (statement contract fire-stmt-2): a genuine statement is never
+    # withheld -- it PRINTS, a labelled draft until approved -- so its facts are
+    # accounted only where the artefact prints them under the statement's own
+    # section (it used to be SAFETY_WITHHELD while awaiting verification)
     st, _d = FA._status(dict(base, semantic_type="statement_date", value="08/09/2026", fact_id="a"),
                         fields, {}, {}, "POST_RENDER", "DATE OF SURVEY 08-09-2026")
-    ok(st == "SAFETY_WITHHELD", "F3 a withheld statement's date that is also the survey date: withheld (%s)" % st)
+    ok(st == "UNACCOUNTED", "F3 a statement's date that is also the survey date never credits the "
+                            "statement (%s)" % st)
     st2, _d = FA._status(dict(base, semantic_type="statement_summary", fact_id="b",
                               value="the guard saw smoke at the rear of the godown"),
                          fields, {}, {}, "POST_RENDER", "the guard saw smoke at the rear of the godown")
-    ok(st2 == "WITHHELD_BUT_PRINTED", "F3c a withheld statement's TEXT in the artefact is still a failure")
+    ok(st2 == "UNACCOUNTED", "F3c statement text found only outside its own section is not the statement "
+                             "printed (%s)" % st2)
+    st3, d3 = FA._status(dict(base, semantic_type="statement_summary", fact_id="c",
+                              value="the guard saw smoke at the rear of the godown"),
+                         fields, {"fire_eyewitness": "At 2 AM the guard saw smoke at the rear of the godown."},
+                         {}, "POST_RENDER", "")
+    ok((st3, d3) == ("RETAINED", "OWNER_NARRATIVE"),
+       "F3d a draft statement printed in its own section is retained there (%s)" % st3)
 
 
 def f4():
