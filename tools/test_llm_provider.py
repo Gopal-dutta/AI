@@ -6,11 +6,20 @@ a 429, the "reasoning ate the whole budget" retry, and no-retry on a 400.
 
     venv\\Scripts\\python.exe tools\\test_llm_provider.py
 """
-import sys, os, types, json
+import sys, os, types, json, socket, tempfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import httpx
 import backend.llm.router as R
+
+
+def _no_net(*args, **kwargs):
+    raise AssertionError("network poisoned in test_llm_provider")
+
+
+socket.socket.connect = socket.socket.connect_ex = socket.create_connection = _no_net
+R._OPENAI_KEY = "offline-test-placeholder"
+R._LEDGER_DIR = __import__("pathlib").Path(tempfile.mkdtemp(prefix="llmprovider_"))
 
 
 def _resp(status, payload):

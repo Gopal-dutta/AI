@@ -123,6 +123,9 @@ def render(ctx) -> None:
         crit = sum(1 for i in review_open if i.get("severity") == "critical")
         st.warning("%d narrative finding(s) (%d critical) are not yet reviewed. Record each under "
                    "Release review, correct the text, or generate a draft." % (len(review_open), crit))
+    if finalize and (st.session_state.get("rb_narrative") or {}).get("status") in ("missing", "stale"):
+        st.warning("The report narrative is not prepared: its sections will print empty. Prepare it at "
+                   "the top of the Builder, or write the sections yourself.")
     if finalize and stmt_open:
         st.warning("The statement is not ready for a FINAL report: " + "; ".join(stmt_open)
                    + ". Review it under Narrative → Statement of Eyewitness, or generate a draft "
@@ -152,9 +155,13 @@ def render(ctx) -> None:
                 st.session_state.rb_jobs = {}
                 st.session_state["_jobs_finished"] = set()
                 st.session_state.rb_preview = None
-                st.success("Narrative regenerated. Generate the files again to "
-                           "pick it up." + (" Your edited sections were kept: "
-                                            + ", ".join(kept) if kept else ""))
+                if (st.session_state.get("rb_narrative") or {}).get("failure"):
+                    st.error("The narrative was NOT regenerated: the AI provider did not complete it. "
+                             "Nothing changed.")
+                else:
+                    st.success("Narrative regenerated. Generate the files again to "
+                               "pick it up." + (" Your edited sections were kept: "
+                                                + ", ".join(kept) if kept else ""))
                 time.sleep(1)
                 st.rerun()
             st.divider()

@@ -29,7 +29,7 @@ from backend.rag.report_text import (
     strip_extraction_language, MD_UNDERSCORE_RE, space_number_units,
     collapse_source_soft_wraps, smart_title, style_prose, is_shouting, deshout_segments,
     strip_heading_for, strip_section_heading, clean_address, is_cause_phrase, cause_core,
-    CLIENT_DOC_LABELS,
+    CLIENT_DOC_LABELS, english_split, has_non_english,
 )
 
 load_project_env()
@@ -173,6 +173,9 @@ def _narrative_keys(report_type: str, department: str = ""):
 # on every read. A plain key (the field cache drops "_" keys), listed in
 # field_cache.REPORT_SPECIFIC_FIELDS, so it is never served to the other type.
 NARRATIVE_ASSET_KEY = "narrative_asset"
+# A generation the provider did not complete leaves THIS record beside the case's asset,
+# never a completion marker: the read names it (narrative_reason GENERATION_FAILED).
+GENERATION_FAILED_KEY = "_generation_failed"
 # A report profile whose narrative RULES changed: an asset written before carries
 # no (or an older) marker and is not reused -- the next EXPLICIT generation writes
 # a new one. A profile not listed reuses any saved asset, as before.
@@ -215,6 +218,54 @@ def _marker_ok(marker, report_type: str, department: str = "") -> bool:
     if not need:
         return True
     return str(marker or "").split(":")[0] == need
+
+
+def _prose_of(keys) -> List[str]:
+    """The model-written prose sections among `keys` (narrative_guard.MODEL_PROSE_KEYS)."""
+    from backend.rag.narrative_guard import MODEL_PROSE_KEYS
+    return [k for k in keys if k in MODEL_PROSE_KEYS]
+
+
+def _finished(vals: Dict[str, Any], keys) -> bool:
+    """A FINISHED asset: its completion marker beside at least one written prose section of
+    `keys` -- a marker alone is what a generation the provider never completed used to leave."""
+    prose = _prose_of(keys)
+    return bool(str(vals.get(NARRATIVE_ASSET_KEY) or "").strip()) and (
+        not prose or any(str(vals.get(k) or "").strip() for k in prose))
+
+
+def _generation_failure(session_id: str, report_type: str) -> Optional[Dict[str, Any]]:
+    """The failure record beside the case's asset, or None (a read)."""
+    try:
+        with open(_narrative_asset_path(session_id, report_type), encoding="utf-8") as f:
+            rec = (json.load(f) or {}).get(GENERATION_FAILED_KEY)
+        return rec if isinstance(rec, dict) else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def _record_generation_failure(session_id: str, report_type: str, fields: Dict[str, Any],
+                               failed: List[str]) -> None:
+    """A generation the provider did not complete: one tagged surveyor note, and a record
+    beside the case's asset -- never a completion marker; a saved copy's sections are left
+    exactly as they were -- so every read can say why the narrative is missing."""
+    fields["_coverage_notes"] = _replace_notes(fields.get("_coverage_notes"), ("NARRATIVE_GENERATION_FAILED",), [
+        "NARRATIVE_GENERATION_FAILED: the AI provider did not complete %d narrative section(s) (%s) - nothing "
+        "was saved as finished - prepare the narrative again" % (len(failed), ", ".join(failed))])
+    path = _narrative_asset_path(session_id, report_type)
+    try:
+        try:
+            with open(path, encoding="utf-8") as f:
+                doc = json.load(f)
+        except (OSError, ValueError):
+            doc = {}
+        doc = doc if isinstance(doc, dict) else {}
+        doc[GENERATION_FAILED_KEY] = {"sections": list(failed), "at": datetime.now().isoformat(timespec="seconds"),
+                                      "source_revision": str(fields.get("source_revision") or "")}
+        from backend.rag.atomic_state import write_json
+        write_json(path, doc)
+    except Exception as e:
+        log.warning("narrative generation failure not recorded (%s): %s", report_type, e)
 
 
 def _narrative_asset_path(session_id: str, report_type: str) -> str:
@@ -306,9 +357,13 @@ def _saved_narrative(session_id: str, report_type: str, keys,
                         out['_lifecycle_gates'] = sf['_lifecycle_gates']
                     if str(sf.get(_NARRATIVE_REMOVED_KEY) or "").strip():
                         out[_NARRATIVE_REMOVED_KEY] = str(sf[_NARRATIVE_REMOVED_KEY])
+                    # (Fire ILA) the source-language text the English backstop dropped
+                    # from the saved sections: still named while they stand (_fire_fmt)
+                    if str(sf.get(FIRE_LANG_REMOVED_KEY) or "").strip():
+                        out[FIRE_LANG_REMOVED_KEY] = str(sf[FIRE_LANG_REMOVED_KEY])
     except Exception as e:
         log.debug("saved narrative read skipped (%s): %s", report_type, e)
-    if NARRATIVE_ASSET_KEY in out:
+    if _finished(out, keys):
         return out  # a completed asset owns its intentional empty sections
     if len(out) < len(keys) or NARRATIVE_ASSET_KEY not in out:
         # the case's own asset file (written the moment a narrative is generated)
@@ -330,7 +385,7 @@ def _saved_narrative(session_id: str, report_type: str, keys,
                         out.setdefault(_NARRATIVE_REMOVED_KEY, str(snap[_NARRATIVE_REMOVED_KEY]))
         except Exception as e:
             log.debug("narrative asset read skipped (%s): %s", report_type, e)
-    if NARRATIVE_ASSET_KEY in out:
+    if _finished(out, keys):
         return out
     if ref_no and (len(out) < len(keys) or NARRATIVE_ASSET_KEY not in out):
         # The workspace report may predate this case's current run; the field
@@ -347,6 +402,8 @@ def _saved_narrative(session_id: str, report_type: str, keys,
                     out[NARRATIVE_ASSET_KEY] = str(snap[NARRATIVE_ASSET_KEY]).strip()
         except Exception as e:
             log.debug("field-cache narrative read skipped: %s", e)
+    if not _finished(out, keys):
+        out.pop(NARRATIVE_ASSET_KEY, None)     # a marker with no section: never a finished asset
     return out
 
 
@@ -452,8 +509,10 @@ def _release_narrative_lock(key: Tuple[str, str]) -> None:
 
 def _resolve_narrative(req: "ReportRequest", fields: Dict[str, Any],
                        prov: Dict[str, Any], obs: Dict[str, Any],
-                       generate: bool = True) -> None:
+                       generate: bool = True) -> List[str]:
     """Apply the report-type-specific narrative rules. Mutates fields/prov/obs.
+    Returns the sections a generation the provider did not complete left MISSING
+    (empty: nothing generated, or a finished generation).
 
     Rules:
       • The COMMON sections (header, regarding, preamble, about the insured,
@@ -483,6 +542,7 @@ def _resolve_narrative(req: "ReportRequest", fields: Dict[str, Any],
     # caller waits here and re-reads what the first one persisted.
     # Bounded: a (case, report type) lock nobody holds or waits on is dropped
     # rather than accumulated for the life of the server.
+    failed: List[str] = []
     if not generate:
         # A read: no generation, so nothing to serialise -- and a poll must never
         # sit behind a generation that holds the lock.
@@ -495,11 +555,12 @@ def _resolve_narrative(req: "ReportRequest", fields: Dict[str, Any],
             with _nl:
                 from backend.rag.atomic_state import state_lock
                 with state_lock(_narrative_asset_path(req.session_id, rtype)):
-                    _resolve_narrative_locked(req, fields, prov, obs, rtype, force,
-                                              keys, rtype == "FSR", generate)
+                    failed = _resolve_narrative_locked(req, fields, prov, obs, rtype, force,
+                                                       keys, rtype == "FSR", generate) or []
         finally:
             _release_narrative_lock(_key)
     _guard_report_narrative(req.session_id, fields, prov, rtype, dept, obs)
+    return failed
 
 
 def _guard_report_narrative(session_id: str, fields: Dict[str, Any], prov: Dict[str, Any],
@@ -596,14 +657,16 @@ def narrative_state(session_id: str, report_type: str, department: str,
                autosave of one is never taken for the surveyor's edit."""
     rt = str(report_type or "ILA").strip().upper()
     keys = _narrative_keys(rt, department)
-    ready = bool(str(fields.get(NARRATIVE_ASSET_KEY) or "").strip()
-                 or all(str(fields.get(k) or "").strip() for k in keys))
+    ready = _finished(fields, keys) or all(str(fields.get(k) or "").strip() for k in keys)
     rev = str(fields.get("source_revision") or "")
-    reason, superseded = "", {}
+    reason, superseded, gen_failed = "", {}, False
     for vals in _narrative_copies(session_id, rt, department,
                                   str(fields.get("ref_no") or fields.get("akg_ref") or "")):
         texts = {k: vals.get(k) for k in keys if str(vals.get(k) or "").strip()}
-        if not (texts or str(vals.get(NARRATIVE_ASSET_KEY) or "").strip()):
+        marked = str(vals.get(NARRATIVE_ASSET_KEY) or "").strip()
+        # a recorded failure, or a marker with no section (what the old rule saved for one)
+        gen_failed = gen_failed or bool(vals.get(GENERATION_FAILED_KEY)) or bool(marked and not _finished(vals, keys))
+        if not (texts or marked):
             continue
         why = ("" if _marker_ok(vals.get(NARRATIVE_ASSET_KEY), rt, department)
                else "NARRATIVE_RULES_CHANGED")
@@ -621,7 +684,9 @@ def narrative_state(session_id: str, report_type: str, department: str,
         if a.get("outcome") == "applied" and k in keys and isinstance(t, str) and t != fields.get(k):
             superseded.setdefault(k, set()).update(_text_fps(k, [t]))
     state = "ready" if ready else ("stale" if reason else "missing")
-    return state, (reason if state == "stale" else ""), {k: sorted(v) for k, v in superseded.items()}
+    if state == "missing" and gen_failed:
+        reason = "GENERATION_FAILED"
+    return state, (reason if state != "ready" else ""), {k: sorted(v) for k, v in superseded.items()}
 
 
 def _fire_read_evidence(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[str, Any]) -> None:
@@ -761,7 +826,7 @@ def fire_review_items(session_id: str, fields: Dict[str, Any], prov: Optional[Di
         typed = _apply_builder_edits(ReportRequest(session_id=session_id, department="Fire", report_type="ILA",
                                                    sub_type="Fire"), view, p2,
                                      dict(saved, _fire_seed=view.get("_fire_seed", "")))
-    vals = compose_fire_ila({"raw_fields": _apply_fmt(dict(view), as_typed=set(typed)), "field_provenance": p2,
+    vals = compose_fire_ila({"raw_fields": _fire_fmt(dict(view), as_typed=set(typed)), "field_provenance": p2,
                              "photo_paths": list(photos or [])})["values"]
     edits = _review_fire_edits(session_id, dict(view), p2) if typed else []
     try:
@@ -826,6 +891,19 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
                                  depth="fsr" if is_fsr else "ila")
     if not narr:
         return
+    failed = sorted(set(narr.get("failed") or ()))
+    _made = dict(narr.get("detailed_observations") or {}, **(narr.get("fields") or {}))
+    _prose = _prose_of(keys)
+    if failed or (_prose and not any(str(_made.get(k) or "").strip() for k in _prose)):
+        # CLAUDE.md §8: a section the provider never completed is MISSING. No completion
+        # marker and nothing written over a saved copy -- the read names the failure, and
+        # the next generation is again the surveyor's explicit action.
+        # ponytail: a partial failure discards the sections that did complete; keep them as
+        # a resumable partial asset if failures prove frequent.
+        failed = failed or _prose
+        log.warning("%s narrative NOT finished: the provider did not complete %s", rtype, ", ".join(failed))
+        _record_generation_failure(req.session_id, rtype, fields, failed)
+        return failed
     if held.get("fire_statement"):
         _keep_complete_statement(narr.setdefault("fields", {}), held)
     _merge_narrative_gates(fields, (narr.get("fields") or {}).get("_lifecycle_gates"))
@@ -913,12 +991,13 @@ def _ensure_report_type_narrative(session_id: str, fields: Dict[str, Any],
                             report_type=rtype, sub_type=sub_type,
                             force_regenerate=bool(regenerate and generate))
         prov: Dict[str, Any] = {}
+        failed: List[str] = []
         # The on-demand occurrence narrative is a billed call made OUTSIDE the
         # prefetch; without its own scope it reached no case ledger at all.
         from backend.llm.router import case_scope
         with case_scope(session_id, "report_narrative", report_type=rtype):
             if generate:
-                _resolve_narrative(req, out, prov, {})
+                failed = _resolve_narrative(req, out, prov, {})
             else:
                 _resolve_narrative(req, out, prov, {}, generate=False)
         if rtype != "FSR" and not _fire:
@@ -926,7 +1005,7 @@ def _ensure_report_type_narrative(session_id: str, fields: Dict[str, Any],
             # the PDF and the DOCX will print. Composing it here (and marking
             # it) is what removed the renderer-side append.
             finalise_ila_occurrence(out)
-        if generate:
+        if generate and not failed:      # an unfinished generation is never persisted as the asset
             _persist_report_type_narrative(out, prov, rtype, keys)
     except Exception as e:
         log.warning("occurrence asset resolution skipped (%s): %s", rtype, e)
@@ -1268,7 +1347,7 @@ def _formal_openers(s: str) -> str:
     return "".join(out)
 
 
-def _gc(v):
+def _gc(v, english: bool = True):
     """The shared text choke point - every value both renderers print.
 
     The canonical layer runs here so a value that reached the report model
@@ -1276,10 +1355,37 @@ def _gc(v):
     re-rendered) still prints English, with canonical money and canonical
     list markers. The primary fix is upstream in report_prefetch._clean;
     this is the backstop, and every function it calls is idempotent.
+    `english=False` keeps text in another script (a JSON payload's cell, _gc_payload).
     """
     s = _formal_openers(_glyph_safe(_norm_dates(
         _GC.sub("", _dotify(str(v or "")).replace("\xa0", " ")).strip())))
-    return normalize_list_text(money_in_text(strip_extraction_language(to_english_text(s))))
+    return normalize_list_text(money_in_text(strip_extraction_language(to_english_text(s) if english else s)))
+
+
+_JSON_OBJECT_TEXT_RE = re.compile(r"\s*(?:\[\s*\{|\{)")
+
+
+def _gc_payload(v) -> str:
+    """_gc for a JSON payload (the Builder's affected-items table). One carrying another
+    script is normalised CELL BY CELL with that text kept: the backstop over the JSON text
+    as a whole drops it with the rest of its line -- the surveyor's table and every edit of
+    it were lost (the report-language check names a cell left in another language). An
+    English payload takes _gc exactly as before."""
+    s = str(v or "")
+    if not has_non_english(s):
+        return _gc(s)
+    try:
+        obj = json.loads(s)
+    except ValueError:
+        return _gc(s)
+
+    def walk(x):
+        if isinstance(x, str):
+            return _gc(x, english=False)
+        if isinstance(x, list):
+            return [walk(i) for i in x]
+        return {k: walk(i) for k, i in x.items()} if isinstance(x, dict) else x
+    return json.dumps(walk(obj), ensure_ascii=False)
 
 # Field-heading labels (left column) must never carry a leading bullet/dot —
 # bullets belong only in value cells.
@@ -4272,7 +4378,10 @@ _JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
                       "_incident_locations", "_claim_bill_check", "_statement_approval",
                       "_statement_review", "_affected_items_issues",
                       # the Fire evidence package and the consistency findings (fire_evidence)
-                      "_fire_evidence_package", "_narrative_consistency"}
+                      "_fire_evidence_package", "_narrative_consistency",
+                      # claim-list rows left in another language (repo_fill.untranslated_item_rows),
+                      # and what the English backstop dropped (_apply_fmt's `removed`, Fire ILA)
+                      "_untranslated_item_rows", "_english_removed"}
 
 
 # ── Report style: source soft wraps + casing (report_text) ───────────────────
@@ -4348,11 +4457,24 @@ def _report_style_fields(fields: Dict[str, Any], as_typed=()) -> Dict[str, Any]:
     return fields
 
 
-def _apply_fmt(fields, as_typed=()):
+def _apply_fmt(fields, as_typed=(), removed=None):
+    """`removed` (Fire ILA, a dict): every source-language piece the English backstop
+    (_gc) drops from a report value is recorded under its key -- the report-language
+    check names it (fire_evidence.language_check), so nothing is lost silently -- and a
+    JSON record carrying another script (the guard's support record, the survey
+    attendees) is normalised cell by cell: the backstop over its text as one line broke
+    it. Without `removed` (every other report family) nothing changes."""
     _report_style_fields(fields, as_typed)
     for k,v in list(fields.items()):
         if not v: continue
         if k in _JSON_PAYLOAD_KEYS or _is_verbatim(k): continue
+        if removed is not None and has_non_english(v):
+            if _JSON_OBJECT_TEXT_RE.match(str(v)):
+                fields[k] = _gc_payload(v)
+                continue
+            _rm = english_split(str(v))[1]
+            if _rm and not str(k).startswith("_"):
+                removed.setdefault(k, []).extend(_rm)
         v = _strip_md(_fix_spacing(str(v)))
         # Fix "Mid-\nnight" in policy period, remove leading "From "
         if k == "policy_period":
@@ -4379,6 +4501,33 @@ def _apply_fmt(fields, as_typed=()):
             v = v.strip() + " MW"
         fields[k] = v
     return fields
+
+FIRE_LANG_REMOVED_KEY = "_english_removed"
+
+
+def _fire_fmt(fields, as_typed=()):
+    """_apply_fmt for the Fire ILA: what the English backstop drops from a value is kept
+    under FIRE_LANG_REMOVED_KEY ({key: {fp, pieces}}, surveyor-only, never printed), so the
+    report-language check names it -- the Builder showed that text, the report would lose
+    it silently. A record the saved report carries forward (_saved_narrative) stays while
+    its value is still the one it was dropped from (`fp`); an edit or a new narrative of
+    that value retires it."""
+    prior = fields.get(FIRE_LANG_REMOVED_KEY)
+    try:
+        prior = json.loads(prior) if isinstance(prior, str) and prior.strip() else prior
+    except ValueError:
+        prior = None
+    fresh: Dict[str, list] = {}
+    out = _apply_fmt(fields, as_typed, removed=fresh)
+    rec = {k: v for k, v in (prior.items() if isinstance(prior, dict) else ())
+           if isinstance(v, dict) and k not in fresh and v.get("fp") == _fire_fp(out.get(k))}
+    rec.update({k: {"fp": _fire_fp(out.get(k)), "pieces": p} for k, p in fresh.items()})
+    if rec:
+        out[FIRE_LANG_REMOVED_KEY] = json.dumps(rec, ensure_ascii=False)
+    else:
+        out.pop(FIRE_LANG_REMOVED_KEY, None)
+    return out
+
 
 # A required field can be satisfied by a differently-named store. The Sum
 # Insured is the live case: `sum_insured_table` is required and is what both
@@ -4513,8 +4662,9 @@ _FIRE_SHOWN_DATA_KEYS = ("fire_loss_location", "fire_survey_location", "fire_ris
 
 def _fire_fp(v) -> str:
     """Fingerprint that formatting (_apply_fmt / _gc: spacing, list markers,
-    markup, money grouping) cannot change -- only an edit of the words can."""
-    return re.sub(r"[\W_]+", "", _gc(v)).lower()
+    markup, money grouping) cannot change -- only an edit of the words can.
+    A JSON payload (the Builder's table) is read cell by cell (_gc_payload)."""
+    return re.sub(r"[\W_]+", "", _gc_payload(v) if _JSON_OBJECT_TEXT_RE.match(str(v or "")) else _gc(v)).lower()
 
 
 # A policy "occupancy" that names nothing.
@@ -5147,8 +5297,9 @@ def compose_fire_ila(report: dict) -> dict:
 
     def edited(key):
         """The surveyor's own text for a derived key ("" when the value is the
-        one the Builder was handed, i.e. untouched)."""
-        v = _gc(raw.get(key)).strip()
+        one the Builder was handed, i.e. untouched). A JSON payload (the table)
+        is read cell by cell, never through the backstop as one line."""
+        v = (_gc_payload if key in _JSON_PAYLOAD_KEYS else _gc)(raw.get(key)).strip()
         return v if v and _fire_fp(v) != seed.get(key) else ""
 
     def paras_of(text):
@@ -6517,6 +6668,14 @@ def compose_fire_ila(report: dict) -> dict:
         from backend.rag import fire_evidence as _FE
         _fnd = _FE.check(sections, aff_rows, raw, table_edited=bool(aff_edit))
         _fnd += _fire_api_display_findings(sections, page1, raw, prov) + _quote_findings
+        # the report reads in English (fire_evidence.language_check): what prints, what the
+        # English backstop dropped from a value it prints, and the source-list rows against
+        # their own source reading -- named for the release review, never rewritten
+        _fnd += _FE.language_check(sections, page1, _AI.rows_from_source(src_rows) if src_rows else [],
+                                   _fire_language_sources(raw, report, bool(obs_edit), bool(rows_edit),
+                                                          bool(aff_edit), bool(src_rows), ex_rows, si_rows),
+                                   _fire_language_records(raw),
+                                   withheld=_fire_json(raw, "_untranslated_item_rows") or [])
         V[_FE.FINDINGS_KEY] = json.dumps(_fnd, ensure_ascii=False)
     except Exception as _ce:
         log.warning("fire consistency check skipped: %s", _ce)
@@ -6524,6 +6683,91 @@ def compose_fire_ila(report: dict) -> dict:
     return {"profile": "fire_ila", "page1": page1, "sections": sections,
             "values": V, "provenance": P, "source_map": [
                 {"value": a, "source_class": b, "rule": c} for a, b, c in FIRE_SOURCE_MAP]}
+
+
+# ── Fire ILA: what the report-language check reads ───────────────────────────
+# The values the Fire composer prints THROUGH the English backstop (_gc): what the
+# backstop drops from one of them is named (fire_evidence.language_check), never lost
+# silently. (key, finding section, the field as printed). A derived key untouched by the
+# surveyor holds the composed English the Builder was handed, so it names nothing.
+_FIRE_LANG_SOURCES = (
+    ("about_the_insured", "about the insured", "ABOUT THE INSURED"),
+    ("fire_circumstances", "circumstances", "CIRCUMSTANCES OF LOSS"),
+    ("fire_nature_extent", "nature", "NATURE & EXTENT OF DAMAGE"),
+    ("fire_observations", "observations", "OBSERVATIONS & FINDINGS"),
+    ("fire_observations_final", "observations", "OBSERVATIONS & FINDINGS"),
+    ("fire_pp_cause", "cause", "POLICY PURVIEW - CAUSE OF LOSS"),
+    ("fire_pp_validity", "purview", "POLICY PURVIEW - POLICY VALIDITY"),
+    ("fire_pp_place", "purview", "POLICY PURVIEW - PLACE / RISK LOCATION"),
+    ("fire_pp_property", "purview", "POLICY PURVIEW - PROPERTY"),
+    ("fire_pp_occupancy", "purview", "POLICY PURVIEW - OCCUPANCY"),
+    ("fire_pp_interest", "purview", "POLICY PURVIEW - INSURABLE INTEREST"),
+    ("fire_preamble", "preamble", "PREAMBLE"),
+    ("fire_insured_claim", "insured's claim", "INSURED'S CLAIM"),
+    ("fire_provision_text", "provision", "PROVISION AMOUNT"),
+    ("fire_status", "status", "STATUS"),
+    ("fire_type_of_shop", "policy particulars", "TYPE OF SHOP"),
+    ("cause_of_loss_brief", "claim details", "CAUSE OF LOSS"),
+)
+
+
+def _fire_language_sources(raw: dict, report: dict, obs_edited: bool, rows_edited: bool,
+                           text_edited: bool, source_rows: bool, ex_rows: list, si_rows: list) -> list:
+    """[(section, field, raw value | the pieces already dropped)] the composer printed through
+    the English backstop: each value as it stands, plus what the formatting pass (_fire_fmt)
+    dropped from it before composition."""
+    gone = _fire_json(raw, FIRE_LANG_REMOVED_KEY)
+    gone = gone if isinstance(gone, dict) else {}
+    keys = [(k, sec, lbl) for k, sec, lbl in _FIRE_LANG_SOURCES
+            if not (k == "fire_observations" and obs_edited)]
+    if text_edited and not rows_edited:
+        keys.append(("fire_affected_items", "claim details", "AFFECTED ITEMS"))
+    elif not text_edited and not source_rows:
+        keys += [(k, "claim details", "AFFECTED ITEMS") for k in ("affected_item_name", "affected_items_specification")]
+    keys += [(k, "statement", "STATEMENT OF EYEWITNESS (introduction)")
+             for k in sorted(set(raw) | set(gone)) if str(k).startswith("fire_eyewitness_intro")]
+    out = []
+    for k, sec, lbl in keys:
+        if raw.get(k):
+            out.append((sec, lbl, raw.get(k)))
+        if isinstance(gone.get(k), dict) and isinstance(gone[k].get("pieces"), list):
+            out.append((sec, lbl, gone[k]["pieces"]))
+    out += [("policy particulars", "EXCESS", r.get("text")) for r in ex_rows or [] if isinstance(r, dict)]
+    out += [("policy particulars", "SUM INSURED", r.get("description")) for r in si_rows or [] if isinstance(r, dict)]
+    for items in ((report or {}).get("custom_fields") or {}).values():
+        out += [("custom", str(c.get("label") or "ADDITIONAL DETAIL"), c.get("value"))
+                for c in items or [] if isinstance(c, dict)]
+    for cs in (report or {}).get("custom_sections") or []:
+        if isinstance(cs, dict):
+            out += [("custom", "%s - %s" % (cs.get("name") or "", r.get("label") or ""), r.get("value"))
+                    for r in cs.get("rows") or [] if isinstance(r, dict)]
+    return out
+
+
+def _fire_language_records(raw: dict) -> list:
+    """[(document, page, source text)]: the stored source readings a passage in another
+    language is located in -- each affected-item source row's reading, each statement
+    segment in its own language."""
+    from backend.rag import statement_fidelity as _SF
+    out = []
+    for r in _fire_json(raw, "fire_item_rows_source") or []:
+        if not isinstance(r, dict):
+            continue
+        try:
+            o = json.loads(r.get("original") or "{}")
+        except (TypeError, ValueError):
+            o = {}
+        text = str(r.get("source_text") or "") or " ".join(
+            str(v) for v in (o.values() if isinstance(o, dict) else []) if isinstance(v, str))
+        out.append((str(r.get("source_document") or ""), r.get("source_page"), text))
+    for st in _SF.container(raw.get(_SF.STATEMENT_KEY))["statements"]:
+        doc = str(st.get("source_document") or "")
+        segs = [g for g in st.get("segments") or [] if isinstance(g, dict)]
+        out += [(doc, g.get("page"), str(g.get("original") or "")) for g in segs]
+        if not segs:
+            pages = st.get("pages") if isinstance(st.get("pages"), list) else []
+            out.append((doc, pages[0] if pages else None, str(st.get("transcription_original") or "")))
+    return out
 
 
 # ── Fire ILA: the Report Builder's structure edits ───────────────────────────
@@ -6695,7 +6939,7 @@ def fire_builder_fields(fields: Dict[str, Any],
     try:
         # the case's photographs: the preamble names photographs only when the
         # report carries them, so the Builder is handed the same fact
-        vals = compose_fire_ila({"raw_fields": _apply_fmt(dict(out)),
+        vals = compose_fire_ila({"raw_fields": _fire_fmt(dict(out)),
                                  "field_provenance": prov or {},
                                  "photo_paths": list(photo_paths or [])})["values"]
     except Exception as e:
@@ -7175,6 +7419,8 @@ def _apply_builder_edits(req: "ReportRequest", fields: Dict[str, Any],
         if v is None:
             continue
         v = str(v)
+        if k == FIRE_LANG_REMOVED_KEY:
+            continue          # server-derived (_fire_fmt): a posted copy never replaces it
         if str(k).startswith("_"):
             # Builder metadata (_fire_seed, _label_*, _header_overrides, the
             # surveyor-only notes): carried as sent, never a field edit.
@@ -7278,7 +7524,8 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
         _user_keys = _apply_builder_edits(req, fields, prov, req.manual_fields)
     else:
         _user_keys = []
-    fields = _apply_fmt(fields, as_typed=set(_user_keys))
+    fields = (_fire_fmt(fields, as_typed=set(_user_keys)) if _is_fire_ila(req.department, req.report_type)
+              else _apply_fmt(fields, as_typed=set(_user_keys)))
     clean_obs = {k:_strip_md(str(obs.get(k) or fields.get(k,"")))
                  for k in ("incident_in_brief","our_observations","cause_of_loss")}
     # Load user overrides from DB (merge with request overrides)
@@ -11342,6 +11589,7 @@ def get_prefetch_status(session_id: str, report_type: str = "",
             from backend.rag.evidence_reconcile import material_conflicts as _mc
             pf = dict(pf, material_conflicts=_mc(_f),
                       narrative_status=_state, narrative_reason=_why,
+                      narrative_failure=_generation_failure(session_id, report_type),
                       narrative_keys=list(dict.fromkeys(
                           list(_pk(report_type, department))
                           + list(_narrative_keys(report_type, department)))),
@@ -11367,7 +11615,8 @@ def get_prefetch_status(session_id: str, report_type: str = "",
                               revision_enabled=revision_enabled(), revision_cap_usd=_revision_cap())
                 except Exception as _rie:
                     log.warning("release review view skipped: %s", _rie)
-        pf = dict(pf, fields=_f)
+        # the language record is the server's own (the review items above name it)
+        pf = dict(pf, fields={k: v for k, v in _f.items() if k != FIRE_LANG_REMOVED_KEY})
     return {"prefetch": pf}
 
 def _saved_edit_review(session_id: str, department: str, report_type: str,

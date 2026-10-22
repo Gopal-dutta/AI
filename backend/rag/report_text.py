@@ -288,8 +288,26 @@ def has_non_english(s: str) -> bool:
     return bool(s) and bool(_NON_LATIN_RE.search(str(s)))
 
 
-def to_english_text(s: str, threshold: float = 0.34) -> str:
-    """Deterministic English backstop for one report value.
+# Sentence-level segments of one line ('।' ends a Hindi sentence): the unit the
+# backstop keeps or drops, and the unit the report-language check names.
+LANG_SEGMENT_RE = re.compile(r"(?<=[.!?;])\s+|(?<=।)\s*")
+_SRC_PUNCT = "।॥"
+
+
+def source_script_words(s) -> List[str]:
+    """Every whitespace-separated word of `s` carrying a source-script letter or
+    numeral (its punctuation alone is not a word), outer punctuation trimmed."""
+    out = []
+    for tok in str(s or "").split():
+        if any(_NON_LATIN_RE.match(c) and c not in _SRC_PUNCT for c in tok):
+            tok = tok.strip(".,;:!?()[]{}\"'“”‘’।॥-–—")
+            if tok:
+                out.append(tok)
+    return out
+
+
+def english_split(s: str, threshold: float = 0.34):
+    """(the English backstop's text, what it removed) for one report value.
 
     * a wholly source-script parenthetical gloss is dropped (the English beside
       it already states the fact);
@@ -298,14 +316,17 @@ def to_english_text(s: str, threshold: float = 0.34) -> str:
     * a segment carrying an identifier is kept verbatim, script and all;
     * malformed / undisplayable characters are removed.
 
-    Nothing is translated here and nothing is added. A value that is already
-    English is returned unchanged.
+    `removed` lists each dropped piece verbatim ({'text', 'gloss'}), so the Fire
+    ILA's report-language check names it instead of losing it silently. Nothing
+    is translated here and nothing is added. A value that is already English is
+    returned unchanged.
     """
     if not s or not isinstance(s, str):
-        return s
+        return s, []
     s = unicodedata.normalize("NFC", _BAD_CHARS_RE.sub("", s))
     if not _NON_LATIN_RE.search(s):
-        return s
+        return s, []
+    removed = [{"text": m.group(0).strip(), "gloss": True} for m in _SCRIPT_GLOSS_RE.finditer(s)]
     s = _SCRIPT_GLOSS_RE.sub("", s)
 
     kept_lines = []
@@ -315,16 +336,22 @@ def to_english_text(s: str, threshold: float = 0.34) -> str:
             continue
         # Sentence-level, so one source-script sentence does not cost the
         # English sentences beside it.
-        parts = re.split(r"(?<=[.!?;])\s+|(?<=।)\s*", line)
-        keep = [p for p in parts
-                if not _NON_LATIN_RE.search(p)
-                or _IDENTIFIER_RE.search(p)
-                or _script_ratio(p) < threshold]
+        keep = []
+        for p in LANG_SEGMENT_RE.split(line):
+            if not _NON_LATIN_RE.search(p) or _IDENTIFIER_RE.search(p) or _script_ratio(p) < threshold:
+                keep.append(p)
+            elif p.strip():
+                removed.append({"text": p.strip(), "gloss": False})
         joined = " ".join(x for x in (p.strip() for p in keep) if x)
         if joined:
             kept_lines.append(joined)
     out = "\n".join(kept_lines)
-    return re.sub(r"[ \t]{2,}", " ", out).strip()
+    return re.sub(r"[ \t]{2,}", " ", out).strip(), removed
+
+
+def to_english_text(s: str, threshold: float = 0.34) -> str:
+    """Deterministic English backstop for one report value (english_split's text)."""
+    return english_split(s, threshold)[0]
 
 
 # ─────────────────────────────────────────────────────────────────────────────

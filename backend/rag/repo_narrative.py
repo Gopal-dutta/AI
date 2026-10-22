@@ -1047,7 +1047,13 @@ _FIRE_EVIDENCE_RULE = (
     "Write only what the evidence supports - never a sentence to fill space, never another "
     "section's chronology or inventory. Name a source once per sentence ('The insured stated "
     "that ...'), never twice ('According to the written statement on record, the statement "
-    "records ...').\n")
+    "records ...').\n"
+    "- LANGUAGE: every word in plain English, whatever language a document is in. A Hindi "
+    "description becomes the English description of the SAME component and condition (e.g. "
+    "'transformer oil leaked', 'bushing broken'), never another component whose name looks alike; "
+    "figures, units, makes, models, ratings and serial numbers exactly as printed; a name in the "
+    "spelling the documents give it, never a guessed spelling of an unclear handwritten name. "
+    "Never leave a Hindi word or a Hindi sentence written in Latin letters in the text.\n")
 
 
 def _fire_facts_block(fields: Dict[str, str], with_policy: bool = False) -> str:
@@ -1165,9 +1171,11 @@ def _p_fire_eyewitness(facts: str, sub_type: str, depth: str = "ila") -> str:
         "- translation_english: if the statement is in English, repeat "
         "transcription_original EXACTLY. Otherwise a COMPLETE, faithful English "
         "translation of every meaning-bearing part, sentence by sentence, in "
-        "the author's FIRST PERSON ('I', 'my'), dates / times / numbers / names "
-        "/ places exactly as written. Add no fact, remove no fact, infer no "
-        "cause or motive. Readable English, but what the witness said.\n"
+        "the author's FIRST PERSON ('I', 'my'), dates / times / numbers exactly "
+        "as written; a name in the English spelling the documents give it, else "
+        "in Latin letters as it reads - a handwritten name you cannot read with "
+        "certainty stays as written, never guessed. Add no fact, remove no fact, "
+        "infer no cause or motive. Readable English, but what the witness said.\n"
         "- A word or passage you cannot read: write [illegible] (nothing "
         "legible) or [unclear] (partly legible) for THAT span only - never guess "
         "it and never drop the rest of the sentence.\n"
@@ -1507,7 +1515,10 @@ def _p_fire_statement_pages(doc: str, pages: List[Tuple[int, str]]) -> str:
         "select, shorten, reorder, correct grammar, improve wording or merge repeated sentences.\n"
         "- english: a COMPLETE, faithful English translation of that segment (for an English "
         "source, repeat it exactly): every sentence, in the maker's own person ('I', 'my'), with "
-        "dates, times, numbers, names and places exactly as written; keep negations, uncertainty "
+        "dates, times and numbers exactly as written and every other word in English; a person's or "
+        "place's name in the English spelling the documents give it, else in Latin letters as it "
+        "reads - a handwritten name you cannot read with certainty stays as written in its own "
+        "script for the reviewer, never a guessed spelling; keep negations, uncertainty "
         "('approximately', 'I think'), who told the maker what, and allegations as allegations. "
         "Add nothing, drop nothing, infer no cause.\n"
         "- A word or passage you cannot read: write [illegible] (nothing legible) or [unclear] "
@@ -2010,7 +2021,10 @@ def generate_narrative(
                   to reach an _ON_DEMAND_FIELDS entry (report-type-specific
                   narrative); the case-level prefetch pass leaves them alone.
 
-    Returns: {"fields": {...}, "detailed_observations": {...}}
+    Returns: {"fields": {...}, "detailed_observations": {...}, "failed": [...]}
+             `failed`: the keys whose provider call never completed (an HTTP error, a
+             blocked budget, an empty or twice-truncated answer) -- MISSING, never an
+             intentionally blank section; the caller decides whether the run is finished.
     """
     from backend.rag.doc_repo import has_doc_type
     # lifecycle telemetry (fact_audit.record_gate never raises, changes no value)
@@ -2121,6 +2135,7 @@ def generate_narrative(
     _about_facts = {}
     out_fields: Dict[str, str] = {}
     detailed: Dict[str, str] = {}
+    failed: set = set()
 
     SURVEY_FIELDS = {"incident_in_brief", "cause_of_loss", "our_observations",
                      "nature_extent_of_damage", "observation_and_findings"}
@@ -2177,6 +2192,7 @@ def generate_narrative(
         except Exception as _se:
             log.warning("fire statement path failed: %s", _se)
             _stmt_container = None
+            failed.add("fire_eyewitness")
         if _stmt_container is not None:
             import json as _sj
             # the automated checks first (statement_fidelity.apply, zero AI): a source
@@ -2317,7 +2333,9 @@ def generate_narrative(
                                 "partial text will enter the report", _names)
         except Exception as e:
             log.warning("narrative gen failed for %s: %s", _names, e)
-            return [(g[0], g[3], "") for g in group]
+            raw = ""
+        if not raw:
+            return [(g[0], g[3], None) for g in group]     # never completed: MISSING
         return [(g[0], g[3], g[2](raw)) for g in group]
 
     if jobs:
@@ -2325,6 +2343,9 @@ def generate_narrative(
         import os as _os
 
         def _collect(fkey, dest, val):
+            if val is None:
+                failed.add(fkey)
+                return
             if not val:
                 return
             if dest == "obs":
@@ -2472,4 +2493,4 @@ def generate_narrative(
         for _k in ('_canonical_fact_ledger', '_lifecycle_gates'):
             if _ledger_fields.get(_k):
                 out_fields[_k] = _ledger_fields[_k]
-    return {"fields": out_fields, "detailed_observations": detailed}
+    return {"fields": out_fields, "detailed_observations": detailed, "failed": sorted(failed)}

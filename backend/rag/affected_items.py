@@ -345,16 +345,26 @@ def rows_from_source(src_rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         if st and not _VERIFY_WORDS_RE.search(grp):
             label = STATUS_LABEL.get(st, "").capitalize()
             grp = "%s — %s" % (grp, label[:1].lower() + label[1:]) if grp else label
-        out.append({"item": _cap(_s(r.get("item"))), "specification": _s(r.get("specification")),
-                    "quantity": display_quantity(r.get("quantity"), r.get("unit")),
-                    "condition": _cap(_s(r.get("condition"))), "location": "", "category": grp,
-                    "row_id": str(r.get("row_id") or ""), "source_document": str(r.get("source_document") or ""),
-                    "source_page": r.get("source_page"), "verification_status": st,
-                    "quantity_raw": _s(r.get("quantity")), "unit_raw": _s(r.get("unit")),
-                    "condition_basis": str(r.get("condition_basis") or "as_recorded"),
-                    "reading_uncertain": [w for w in r.get("reading_uncertain") or [] if isinstance(w, str)],
-                    "confidence": "extracted"})
+        row = {"item": _cap(_s(r.get("item"))), "specification": _s(r.get("specification")),
+               "quantity": display_quantity(r.get("quantity"), r.get("unit")),
+               "condition": _cap(_s(r.get("condition"))), "location": "", "category": grp,
+               "row_id": str(r.get("row_id") or ""), "source_document": str(r.get("source_document") or ""),
+               "source_page": r.get("source_page"), "verification_status": st,
+               "quantity_raw": _s(r.get("quantity")), "unit_raw": _s(r.get("unit")),
+               "condition_basis": str(r.get("condition_basis") or "as_recorded"),
+               "reading_uncertain": [w for w in r.get("reading_uncertain") or [] if isinstance(w, str)],
+               "confidence": "extracted"}
+        # a row read from a list printed in another language keeps its source reading
+        # (internal, never printed): the report-language check compares the two
+        row.update({k: r[k] for k in TRANSLATION_KEYS if r.get(k)})
+        out.append(row)
     return out
+
+
+# The source reading of a row extracted from a list in another language (internal):
+# the row as printed in its own script, the extraction's English cells before any
+# reconciliation, and the words it could not render in English with certainty.
+TRANSLATION_KEYS = ("source_text", "source_english", "translation_uncertain")
 
 
 UNCLEAR = "[unclear]"
@@ -365,10 +375,14 @@ def condition_unrecognised(cond: Any) -> bool:
     Shauum'): a handwritten word OCR misread. Never true for a cell naming a damage,
     an intact state or a verification status."""
     from backend.rag.source_roles import _NEGATIVE, _STATE_DAMAGE
+    from backend.rag.report_text import has_non_english
     c = _s(cond).replace(UNCLEAR, "").strip()
-    return bool(c) and not (_STATE_DAMAGE.search(c) or _NEGATIVE.search(c) or _CONDITION_RE.search(c)
-                            or _VERIFY_WORDS_RE.search(c) or re.search(r"\b(?:ok|good|fine|intact|safe|"
-                                                                       r"normal|new|used|old)\b", c, re.I))
+    # a cell in another language is untranslated, not unreadable: the report-language
+    # check names it with its source reading (fire_evidence.language_check)
+    return bool(c) and not has_non_english(c) and not (
+        _STATE_DAMAGE.search(c) or _NEGATIVE.search(c) or _CONDITION_RE.search(c)
+        or _VERIFY_WORDS_RE.search(c) or re.search(r"\b(?:ok|good|fine|intact|safe|normal|new|used|old)\b",
+                                                   c, re.I))
 
 
 def mark_unclear(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -396,8 +410,10 @@ def validate_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, str]]:
     """Visible review issues of a table before it renders: a quantity cell holding
     a heading or a phrase, a verification status in a specification cell, an item
     name with an OCR misreading, a reading marked unclear, one item spelled two ways
-    in the same list. Pure; nothing is changed or dropped."""
+    in the same list, a cell not in English, a translation the extraction marked
+    uncertain. Pure; nothing is changed or dropped."""
     from difflib import SequenceMatcher
+    from backend.rag.report_text import has_non_english
     issues = []
     words: Dict[str, List[int]] = {}
     for i, r in enumerate(rows or [], 1):
@@ -431,6 +447,21 @@ def validate_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, str]]:
                 issues.append({"row": str(i), "code": "ITEM_SPELLING_VARIANT",
                                "detail": "'%s' and '%s' are spelled differently in the same list - one may "
                                          "be an OCR misreading; confirm against the source" % (w, alt[0])})
+    # the report is English: a cell left in another language, a translation the extraction
+    # itself marked uncertain (the release review names both with the source reading)
+    for i, r in enumerate(rows or [], 1):
+        cells = [c for c in ("item", "specification", "quantity", "condition") if has_non_english(_s(r.get(c)))]
+        if cells:
+            issues.append({"row": str(i), "code": "NOT_IN_ENGLISH",
+                           "detail": "the %s of row %d %s not in English ('%s') - translate it from the source "
+                                     "reading" % (", ".join(cells), i, "is" if len(cells) == 1 else "are",
+                                                  " | ".join(_s(r.get(c)) for c in cells)[:120])})
+        unc = [w for w in r.get("translation_uncertain") or [] if isinstance(w, str) and w.strip()]
+        if unc:
+            issues.append({"row": str(i), "code": "TRANSLATION_UNCERTAIN",
+                           "detail": "the English of row %d is uncertain for %s - compare it with the source "
+                                     "reading ('%s')" % (i, ", ".join("'%s'" % w for w in unc[:6]),
+                                                         _s(r.get("source_text"))[:120])})
     return issues
 
 

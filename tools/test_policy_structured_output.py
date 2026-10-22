@@ -290,8 +290,19 @@ def _raises(fn):
     return False
 
 
-q("S3 OpenAI path with a schema fails closed BEFORE transport (no silent drop)",
-  lambda: _raises(lambda: R._openai_complete("p", task="classify", output_schema=SCH)))
+def _fake_openai(url, headers=None, json=None, timeout=None):
+    SENT.append({"url": url, "body": json})
+    return _Resp({"choices": [{"message": {"content": _BARE}, "finish_reason": "stop"}],
+                  "usage": {"prompt_tokens": 100, "completion_tokens": 20}})
+
+
+R._OPENAI_KEY = "offline-test-placeholder"
+httpx.post = _fake_openai
+q("S3 OpenAI path sends a native strict schema and returns bare JSON",
+  lambda: R._openai_complete("p", task="classify", output_schema=SCH) == _BARE
+  and SENT[-1]["body"]["response_format"]["json_schema"]["strict"] is True
+  and SENT[-1]["body"]["response_format"]["json_schema"]["schema"] == R._openai_schema(SCH))
+httpx.post = _no_net
 R._MODE = "local"
 q("S3 local mode with a schema fails closed (no native schema mechanism)",
   lambda: _raises(lambda: R.get_router().complete("p", output_schema=SCH)))

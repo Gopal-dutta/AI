@@ -12,6 +12,10 @@ The check names, never rewrites: each finding is a surveyor note (NARRATIVE_CONS
 and a record in `_narrative_consistency` for the Builder. Testimony, the case record and
 a surveyor's own text are never changed here.
 
+The same release review reads `language_check`: the report AS COMPOSED is English -- a passage,
+name or term printed in another script, text the English backstop dropped from a printed value,
+an affected-item row against its own source reading (check 13).
+
 Every finding carries its SEVERITY for the release gate (evidence_reconcile.release_review):
 CRITICAL blocks a FINAL issue until the text is corrected or the surveyor records the
 evidence that supports it; MAJOR needs the surveyor's documented review; MINOR never
@@ -104,6 +108,39 @@ _RULES = {
     "ORPHAN_CONNECTIVE": (
         MAJOR, "Narrative coherence",
         "The section opens by answering a sentence that is not there: complete or remove the sentence."),
+    # 13. the report reads in English (language_check)
+    "UNTRANSLATED_TEXT": (
+        CRITICAL, "Untranslated text",
+        "Translate the passage into English in the Report Builder (its source reading is shown), or "
+        "record why it stands."),
+    "TRANSLATION_FIGURE_MISSING": (
+        CRITICAL, "Translated figures",
+        "Correct the row so it carries every figure, unit and identifier its source reading prints, "
+        "exactly as printed."),
+    "SOURCE_SCRIPT_TERM": (
+        MAJOR, "Name or term not in English",
+        "Write the name in its established English spelling (as the case record or an English document "
+        "writes it) or the term in English - never a guessed spelling of an unclear handwritten name."),
+    "TRANSLITERATED_TEXT": (
+        MAJOR, "Untranslated text (Latin letters)",
+        "The sentence reads as Hindi written in Latin letters: translate it into English."),
+    "UNTRANSLATED_TEXT_OMITTED": (
+        MAJOR, "Untranslated text not printed",
+        "The report does not print this source-language text: translate it into the section, or record "
+        "that it is not material."),
+    "TRANSLATION_UNCERTAIN": (
+        MAJOR, "Translation to verify",
+        "Compare the English row with its source reading and correct it, or record the review."),
+    "TRANSLATION_FIGURE_ADDED": (
+        MAJOR, "Translated figures",
+        "Confirm the figure against the source reading (a number written in words), or remove it."),
+    "UNTRANSLATED_ROWS_WITHHELD": (
+        MAJOR, "Untranslated item list",
+        "Translate the rows (the Report Builder's affected-items table) and add the damaged ones, or record "
+        "why they are not affected property."),
+    "SOURCE_GLOSS_OMITTED": (
+        MINOR, "Source-language gloss not printed",
+        "Confirm the English beside it states the same thing."),
 }
 # a section that OPENS with a word answering an earlier sentence ('However, ...') answers
 # nothing: its antecedent was never written or was removed by the evidence guard
@@ -947,6 +984,284 @@ def check(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]], fields: Di
                              "no meeting / inspection record or statement on record names this person" % nm,
                              sent, [nm], [{"document": "", "label": "survey attendees on record: %s" % (
                                  _one_line(fields.get("_survey_attendees_text")) or "none"), "page": None}])
+    return out
+
+
+# ── 13. THE REPORT READS IN ENGLISH ─────────────────────────────────────────
+# What the report PRINTS is read for text it does not give in English: a passage in a
+# source script (UNTRANSLATED_TEXT), a name / term / numeral left in one inside English
+# text (SOURCE_SCRIPT_TERM), a sentence of Hindi written in Latin letters
+# (TRANSLITERATED_TEXT), and what the English backstop (report_text.english_split) dropped
+# from a value the report prints (UNTRANSLATED_TEXT_OMITTED; a parenthetical gloss,
+# SOURCE_GLOSS_OMITTED). An affected-item row read from a list printed in another language is
+# compared with its own source reading: a figure the reading prints that the English row does
+# not (TRANSLATION_FIGURE_MISSING), one the row adds (TRANSLATION_FIGURE_ADDED), the words the
+# extraction could not render with certainty (TRANSLATION_UNCERTAIN). Nothing is translated or
+# rewritten here, and a fluent English text is never taken as proof of its accuracy. The
+# quotation between Quote and Unquote is the statement review's (statement_fidelity); an
+# identifier in Latin letters is never a finding.
+_LANG_SECTION = {"claim_details": "claim details", "policy_particulars": "policy particulars",
+                 "preamble": "preamble", "about": "about the insured", "circumstances": "circumstances",
+                 "eyewitness": "statement", "nature": "nature", "observations": "observations",
+                 "purview": "purview", "insured_claim": "insured's claim", "provision": "provision",
+                 "status": "status"}
+# Hindi function words written in Latin letters: three distinct ones, one of them a verb /
+# conjunction no English sentence uses, in a sentence a quarter of whose words they are.
+_ROMAN_HI_STRONG = frozenset("hai hain tha thi gaya gayi gaye nahi nahin aur mein kiya kiye hua hui hue "
+                             "raha rahi rahe diya diye liye lagi laga gai".split())
+_ROMAN_HI = _ROMAN_HI_STRONG | frozenset("bhi ka ki ke ko se wala wali wale".split())
+# Hindi numerals written as words (one to ten): an English row giving the figure in digits
+# translated the word, it added nothing. ponytail: one to ten only -- a larger number word is
+# named for review (TRANSLATION_FIGURE_ADDED), never assumed.
+_HI_NUMBER_WORDS = {"एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "छह": 6, "छः": 6,
+                    "सात": 7, "आठ": 8, "नौ": 9, "दस": 10}
+_FIG_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")             # \d: Devanagari digits included
+_SERIAL_HEAD_RE = re.compile(r"^\W*\d{1,3}\s*[.):\-]\s+")
+
+
+def _lang_kind(text: str) -> str:
+    """UNTRANSLATED_TEXT for a passage in a source script, SOURCE_SCRIPT_TERM for a name,
+    term or numeral left in one inside English text, '' for English."""
+    from backend.rag.report_text import source_script_words
+    src = source_script_words(text)
+    if not src:
+        return ""
+    return ("UNTRANSLATED_TEXT" if len(src) >= 4 or len(src) > len(re.findall(r"[A-Za-z]{2,}", text))
+            else "SOURCE_SCRIPT_TERM")
+
+
+def _roman_hindi(sentence: str) -> List[str]:
+    toks = re.findall(r"[a-z]+", str(sentence or "").lower())
+    hits = [t for t in toks if t in _ROMAN_HI]
+    return sorted(set(hits)) if (len(set(hits)) >= 3 and set(hits) & _ROMAN_HI_STRONG
+                                 and len(hits) * 4 >= len(toks)) else []
+
+
+def _figures(text: str) -> set:
+    out = set()
+    for m in _FIG_RE.finditer(str(text or "")):
+        try:
+            out.add(float(m.group(0).replace(",", "")))
+        except ValueError:
+            continue
+    return out
+
+
+def _fig(x: float) -> str:
+    return "%d" % x if x == int(x) else ("%s" % x)
+
+
+# Hindi words too common to tie a passage to one source on their own.
+_HI_STOP = frozenset("को के की का में से ने है हैं था थी थे और भी पर तो यह वह एक हो कि".split())
+
+
+def _source_of(text: str, records: Sequence[Tuple[str, Any, str]]) -> Optional[Dict[str, Any]]:
+    """{document, page, excerpt} of the stored source reading (an item row's reading, a
+    statement segment) that carries this text's source-script words -- three in a row (not
+    all common words), or the whole of a shorter run such as a name -- else None."""
+    import unicodedata
+    from backend.rag.report_text import source_script_words
+    words = source_script_words(text)
+    n = min(3, len(words))
+    probes = [" ".join(words[i:i + n]) for i in range(len(words) - n + 1)
+              if not set(words[i:i + n]) <= _HI_STOP and len("".join(words[i:i + n])) >= 4] if n else []
+    for doc, page, src in records or ():
+        t = re.sub(r"\s+", " ", unicodedata.normalize("NFC", str(src or "")))
+        seq = " %s " % " ".join(source_script_words(t))           # punctuation-blind word run
+        for p in probes:
+            if " %s " % p in seq:
+                i = max(0, t.find(p.split(" ")[0]))
+                return {"document": str(doc or ""), "page": page,
+                        "excerpt": t[max(0, i - 60):i + len(p) + 60].strip()}
+    return None
+
+
+def _printed_units(sections: Sequence[Dict[str, Any]], page1: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """{section, field, text} of every value the report prints -- the quotation between Quote
+    and Unquote excepted; an affected-items table row also carries its named `cells` and its
+    1-based `row` (its S. No.)."""
+    out: List[Dict[str, Any]] = []
+    p1 = page1 if isinstance(page1, dict) else {}
+    for lbl, v in (("REF. NO.", p1.get("ref_no")), ("INSURERS' CLAIM NO.", p1.get("claim_no")),
+                   ("INSURER", "\n".join(str(x) for x in p1.get("insurer_lines") or []))):
+        out.append({"section": "page 1", "field": lbl, "text": str(v or "")})
+    for pair in p1.get("box") or []:
+        if isinstance(pair, (list, tuple)) and len(pair) == 2:
+            out.append({"section": "page 1", "field": str(pair[0]), "text": str(pair[1] or "")})
+    for s in sections or []:
+        if not isinstance(s, dict):
+            continue
+        key, title, kind = str(s.get("key") or ""), str(s.get("title") or ""), s.get("kind")
+        sec = _LANG_SECTION.get(key) or ("custom" if key.startswith("custom") else key)
+
+        def unit(field: str, text: Any, section: str = sec) -> None:
+            out.append({"section": section, "field": field, "text": str(text or "")})
+        unit(title + " (heading)", title)
+        if s.get("intro") and kind == "table":
+            unit(title, s["intro"])
+        for r in (s.get("rows") or []) if kind == "table" else []:
+            if not isinstance(r, dict):
+                continue
+            lab = str(r.get("label") or "")
+            unit(lab + " (label)", lab)
+            tb = r.get("items_table")
+            if isinstance(tb, dict):
+                cols, heads, n = list(tb.get("columns") or []), list(tb.get("headers") or []), 0
+                for b in tb.get("body") or []:
+                    if "group" in b:
+                        unit("AFFECTED ITEMS (group heading)", b["group"], "affected items")
+                        continue
+                    n += 1
+                    named = [(heads[i] if i < len(heads) else "", str(c)) for i, c in enumerate(b.get("cells") or [])
+                             if i < len(cols) and cols[i] != "sno"]
+                    out.append({"section": "affected items", "field": "AFFECTED ITEMS row %d" % n, "row": n,
+                                "cells": named, "text": " | ".join(c for _, c in named)})
+                continue
+            if isinstance(r.get("table"), dict):
+                for row in r["table"].get("rows") or []:
+                    if row:
+                        unit(lab, row[0])
+            unit(lab, r.get("value"))
+        for p in (s.get("paras") or []) if kind == "paras" else (s.get("items") or []) if kind == "bullets" else []:
+            unit(title, p)
+        for b in (s.get("blocks") or []) if kind == "statement" else []:
+            for x in [b.get("intro")] if isinstance(b.get("intro"), str) else list(b.get("intro") or []):
+                unit(title + " (introduction)", x)
+            for x in b.get("note") or []:
+                unit(title + " (note)", x)
+        for sub in (s.get("subsections") or []) if kind == "subsections" else []:
+            st = str(sub.get("title") or "")
+            ssec = "cause" if "CAUSE" in st.upper() else sec
+            unit("%s - %s" % (title, st), st, ssec)
+            for p in sub.get("paras") or []:
+                unit("%s - %s" % (title, st), p, ssec)
+    return out
+
+
+def language_check(sections: Sequence[Dict[str, Any]], page1: Optional[Dict[str, Any]] = None,
+                   rows: Sequence[Dict[str, Any]] = (), omitted: Sequence[Tuple[str, str, Any]] = (),
+                   records: Sequence[Tuple[str, Any, str]] = (),
+                   withheld: Sequence[Dict[str, Any]] = ()) -> List[Dict[str, Any]]:
+    """Check 13 over the report AS COMPOSED -- findings in check()'s shape, each with the
+    printed text, the source reading where one is stored (document + page), and a `scope`
+    bound to the exact text (finding_id reads Latin letters only). `rows`: the affected-item
+    rows the table prints from the source list, in order (their `source_text`,
+    `source_english`, `translation_uncertain`); `omitted`: [(section, field, raw value)] the
+    composer printed through the English backstop; `records`: [(document, page, source text)]
+    a passage is located in; `withheld`: claim-list rows left in another language, not read
+    as affected property (repo_fill.untranslated_item_rows). Pure; names, never rewrites."""
+    import hashlib
+    import unicodedata
+    from backend.rag.report_text import LANG_SEGMENT_RE, english_split, source_script_words, split_sentences
+    out: List[Dict[str, Any]] = []
+
+    def add(code: str, section: str, detail: str, text: str = "", values: Sequence[Any] = (),
+            evidence: Sequence[Dict[str, Any]] = ()) -> None:
+        vals = [_one_line(v) for v in values if _one_line(v)]
+        f = {"check": 13, "code": code, "section": section, "detail": _one_line(detail)[:300],
+             "severity": severity(code, section), "category": _RULES[code][1], "action": _RULES[code][2],
+             "text": _one_line(text), "values": vals,
+             "evidence": [e for e in evidence if isinstance(e, dict) and (e.get("document") or e.get("label"))],
+             "scope": hashlib.sha256(unicodedata.normalize("NFC", "%s|%s|%s" % (
+                 code, _one_line(text), "|".join(vals))).encode("utf-8")).hexdigest()[:12]}
+        if not any(x["code"] == code and x["section"] == section and x["scope"] == f["scope"] for x in out):
+            out.append(f)
+
+    def located(text: str) -> Tuple[List[str], List[Dict[str, Any]]]:
+        hit = _source_of(text, records)
+        if not hit:
+            return [], [{"document": "", "label": "no stored source reading carries this text", "page": None}]
+        return (["source reading (%s, page %s): %s" % (hit["document"], hit["page"] or "-", hit["excerpt"])],
+                [{"document": hit["document"], "label": "source reading", "page": hit["page"]}])
+
+    units = _printed_units(sections, page1)
+    printed = _one_line(unicodedata.normalize("NFC", "\n".join(u["text"] for u in units)))
+    by_row = {i: r for i, r in enumerate(rows or (), 1) if isinstance(r, dict)}
+
+    def row_where(r: Dict[str, Any]) -> Tuple[str, List[Dict[str, Any]]]:
+        if not r.get("source_document"):
+            return "", []
+        return ("(%s, page %s)" % (r["source_document"], r.get("source_page") or "-"),
+                [{"document": str(r["source_document"]), "label": "affected-items source list",
+                  "page": r.get("source_page")}])
+
+    for u in units:
+        if u.get("cells") is not None:
+            bad = [(h, c, k) for h, c in u["cells"] for k in [_lang_kind(c)] if k]
+            if bad:
+                r = by_row.get(u["row"]) or {}
+                where, ev = row_where(r)
+                vals = ["%s: %s" % (h, c) for h, c, _ in bad] + (
+                    ["source reading %s: %s" % (where, r.get("source_text") or "as printed")] if where else [])
+                add("UNTRANSLATED_TEXT" if any(k == "UNTRANSLATED_TEXT" for _, _, k in bad) else "SOURCE_SCRIPT_TERM",
+                    "affected items", "%s: %s not in English" % (u["field"], ", ".join(
+                        "'%s' (%s)" % (c, h) for h, c, _ in bad)), u["text"], vals, ev)
+            continue
+        for line in str(u["text"] or "").split("\n"):
+            for seg in (x.strip() for x in LANG_SEGMENT_RE.split(line)):
+                kind = _lang_kind(seg) if seg else ""
+                if kind:
+                    v, ev = located(seg)
+                    add(kind, u["section"], "%s: '%s' %s" % (u["field"], seg[:160], (
+                        "is not in English" if kind == "UNTRANSLATED_TEXT" else
+                        "prints '%s' in the source script" % " ".join(source_script_words(seg)[:6]))),
+                        seg, ["printed: " + seg] + v, ev)
+                    continue
+                for sent in split_sentences(seg) if seg else []:
+                    hits = _roman_hindi(sent)
+                    if hits:
+                        add("TRANSLITERATED_TEXT", u["section"], "%s: '%s' reads as Hindi in Latin letters (%s)"
+                            % (u["field"], sent[:160], ", ".join(hits)), sent, ["printed: " + sent])
+    # what the English backstop dropped from a value the report prints (never silently)
+    for section, field, raw in omitted or ():
+        pieces = raw if isinstance(raw, list) else english_split(str(raw or ""))[1]
+        for piece in (p for p in pieces if isinstance(p, dict)):
+            t = re.sub(r"^[•◦➤*\-]\s*", "", _one_line(piece.get("text")))
+            if not t or _one_line(t.strip("()[] ")) in printed:
+                continue                                    # printed elsewhere in the report
+            v, ev = located(t)
+            add("SOURCE_GLOSS_OMITTED" if piece.get("gloss") else "UNTRANSLATED_TEXT_OMITTED", section,
+                "%s: '%s' is not printed - the English report omits text in another language" % (field, t[:160]),
+                t, ["not printed: " + t] + v, ev)
+    # an affected-item row read from a list in another language, against its own source reading
+    # (a row the report prints: a table the surveyor removed names nothing)
+    shown = {u["row"] for u in units if u.get("cells") is not None}
+    for i, r in by_row.items():
+        if i not in shown:
+            continue
+        reading = _one_line(r.get("source_text"))
+        english = _one_line(r.get("source_english")) or " | ".join(
+            str(r.get(k) or "") for k in ("item", "specification", "quantity", "condition") if r.get(k))
+        where, ev = row_where(r)
+        unc = [_one_line(w) for w in r.get("translation_uncertain") or [] if isinstance(w, str) and w.strip()]
+        if unc:
+            add("TRANSLATION_UNCERTAIN", "affected items", "AFFECTED ITEMS row %d: the English rendering is "
+                "uncertain for %s" % (i, ", ".join("'%s'" % w for w in unc[:6])), english,
+                ["printed: " + english, "source reading %s: %s" % (where, reading or "-")], ev)
+        if not reading:
+            continue
+        src_figs = _figures(_SERIAL_HEAD_RE.sub(" ", reading))
+        words = {_HI_NUMBER_WORDS[w] for w in source_script_words(reading) if w in _HI_NUMBER_WORDS}
+        row_figs = _figures(english + " " + str(r.get("category") or ""))
+        missing, added = sorted(src_figs - row_figs), sorted(row_figs - src_figs - words)
+        if missing:
+            add("TRANSLATION_FIGURE_MISSING", "affected items", "AFFECTED ITEMS row %d: the source reading prints "
+                "%s, its English rendering does not" % (i, ", ".join(_fig(x) for x in missing)), english,
+                ["printed: " + english, "source reading %s: %s" % (where, reading)], ev)
+        if added:
+            add("TRANSLATION_FIGURE_ADDED", "affected items", "AFFECTED ITEMS row %d: the English rendering states "
+                "%s, the source reading does not" % (i, ", ".join(_fig(x) for x in added)), english,
+                ["printed: " + english, "source reading %s: %s" % (where, reading)], ev)
+    # rows a claim list records in another language that were never translated: no damage
+    # linkage could be read, so none of them is listed -- named, never silently lost
+    for w in withheld or ():
+        if isinstance(w, dict) and w.get("rows"):
+            add("UNTRANSLATED_ROWS_WITHHELD", "affected items", "%d item row(s) of %s are recorded in another "
+                "language and were not translated - their loss linkage could not be read, so they are not "
+                "listed in the affected items" % (int(w.get("count") or len(w["rows"])), w.get("document")),
+                " | ".join(str(x) for x in w["rows"]), ["source rows: " + " | ".join(str(x) for x in w["rows"])],
+                [{"document": str(w.get("document") or ""), "label": "claim item list",
+                  "page": w.get("page") or None}])
     return out
 
 

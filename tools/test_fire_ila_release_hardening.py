@@ -24,6 +24,12 @@ poisoned); storage is a temporary tree; no real case, insurer or insured.
      the check pass it; recorded with the asset; the replaced text is a superseded copy.
   C  COST: the OCR ledger summary (native INR, unknown never 0), the ledger read path adds
      nothing, stages grouped; the revision's estimate is computed before any call.
+  N  AN UNFINISHED GENERATION: a narrative run whose provider calls did not complete (the HTTP
+     400 / blocked-budget shape) writes no completion marker and persists nothing as the asset;
+     the failure is recorded and named on every read (GENERATION_FAILED), never retried on its
+     own; a failed regeneration leaves the finished asset as it was; a marker with no section
+     (the old rule's leftover) is no finished narrative; Engineering ILA the same; the prefetch's
+     common narrative names a section it could not write.
   B  THE BUILDER (AppTest of the real frontend): the release review panel with severity,
      the exact sentence, evidence, action and status; a resolution record; FINAL waits;
      the AI correction offer only when enabled.
@@ -604,6 +610,8 @@ ok("review_items" not in _epf and EH.generate(dict(_epf["fields"]), finalize=Tru
 
 # ═════════════════════════════════════════════════════════════════════════════
 print("R  ONE controlled AI correction: off by default, explicit, capped, validated, recorded")
+# Pin the mocked revision's rate; this fixture deliberately never loads .env.
+RT._OA_DEEP_MODEL = "gpt-6-sol"
 CALLED = []
 
 
@@ -927,6 +935,135 @@ for fmt in ("docx", "pdf"):
 
 
 # ═════════════════════════════════════════════════════════════════════════════
+print("N  a narrative generation the provider did not complete is never a finished narrative")
+
+
+def failing(case, fails):
+    """The case's router answers '' -- what an HTTP 400 or a blocked budget returns -- for every
+    prompt `fails(prompt)` names; any other prompt as scripted. `case['restore']()` undoes it."""
+    good = case["router"].cached_complete
+
+    def answer(prompt, cache_context="", task="deep", max_tokens=2048, system="", **kw):
+        if fails(str(prompt)):
+            case["router"].calls.append({"task": task, "head": str(prompt)[:120], "failed": True})
+            return ""
+        return good(prompt, cache_context, task, max_tokens, system, **kw)
+    case["router"].cached_complete = answer
+    case["restore"] = lambda: setattr(case["router"], "cached_complete", good)
+    return case
+
+
+def _obs_prompt(p):
+    w = "Write the" in p
+    return (w and "OBSERVATIONS & FINDINGS" in p and "CIRCUMSTANCES OF LOSS" not in p
+            and "NATURE & EXTENT OF DAMAGE" not in p)
+
+
+def asset(sid):
+    try:
+        return json.loads(Path(R._narrative_asset_path(sid, "ILA")).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+_PROSE = ("fire_circumstances", "fire_nature_extent", "fire_observations", "fire_pp_cause")
+nc = failing(FX.fire_case(), lambda p: True)
+NH = FX.Harness(nc, "rh_nfail")
+import backend.rag.field_cache as FC                      # noqa: E402
+_fc_saved = []
+with patch.object(FC, "save_fields", lambda *a, **k: _fc_saved.append(a)):
+    NH.prepare_narrative()
+_a1 = asset("rh_nfail")
+_rec1 = _a1.get(R.GENERATION_FAILED_KEY) or {}
+ok(R.NARRATIVE_ASSET_KEY not in _a1 and set(_rec1.get("sections") or []) >= set(_PROSE),
+   "N1 every provider call failed (the HTTP 400 shape): NO completion marker, the failure recorded beside the "
+   "asset with every unfinished section: %s" % _rec1.get("sections"))
+ok(not _fc_saved, "N1 nothing is persisted to the field cache as the report-type asset")
+_c1 = len(nc["router"].calls)
+_npf = R.get_prefetch_status("rh_nfail", **NH.args())["prefetch"]
+ok(_npf.get("narrative_status") == "missing" and _npf.get("narrative_reason") == "GENERATION_FAILED"
+   and (_npf.get("narrative_failure") or {}).get("sections") and len(nc["router"].calls) == _c1,
+   "N2 the read says MISSING / GENERATION_FAILED with the record, and calls nothing: %s / %s"
+   % (_npf.get("narrative_status"), _npf.get("narrative_reason")))
+ok(not any(str(_npf["fields"].get(k) or "").strip() for k in _PROSE),
+   "N2 no blank section is handed to the Builder as a finished narrative")
+nc["restore"]()
+NH.prepare_narrative()
+_a3 = asset("rh_nfail")
+_npf3 = R.get_prefetch_status("rh_nfail", **NH.args())["prefetch"]
+ok(_a3.get(R.NARRATIVE_ASSET_KEY) and _a3.get("fire_circumstances") and R.GENERATION_FAILED_KEY not in _a3
+   and _npf3.get("narrative_status") == "ready" and not _npf3.get("narrative_failure"),
+   "N3 the next EXPLICIT prepare, the provider answering, writes the finished asset and the failure record goes")
+_kept = {k: _a3.get(k) for k in _PROSE + (R.NARRATIVE_ASSET_KEY,)}
+failing(nc, lambda p: True)
+R.prepare_report_narrative("rh_nfail", regenerate=True, **NH.args())
+_a4 = asset("rh_nfail")
+_npf4 = R.get_prefetch_status("rh_nfail", **NH.args())["prefetch"]
+ok({k: _a4.get(k) for k in _kept} == _kept and (_a4.get(R.GENERATION_FAILED_KEY) or {}).get("sections")
+   and _npf4.get("narrative_status") == "ready" and _npf4.get("narrative_failure")
+   and _npf4["fields"].get("fire_circumstances") == _npf3["fields"].get("fire_circumstances"),
+   "N4 a failed explicit REGENERATION leaves the finished asset exactly as it was (still served), the failure "
+   "named in the read")
+nc["restore"]()
+pc = failing(FX.fire_case(), _obs_prompt)
+PH = FX.Harness(pc, "rh_npart")
+PH.prepare_narrative()
+_a5 = asset("rh_npart")
+ok(R.NARRATIVE_ASSET_KEY not in _a5 and (_a5.get(R.GENERATION_FAILED_KEY) or {}).get("sections")
+   == ["fire_observations"] and "fire_circumstances" not in _a5,
+   "N5 ONE section failed: no marker, only that section named, the completed ones never saved as a finished "
+   "asset: %s" % (_a5.get(R.GENERATION_FAILED_KEY) or {}).get("sections"))
+lc = FX.fire_case()
+LH = FX.Harness(lc, "rh_nlegacy")
+_lp = Path(R._narrative_asset_path("rh_nlegacy", "ILA"))
+_lp.parent.mkdir(parents=True, exist_ok=True)
+_lp.write_text(json.dumps({R.NARRATIVE_ASSET_KEY: R.narrative_marker("ILA", "Fire"),
+                           "source_revision": str(lc["fields"].get("source_revision") or "")}), encoding="utf-8")
+_c6 = len(lc["router"].calls)
+_lpf = R.get_prefetch_status("rh_nlegacy", **LH.args())["prefetch"]
+ok(_lpf.get("narrative_status") == "missing" and _lpf.get("narrative_reason") == "GENERATION_FAILED"
+   and len(lc["router"].calls) == _c6,
+   "N6 a marker with no section (what the old rule saved for a failed run) is no finished narrative: the read "
+   "names it and calls nothing")
+LH.prepare_narrative()
+ok(asset("rh_nlegacy").get("fire_circumstances")
+   and R.get_prefetch_status("rh_nlegacy", **LH.args())["prefetch"].get("narrative_status") == "ready",
+   "N6 the explicit prepare then writes the finished asset")
+ec = failing(FX.eng_case(), lambda p: True)
+EH2 = FX.Harness(ec, "rh_neng")
+EH2.prepare_narrative()
+_a7 = asset("rh_neng")
+ok(R.NARRATIVE_ASSET_KEY not in _a7 and (_a7.get(R.GENERATION_FAILED_KEY) or {}).get("sections")
+   == ["ila_occurrence"] and R.get_prefetch_status("rh_neng", **EH2.args())["prefetch"].get("narrative_failure"),
+   "N7 Engineering ILA, the same contract: no marker for an occurrence the provider never wrote, the read names it")
+ec["restore"]()
+EH2.prepare_narrative()
+ok(asset("rh_neng").get(R.NARRATIVE_ASSET_KEY) and asset("rh_neng").get("ila_occurrence")
+   and not R.get_prefetch_status("rh_neng", **EH2.args())["prefetch"].get("narrative_failure"),
+   "N7 ... and with the provider answering, the finished asset as before")
+ok(any(n.strip().startswith("NARRATIVE_GENERATION_FAILED") and "about_the_insured" in n
+       for n in str(RUNS["honest"]["handed"].get("_coverage_notes") or "").split(";")),
+   "N8 the prefetch's common narrative: a section the provider never completed is named to the surveyor")
+import services.workspace as WS                          # noqa: E402
+
+
+class _SS(dict):
+    __getattr__ = dict.get
+
+
+_prep = []
+with patch.object(WS.st, "session_state", _SS(session_id="zqx_n9")), \
+        patch.object(WS, "prepare_narrative", lambda *a, **k: _prep.append(a) or {"narrative_status": "ready"}):
+    _r9 = WS.ready_prefetch("ILA", "Fire", "Fire", {"status": "ready", "narrative_status": "missing",
+                                                    "narrative_reason": "GENERATION_FAILED"})
+    WS.ready_prefetch("ILA", "Fire", "Fire", {"status": "ready", "narrative_status": "missing",
+                                              "narrative_reason": ""})
+ok(len(_prep) == 1 and _r9.get("narrative_reason") == "GENERATION_FAILED",
+   "N9 opening the Builder after a failed preparation retries nothing on its own (a never-prepared narrative is "
+   "still prepared once): %d automatic preparation(s)" % len(_prep))
+
+
+# ═════════════════════════════════════════════════════════════════════════════
 print("B  the Report Builder (AppTest of the real frontend): the release review panel")
 CALLS_B = []
 
@@ -1036,6 +1173,24 @@ try:
        "B6 with AI correction switched on, ONE explicit, attributed, capped attempt is offered")
     ok(not any(p.endswith("/narrative/revise") for _, p in CALLS_B),
        "B6 offering it calls nothing (never automatic)")
+    at.session_state["rb_narrative"] = {"status": "missing", "reason": "GENERATION_FAILED", "keys": [],
+                                        "handed": {}, "superseded": [],
+                                        "failure": {"sections": list(_PROSE), "at": "2026-10-21T16:03:08"}}
+    at.run()
+    ok(not at.exception and any("did not complete" in str(w.value) and "4 section" in str(w.value)
+                                for w in at.warning)
+       and any(b.label == "Prepare narrative (AI)" for b in at.button)
+       and not any(p.endswith("/narrative") for _, p in CALLS_B),
+       "B7 a failed preparation is shown as such (sections, time, nothing saved), with the explicit prepare "
+       "button -- and nothing is called on its own")
+    at.session_state["rb_narrative"] = {"status": "missing", "reason": "GENERATION_FAILED", "keys": [],
+                                        "handed": {}, "superseded": []}
+    at.checkbox(key="rb_finalize").check().run()
+    ok(not at.exception and any("did not complete" in str(w.value) for w in at.warning)
+       and any("narrative is not prepared" in str(w.value) for w in at.warning)
+       and not any(p.endswith("/narrative") for _, p in CALLS_B),
+       "B7 the old rule's leftover (no record) is named as a failed preparation too, and a FINAL issue is warned "
+       "that the narrative would print empty")
 except ImportError as e:
     ok(False, "AppTest unavailable: %s" % e)
 

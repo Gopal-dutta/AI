@@ -503,21 +503,29 @@ def _narrative_notice(dept: str, rtype: str, sub: str) -> None:
         st.caption("Narrative rewritten. Your edited sections were kept: "
                    + ", ".join(st.session_state.pop("_narrative_kept")))
     nar = st.session_state.get("rb_narrative") or {}
-    status = nar.get("status")
-    if status not in ("stale", "missing"):
+    status, failure = nar.get("status"), nar.get("failure") or {}
+    failed = bool(failure) or nar.get("reason") == "GENERATION_FAILED"
+    if status not in ("stale", "missing") and not failed:
         return
-    if status == "stale":
+    if failed:
+        st.warning("The last attempt to prepare this report's narrative did not complete: the AI "
+                   "provider returned no answer%s%s. Nothing was saved as finished%s. "
+                   "Check the AI provider (billing, usage limits), then try again."
+                   % (" for %d section(s)" % len(failure["sections"]) if failure.get("sections") else "",
+                      " on %s" % failure["at"].replace("T", " ") if failure.get("at") else "",
+                      "; the narrative shown is the earlier one" if status == "ready" else ""))
+    elif status == "stale":
         st.warning("The saved report narrative is not used: "
                    + _NARRATIVE_REASON.get(nar.get("reason"), "it is out of date")
                    + ". Its sections stay empty until you regenerate it.")
     else:
         st.info("This report's narrative has not been prepared yet.")
     c1, _ = st.columns([2, 5])
-    if c1.button("Regenerate narrative (AI)" if status == "stale" else "Prepare narrative (AI)",
+    if c1.button("Prepare narrative (AI)" if status == "missing" else "Regenerate narrative (AI)",
                  key="rb_narrative_regen", use_container_width=True,
                  help="One billed AI step. Sections you edited are kept as you wrote them."):
         with st.spinner("Writing the report narrative..."):
-            kept = ws.refresh_narrative(rtype, sub, dept)
+            kept = ws.refresh_narrative(rtype, sub, dept, regenerate=(status == "ready"))
         if kept:
             st.session_state["_narrative_kept"] = kept
         st.rerun()

@@ -7,6 +7,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from backend.rag.report_text import has_non_english
+
 ROLE_VERSION = 'source-roles-2'   # -2: a document a text only LISTS is not its role
 _SIGNALS = {
     'POLICY_CONTRACT': r'\bpolicy\s+(?:schedule|period|number|no)|sum\s+insured',
@@ -152,6 +154,11 @@ def property_evidence(row: dict[str, Any], document: dict[str, Any]) -> dict[str
             relationship, reason = 'CARGO_CONTENT', 'cargo without damage linkage'
         elif 'INVENTORY' in category or 'STOCK' in category:
             relationship, reason = 'INVENTORY', 'inventory without damage linkage'
+        elif any(has_non_english(s) for s in state):
+            # recorded in another language and never translated: its linkage cannot be read
+            relationship, reason = 'REFERENCE_ONLY', ('CONDITION_UNTRANSLATED: the row is recorded in another '
+                                                      'language and was not translated - its loss linkage '
+                                                      'requires review')
         else:
             relationship, reason = 'REFERENCE_ONLY', 'AFFECTED_ITEM_AMBIGUOUS: no row-specific loss linkage'
     return {'relationship': relationship, 'reason': reason, 'row': dict(row),

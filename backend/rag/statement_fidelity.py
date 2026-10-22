@@ -267,7 +267,23 @@ def structure_findings(record: Dict[str, Any], src: str = "") -> List[Dict[str, 
     if not english and ow >= 20 and ew < TRANSLATION_MIN_RATIO * ow:
         out.append({"code": "TRANSLATION_SHORTER_THAN_SOURCE",
                     "detail": "the English text has %d words for %d in the original transcription" % (ew, ow)})
+    # every word of the English text is English: a word left in the source script is an
+    # untranslated passage, or a name whose English spelling the reviewer confirms
+    left = [(g.get("page"), untranslated_words(g.get("english"))) for g in segs if "english" in g]
+    left = [(p, w) for p, w in left if w] or [
+        (None, w) for w in [untranslated_words(record.get("translation_english"))] if w]
+    for page, words in left:
+        out.append({"code": "UNTRANSLATED_IN_ENGLISH",
+                    "detail": "the English text%s still carries %d word(s) in the source script: '%s'" % (
+                        " (page %s)" % page if page else "", len(words), " ".join(words[:8]))})
     return out
+
+
+def untranslated_words(text: Any) -> List[str]:
+    """The words of an English statement text still in a source script (an unreadable
+    marker or a hole aside)."""
+    from backend.rag.report_text import source_script_words
+    return source_script_words(MARKER_RE.sub(" ", HOLE_RE.sub(" ", str(text or ""))))
 
 
 # The registration state codes of Indian vehicles (the official list, incl. the BH series):
@@ -822,6 +838,14 @@ def statement_views(fields: Dict[str, Any], prov: Optional[Dict[str, Any]] = Non
                 blockers.append(("STATEMENT_UNREADABLE_UNRESOLVED",
                                  "the statement in %s carries %d unreadable / unclear passage(s) - resolve them "
                                  "from the source or accept them as unreadable when approving" % (doc, len(markers))))
+            left = untranslated_words(text)
+            if left and verification != HUMAN_APPROVED:
+                # only the reviewer's explicit approval of this very text keeps a source-script
+                # word in the quotation (a name whose English spelling the documents never give)
+                blockers.append(("STATEMENT_UNTRANSLATED_TEXT",
+                                 "the English text of the statement in %s still carries %d word(s) in the source "
+                                 "script ('%s') - translate them (a name takes its established English spelling) "
+                                 "or approve the text as it stands" % (doc, len(left), " ".join(left[:8]))))
             if holes:
                 blockers.append(("STATEMENT_INCOMPLETE",
                                  "the statement in %s still marks untranscribed source pages" % doc))
@@ -860,6 +884,10 @@ def statement_views(fields: Dict[str, Any], prov: Optional[Dict[str, Any]] = Non
                 if markers and not (appr and appr.get("accept_marked_unreadable")):
                     blockers.append(("STATEMENT_UNREADABLE_UNRESOLVED", "the entered statement carries "
                                      "%d unreadable / unclear passage(s)" % len(markers)))
+                if untranslated_words(text) and not appr:
+                    blockers.append(("STATEMENT_UNTRANSLATED_TEXT", "the entered statement still carries words "
+                                     "in the source script ('%s') - translate them or approve the text as it "
+                                     "stands" % " ".join(untranslated_words(text)[:8])))
             out.append({"index": 0, "record": rec, "key": k, "intro_key": intro_key(0), "text": text,
                         "edited": True, "content": COMPLETE,
                         "verification": HUMAN_APPROVED if appr else PENDING_REVIEW, "approval": appr,

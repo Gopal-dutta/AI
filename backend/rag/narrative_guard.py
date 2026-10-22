@@ -2215,7 +2215,10 @@ def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
                                      "_unverified_amounts", "_insured_interest", REMOVED_KEY,
                                      # the Fire evidence package and its consistency findings
                                      # quote the documents: a digest, never a source
-                                     "_fire_evidence_package", "_narrative_consistency"}
+                                     "_fire_evidence_package", "_narrative_consistency",
+                                     # source-language text the English backstop dropped from
+                                     # the report's own values (report._fire_fmt): never evidence
+                                     "_english_removed"}
     # every statement text / attribution / review record is testimony or a surveyor
     # record, never a case-record value a claim could be "located" in
     values = [str(v) for k, v in (fields or {}).items()

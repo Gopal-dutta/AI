@@ -5248,6 +5248,13 @@ def _precompute_report_assets(
                         only_missing=True,
                         keys={"about_the_insured"} if _fire else None,
                     )
+                    # CLAUDE.md §8: a section the provider never completed is named,
+                    # never a silent blank (it stays blank; the next run writes it)
+                    if narr.get("failed"):
+                        from backend.rag.repo_fill import _replace_notes as _rn
+                        _rn(fields, "_coverage_notes", ("NARRATIVE_GENERATION_FAILED",), [
+                            "NARRATIVE_GENERATION_FAILED: the AI provider did not complete %s - left blank"
+                            % ", ".join(narr["failed"])])
                     for k, v in (narr.get("fields") or {}).items():
                         if v:
                             fields[k] = v

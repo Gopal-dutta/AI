@@ -341,6 +341,7 @@ def adopt_prefetch(prefetch: dict) -> None:
     st.session_state.rb_narrative = {
         "status": prefetch.get("narrative_status", ""),
         "reason": prefetch.get("narrative_reason", ""),
+        "failure": prefetch.get("narrative_failure"),
         "keys": list(prefetch.get("narrative_keys") or []),
         # every value as handed: what the surveyor has not touched follows a refresh
         "handed": dict(fields),
@@ -606,6 +607,7 @@ def refresh_narrative(rtype: str, sub: str, dept: str, regenerate: bool = False)
             kept.append(k)
     st.session_state.rb_narrative = {
         "status": pf.get("narrative_status", ""), "reason": pf.get("narrative_reason", ""),
+        "failure": pf.get("narrative_failure"),
         "keys": list(pf.get("narrative_keys") or []), "handed": dict(new), "superseded": []}
     st.session_state.rb_conflicts = list(pf.get("material_conflicts") or [])
     st.session_state.rb_review_items = list(pf.get("review_items") or [])
@@ -617,6 +619,8 @@ def ready_prefetch(rtype: str, sub: str, dept: str, prefetch: dict) -> dict:
     MISSING, ask for it once for this case + report (explicit, never a poll)."""
     if prefetch.get("status") != "ready" or prefetch.get("narrative_status") != "missing":
         return prefetch
+    if prefetch.get("narrative_reason") == "GENERATION_FAILED":
+        return prefetch          # the last attempt failed: retrying is the surveyor's explicit click
     key = (sid(), rtype, sub, dept)
     done = st.session_state.setdefault("_narrative_prepared", set())
     if key in done:

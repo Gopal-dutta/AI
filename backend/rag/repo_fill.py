@@ -4355,17 +4355,31 @@ def _fire_source_item_rows(repo: Dict[str, Any], fields: Dict[str, Any],
         for c2, lbl in others.get(_item_key(r), []):
             if c2.lower() not in cond.lower() and not verification_status(c2):
                 extra.append("%s (as recorded in %s)" % (c2, lbl))
-        out.append({"row_id": "%s#%d" % (src, i + 1), "source_document": src, "source_page": pages,
-                    "source_index": i + 1, "group": cat, "item": name,
-                    "specification": g("specification", "spec", "model", "make_model"),
-                    "quantity": g("quantity", "qty"), "unit": g("unit", "uom"),
-                    "condition": "; ".join(x for x in [cond] + list(dict.fromkeys(extra)) if x),
-                    "condition_basis": "as_recorded", "verification_status": status,
-                    # words the extraction itself flagged as probable misreadings (kept, never replaced)
-                    "reading_uncertain": [str(w) for w in (r.get("reading_uncertain") or [])
-                                          if isinstance(w, str) and w.strip()][:6],
-                    "suggested_reading": g("suggested_reading"),
-                    "context": g("context"), "original": json.dumps(r, ensure_ascii=False, sort_keys=True)})
+        row = {"row_id": "%s#%d" % (src, i + 1), "source_document": src, "source_page": pages,
+               "source_index": i + 1, "group": cat, "item": name,
+               "specification": g("specification", "spec", "model", "make_model"),
+               "quantity": g("quantity", "qty"), "unit": g("unit", "uom"),
+               "condition": "; ".join(x for x in [cond] + list(dict.fromkeys(extra)) if x),
+               "condition_basis": "as_recorded", "verification_status": status,
+               # words the extraction itself flagged as probable misreadings (kept, never replaced)
+               "reading_uncertain": [str(w) for w in (r.get("reading_uncertain") or [])
+                                     if isinstance(w, str) and w.strip()][:6],
+               "suggested_reading": g("suggested_reading"),
+               "context": g("context"), "original": json.dumps(r, ensure_ascii=False, sort_keys=True)}
+        # a row of a list printed in another language: its own reading as printed and the
+        # extraction's English cells BEFORE any reconciliation above (the report-language
+        # check compares the two -- a translation, not a reconciliation, question)
+        reading = re.sub(r"\s+", " ", str(r.get("source_text") or "")).strip()
+        unsure = [str(w).strip() for w in (r.get("translation_uncertain") or [])
+                  if isinstance(w, str) and w.strip()][:6] if isinstance(r.get("translation_uncertain"), list) else []
+        if reading:
+            row["source_text"] = reading
+            row["source_english"] = " | ".join(re.sub(r"\s+", " ", str(r.get(k))).strip() for k in (
+                "item", "specification", "quantity", "unit", "condition", "category", "context")
+                if str(r.get(k) or "").strip() and str(r.get(k)).strip().lower() not in ("null", "none"))
+        if unsure:
+            row["translation_uncertain"] = unsure
+        out.append(row)
     return out
 
 
@@ -4740,6 +4754,29 @@ def doc_type_review_notes(repo: Dict[str, Any]) -> List[str]:
     return out
 
 
+UNTRANSLATED_ROWS_KEY = "_untranslated_item_rows"   # claim-list rows left in another language
+
+
+def untranslated_item_rows(repo: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """[{document, page, count, rows}] per claim document: the item rows recorded in another
+    language that are NOT read as affected property -- their condition was never translated,
+    so no damage linkage could be read. Never printed as affected items and never silently
+    lost: the Fire ILA's report-language check names them for review."""
+    from backend.rag.material_projection import relationships, row_text
+    schedule, docs, out = _schedule_docs(repo), repo.get("documents") or {}, {}
+    for source, row, _rel, reason in relationships(repo):
+        # withheld BECAUSE untranslated (source_roles.property_evidence), never a row recorded
+        # as intact, an inventory or a shortage in words that could be read
+        if source in schedule or not str(reason).startswith("CONDITION_UNTRANSLATED"):
+            continue
+        d = out.setdefault(source, {"document": source, "count": 0, "rows": [], "page": str(
+            ((docs.get(source) or {}).get("field_pages") or {}).get("item_quantities") or "")})
+        d["count"] += 1
+        if len(d["rows"]) < 6:
+            d["rows"].append(row_text(row).replace(";", ","))
+    return list(out.values())
+
+
 def fire_read_evidence(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[str, Any]) -> None:
     """The Fire ILA's read-time evidence, in place. Zero AI; idempotent (each value is
     recomputed and each note replaces its own earlier copy). The case record's (API)
@@ -4756,6 +4793,14 @@ def fire_read_evidence(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[
             fields.pop(FIRE_ITEM_SOURCE_KEY, None)
     except Exception as e:                                   # evidence, never a blocker
         steps.append("items: %s" % e)
+    try:
+        untranslated = untranslated_item_rows(repo)
+        if untranslated:
+            fields[UNTRANSLATED_ROWS_KEY] = json.dumps(untranslated, ensure_ascii=False)
+        else:
+            fields.pop(UNTRANSLATED_ROWS_KEY, None)
+    except Exception as e:
+        steps.append("untranslated rows: %s" % e)
     for key, fn in ((STATEMENT_DETECTED_KEY, statement_detection), (APPOINTMENT_KEY, appointment_evidence),
                     (INCIDENT_LOCATIONS_KEY, incident_locations)):
         try:

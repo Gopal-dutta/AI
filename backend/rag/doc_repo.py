@@ -1103,7 +1103,17 @@ def _build_doc_question(doc_type: str, filename: str, fire: bool = False) -> str
     head = (f"This document was auto-classified from its content as: {doc_type}; its upload "
             f"file name is '{filename}'. Neither limits you, and the FILE NAME IS NEVER EVIDENCE: "
             f"never take a document's role, a party, a date, a cause, an amount or any other "
-            f"value from its file name -- only from the text below.\n\n") if fire else (
+            f"value from its file name -- only from the text below.\n"
+            f"LANGUAGE: the report is written in English. An item list printed in Hindi or another "
+            f"language gives each item_quantities row in English -- item, specification, condition, "
+            f"category and context as the English technical description of the SAME component and "
+            f"condition, never another component whose name looks alike -- with every figure, unit, "
+            f"make, model, rating and serial number exactly as printed, plus \"source_text\": the row's "
+            f"own cells exactly as printed in their script (without its serial number), and "
+            f"\"translation_uncertain\": [the words you could not render in English with certainty]. "
+            f"A person's or place's name keeps the English spelling the documents give it; a "
+            f"handwritten name you cannot read with certainty is copied as written, never guessed.\n\n"
+            ) if fire else (
         f"This document was auto-classified as: {doc_type} (file: {filename}), "
         f"but do NOT let that limit you.\n\n")
     return head + (
