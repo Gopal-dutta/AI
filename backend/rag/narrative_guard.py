@@ -684,7 +684,7 @@ _TOTAL_RE = re.compile(r"\b(?:total(?:l?ing|led|s)?|aggregat\w*|altogether|in\s+
 # ATTRIBUTION: a clause that says whose account it is. Testimony supports a fact
 # only while the report keeps it attributed.
 _ATTRIB_RE = re.compile(r"\b(?:stated|states|according\s+to|as\s+per|reported(?:ly)?|"
-                        r"informed\s+(?:us|that)|told|claimed|mentioned|deposed|"
+                        r"informed\s+(?:us|that)|as\s+informed\s+by|told|claimed|mentioned|deposed|"
                         r"testif\w*|in\s+(?:her|his|their)\s+statement|said|recalled|"
                         r"explained|records\s+that|as\s+recorded)\b", re.I)
 
@@ -1976,11 +1976,66 @@ def _norm_words(s: str) -> List[str]:
     return re.findall(r"[a-z0-9]+", str(s or "").lower())
 
 
-def drop_repeats(text: str, seen: List[List[str]], section: str
+_DUP_STOP = set("the a an of to and in on at by for with was were is are be been being has had have "
+                "that this these those from as its it their our we which during after before also all "
+                "any into upon over under further same such there than then thus while whereas per due".split())
+# What a point says ABOUT its fact -- observed by us, reported, recorded, not verified, pending,
+# negated: a point with a status word the other lacks is a different finding, never a repeat
+_STATUS_KEYS = {"observ", "inspec", "verifi", "found", "noted", "report", "stated", "inform", "claime",
+                "record", "unable", "could", "pendin", "requir", "confir", "not", "no", "never", "cannot"}
+
+
+def _point(line: str) -> Tuple[set, set, set]:
+    """(content-word keys, figures, status keys) of one point / paragraph: what it SAYS,
+    wording aside."""
+    keys = {_tkey(w) for w in re.findall(r"[a-z]+", str(line or "").lower())
+            if (len(w) > 2 or w == "no") and w not in _DUP_STOP}
+    return keys, set(re.findall(r"\d+(?:[.:,/-]\d+)*", str(line or ""))), keys & _STATUS_KEYS
+
+
+def _says_nothing_more(a: Tuple[set, set, set], b: Tuple[set, set, set]) -> bool:
+    """Point `a` carries no fact point `b` does not: every figure of `a` and at least 85%
+    of its content words are in `b`, and both say it with the SAME status (observed /
+    reported / not / pending ...: a negation never 'contains' its affirmative) -- a
+    substantial point only (8+ content words)."""
+    return (len(a[0]) >= 8 and a[1] <= b[1] and a[2] == b[2]
+            and len(a[0] & b[0]) >= 0.85 * len(a[0]))
+
+
+def _drop_restated_points(lines: List[str], seen_points: List[Tuple[set, set, set]], section: str
+                          ) -> Tuple[List[str], List[Dict[str, Any]]]:
+    """Fire ILA: a point (bullet / paragraph) that says nothing another point of this
+    section, or of an EARLIER section, does not say is removed -- the same finding in
+    other words. The fuller of two points stays (of two equal ones, the first); unique
+    material information is never removed, nor a section's last point. `seen_points`
+    grows with what this section keeps."""
+    pts = {i: _point(ln) for i, ln in enumerate(lines) if ln.strip()}
+    drop: Dict[int, str] = {}
+    for i, p in pts.items():
+        if any(_says_nothing_more(p, s) for s in seen_points):
+            drop[i] = "already stated in an earlier section"
+            continue
+        for j, q in pts.items():
+            if j != i and j not in drop and _says_nothing_more(p, q) and (
+                    not _says_nothing_more(q, p) or j < i):
+                drop[i] = "the same finding as another point of this section"
+                break
+    if drop and len(drop) == len(pts):
+        drop.pop(max(pts))                     # a section never loses its last point
+    recs = [{"section": section, "text": lines[i].strip(), "status": "removed",
+             "reason": REPEAT_TAG + " (%s)" % why} for i, why in sorted(drop.items())]
+    seen_points.extend(p for i, p in pts.items() if i not in drop)
+    return [ln for i, ln in enumerate(lines) if i not in drop], recs
+
+
+def drop_repeats(text: str, seen: List[List[str]], section: str,
+                 seen_points: Optional[List[Tuple[set, set, set]]] = None
                  ) -> Tuple[str, List[Dict[str, Any]]]:
     """Each section has its own job: a sentence that repeats, near word for word, a
     sentence an EARLIER section already prints is removed here (the fact still
-    prints once). A section never loses its last sentence this way. `seen` grows."""
+    prints once). A section never loses its last sentence this way. `seen` grows.
+    `seen_points` (Fire ILA): the same finding in OTHER words is removed too, point by
+    point (_drop_restated_points)."""
     import difflib
     recs: List[Dict[str, Any]] = []
     lines = str(text or "").split("\n")
@@ -2006,6 +2061,9 @@ def drop_repeats(text: str, seen: List[List[str]], section: str
         if keep:
             out_lines.append(lead + " ".join(keep))
     seen.extend(mine)
+    if seen_points is not None:
+        out_lines, more = _drop_restated_points(out_lines, seen_points, section)
+        recs += more
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out_lines)).strip(), recs
 
 
@@ -2023,12 +2081,16 @@ def apply(fields: Dict[str, Any], prov: Dict[str, Any], ev: Evidence,
     perils = perils_of(fields)
     recs: List[Dict[str, Any]] = []
     seen: List[List[str]] = []
+    # Fire ILA: the same finding in other words is a repeat too (point by point)
+    seen_points: Optional[List[Tuple[set, set, set]]] = [] if ev.fire_ila else None
     for k in keys:
         v = fields.get(k)
         if not isinstance(v, str) or not v.strip():
             continue
         if str(((prov or {}).get(k) or {}).get("source") or "") in ("manual", "user", "user_saved"):
             seen.extend(_norm_words(s) for ln in v.split("\n") for s in _sentences(ln))
+            if seen_points is not None:
+                seen_points.extend(_point(ln) for ln in v.split("\n") if ln.strip())
             continue
         # one attribution, never two ('According to the written statement on record, the
         # statement records that ...' -- an earlier guard's prefix on an attributed sentence)
@@ -2039,7 +2101,7 @@ def apply(fields: Dict[str, Any], prov: Dict[str, Any], ev: Evidence,
             rr = []
             seen.extend(_norm_words(s) for ln in new.split("\n") for s in _sentences(ln))
         else:
-            new, rr = drop_repeats(new, seen, k)
+            new, rr = drop_repeats(new, seen, k, seen_points)
         recs += r + rr
         if new != fields.get(k):
             fields[k] = new

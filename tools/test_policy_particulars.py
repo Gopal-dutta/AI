@@ -430,9 +430,14 @@ ok("cannot be established" in V["fire_pp_validity"] and "QZ-12-3333-0009" in V["
 ok("Qzz Money Insurance" in V["fire_pp_property"] and "Rs. 3,00,000" in V["fire_pp_property"]
    and "subject to verification" in V["fire_pp_property"],
    "K11 property covered: the applicable cover, definition question left open")
-ok("bank customer service point" in V["fire_pp_occupancy"] and "not established" in V["fire_pp_occupancy"]
+# 2026-10-22: the use is stated as REPORTED (never 'as per the available documents') and its
+# conformity left to verification -- never concluded either way
+ok("bank customer service point" in V["fire_pp_occupancy"] and "reported" in V["fire_pp_occupancy"]
+   and "subject to verification" in V["fire_pp_occupancy"]
+   and not re.search(r"\bis in (?:non-)?conformity", V["fire_pp_occupancy"])
+   and "available documents" not in V["fire_pp_occupancy"]
    and R.FIRE_USER_FILL not in V["fire_pp_occupancy"],
-   "K12 actual use from evidence; conformity 'not established', never concluded")
+   "K12 actual use as reported; conformity subject to verification, never concluded")
 # 2026-10-14 (Fire ILA pass): the Insured's Claim is ONE amount sentence; the affected
 # property is the AFFECTED ITEMS row it refers to, never appended (it used to read
 # 'towards theft of Cash')
@@ -440,9 +445,12 @@ ok(re.fullmatch(r"The insured has intimated an estimated loss of Rs\. [\d,]+ tow
                 r"mentioned above\.", V["fire_insured_claim"]) and "contents of the" not in V["fire_insured_claim"]
    and "Cash" in V["fire_affected_items"],
    "K13 insured's claim: one amount sentence referring to the affected items (Cash)")
-ok("exceeds the applicable Sum Insured" in V["fire_provision_text"] and "physical inspection" not in V["fire_provision_text"]
-   and R.FIRE_USER_FILL in V["fire_provision_text"],
-   "K14 claim > SI stated; reserve stays the surveyor's; no physical wording")
+# 2026-10-23: PROVISION AMOUNT is the ONE standard AKG reserve sentence for every Fire ILA
+# (its wording exactly as instructed, whatever the loss); no estimate, no Sum Insured
+ok(V["fire_provision_text"] == R.FIRE_PROVISION_TEXT.format(amount="Rs. " + R._FIRE_SLOT)
+   and "exceeds" not in V["fire_provision_text"] and "estimated" not in V["fire_provision_text"],
+   "K14 the provision is the standard sentence; the reserve stays the surveyor's (red slot): %r"
+   % V["fire_provision_text"])
 _nat = next(s for s in M["sections"] if s["key"] == "nature")
 ok(_nat["title"] == "NATURE & EXTENT OF LOSS", "K15 non-physical section title")
 _prov = {e["field"]: e for e in M["provenance"]}

@@ -578,8 +578,10 @@ CLAIM = {r["label"]: r["value"] for r in SEC["claim_details"]["rows"]}
 POL = {r["label"]: r for r in SEC["policy_particulars"]["rows"]}
 PUR = {s["title"]: " ".join(s["paras"]) for s in SEC["purview"]["subsections"]}
 ok(M["page1"]["claim_no"] == CLM_A, "E1 a sourced claim number beats 'Awaited' (header echo included)")
-ok(M["page1"]["insurer_lines"] == ["The Qzz General Insurance Co. Ltd"],
-   "E2 the insurer header carries no page marker / clause text")
+# 2026-10-22: no established office address -> the red slot under the name (the
+# surveyor confirms the office), never a page marker or clause text
+ok(M["page1"]["insurer_lines"] == ["The Qzz General Insurance Co. Ltd", R.FIRE_USER_FILL],
+   "E2 the insurer header carries no page marker / clause text: %r" % M["page1"]["insurer_lines"])
 ok(POL["TOTAL SUM INSURED"]["value"] == "Rs. 15,60,00,000", "E3 TOTAL SUM INSURED = the policy's own total")
 _tbl = POL["SUM INSURED"].get("table") or {}
 ok(len(_tbl.get("rows") or []) == 7 and _tbl.get("total") == "Rs. 15,60,00,000"
@@ -618,21 +620,24 @@ ok("eyewitness" not in SEC,
    "E10 narrative-only testimony without a source statement record is omitted")
 ok("short circuit" not in PUR["CAUSE OF LOSS"].lower() and RN.FIRE_CAUSE_OPEN in PUR["CAUSE OF LOSS"],
    "E11 cause of loss stays 'not established'")
-# 2026-10-14: Claim Details closes with LOSS CLAIMED and PROVISION AMOUNT only; the
-# estimate as intimated is stated in the Insured's Claim sentence, never as a row and
-# never as the formal claim (it used to print as ESTIMATED LOSS (AS INTIMATED)).
+# 2026-10-22: Claim Details closes with LOSS CLAIMED and PROVISION AMOUNT only; LOSS
+# CLAIMED is the case record's estimated loss (it is also the Insured's Claim figure)
 _ins = " ".join(SEC["insured_claim"]["paras"])
-ok(R.FIRE_EST_LOSS_LABEL not in CLAIM and CLAIM.get("LOSS CLAIMED") == R.FIRE_LOSS_CLAIMED_NONE
+ok(R.FIRE_EST_LOSS_LABEL not in CLAIM and CLAIM.get("LOSS CLAIMED") == "Rs. 10,40,00,000"
    and "an estimated loss of Rs. 10,40,00,000" in _ins and list(CLAIM)[-2:] == ["LOSS CLAIMED", "PROVISION AMOUNT"],
-   "E12 the estimate is an estimate (Insured's Claim), never LOSS CLAIMED (no claim bill)")
+   "E12 LOSS CLAIMED is the case record's estimated loss, as the Insured's Claim states it")
 _est = R.compose_fire_ila(dict(REP, raw_fields=dict(REP["raw_fields"], claim_bill_amount="98,00,000")))
 _c2 = {r["label"]: r["value"] for r in _est["sections"][0]["rows"]}
 _i2 = " ".join(p for s in _est["sections"] if s["key"] == "insured_claim" for p in s["paras"])
-ok(_c2.get("LOSS CLAIMED") == "Rs. 98,00,000" and R.FIRE_EST_LOSS_LABEL not in _c2
-   and "an estimated loss of Rs. 10,40,00,000" in _i2,
-   "E13 a claim bill prints as LOSS CLAIMED; the estimate stays the estimate, neither replacing the other")
-ok(SEC["status"]["paras"] == [R.FIRE_LOR_PENDING] and "We have shared" not in SEC["status"]["paras"][0],
-   "E14 'LOR will be shared' never becomes 'LOR has been shared'")
+ok(_c2.get("LOSS CLAIMED") == "Rs. 10,40,00,000" and R.FIRE_EST_LOSS_LABEL not in _c2
+   and "an estimated loss of Rs. 10,40,00,000" in _i2
+   and any("98,00,000" in str(e["value"]) and e["field"].startswith("Formal claim (retained")
+           for e in _est["provenance"]),
+   "E13 a claim bill never replaces the case record's estimate; it stays in its own field / provenance")
+# 2026-10-22: STATUS is the standard LOR sentence; 'LOR will be shared' in a mail never
+# supplies its date -- the red slot does, completed before a FINAL issue
+ok(SEC["status"]["paras"] == [R.FIRE_LOR_STATUS.format(date=R._FIRE_SLOT)],
+   "E14 'LOR will be shared' never supplies the LOR date: the red slot stands in")
 _lor = R.compose_fire_ila(dict(REP, raw_fields=dict(REP["raw_fields"], lor_date="07 Oct 2026")))
 ok(any("vide email dated 07-10-2026" in p for s in _lor["sections"] if s["key"] == "status"
        for p in s["paras"]), "E15 an LOR date on record prints the shared sentence with that date")
@@ -705,11 +710,11 @@ if _layout_err is None:
     DOCX_TXT = flat(" ".join(_parts))
     for probe in (CLM_A, "Rs. 15,60,00,000", "Rs. 6,50,00,000", "Rs. 55,00,000", POL_B, CLM_B,
                   "of which 3 Nos. totally damaged and 9 Nos. partially damaged",
-                  "02-10-2026, 03-10-2026 & 04-10-2026", R.FIRE_LOR_PENDING,
+                  "02-10-2026, 03-10-2026 & 04-10-2026", R.FIRE_LOR_STATUS.format(date=R._FIRE_SLOT),
                   "1. 5% of each claim", "Pursuant to the instructions received from your office",
                   RN.FIRE_CAUSE_OPEN, "Repaired bumper set 45"):
         ok(flat(probe) in PDF_TXT and flat(probe) in DOCX_TXT, "F5 PDF == DOCX: %s" % probe[:60])
-    for bad in ("Page 2 of 4", "short circuit", "We have shared our List", "Awaited", "extinguisher",
+    for bad in ("Page 2 of 4", "short circuit", "Awaited", "extinguisher",
                 "ESTIMATED LOSS (AS INTIMATED)", "Hose reel"):
         ok(bad.lower() not in PDF_TXT.lower() and bad.lower() not in DOCX_TXT.lower(),
            "F6 neither prints %r" % bad)

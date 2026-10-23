@@ -137,8 +137,9 @@ ok(API_TYPE.lower() in box["POLICY TYPE & NO."].lower() and DOC_TYPE.lower() not
    "A4 POLICY TYPE & NO. shows the case record's product: %r" % box["POLICY TYPE & NO."])
 ok(c["PLACE OF LOSS"].startswith("Qzz Rewinding Works") and "Sector 4" not in c["PLACE OF LOSS"],
    "A5 PLACE OF LOSS prints the case record's place: %r" % c["PLACE OF LOSS"])
-ok("case record is “%s”" % R._fire_addr(API_PLACE) in pur["PLACE (RISK LOCATION)"]
-   and "claim documents record it as" in pur["PLACE (RISK LOCATION)"]
+ok("intimated as “%s”" % R._fire_addr(API_PLACE) in pur["PLACE (RISK LOCATION)"]
+   and "while the incident is reported at" in pur["PLACE (RISK LOCATION)"]
+   and "claim documents" not in pur["PLACE (RISK LOCATION)"]
    and "requires confirmation" in pur["PLACE (RISK LOCATION)"]
    and "which matches" not in pur["PLACE (RISK LOCATION)"],
    "A5 the place purview states both readings and concludes nothing")
@@ -212,8 +213,8 @@ ok("01-07-2025" in etx and "01-04-2026" not in etx and "fire_ila" not in erep,
 # claim document records the site at all -- the analysis concludes neither
 for _inc, _want in (([{"document": "07-Fire Service Report.pdf", "doc_type": "GENERAL", "pages": "1",
                        "value": "Qzz Godown, Plot 44, Qzz Nagar, Faridabad"}],
-                     "records the incident at “Qzz Godown, Plot 44, Qzz Nagar, Faridabad”"),
-                    ([], "no claim document separately records the site of the incident")):
+                     "the incident is also reported at “Qzz Godown, Plot 44, Qzz Nagar, Faridabad”"),
+                    ([], "the site of the incident is not separately recorded")):
     pcase = FX.fire_case()
     PF, PP = pcase["fields"], pcase["prov"]
     PF["location_of_loss"], PP["location_of_loss"] = PF["fire_risk_location"], {"source": "website_api"}

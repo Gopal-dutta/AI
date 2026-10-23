@@ -853,6 +853,10 @@ def fill_exact_fields(
 
     _fire = repo.get("_profile") == "fire"
     if _fire:
+        from backend.rag.fire_coverage import SCHEDULE_KEY, schedule
+        import json as _coverage_json
+        fields[SCHEDULE_KEY] = _coverage_json.dumps(schedule(repo), ensure_ascii=False)
+        prov[SCHEDULE_KEY] = {"source": "repo:multi"}
         fill_fire_fields(repo, fields, prov)
 
     # ── Structured policy pass (AI-first) ─────────────────────────────────
@@ -1169,7 +1173,14 @@ def pick_loss_item_list(repo: Dict[str, Any], prefer_source: str = "") -> Option
         if keep is not None:
             return _with_recorded_conditions(keep, cands), prefer_source
     if fire_repo(repo):
-        rank = lambda c: (-_loss_list_score(c), -len(c.get("value") or []))
+        # A fragmented, garbled serial list must not outrank a coherent damage
+        # inventory merely because it was extracted into more rows.
+        def rank(c):
+            source_doc = _docs.get(str(c.get("source") or "")) or {}
+            quality = str((source_doc.get("fields") or {}).get("transcription_quality") or "").lower()
+            contradictory = sum(str(r.get("verification_status") or "").upper() == "CONFLICTED"
+                                for r in c.get("value") or [] if isinstance(r, dict)) >= 2
+            return quality == "garbled" and contradictory, -_loss_list_score(c), -len(c.get("value") or [])
         best = min(cands, key=lambda c: (rank(c), content_key(repo, str(c.get("source") or ""))))
         tied = [c for c in cands if c is not best and rank(c) == rank(best)
                 and _item_keys(c.get("value")) != _item_keys(best.get("value"))]
@@ -1856,6 +1867,12 @@ def excess_inventory_lines(record: List[Dict[str, Any]]) -> List[str]:
         if ln not in lines:
             lines.append(ln)
     return lines
+
+
+def recorded_excess_candidates(source_file: str, pages: List[dict]) -> List[dict]:
+    """Read documentary candidates through the existing policy adapter boundary."""
+    from backend.policy_engine import adapter
+    return adapter.recorded_excess_candidates(source_file, pages)
 
 
 def project_excess(repo: Dict[str, Any], fields: Dict[str, str], prov: Dict[str, Any]) -> None:
@@ -3682,7 +3699,11 @@ def scalar_conflicts(repo: Dict[str, Any], fields: Dict[str, str],
         shown: Dict[Any, str] = {}
         for v, src in cands:
             if key == "date_of_loss":
-                k = _date_key(v)
+                if fire_repo(repo):
+                    from backend.rag.fire_source_review import date_key
+                    k = date_key(v)
+                else:
+                    k = _date_key(v)
                 disp = "%02d-%02d-%04d" % (k[2], k[1], k[0]) if k else ""
             else:
                 k = re.sub(r"[\W_]+", "", str(v or "")).upper() or None
@@ -3771,6 +3792,11 @@ def reconcile_facts(repo: Dict[str, Any], fields: Dict[str, str],
     _ids = [r for r in ER.identifier_readings(_passages, repo.get("_page_kinds")) if len(r.get("readings") or []) > 1]
     _events = ER.event_conflicts(ER.event_readings(repo, _passages))
     notes += ER.identifier_notes(_ids) + ER.event_notes(_events) + reference_conflicts(repo, fields, prov)
+    if fire_repo(repo):
+        from backend.rag.fire_source_review import reconcile
+        # These additional OCR/equipment checks belong to Fire ILA Release
+        # Review, not the common FSR/LOR conflict gate.
+        fields["_fire_source_review_notes"] = _json.dumps(reconcile(repo, fields), ensure_ascii=False)
     notes += ["AMOUNT_UNVERIFIED: %s read as %s from %s - %s - requires confirmation"
               % (u.get("field"), u.get("value"), u.get("source"), str(u.get("reason") or "").replace(";", ","))
               for u in _json_or(fields.get(ER.UNVERIFIED_AMOUNTS_KEY)) or [] if isinstance(u, dict)]
@@ -4247,7 +4273,11 @@ APPOINTMENT_KEY = "_appointment_evidence"          # the appointment mail's own 
 INCIDENT_LOCATIONS_KEY = "_incident_locations"     # claim documents' place-of-incident readings
 CLAIM_BILL_CHECK_KEY = "_claim_bill_check"         # the claim bill's arithmetic (surveyor only)
 _VERIFY_NOT_RE = re.compile(r"\b(?:physically\s+)?not\s+(?:been\s+)?(?:physically\s+)?verified\b|"
-                            r"\bunverified\b|\bnot\s+physically\s+(?:seen|inspected|checked)\b", re.I)
+                            r"\bunverified\b|\bnot\s+physically\s+(?:seen|inspected|checked)\b|"
+                            r"\bunavailable\b|\bnot\s+available\b|\bremoved\s+before\s+(?:our\s+)?inspection\b|"
+                            r"\btook\s+away\s+the\s+damaged\b|"
+                            r"\b(?:broken|damaged|original)\s+(?:panels?|modules?|plates?)\s+"
+                            r"(?:were\s+)?(?:taken|carried)\s+away\b", re.I)
 _VERIFY_PART_RE = re.compile(r"\b(?:partly|partially)\s+(?:physically\s+)?verified\b", re.I)
 _VERIFY_YES_RE = re.compile(r"\bphysically\s+verified\b|\bverified\s+(?:physically|during|at\s+the\s+time)\b", re.I)
 _VERIFY_PHRASE_RE = re.compile(r"\(?\s*(?:physically\s+)?(?:not\s+(?:been\s+)?(?:physically\s+)?verified|"
@@ -4278,10 +4308,33 @@ def _layout_only_edit(p: Any, value: Any) -> bool:
     return norm(p.get("original_value")) == norm(value)
 
 
+# Source roles (source_roles._SIGNALS) of a document that records the insured's OWN loss or property.
+_CLAIM_SIDE_ROLES = {"CLAIM_INTIMATION", "INCIDENT_ACCOUNT", "SURVEY_OBSERVATION", "STATEMENT_CONTENT",
+                     "MEETING_RECORD", "FORMAL_CLAIM", "REPAIR_ESTIMATE", "TECHNICAL_REPORT", "POLICE_RECORD",
+                     "INVENTORY", "FINANCIAL_DOCUMENT", "CARGO_TALLY", "MOVEMENT_RECORD"}
+# Extraction fields only a statement or an inspection held at the site (a panchanama) records.
+_CLAIM_SIDE_FIELDS = ("statement_by", "statement_summary", "statement_date", "held_in_presence_of",
+                      "place_held_at")
+
+
+def records_insured_loss(repo: Dict[str, Any], name: str) -> bool:
+    """True when the document positively records THIS insured's loss or property: a claim-side
+    source role, or the record of a statement / an inspection held at the site. A newspaper's
+    account of an area's storm damage (no such role, no such record) never is -- its trees,
+    crops and roofs are never the insured's affected property."""
+    d = (repo.get("documents") or {}).get(name) or {}
+    f = d.get("fields") or {}
+    return bool(set(d.get("source_roles") or ()) & _CLAIM_SIDE_ROLES
+                or any(str(f.get(k) or "").strip() for k in _CLAIM_SIDE_FIELDS))
+
+
 def _fire_source_item_rows(repo: Dict[str, Any], fields: Dict[str, Any],
-                           prov: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """The affected-item rows AS EXTRACTED from the one list the report prints (never
-    re-parsed from text): stable row identity (document#position), group, item,
+                           prov: Dict[str, Any], *, include_supplementary: bool = True) -> List[Dict[str, Any]]:
+    """Selected loss rows plus distinct sourced damage components for Fire.
+
+    Quantities/specifications of overlapping items are never combined or added.
+    Surveyor/API tables remain protected. Rows are never re-parsed from prose:
+     stable row identity (document#position), group, item,
     specification, quantity + unit (raw), the condition as the list records it, the
     verification status the list states, and other documents' condition of the same
     item with their attribution. [] when the printed list is not the structured one
@@ -4301,11 +4354,18 @@ def _fire_source_item_rows(repo: Dict[str, Any], fields: Dict[str, Any],
     from backend.rag.source_roles import property_evidence
     from backend.rag.report_text import CLIENT_DOC_LABELS
     own = [r for r in ((doc.get("fields") or {}).get("item_quantities") or [])
-           if isinstance(r, dict) and property_evidence(r, doc)["relationship"] == "DAMAGED_PROPERTY"]
+           if isinstance(r, dict) and property_evidence(r, doc)["relationship"] == "DAMAGED_PROPERTY"
+           and str(r.get("equipment_role") or "").upper() not in ("REPLACEMENT", "UNAFFECTED")]
     # another document's recorded DAMAGE of an item of the same name: attributed,
     # never merged as a row; a row that is not affected property (safe / intact
     # stock) is a different item and lends no condition
     others: Dict[str, List[Tuple[str, str]]] = {}
+    unavailable_evidence: Dict[str, List[Dict[str, Any]]] = {}
+    def equipment_key(row):
+        key = _item_key(row)
+        if re.search(r"\b(?:solar|pv)\b", key) and re.search(r"\b(?:panels?|modules?|plates?)\b", key):
+            return "solar pv modules"
+        return key
     schedule = _schedule_docs(repo)
     for c in repo_get_all(repo, "item_quantities"):
         s = str(c.get("source") or "")
@@ -4316,6 +4376,9 @@ def _fire_source_item_rows(repo: Dict[str, Any], fields: Dict[str, Any],
             if not isinstance(r, dict) or property_evidence(r, odoc)["relationship"] != "DAMAGED_PROPERTY":
                 continue
             cond = str(r.get("condition") or r.get("damage") or "").strip().rstrip(".")
+            if verification_status(cond, r.get("context")) == "NOT_PHYSICALLY_VERIFIED":
+                unavailable_evidence.setdefault(equipment_key(r), []).append(
+                    {"document": s, "page": c.get("pages"), "condition": cond, "context": r.get("context")})
             if cond and _item_key(r):
                 lbl = CLIENT_DOC_LABELS.get(str(c.get("doc_type") or "").upper())
                 others.setdefault(_item_key(r), []).append(
@@ -4349,17 +4412,38 @@ def _fire_source_item_rows(repo: Dict[str, Any], fields: Dict[str, Any],
                               not in ("null", "none", "n/a", "na", "-")), "")
         name, cat = g("item", "name", "description"), g("category", "group")
         cond_raw = g("condition", "damage")
-        status = verification_status(cond_raw) or verification_status(cat)
+        status = verification_status(cond_raw, cat, g("context"))
+        extracted_status = str(r.get("verification_status") or "").upper()
+        if extracted_status in ("NOT_PHYSICALLY_VERIFIED", "PHYSICALLY_VERIFIED", "PARTLY_VERIFIED"):
+            status = extracted_status
+        unavailable = unavailable_evidence.get(equipment_key(r), [])
+        verification_conflicted = bool(unavailable and status in ("PHYSICALLY_VERIFIED", "PARTLY_VERIFIED"))
+        if unavailable and not status:
+            status = "NOT_PHYSICALLY_VERIFIED"
         cond = re.sub(r"\s{2,}", " ", _VERIFY_PHRASE_RE.sub(" ", cond_raw)).strip(" ;,-")
-        extra = []
+        # every DISTINCT condition the documents record for the item, plainly: a condition
+        # another one already says ('damaged' beside 'damaged due to windstorm') is dropped,
+        # and which document records which stays on the row (condition_sources), never as
+        # '(as recorded in ...)' in the printed cell
+        extra, sources = [], []
         for c2, lbl in others.get(_item_key(r), []):
             if c2.lower() not in cond.lower() and not verification_status(c2):
-                extra.append("%s (as recorded in %s)" % (c2, lbl))
+                extra.append(c2)
+                sources.append({"condition": c2, "document": lbl})
+        conds = list(dict.fromkeys(x for x in [cond] + extra if x))
+        _stems = [{w[:5] for w in re.findall(r"[a-z]+", c.lower()) if len(w) > 2} for c in conds]
+        # the row's own recorded condition always prints first; another document's adds only
+        # what no other condition already says
+        conds = [c for k, c in enumerate(conds) if (k == 0 and cond) or not any(
+            k != j and _stems[k] and (_stems[k] < _stems[j] or (_stems[k] == _stems[j] and j < k))
+            for j in range(len(conds)))]
+        joined = "; ".join(c[:1].upper() + c[1:] for c in conds)
         row = {"row_id": "%s#%d" % (src, i + 1), "source_document": src, "source_page": pages,
                "source_index": i + 1, "group": cat, "item": name,
                "specification": g("specification", "spec", "model", "make_model"),
                "quantity": g("quantity", "qty"), "unit": g("unit", "uom"),
-               "condition": "; ".join(x for x in [cond] + list(dict.fromkeys(extra)) if x),
+               "condition": joined,
+               "condition_sources": sources,
                "condition_basis": "as_recorded", "verification_status": status,
                # words the extraction itself flagged as probable misreadings (kept, never replaced)
                "reading_uncertain": [str(w) for w in (r.get("reading_uncertain") or [])
@@ -4372,6 +4456,10 @@ def _fire_source_item_rows(repo: Dict[str, Any], fields: Dict[str, Any],
         reading = re.sub(r"\s+", " ", str(r.get("source_text") or "")).strip()
         unsure = [str(w).strip() for w in (r.get("translation_uncertain") or [])
                   if isinstance(w, str) and w.strip()][:6] if isinstance(r.get("translation_uncertain"), list) else []
+        if unavailable:
+            row["verification_evidence"] = unavailable
+        if verification_conflicted:
+            row["verification_conflicted"] = True
         if reading:
             row["source_text"] = reading
             row["source_english"] = " | ".join(re.sub(r"\s+", " ", str(r.get(k))).strip() for k in (
@@ -4380,6 +4468,42 @@ def _fire_source_item_rows(repo: Dict[str, Any], fields: Dict[str, Any],
         if unsure:
             row["translation_uncertain"] = unsure
         out.append(row)
+    if include_supplementary and fire_repo(repo):
+        # Add only clearly distinct damage components. Shared identity words
+        # make a candidate a reconciliation question, never an automatic union.
+        # Each added row keeps its own source, quantity and verification status.
+        from backend.rag.narrative_guard import _tkey
+        from backend.rag.statement_fidelity import statement_views, HUMAN_APPROVED, AUTO_VERIFIED, COMPLETE
+        views = statement_views(fields, prov)
+        verified_docs = {str(v["record"].get("source_document") or "") for v in views
+                         if v.get("verification") in (HUMAN_APPROVED, AUTO_VERIFIED) and v.get("content") == COMPLETE}
+        pending = {d["document"] for d in statement_detection(repo)} - verified_docs
+        pending |= {str(v["record"].get("source_document") or "") for v in views
+                    if v.get("verification") not in (HUMAN_APPROVED, AUTO_VERIFIED) or v.get("content") != COMPLETE}
+        def identity(row):
+            return {_tkey(w) for w in re.findall(r"[a-z]+", str(row.get("item") or "").lower())
+                    if w not in ("the", "damaged", "original", "associated", "supporting")}
+        identities = [identity(r) for r in out]
+        for candidate in sorted(repo_get_all(repo, "item_quantities"),
+                                key=lambda c: content_key(repo, str(c.get("source") or ""))):
+            document_name = str(candidate.get("source") or "")
+            if not document_name or document_name == src or document_name in schedule or document_name in pending:
+                continue
+            # only a document recording THIS insured's loss lends a component: a newspaper
+            # report of storm damage in the area never makes trees, crops or other people's
+            # roofs the insured's affected property
+            if not records_insured_loss(repo, document_name):
+                continue
+            candidate_fields = dict(fields, **{AFFECTED_ITEMS_STRUCTURED_KEY: document_name})
+            for extra_row in _fire_source_item_rows(repo, candidate_fields, prov, include_supplementary=False):
+                words = identity(extra_row)
+                if not words or any(words & other for other in identities):
+                    continue
+                if re.match(r"\s*(?:new|replacement)\b", str(extra_row.get("item") or ""), re.I):
+                    continue
+                extra_row["supplementary_component"] = True
+                out.append(extra_row)
+                identities.append(words)
     return out
 
 
@@ -4521,9 +4645,18 @@ def statement_detection(repo: Dict[str, Any]) -> List[Dict[str, Any]]:
     statement (its maker, date or content), whatever any transcription did."""
     schedule = _schedule_docs(repo)
     out = []
+    # The printed eyewitness field on a survey form is not a missing quotation.
+    from backend.rag.narrative_guard import passages_from_bundle
+    from backend.rag.statement_fidelity import statement_source_role
+    source_texts = {}
+    if fire_repo(repo):
+        for d, _, text in passages_from_bundle(str(repo.get("_cache_bundle") or "")):
+            source_texts[d] = source_texts.get(d, "") + "\n" + text
     _order = (lambda kv: content_key(repo, kv[0])) if fire_repo(repo) else (lambda kv: kv[0])
     for name, doc in sorted((repo.get("documents") or {}).items(), key=_order):
         if name in schedule or not isinstance(doc, dict):
+            continue
+        if source_texts.get(name) and statement_source_role(source_texts[name]):
             continue
         f = doc.get("fields") or {}
         sig = [k.replace("_", " ") for k in ("statement_by", "statement_date", "statement_summary")
@@ -4901,6 +5034,10 @@ def apply_fire_policy(repo: Dict[str, Any], ps: Dict[str, Any],
     import json as _json
     ps = ps or {}
     src = {"source": "repo:policy_structure"}
+    from backend.rag.fire_coverage import SCHEDULE_KEY, schedule
+    fields[SCHEDULE_KEY] = _json.dumps(schedule({"documents": {"policy_structure": {
+        "fields": {"policy_structure": ps}}}}), ensure_ascii=False)
+    prov[SCHEDULE_KEY] = dict(src)
     notes: List[str] = []
     cands: List[Dict[str, Any]] = []
 

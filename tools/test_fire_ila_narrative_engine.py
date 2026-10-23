@@ -527,11 +527,11 @@ def secs(circ="", nature="", obs=(), cause="", purview_extra="", items="", claim
 ROWS = [{"item": "HT Bushing", "quantity": "3 Nos", "condition": "Broken", "specification": "63 kVA transformer"},
         {"item": "Transformer oil", "condition": "Leaked"},
         {"item": "LT Terminal Box", "quantity": "1 No", "condition": "Bend"}]
-clean = secs(circ="As reported in the claim intimation, on 28-09-2026 a loaded truck hit the transformer pole.",
-             nature="The HT bushings of the 63 kVA transformer were broken and its oil leaked, as recorded in the "
-                    "joint inspection report.",
-             obs=["As recorded in the joint inspection report, the LT terminal box was bent."],
-             cause="The claim documents report that a truck hit the transformer pole; the peril requires "
+# 2026-10-22: a consistent report states the facts, never organised around document names
+clean = secs(circ="On 28-09-2026, a loaded truck reportedly hit the transformer pole.",
+             nature="The HT bushings of the 63 kVA transformer were broken and its oil leaked.",
+             obs=["The LT terminal box was bent."],
+             cause="It is reported that a truck hit the transformer pole; the peril requires "
                    "confirmation.",
              purview_extra="Warranted that T&D lines are not covered - its application to this loss requires "
                            "confirmation.",

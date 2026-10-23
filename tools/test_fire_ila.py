@@ -614,12 +614,12 @@ def _run():
     ok(claim_rows["DATE OF SURVEY"] == "10-09-2026",
        "Claim Details survey date formatted, nothing appended to the API date")
     ok(claim_rows["CAUSE OF LOSS"] == "Fire", "Claim Details cause is one-line API value")
-    # LOSS CLAIMED is the FORMAL claim (the fixture's claim bill, which happens to
-    # equal the intimated estimate); the estimate itself is the Insured's Claim sentence
+    # LOSS CLAIMED is the case record's estimated loss (API estimatedLoss); it is also
+    # the Insured's Claim sentence's figure
     ok(claim_rows["LOSS CLAIMED"] == "Rs. 14,50,000" and list(claim_rows)[-2:] == ["LOSS CLAIMED",
                                                                                  "PROVISION AMOUNT"]
        and "ESTIMATED LOSS (AS INTIMATED)" not in claim_rows,
-       "Claim Details: LOSS CLAIMED (the claim bill) then PROVISION AMOUNT, no estimate row")
+       "Claim Details: LOSS CLAIMED (the case record's estimate) then PROVISION AMOUNT, no estimate row")
     ok(claim_rows["PROVISION AMOUNT"] == "To Be Filled By User",
        "Claim Details provision placeholder")
 
@@ -697,8 +697,8 @@ def _run():
         _t = _intro(_r)
         ok(not re.search(r"(?<![a-z])(his|her)(?![a-z])", _t) and "we met" not in _t,
            "introduction: no pronoun guessed from a title, nobody 'met': %r" % _t)
-    ok(_intro({}) == "A written statement was obtained (its maker is not named in the statement)" + _Q,
-       "introduction: no maker recorded -> nobody named")
+    ok(_intro({}) == "A written statement was obtained" + _Q,
+       "introduction: no maker recorded -> nobody named, and no client-facing note about it")
     _hi = _intro({"speaker_role": "Insured", "source_language": "Hindi", "statement_date": "06/10/2026"})
     ok(_hi == "The written statement of the insured was obtained" + _Q and "06-10-2026" not in _hi,
        "introduction: the date and the language stay in the record, never a printed line")
@@ -745,7 +745,7 @@ def _run():
        and "Rs. 7,50,000" not in sections_by_key["insured_claim"]["paras"][0],
        "Insured's Claim does not use policy SI as claimed-content total")
     ok("To Be Filled By User" in sections_by_key["provision"]["paras"][0],
-       "Provision reserve placeholder")
+       "Provision reserve placeholder (visible, red, flagged before FINAL)")
     ok("12-09-2026" in sections_by_key["status"]["paras"][0], "Status uses API LOR date")
 
     ok(Path(pdf).exists() and Path(pdf).stat().st_size > 5000, "PDF generated")

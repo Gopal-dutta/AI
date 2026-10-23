@@ -298,8 +298,8 @@ ok("; and Qzee Lal, Store Keeper, and recorded the statement of Qzam Rao," in i2
 i3 = SF.introduction(REC, [], "M/s. Qzalpha Power Supply Limited")
 ok(i3 == "The written statement of Qzam Rao, Senior Executive, was obtained, as per which the sequence of loss is "
          "quoted as under:", "H3 no attendee record: the written statement 'was obtained'")
-ok(SF.introduction({}, []).startswith("A written statement was obtained (its maker is not named"),
-   "H4 no maker recorded: nobody named")
+ok(SF.introduction({}, []) == "A written statement was obtained, as per which the sequence of loss is quoted as under:",
+   "H4 no maker recorded: nobody named, no client-facing note about it")
 ok(SF.introduction(REC, MET, "M/s. Q", recorded=True, first=False).startswith("We also recorded the statement of"),
    "H5 a second statement has its own introduction")
 ok(all("क्यूज़ेड" not in x and not re.search(r"\b(?:his|her)\b", x) for x in (i1, i2, i3)),

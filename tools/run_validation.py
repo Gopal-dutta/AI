@@ -36,6 +36,8 @@ def source_files():
     for folder in ('backend', 'frontend', 'tools', 'tests'):
         paths.update(p.relative_to(ROOT) for p in (ROOT/folder).rglob('*.py')
                      if '__pycache__' not in p.parts)
+    # task-owned offline test fixtures (frozen source snapshots the suites read)
+    paths.update(p.relative_to(ROOT) for p in (ROOT/'tools'/'fixtures').rglob('*.json'))
     return sorted(p for p in paths if p.parts[0] in ('backend', 'frontend', 'tools', 'tests', 'docs', 'assets')
                   or p.name in ('CLAUDE.md', 'POLICY_ENGINE_PLAN.md', 'POLICY_ENGINE_CHANGELOG.md',
                                 'Logo AKG.jpeg', 'Header.jpeg', 'Footer.png', 'Stamp.jpg', 'Clauses.txt'))
@@ -97,8 +99,13 @@ def main():
         target = sandbox/p
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT/p, target)
-    # Tests of .env precedence need a file, never the user's secrets.
-    (sandbox/'.env').write_text('# Offline validation: no credentials\n', encoding='utf-8')
+    # Tests of .env precedence need a file, never the user's secrets: only the provider
+    # SELECTION line (no key) is carried over, so the configuration guard reads the real choice.
+    real_env = ROOT/'.env'
+    selection = [ln.strip() for ln in (real_env.read_text(encoding='utf-8', errors='ignore').splitlines()
+                                       if real_env.exists() else []) if ln.startswith('CLOUD_LLM_PROVIDER=')][:1]
+    (sandbox/'.env').write_text('# Offline validation: no credentials\n' + ''.join(s + '\n' for s in selection),
+                                encoding='utf-8')
     # A few audit primitives record git HEAD. Give them an isolated repository.
     subprocess.run(['git', 'init', '-q', str(sandbox)], check=True)
     subprocess.run(['git', '-c', 'user.name=Offline Validation', '-c', 'user.email=offline@example.invalid',

@@ -85,8 +85,25 @@ def statement_source_role(src: str) -> str:
     """'' when the text may be a statement; else what it is instead ('notice').
     Only AFFIRMATIVE evidence decides: a form / notice title at its head, no
     statement title and no first-person account."""
-    head = str(src or "").strip()[:300]
-    if testimony_title(head) or len(_FIRST_PERSON.findall(str(src or ""))) >= 2:
+    text = str(src or "").strip()
+    # A survey form's printed question is not a statement title. Letterheads
+    # can push that form well beyond the first 300 characters.
+    without_prompt = re.sub(
+        r"occurrence\s+of\s+loss\s*/?\s*(?:<[^>]+>\s*)*statement\s+of\s+eyewitness",
+        "", text, flags=re.I)
+    survey_cells = re.findall(
+        r"survey\s+particulars|total\s+project\s+capacity|solar\s+panel\s+supplier|"
+        r"rating\s+of\s+individual|points\s+discussed\s+and\s+agreed", without_prompt, re.I)
+    standalone = re.search(
+        r"(?:^|\n)\s*(?:#{1,4}\s*)?(?:written\s+|witness\s+)?"
+        r"(?:statement|deposition|affidavit|\u092c\u092f\u093e\u0928)\s*(?:of\s+[^\n<]+)?\s*(?:$|\n)",
+        without_prompt, re.I)
+    firsthand = len(re.findall(r"\bI\s+(?:was|am|saw|heard|noticed|found|went|called|have|had|observed)\b",
+                               without_prompt)) >= 2
+    if len(set(x.lower() for x in survey_cells)) >= 2 and not standalone and not firsthand:
+        return "survey form"
+    head = without_prompt[:300]
+    if testimony_title(head) or len(_FIRST_PERSON.findall(without_prompt)) >= 2:
         return ""
     return "notice" if _FORM_HEAD.search(head) else ""
 COVERAGE_MIN = 1.0
@@ -193,7 +210,10 @@ def check(record: Dict[str, Any], src: str, from_image: bool) -> Dict[str, Any]:
     out["structure"] = structure_findings(record, src)
     if out["structure"]:
         out["contract"] = FAIL
-    out["status"] = (VERIFIED if not out["structure"] and all(out.get(k) == PASS for k in (
+    out["review_hints"] = review_hints(record, src)
+    uncertain = any(h["code"] in ("EQUIPMENT_RATING_AMBIGUOUS", "PROPER_NAME_READINGS_DIFFER",
+                                  "TRANSLATION_GRAMMAR_REVIEW") for h in out["review_hints"])
+    out["status"] = (VERIFIED if not out["structure"] and not uncertain and all(out.get(k) == PASS for k in (
         "complete_source_coverage", "transcription_fidelity", "translation_fidelity"))
         else REQUIRES)
     return out
@@ -276,6 +296,25 @@ def structure_findings(record: Dict[str, Any], src: str = "") -> List[Dict[str, 
         out.append({"code": "UNTRANSLATED_IN_ENGLISH",
                     "detail": "the English text%s still carries %d word(s) in the source script: '%s'" % (
                         " (page %s)" % page if page else "", len(words), " ".join(words[:8]))})
+    # Do not repair a malformed critical date by guessing its century/year.
+    # This also catches OCR that faithfully survives English-to-English copying.
+    from datetime import date
+    for value in (record.get("transcription_original"), record.get("translation_english")):
+        for m in re.finditer(r"(?<![\d/.-])(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?!\d)", str(value or "")):
+            day, month, year = m.groups()
+            try:
+                if len(year) == 3:
+                    raise ValueError("three-digit year")
+                date(int(year) + (2000 if len(year) == 2 else 0), int(month), int(day))
+            except ValueError:
+                finding = {"code": "INVALID_STATEMENT_DATE",
+                           "detail": "'%s' is not a valid complete date; compare with the source page" % m.group()}
+                if finding not in out:
+                    out.append(finding)
+    if re.search(r"\bQuote\b.*?\bUnquote\b|(?m:^\s*(?:Quote|Unquote)\s*$)",
+                 str(record.get("translation_english") or ""), re.I | re.S):
+        out.append({"code": "EMBEDDED_QUOTATION_MARKERS",
+                    "detail": "quotation delimiters belong to the renderer, not the statement body"})
     return out
 
 
@@ -306,6 +345,23 @@ def review_hints(record: Dict[str, Any], src: str = "") -> List[Dict[str, str]]:
                                  line of the source may not have been read"""
     out: List[Dict[str, str]] = []
     texts = " \n".join(str(record.get(k) or "") for k in ("transcription_original", "translation_english"))
+    for reading in dict.fromkeys(re.findall(r"\b[SOIlBZ]\s*(?:HP|kW|kVA|MW)\b", texts + "\n" + src, re.I)):
+        out.append({"code": "EQUIPMENT_RATING_AMBIGUOUS",
+                    "detail": "'%s' contains a letter where a numeric rating is expected; compare the "
+                              "source image and corroborating equipment evidence, without guessing a digit" % reading})
+    english = str(record.get("translation_english") or "")
+    if re.search(r"\bour own said\b|\bhere have our\b", english, re.I):
+        out.append({"code": "TRANSLATION_GRAMMAR_REVIEW",
+                    "detail": "Literal source word order may have distorted the English meaning; review the "
+                              "complete translation against the original language."})
+    company_names = re.findall(r"\b([A-Z][a-z]+(?:\s+Energ\w+)?)\s+Company\b", english)
+    name_variants = any(a.split()[0].lower() != b.split()[0].lower() and
+                        difflib.SequenceMatcher(None, a.split()[0].lower(), b.split()[0].lower()).ratio() >= 0.65
+                        for i, a in enumerate(company_names) for b in company_names[i + 1:])
+    if name_variants:
+        out.append({"code": "PROPER_NAME_READINGS_DIFFER",
+                    "detail": "Company names have different readings (%s); retain the source words and "
+                              "confirm the identity and spelling from corroborating evidence." % ", ".join(dict.fromkeys(company_names))})
     for m in _REG_RE.finditer(texts):
         if m.group(1).upper() not in _IN_STATE_CODES and m.group(3):
             r = "%s-%s-%s-%s" % (m.group(1).upper(), m.group(2), m.group(3).upper(), m.group(4))
@@ -616,8 +672,14 @@ _ROLE_WORD_RE = re.compile(
     r"secretary|president)\b", re.I)
 
 
+# a KINSHIP word names a relation to someone the record does not name: never a person's
+# name ('The written statement of Mother') and, without its possessor, no description
+_KIN_RE = re.compile(r"\b(?:mother|father|son|daughter|wife|husband|brother|sister|uncle|aunt|"
+                     r"nephew|niece|grand(?:son|daughter|father|mother)|(?:son|daughter)-in-law|"
+                     r"relative|family\s+member)\b", re.I)
 _LATIN_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z .'\-]{1,60}$")
-_SELF_NAME_RE = re.compile(r"^\s*(?:I|My\s+name\s+is)\s*,?\s+(?:Mr\.?\s+|Mrs\.?\s+|Ms\.?\s+|Shri\s+|Smt\.?\s+)?"
+_SELF_NAME_RE = re.compile(r"^\s*(?:(?i:(?:respected\s+|dear\s+)?(?:sir|madam)(?:\s*/\s*madam)?)\s*[,:]?\s*)?"
+                           r"(?:I|My\s+name\s+is)\s*,?\s+(?:Mr\.?\s+|Mrs\.?\s+|Ms\.?\s+|Shri\s+|Smt\.?\s+)?"
                            r"((?:[A-Z][a-z]+)(?:\s+[A-Z][a-z]+){0,3})(?=[\s,]+(?:[a-z]|S/O|D/O|W/O)|\s*,|$)")
 
 
@@ -627,10 +689,53 @@ def maker_name_latin(rec: Dict[str, Any]) -> str:
     person ('I Qzam Rao am working ...'); '' when neither -- a source-script name is
     never printed in an English report, and no name is borrowed from another document."""
     nm = re.sub(r"\s+", " ", str((rec or {}).get("speaker_name") or "")).strip(" .,;")
-    if nm and _LATIN_NAME_RE.match(nm) and not _ROLE_WORD_RE.search(nm):
+    if nm and _LATIN_NAME_RE.match(nm) and not (_ROLE_WORD_RE.search(nm) or _KIN_RE.search(nm)):
         return nm
-    m = _SELF_NAME_RE.match(str((rec or {}).get("translation_english") or ""))
-    return m.group(1).strip() if m and not _ROLE_WORD_RE.search(m.group(1)) else ""
+    en = str((rec or {}).get("translation_english") or "")
+    m = _SELF_NAME_RE.match(en)
+    if m and not _ROLE_WORD_RE.search(m.group(1)):
+        return m.group(1).strip()
+    return _latin_spelling(nm, en) if nm and re.search(r"[ऀ-ॿ]", nm) else ""
+
+
+# Devanagari consonants -> one Latin class each (aspiration / y / h dropped, as _skel does)
+_DEVA = dict(zip("कखगघङचछजझञटठडढणतथदधनपफबभमरलळवशषस",
+                 "kkggnccjjnttddnttddnppbbmrllvsss"))
+
+
+def _skel(word: str) -> str:
+    """A name word's consonant skeleton, script-blind: 'Ramrao' and 'रामराव' both 'rmr(v)',
+    'Patil' and 'पाटील' both 'ptl' -- vowels, aspiration and y never count."""
+    if re.search(r"[ऀ-ॿ]", word):
+        out = []
+        for i, ch in enumerate(word):
+            if ch in "ंँ":            # anusvara / chandrabindu: m before a labial, else n
+                out.append("m" if word[i + 1:i + 2] in ("प", "फ", "ब", "भ", "म") else "n")
+            else:
+                out.append(_DEVA.get(ch, ""))
+        return "".join(out)
+    w = re.sub(r"[^a-z]", "", word.lower()).replace("ch", "c").replace("sh", "s").replace("ph", "p")
+    w = w.replace("f", "p").replace("w", "v").replace("z", "j").replace("q", "k").replace("x", "ks")
+    return re.sub(r"[aeiouyh]", "", w)
+
+
+def _latin_spelling(name: str, english: str) -> str:
+    """The Latin spelling the statement's OWN English text gives a name its record holds in a
+    source script: the run of as many capitalised words whose consonant skeletons match word
+    for word (difflib ratio >= 0.75, same first consonant). '' when none -- never a guess.
+    ponytail: Devanagari only; add a script's consonant table when another script needs it."""
+    src = [_skel(w) for w in name.split() if _skel(w)]
+    if not src:
+        return ""
+    for run in re.findall(r"[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*", english):
+        words = run.split()
+        for i in range(len(words) - len(src) + 1):
+            cand = words[i:i + len(src)]
+            sk = [_skel(w) for w in cand]
+            if all(s and t and s[0] == t[0] and difflib.SequenceMatcher(None, s, t).ratio() >= 0.75
+                   for s, t in zip(src, sk)):
+                return " ".join(cand)
+    return ""
 
 
 def text_key(i: int) -> str:
@@ -805,6 +910,12 @@ def statement_views(fields: Dict[str, Any], prov: Optional[Dict[str, Any]] = Non
             verification = AUTO_VERIFIED
         else:
             verification = PENDING_REVIEW
+        # A lexical equality check cannot verify an ambiguous equipment rating.
+        # The surveyor's approval remains bound to the exact quotation and source.
+        fidelity_hints = review_hints(rec)
+        if not appr and any(h["code"] in ("EQUIPMENT_RATING_AMBIGUOUS", "PROPER_NAME_READINGS_DIFFER",
+                                          "TRANSLATION_GRAMMAR_REVIEW") for h in fidelity_hints):
+            verification = PENDING_REVIEW
         markers = MARKER_RE.findall(text)
         holes = HOLE_RE.findall(text)
         removed = bool(k in deleted or hidden or (edited and not text.strip()))
@@ -946,6 +1057,8 @@ def maker_description(rec: Dict[str, Any], insured_name: str = "", text: str = "
     core = [w for w in re.findall(r"[a-z]{3,}", ins.lower()) if w not in ("ltd", "limited", "pvt", "private",
                                                                         "the", "and", "company")]
     names_insured = bool(core) and all(w in body.lower() for w in core)
+    if role and _KIN_RE.search(role) and not _ROLE_WORD_RE.search(role):
+        role = ""                        # 'Mother' -- of whom? kept in the record, never a name
     if role and not _ROLE_WORD_RE.search(role):
         # the record names a PERSON where a role belongs: their name, as written (Latin only)
         name, role = (name or (role if _LATIN_NAME_RE.match(role) else "")), ""
@@ -986,8 +1099,9 @@ def introduction(rec: Dict[str, Any], attendees: List[Dict[str, Any]] = (), insu
     if not first:
         if recorded and maker_att:
             return "We also recorded the statement of %s, %s" % (_attendee_text(maker_att, ins), _QUOTED_AS_UNDER)
+        # an unnamed maker is simply not named (the record keeps it), never a client-facing note
         return ("The written statement of %s was also obtained, %s" % (maker, _QUOTED_AS_UNDER) if maker
-                else "A further written statement was obtained (its maker is not named in it), " + _QUOTED_AS_UNDER)
+                else "A further written statement was obtained, " + _QUOTED_AS_UNDER)
     if met:
         listed = [_attendee_text(a, ins) for a in met]
         sep = "; " if any(", " in x for x in listed) else ", "       # items that carry commas
@@ -1000,7 +1114,7 @@ def introduction(rec: Dict[str, Any], attendees: List[Dict[str, Any]] = (), insu
         lead = ""
     if maker:
         return lead + "The written statement of %s was obtained, %s" % (maker, _QUOTED_AS_UNDER)
-    return lead + "A written statement was obtained (its maker is not named in the statement), " + _QUOTED_AS_UNDER
+    return lead + "A written statement was obtained, " + _QUOTED_AS_UNDER
 
 
 if __name__ == "__main__":                                   # self-check, offline
@@ -1031,6 +1145,15 @@ if __name__ == "__main__":                                   # self-check, offli
     v = statement_views(f, {"fire_eyewitness": {"source": "manual"}})[0]
     assert v["verification"] == PENDING_REVIEW and v["approval_rejected"]
     assert text_sha("I saw\n\nsmoke.") == text_sha("I saw smoke.") != text_sha("I saw fire.")
+    # the maker: a kinship word is never a name; a source-script name takes the Latin spelling
+    # the statement's own English text gives it; a salutation before "I, <name>" is no bar
+    _nm = "सुनीता रामराव पाटील"
+    assert maker_description({"speaker_role": "Mother", "translation_english": "We lost panels."}) == ""
+    assert maker_name_latin({"speaker_name": _nm, "translation_english":
+                             "- Sunita Ramrao Patil. The plant is in my son's name, Ganesh Patil."}) == \
+        "Sunita Ramrao Patil"
+    assert maker_name_latin({"speaker_name": _nm, "translation_english": "Qzam Kumar Rao signed."}) == ""
+    assert maker_name_latin({"translation_english": "Sir, I, Qzam Rao, of Qzz village."}) == "Qzam Rao"
     assert testimony_title("STATEMENT OF EYEWITNESS / INSURED") and testimony_title("बयान")
     assert not testimony_title("STOCK STATEMENT - M/s Demo") and not testimony_title("Statement of Accounts")
     # an approval belongs to the source version it was made against
@@ -1073,5 +1196,5 @@ if __name__ == "__main__":                                   # self-check, offli
            "Store Keeper, and recorded the statement of Qzam Rao," in introduction(hin, two, "M/s. D", recorded=True)
     assert introduction(hin, [], "M/s. D").startswith("The written statement of Qzam Rao, Senior Executive, was")
     assert "क्यूज़ेड" not in introduction(hin, rep, "M/s. D", recorded=True)
-    assert introduction({}, []).startswith("A written statement was obtained (its maker is not named")
+    assert introduction({}, []) == "A written statement was obtained, " + _QUOTED_AS_UNDER
     print("statement_fidelity self-check OK")

@@ -87,6 +87,12 @@ def _amount(normalized: Optional[str]) -> Optional[float]:
 # ═════════════════════════════════════════════════════════════════════════════
 # Stored page text (offline: the OCR engine's content-keyed cache, then pdfplumber)
 # ═════════════════════════════════════════════════════════════════════════════
+def recorded_excess_candidates(source_file: str, pages: List[dict]) -> List[dict]:
+    """Documentary excess inventory; no applicability or deductible selection."""
+    from backend.policy_engine.excess import extract_candidates
+    return extract_candidates(source_file, pages)
+
+
 def stored_pages(upload_dir: str, doc_names: List[str],
                  fallback: Optional[Dict[str, List[dict]]] = None) -> Dict[str, List[dict]]:
     """{document: [{page_no, text, method}]} read from what is ALREADY on disk: the OCR

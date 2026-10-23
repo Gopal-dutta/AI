@@ -278,18 +278,22 @@ def test_compose_and_render(f, p):
     ok("2960" not in claim["AFFECTED ITEMS"] and "75 K.W" in claim["AFFECTED ITEMS"],
        "disputed rating not printed as the item's specification")
     obs = S["observations"]["items"]
-    ok(any("differing ratings" in o and "2950 RPM" in o and "2900 RPM" in o for o in obs),
-       "disputed rating reported in Observations with every value")
+    ok(any("technical rating remains subject to verification" in o for o in obs),
+       "disputed rating receives a concise material qualification")
+    rating_review = next(x["value"] for x in m["provenance"] if x["field"] == "Observations: differing ratings")
+    ok("2950 RPM" in rating_review and "2900 RPM" in rating_review,
+       "every disputed reading remains available in review provenance")
     ok("eyewitness" not in S, "no statement -> no eyewitness section")
     ok("To Be Filled By User" == claim["PROVISION AMOUNT"], "provision amount stays manual")
-    ok(pur["INSURABLE INTEREST"] == "To Be Filled By User", "insurable interest stays manual")
+    ok(pur["INSURABLE INTEREST"] == "To Be Filled By User",
+       "unresolved insurable interest stays a visible manual slot")
     ok("an estimated loss of Rs. 41,000" in S["insured_claim"]["paras"][0]
        and "provisional" not in json.dumps(m, ensure_ascii=False), "'estimated', never 'provisional'")
     st = S["status"]["paras"][0]
-    # 2026-10-06: no LOR date on record -> the LOR is never said to have been shared
-    # (a mail saying it "will be shared" is not a record that it was).
-    ok(st == R.FIRE_LOR_PENDING,
-       "no lorDate: the LOR is not stated as shared, and no survey / report / loss date is borrowed: %r" % st)
+    # 2026-10-22: STATUS is the ONE standard LOR sentence; with no LOR date on record its
+    # date is the red slot the surveyor completes (never a borrowed date)
+    ok(st == R.FIRE_LOR_STATUS.format(date=R._FIRE_SLOT),
+       "no lorDate: the standard sentence with the red date slot, no survey / report / loss date borrowed: %r" % st)
     for d in ("05-08-2026", "06-08-2026", "03-08-2026"):
         ok(d not in st, f"status never borrows {d}")
     m2 = R.compose_fire_ila(_report(f, p, lor_date="07 Aug 2026"))
@@ -453,8 +457,11 @@ def test_builder_canonical(f, p):
     ok(pur3["PROPERTY (ITEM COVERED)"] == mine, "an edited purview paragraph prints verbatim")
     ok(pol3["TOTAL SUM INSURED"] == "Rs. 5,00,000" and pol3["TYPE OF SHOP"] == "Cold Chain Storage",
        "edited total / type of shop print")
-    ok("Rs. 5,00,000" in [s for s in m3["sections"] if s["key"] == "provision"][0]["paras"][0],
-       "the provision sentence uses the edited total")
+    # 2026-10-23: the provision is the ONE standard reserve sentence; the edited total
+    # prints in TOTAL SUM INSURED (above), never repeated there
+    _prov3 = [s for s in m3["sections"] if s["key"] == "provision"][0]["paras"][0]
+    ok(_prov3 == R.FIRE_PROVISION_TEXT.format(amount="Rs. " + R._FIRE_SLOT) and "5,00,000" not in _prov3,
+       "the provision sentence is the standard wording, never the edited total: %r" % _prov3)
     ok("‘Cold Chain Storage’" in pur3["RISK OCCUPANCY"], "risk occupancy follows the edited type of shop")
     srcs = {x["field"]: x["source"] for x in m3["provenance"]}
     ok(srcs.get("Purview: Property (Item Covered)") == "USER" and srcs.get("Total Sum Insured") == "USER",
@@ -462,11 +469,11 @@ def test_builder_canonical(f, p):
     ok(srcs.get("Purview: Policy Validity") == "DETERMINISTIC", "untouched values keep their provenance")
     # A bullet the surveyor deleted never comes back (here: the ratings line).
     obs = [x for x in shown["fire_observations_final"].split("\n") if x.strip()]
-    ok("differing ratings" in obs[-1], "the deterministic ratings line is on screen")
+    ok("technical rating remains subject to verification" in obs[-1], "the deterministic ratings line is on screen")
     items4 = [s for s in R.compose_fire_ila(_report_from(dict(
         shown, fire_observations_final="\n".join(obs[:-1])), prov))["sections"]
         if s["key"] == "observations"][0]["items"]
-    ok(len(items4) == len(obs) - 1 and not any("differing ratings" in i for i in items4),
+    ok(len(items4) == len(obs) - 1 and not any("technical rating remains subject to verification" in i for i in items4),
        "a deleted observation bullet never comes back")
 
 
@@ -480,7 +487,9 @@ def test_verification(f, p):
     S = {s["key"]: s for s in m["sections"]}
     claim = {r["label"]: r["value"] for r in S["claim_details"]["rows"]}
     ok(claim["AFFECTED ITEMS"] == typed, "the surveyor's reading prints as typed")
-    line = next(o for o in S["observations"]["items"] if "differing ratings" in o)
+    ok(any("technical rating remains subject to verification" in o for o in S["observations"]["items"]),
+       "client findings use a concise verification qualification")
+    line = next(x["value"] for x in m["provenance"] if x["field"] == "Observations: differing ratings")
     ok("2960" not in line and "2980 RPM (" in line, "the misread of that document is dropped: %r" % line)
     # (2026-10-16, filename safety: each document by what its content is, never its file name)
     ok("2950 RPM (claim intimation)" in line and "2900 RPM (" in line
@@ -638,12 +647,13 @@ def test_real_case():
        "04118: the documents' place of loss (the insured premises) stated beside it, open")
     ok("Raman" in S["preamble"]["paras"][0], "04118: survey at the repairer, named as such")
     ok("1455" not in claim["AFFECTED ITEMS"], "04118: the disputed 1455 RPM is not printed as fact")
-    ok(any("1440 RPM" in o and "1400 RPM" in o and "1485 RPM" in o for o in S["observations"]["items"]),
-       "04118: RPM discrepancy reported with every source")
+    _rr = next((x["value"] for x in m["provenance"] if x["field"] == "Observations: differing ratings"), "")
+    ok("1440 RPM" in _rr and "1400 RPM" in _rr and "1485 RPM" in _rr,
+       "04118: RPM discrepancy kept with every source in the review provenance")
     ok("eyewitness" not in S, "04118: no eyewitness section")
     ok("estimated loss of Rs. 70,000" in S["insured_claim"]["paras"][0], "04118: estimated wording")
-    ok(S["status"]["paras"][0] == R.FIRE_LOR_PENDING,
-       "04118: no lorDate -> the LOR is not stated as shared")
+    ok(S["status"]["paras"][0] == R.FIRE_LOR_STATUS.format(date=R._FIRE_SLOT),
+       "04118: no lorDate -> the standard sentence with the red date slot")
     # the Fire ILA prints the case record's survey date as it stands (CLAUDE.md 6.5): a
     # stale expectation of the earlier attribution rule, updated (it only ran on storage)
     ok(claim["DATE OF SURVEY"] == "22-09-2026", "04118: survey date as recorded: %r" % claim["DATE OF SURVEY"])

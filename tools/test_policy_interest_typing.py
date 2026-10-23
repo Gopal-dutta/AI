@@ -202,9 +202,11 @@ def p3():
     ok(any("(limit, any one accident / any one year)" in r[0] for r in rows),
        "P3 the applicable row says what its figure is")
     prov = [s for s in model["sections"] if s["key"] == "provision"][0]["paras"][0]
-    ok("limit, any one accident / any one year" in prov and "states no separate insured amount" in prov
-       and "sum insured" not in prov.lower(),
-       "P3 the provision paragraph states the limit, not an 'applicable Sum Insured'")
+    # 2026-10-23: PROVISION AMOUNT is the ONE standard reserve sentence; the limit is
+    # stated beside its row in the SUM INSURED table (above), never in the provision
+    ok(prov == R.FIRE_PROVISION_TEXT.format(amount="Rs. " + R._FIRE_SLOT)
+       and "limit" not in prov.lower() and "sum insured" not in prov.lower(),
+       "P3 the provision paragraph states neither a limit nor an 'applicable Sum Insured': %r" % prov)
     si = [{"description": "Stock", "amount": "3,00,000", "section": "S1", "level": 1,
            "value_kind": "main_si", "relevance": "the stock damaged"},
           {"description": "Furniture", "amount": "1,00,000", "section": "S1", "level": 1,

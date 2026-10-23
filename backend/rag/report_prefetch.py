@@ -346,15 +346,17 @@ _POLICY_CORE_KEYS = {"policy_no", "policy_period", "insured", "insurer"}
 
 
 def _restore_api_authoritative(fields: Dict[str, str], prov: Dict[str, Any],
-                               api_fields: Dict[str, str]) -> None:
+                               api_fields: Dict[str, str], *, fire_ila: bool = False) -> None:
     """Re-assert every non-blank API-authoritative value. Mutates in place.
 
     "Non-blank" is _is_blankish, so an API value of "Awaited"/""/null does NOT
     lock the field — document extraction is free to fill it.
     """
-    for k in _API_AUTHORITATIVE:
+    keys = _API_AUTHORITATIVE | ({"insured", "insurer", "type_of_policy", "cause_of_loss_short",
+                                  "cause_of_loss_brief"} if fire_ila else set())
+    for k in keys:
         v = (api_fields or {}).get(k)
-        if not _api_locks(k, v):
+        if not (not _is_blankish(v) if fire_ila else _api_locks(k, v)):
             continue
         v = str(v).strip()
         if str(fields.get(k, "")).strip() != v:
@@ -6541,8 +6543,12 @@ JSON:"""
 
         # API precedence (last word): no document-derived cleanup above may
         # overwrite a value the website API supplied.
-        _restore_api_authoritative(fields, prov, _api_fields)
-        _canonical_parties(fields, prov, _api_fields, repo)
+        if _fire and str(report_type).upper() == "ILA":
+            _canonical_parties(fields, prov, _api_fields, repo)
+            _restore_api_authoritative(fields, prov, _api_fields, fire_ila=True)
+        else:
+            _restore_api_authoritative(fields, prov, _api_fields)
+            _canonical_parties(fields, prov, _api_fields, repo)
         # a cause phrase filled from an older run (the field cache) is no item name
         from backend.rag.report_text import is_cause_phrase as _is_cause
         if _is_cause(fields.get("affected_item_name"), fields.get("cause_of_loss_short", "")) and str(

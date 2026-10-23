@@ -455,6 +455,25 @@ _DOC_FIELDS["ENDORSEMENT"].update({
 # are exact values in claim documents; a policy document is never asked them —
 # under the Fire profile it gets _FIRE_POLICY_QUESTION instead of any menu.
 _FIRE_DOC_FIELDS: Dict[str, str] = {
+    "statement_by": ("The maker's explicitly stated designation in a genuine personal statement, "
+                     "else null. A printed eyewitness field on a survey form, an attendee/contact, "
+                     "or a kinship reference inside the account does not establish its maker or role. "
+                     "Never substitute 'Mother'/'Father' for an unreadable author name."),
+    "statement_summary": ("Only an actual personal statement's account, retaining uncertainty, "
+                          "negations, quantities and chronology. A JIR/MOM field caption or incident "
+                          "fragment is not a distinct witness statement. This summary is internal "
+                          "evidence, never the English verbatim quotation or its translation."),
+    "item_quantities": (_DOC_FIELDS["JIR"]["item_quantities"] +
+        " FIRE: retain every material component, including associated supporting structures and "
+        "separately claimed controllers/accessories. Distinguish original damaged items, unaffected "
+        "items and replacements as SEPARATE rows with equipment_role ORIGINAL_DAMAGED / "
+        "UNAFFECTED / REPLACEMENT / CLAIMED_ACCESSORY / UNRESOLVED. Record safe/unaffected "
+        "condition explicitly; replacements are never extra damaged originals. Preserve row-specific "
+        "inspection evidence in verification_status (OBSERVED / REPORTED / NOT_PHYSICALLY_VERIFIED / "
+        "CONFLICTED), context, source_text and page. Removed/unavailable originals were not inspected. "
+        "Record supplied, installed and commissioned status separately in context, only as evidenced. "
+        "Do not turn an installation count or equipment rating into a damaged quantity. "
+        "Keep uncertain digits unchanged and mark reading_uncertain; never guess a quantity."),
     "stock_total_value": ("FIRE / stock claims: the total VALUE of stock held "
                           "immediately before the loss, as stated in a stock "
                           "statement, stock register, inventory or valuation "

@@ -646,6 +646,85 @@ def _u11():
         "new candidates could never be offered")
 
 
+@check("every in-project `from backend.X import name` (function-local ones included) resolves")
+def _imports_resolve():
+    # An incomplete revert once left the overrides router importing two report.py functions
+    # that no longer existed: every Builder load / Fire save returned HTTP 500, silently.
+    import ast, glob
+
+    def defined(path):
+        names, star = set(), False
+
+        def visit(body):
+            nonlocal star
+            for n in body:
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    names.add(n.name)
+                elif isinstance(n, ast.Assign):
+                    names.update(x.id for t in n.targets for x in ast.walk(t) if isinstance(x, ast.Name))
+                elif isinstance(n, (ast.AnnAssign, ast.AugAssign)) and isinstance(n.target, ast.Name):
+                    names.add(n.target.id)
+                elif isinstance(n, (ast.Import, ast.ImportFrom)):
+                    star = star or any(a.name == "*" for a in n.names)
+                    names.update((a.asname or a.name).split(".")[0] for a in n.names)
+                elif isinstance(n, (ast.If, ast.Try, ast.With, ast.For, ast.While)):
+                    for part in (n.body, getattr(n, "orelse", []), getattr(n, "finalbody", []),
+                                 *[h.body for h in getattr(n, "handlers", [])]):
+                        visit(part)
+        visit(ast.parse(io.open(path, encoding="utf-8-sig").read(), path).body)
+        return names, star
+
+    def module_file(mod):
+        base = mod.replace(".", os.sep)
+        return next((p for p in (base + ".py", os.path.join(base, "__init__.py")) if os.path.isfile(p)), None)
+
+    bad, seen = [], {}
+    for f in glob.glob("backend/**/*.py", recursive=True):
+        for n in ast.walk(ast.parse(io.open(f, encoding="utf-8-sig").read(), f)):
+            if not (isinstance(n, ast.ImportFrom) and n.level == 0 and (n.module or "").startswith("backend")):
+                continue
+            path = module_file(n.module)
+            if path is None:
+                bad.append("%s:%d %s" % (f, n.lineno, n.module))
+                continue
+            names, star = seen.setdefault(path, defined(path))
+            bad += ["%s:%d %s.%s" % (f, n.lineno, n.module, a.name) for a in n.names
+                    if not (star or a.name in names or module_file(n.module + "." + a.name))]
+    assert not bad, "imports of names that do not exist: %s" % bad
+
+
+@check("the Builder's saved state round-trips through the REAL overrides router (department + report type)")
+def _overrides_roundtrip():
+    # the frontend ALWAYS sends department + report_type (workspace.load_overrides / save_overrides)
+    import asyncio, tempfile
+    from unittest.mock import patch
+    import backend.db.user_overrides_db as UO
+    import backend.rag.ingestion as ING
+    from backend.api import overrides as OV
+
+    class _NoCase:                       # no case folder is read or created
+        def __init__(self, *a, **k):
+            pass
+
+        def get_report_prefetch(self, *a, **k):
+            return {}
+
+        def _load_meta(self):
+            return {}
+    with tempfile.TemporaryDirectory() as tmp, patch.object(UO, "_DB_PATH", os.path.join(tmp, "chat.db")), \
+            patch.object(ING, "IngestionPipeline", _NoCase):
+        for dept, key in (("Fire", "fire_circumstances"), ("Engineering", "ila_occurrence")):
+            sid = "zqx_overrides_" + dept.lower()
+            req = OV.OverrideSaveRequest(department=dept, report_type="ILA", field_overrides={key: "My own text."},
+                                         photos=[{"path": "p1.jpg"}], header_overrides={"regarding": "R"},
+                                         hidden_sections=["SECTION X"])
+            assert asyncio.run(OV.save_overrides_endpoint(sid, req))["ok"], dept
+            got = asyncio.run(OV.get_overrides_endpoint(sid, department=dept, report_type="ILA"))["overrides"]
+            assert got.get("field_overrides") == {key: "My own text."}, (dept, got.get("field_overrides"))
+            assert got.get("photos") == [{"path": "p1.jpg"}] and got.get("header_overrides") == {"regarding": "R"} \
+                and got.get("hidden_sections") == ["SECTION X"], (dept, got)
+
+
 @check("U-12 a ready prefetch is not re-run without an explicit force")
 def _u12():
     src = io.open("backend/api/report.py", encoding="utf-8").read()
@@ -1588,13 +1667,16 @@ def _oa_stub(payload):
     writes nothing to storage/."""
     import httpx
     from backend.llm import router as R
-    old_post, old_spend = httpx.post, R._record_spend
+    old_post, old_spend, old_key = httpx.post, R._record_spend, R._OPENAI_KEY
     httpx.post = lambda *a, **k: _StubResp(payload)
     R._record_spend = lambda cost: 0.0
+    # a FAKE credential for the stubbed transport: the offline sandbox carries none, and
+    # a missing key ends the call before the response this guard examines
+    R._OPENAI_KEY = "offline-test-key"
     try:
         return R._openai_complete("q", task="fast", max_tokens=100)
     finally:
-        httpx.post, R._record_spend = old_post, old_spend
+        httpx.post, R._record_spend, R._OPENAI_KEY = old_post, old_spend, old_key
 
 
 def _chat(text, finish):
@@ -1629,9 +1711,11 @@ def _y3():
     old = R._use_responses
     R._use_responses = lambda m: True
     try:
+        # the Responses API's own shape: the assistant text is an "output_text" part
+        # (the router reads only that type since the OpenAI integration, 293a3e8)
         payload = {"status": "incomplete",
                    "output": [{"type": "message",
-                               "content": [{"text": '{"a": 1}'}]}],
+                               "content": [{"type": "output_text", "text": '{"a": 1}'}]}],
                    "usage": {"input_tokens": 5, "output_tokens": 2}}
         out = _oa_stub(payload)
     finally:

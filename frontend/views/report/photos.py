@@ -12,12 +12,15 @@ from services import workspace as ws
 from services.workspace import save_overrides
 
 
-def gallery() -> None:
+def gallery(fire: bool = False) -> None:
     st.markdown('<div class="section-header">Photographs</div>',
                 unsafe_allow_html=True)
     st.caption("Laid out by the report renderer in a fixed 2 × 2 grid, the same "
                "in PDF and Word. Everything here is included; on an FSR the "
-               "first photo is also the page-1 photo.")
+               "first photo is also the page-1 photo." + (
+                   " On this Fire ILA, page 1 carries a photograph frame: choose its photograph "
+                   "below (it prints on page 1 only), or leave it empty to insert one in Word."
+                   if fire else ""))
 
     uploaded = st.file_uploader("Upload photos (JPG/PNG, max 10 MB each)",
                                 type=["jpg", "jpeg", "png"],
@@ -54,6 +57,19 @@ def gallery() -> None:
 
     st.caption(f"{len(photos)} photo(s) in this case.")
     st.session_state.rb_selected_photos = list(photos)
+    if fire:
+        # the optional page-1 photograph: one of the case's photos, sent with the
+        # header (header_overrides['page1_photo']); the renderer sizes it to page 1
+        cur = st.session_state.rb_header.get("page1_photo", "")
+        idx = next((i + 1 for i, p in enumerate(photos) if p.get("path") == cur), 0)
+        pick = st.selectbox("Page-1 photograph (optional)", list(range(len(photos) + 1)), index=idx,
+                            format_func=lambda i: "None" if i == 0 else
+                            (photos[i - 1].get("filename") or photos[i - 1].get("id") or f"Photo {i}"),
+                            key="ph_page1_photo")
+        new = photos[pick - 1].get("path", "") if pick else ""
+        if new != cur:
+            st.session_state.rb_header["page1_photo"] = new
+            save_overrides({"header_overrides": st.session_state.rb_header})
     cols = st.columns(4)
     for i, ph in enumerate(photos):
         with cols[i % 4]:

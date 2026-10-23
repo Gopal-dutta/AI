@@ -53,9 +53,10 @@ _FIRE_MAP = {
                            "affected_items_specification"],
     # no security section in the Fire format: CCTV evidence is narrative evidence
     "cctv_detail": ["fire_circumstances", "fire_observations", "fire_observations_final"],
-    # the documents as recorded print in STATUS (report.fire_document_status_text)
-    "documents_collected": ["fire_status"],
-    "documents_requested": ["fire_status"],
+    # the documents as recorded stay in their own fields: STATUS prints the one standard
+    # LOR sentence, and a record contradicting it is a release-review item
+    "documents_collected": ["documents_collected"],
+    "documents_requested": ["documents_requested"],
     "fire_occupancy": ["fire_policy_occupancy"],
     "location_of_loss": ["fire_loss_location", "location_of_loss"],
     "place_held_at": ["fire_survey_location", "place_held_at", "fire_loss_location"],
@@ -405,8 +406,9 @@ def unaccounted_notes(audit: Dict[str, Any]) -> List[str]:
 # Being sent in a prompt, a similar value in another field, raw JSON and a cover
 # line are never retention. Facts whose owner stage has not run yet AWAIT it.
 #   PRESENTATION_EXCLUDED  a value the approved Fire ILA presentation deliberately does
-#                       not print (the estimate rows of Claim Details, the recorded
-#                       excess provisions): retained internally in its own canonical
+#                       not print (the documentary estimates and the formal claim beside
+#                       LOSS CLAIMED, the recorded excess provisions, the documents
+#                       recorded as collected / requested): retained internally in its own canonical
 #                       field (Report Builder, audit, policy reasoning) -- never
 #                       credited as printed, never treated as lost evidence; a value
 #                       its field no longer holds stays UNACCOUNTED
@@ -415,7 +417,7 @@ DISPOSITIONS = ('STRUCTURED_FIELD', 'OWNER_NARRATIVE', 'CONFLICT_SURFACED',
                 'PRESENTATION_EXCLUDED')
 # Fire ILA: canonical fields retained internally and not printed as rows of their own
 _FIRE_PRESENTATION_EXCLUDED = ('initial_estimate', 'repair_estimate', 'policy_excess_inventory',
-                               'md_intimated_loss')
+                               'claim_bill_amount', 'documents_collected', 'documents_requested')
 # The Builder's reconciliation panel (frontend/views/report/_reconciliation):
 # surveyor-only, never printed in the client's report.
 _CONFLICT_SURFACES = ('_fact_conflicts', '_amount_discrepancies')
@@ -480,7 +482,8 @@ _FIRE_COMMON_PRINTED = {
     'insurer', 'policy_no', 'type_of_policy', 'policy_period', 'md_intimated_loss',
     'initial_estimate', 'repair_estimate', 'claim_bill_amount', 'affected_items_rows',
     'affected_items_specification', 'about_the_insured', 'policy_excess_inventory',
-    'policy_reference_values', 'applicable_excess', 'insured_claim', 'cause_of_loss_brief'}
+    'policy_reference_values', 'applicable_excess', 'insured_claim', 'cause_of_loss_brief',
+    'documents_collected', 'documents_requested'}
 
 
 def _printable(destinations, department):

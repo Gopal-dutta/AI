@@ -565,7 +565,8 @@ def sarvam_ocr_image_bytes(image_bytes: bytes, language: Optional[str] = None) -
     ck = _sha1_of(image_bytes + language.encode() + _CACHE_V)
     cached = _cache_get(ck)
     if cached is not None:
-        return "\n".join(cached)
+        pages, _ = _repair_cached(cached["pages"])
+        return "\n".join(pages)
     suffix = ".png" if image_bytes[:8].startswith(b"\x89PNG") else ".jpg"
     with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tf:
         tf.write(image_bytes)

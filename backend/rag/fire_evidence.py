@@ -25,7 +25,7 @@ import json
 import re
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-VERSION = "fe2"
+VERSION = "fe3"
 PACKAGE_KEY = "_fire_evidence_package"
 FINDINGS_KEY = "_narrative_consistency"
 TAG = "NARRATIVE_CONSISTENCY"
@@ -36,6 +36,41 @@ CRITICAL, MAJOR, MINOR = "critical", "major", "minor"
 # code -> (severity, problem category, the action the surveyor takes). ALLEGATION_AS_FINDING
 # is CRITICAL in the cause section (an unsupported cause conclusion), MAJOR elsewhere.
 _RULES = {
+    "SOURCE_EVIDENCE_REVIEW": (
+        MAJOR, "Source evidence fidelity", "Compare the original source and retain both readings. "
+        "Resolve or explicitly review the equipment condition, count or malformed source date before FINAL issue."),
+    "EQUIPMENT_IDENTITY_REVIEW": (
+        MAJOR, "Original and replacement equipment", "Compare the serial readings with the source scan. "
+        "Confirm the original damaged units, unaffected units and replacements separately; do not add their counts."),
+    "PROPERTY_COVERAGE_UNRESOLVED": (
+        MAJOR, "Insured property allocation", "Review each affected item's scheduled category, insured interest, "
+        "location, responding section and applicable contract terms before FINAL issue."),
+    "BLANKET_NON_COVERAGE": (
+        CRITICAL, "Unsupported coverage conclusion", "A single property definition cannot deny the entire loss. "
+        "Review all scheduled sections and record the applicable contractual basis for any denial."),
+    "UNRESOLVED_REPORT_PLACEHOLDER": (
+        MAJOR, "Unresolved report field", "Complete or explicitly review the missing field before FINAL release."),
+    "LOSS_CLAIMED_REVIEW": (
+        MAJOR, "Loss claimed", "The case record holds no estimated loss: confirm the amount shown under LOSS "
+        "CLAIMED, or enter the case record's estimated loss."),
+    "STATUS_TEMPLATE_REVIEW": (
+        MAJOR, "Correspondence status", "Confirm the LOR position before issue: edit the STATUS line to state "
+        "the actual position, or record why the standard wording stands."),
+    "DOCUMENT_COMPARISON_LEAKAGE": (
+        MAJOR, "Narrative composition", "Consolidate the facts; retain only material qualifications in client prose."),
+    "ROUTINE_DOCUMENT_ATTRIBUTION": (
+        MAJOR, "Narrative composition", "Use a connected narrative with necessary insured attribution; keep provenance internal."),
+    "DOCUMENT_REFERENCE": (
+        MINOR, "Narrative composition", "Keep the document's name only if it is indispensable (a contractual term, "
+        "a formal procedural act, a material evidentiary limitation); otherwise state the fact itself."),
+    "POLICY_EXCESS_UNRESOLVED": (
+        MAJOR, "Applicable excess", "Decide the relevant deductible provisions and precedence from the policy; unrelated section excesses must not be applied."),
+    "UNRELATED_EXCESS_APPLIED": (
+        CRITICAL, "Unrelated deductible", "Remove the unrelated section deductible or document why that provision applies to this loss."),
+    "POLICY_SCHEDULE_RECONCILIATION": (
+        MAJOR, "Scheduled Fire sum insured", "Confirm endorsement effect, dates and location limit; do not equate an overall SI with beneficiary cover."),
+    "LOCATION_ANNEXURE_UNRESOLVED": (
+        MAJOR, "Risk location", "Resolve the referenced location schedule before concluding location coverage."),
     "OBSERVATION_WITHOUT_SURVEY_RECORD": (
         CRITICAL, "Unsupported survey observation",
         "Remove or attribute the sentence, or record the survey evidence (physical verification) that "
@@ -155,24 +190,49 @@ def severity(code: str, section: str = "") -> str:
         return CRITICAL
     return (_RULES.get(code) or (MAJOR,))[0]
 
+# A sentence organised around a claim document's NAME (never a policy / contractual one), and
+# a sentence that compares documents or narrates the transcription.
+_DOC_NOUN = (r"(?:joint\s+inspection\s+report|inspection\s+report|minutes\s+of\s+(?:the\s+)?meeting|"
+             r"meeting\s+minutes|JIR|MOM|annexure|claim\s+form|claim\s+documents?|claim\s+records?|"
+             r"documents?\s+on\s+record|survey\s+(?:report|notes)|claim\s+intimation|intimation\s+(?:mail|letter))")
+_DOC_LED_RE = re.compile(
+    r"(?<![‘'“\"])\bas\s+per\s+(?:the\s+)?" + _DOC_NOUN
+    + r"|\bas\s+(?:recorded|reported|stated|noted|mentioned|reflected|shown|given)\s+in\s+(?:the\s+)?" + _DOC_NOUN
+    + r"|\b(?:the|a|one|another)\s+" + _DOC_NOUN
+    + r"\s+(?:also\s+)?(?:states?|records?|mentions?|notes?|reports?|indicates?|shows?|describes?|gives?|"
+      r"refers?|confirms?|establishes?)\b|\baccording\s+to\s+the\s+(?:documents|records|" + _DOC_NOUN[3:-1]
+    + r")\b|\b(?:OCR|transcription)\s+(?:shows?|reads?|indicates?|records?)\b", re.I)
+_DOC_COMPARE_RE = re.compile(
+    r"\b(?:documents?|records?)\s+(?:disagree|differ|conflict)|\bwhereas\s+(?:another|the\s+other)\b|"
+    r"\b(?:inconsistent|differs?|varies|vary)\s+(?:between|across|among)\s+(?:the|these)\s+(?:records|documents)\b|"
+    r"\bwhile\s+(?:another|the\s+other)\s+(?:document|record)|\b(?:one|a)\s+(?:document|record)\b[^.]{0,120}"
+    r"\b(?:another|the\s+other)\s+(?:document|record)|\bavailable\s+(?:claim\s+)?records\s+differ|"
+    r"\b(?:transcriptions?|OCR)\s+(?:is|are|was|were)\s+(?:unreliable|corrupt|unclear|garbled)|"
+    r"\b(?:unreliable|corrupt(?:ed)?|garbled)\s+(?:transcriptions?|OCR)\b|"
+    r"\b(?:JIR|MOM)\b[^.]{0,100}\b(?:whereas|while|but)\b[^.]{0,100}\b(?:JIR|MOM)\b", re.I)
+
 # B. What each model-written section is FOR (the prompts and the check read the same text)
 RESPONSIBILITY = {
     "fire_circumstances": (
-        "the reported incident in date order: the initiating event, then each subsequent event, "
-        "every material assertion with its source ('as reported in the claim intimation', 'the "
-        "insured stated that ...'). No damage inventory, no survey findings, no cause analysis."),
+        "a chronological account of the incident: the reported peril, the initiating event, then "
+        "each subsequent event, the resulting consequences and the relevant subsequent actions "
+        "(removal, replacement, restoration), with the installation context they need. The case "
+        "record's loss date and location; reported information qualified naturally and attributed "
+        "to who reported it. Source names stay internal. No damage inventory, no survey findings, "
+        "no document-by-document comparison."),
     "fire_nature_extent": (
-        "the affected equipment, its damaged components, quantities, conditions and their "
-        "verification status (recorded at our joint inspection, or as reported by the insured), "
-        "grouped by equipment. Every component named is in the INVENTORY below or attributed to "
-        "the document that records it. No incident chronology; replacement equipment installed "
-        "after the loss is never the damaged equipment."),
+        "the complete detail of the affected equipment: its damaged components, damage types, "
+        "quantities, specifications, condition and extent, with their verification status (what we "
+        "verified, or what the insured reported), grouped by equipment, every material component "
+        "included. No incident chronology; replacement equipment supplied after the loss is never "
+        "the damaged equipment."),
     "fire_observations": (
-        "our own survey findings (only where OUR SURVEY RECORD below allows them), then the "
-        "documentary findings, each attributed to its document, what the insured reports "
-        "(attributed), what could not be verified, and the technical investigations still pending. "
-        "Never the insured's account as our finding; no chronology; no item-by-item inventory; "
-        "replacement equipment is never the damaged unit."),
+        "our survey findings (only where OUR SURVEY RECORD below allows them): physical inspection "
+        "findings, verified versus reported damage, the status of the equipment, repairs / "
+        "replacements, significant limitations and the technical verification still pending -- "
+        "each a distinct point. Never the insured's account as our finding; no chronology; no "
+        "item-by-item inventory; no two points saying the same thing; replacement equipment is "
+        "never the damaged unit."),
     "fire_pp_cause": (
         "the mechanism as the documents report it, what the evidence establishes, what remains "
         "only reported and what needs confirmation (two to five sentences). No chronology, no "
@@ -233,7 +293,8 @@ def package(repo: Dict[str, Any], fields: Dict[str, Any], prov: Optional[Dict[st
     from backend.rag import statement_fidelity as SF
     from backend.rag.evidence_reconcile import doc_label
     from backend.rag.repo_fill import (_schedule_docs, repo_get_all, appointment_evidence,
-                                       survey_attendees, attendees_text, _fire_source_item_rows)
+                                       survey_attendees, attendees_text, _fire_source_item_rows,
+                                       records_insured_loss)
     from backend.rag.source_roles import property_evidence
     repo, fields, prov = repo or {}, dict(fields or {}), prov or {}
     if statements is not None:
@@ -331,7 +392,8 @@ def package(repo: Dict[str, Any], fields: Dict[str, Any], prov: Optional[Dict[st
         rows = []
     inv = [{"item": r.get("item"), "specification": r.get("specification"), "quantity": r.get("quantity"),
             "unit": r.get("unit"), "condition": r.get("condition"), "group": r.get("group"),
-            "verification_status": r.get("verification_status"),
+            "verification_status": r.get("verification_status"), "context": r.get("context"),
+            "verification_evidence": r.get("verification_evidence"), "verification_conflicted": r.get("verification_conflicted"),
             **src(str(r.get("source_document") or ""), r.get("source_page"))} for r in rows]
     if not inv:
         from backend.rag.affected_items import rows_from_text
@@ -347,11 +409,37 @@ def package(repo: Dict[str, Any], fields: Dict[str, Any], prov: Optional[Dict[st
         s = str(c.get("source") or "")
         if not s or s in schedule or s in chosen or not isinstance(c.get("value"), list):
             continue
+        # only a document recording THIS insured's loss lists the insured's damage (a
+        # newspaper's account of the area's storm damage is no affected property)
+        if not records_insured_loss(repo, s):
+            continue
         for r in c["value"]:
             if isinstance(r, dict) and property_evidence(r, docs.get(s) or {})["relationship"] == "DAMAGED_PROPERTY":
                 other.append({"item": _one_line(r.get("item") or r.get("name") or r.get("description")),
                               "condition": _one_line(r.get("condition") or r.get("damage")),
                               "quantity": _one_line(r.get("quantity") or r.get("qty")), **src(s, c.get("pages"))})
+
+    # Assertion status belongs to each fact, never to the document as a whole.
+    assertions = []
+    for row in inv + other:
+        state = str(row.get("verification_status") or "").upper()
+        unavailable = bool(re.search(r"not\s+(?:physically\s+)?verified|unavailable|not\s+available|"
+                                     r"removed\s+before|took\s+away\s+the\s+damaged|not\s+inspected",
+                                     " ".join(str(row.get(k) or "") for k in ("condition", "context")), re.I))
+        status = ("CONFLICTED" if row.get("verification_conflicted") else
+                  "UNVERIFIED" if unavailable or state == "NOT_PHYSICALLY_VERIFIED" else
+                  "OBSERVED" if state in ("OBSERVED", "PHYSICALLY_VERIFIED") and row.get("kind") == OURS else
+                  "REPORTED")
+        row["assertion_status"] = status
+        assertions.append(dict(row, subject="affected property", status=status))
+    # Lifecycle limitations otherwise disappear when only the selected item table
+    # is passed to the writer. Keep the source span; do not infer an inspection.
+    for d, page, body in passages:
+        for sentence in NG._sentences(re.sub(r"<[^>]+>", " ", body)):
+            if re.search(r"\b(?:not\s+available|unavailable|removed|took\s+away|not\s+(?:been\s+)?installed|"
+                         r"uninstalled|replacement|new\s+(?:panels|modules))\b", sentence, re.I):
+                assertions.append(dict(src(d, page), subject="equipment lifecycle", value=_one_line(sentence),
+                                       status="DOCUMENTED", confidence="source reading; verify unclear spans"))
 
     # POLICY: the terms the coverage analysis must account for (never evidence of a loss fact)
     pp = _jd(fields.get("policy_particulars")).get("primary") or {}
@@ -379,7 +467,8 @@ def package(repo: Dict[str, Any], fields: Dict[str, Any], prov: Optional[Dict[st
                                                "INSURED_INTEREST_UNRESOLVED"))
     return {"version": VERSION, "chronology": chrono, "mechanism": mech, "statements": stm,
             "survey": survey, "inventory": inv, "other_damage": other, "policy": policy,
-            "conflicts": list(dict.fromkeys(conf))}
+            "conflicts": list(dict.fromkeys(conf)), "assertions": assertions,
+            "api_managed": {k: fields[k] for k in fields if api(k)}}
 
 
 def _src_txt(e: Dict[str, Any]) -> str:
@@ -400,10 +489,13 @@ def render(pkg: Dict[str, Any], key: str) -> str:
     if not parts or not isinstance(pkg, dict):
         return ""
     out = ["\nEVIDENCE PACKAGE (deterministic, from the case's own records). Each line names its "
-           "source by what the document IS; a FILE NAME IS AN UPLOAD LABEL, NEVER EVIDENCE of a "
+           "source by what the document IS - for YOUR assessment of the evidence only: never write "
+           "the prose around these source names. A FILE NAME IS AN UPLOAD LABEL, NEVER EVIDENCE of a "
            "document's role, a party, a date, a cause or a finding. [reported] = what the document's "
-           "author reports (the insured, a complainant, a repairer, an authority): attribute it. Only "
-           "[our survey record] is what was seen at our survey. Never add a fact neither this package "
+           "author reports (the insured, a complainant, a repairer, an authority): attribute it to "
+           "that person ('the insured reported'), not to the document. Only "
+           "[our survey record] may contain observed AND reported facts: verify each item's own status. "
+           "A document's role alone never proves physical inspection. Never add a fact neither this package "
            "nor the documents record; where they are silent, say nothing or say it is not established.",
            "SECTION RESPONSIBILITY: " + RESPONSIBILITY.get(key, "")]
     if "mechanism" in parts and pkg.get("mechanism"):
@@ -444,12 +536,20 @@ def render(pkg: Dict[str, Any], key: str) -> str:
             if r.get("quantity") else "", (" | condition as recorded: " + r["condition"]) if r.get("condition") else "",
             _src_txt(r)) for r in pkg["inventory"]]
         if pkg.get("other_damage"):
-            out.append("OTHER DAMAGE RECORDED (another document's list; attribute it, never merge it):")
+            out.append("OTHER DAMAGE RECORDED (consider for completeness; retain qualification and reconcile the table):")
             out += ["- %s%s (%s)" % (r.get("item"), (" - " + r["condition"]) if r.get("condition") else "",
                                      _src_txt(r)) for r in pkg["other_damage"]]
+    if pkg.get("assertions"):
+        out.append("CONSOLIDATED ASSERTIONS (status is fact-specific; never promote reported to observed):")
+        out += ["- [%s] %s (%s)" % (a.get("status"), a.get("value") or
+                   " | ".join(str(a.get(k) or "") for k in ("item", "quantity", "specification", "condition")),
+                   _src_txt(a)) for a in pkg["assertions"]]
+    if pkg.get("api_managed"):
+        out.append("API-OWNED DISPLAY VALUES (preserve; source conflicts belong in review): " +
+                   json.dumps(pkg["api_managed"], ensure_ascii=False))
     if "conflicts" in parts and pkg.get("conflicts"):
-        out.append("UNRESOLVED CONFLICTS (state each reading with its source or leave the value out; "
-                   "never choose one):")
+        out.append("UNRESOLVED CONFLICTS (internal review; concise qualification only where material, "
+                   "never choose a reading or narrate document comparisons):")
         out += ["- %s" % _one_line(c)[:400] for c in pkg["conflicts"]]
     return "\n".join(out) + "\n"
 
@@ -476,7 +576,10 @@ def _flat(obj: Any) -> str:
 
 def _words(s: Any) -> frozenset:
     from backend.rag.narrative_guard import _tkey
-    return frozenset(_tkey(w) for w in re.findall(r"[a-z]{3,}", str(s or "").lower()) if w not in _STOP)
+    ws = {_tkey(w) for w in re.findall(r"[a-z]{3,}", str(s or "").lower()) if w not in _STOP}
+    if _tkey("solar") in ws and _tkey("panel") in ws:     # a solar panel IS a solar module
+        ws = (ws - {_tkey("panel")}) | {_tkey("module")}
+    return frozenset(ws)
 
 
 def _covered(name_words: frozenset, rows: Sequence[frozenset]) -> bool:
@@ -668,6 +771,82 @@ def check(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]], fields: Di
                    for x in out):
             out.append(f)
 
+    from backend.rag.policy_particulars import fire_schedule_summary
+    for note in _jl(fields.get("_fire_source_review_notes")):
+        find(14, "SOURCE_EVIDENCE_REVIEW", "affected items", str(note))
+    equipment = _jd(fields.get("_fire_equipment_evidence"))
+    for document in equipment.get("requires_review_documents") or []:
+        evidence_rows = [r for r in equipment.get("source_rows") or [] if r.get("source_document") == document]
+        readings = ["%s: %s" % (r.get("equipment_role") or "role unverified", r.get("specification"))
+                    for r in evidence_rows if r.get("specification")]
+        find(14, "EQUIPMENT_IDENTITY_REVIEW", "affected items", "the source transcription is garbled; "
+             "equipment roles and serial readings require verification against %s" % document,
+             values=readings, evidence=[{"document": document, "label": "unverified equipment source"}])
+    if re.search(r"\b(?:damaged items|entire loss|claim|loss)\s+(?:are|is)\s+(?:not covered|inadmissible)\b", purview, re.I):
+        find(14, "BLANKET_NON_COVERAGE", "purview", "a blanket non-coverage conclusion requires review of "
+             "all applicable insured categories and the specific contractual basis", purview)
+    if "No final coverage conclusion is drawn pending that review" in purview:
+        find(14, "PROPERTY_COVERAGE_UNRESOLVED", "purview", "the preliminary per-item allocation requires "
+             "surveyor review of insured interest, location and section response", purview)
+    primary = (_jd(fields.get("policy_particulars")).get("primary") or {})
+    cause = str(fields.get("cause_of_loss_brief") or fields.get("cause_of_loss_short") or "")
+    scheduled = fire_schedule_summary(primary, fields.get("date_of_loss"), "Burglary" if re.search(
+        r"burglar|theft|robbery|house\s*-?\s*break", cause, re.I) else "Fire")
+    if scheduled.get("requires_review"):
+        vals = ["%s: Rs. %s%s" % (r.get("description"), r.get("figure"), "" if r.get("in_force") else
+                                  " (effective after the date of loss)") for r in scheduled["rows"]]
+        find(14, "POLICY_SCHEDULE_RECONCILIATION", "purview",
+             "the schedule prints a %s base Sum Insured and addition(s) with an effective date; the total "
+             "stated (%s) assumes the addition in force adds to the base - confirm the endorsement's effect "
+             "and the affected location's own Sum Insured" % (
+                 scheduled["section"], ("Rs. " + scheduled["total_figure"]) if scheduled["total"] is not None
+                 else "none"), "", values=vals,
+             evidence=[{"document": primary.get("source_document"), "label": "policy schedule"}])
+    excess_rows = [r for r in _jl(fields.get("fire_excess_rows")) if isinstance(r, dict)]
+    if primary.get("recorded_excess") and not excess_rows:
+        find(14, "POLICY_EXCESS_UNRESOLVED", "purview",
+             "printed deductible provisions are retained, but none is decided for this loss",
+             _flat(primary["recorded_excess"]), evidence=[{"document": primary.get("source_document"), "label": "policy excess provisions"}])
+    if not re.search(r"burglary|theft|robbery", cause, re.I):
+        for row in excess_rows:
+            if re.search(r"burglary", str(row.get("claim_type") or row.get("section") or ""), re.I):
+                find(14, "UNRELATED_EXCESS_APPLIED", "purview",
+                     "a Burglary deductible is selected for a loss not recorded as burglary/theft",
+                     _flat(row), evidence=[{"document": row.get("source_file"), "label": "selected excess"}])
+    risk = str(fields.get("fire_risk_location") or primary.get("risk_location") or "")
+    if re.fullmatch(r"\s*(?:as\s+per|see|refer\s+to)\s+(?:the\s+)?(?:attached\s+)?(?:annexure|schedule)\s*[.]?\s*", risk, re.I):
+        find(14, "LOCATION_ANNEXURE_UNRESOLVED", "purview",
+             "the risk address is a schedule reference, not an address; verify the referenced location details",
+             risk, evidence=[{"document": primary.get("source_document"), "label": "policy location reference"}])
+
+    # Inspect composed text, including deterministic fallbacks and surveyor edits.
+    # Quotations retain their exact wording and policy provisions may be quoted.
+    for section in sections or []:
+        if not isinstance(section, dict):
+            continue
+        body = _flat(section)
+        if re.search(r"\bto\s+be\s+filled\s+by\s+user\b", body, re.I):
+            find(14, "UNRESOLVED_REPORT_PLACEHOLDER", str(section.get("key") or "report"),
+                 "the composed section contains an unresolved user-fill placeholder", body)
+    # The narrative is organised around the FACTS, never around document names (one
+    # finding per sentence): a comparison of documents is MAJOR; document-led sentences are
+    # MAJOR once routine (two or more in a section), a single one MINOR (it may be the one
+    # indispensable reference). A policy / contractual reference is never one of them.
+    narr = dict(text, about=_flat((sec.get("about") or {}).get("paras")))
+    for key, body in narr.items():
+        prose = re.sub(r"\bQuote\b.*?\bUnquote\b", "", body, flags=re.I | re.S)
+        sents = [s for s in NG._sentences(prose) if s.strip()]
+        led = [s for s in sents if _DOC_LED_RE.search(s)]
+        for s in sents:
+            if _DOC_COMPARE_RE.search(s):
+                find(14, "DOCUMENT_COMPARISON_LEAKAGE", key,
+                     "the narrative compares documents / transcriptions instead of stating the facts", s)
+        for s in led:
+            if not _DOC_COMPARE_RE.search(s):
+                find(14, "ROUTINE_DOCUMENT_ATTRIBUTION" if len(led) >= 2 else "DOCUMENT_REFERENCE", key,
+                     "the sentence is organised around a document's name: '%s'"
+                     % _DOC_LED_RE.search(s).group(0), s)
+
     row_src = [_src_of(r) for r in rows or [] if isinstance(r, dict) and (r.get("source_document") or r.get("row_id"))]
     row_src = [dict(t) for t in {tuple(sorted(e.items(), key=lambda kv: kv[0])) for e in row_src}]
 
@@ -765,8 +944,10 @@ def check(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]], fields: Di
                      "'%s' states our observation, but no reliable survey record of ours is on record"
                      % _one_line(sent)[:160], sent, evidence=[
                          {"document": "", "label": "no reliable survey record of ours", "page": None}])
-    unverified = [(r, _words(r.get("item"))) for r in rows or [] if isinstance(r, dict)
-                  and str(r.get("verification_status") or "") == "NOT_PHYSICALLY_VERIFIED"]
+    unverified = [(r, _words(r.get("item"))) for r in list(rows or []) + list(pkg.get("inventory") or [])
+                  if isinstance(r, dict) and (str(r.get("verification_status") or "") == "NOT_PHYSICALLY_VERIFIED"
+                                            or r.get("assertion_status") in ("UNVERIFIED", "CONFLICTED")
+                                            or r.get("verification_conflicted"))]
     for k in ("observations", "nature"):
         for sent in NG._sentences(text[k]):
             if _NOT_VERIFIED_RE.search(sent) or not (NG._OUR_OBS_RE.search(sent) or _PHYS_VERIFIED_RE.search(sent)):

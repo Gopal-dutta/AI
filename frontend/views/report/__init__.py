@@ -597,7 +597,7 @@ def _workspace() -> None:
             with tabs[1]:                               # Policy: surveyor-only, view only
                 derivation.render(ctx.fields)
             with tabs[-3]:
-                photos.gallery()
+                photos.gallery(fire=True)
                 st.divider()
                 st.markdown('<div class="section-header">Extra sections</div>',
                             unsafe_allow_html=True)

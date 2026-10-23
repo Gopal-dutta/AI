@@ -198,7 +198,13 @@ GENERATION_FAILED_KEY = "_generation_failed"
 #            reconciles identifiers / event dates / scanned amounts, and records
 #            its removals with the asset (an n6 asset holds sentences cut by the old
 #            rules: it is regenerated on the next EXPLICIT request, never on a read)
-_NARRATIVE_ASSET_VERSION = {"fire_ila": "fire-n7"}
+#   fire-n8  2026-10-22: consolidated section responsibilities, fact-level inspection
+#            status and survey-form statement exclusion; the narrative is organised
+#            around facts, never documents (no routine document narration or
+#            document-by-document comparison, no repetition across sections), and
+#            observations follow the 5-7 (up to 10) guide. Old assets are retained;
+#            new provider work still requires an explicit preparation request.
+_NARRATIVE_ASSET_VERSION = {"fire_ila": "fire-n8"}
 
 
 def _narrative_profile(report_type: str, department: str = "") -> str:
@@ -670,7 +676,10 @@ def narrative_state(session_id: str, report_type: str, department: str,
             continue
         why = ("" if _marker_ok(vals.get(NARRATIVE_ASSET_KEY), rt, department)
                else "NARRATIVE_RULES_CHANGED")
-        if not why and rev and str(vals.get("source_revision") or "") not in ("", rev):
+        # the same test _saved_narrative applies: against a case that has a revision, a copy
+        # recording none (or another) is not current -- never 'missing', which would prepare
+        # a paid narrative on its own and take an autosave of the old text for an edit
+        if not why and rev and str(vals.get("source_revision") or "") != rev:
             why = "SOURCE_REVISION_CHANGED"
         if not why:
             continue                       # a current copy
@@ -4381,7 +4390,11 @@ _JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
                       "_fire_evidence_package", "_narrative_consistency",
                       # claim-list rows left in another language (repo_fill.untranslated_item_rows),
                       # and what the English backstop dropped (_apply_fmt's `removed`, Fire ILA)
-                      "_untranslated_item_rows", "_english_removed"}
+                      "_untranslated_item_rows", "_english_removed",
+                      # the Fire source review, equipment evidence and property schedule
+                      # (fire_source_review / fire_coverage): a formatted list is unreadable
+                      # and its Release Review findings vanish
+                      "_fire_source_review_notes", "_fire_equipment_evidence", "_fire_property_schedule"}
 
 
 # ── Report style: source soft wraps + casing (report_text) ───────────────────
@@ -4626,6 +4639,10 @@ FIRE_SI_TOTAL_ONLY = ("The policy schedule states only a total Sum Insured{scope
 FIRE_LOSS_CLAIMED_AWAITED = "Awaited (a formal claim is recorded as requested from the insured)"
 FIRE_LOSS_CLAIMED_NONE = "Not yet established from the documents on record"
 FIRE_SI_RECORDED = "Applicability of these recorded values to this loss requires confirmation."
+# The schedule's figures are the policy's OVERALL sums insured, its locations listed in an
+# annexure: the affected location's own sum insured is never taken from them.
+FIRE_SI_LOCATION = ("Requires confirmation from the location annexure to the policy; the figures above "
+                    "are the policy's overall sums insured.")
 # The applicable values the policy records are LIMITS of indemnity (any one
 # accident / any one year / liability), not sums insured: no total is stated.
 FIRE_TOTAL_SI_LIMITS = ("The policy records limits of indemnity for this cover, not a total "
@@ -4636,11 +4653,26 @@ FIRE_USER_FILL_HEX = "#C00000"
 FIRE_LOR_STATUS = ("We have shared our List of preliminary required documents (LOR) "
                    "with the insured vide email dated {date} and the same are yet "
                    "to be submitted by the insured.")
-# No LOR date on record: nothing says the LOR was sent ("will be shared" in a mail is
-# not "has been shared") -- and a missing date is not a record that it was NOT sent
-# either. The status is stated as unknown, for the surveyor to complete.
-FIRE_LOR_PENDING = ("The status of our List of preliminary required documents (LOR) to the "
-                    "insured is not on record and requires confirmation.")
+# PROVISION AMOUNT: one standard sentence, exactly as instructed; its only variable is
+# the surveyor's reserve ('Rs. ' + the red slot while none is entered).
+FIRE_PROVISION_TEXT = ("Based on our physical inspection and preliminary verification, the underwriters "
+                       "are advised to maintain a precautionary reserve of {amount} at this stage, subject "
+                       "to the policy terms and revision on receipt of the required documents.")
+# The DECLARATION closes the report body (STATUS -> DECLARATION -> PHOTOGRAPHS ->
+# sign-off): fixed AKG wording, two paragraphs, printed exactly as written -- never
+# sent to a model, never restyled, never removed by a Builder section or field edit.
+FIRE_DECLARATION_TITLE = "DECLARATION:"   # the heading exactly as instructed
+FIRE_DECLARATION = (
+    "We hereby declare that the claims undertaken by “M/s AKG Insurance Surveyors & Loss Assessors "
+    "Pvt. Ltd.” are managed in compliance with the Regulation as amended by the Authority. We confirm "
+    "that all core activities pertaining to claims management including physical survey and loss "
+    "assessment are managed by authorized Surveyors and Loss Assessors, duly licensed by IRDAI. However, "
+    "where necessary, relevant expertise and/or resources are engaged by the entity to manage "
+    "professional delivery of services as per the duties and responsibilities of SLA, laid down by the "
+    "Regulator.",
+    "This report is issued without prejudice and is subject to terms and condition of the subject policy "
+    "of Insurance issued to and held by the Insured and reserving our rights to alter/amend unintended "
+    "error, if any.")
 # The estimated / intimated loss is not a quantified claim: only a claim bill or
 # claim form amount is printed as LOSS CLAIMED.
 FIRE_EST_LOSS_LABEL = "ESTIMATED LOSS (AS INTIMATED)"
@@ -4698,9 +4730,9 @@ FIRE_SOURCE_MAP = [
     ("Place of loss",            "API",           "lossAddress (else claim documents); a loss address that is where the survey was held is replaced by the claim documents' place of loss"),
     ("Survey location",          "CLAIM DOCUMENT","where the survey was held, only when it is not the place of loss"),
     ("Cause of loss (claim)",    "API",           "causeLoss, one line"),
-    ("Estimated loss (as intimated)", "API",      "estimatedLoss ONLY; LOSS CLAIMED only from a claim bill / claim form amount (claim_bill_amount)"),
+    ("Loss claimed",             "API",           "estimatedLoss (md_intimated_loss) as the case record states it; none -> the supported formal claim (claim_bill_amount, named for review); neither -> To Be Filled By User. Never an OCR, model or computed figure"),
     ("Statement given by",       "CLAIM DOCUMENT","the author the statement itself records (statement_by); the survey contact (held_in_presence_of) only when the statement names that person; never intematePerson"),
-    ("LOR date (status)",        "API",           "lorDate (or the LOR date the surveyor enters); none -> the LOR is not said to have been shared"),
+    ("LOR date (status)",        "API",           "lorDate (or the LOR date the surveyor enters); none -> the red slot in the standard sentence"),
     ("Type of shop",             "POLICY",        "occupancy printed in the policy; else the insured's business as the documents state it (1-3 words)"),
     ("Risk location",            "POLICY",        "risk location printed in the policy schedule"),
     ("Sum insured rows",         "POLICY",        "applicable rows (explicit verdict); none -> the schedule's own items, read from the table geometry and accepted only when they add up to the printed total"),
@@ -4729,7 +4761,8 @@ FIRE_SOURCE_MAP = [
     ("Report Builder edits",     "USER",          "a derived value the surveyor changed prints verbatim; an untouched one is recomposed from the current facts (_fire_seed)"),
     ("Insured's claim / Provision / Status sentences", "DETERMINISTIC", "fixed templates, interpolated"),
     ("Preamble P2/P3, headings, labels", "STATIC",    "fixed report wording"),
-    ("Status",                   "DETERMINISTIC", "fixed LOR wording + the LOR date; no LOR date -> 'yet to be shared'"),
+    ("Status",                   "DETERMINISTIC", "the one standard LOR sentence + the LOR date (else the red slot); documents recorded as collected / not available -> STATUS_TEMPLATE_REVIEW"),
+    ("Declaration",              "STATIC",        "fixed AKG declaration, two paragraphs, after STATUS and before PHOTOGRAPHS"),
     ("Provision amount",         "STATIC",        "To Be Filled By User (printed red) until the surveyor enters a reserve"),
     ("Insurable interest",       "POLICY",        "the insured named on the policy + the schedule's interests; ownership never asserted, property of others named for confirmation; no policy facts -> To Be Filled By User"),
 ]
@@ -5018,6 +5051,39 @@ def _fire_api_display_findings(sections: List[Dict[str, Any]], page1: Dict[str, 
                         "action": _FE._RULES["API_DISPLAY_CHANGED"][2], "text": "",
                         "values": ["%s (printed)" % _gc(got)[:120], "%s (case record)" % want[:120]],
                         "evidence": [{"document": "", "label": "case record", "page": None}]})
+    return out
+
+
+def _fire_claim_status_findings(raw: Dict[str, Any], prov: Dict[str, Any], sections: List[Dict[str, Any]],
+                                estimate: bool, bill_shown: bool, status_edited: bool) -> List[Dict[str, Any]]:
+    """Release-review findings the fixed Claim Details / STATUS wording needs (Fire ILA):
+    LOSS CLAIMED standing on a formal claim because the case record holds no estimated
+    loss, and the standard LOR sentence ('... yet to be submitted') beside a record of
+    documents already collected or recorded as not available. Named, never rewritten. Pure."""
+    from backend.rag import fire_evidence as _FE
+    from backend.rag.repo_fill import document_status
+    text = {s.get("key"): " ".join(str(p) for p in s.get("paras") or []) for s in sections or []
+            if isinstance(s, dict)}
+
+    def finding(code, section, detail, sentence, values):
+        return {"check": 15, "code": code, "section": section, "detail": detail,
+                "severity": _FE.severity(code), "category": _FE._RULES[code][1],
+                "action": _FE._RULES[code][2], "text": sentence, "values": values,
+                "evidence": [{"document": "", "label": "case record", "page": None}]}
+    out = []
+    if bill_shown and not estimate:
+        bill = _gc(raw.get("claim_bill_amount")).strip()
+        out.append(finding("LOSS_CLAIMED_REVIEW", "claim details",
+                           "the case record holds no estimated loss; LOSS CLAIMED shows the formal claim "
+                           "on record (%s)" % bill, "", ["%s (formal claim)" % bill]))
+    st = document_status(raw, prov)
+    if not status_edited and (st["received"] or st["not_provided"]):
+        vals = (["%s (recorded as collected)" % d for d in st["received"]]
+                + ["%s (recorded as not available)" % d for d, _s in st["not_provided"]])
+        out.append(finding("STATUS_TEMPLATE_REVIEW", "status",
+                           "the standard STATUS line says the documents are yet to be submitted, while the "
+                           "case records %s" % ", ".join(vals).replace(";", ","),
+                           text.get("status", ""), vals))
     return out
 
 
@@ -5333,6 +5399,13 @@ def compose_fire_ila(report: dict) -> dict:
         _fire_hdr(hdr, "insurer") or raw.get("insurer"))))))
     ins_lines = [ln.strip() for ln in ins_v.split("\n") if ln.strip()]
     ins_lines = ins_lines[:1] + [w for ln in ins_lines[1:] for w in _wrap_address_lines(ln)]
+    # The insurer's office the report is addressed to (party_resolver: the case record's,
+    # else the appointing correspondence's, else the office handling this policy). None
+    # established -> the red slot under the name: the surveyor confirms the office.
+    if not ins_lines:
+        ins_lines = [FIRE_USER_FILL]
+    elif len(ins_lines) == 1:
+        ins_lines.append(FIRE_USER_FILL)
     # "Awaited" is the DISPLAY fallback when no claim number is sourced -- never a
     # value that stands in front of one (a Builder header echoing it back included).
     # The claim number for THIS policy, by relationship (report_claim_no); a conflict
@@ -5363,6 +5436,13 @@ def compose_fire_ila(report: dict) -> dict:
     rec("Date", date, source="DETERMINISTIC", doc="report date / header override",
         kind="deterministic")
     rec("Insurer", "\n".join(ins_lines) or FIRE_USER_FILL, "insurer")
+    _ibasis = (prov.get("insurer_address") or {}).get("basis") if isinstance(prov.get("insurer_address"), dict) else None
+    rec("Insurer address", "\n".join(ins_lines[1:]),
+        source="USER" if _fire_hdr(hdr, "insurer") else "missing" if ins_lines[1:] == [FIRE_USER_FILL]
+        else _fire_source(prov, "insurer")[0],
+        doc=("header override" if _fire_hdr(hdr, "insurer") else
+             json.dumps(_ibasis, ensure_ascii=False) if isinstance(_ibasis, dict) else str(_ibasis or "")),
+        kind="user_edit" if _fire_hdr(hdr, "insurer") else "office_resolution")
     if _cres.get("status") == "conflict":
         rec("Insurers' Claim No.", claim_no, source="missing",
             doc="claim numbers compete for this policy - the surveyor selects one",
@@ -5383,11 +5463,19 @@ def compose_fire_ila(report: dict) -> dict:
             evidence=str(_cres.get("basis") or ""))
     rec("Name of the Insured", insured_name, "insured")
     rec("Policy Type & No.", policy_tn, "policy_no")
+    # the OPTIONAL page-1 photograph: the one the surveyor chose (header 'page1_photo'),
+    # only when it is one of this report's own photographs
+    _p1_photo = str(hdr.get("page1_photo") or "").strip()
+    _p1_photo = _p1_photo if _p1_photo in _valid_photos((report or {}).get("photo_paths")) else ""
+    if _p1_photo:
+        rec("Page-1 photograph", os.path.basename(_p1_photo), source="USER",
+            doc="Report Builder photo selection", kind="user_selection")
     page1 = {"title": FIRE_ILA_TITLE, "subtitle": FIRE_ILA_SUBTITLE,
              "ref_no": ref or FIRE_USER_FILL, "date": date,
              "insurer_lines": ins_lines, "claim_no": claim_no,
              "box": [["NAME OF THE INSURED", insured_name],
-                     ["POLICY TYPE & NO.", policy_tn]]}
+                     ["POLICY TYPE & NO.", policy_tn]],
+             "photo": _p1_photo}
 
     # ── Claim details ────────────────────────────────────────────────────────
     k_dol = _first("date_of_loss")
@@ -5508,22 +5596,23 @@ def compose_fire_ila(report: dict) -> dict:
         " ".join(x for x in (str(r.get("make") or "").strip(),
                              str(r.get("description") or "").strip()) if x)) if x)
         for r in covered]
-    # The ESTIMATE as intimated is the case record's estimatedLoss (or the
-    # surveyor's own entry) and nothing else: a document estimate that filled
-    # md_intimated_loss when the API was blank is not it. It is stated in the
-    # Insured's Claim sentence, never as a Claim Details row.
+    # The ESTIMATE as intimated is the case record's estimatedLoss (its authorised
+    # override, or the surveyor's own entry when the case record holds none) and
+    # nothing else: a document estimate that filled md_intimated_loss when the API
+    # was blank is not it. It IS the LOSS CLAIMED row and the Insured's Claim sentence.
     _lsrc = str((prov.get("md_intimated_loss") or {}).get("source") or "")
     estimate = (fmt_money(_gc(raw.get("md_intimated_loss")))
-                if _lsrc in ("website_api", "api", "manual", "user_saved")
-                and _gc(raw.get("md_intimated_loss")).strip() else "")
+                if _lsrc in ("website_api", "api", "authorized_override", "manual", "user", "user_saved")
+                and re.search(r"\d", _gc(raw.get("md_intimated_loss"))) else "")
     # A figure or nothing: the Builder's own placeholder text is not an amount. The
     # provision is the surveyor's reserve, never computed from any other figure.
     provision_amt = (fmt_money(_gc(raw.get("fire_provision_amount")))
                      if re.search(r"\d", _gc(raw.get("fire_provision_amount"))) else "")
-    # LOSS CLAIMED: the FORMAL claim -- a figure a claim bill / claim form labels as
-    # claimed (claim_bill_amount, never inferred), never the estimate, the gross or
-    # assessed loss, a quotation or the reserve. Its row is ALWAYS printed: a figure,
-    # or the status that stands in its place (never a guessed amount).
+    # The FORMAL claim -- a figure a claim bill / claim form labels as claimed
+    # (claim_bill_amount, never inferred), never the gross or assessed loss, a
+    # quotation or the reserve -- with its own status when no figure is supported.
+    # LOSS CLAIMED prints the case record's estimate; the formal claim stands there
+    # only when the case record holds none (named for review), else it is retained.
     _bill = _gc(raw.get("claim_bill_amount")).strip()
     _bill_src = str((prov.get("claim_bill_amount") or {}).get("source") or "")
     from backend.rag.evidence_reconcile import AMOUNT_REQUIRES_CONFIRMATION as _ARC
@@ -5544,6 +5633,20 @@ def compose_fire_ila(report: dict) -> dict:
         loss_bill, _lb_note = FIRE_LOSS_CLAIMED_AWAITED, "a claim bill / claim form is recorded as requested"
     else:
         loss_bill, _lb_note = FIRE_LOSS_CLAIMED_NONE, "no formal claim document on record"
+    _bill_figure = bool(re.search(r"\d", loss_bill)) and not _lb_note
+    # LOSS CLAIMED: the case record's estimated loss as the case record states it
+    # (API display precedence keeps any document / OCR / model figure out of it);
+    # none on record -> the supported formal claim, named for review; neither -> the
+    # red slot, completed before a FINAL issue. Never a computed amount.
+    if estimate:
+        loss_claimed = rec("Loss Claimed (estimated loss, case record)", estimate, "md_intimated_loss")
+    elif _bill_figure:
+        loss_claimed = rec("Loss Claimed (formal claim; the case record holds no estimated loss)",
+                           loss_bill, "claim_bill_amount")
+    else:
+        loss_claimed = rec("Loss Claimed", FIRE_USER_FILL, source="missing",
+                           doc="the case record holds no estimated loss; formal claim: " + (_lb_note or loss_bill),
+                           kind="user_fill")
     claim_rows = [
         ["DATE OF LOSS", rec("Date of Loss", dol or FIRE_USER_FILL, k_dol)],
         ["DATE OF INTIMATION TO US", rec("Date of Intimation", doi or FIRE_USER_FILL, k_doi)],
@@ -5557,11 +5660,7 @@ def compose_fire_ila(report: dict) -> dict:
                                 kind="user_edit") if aff_edit else
                             rec("Affected Items", affected or FIRE_USER_FILL,
                                 _first("affected_items_specification", "affected_item_name")))],
-        ["LOSS CLAIMED", (rec("Loss Claimed (formal claim)", loss_bill, "claim_bill_amount")
-                          if loss_bill not in (FIRE_LOSS_CLAIMED_AWAITED, FIRE_LOSS_CLAIMED_NONE)
-                          and not _lb_note else
-                          rec("Loss Claimed (formal claim)", loss_bill, source="DETERMINISTIC",
-                              doc=_lb_note, kind="status"))],
+        ["LOSS CLAIMED", loss_claimed],
         ["PROVISION AMOUNT", rec("Provision Amount", provision_amt or FIRE_USER_FILL,
                                  "fire_provision_amount" if provision_amt else "")],
     ]
@@ -5572,8 +5671,12 @@ def compose_fire_ila(report: dict) -> dict:
             kind="deterministic")
     # Retained, not printed in Claim Details (the approved Fire ILA presentation):
     # every other amount role keeps its own field, provenance and audit record.
-    for _lbl, _key, _val in (("Estimated loss (as intimated)", "md_intimated_loss", estimate),
-                             ("Initial estimate (documentary)", "initial_estimate",
+    if estimate and (_bill_figure or loss_bill == _ARC):
+        _s0 = _fire_source(prov, "claim_bill_amount")
+        rec("Formal claim (retained, not printed in Claim Details)", loss_bill, source=_s0[0],
+            doc=_s0[1] + ("; " + _lb_note if _lb_note else ""), kind="presentation_excluded",
+            evidence=_s0[3])
+    for _lbl, _key, _val in (("Initial estimate (documentary)", "initial_estimate",
                               fmt_money(raw["initial_estimate"]) if raw.get("initial_estimate") else ""),
                              ("Repairer's estimate (documentary)", "repair_estimate",
                               fmt_money(raw["repair_estimate"]) if raw.get("repair_estimate") else "")):
@@ -5601,7 +5704,7 @@ def compose_fire_ila(report: dict) -> dict:
     # TOTAL SUM INSURED is the POLICY's own printed total (policy_particulars: the
     # total in words agreeing with the same figure in digits, or a grounded total of
     # the native read); the rows the applicability engine selected add up only to
-    # the APPLICABLE Sum Insured, which the provision paragraph states separately.
+    # the APPLICABLE Sum Insured, never the policy's total.
     sel_total_txt = fmt_money(str(total)) if total is not None else ""
     _pt = prim.get("total_si") if isinstance(prim.get("total_si"), dict) else {}
     pol_total_txt = fmt_money(str(_pt.get("figure") or "")) if _pt.get("figure") else ""
@@ -5619,6 +5722,18 @@ def compose_fire_ila(report: dict) -> dict:
     total_display = total_txt or (FIRE_TOTAL_SI_LIMITS if limits_only else
                                   "Requires confirmation; see the recorded policy values below."
                                   if unresolved_si else FIRE_USER_FILL)
+    # The schedule's own entries for the section this loss engages (Burglary for a theft,
+    # else Fire): its base Sum Insured and the additions printed with an effective date,
+    # read against the date of loss (policy_particulars.fire_schedule_summary). They stand
+    # in for the applicability engine's rows -- which can nest an addition under the base
+    # and drop it from the total -- only while the surveyor has edited neither.
+    from backend.rag.policy_particulars import fire_schedule_summary
+    _sched_sec = "Burglary" if re.search(r"burglar|theft|robbery|house\s*-?\s*break", cause_brief, re.I) else "Fire"
+    _sched = ({} if tsi_edit or _typed("fire_si_rows") else
+              fire_schedule_summary(prim, _parse_dmy(raw.get(k_dol)) if k_dol else None, _sched_sec))
+    if _sched:
+        total_display = (fmt_money(_sched["total_figure"]) if _sched["total"] is not None else
+                         "Requires confirmation; see the schedule entries below.")
     V["fire_total_sum_insured"] = total_display
     si_src = _fire_source(prov, "fire_si_rows")
     for r, c in zip(si_rows, counted):
@@ -5635,6 +5750,12 @@ def compose_fire_ila(report: dict) -> dict:
     if tsi_edit:
         rec("Total Sum Insured", total_txt, source="USER", doc="Report Builder edit",
             kind="user_edit")
+    elif _sched:
+        rec("Total Sum Insured", total_display, source="POLICY", doc=str(prim.get("source_document") or ""),
+            kind="deterministic", evidence="the schedule's %s base entry + the addition in force on the date of "
+            "loss (%s); the endorsement's effect requires confirmation" % (
+                _sched["section"], "date of loss compared" if _sched["loss_date_compared"] else
+                "no date of loss to compare"))
     elif pol_total_txt:
         rec("Total Sum Insured", total_txt, source="POLICY", doc=str(_pt.get("document") or ""),
             kind="deterministic", evidence="the policy's own printed total (%s, page %s)"
@@ -5684,6 +5805,26 @@ def compose_fire_ila(report: dict) -> dict:
         ex_lines = [money_in_text(str(x)) for x in prim["excess"] if str(x).strip()]
         rec("Excess (policy deductible clause, as printed)", "\n".join(ex_lines), source="POLICY",
             doc=str(prim.get("source_document") or ""), kind="grounded_policy_wording")
+    elif not ex_rows and prim.get("recorded_excess"):
+        # No provision decided: the ones the policy prints for THIS loss's section (or for
+        # every claim) are stated as printed, their applicability open; another section's
+        # deductible (a Burglary excess for a storm loss) is never one of them -- it stays
+        # in the record. A clause the text layer split mid-word starts at its own keyword.
+        _own_sec = re.compile(r"burglar|theft|house\s*-?\s*break" if _sched_sec == "Burglary" else
+                              r"\bfire\b|allied\s+perils|material\s+damage|\bstfi\b|earthquake", re.I)
+        ex_lines = []
+        for r in prim["recorded_excess"]:
+            cond = re.sub(r"^\s*[a-z][^A-Z]{0,80}?[,;]\s*(?=(?:Excess|Deductible))", "", str(r.get("condition") or ""))
+            other = bool(r.get("section_hint")) and not _own_sec.search(str(r["section_hint"]))
+            if cond and not other:
+                ex_lines.append(_ex_text(cond))
+            rec("Excess (recorded; " + ("another section's provision, not printed)" if other else
+                                        "applicability requires confirmation)"), r.get("condition"), source="POLICY",
+                doc=str(prim.get("source_document") or ""), kind="deterministic",
+                evidence="page %s; section: %s" % (r.get("page"), r.get("section_hint") or "none stated"))
+        if ex_lines:
+            ex_lines.append(FIRE_EXCESS_UNDECIDED if len(ex_lines) > 1 else
+                            "Its applicability to this loss requires confirmation.")
     elif not ex_rows:
         rec("Excess", ex_empty, source="DETERMINISTIC" if ex_empty != FIRE_USER_FILL else "",
             doc=("excess provisions recorded, none decided for this loss" if ex_empty == FIRE_EXCESS_UNDECIDED
@@ -5691,8 +5832,15 @@ def compose_fire_ila(report: dict) -> dict:
             kind="deterministic" if ex_empty != FIRE_USER_FILL else "")
     si_table = None
     if si_rows:
+        # the peril or the place of loss is under reconciliation: the selected cover's
+        # figures are stated, their applicability to THIS loss is not concluded
+        _si_open = ("the peril and the place of loss" if loc_conflict and peril_conflict else
+                    "the place of loss" if loc_conflict else "the peril" if peril_conflict else "")
+        _si_head = ("Insured Item (applicability to this loss requires confirmation of %s)" % _si_open
+                    if _si_open and not tsi_edit and any(
+                        c and fmt_money(r.get("amount")) for r, c in zip(si_rows, counted)) else "Insured Item")
         # a row whose figure is a LIMIT / declared value says so beside its label
-        si_table = {"header": ["Insured Item", "Sum Insured"],
+        si_table = {"header": [_si_head, "Sum Insured"],
                     "rows": [[_fire_label(r.get("description")) + (
                         " (%s)" % r["value_type"] if r.get("value_type")
                         and str(r.get("value_kind") or "") in _LK else ""),
@@ -5706,6 +5854,19 @@ def compose_fire_ila(report: dict) -> dict:
                     "rows": [[_fire_label(r["description"]), fmt_money(r.get("amount")), False]
                              for r in prim_items],
                     "total": pol_total_txt}
+    if _sched:
+        # every entry as the schedule prints it; an addition dated after the loss is shown
+        # and marked, never counted
+        si_table = {"header": ["Insured Item (as per policy schedule)", "Sum Insured"],
+                    "rows": [[_fire_label(r["description"]) + (
+                        "" if r["in_force"] else " — effective after the date of loss; not in force on that date"),
+                        fmt_money(r["figure"]), False] for r in _sched["rows"]],
+                    "total": fmt_money(_sched["total_figure"]) if _sched["total"] is not None else None}
+        for r in _sched["rows"]:
+            rec("Sum Insured (policy schedule): " + str(r["description"]), fmt_money(r["figure"]), source="POLICY",
+                doc=str(r.get("document") or prim.get("source_document") or ""), kind="deterministic",
+                evidence="page %s; %s" % (r.get("page", ""), "in force on the date of loss" if r["in_force"]
+                                         else "effective after the date of loss - not counted"))
     si_recorded = False
     if si_table is None:
         # No row judged applicable and no schedule table: the Sum Insured values the
@@ -5802,9 +5963,13 @@ def compose_fire_ila(report: dict) -> dict:
         {"label": "TOTAL SUM INSURED", "value": total_display},
         {"label": "SUM INSURED", "value": (FIRE_SI_RECORDED if si_recorded else "") if si_table
                                           else (si_total_only or FIRE_USER_FILL), "table": si_table},
-    ] + ([{"label": "CO-INSURANCE", "value": coins_txt}] if coins_txt else []) + [
+    ] + ([{"label": "SUM INSURED OF THE AFFECTED LOCATION", "value": FIRE_SI_LOCATION}]
+         if _sched and _sched["location_reference"] else []) + (
+        [{"label": "CO-INSURANCE", "value": coins_txt}] if coins_txt else []) + [
         {"label": "RELATED POLICY", "value": ln} for ln in rel_lines]
-    if raw.get('policy_reference_values') and not si_recorded:
+    # the recorded values stand in for a missing schedule table; beside the schedule's own
+    # entries they would state the same figures twice (they stay in the Builder and the audit)
+    if raw.get('policy_reference_values') and not si_recorded and not _sched:
         pol_rows.append({'label': 'RECORDED POLICY VALUES — APPLICABILITY REQUIRES CONFIRMATION',
                         'value': str(raw['policy_reference_values'])})
     if raw.get('policy_excess_inventory'):
@@ -6088,14 +6253,14 @@ def compose_fire_ila(report: dict) -> dict:
             kind="deterministic")
     conflict_line = _fire_conflict_line(conflicts)
     if conflict_line:
-        obs.append(conflict_line)
+        obs.append("The affected equipment's technical rating remains subject to verification.")
         rec("Observations: differing ratings", conflict_line, source="DETERMINISTIC",
             doc="the claim documents' own item values (fire_spec_conflicts)"
                 + ("; ratings verified by the surveyor applied" if aff_edit else ""),
             kind="deterministic")
     date_line = _event_dispute_line(raw)
     if date_line:
-        obs.append(date_line)
+        obs.append("The recorded event dates require reconciliation before the chronology can be confirmed.")
         rec("Observations: differing event dates", date_line, source="DETERMINISTIC",
             doc="the claim documents' own dates of the same event (_event_readings)",
             kind="deterministic")
@@ -6123,6 +6288,11 @@ def compose_fire_ila(report: dict) -> dict:
                     + ("falls within the policy period and the policy was valid and in force "
                        "as on the date of loss." if _per[0] <= d_loss <= _per[-1] else
                        "does not fall within the policy period and the policy was not valid."))
+        if re.search(r"FACT_CONFLICT:\s*date of loss\b", str(raw.get("_fact_conflicts") or ""), re.I):
+            validity = (f"The date of loss on the case record is {_ds}. The policy period is "
+                        f"{_per[0].strftime('%d-%m-%Y')} to {_per[-1].strftime('%d-%m-%Y')}. "
+                        + ("The recorded date falls within that period." if _per[0] <= d_loss <= _per[-1]
+                           else "The recorded date falls outside that period; policy validity requires confirmation."))
         # The COMMON identity decision (repo_fill.apply_policy_identity): a
         # different policy reference or period in the evidence is stated, and
         # a loss outside the supplied policy's period is then UNRESOLVED --
@@ -6184,54 +6354,53 @@ def compose_fire_ila(report: dict) -> dict:
             + (" + time of loss" if raw.get("fire_time_of_loss") else ""),
         kind="deterministic" if validity != FIRE_USER_FILL else "")
     risk = _fire_addr(raw.get("fire_risk_location"))
-    if risk and re.search(r"\blocations?\b[^.]*\bannexure|\btotal\s+\d+\s+(?:no\.?\s*(?:of\s+)?)?locations?\b",
-                          risk, re.I):
+    _risk_reference = bool(risk and re.search(
+        r"^\s*(?:as\s+per|refer\s+(?:to\s+)?|see)\s+(?:the\s+)?(?:attached\s+)?(?:annexure|schedule)\b|"
+        r"\blocations?\b[^.]*\bannexure|\btotal\s+\d+\s+(?:no\.?\s*(?:of\s+)?)?locations?\b", risk, re.I))
+    if _risk_reference:
         risk = ""        # a statement of the schedule's locations, never an address to match
-    _stmt_docs = set(_SF.statement_page_map(raw))
 
-    def _reader(r):
-        """Who records an incident-site reading, by kind of document (never a file name)."""
-        if str(r.get("document") or "") in _stmt_docs:
-            return "the written statement on record"
-        lbl = _CLIENT_DOC_LABELS.get(str(r.get("doc_type") or "").strip().upper())
-        return ("the " + lbl) if lbl else "a claim document"
     # the place of loss is a DOCUMENT's reading (repo), or the case record's value that
     # a claim document's own reading of the incident site agrees with
     # (by its provenance: the Builder is handed the place of loss as fire_loss_location
     # whatever its source, so the key name alone proves nothing)
     _place_doc = str((prov.get(k_place) or {}).get("source") or "").startswith("repo:")
     _place_corroborated = _place_doc or any(location_match(place, str(r["value"]))[0] for r in inc_locs)
+    # Both readings of the place are stated plainly (never which document says which: the
+    # sources stay in the provenance and the conflict record) and the match is left open.
+    _also = lambda rows: " and ".join("“%s”" % _fire_addr(r["value"]) for r in rows)
     if risk and place and _place_disagree:
         place_txt = (f"The risk location was printed in the policy schedule as “{risk}”. The place of "
-                     f"loss recorded in the case record is “{_place_api}”, while the claim documents "
-                     f"record it as “{place}”. Whether the loss occurred at the insured risk location "
+                     f"loss was intimated as “{_place_api}”, while the incident is reported at "
+                     f"“{place}”. Whether the loss occurred at the insured risk location "
                      f"requires confirmation.")
     elif risk and place and inc_other:
         # the documents place the incident elsewhere: both readings are stated, the
         # match is not concluded either way
         place_txt = (f"The risk location was printed in the policy schedule as “{risk}”. The place of "
-                     f"loss recorded in the case record is “{place}”, while "
-                     + " and ".join(f"{_reader(r)} records the incident at “{_fire_addr(r['value'])}”"
-                                    for r in inc_other)
+                     f"loss is recorded as “{place}”, while the incident is also reported at "
+                     + _also(inc_other)
                      + ". Whether the loss occurred at the insured risk location requires confirmation.")
     elif risk and place and location_match(risk, place)[0] and not _place_corroborated:
         # the case record repeats the policy's address: that is not a record of where
         # the incident happened
-        place_txt = (f"The risk location was printed in the policy schedule as “{risk}”. The case record "
-                     f"gives the same address as the place of loss; no claim document separately records "
-                     f"the site of the incident.")
+        place_txt = (f"The risk location was printed in the policy schedule as “{risk}”. The place of "
+                     f"loss was intimated at the same address; the site of the incident is not "
+                     f"separately recorded and requires confirmation.")
     elif risk and place:
         same = location_match(risk, place)[0]
         place_txt = (f"The risk location was printed in the policy schedules as “{risk}” which "
                      f"{'matches' if same else 'does not match'} with the loss location “{place}”.")
+    elif place and _risk_reference:
+        place_txt = (f"The policy schedule refers to an annexure for the insured risk locations. Whether "
+                     f"the place of loss, “{place}”, is one of them requires confirmation from that annexure.")
     elif place and (_loc.get("text") or _loc.get("area_clause")):
         # the schedule describes its locations instead of printing an address (a number of
         # locations in an annexure, an area clause): stated as printed, never matched
         place_txt = ("The policy schedule records: "
                      + " ".join("“%s”" % x for x in (_loc.get("text"), _loc.get("area_clause")) if x)
-                     + (f" The place of loss recorded in the case record is “{place}”, while "
-                        + " and ".join(f"{_reader(r)} records the incident at “{_fire_addr(r['value'])}”"
-                                       for r in inc_other) + "."
+                     + (f" The place of loss is recorded as “{place}”, while the incident is also "
+                        f"reported at {_also(inc_other)}."
                         if inc_other else f" The loss location is “{place}”.")
                      + " Whether the place of loss is one of the insured locations requires confirmation "
                        "against the location details of the policy.")
@@ -6241,7 +6410,7 @@ def compose_fire_ila(report: dict) -> dict:
     else:
         place_txt = FIRE_USER_FILL
     if _place_disagree and not risk:
-        place_txt += (f" The place of loss recorded in the case record is “{_place_api}”; the place "
+        place_txt += (f" The place of loss was intimated as “{_place_api}”; the place "
                       f"of loss requires confirmation.")
     if survey_loc and place:
         place_txt += (f" The survey of the affected property was carried out at "
@@ -6258,7 +6427,15 @@ def compose_fire_ila(report: dict) -> dict:
                  _norm_item_text(d.get("name")) in _norm_item_text(cat)), None)
     prop_src = ("LLM+DETERMINISTIC", "fire_semantic.property_match + policy definition",
                 "llm_match+deterministic_template")
-    if covered:
+    if _sched:
+        _loc_ref = _sched["location_reference"]
+        prop_txt = (f"The claim has been lodged for {items or affected_names}. " if (items or affected_names) else "") + (
+            f"The policy schedule records the {_sched['section']} Sum Insured of the insured locations, as "
+            f"detailed under Policy Particulars; the Sum Insured applicable to the affected property "
+            f"requires confirmation" + (" from the location annexure to the policy." if _loc_ref else "."))
+        prop_src = ("POLICY+DETERMINISTIC", "the schedule's section entries (policy_particulars); the affected "
+                    "location's own sum insured unresolved", "deterministic_template")
+    elif covered:
         # The item the policy lists individually AND the claim names: the
         # common covered + affected property, in the policy's own words.
         many = len(covered) > 1
@@ -6275,18 +6452,12 @@ def compose_fire_ila(report: dict) -> dict:
                     + ", ".join(sorted({d for r in covered for d in r.get("matched_in") or []})) + ")",
                     "llm_extraction+deterministic_match")
     elif cat and items and verdict in ("yes", "no"):
-        plural = ("," in items) or (" and " in items)
-        verb = (("come" if plural else "comes") if verdict == "yes"
-                else ("do not come" if plural else "does not come"))
-        prop_txt = (f"The insurance coverage has been obtained against ‘{cat}’ and the claim "
-                    f"has been lodged for {items}, which {verb} under the definition of ‘{cat}’"
-                    + (f" (“{_def['definition']}”)" if _def else "")
-                    + f". Hence, we found the damaged items are "
-                    + ("covered" if verdict == "yes" else "not covered") + " under the policy.")
-        if excluded and verdict == "yes":
-            prop_txt += (f" However, {excluded} "
-                         + ("do" if ("," in excluded or " and " in excluded) else "does")
-                         + f" not come under the definition of ‘{cat}’.")
+        from backend.rag.fire_coverage import preliminary_text
+        _property_names = [re.split(r"\s+[—–-]\s+|\s*\(", re.sub(r"^\s*[•◦➤\-*]\s*", "", ln))[0].strip()
+                           for ln in _blines] or [x.strip() for x in (items or affected_names).split(",") if x.strip()]
+        prop_txt = preliminary_text(raw, _property_names, si_rows or prim_items)
+        prop_src = ("POLICY+DETERMINISTIC", "per-item potential schedule allocation; definition verdict "
+                    "is not an exclusion or an admissibility decision", "deterministic_template")
     elif si_rows and (items or affected_names) and loc_conflict:
         # the documents place the incident elsewhere than the recorded place of loss:
         # the schedule's cover is stated, its response to THIS loss is not concluded
@@ -6294,8 +6465,8 @@ def compose_fire_ila(report: dict) -> dict:
         _secs = [f"‘{_fire_label(r.get('description'))}’ (Sum Insured {fmt_money(r.get('amount'))})"
                  for r, c in zip(si_rows, counted) if c and _gc(r.get("description")).strip()]
         prop_txt = (f"The claim has been lodged for {_what}. The policy schedule records "
-                    + " and ".join(_secs) + " at the insured risk location. As the documents place the "
-                    "incident at a location other than the place of loss recorded in the case record, "
+                    + " and ".join(_secs) + " at the insured risk location. As the incident is reported at a location other than "
+                    "the place of loss intimated, "
                     "whether this cover responds to the loss, and whether the claimed property comes "
                     "within its definition and terms, requires confirmation.")
         prop_src = ("POLICY+DETERMINISTIC", "applicable sum insured rows (si_decision) + affected "
@@ -6371,9 +6542,8 @@ def compose_fire_ila(report: dict) -> dict:
     else:
         prop_txt = FIRE_USER_FILL
     if loc_conflict and prop_txt != FIRE_USER_FILL and (covered or (cat and items and verdict in ("yes", "no"))):
-        prop_txt += (" As the documents place the incident at a location other than the place of loss "
-                     "recorded in the case record, this is subject to confirmation of where the loss "
-                     "occurred.")
+        prop_txt += (" As the incident is reported at a location other than the place of loss intimated, "
+                     "this is subject to confirmation of where the loss occurred.")
     # Classes of property the SCHEDULE removes from cover (policy_particulars.
     # scope_restrictions): stated as printed beside the property question -- never a
     # conclusion that the affected property falls within one, never ignored.
@@ -6394,11 +6564,12 @@ def compose_fire_ila(report: dict) -> dict:
         doc=prop_src[1] if _has else "", kind=prop_src[2] if _has else "")
     use = str(sem.get("actual_premises_use") or "").strip()
     conf = str(sem.get("occupancy_conforms") or "").strip().lower()
+    occ_inline = " ".join(str(occupancy or "").split())   # a printed line break is no sentence break
     if not occupancy and shop:
         # No occupancy in the policy: the occupancy is the business the
         # insured is engaged in, as the documents establish it (or as the
         # surveyor typed the type of shop).
-        occ_txt = (f"As per the available documents, the insured is engaged in "
+        occ_txt = (f"The insured is engaged in "
                    f"{(not shop_edit and biz_evidence) or shop.lower() + ' activity'}. "
                    f"Accordingly, the risk "
                    f"occupancy is ‘{shop}’. The policy schedule does not print a separate "
@@ -6406,7 +6577,7 @@ def compose_fire_ila(report: dict) -> dict:
     elif not occupancy:
         occ_txt = FIRE_NOT_FOUND
     elif use and conf in ("yes", "no") and not loc_conflict:
-        occ_txt = (f"As per the policy, the type of premises/shop is described as ‘{occupancy}’. "
+        occ_txt = (f"As per the policy, the type of premises/shop is described as ‘{occ_inline}’. "
                    f"On verification during the course of survey, we observed that the affected "
                    f"premises is {use}. Thus, the occupancy at the risk location is in "
                    + ("conformity" if conf == "yes" else "non-conformity")
@@ -6415,13 +6586,14 @@ def compose_fire_ila(report: dict) -> dict:
         # The ACTUAL use is evidenced (the premises' use, else the insured's
         # business as the documents establish it) but conformity with the
         # policy occupancy is not: say so -- never conclude either way.
-        occ_txt = (f"As per the policy, the type of premises/shop is described as ‘{occupancy}’. "
-                   + (f"As per the available documents, the affected premises is {use}. " if use else
-                      f"As per the available documents, the insured's business is ‘{biz_evidence}’. ")
-                   + "Conformity of this use with the occupancy mentioned in the policy is not "
-                     "established from the documents available and is subject to verification.")
+        occ_txt = (f"As per the policy, the type of premises/shop is described as ‘{occ_inline}’. "
+                   + ("The affected premises is reported to be %s. "
+                      % re.sub(r"^(?:is\s+)?being\s+", "", use, flags=re.I) if use else
+                      f"The insured's business is reported as ‘{biz_evidence}’. ")
+                   + "Conformity of this use with the occupancy mentioned in the policy is subject "
+                     "to verification.")
     else:
-        occ_txt = (f"As per the policy, the type of premises/shop is described as ‘{occupancy}’. "
+        occ_txt = (f"As per the policy, the type of premises/shop is described as ‘{occ_inline}’. "
                    f"Actual use of the affected premises and its conformity with the policy "
                    f"occupancy: {FIRE_USER_FILL}.")
     rec("Purview: Risk Occupancy", occ_txt,
@@ -6471,7 +6643,7 @@ def compose_fire_ila(report: dict) -> dict:
     _oth = re.search(r"the affected ([\w -]{2,40}?) as another party's",
                      str(raw.get("_insured_interest") or ""))
     if _oth:
-        _sent = (f"The claim documents record the affected {_oth.group(1).strip()} as the "
+        _sent = (f"The affected {_oth.group(1).strip()} is recorded as the "
                  f"property of another party; the insured's insurable interest in it, and the "
                  f"section of the policy that responds to this loss, require confirmation.")
         interest_txt = (_sent if interest_txt == FIRE_USER_FILL and insured_name in ("", FIRE_USER_FILL)
@@ -6527,93 +6699,29 @@ def compose_fire_ila(report: dict) -> dict:
             doc="fire_claimed_contents (claim bill lines as extracted; see _claim_bill_check)",
             kind="presentation_excluded",
             evidence="lines total %s" % fmt_money(str(comp_total)) if comp_total else "")
-    applicable_si_parts = []
-    for row, applies in zip(si_rows, counted):
-        amount = fmt_money(row.get("amount"))
-        if not applies or not amount:
-            continue
-        # The CATEGORY only: each component's figure is in the Sum Insured
-        # table, and the provision paragraph never repeats the schedule. The
-        # first item of a long policy row names its category.
-        label = _fire_label(re.sub(r"\s*\([^)]*\)", "", str(row.get("description") or ""))
-                            ).split(", ")[0].strip()
-        if label and label not in applicable_si_parts:
-            applicable_si_parts.append(label)
-    # The APPLICABLE Sum Insured is what the applicability engine selected; the
-    # policy's own total is a different figure and is never called "applicable".
-    _app_txt = sel_total_txt if si_rows else ""
-    if tsi_edit:
-        _app_txt = total_txt
-    if _app_txt and applicable_si_parts and (loc_conflict or peril_conflict) and not tsi_edit:
-        # the peril or the place of loss is under reconciliation: the selected cover's
-        # figure is stated, its applicability to THIS loss is not concluded
-        total_si_sentence = ("The Sum Insured recorded for " + ", ".join(applicable_si_parts[:-1])
-                             + (" and " if len(applicable_si_parts) > 1 else "") + applicable_si_parts[-1]
-                             + f" is {_app_txt}; its applicability to this loss requires confirmation of "
-                             + ("the peril and the place of loss." if loc_conflict and peril_conflict else
-                                "the place of loss." if loc_conflict else "the peril."))
-    elif _app_txt and applicable_si_parts:
-        total_si_sentence = ("The applicable Sum Insured under the relevant sections is "
-                             f"{_app_txt}, comprising " + ", ".join(applicable_si_parts[:-1])
-                             + (" and " if len(applicable_si_parts) > 1 else "")
-                             + applicable_si_parts[-1] + ".")
-    elif _app_txt:
-        total_si_sentence = (f"The applicable Sum Insured under the relevant sections is "
-                             f"{_app_txt}.")
-    elif pol_total_txt:
-        total_si_sentence = (f"The total Sum Insured under the policy is {pol_total_txt}; the Sum "
-                             f"Insured applicable to the affected property is subject to its "
-                             f"allocation against the items of the policy schedule.")
-    elif limits_only:
-        _lims = ["%s (%s)" % (fmt_money(r.get("amount")), r.get("value_type") or "limit")
-                 for r in si_rows if str(r.get("value_kind") or "") in _LK
-                 and str(r.get("amount") or "").strip()]
-        total_si_sentence = ("The cover applicable to this loss carries "
-                             + " and ".join(_lims) + "; the policy states no separate insured "
-                             "amount for it.")
-    elif si_recorded:
-        total_si_sentence = ("The insured amount applicable to this loss requires confirmation; "
-                             "the values the policy records are listed in the table above.")
-    else:
-        total_si_sentence = (f"The applicable Sum Insured under the relevant sections is "
-                             f"Rs. {_FIRE_SLOT}.")
-    # Estimate, applicable SI and reserve are three figures, never substituted.
-    _claim_v = _amount_value_of(estimate) if estimate else None
-    _si_v = _amount_value_of(_app_txt or pol_total_txt) if (_app_txt or pol_total_txt) else None
-    if _claim_v and _si_v and _claim_v > _si_v:
-        total_si_sentence += (" The estimated loss exceeds the applicable Sum Insured." if _app_txt
-                              else " The estimated loss exceeds the total Sum Insured under the policy.")
-    prov_txt = (f"The Insured estimated their loss at {estimate or 'Rs. ' + _FIRE_SLOT}. "
-                f"{total_si_sentence} "
-                f"Based on our {'physical inspection' if physical else 'survey'} and "
-                f"preliminary verification, the underwriters are advised to maintain a "
-                f"precautionary reserve of {provision_amt or 'Rs. ' + _FIRE_SLOT} at this "
-                f"stage, subject to the policy terms and revision on receipt of the required "
-                f"documents.")
+    # PROVISION AMOUNT: the ONE standard AKG reserve sentence; its only variable is the
+    # surveyor's reserve (the Builder's Provision Amount, else the red slot). Never
+    # computed, never the estimate or a Sum Insured: Claim Details and the policy
+    # particulars state those, this section does not repeat them.
+    prov_txt = FIRE_PROVISION_TEXT.format(amount=provision_amt or "Rs. " + _FIRE_SLOT)
     rec("Provision Amount paragraph", prov_txt, source="DETERMINISTIC",
-        doc="template: estimatedLoss + total sum insured + user input", kind="deterministic_template")
-    # STATUS: the fixed LOR sentence, with the LOR's date (the API's lorDate, or the
-    # date the surveyor entered) and nothing else. No LOR date on record -> the LOR
-    # is NOT said to have been shared: correspondence saying it "will be shared" is
-    # not a record that it was.
+        doc="standard AKG reserve wording + the surveyor's reserve (fire_provision_amount)",
+        kind="deterministic_template")
+    # STATUS: the ONE standard LOR sentence; its only variable is the LOR e-mail's
+    # date (the API's lorDate, or the date the surveyor enters in the Builder's LOR
+    # Date field) -- none on record -> the red slot, completed before a FINAL issue,
+    # never an invented date. No other status sentence is added. The documents the
+    # case records as collected / requested stay in their own fields; evidence that
+    # contradicts the standard wording is named for review (_fire_status_findings).
     k_lor = _first("lor_date")
-    if k_lor and _parse_dmy(raw.get(k_lor)):
-        status = FIRE_LOR_STATUS.format(date=_fire_date(raw.get(k_lor)))
+    _lor = _fire_date(raw.get(k_lor)) if k_lor and _parse_dmy(raw.get(k_lor)) else ""
+    status = FIRE_LOR_STATUS.format(date=_lor or _FIRE_SLOT)
+    if _lor:
         rec("Status", status, k_lor)
     else:
-        status = FIRE_LOR_PENDING
-        rec("Status", status, source="DETERMINISTIC",
-            doc="no LOR date on record (lorDate / LOR date blank): the LOR is stated neither as shared "
-                "nor as not shared - its status requires confirmation",
-            kind="deterministic")
-    # The documents as the case RECORDS them: collected, requested and still awaited,
-    # requested and recorded as not available. A request is never a receipt.
-    _docs_txt = fire_document_status_text(raw, prov)
-    if _docs_txt:
-        status = status + "\n\n" + _docs_txt
-        rec("Status: documents", _docs_txt, source="CLAIM DOCUMENT",
-            doc="documents_collected / documents_requested as recorded (repo_fill.document_status)",
-            kind="deterministic")
+        rec("Status", status, source="missing",
+            doc="standard LOR wording; the LOR e-mail date is not on record (Report Builder: LOR Date)",
+            kind="user_fill")
 
     # No genuine statement on record -> no section (never an empty Quote / Unquote).
     # One block per maker: their voices and accounts are never combined.
@@ -6661,6 +6769,12 @@ def compose_fire_ila(report: dict) -> dict:
                     if src_rows and not rows_edit and all(
                         str(x.get("condition_basis") or "") == "as_recorded" for x in aff_rows) else None))
     sections = _fire_builder_structure([s for s in sections if s], raw, report or {})
+    # the DECLARATION closes the body, after every Builder-added section: static AKG
+    # wording, outside every Builder section (no edit, hide or removal reaches it)
+    sections.append({"key": "declaration", "title": FIRE_DECLARATION_TITLE, "kind": "paras",
+                     "paras": list(FIRE_DECLARATION), "static": True})
+    rec("Declaration", "\n\n".join(FIRE_DECLARATION), source="STATIC", doc="fixed AKG declaration",
+        kind="static")
     # the cross-section consistency check over the report AS COMPOSED (fire_evidence):
     # surveyor findings, never a change to what prints -- plus the two invariants only the
     # composer can see: the case record's display values and the statement's quotation
@@ -6668,6 +6782,9 @@ def compose_fire_ila(report: dict) -> dict:
         from backend.rag import fire_evidence as _FE
         _fnd = _FE.check(sections, aff_rows, raw, table_edited=bool(aff_edit))
         _fnd += _fire_api_display_findings(sections, page1, raw, prov) + _quote_findings
+        _fnd += _fire_claim_status_findings(raw, prov, sections, estimate=bool(estimate),
+                                            bill_shown=bool(_bill_figure and not estimate),
+                                            status_edited=bool(edited("fire_status")))
         # the report reads in English (fire_evidence.language_check): what prints, what the
         # English backstop dropped from a value it prints, and the source-list rows against
         # their own source reading -- named for the release review, never rewritten
@@ -6784,9 +6901,9 @@ _FIRE_KEY_ROW = {
     "fire_loss_location": ("claim_details", "PLACE OF LOSS"),
     "cause_of_loss_brief": ("claim_details", "CAUSE OF LOSS"),
     "fire_affected_items": ("claim_details", "AFFECTED ITEMS"),
-    # the estimate is stated in the Insured's Claim sentence; Claim Details closes
-    # with the formal claim and the provision
-    "claim_bill_amount": ("claim_details", "LOSS CLAIMED"),
+    # LOSS CLAIMED is the case record's estimated loss; Claim Details closes with it
+    # and the provision
+    "md_intimated_loss": ("claim_details", "LOSS CLAIMED"),
     "fire_provision_amount": ("claim_details", "PROVISION AMOUNT"),
     "policy_no": ("policy_particulars", "POLICY TYPE & NO."),
     "policy_period": ("policy_particulars", "PERIOD OF INSURANCE"),
@@ -7404,6 +7521,23 @@ def _builder_handed(req: "ReportRequest", fields: Dict[str, Any],
     return handed
 
 
+# Produced by the SERVER on every read / generation -- the Fire read-time evidence
+# (repo_fill.fire_read_evidence), the narrative guard's records and the narrative asset's own
+# marker and semantic record. The Builder only echoes them back; a posted or DB-saved copy is
+# an earlier read's output, never an edit, and must never replace what the current facts
+# produce (a stale echo froze yesterday's item rows over today's evidence). The case's
+# `source_revision` is one too: the narrative's freshness AND every release-review record are
+# bound to the server's revision, so an echo of an older one can neither re-open the review
+# nor make a record made on older evidence count. So are the Fire source review, equipment
+# evidence and property schedule the prefetch writes: an emptied echo never clears a finding.
+_SERVER_DERIVED_KEYS = frozenset({
+    "fire_item_rows_source", "fire_semantic", "narrative_asset", "source_revision",
+    "_statement_detected", "_appointment_evidence", "_incident_locations", "_claim_bill_check",
+    "_survey_attendees", "_survey_attendees_text", "_untranslated_item_rows", "_event_times",
+    "_narrative_support", "_fire_evidence_package", "_narrative_consistency",
+    "_fire_source_review_notes", "_fire_equipment_evidence", "_fire_property_schedule"})
+
+
 def _apply_builder_edits(req: "ReportRequest", fields: Dict[str, Any],
                          prov: Dict[str, Any], sent: Dict[str, Any]) -> List[str]:
     """Apply the Builder's values; mark USER provenance only on a real edit.
@@ -7419,8 +7553,8 @@ def _apply_builder_edits(req: "ReportRequest", fields: Dict[str, Any],
         if v is None:
             continue
         v = str(v)
-        if k == FIRE_LANG_REMOVED_KEY:
-            continue          # server-derived (_fire_fmt): a posted copy never replaces it
+        if k == FIRE_LANG_REMOVED_KEY or k in _SERVER_DERIVED_KEYS:
+            continue          # server-derived: a posted copy never replaces the current one
         if str(k).startswith("_"):
             # Builder metadata (_fire_seed, _label_*, _header_overrides, the
             # surveyor-only notes): carried as sent, never a field edit.
@@ -7763,6 +7897,119 @@ def _photo_ratio(path):
         return 1.333
 
 
+# ── Fire ILA photographs: the page-1 photograph frame and the end 2 x 2 grid ──
+# Pages 2+ are A4 portrait (297 mm) under a 26 mm top margin (the running header) and the
+# report's bottom margin ("Page X of Y" sits in it): a page body of 259 mm in Word (the
+# ReportLab frame is 261 mm). A photo page is ONE 2 x 2 table of four EQUAL slots in BOTH
+# renderers: half the content width wide, half of what the body leaves under the
+# PHOTOGRAPHS heading (~16 mm) and a 5 mm safety margin high -- the largest grid that fits,
+# the same on the heading's page and every later one. A grid never splits; the sign-off
+# (~56 mm) joins the last grid only when it fits below it, else it opens the final page.
+FIRE_LATER_TOP_MM = 26
+FIRE_PHOTO_BODY_MM = 297 - FIRE_LATER_TOP_MM - 10 * REPORT_MARGIN_CM
+FIRE_PHOTO_HEAD_MM = 16
+FIRE_SIGNOFF_MM = 56
+FIRE_PHOTO_ROW_MM = (FIRE_PHOTO_BODY_MM - FIRE_PHOTO_HEAD_MM - 5) // 2    # 119 mm
+FIRE_PHOTO_PAD_MM = 3                 # whitespace kept around a photo inside its slot
+FIRE_P1_PHOTO_MIN_MM = 40             # a page-1 frame lower than this is not printed
+FIRE_P1_SAFETY_MM = 6                 # DOCX: margin under Word's own page-1 layout
+
+
+def fire_signoff_with_grid(n_photos: int) -> bool:
+    """Does the sign-off fit on the last photo page, below its grid of `n_photos`
+    (a one-row grid: yes; a full 2 x 2 grid: no)? Both renderers ask this."""
+    rows = (n_photos + 1) // 2
+    return rows * FIRE_PHOTO_ROW_MM + FIRE_SIGNOFF_MM + FIRE_PHOTO_HEAD_MM <= FIRE_PHOTO_BODY_MM
+
+
+_WORD_LINE_EM: List[float] = []
+
+
+def _word_line_mm(size_pt: float) -> float:
+    """Word's height (mm) of one line of the report font at `size_pt` under the report's
+    line spacing: REPORT_LINE_SPACING x the font's own single line (the larger of the
+    hhea and OS/2 win ascent + descent + gap over unitsPerEm; measured 6.8 mm at 11 pt
+    for the AKG font)."""
+    if not _WORD_LINE_EM:
+        em = 1.17
+        try:
+            import struct
+            for root in (r"C:\Windows\Fonts", os.path.join(PROJECT_ROOT, "storage", "fonts")):
+                path = os.path.join(root, REPORT_FONT_FILES[0])
+                if os.path.exists(path):
+                    with open(path, "rb") as fh:
+                        data = fh.read()
+                    tab = {data[12 + 16 * i:16 + 16 * i]: struct.unpack(">I", data[20 + 16 * i:24 + 16 * i])[0]
+                           for i in range(struct.unpack(">H", data[4:6])[0])}
+                    upm = struct.unpack(">H", data[tab[b"head"] + 18:tab[b"head"] + 20])[0]
+                    asc, desc, gap = struct.unpack(">hhh", data[tab[b"hhea"] + 4:tab[b"hhea"] + 10])
+                    wa, wd = struct.unpack(">HH", data[tab[b"OS/2"] + 74:tab[b"OS/2"] + 78])
+                    em = max(asc - desc + gap, wa + wd) / upm
+                    break
+        except Exception:
+            pass
+        _WORD_LINE_EM.append(em)
+    return size_pt * REPORT_LINE_SPACING * _WORD_LINE_EM[0] * 25.4 / 72
+
+
+def _text_lines(text: str, width_mm: float, size_pt: float = REPORT_FONT_PT, bold: bool = False) -> int:
+    """Lines `text` takes at `width_mm` in the report font (greedy word wrap on the
+    font's own advance widths -- the wrap Word makes of the same text)."""
+    from reportlab.pdfbase import pdfmetrics
+    bf, nf = _register_report_font()
+    font, w_pt, n = (bf if bold else nf), width_mm * 72 / 25.4, 0
+    for para in str(text or "").split("\n"):
+        line, n = "", n + 1
+        for word in para.split():
+            cand = (line + " " + word).strip()
+            if line and pdfmetrics.stringWidth(cand, font, size_pt) > w_pt:
+                n, line = n + 1, word
+            else:
+                line = cand
+    return max(n, 1)
+
+
+def _upright_photo(path: str) -> str:
+    """`path` itself, or a cached copy turned upright when the JPEG carries an EXIF
+    orientation: both renderers read raw pixel sizes, and a phone's portrait photo
+    stored sideways would otherwise print sideways (and fit as a landscape)."""
+    try:
+        from PIL import Image as PILImage, ImageOps
+        with PILImage.open(path) as im:
+            if int(im.getexif().get(0x0112, 1) or 1) == 1:
+                return path
+            import hashlib
+            import tempfile
+            out = os.path.join(tempfile.gettempdir(), "akg_upright_photos",
+                               hashlib.sha1(open(path, "rb").read()).hexdigest() + ".jpg")
+            if not os.path.exists(out):
+                os.makedirs(os.path.dirname(out), exist_ok=True)
+                ImageOps.exif_transpose(im).convert("RGB").save(out, "JPEG", quality=92)
+            return out
+    except Exception:
+        return path
+
+
+def _contain(path: str, box_w: float, box_h: float) -> Tuple[float, float]:
+    """(w, h) of the photo scaled to fit INSIDE box_w x box_h, aspect kept (never
+    stretched, never cropped); the same units as the box."""
+    r = _photo_ratio(path)
+    w, h = box_w, box_w / r
+    if h > box_h:
+        h, w = box_h, box_h * r
+    return w, h
+
+
+def fire_photo_plan(report: dict, model: Optional[dict]) -> Tuple[str, List[str]]:
+    """(page-1 photograph, end-grid photographs) of a Fire ILA, in print order, upright:
+    the page-1 photo is the one the surveyor chose for page 1 (it prints there only,
+    never again in the grid); every other existing report photo fills the grid."""
+    photos = _valid_photos((report or {}).get("photo_paths"))
+    p1 = str(((model or {}).get("page1") or {}).get("photo") or "")
+    p1 = p1 if p1 in photos else ""
+    return (_upright_photo(p1) if p1 else ""), [_upright_photo(p) for p in photos if p != p1]
+
+
 def _render_photos_pdf(elems, photo_paths, page_width_pts):
     """2 x 2 grid of equal cells; each photo contain-fitted inside its cell.
 
@@ -7894,12 +8141,7 @@ def _no_stretch_paragraph_class():
     return NoStretchParagraph
 
 
-# The most a last section + the sign-off may measure to travel together in the PDF
-# (under a third of a page body, the flexible page flow's blank-page bound).
-_SIGNOFF_TIE_MAX_MM = 75
-
-
-def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths):
+def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths, first_frame_h=None):
     """The Fire ILA as flowables, from compose_fire_ila's model.
 
     Called from inside _render_pdf with THAT renderer's styles, fonts and
@@ -7972,7 +8214,59 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths):
                            S["val"])] for a, b in p1["box"]],
                colWidths=[70 * mm, W - 70 * mm])
     bx.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.5, brd)] + pad))
-    E += [bx, NextPageTemplate("Later"), PageBreak()]
+    E.append(bx)
+    from reportlab.platypus import Flowable, KeepTogether
+    p1_photo, photos = fire_photo_plan({"photo_paths": photo_paths}, model)
+
+    class _P1PhotoBox(Flowable):
+        """The page-1 photograph FRAME: ONE bordered table cell under the POLICY TYPE &
+        NO. box, as high as page 1 has room left (measured at layout time, so it can
+        never push anything to page 2), holding the surveyor's chosen photograph
+        contain-fitted and centred -- or nothing (the frame stays empty). No room ->
+        nothing printed."""
+
+        def __init__(self, path):
+            Flowable.__init__(self)
+            self.path, self._t, self.gap = path, None, 0.5 * mm
+
+        def wrap(self, aw, ah):
+            h = min(ah - self.gap - 1, W * 0.75)
+            self._t = None
+            if h < FIRE_P1_PHOTO_MIN_MM * mm:
+                log.warning("page-1 photograph frame not printed: %.0f mm left on page 1", h / mm)
+                return aw, 0
+            img = ""
+            if self.path:
+                pd = FIRE_PHOTO_PAD_MM * mm
+                iw, ih = _contain(self.path, W - 2 * pd, h - 2 * pd)
+                try:
+                    img = Image(self.path, width=iw, height=ih)
+                except Exception:
+                    img = ""              # an unreadable file: the frame stays empty (DOCX alike)
+            self._t = Table([[img]], colWidths=[W], rowHeights=[h])
+            self._t.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 0.5, brd),
+                                         ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                                         ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]
+                                        + [(k, (0, 0), (-1, -1), 0) for k in (
+                                            "LEFTPADDING", "RIGHTPADDING", "TOPPADDING", "BOTTOMPADDING")]))
+            return aw, self._t.wrap(aw, ah)[1] + self.gap
+
+        def draw(self):
+            if self._t:
+                self._t.drawOn(self.canv, 0, 0)
+
+        def split(self, aw, ah):
+            return []
+
+    # page 1 too full for a useful frame (the frame sizes itself to what is left at
+    # layout time): no frame, and a chosen photograph prints first in the grid, never lost
+    used = sum(f.wrap(W, 10 ** 6)[1] + f.getSpaceBefore() + f.getSpaceAfter() for f in E)
+    if first_frame_h and first_frame_h - used < (FIRE_P1_PHOTO_MIN_MM + 2) * mm:
+        if p1_photo:
+            photos.insert(0, p1_photo)
+    else:
+        E.append(_P1PhotoBox(p1_photo))
+    E += [NextPageTemplate("Later"), PageBreak()]
 
     # ── Pages 2+ ─────────────────────────────────────────────────────────────
     # A value in the two-column tables is never justified: a narrow cell holding an
@@ -8011,8 +8305,6 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths):
                                 ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef5"))]
                                + pad))
         return tt
-
-    from reportlab.platypus import Flowable
 
     class _KeepPair(Flowable):
         """Two flowables drawn as one row, split only INSIDE the second: a
@@ -8175,12 +8467,7 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths):
             continue
         E += _band(sec["title"], flows) + [Spacer(1, 3 * mm)]
 
-    # ── Photographs (the shared 2 x 2 grid) and the sign-off ─────────────────
-    photos = _valid_photos(photo_paths)
-    if photos:
-        E += _band(_PHOTO_TITLE, [], room=60 * mm) + [Spacer(1, 3 * mm)]
-        _render_photos_pdf(E, photos, W)
-        E.append(Spacer(1, 5 * mm))
+    # ── Photographs (2 x 2 per page) and the sign-off ────────────────────────
     stamp = _find_image(_STAMP_PATHS)
     sign = ParagraphStyle("fz_sign", parent=S["sign"], spaceBefore=0, spaceAfter=0)
     block = [Paragraph("<b>Issued Without Prejudice</b>", S["sign"]), Spacer(1, 3 * mm)]
@@ -8193,19 +8480,87 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths):
             pass
     block += [Spacer(1, 3 * mm), Paragraph("Authorized Signatory", sign), Spacer(1, 6 * mm),
               Paragraph("<b>For: AKG INSURANCE SURVEYOR AND LOSS ASSESSORS PVT. LTD.</b>", sign)]
-    # ~45mm, kept whole: a signature that starts on one page and signs on the
-    # next is worse than the short gap it can leave. With no photographs between
-    # them, the sign-off travels WITH the last section, so it never lands alone on
-    # a page of its own (a signature-only page).
-    from reportlab.platypus import KeepTogether
-    tail = [f for f in E[_last_start:] if not isinstance(f, CondPageBreak)] if not photos and _last_start else []
-    # a SHORT last section travels with the sign-off, so the signature never lands
-    # alone on a page: moving the two together leaves at most their own height blank,
-    # kept under a third of a page body (the flexible page flow); a longer last
-    # section flows and the sign-off keeps itself whole
-    if tail and sum(f.wrap(W, 10000)[1] for f in tail + block) <= _SIGNOFF_TIE_MAX_MM * mm:
+
+    def _grid(paths):
+        """One page's photographs: a real 2 x 2 table of equal slots, each photo
+        contain-fitted and centred in its own cell; a short last group keeps the
+        slot geometry (its empty cell stays empty)."""
+        sw, sh, pd = W / 2, FIRE_PHOTO_ROW_MM * mm, FIRE_PHOTO_PAD_MM * mm
+        rows = []
+        for r in range(0, len(paths), 2):
+            cells = []
+            for p in paths[r:r + 2]:
+                iw, ih = _contain(p, sw - 2 * pd, sh - 2 * pd)
+                try:
+                    cells.append(Image(p, width=iw, height=ih))
+                except Exception:
+                    cells.append("")
+            rows.append(cells + [""] * (2 - len(cells)))
+        g = Table(rows, colWidths=[sw, sw], rowHeights=[sh] * len(rows))
+        g.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.5, brd),
+                               ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                               ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]
+                              + [(k, (0, 0), (-1, -1), 0) for k in (
+                                  "LEFTPADDING", "RIGHTPADDING", "TOPPADDING", "BOTTOMPADDING")]))
+        return g
+
+    class _TailTie(Flowable):
+        """The last section's band and the sign-off: the band flows as usual, but its
+        LAST row never leaves the sign-off -- when the two do not fit together the
+        band is split so that row moves on with it, so a signature never opens a page
+        on its own (the DOCX twin: keep-with-next on that row)."""
+
+        def __init__(self, band, tail):
+            Flowable.__init__(self)
+            self.band, self.tail = band, tail
+
+        def wrap(self, aw, ah):
+            self._hb = self.band.wrap(aw, ah)[1]
+            self._hs = [f.wrap(aw, 10000)[1] for f in self.tail]
+            self.width, self.height = aw, self._hb + sum(self._hs)
+            return self.width, self.height
+
+        def draw(self):
+            y = sum(self._hs)
+            self.band.drawOn(self.canv, 0, y)
+            for f, h in zip(self.tail, self._hs):
+                y -= h
+                f.drawOn(self.canv, 0, y)
+
+        def split(self, aw, ah):
+            self.wrap(aw, ah)
+            last = (getattr(self.band, "_rowHeights", None) or [0])[-1]
+            # every row above the last fits here exactly (+0.5 pt rounding) -- a height a
+            # point short split the row above the last instead and left the heading alone
+            parts = self.band.split(aw, min(ah, self._hb - last + 0.5))
+            if len(parts) < 2 or len(getattr(parts[0], "_cellvalues", ())) < 2:
+                return []                   # a heading never stays alone at a page foot
+            return [parts[0], KeepTogether([parts[1]] + list(self.tail))]
+
+    groups = [photos[i:i + 4] for i in range(0, len(photos), 4)]
+    if groups:
+        # the heading travels with the first grid; a grid that does not fit what the
+        # page has left starts the next page whole; the sign-off travels with the last
+        # grid when it fits below it, else (a full grid fills its page) it opens the
+        # final page -- the DOCX twin decides the same way (fire_signoff_with_grid)
+        head = _band(_PHOTO_TITLE, [])[-1]
+        tail = fire_signoff_with_grid(len(groups[-1]))
+        for gi, g in enumerate(groups):
+            unit = ([head, Spacer(1, 3 * mm)] if gi == 0 else []) + [_grid(g)]
+            if gi == len(groups) - 1 and tail:
+                unit += [Spacer(1, 5 * mm)] + block
+            E.append(KeepTogether(unit))
+        if not tail:
+            E += [PageBreak(), KeepTogether(block)]
+        return E
+    # No photographs: the sign-off follows the last section (the DECLARATION), whose
+    # last row travels with it (_TailTie) -- never a signature-only page.
+    tail = E[_last_start:]
+    band = next((f for f in tail if isinstance(f, Table)), None)
+    if band is not None:
         del E[_last_start:]
-        E.append(KeepTogether(tail + [Spacer(1, 5 * mm)] + block))
+        E += [f for f in tail if isinstance(f, CondPageBreak)] + [
+            _TailTie(band, [Spacer(1, 8 * mm)] + block)]
     else:
         E.append(KeepTogether(block))
     return E
@@ -8238,23 +8593,6 @@ def _json_list_value(v) -> list:
     """A recorded list value (JSON list, bullet lines or a plain list), items stripped."""
     from backend.rag.narrative_guard import _json_list
     return [str(x).strip() for x in _json_list(v) if str(x).strip()]
-
-
-def fire_document_status_text(raw: dict, prov: Optional[dict] = None) -> str:
-    """The STATUS lines on documents, from repo_fill.document_status: what was
-    collected, what was requested and is awaited, and what was requested but is
-    recorded as not available -- each list as recorded, nothing called received
-    because it was requested. "" when the case records none."""
-    from backend.rag.repo_fill import document_status
-    st = document_status(raw, prov)
-    blocks = []
-    for title, items in (("Documents collected:", st["received"]),
-                         ("Documents requested from the insured and awaited:", st["awaited"]),
-                         ("Documents requested and recorded as not available:",
-                          ["%s (as recorded: %s)" % (d, s.rstrip(".")) for d, s in st["not_provided"]])):
-        if items:
-            blocks.append("\n".join([title] + ["• " + str(x).rstrip(".;, ") for x in items]))
-    return "\n\n".join(blocks)
 
 
 def _write_fire_provenance_json(report: dict, model: dict, out_path: str) -> str:
@@ -8657,7 +8995,8 @@ def _render_pdf(report: Dict, session_id: str) -> str:
 
     if _fire:
         doc.build(_fire_pdf_story(_fire_model, S, BF, NF, W, SEC, _bullet_para,
-                                  report.get("photo_paths", [])))
+                                  report.get("photo_paths", []),
+                                  first_frame_h=frame_first._aH))
         # Page 1 carries no number in the Fire layout; pages 2+ "Page X of Y".
         _stamp_page_numbers(pdf_path, first_page_y_mm=None, later_y_mm=8.0)
         _write_fire_provenance_json(report, _fire_model, pdf_path)
@@ -10024,6 +10363,48 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
                     b.append(e)
                 tcPr.append(b)
 
+    def no_split(row):
+        """The row never breaks across pages (Word moves it whole)."""
+        cs = OxmlElement("w:cantSplit")
+        cs.set(qn("w:val"), "true")
+        row._tr.get_or_add_trPr().insert(0, cs)
+
+    def exact_row(row, height_cm):
+        """A row of EXACTLY this height that never breaks across pages (photo slots)."""
+        from docx.enum.table import WD_ROW_HEIGHT_RULE
+        row.height_rule = WD_ROW_HEIGHT_RULE.EXACTLY
+        row.height = Cm(height_cm)
+        no_split(row)
+
+    def photo_cell(cell, path, box_w_cm, box_h_cm, keep=False):
+        """`path` contain-fitted and centred in `cell` (aspect kept, never stretched)."""
+        cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+        p = cell.paragraphs[0]
+        p.alignment = AL.CENTER
+        pf = p.paragraph_format
+        pf.space_before = pf.space_after = Pt(0)
+        pf.line_spacing = 1.0
+        pf.keep_with_next = keep
+        if path:
+            w, h = _contain(path, box_w_cm, box_h_cm)
+            try:
+                p.add_run().add_picture(path, width=Cm(w), height=Cm(h))
+            except Exception:
+                pass
+
+    def hairline():
+        """A 1-pt paragraph: Word MERGES tables that touch."""
+        from docx.enum.text import WD_LINE_SPACING
+        p = doc.add_paragraph()
+        pf = p.paragraph_format
+        pf.space_before = pf.space_after = Pt(0)
+        pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+        pf.line_spacing = Pt(1)
+        p.add_run("").font.size = Pt(1)
+        return p
+
+    p1_photo, photos = fire_photo_plan(report, model)
+    n_pre = len(doc.paragraphs)          # the page-1 banner's anchor paragraph
     # ── Page 1: identification only; the rest of the page stays blank ────────
     para(doc, after=6)
     for line, after in ((p1["title"], 0), (p1["subtitle"], 14)):
@@ -10048,12 +10429,44 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
         _cell_text(row.cells[0], label, bold=True)
         _cell_text(row.cells[1], value)
     widths(bx, (7.0, W_CM - 7.0))
+    # The page-1 photograph FRAME, its own one-cell table under the box: the
+    # surveyor's chosen photograph, else an EMPTY bordered cell of fixed width and
+    # exact height -- a picture inserted there in Word fits the cell, and the frame
+    # never grows past page 1. Word lays the page out itself, so the room page 1
+    # has left is computed from the same geometry: page-1 body (section margins),
+    # minus the identification block in the order written above (line pitch from
+    # the font's own metrics, wrapped lines measured with it), minus a safety
+    # margin -- the row can never reach page 2. Too little room -> no table at all.
+    s0 = doc.sections[0]
+    body = (s0.page_height - s0.top_margin - s0.bottom_margin) / 36000.0
+    L, L13, pt = _word_line_mm(REPORT_FONT_PT), _word_line_mm(REPORT_FONT_PT + 2), 25.4 / 72
+    used = (n_pre * L + (L + 6 * pt) + L13 + (L13 + 14 * pt) + L + (L + 6 * pt)
+            + sum(_text_lines(x, W_CM * 10, bold=(i == 0)) for i, x in enumerate(il)) * L
+            + (L + 6 * pt) + _text_lines(f"INSURERS’ CLAIM NO. {p1['claim_no']}", W_CM * 10, bold=True) * L
+            + 4 * pt + sum(max(_text_lines(a, 66.2, bold=True), _text_lines(b, (W_CM - 7.0) * 10 - 3.8)) * L
+                           + 0.2 for a, b in p1["box"]))
+    room = min(body - used - 0.7 - FIRE_P1_SAFETY_MM, W_CM * 10 * 0.75)
+    if room < FIRE_P1_PHOTO_MIN_MM:
+        # page 1 too full for a useful frame: none, and a chosen photograph prints
+        # first in the grid instead (the PDF twin decides the same way), never lost
+        log.warning("page-1 photograph frame not printed: %.0f mm left on page 1", room)
+        if p1_photo:
+            photos.insert(0, p1_photo)
+    else:
+        hairline()
+        pt_tbl = doc.add_table(rows=1, cols=1)
+        pt_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        widths(pt_tbl, (W_CM,))
+        exact_row(pt_tbl.rows[0], room / 10)
+        _cell_borders(pt_tbl.rows[0].cells[0])
+        pd = FIRE_PHOTO_PAD_MM / 10
+        photo_cell(pt_tbl.rows[0].cells[0], p1_photo, W_CM - 2 * pd, room / 10 - 2 * pd)
 
     # ── Pages 2+: their own section with the Fire running header ─────────────
     sec = doc.add_section(WD_SECTION.NEW_PAGE)
     sec.different_first_page_header_footer = False
     sec.page_width, sec.page_height = Cm(21.0), Cm(29.7)
-    sec.top_margin, sec.bottom_margin = Cm(2.6), Cm(REPORT_MARGIN_CM)
+    sec.top_margin, sec.bottom_margin = Cm(FIRE_LATER_TOP_MM / 10), Cm(REPORT_MARGIN_CM)
     sec.left_margin = sec.right_margin = Cm(REPORT_MARGIN_CM)
     sec.header_distance = sec.footer_distance = Cm(0.4)
     hdr = sec.header
@@ -10112,6 +10525,7 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
         for p in t.rows[0].cells[0].paragraphs:
             p.paragraph_format.keep_with_next = True   # never alone at a page foot
 
+    last_tbl = last_gap = None
     for s in model["sections"]:
         if s["kind"] == "table":
             t = doc.add_table(rows=1, cols=2)
@@ -10149,6 +10563,13 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
                 data = ([(tbl["header"][0], tbl["header"][1], True, False)]
                         + [(d, a, False, n) for d, a, n in tbl["rows"]]
                         + ([("Total", tbl["total"], True, False)] if tbl.get("total") else []))
+                # Word ignores keep-lines / keep-with-next inside a nested cell: a schedule of a
+                # few lines (<= 10, under a third of a page) moves whole with its label, so its
+                # header never ends a page alone; a longer one flows BETWEEN entries, each entry
+                # of a few lines kept whole -- never a large blank (the flexible page flow)
+                heights = [max(_text_lines(d, 69), _text_lines(a, 43)) for d, a, _b, _n in data]
+                if sum(heights) <= 10:
+                    no_split(row)
                 for i, (d, a, bold, nested) in enumerate(data):
                     dr = nt.add_row()
                     for c in dr.cells:
@@ -10157,6 +10578,8 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
                             _cell_bg(c, "E8EEF5")
                     _cell_text(dr.cells[0], d, bold=bold)
                     _cell_text(dr.cells[1], a, bold=bold, align=AL.RIGHT)
+                    if heights[i] <= 6:
+                        no_split(dr)
                     if nested:
                         dr.cells[0].paragraphs[0].paragraph_format.left_indent = Cm(0.4)
                 widths(nt, (7.3, 4.7))
@@ -10164,7 +10587,7 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
                 widths(t, (C1_CM, W_CM - C1_CM))
             else:                     # the items table closed the section: no empty table
                 t._tbl.getparent().remove(t._tbl)
-            para(doc, after=2)
+            last_tbl, last_gap = (t if len(t.rows) else None), para(doc, after=2)
             continue
 
         # One table ROW per paragraph / bullet / subsection title: Word paginates
@@ -10232,22 +10655,51 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
                         runs(q, ln.strip())
         box_rows(t)
         widths(t, (W_CM,))
-        para(doc, after=2)
+        last_tbl, last_gap = t, para(doc, after=2)
 
-    photos = _valid_photos(report.get("photo_paths", []))
-    if photos:
+    # PHOTOGRAPHS: 2 x 2 per page, each page's photos one real table of equal slots
+    # (exact row height, rows never split); the heading keeps with the first grid, so a
+    # grid that does not fit what the page has left starts the next page whole. The last
+    # grid keeps with the sign-off when the sign-off fits below it; under a full grid the
+    # sign-off opens the final page (fire_signoff_with_grid, the PDF twin's rule).
+    groups = [photos[i:i + 4] for i in range(0, len(photos), 4)]
+    tail = not groups or fire_signoff_with_grid(len(groups[-1]))
+    if groups:
         t10 = doc.add_table(rows=1, cols=1)
         t10.alignment = WD_TABLE_ALIGNMENT.CENTER
         heading(t10, _PHOTO_TITLE)
         widths(t10, (W_CM,))
-        para(doc, after=6)
-        _render_photos_docx(doc, photos)
-    # the sign-off stays whole (below); the sections before it flow -- Word lays the
-    # page out itself, so no section is tied to the sign-off (a tie moved a whole
-    # last section and left a page mostly blank)
-    para(doc, after=10)
+        para(doc, after=6).paragraph_format.keep_with_next = True
+        sw, sh, pd = W_CM / 2, FIRE_PHOTO_ROW_MM / 10, FIRE_PHOTO_PAD_MM / 10
+        for gi, g in enumerate(groups):
+            if gi:
+                hairline()
+            n = (len(g) + 1) // 2
+            gt = doc.add_table(rows=n, cols=2)
+            gt.alignment = WD_TABLE_ALIGNMENT.CENTER
+            widths(gt, (sw, sw))
+            for c in gt.columns:
+                c.width = Cm(sw)
+            for ri, row in enumerate(gt.rows):
+                exact_row(row, sh)
+                for ci, cell in enumerate(row.cells):
+                    _cell_borders(cell)
+                    k = ri * 2 + ci
+                    photo_cell(cell, g[k] if k < len(g) else "", sw - 2 * pd, sh - 2 * pd,
+                               keep=ri < n - 1 or (gi == len(groups) - 1 and tail))
+    elif last_tbl is not None:
+        # no photographs: the last section's last row (the DECLARATION's closing
+        # paragraph) travels with the sign-off
+        for p in last_tbl.rows[-1].cells[0].paragraphs:
+            p.paragraph_format.keep_with_next = True
+        last_gap.paragraph_format.keep_with_next = True
+    # the sign-off stays whole (below); the sections before it flow
+    if tail:
+        para(doc, after=10).paragraph_format.keep_with_next = True
     stamp = _find_image(_STAMP_PATHS)
     sign = [para(doc, "Issued Without Prejudice", bold=True, after=2)]
+    if not tail:
+        sign[0].paragraph_format.page_break_before = True
     if stamp:
         try:
             sp = para(doc, after=2)

@@ -181,9 +181,9 @@ _POLICY_ILA = list(_POLICY_FSR)
 # fire_* derived keys are recomposed from the facts while untouched and print
 # verbatim once edited. No Engineering key (pp_*, preamble, status) is edited
 # here: the Fire report never printed them.
-# Claim Details closes with LOSS CLAIMED and PROVISION AMOUNT. The estimate as
-# intimated feeds the Insured's Claim sentence; the documentary estimates are kept
-# for reference and audit and are not printed as Claim Details rows.
+# Claim Details closes with LOSS CLAIMED and PROVISION AMOUNT. LOSS CLAIMED is the
+# case record's estimated loss (also stated in the Insured's Claim sentence); the
+# formal claim and the documentary estimates are kept for reference and audit.
 _FIRE_CLAIM = [
     ("date_of_loss", "Date of Loss"),
     ("date_of_intimation", "Date of Intimation to Us"),
@@ -192,9 +192,10 @@ _FIRE_CLAIM = [
     ("fire_survey_location", "Place of Survey / Inspection (when not the place of loss)"),
     ("cause_of_loss_brief", "Cause of Loss"),
     ("affected_items_rows", "Affected Items / Specification"),
-    ("claim_bill_amount", "Loss claimed (formal claim)"),
+    ("md_intimated_loss", "Loss Claimed (the case record's estimated loss)"),
     ("fire_provision_amount", "Provision Amount"),
-    ("md_intimated_loss", "Estimated loss (as intimated) — printed in the Insured's Claim sentence"),
+    ("claim_bill_amount", "Formal claim amount (documentary) — reference; printed under Loss Claimed only "
+                          "when the case record holds no estimated loss"),
     ("initial_estimate", "Initial estimate (documentary) — reference, not printed"),
     ("repair_estimate", "Repairer's estimate (documentary) — reference, not printed"),
 ]
@@ -236,8 +237,8 @@ _FIRE_PURVIEW = [
 _FIRE_FINAL = [
     ("fire_insured_claim", "Insured's Claim"),
     ("fire_provision_text", "Provision"),
-    ("lor_date", "LOR Date"),
-    ("fire_status", "Status"),
+    ("lor_date", "LOR e-mail date (the date in the STATUS sentence)"),
+    ("fire_status", "Status (the standard LOR sentence)"),
 ]
 
 

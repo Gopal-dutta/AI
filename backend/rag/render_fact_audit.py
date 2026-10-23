@@ -49,8 +49,10 @@ ALIASES = {
     'fire_si_rows': ('Sum Insured',),
     'fire_total_sum_insured': ('Total Sum Insured',),
     'claim_bill_amount': ('Claim Bill Amount', 'Formal Claim Amount', 'Formal claim / bill amount',
-                          'Formal claim amount (documentary)', 'Loss claimed'),
-    'md_intimated_loss': ('Estimated Loss (as intimated)', 'Intimated Loss Amount', 'Intimated loss (documentary)'),
+                          'Formal claim amount (documentary)'),
+    # the Fire ILA's LOSS CLAIMED row prints the case record's estimated loss
+    'md_intimated_loss': ('Estimated Loss (as intimated)', 'Intimated Loss Amount', 'Intimated loss (documentary)',
+                          'Loss claimed'),
     'initial_estimate': ('Initial estimate (documentary)',),
     'repair_estimate': ("Repairer's estimate (documentary)",),
     # Marine cargo shipment particulars (report_schema.SECTION_SHIPMENT)

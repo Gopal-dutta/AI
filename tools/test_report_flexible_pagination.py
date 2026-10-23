@@ -9,7 +9,10 @@ order, word for word).
 Synthetic Fire models go through the REAL _render_docx / _render_pdf (only the
 composer is replaced by the fixture's model). Checks:
   * DOCX structure (document.xml): one table ROW per paragraph / bullet /
-    subsection title -- never one giant body cell; no w:cantSplit, no exact
+    subsection title -- never one giant body cell; no w:cantSplit (the one
+    exception, 2026-10-22: a Sum Insured schedule -- Word ignores keep-lines inside
+    a nested cell, so each entry of a few lines and, when the whole schedule is
+    short, its SUM INSURED row are kept whole: never a mostly blank page), no exact
     w:trHeight, no pageBreakBefore, no page-break run; keep-with-next only ties
     a row to the one row below it (never a chain through a section);
   * lossless text in DOCX and PDF;
@@ -168,12 +171,43 @@ def expected_rows(sec):
     return out
 
 
+def barred_rows(path):
+    """(nested?, the row's text) of every row barred from breaking across pages."""
+    from docx import Document
+    from docx.oxml.ns import qn
+    out = []
+    for tr in Document(str(path)).element.body.iter(qn("w:tr")):
+        trPr = tr.find(qn("w:trPr"))
+        if trPr is not None and trPr.find(qn("w:cantSplit")) is not None:
+            out.append((any(a.tag == qn("w:tc") for a in tr.iterancestors()),
+                        "".join(t.text or "" for t in tr.iter(qn("w:t"))).strip()))
+    return out
+
+
+def p1_frames(path):
+    """1 when the Fire page-1 photograph FRAME is there -- the textless one-cell table right
+    after the POLICY TYPE & NO. box: a picture cell of exact height, not a text row."""
+    from docx import Document
+    from docx.oxml.ns import qn
+    tabs = Document(str(path)).tables
+    txt = lambda t: "".join(x.text or "" for x in t._tbl.iter(qn("w:t")))
+    i = next((i for i, t in enumerate(tabs) if "POLICY TYPE & NO." in txt(t)), None)
+    t = tabs[i + 1] if i is not None and i + 1 < len(tabs) else None
+    return int(t is not None and len(t.rows) == 1 and len(t.columns) == 1 and not txt(t).strip())
+
+
 def check_docx(model, path, label):
     xml = zipfile.ZipFile(path).read("word/document.xml").decode("utf-8")
     ok('w:type="page"' not in xml, f"{label}: no explicit page-break run")
     ok("<w:pageBreakBefore" not in xml, f"{label}: no pageBreakBefore")
-    ok("<w:cantSplit" not in xml, f"{label}: no row is barred from breaking across pages")
-    ok('w:hRule="exact"' not in xml, f"{label}: no exact row height")
+    frame = p1_frames(path)
+    ok(frame == 1, f"{label}: the page-1 photograph frame is there (2026-10-23)")
+    barred = barred_rows(path)
+    ok(all(nested or text.startswith("SUM INSURED") for nested, text in barred if (nested, text) != (False, ""))
+       and sum(1 for b in barred if b == (False, "")) == frame,
+       f"{label}: no row is barred from breaking across pages but a Sum Insured schedule's and the "
+       f"page-1 photograph frame's {[t[:40] for n, t in barred if not n]}")
+    ok(xml.count('w:hRule="exact"') == frame, f"{label}: no exact row height but the page-1 photograph frame's")
     tabs = docx_tables(path)
     for sec in model["sections"]:
         if sec["kind"] == "table":

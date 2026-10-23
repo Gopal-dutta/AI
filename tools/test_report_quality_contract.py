@@ -278,9 +278,11 @@ for fact in ("buckled", "collapsed", "soot", "distribution board", "Glass door d
              "Compressor damaged", "seven new cars", "preserve the damaged parts", "awaited"):
     ok(fact.lower() in " ".join(obs).lower(), "57 no observation fact lost: " + fact)
 prov_txt = next(s for s in rep["fire_ila"]["sections"] if s.get("key") == "provision")["paras"][0]
-ok("comprising" in prov_txt and "SI of" not in prov_txt and "3,50,00,000" not in prov_txt,
-   "provision names the applicable categories, never re-lists the schedule figures: " + prov_txt[:160])
-ok(prov_txt.startswith("The Insured estimated their loss at"), "provision wording")
+# 2026-10-23: the ONE standard reserve sentence -- no estimate, no Sum Insured, no category
+ok("comprising" not in prov_txt and "SI of" not in prov_txt and "3,50,00,000" not in prov_txt
+   and "Sum Insured" not in prov_txt, "provision never re-lists the cover or the schedule figures: " + prov_txt[:160])
+ok(re.fullmatch(re.escape(R.FIRE_PROVISION_TEXT).replace(re.escape("{amount}"), r"Rs\. (?:[\d,]+|\[To Be Filled By User\])"),
+                prov_txt), "provision wording: " + prov_txt)
 
 # ── end to end: Engineering ILA ──────────────────────────────────────────────
 eng = FX.eng_case()

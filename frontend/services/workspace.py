@@ -174,6 +174,7 @@ def load_overrides() -> None:
                 "ref_no":    h.get("ref_no", ""),
                 "date":      h.get("date", ""),
                 "regarding": h.get("regarding", ""),
+                "page1_photo": h.get("page1_photo", ""),
             }
             saved = ov.get("field_overrides", {}) or {}
             for k, v in saved.items():

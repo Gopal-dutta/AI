@@ -195,10 +195,10 @@ ROWS = [{"item": "HT Bushing", "quantity": "3 Nos", "condition": "Broken", "spec
 PK = {"survey": {"our_observation_allowed": True, "records": [], "survey_site": "", "place_of_loss_documents": ""},
       "inventory": [], "other_damage": [], "policy": {}, "statements": [], "chronology": [], "mechanism": []}
 F0 = {"date_of_loss": "28-09-2026", "date_of_intimation": "29-09-2026", "date_of_survey": "02-10-2026"}
-clean = secs(circ="As reported in the claim intimation, on 28-09-2026 a truck hit the pole.",
-             nature="The HT bushings of the 63 kVA transformer were broken, as recorded in the joint inspection "
-                    "report.", obs=["As recorded in the joint inspection report, the LT terminal box was bent."],
-             cause="The claim documents report that a truck hit the pole; the peril requires confirmation.",
+# 2026-10-22: a consistent report states the facts, never organised around document names
+clean = secs(circ="On 28-09-2026, a truck reportedly hit the pole.",
+             nature="The HT bushings of the 63 kVA transformer were broken.", obs=["The LT terminal box was bent."],
+             cause="It is reported that a truck hit the pole; the peril requires confirmation.",
              items="HT Bushing, LT Terminal Box", claim_rows=[("DATE OF LOSS", "28-09-2026")])
 ok(FE.check(clean, ROWS, F0, PK) == [], "K0 a consistent report: no finding %s" % FE.check(clean, ROWS, F0, PK))
 k1 = FE.check(secs(obs=["The statement further records that the damaged transformers were replaced on the same "
@@ -560,10 +560,23 @@ _edited = dict(_handed, **{SF.APPROVAL_KEY: approvals(_handed), ER.CONFIRMATIONS
 _e2 = finalize_error(GH, _edited)
 ok(_e2.get("code") == "NARRATIVE_REVIEW_REQUIRED", "G6 the surveyor's edit of a reviewed section is a NEW finding "
    "(its sentence changed): the old record no longer counts")
-_rv = dict(_handed, source_revision="another-evidence-revision", **{SF.APPROVAL_KEY: approvals(_handed),
-                                                                   ER.CONFIRMATIONS_KEY: records(_rel["review_items"])})
-ok(finalize_error(GH, _rv).get("code") == "NARRATIVE_REVIEW_REQUIRED",
-   "G7 changed evidence (source revision) re-opens every item: earlier records no longer count")
+_rv = dict(_handed, **{SF.APPROVAL_KEY: approvals(_handed), ER.CONFIRMATIONS_KEY: records(_rel["review_items"])})
+ok(finalize_error(GH, dict(_rv, source_revision="another-evidence-revision", _evidence_revision="x")) == {},
+   "G7 a POSTED evidence revision is an echo, never the case's: the review stays bound to the server's")
+# the case's evidence revision IS its source_revision: a change stales the narrative written from the
+# earlier one (the statement with it, so the statement gate refuses first) and no earlier record counts
+gcase["fields"]["source_revision"] = "another-evidence-revision"      # the case's evidence changed
+_pf7 = R.get_prefetch_status("rh_gate", **GH.args())["prefetch"]
+ok(_pf7["narrative_status"] == "stale" and _pf7["narrative_reason"] == "SOURCE_REVISION_CHANGED",
+   "G7 changed evidence: the narrative written from the earlier revision is STALE, never served (an asset "
+   "recording no revision included): %s / %s" % (_pf7["narrative_status"], _pf7["narrative_reason"]))
+_rel7 = GH.generate(dict(_rv))["release"]
+_old7 = {r["conflict_id"] for r in json.loads(_rv[ER.CONFIRMATIONS_KEY])}
+ok(finalize_error(GH, _rv).get("code") == "STATEMENT_REVIEW_REQUIRED" and _rel7.get("review_items")
+   and not any(i.get("status") == "resolved" or i.get("id") in _old7 for i in _rel7["review_items"]),
+   "G7 changed evidence (the case's source revision) re-opens every item: FINAL refused, earlier records "
+   "no longer count")
+gcase["fields"].pop("source_revision", None)
 _auto = GH.generate(dict(_handed))
 ok(not json.loads(_auto["raw_fields"].get(ER.CONFIRMATIONS_KEY) or "[]"),
    "G8 an autosave / reopen of the Builder writes no record (nothing is resolved by opening or saving)")

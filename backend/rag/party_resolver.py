@@ -15,14 +15,20 @@ relationship -- how the source relates to THIS report's (primary) policy:
 address_type -- what the printed label in front of the address says it is:
   issuing (issuing / servicing / divisional / branch office, a claims team),
   registered (registered / corporate / head office), risk (risk location /
-  insured premises), correspondence (mailing / insured's address), unspecified.
+  insured premises), correspondence (mailing / insured's address), unspecified,
+  appointment (the appointing insurer mail's own signature block, Fire ILA).
 
 Decisions (the website API's legal NAME still wins, report_text.merge_party):
-  INSURER ADDRESS  the API's when it gives one; else ONE issuing / servicing
+  INSURER ADDRESS  the API's when it gives one; else (Fire ILA) the office of the
+                   insurer's own APPOINTMENT correspondence -- the address in the
+                   signature of the mail that appoints the surveyor, i.e. the office
+                   handling this claim; else ONE issuing / servicing
                    address tied to the primary policy; else ONE plausible
                    (non-registered) address; a registered office only when it is
-                   the only address. Two plausible addresses that differ ->
-                   INSURER_ADDRESS_CONFLICT, the address left for the surveyor.
+                   the only address. Two addresses of the deciding tier that differ
+                   -> INSURER_ADDRESS_CONFLICT, the address left for the surveyor.
+                   The surveyor's own office, a broker's, the insured's address and
+                   the loss location are never an insurer candidate (Fire ILA).
   INSURED NAME     the API's; the primary schedule's named insured disagreeing
                    materially -> INSURED_IDENTITY_CONFLICT (both values, no guess).
   INSURED ADDRESS  never an address the documents print only as the RISK location.
@@ -229,6 +235,8 @@ def office_candidates(repo: Dict[str, Any], fields: Dict[str, Any],
         text = str(text or "")
         for kind, rx in _OFFICE_RES:
             for m in rx.finditer(text):
+                if _NOT_INSURER_RE.search(text[max(0, m.start() - 250):m.start()]):
+                    continue               # the surveyor's / a broker's own office, never the insurer's
                 block = m.group(1)
                 nm = _INSURER_NAME_RE.search(block[:300])
                 add(doc, nm.group(1).strip() if nm else "", block[nm.end():] if nm else block, kind)
@@ -239,6 +247,96 @@ def office_candidates(repo: Dict[str, Any], fields: Dict[str, Any],
             if am:
                 add(doc, nm.group(1).strip(), am.group(1), address_type(am.group(1), text))
     return out
+
+
+# A block written by the surveyor or a broker (their signature / letterhead): its
+# office is never the insurer's.
+_NOT_INSURER_RE = re.compile(r"\bsurveyors?\b|\bloss\s+assessors?\b|\binsurance\s+brok(?:ers?|ing)\b|"
+                             r"\bbrokers?\s+(?:pvt|private|limited|ltd)\b", re.I)
+_MAIL_FROM_RE = re.compile(r"(?im)^\W{0,3}f?rom\s*:")
+# the insurer's appointment of the surveyor (repo_fill._APPOINT_RE's words)
+_APPOINT_RE = re.compile(r"\b(?:hereby\s+)?(?:appoint(?:ed|ing)?|depute[ds]?|assign(?:ed)?|nominat(?:e|ed))\s+"
+                         r"(?:you|m/s\.?|the\s+surveyor|your\s+(?:firm|office))\b", re.I)
+_PIN_LINE_RE = re.compile(r"(?<!\d)\d{3}\s?\d{3}(?!\d)")
+_CONTACT_LINE_RE = re.compile(r"^\W*(?:e-?mail|contact|tel|ph(?:one)?|mob(?:ile)?|fax|www\.|https?:|cin\b|gst)",
+                              re.I)
+
+
+def appointment_candidates(repo: Dict[str, Any], fields: Dict[str, Any],
+                           doc_texts: Dict[str, str]) -> List[Dict[str, Any]]:
+    """The insurer office of the mail that APPOINTS the surveyor: in that mail (from its
+    'From:' header to the next one), the signature block naming the insurer -- its legal
+    name line and the address lines under it, up to the line carrying a PIN. The office
+    that instructs the survey is the office handling the claim. Content only; one
+    candidate per distinct office, typed `appointment`."""
+    from backend.rag.repo_fill import _same_policy, content_key
+    primary = str((fields or {}).get("policy_no") or "").strip()
+    insurer = split_name(str((fields or {}).get("insurer") or ""))
+    docs = (repo or {}).get("documents") or {}
+    out: List[Dict[str, Any]] = []
+    order = lambda kv: content_key(repo, kv[0]) if kv[0] in docs else kv[0]
+    for doc, text in sorted((doc_texts or {}).items(), key=order):
+        text = str(text or "")
+        for m in _APPOINT_RE.finditer(text):
+            starts = [x.start() for x in _MAIL_FROM_RE.finditer(text)]
+            begin = max([s for s in starts if s <= m.start()] or [0])
+            end = min([s for s in starts if s > m.end()] or [len(text)])
+            eol = text.find("\n", begin)
+            if _NOT_INSURER_RE.search(text[begin:eol if eol >= 0 else len(text)]):
+                continue                    # a mail the surveyor or a broker wrote (its From line)
+            lines = text[m.end():end].split("\n")
+            for i, ln in enumerate(lines):
+                nm = _INSURER_NAME_RE.search(ln)
+                if not nm or (insurer and not same_name(insurer, nm.group(1))):
+                    continue
+                addr: List[str] = []
+                for nxt in lines[i + 1:i + 6]:
+                    s = nxt.strip(" ,")
+                    if not s or _CONTACT_LINE_RE.match(s):
+                        break
+                    addr.append(s)
+                    if _PIN_LINE_RE.search(s):
+                        break
+                if not addr or not _PIN_LINE_RE.search(addr[-1]):
+                    continue
+                address = ", ".join(addr)
+                pol = str(((docs.get(doc) or {}).get("fields") or {}).get("policy_no") or "").strip()
+                rel = ("related_policy" if pol and primary and not _same_policy(pol, primary)
+                       else "primary_policy" if pol else "unpaired")
+                if not any(same_address(c["address"], address) for c in out):
+                    out.append({"party_role": "insurer", "legal_name": nm.group(1).strip(), "address": address,
+                                "address_type": "appointment", "source_document": doc,
+                                "source_page": _page_of(repo, doc, addr[0]), "policy_no": pol, "claim_no": "",
+                                "document_role": "appointment_correspondence", "confidence": "labelled",
+                                "relationship": rel})
+                break
+    return out
+
+
+def split_name(party: str) -> str:
+    from backend.rag.report_text import split_party
+    return split_party(party)[0]
+
+
+def _page_of(repo: Dict[str, Any], doc: str, snippet: str) -> Optional[int]:
+    """The page of `doc` (narrative bundle) whose text carries `snippet`; None when unknown."""
+    from backend.rag.narrative_guard import passages_from_bundle
+    key = _alnum(snippet)[:30]
+    for d, page, t in passages_from_bundle(str((repo or {}).get("_cache_bundle") or "")):
+        if d == doc and key and key in _alnum(t):
+            return page
+    return None
+
+
+def _same_place_strict(a: str, b: str) -> bool:
+    """The SAME address, not merely the same postal area: equal PINs where both print
+    one and most of the shorter address's words in the other."""
+    pa, pb = _pin(a), _pin(b)
+    ta, tb = _tokens(a), _tokens(b)
+    if not ta or not tb or (pa and pb and pa != pb):
+        return False
+    small, big = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
+    return len(small & big) >= max(2, 0.6 * len(small))
 
 
 def _strip_own_name(address: str, name: str) -> str:
@@ -274,23 +372,31 @@ def resolve(cands: List[Dict[str, Any]], current: Dict[str, str], fire: bool = F
     plausible unlabelled one, a registered office only alone) -- the address a legacy fill
     appended to the case record's name (pages it chose by FILE NAME) is never kept for
     itself; no supported address prints no address."""
-    out: Dict[str, Any] = {"insurer_address": None, "insured_address": None, "notes": []}
+    out: Dict[str, Any] = {"insurer_address": None, "insured_address": None, "notes": [], "insurer_basis": None}
     usable = [c for c in cands if c["relationship"] != "related_policy"]
     # ── insurer address ──
     api = [c for c in usable if c["party_role"] == "insurer" and c["relationship"] == "case_record"]
     if not (api and api[0]["address"]):
         docs = [c for c in usable if c["party_role"] == "insurer" and c["address"]
                 and c["relationship"] != "case_record"]
+        if fire:
+            # never the insured's own address or the loss location as the insurer's office
+            own = [c["address"] for c in usable if c["party_role"] == "insured" and c["address"]]
+            own += [str((current or {}).get(k) or "") for k in ("insured_address", "location_of_loss")]
+            docs = [c for c in docs if not any(o and _same_place_strict(c["address"], o) for o in own)]
+        appointing = _distinct(c for c in docs if c["address_type"] == "appointment") if fire else []
         issuing = _distinct(c for c in docs if c["address_type"] == "issuing")
         plausible = _distinct(c for c in docs if c["address_type"] != "registered")
         registered = _distinct(c for c in docs if c["address_type"] == "registered")
-        pick = issuing if issuing else plausible if plausible else registered
+        pick = appointing or (issuing if issuing else plausible if plausible else registered)
         if len(pick) == 1:
             cur_i = str((current or {}).get("insurer_address") or "").strip()
             # the same place already held (often the fuller wording) stays -- except under the
             # Fire profile, where only the documents' own wording of the place is printed
             if fire or not (cur_i and same_address(cur_i, pick[0]["address"])):
                 out["insurer_address"] = pick[0]["address"]
+                out["insurer_basis"] = {k: pick[0].get(k) for k in ("address", "address_type", "source_document",
+                                                                    "source_page", "document_role")}
         elif not pick and fire:
             out["insurer_address"] = ""
         elif len(pick) > 1:
@@ -335,8 +441,10 @@ def apply(fields: Dict[str, Any], prov: Dict[str, Any], repo: Dict[str, Any],
     cands = candidates(repo, fields, api_fields, doc_texts)
     if fire:
         cands += office_candidates(repo, fields, doc_texts or {})
+        cands += appointment_candidates(repo, fields, doc_texts or {})
     dec = resolve(cands, {"insured_address": split_party(fields.get("insured") or "")[1],
-                          "insurer_address": split_party(fields.get("insurer") or "")[1]}, fire=fire)
+                          "insurer_address": split_party(fields.get("insurer") or "")[1],
+                          "location_of_loss": str(fields.get("location_of_loss") or "")}, fire=fire)
     for role in ("insurer", "insured"):
         addr = dec[role + "_address"]
         if addr is None:
@@ -347,6 +455,11 @@ def apply(fields: Dict[str, Any], prov: Dict[str, Any], repo: Dict[str, Any],
         fields[role] = name + ("\n" + addr if addr else "")
         fields[role + "_address"] = addr
         prov[role] = dict(prov.get(role) or {}, address_source="party_resolver")
+        if role == "insurer":
+            # where the printed insurer address comes from (surveyor-only provenance)
+            prov["insurer_address"] = dict({"source": "party_resolver"}, **(
+                {"basis": dec["insurer_basis"]} if dec.get("insurer_basis") else
+                {"basis": "no single supported office; left for the surveyor"}))
     prev = [n.strip() for n in str(fields.get("_fact_conflicts") or "").split(";")
             if n.strip() and not n.strip().startswith(_TAGS)]
     notes = prev + [n.replace(";", ",") for n in dec["notes"]]

@@ -304,6 +304,7 @@ def dumps(rows: List[Dict[str, Any]]) -> str:
 STATUS_LABEL = {"NOT_PHYSICALLY_VERIFIED": "not physically verified",
                 "PARTLY_VERIFIED": "partly verified", "PHYSICALLY_VERIFIED": "physically verified"}
 RECORDED_CONDITION_HEADER = "Condition / Damage (as recorded)"
+OTHER_GROUP = "Other affected items"
 _UNIT_DISPLAY = {"pc": "Pcs", "pcs": "Pcs", "pcs.": "Pcs", "piece": "Pcs", "pieces": "Pcs",
                  "no": "Nos.", "no.": "Nos.", "nos": "Nos.", "nos.": "Nos.", "number": "Nos.",
                  "numbers": "Nos.", "kg": "kg", "kgs": "kg", "kg.": "kg", "set": "Sets", "sets": "Sets",
@@ -345,6 +346,8 @@ def rows_from_source(src_rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         if st and not _VERIFY_WORDS_RE.search(grp):
             label = STATUS_LABEL.get(st, "").capitalize()
             grp = "%s — %s" % (grp, label[:1].lower() + label[1:]) if grp else label
+        if not grp and out and out[-1]["category"]:
+            grp = OTHER_GROUP          # never left under the previous row's heading / status
         row = {"item": _cap(_s(r.get("item"))), "specification": _s(r.get("specification")),
                "quantity": display_quantity(r.get("quantity"), r.get("unit")),
                "condition": _cap(_s(r.get("condition"))), "location": "", "category": grp,
@@ -478,4 +481,9 @@ if __name__ == "__main__":                                   # self-check, offli
     assert abs(sum(widths(["sno", "item", "specification", "quantity"])) - 1) < 1e-9
     tb = table(rs)
     assert tb["body"][0] == {"group": "Shop"} and tb["body"][2]["cells"][4] == DASH
+    # a row with no status / group never sits under the previous row's status heading
+    src = rows_from_source([{"item": "Modules", "verification_status": "NOT_PHYSICALLY_VERIFIED"},
+                            {"item": "Structure"}, {"item": "Controller"}])
+    assert [r["category"] for r in src] == ["Not physically verified", OTHER_GROUP, OTHER_GROUP]
+    assert [r["category"] for r in rows_from_source([{"item": "A"}, {"item": "B"}])] == ["", ""]
     print("affected_items self-check OK")

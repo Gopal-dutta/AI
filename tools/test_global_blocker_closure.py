@@ -72,12 +72,6 @@ _one = RF.document_status({'documents_requested': '• purchase invoice of the p
                            'documents_collected': '• Plant'}, {})
 check(_one['awaited'] == ['purchase invoice of the plant'],
       'one shared generic word never turns a request into a receipt')
-_txt = R.fire_document_status_text(_docs, _dprov)
-check('Documents requested from the insured and awaited:\n• purchase invoice of the plant' in _txt
-      and 'Documents collected:\n• Copy of movement register' in _txt
-      and 'recorded as not available' in _txt and ';' not in _txt.split('as recorded')[0],
-      'the STATUS document lines state each list as recorded')
-check(R.fire_document_status_text({}, {}) == '', 'no recorded documents: no document lines')
 _acts_with = R.fire_survey_acts({'documents_requested': _req}, {}, True, False)
 _acts_none = R.fire_survey_acts({}, {}, True, False)
 check('explained the list of required documents' in _acts_with and _acts_none == '',
@@ -91,25 +85,24 @@ fire['prov'].update(_dprov)
 h = FX.Harness(fire, 'blocker_fire_docs')
 h.prepare_narrative()
 handed = h.handed()
-check('purchase invoice of the plant' in handed.get('fire_status', '')
-      and 'Documents requested from the insured and awaited' in handed.get('fire_status', ''),
-      'SCREEN: the Fire Builder is handed the document status it will print')
+# 2026-10-22: the Fire STATUS is the ONE standard LOR sentence (no document lists are
+# added); documents the case records as collected / not available are named to the
+# surveyor in the release review (STATUS_TEMPLATE_REVIEW), never printed as status lines
+_std = R.FIRE_LOR_STATUS.format(date=R._FIRE_SLOT)
+check(handed.get('fire_status', '') == _std,
+      'SCREEN: the Fire Builder is handed the standard STATUS sentence it will print: %r' % handed.get('fire_status'))
+_rv = [f for f in json.loads(handed.get('_narrative_consistency') or '[]') if f.get('code') == 'STATUS_TEMPLATE_REVIEW']
+check(_rv and 'Copy of movement register' in _rv[0]['detail'] and 'CCTV footage confirming the impact' in _rv[0]['detail']
+      and _rv[0]['severity'] == 'major',
+      'documents recorded as collected / not available contradict the standard wording: a MAJOR review item')
 rep = h.generate(dict(handed))
 status = next(s for s in rep['fire_ila']['sections'] if s['key'] == 'status')
-check(any('estimate of loss' in p for p in status['paras']), 'the report model prints the requested list')
+check(status['paras'] == [_std], 'the report model prints the standard sentence only')
 docx, pdf = h.render(rep)
 dt, pt = flat(FX.docx_text(docx)), flat(FX.pdf_text(pdf))
-for name in ('purchase invoice of the plant', 'estimate of loss', 'CCTV footage confirming the impact',
-             'Copy of movement register', 'Tally sheet'):
-    check(name in dt and name in pt, 'DOCX and PDF print %r' % name)
-for art, text in (('DOCX', dt), ('PDF', pt)):
-    rcv = text.split('Documents collected:')[1].split('Documents requested')[0] if 'Documents collected:' in text else ''
-    check(rcv and 'purchase invoice' not in rcv and 'estimate of loss' not in rcv,
-          '%s never lists a requested-only document as collected' % art)
-pdf_lines = [ln.strip() for ln in FX.pdf_text(pdf).split('\n')]
-check(any(ln.startswith('•') and 'estimate of loss' in ln for ln in pdf_lines)
-      or any(ln == '•' for ln in pdf_lines),
-      'PDF prints the list one item per line (a line break is a paragraph, as in the DOCX)')
+check(flat(_std) in dt and flat(_std) in pt, 'DOCX and PDF print the standard STATUS sentence')
+for name in ('Documents collected:', 'Documents requested from the insured and awaited', 'estimate of loss'):
+    check(name not in dt and name not in pt, 'DOCX and PDF add no document-status line %r' % name)
 _edit = 'The documents are awaited from the insured as per our letter.'
 rep2 = h.generate(dict(handed, fire_status=_edit))
 d2, p2 = flat(FX.docx_text(h.render(rep2)[0])), flat(FX.pdf_text(h.render(rep2)[1]))
@@ -205,7 +198,7 @@ _drepo = {'documents': {'jir.pdf': {'doc_type': 'JIR', 'fields': {
     'cctv_detail': 'not working', 'held_in_presence_of': 'Mr. Ravi Kumar'}}}}
 _dest = {f['semantic_type']: f['report_destination'] for f in FA.canonical_ledger(_drepo, 'Fire')}
 check('fire_affected_items' in _dest['affected_item_name'] and 'fire_pp_place' in _dest['risk_location']
-      and _dest['documents_requested'] == ['fire_status'] and 'fire_circumstances' in _dest['cctv_detail']
+      and _dest['documents_requested'] == ['documents_requested'] and 'fire_circumstances' in _dest['cctv_detail']
       and _dest['held_in_presence_of'] == [],
       'Fire destinations are the places the Fire ILA prints: %r' % _dest)
 _edest = {f['semantic_type']: f['report_destination'] for f in FA.canonical_ledger(_drepo, 'Engineering')}
@@ -504,6 +497,8 @@ check(len(nc['router'].calls) == c1 and pf['narrative_status'] == 'ready', 'GET 
 _apath = R._narrative_asset_path('blocker_regen', 'ILA')
 _saved = json.load(open(_apath, encoding='utf-8'))
 _stale_text = _saved['fire_circumstances']
+# the source revision IS the evidence revision (repo_fill.source_revision hashes every narrative
+# input); content-fingerprint staleness per section is deferred work, never asserted here
 nc['fields']['source_revision'] = 'rev2'                 # the evidence changed
 pf = R.get_prefetch_status('blocker_regen', **hn.args())['prefetch']
 check(pf['narrative_status'] == 'stale' and pf['narrative_reason'] == 'SOURCE_REVISION_CHANGED'

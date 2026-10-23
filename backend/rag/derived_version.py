@@ -70,7 +70,13 @@ from typing import Any, Dict, Iterable, Tuple
 #     client-printed notes; a generic 'POLICY SCHEDULE' heading is no policy type
 #   * repair estimate is its own amount role; Marine cargo shipment particulars
 # ---------------------------------------------------------------------------
-DERIVED_VERSION = "2026-10-12.global3"
+# 2026-10-22.fire1  Fire ILA final format:
+#   * policy_particulars: the schedule's section entries (base + dated additions with
+#     their effective dates, per section) and the located excess clauses' section
+#     hints -- a particulars record without them prints the older SI / excess form
+#   * party_resolver (Fire): the insurer office of the appointing correspondence
+# ---------------------------------------------------------------------------
+DERIVED_VERSION = "2026-10-22.fire1"
 
 # POLICY_ENGINE=v2 (P7) derives the policy fields with a DIFFERENT algorithm (the Policy
 # Intelligence Engine). Its stamp carries this suffix, so a field set derived by one

@@ -802,6 +802,108 @@ def excess_wording(doc: Dict[str, Any]) -> List[str]:
     return [x for x in dict.fromkeys(out) if x]
 
 
+def coverage_schedule_entries(pages: List[Tuple[int, str]]) -> List[Dict[str, Any]]:
+    """Read adjacent description/amount cells, retaining scope and effective date.
+
+    This is a documentary inventory, not an applicability decision. Repeated
+    schedule printings are deduplicated; unrelated coverages are never summed.
+    Column-major text is deliberately not paired by position.
+    """
+    import html
+    entries, seen = [], set()
+    for page, source in pages:
+        text = re.sub(r"</(?:td|th|tr)>|<br\s*/?>", "\n", source, flags=re.I)
+        text = html.unescape(re.sub(r"<[^>]+>", " ", text))
+        lines = [re.sub(r"\s+", " ", x).strip() for x in text.splitlines() if x.strip()]
+        if not (re.search(r"\bdescription\b", text, re.I) and
+                re.search(r"sum\s+insured", text, re.I)):
+            continue
+        for i, description in enumerate(lines[:-1]):
+            coverage = next((name for name, rx in (
+                ("Fire", r"^fire\b"), ("Burglary", r"^burglary\b"),
+                ("Machinery Breakdown", r"^machinery\s+breakdown\b"),
+                ("Public Liability", r"^public\s+liability\b")) if re.search(rx, description, re.I)), "")
+            if not coverage or not re.fullmatch(r"(?:Rs\.?\s*|INR\s*)?\d[\d,]*(?:\.\d{2})?", lines[i+1], re.I):
+                continue
+            amount = money_value(re.sub(r"^(?:Rs\.?|INR)\s*", "", lines[i+1], flags=re.I))
+            if amount is None:
+                continue
+            effective = re.search(r"effective\s+date\s*[:.-]?\s*(\d{1,2}\s+[A-Za-z]+\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{4})",
+                                  description, re.I)
+            date_text = effective.group(1) if effective else ""
+            key = (coverage, re.sub(r"\W+", "", description.lower()), amount, date_text)
+            if key in seen:
+                continue
+            seen.add(key)
+            entries.append({"coverage": coverage, "description": description, "amount": amount,
+                            "figure": indian_grouping(amount), "effective_date": date_text,
+                            "entry_role": "dated_schedule_entry" if date_text else "base_schedule_entry",
+                            "location_reference": bool(re.search(r"annexure|attached\s+schedule", description, re.I)),
+                            "scope": "scheduled overall; beneficiary/location limit unverified",
+                            "status": "DOCUMENTED", "page": page})
+    return entries
+
+
+# 'Section 2: Burglary', 'Section 10 a: Public Liability' -- a numbered policy section
+# heading (a statute's 'Section 41 of the Act' carries no colon and is never one)
+_SECTION_HEAD_RE = re.compile(r"\bSection\s*\d+\s*[a-z]?\s*:\s*-?\s*([A-Z][A-Za-z&/ ]{2,40}?)"
+                              r"(?=\s*(?::|-|–|\bExtension\b|\bExcess\b|\bCover\b|$|\n|[.,;]))")
+
+
+def excess_section_hint(condition: str, page_text: str) -> str:
+    """The policy section a located excess clause is printed under: a section heading in
+    the clause itself, else the nearest one before it on its page (within 600 characters
+    of running text). '' when none -- a general provision."""
+    own = list(_SECTION_HEAD_RE.finditer(condition or ""))
+    if own:
+        return own[-1].group(1).strip()
+    flat = re.sub(r"-\s*\n\s*", "", str(page_text or ""))
+    flat = re.sub(r"\s+", " ", flat)
+    key = re.sub(r"\s+", " ", re.sub(r"-\s*\n\s*", "", condition or "")).strip()[:30]
+    at = flat.find(key) if key else -1
+    if at < 0:
+        return ""
+    heads = list(_SECTION_HEAD_RE.finditer(flat[max(0, at - 600):at]))
+    return heads[-1].group(1).strip() if heads else ""
+
+
+def fire_schedule_summary(primary: Dict[str, Any], loss_date: Any = None,
+                          section: str = "Fire") -> Dict[str, Any]:
+    """The sums insured the schedule prints for ONE section (Fire; Burglary for a theft):
+    its base entry and the entries ADDED with an effective date. An addition effective after
+    the date of loss is not in force for this loss (stated, never counted); the total is the
+    base plus the ONE addition in force -- several additions are never added blindly (their
+    relation needs the endorsement wording). Documentary arithmetic of the policy's overall
+    figures, never the sum insured of the affected location: `requires_review` always.
+    {} when the schedule prints no base + dated entries for the section."""
+    from datetime import datetime
+    from backend.rag.repo_fill import parse_any_date
+    rows = [r for r in primary.get("coverage_schedule") or [] if r.get("coverage") == section]
+    base = [r for r in rows if r.get("entry_role") == "base_schedule_entry"]
+    dated = [r for r in rows if r.get("entry_role") == "dated_schedule_entry"]
+    if not dated or len(base) != 1:
+        return {}
+
+    def _d(v):
+        s = parse_any_date(v) if v else ""
+        try:
+            return datetime.strptime(s, "%d-%m-%Y") if s else None
+        except ValueError:
+            return None
+    loss = loss_date if isinstance(loss_date, datetime) else _d(loss_date)
+    out = [dict(base[0], in_force=True)]
+    for r in dated:
+        eff = _d(r.get("effective_date"))
+        out.append(dict(r, effective=eff.strftime("%d-%m-%Y") if eff else str(r.get("effective_date") or ""),
+                        in_force=not (loss and eff and eff > loss)))
+    added = [r for r in out[1:] if r["in_force"]]
+    total = base[0]["amount"] + (added[0]["amount"] if added else 0) if len(added) <= 1 else None
+    located = any(r.get("location_reference") for r in rows)
+    return {"section": section, "rows": out, "added": added, "total": total,
+            "total_figure": indian_grouping(total) if total is not None else "",
+            "location_reference": located, "loss_date_compared": bool(loss), "requires_review": True}
+
+
 def build_policy_particulars(repo: Dict[str, Any],
                              pages: List[Tuple[str, int, str]],
                              case_policy_no: str = "",
@@ -847,6 +949,13 @@ def build_policy_particulars(repo: Dict[str, Any],
                "location_scope": location_scope(pgs),
                "coinsurance": coinsurance(pgs, str((d.get("fields") or {}).get("insurer") or "")),
                "total_si": None, "items": [], "excess": excess_wording(d)}
+        rec["coverage_schedule"] = [dict(r, document=fn) for r in coverage_schedule_entries(pgs)]
+        # Reuse the loss-independent excess locator when the semantic extraction
+        # omitted a printed clause. Located wording never decides deductibility.
+        from backend.rag.repo_fill import recorded_excess_candidates
+        rec["recorded_excess"] = [dict(r, section_hint=excess_section_hint(
+            str(r.get("condition") or ""), next((t for p, t in pgs if p == r.get("page")), "")))
+            for r in recorded_excess_candidates(fn, [{"page": p, "text": t} for p, t in pgs])]
         if tot:
             rec["total_si"] = dict(tot, figure=indian_grouping(tot["amount"]), document=fn)
             pdf = os.path.join(upload_dir, fn) if upload_dir and fn else ""

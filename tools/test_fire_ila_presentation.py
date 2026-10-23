@@ -2,9 +2,10 @@
 rules, offline (zero network / provider calls).
 
   P1  Claim Details: the date rows, AFFECTED ITEMS, then LOSS CLAIMED and PROVISION
-      AMOUNT only; LOSS CLAIMED is the FORMAL claim or a status -- never the
-      estimate, the gross / assessed loss or the reserve; a bill whose arithmetic
-      does not reconcile, or read only from a scan, requires confirmation; a
+      AMOUNT only; LOSS CLAIMED is the case record's estimated loss (2026-10-22) --
+      never a document's figure, the gross / assessed loss or the reserve; with no
+      estimate in the case record, the supported formal claim (named for review),
+      else the red slot (a scanned-only or unreconciled bill never prints); a
       surveyor's figure prints as typed; PROVISION AMOUNT is never computed
   P2  Insured's Claim: ONE amount sentence (estimate, else formal claim wording,
       else the pending status), nothing enumerated
@@ -26,7 +27,7 @@ rules, offline (zero network / provider calls).
   P8  locations: a documentary incident site that differs from the case record's
       place of loss keeps both, the analysis is qualified; an address the case
       record copies is never 'the incident site matches'
-  P9  STATUS: the LOR only from a record
+  P9  STATUS: the ONE standard LOR sentence, its date from the record or the red slot
   P10 the Fire narrative rules (non-receipt, accidental conclusion, damage detail,
       'the same day', inspection site) -- and the same text untouched outside the
       Fire ILA
@@ -146,34 +147,48 @@ def p1():
                                   for r in s["rows"]], ensure_ascii=False),
            "P1 no %s row" % bad)
     c = claim(m)
-    ok(c["LOSS CLAIMED"] == R.FIRE_LOSS_CLAIMED_NONE and "10,40,00,000" not in c["LOSS CLAIMED"],
-       "P1 no formal claim document: a status, never the intimated estimate")
+    # 2026-10-22: LOSS CLAIMED is the case record's estimated loss (API estimatedLoss ->
+    # md_intimated_loss), exactly as the case record states it
+    ok(c["LOSS CLAIMED"] == "Rs. 10,40,00,000",
+       "P1 LOSS CLAIMED is the case record's estimated loss: %r" % c["LOSS CLAIMED"])
     ok(c["PROVISION AMOUNT"] == R.FIRE_USER_FILL, "P1 PROVISION AMOUNT stays the surveyor's")
-    # gross / assessed loss and the reserve are never the formal claim
+    # gross / assessed loss, the reserve, a documentary estimate or a quotation never stands in
     m2 = model(gross_loss="6,21,550", final_assessed_loss="4,30,221", preliminary_reserve="5,00,000",
                initial_estimate="9,74,135", repair_estimate="2,10,000")
     c2 = claim(m2)
-    ok(c2["LOSS CLAIMED"] == R.FIRE_LOSS_CLAIMED_NONE
+    ok(c2["LOSS CLAIMED"] == "Rs. 10,40,00,000"
        and not any(x in c2["LOSS CLAIMED"] for x in ("6,21,550", "4,30,221", "5,00,000", "9,74,135", "2,10,000")),
        "P1 neither the gross / assessed loss, the reserve, a documentary estimate nor a quotation stands in")
     ok(c2["PROVISION AMOUNT"] == R.FIRE_USER_FILL, "P1 the provision is never calculated from them")
     ok(any(e.get("deterministic_or_llm") == "presentation_excluded" for e in m2["provenance"]
            if "estimate" in str(e.get("field")).lower()),
-       "P1 the estimate rows stay in the provenance as presentation_excluded")
+       "P1 the documentary estimate rows stay in the provenance as presentation_excluded")
     m3 = model(documents_requested=json.dumps(["Claim bill with item-wise amounts", "Fire brigade report"]))
-    ok(claim(m3)["LOSS CLAIMED"] == R.FIRE_LOSS_CLAIMED_AWAITED, "P1 a claim bill requested: Awaited")
+    ok(claim(m3)["LOSS CLAIMED"] == "Rs. 10,40,00,000", "P1 a claim bill requested: the estimate still stands")
     m4 = model({"claim_bill_amount": {"source": "repo:qz-claim-bill.pdf"}}, claim_bill_amount="7,29,585")
-    ok(claim(m4)["LOSS CLAIMED"] == "Rs. 7,29,585", "P1 a formal claim figure prints as the claim")
+    ok(claim(m4)["LOSS CLAIMED"] == "Rs. 10,40,00,000"
+       and any(e["field"].startswith("Formal claim (retained") and "7,29,585" in str(e["value"])
+               for e in m4["provenance"]),
+       "P1 a document's formal claim never replaces the case record's estimate; it is retained")
+    # the case record holds no estimated loss: the supported formal claim stands (named for
+    # review), else the red slot -- never a scanned-only or unreconciled figure
+    noest = dict(drop=("md_intimated_loss",))
+    m4b = model({"claim_bill_amount": {"source": "repo:qz-claim-bill.pdf"}}, claim_bill_amount="7,29,585", **noest)
+    ok(claim(m4b)["LOSS CLAIMED"] == "Rs. 7,29,585"
+       and "LOSS_CLAIMED_REVIEW" in m4b["values"].get("_narrative_consistency", ""),
+       "P1 no estimate in the case record: the formal claim figure, named for review")
     disc = json.dumps({"status": "ARITHMETIC_DISCREPANCY", "document": "qz-claim-bill.pdf"})
     m5 = model({"claim_bill_amount": {"source": "repo:qz-claim-bill.pdf"}}, claim_bill_amount="7,29,585",
-               _claim_bill_check=disc)
-    ok(claim(m5)["LOSS CLAIMED"] == "Requires confirmation",
-       "P1 a bill whose arithmetic does not reconcile requires confirmation")
-    m6 = model({"claim_bill_amount": {"source": "manual"}}, claim_bill_amount="7,30,000", _claim_bill_check=disc)
+               _claim_bill_check=disc, **noest)
+    ok(claim(m5)["LOSS CLAIMED"] == R.FIRE_USER_FILL,
+       "P1 no estimate and a bill whose arithmetic does not reconcile: the red slot, no figure")
+    m6 = model({"claim_bill_amount": {"source": "manual"}}, claim_bill_amount="7,30,000", _claim_bill_check=disc,
+               **noest)
     ok(claim(m6)["LOSS CLAIMED"] == "Rs. 7,30,000", "P1 the surveyor's own figure prints as typed")
     m7 = model({"claim_bill_amount": {"source": "repo:qz-claim-bill.pdf"}},
-               claim_bill_amount="Requires confirmation")
-    ok(claim(m7)["LOSS CLAIMED"] == "Requires confirmation", "P1 a scanned-only claim figure requires confirmation")
+               claim_bill_amount="Requires confirmation", **noest)
+    ok(claim(m7)["LOSS CLAIMED"] == R.FIRE_USER_FILL, "P1 no estimate, a scanned-only claim figure: the red slot")
+    ok(claim(model(**noest))["LOSS CLAIMED"] == R.FIRE_USER_FILL, "P1 neither on record: the red slot")
     ok(claim(model(provision_amount="1,00,000", fire_provision_amount="1,00,000"))["PROVISION AMOUNT"]
        == "Rs. 1,00,000", "P1 a provision the surveyor entered prints")
 
@@ -229,7 +244,11 @@ def p4():
     txt = json.dumps(m2["sections"], ensure_ascii=False)
     ok("27,20,00,000" not in txt and dict(rows(m2, "policy_particulars")).get("TOTAL SUM INSURED")
        == "Rs. 13,60,00,000", "P4 a printed total row is never added to its components (no 27.2 Cr)")
-    ok("13,60,00,000" in paras(m, "provision"), "P4 the provision states the applicable Sum Insured once")
+    # 2026-10-23: PROVISION AMOUNT is the ONE standard reserve sentence -- the Sum Insured
+    # is stated in POLICY PARTICULARS (above), never repeated there
+    ok(paras(m, "provision") == R.FIRE_PROVISION_TEXT.format(amount="Rs. " + R._FIRE_SLOT)
+       and "13,60,00,000" not in paras(m, "provision"),
+       "P4 the provision paragraph never repeats the Sum Insured: %r" % paras(m, "provision"))
 
 
 # ═══ P5 structured affected items ═════════════════════════════════════════════
@@ -265,9 +284,13 @@ def p5():
     ok(len({r["row_id"] for r in src}) == 4, "P5 each row keeps its own identity")
     ok(src[0]["verification_status"] == "NOT_PHYSICALLY_VERIFIED" and "verified" not in src[0]["condition"],
        "P5 the verification status is read from the record, never left in the condition")
-    ok("casing melted and burnt at the terminals (as recorded in the joint inspection report)"
-       in src[2]["condition"],
-       "P5 another document's condition of the same item, attributed: %r" % src[2]["condition"])
+    # 2026-10-22: another document's DISTINCT condition of the same item joins the cell
+    # plainly; which document records it stays on the row (condition_sources), never printed
+    ok(src[2]["condition"].lower().startswith("burnt")
+       and "casing melted and burnt at the terminals" in src[2]["condition"].lower()
+       and "as recorded in" not in src[2]["condition"]
+       and any(s["document"] == "the joint inspection report" for s in src[2]["condition_sources"]),
+       "P5 another document's condition of the same item, its source kept internally: %r" % src[2]["condition"])
     m = model(**{RF.FIRE_ITEM_SOURCE_KEY: json.dumps(src, ensure_ascii=False)})
     t = next(r for r in sec(m, "claim_details")["rows"] if r["label"] == "AFFECTED ITEMS").get("items_table")
     ok(t is not None, "P5 the affected items print as a table")
@@ -395,20 +418,25 @@ def p7_p8():
     ok("Qzzpur Industrial Area" in pur["PLACE (RISK LOCATION)"] and "requires confirmation" in pur["PLACE (RISK LOCATION)"]
        and "which matches" not in pur["PLACE (RISK LOCATION)"],
        "P8 the place purview states both readings, the match is not concluded")
-    ok("requires confirmation of the peril and the place of loss" in paras(m, "provision"),
-       "P7 / P8 the applicable Sum Insured is stated, its applicability to this loss left open")
+    _si = dict((r["label"], r) for r in sec(m, "policy_particulars")["rows"])["SUM INSURED"]
+    ok("requires confirmation of the peril and the place of loss" in _si["table"]["header"][0]
+       and _si["table"]["rows"] and "Sum Insured" not in paras(m, "provision"),
+       "P7 / P8 the applicable Sum Insured is stated (its table), its applicability to this loss left open: %r"
+       % _si["table"]["header"])
     # an address the case record copies into both fields is not an incident-site match
     same = model(drop=("fire_loss_location",), location_of_loss=FX.FIRE_FIELDS["fire_risk_location"])
     pp = {x["title"]: " ".join(x["paras"]) for x in sec(same, "purview")["subsections"]}["PLACE (RISK LOCATION)"]
-    ok("gives the same address" in pp and "which matches" not in pp,
+    ok("intimated at the same address" in pp and "not separately recorded" in pp and "which matches" not in pp,
        "P8 a copied API address never 'matches the incident site'")
 
 
 # ═══ P9 STATUS ════════════════════════════════════════════════════════════════
 def p9():
-    ok(paras(model(), "status").startswith(R.FIRE_LOR_PENDING), "P9 no LOR record: its status requires confirmation")
-    ok(paras(model(lor_date="07 Oct 2026"), "status").startswith(R.FIRE_LOR_STATUS.format(date="07-10-2026")),
-       "P9 an LOR date on record: shared on that date")
+    # 2026-10-22: STATUS is the ONE standard sentence; its only variable is the LOR date
+    ok(paras(model(), "status") == R.FIRE_LOR_STATUS.format(date=R._FIRE_SLOT),
+       "P9 no LOR date on record: the standard sentence with the red date slot")
+    ok(paras(model(lor_date="07 Oct 2026"), "status") == R.FIRE_LOR_STATUS.format(date="07-10-2026"),
+       "P9 an LOR date on record: the standard sentence with that date, nothing else")
     ok("not furnished" not in paras(model(), "status").lower(), "P9 nothing 'not furnished' without a request")
 
 

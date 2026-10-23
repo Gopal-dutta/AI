@@ -37,11 +37,15 @@ ck(not any(f['disposition'] in ('STRUCTURED_FIELD', 'OWNER_NARRATIVE') for f in 
 # 2026-10-14 (Fire ILA presentation): the estimate is deliberately not a Claim Details
 # row -- held internally in its own field (PRESENTATION_EXCLUDED), never credited as
 # printed; once the Insured's Claim sentence holds it, printing it is the obligation
-ck([f['semantic_type'] for f in post['facts'] if f['disposition'] == 'PRESENTATION_EXCLUDED'] == ['estimated_loss'],
-   'the Fire ILA estimate row is a presentation exclusion, held internally')
-ck(evaluate_ledger(ledger, dict(right, fire_insured_claim='The insured has intimated an estimated loss of '
-                                'Rs. 12,000 towards the affected items mentioned above.'),
-                   'POST_RENDER')['accounted'] == 0,
+# 2026-10-22: LOSS CLAIMED prints the case record's estimate; the documentary estimate
+# and the formal claim are held internally in their own fields, never credited as printed
+ck([f['semantic_type'] for f in post['facts'] if f['disposition'] == 'PRESENTATION_EXCLUDED']
+   == ['estimated_loss', 'claim_bill_amount'],
+   'the Fire ILA documentary estimate and formal claim are presentation exclusions, held internally')
+_held = evaluate_ledger(ledger, dict(right, fire_insured_claim='The insured has intimated an estimated loss of '
+                                         'Rs. 12,000 towards the affected items mentioned above.'), 'POST_RENDER')
+ck(next(f for f in _held['facts'] if f['semantic_type'] == 'estimated_loss')['status'] == 'UNACCOUNTED'
+   and _held['accounted'] == 1,
    'an estimate the printed Insured\'s Claim sentence holds must be found in the artefact')
 rendered = dict(right)
 rendered.pop('fire_eyewitness')

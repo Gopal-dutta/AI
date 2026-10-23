@@ -335,6 +335,9 @@ class _Resp:
 import httpx  # noqa: E402
 _real_post = httpx.post
 httpx.post = lambda *a, **k: _Resp()
+# a FAKE credential for the stubbed transport: the offline sandbox carries none, and a
+# missing key ends the call before anything reaches the ledger this section examines
+_real_akey, LR._ANTHROPIC_KEY = LR._ANTHROPIC_KEY, "offline-test-key"
 LR.get_credit_status = lambda: {"exhausted": False, "spent_usd": 0, "budget_usd": 1}
 LR.reset_llm_stats()
 _ledger = lambda c: [json.loads(x) for x in LR._ledger_path(c).read_text(encoding="utf-8").splitlines()] \
@@ -372,6 +375,7 @@ ok('case_scope(session_id, "ingest")' in _src["upload.py"]
    and 'case_scope(req.session_id, "chat")' in _src["query.py"],
    "F8 ingestion, background prefetch and chat open a case scope")
 httpx.post = _real_post
+LR._ANTHROPIC_KEY = _real_akey
 
 # ═══ G — client text ═════════════════════════════════════════════════════════
 print("\nG. Report text normalisation")

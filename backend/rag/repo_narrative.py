@@ -941,10 +941,26 @@ _FIRE_EVIDENCE_RULE = (
     "property, a warranty - belongs in the section that owns it, even when "
     "only one document records it. Leave out contact details, tax "
     "registrations and other administrative noise.\n"
-    "- CONFLICTS: where documents state DIFFERENT values for the same fact (a "
-    "rating, a date, a quantity, an identifier), never choose, average or "
-    "correct one and never state a value no document gives: either leave the "
-    "value out or state each value with the document that records it.\n"
+    "- COMPOSITION: the documents are your EVIDENCE, never the structure of the prose. "
+    "Consolidate the facts first, then write ONE connected account in plain, professional "
+    "surveyor English, as an experienced surveyor reporting to the insurer. Never organise "
+    "the text around document names and never narrate what a document says: no 'As per "
+    "JIR / MOM / Annexure / the claim form', 'The joint inspection report states', 'The "
+    "minutes of meeting mention', 'The annexure records', 'According to the documents', "
+    "'One document states ... whereas another ...', 'The available claim records differ', "
+    "'The OCR / transcription shows' - and no equally mechanical substitute such as 'A "
+    "claim document states'. Attribute a REPORTED fact to the PERSON who reported it, "
+    "naturally ('the insured reported', 'as informed by the insured's representative', 'we "
+    "were informed that'); a fact we verified is stated as our finding. Name a document "
+    "only where it is indispensable: a contractual term of the policy, a formal procedural "
+    "act (a police / fire-brigade report lodged, a panchanama drawn up) or a material "
+    "limitation of the evidence. Provenance stays in the internal record.\n"
+    "- CONFLICTS: unresolved differences between sources are reviewed internally, never "
+    "narrated. Where documents state DIFFERENT values for the same fact (a rating, a date, "
+    "a quantity, an identifier), never choose, average or correct one and never state a "
+    "value no document gives: leave the value out, or - only where it matters to the "
+    "insurer - say once, naturally, that it requires confirmation ('the exact date of the "
+    "occurrence requires confirmation'), never a document-by-document comparison.\n"
     "- PLACES: where the loss OCCURRED, where WE inspected the property and "
     "where it was SENT FOR REPAIR are different facts; never describe one as "
     "another.\n"
@@ -1005,9 +1021,9 @@ _FIRE_EVIDENCE_RULE = (
     "never attach an unrecorded clause ('... and immediately informed the "
     "insurer') to a recorded one.\n"
     "- STATEMENT FACTS: outside the quoted statement, a fact only the insured's / "
-    "a witness's statement gives stays ATTRIBUTED ('The insured stated that ...', "
-    "'According to the written statement on record, ...', 'The security guard "
-    "reported ...'), and only from the STATEMENT(S) ON RECORD text given below - never "
+    "a witness's statement gives stays ATTRIBUTED to its maker, naturally ('The insured "
+    "stated that ...', 'As stated by the security guard, ...', 'The insured's representative "
+    "informed us that ...'), and only from the STATEMENT(S) ON RECORD text given below - never "
     "from your own reading of the statement's OCR text. Keep its event, "
     "time, approximation ('about 6:00 AM' never becomes "
     "'6:00 AM' or 'exactly'), negation and kind of knowledge ('I noticed' is never "
@@ -1035,9 +1051,12 @@ _FIRE_EVIDENCE_RULE = (
     "extinguishers, hose reels, sprinklers, hydrants) is not damaged property, and "
     "property recorded as possibly affected and requiring testing or inspection "
     "stays possibly affected - never call it damaged.\n"
-    "- CORROBORATION: a fact several documents record (a bank / account "
-    "statement, a cheque, a police report, a statement, an authority letter, "
-    "the survey notes) is stated with each document that corroborates it.\n"
+    "- CORROBORATION: a fact several sources record is stated ONCE, plainly; its "
+    "corroboration is kept in the internal record, never listed in the prose.\n"
+    "- NO REPETITION: each section has its own job (see SECTION RESPONSIBILITY). Never "
+    "restate a fact another section owns, never write two points that say the same thing "
+    "in different words, and never repeat the same uncertainty in every paragraph - state "
+    "it once, where it matters.\n"
     "- SOURCE AUTHORITY: a document's author speaks for what they REPORT. The insured's "
     "intimation, claim form, damage list or statement records the insured's account - it never "
     "establishes the cause or the extent of the loss on its own. A FILE NAME is an upload label, "
@@ -1133,12 +1152,13 @@ def _p_fire_circumstances(facts: str, sub_type: str, depth: str = "ila") -> str:
         "- Include the event sequence and emergency response only when recorded. "
         "Leave causal reasoning to Cause of Loss; a brief context reference is allowed.\n"
         "- In date order: the INITIATING event first, then each subsequent event, every material "
-        "assertion with its source ('as reported in the claim intimation', 'the insured stated "
-        "that ...'). What the insured's own documents record is what the insured REPORTED, never an "
-        "established fact.\n"
+        "assertion preserving its evidence status. Write a connected incident story from consolidated "
+        "facts, including installation context, consequences, immediate actions and material "
+        "removal/restoration chronology. Use the API loss date and location. Attribute reported "
+        "information naturally ('the insured reported'); retain source names internally.\n"
         "- The MECHANISM is the one the claim documents describe (the fact 'Cause / mechanism of "
         "the loss as the CLAIM DOCUMENTS describe it'), stated as reported and attributed to its "
-        "documents. The case record's cause is a display value: never present it as what "
+        "maker where necessary, without routine document names. The case record's cause is a display value: never present it as what "
         "happened, and never describe a fire, flames or burning that no claim document records.\n"
         "- Name a person only as a met attendee or as the statement's maker the facts give; "
         "never a contact person from the case record.\n"
@@ -1206,15 +1226,17 @@ def _p_fire_nature(facts: str, sub_type: str, depth: str = "ila") -> str:
         "water-damaged for a flood; missing for a theft), its EXTENT and general "
         "severity (total or partial, what remained sound), and how the property "
         "was affected.\n"
-        "- No item-by-item specification or quantity list, no incident "
-        "narrative, no survey findings.\n"
+        "- Include every important damaged component and correct quantity, verified make/model, "
+        "capacity and relevant location, grouped by equipment. Distinguish physically verified "
+        "damage from reported damage and pending technical verification. No full incident chronology.\n"
         "- Start with the damage itself. Do NOT restate the date, time, place, how the loss was "
         "reported or the statement's account (Circumstances of Loss says that), and do NOT list "
-        "every damaged part (the Affected Items table does): group the parts by equipment.\n"
+        "the table verbatim: explain all material components and their condition, grouped by equipment.\n"
         "- For each equipment group: its damaged components, quantities and condition AS RECORDED, "
-        "with their verification status ('recorded at our joint inspection', 'as per the list of "
-        "damaged items furnished by the insured'). A component the INVENTORY does not carry is named "
-        "only attributed to the document that records it.\n"
+        "with their verification status. Say 'the insured reported' for reported damage. Original "
+        "items removed or unavailable were not inspected; distinguish replacements supplied, "
+        "installed and commissioned. A supported component missing from the table must still "
+        "be considered and flagged for reconciliation, without inventing verification.\n"
         f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_EVIDENCE_RULE}\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn only the paragraph."
     )
@@ -1223,23 +1245,32 @@ def _p_fire_nature(facts: str, sub_type: str, depth: str = "ila") -> str:
 def _p_fire_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
     return (
         "Write the 'OBSERVATIONS & FINDINGS' section of a property (Fire-department) "
-        "Immediate Loss Advice as a BULLET LIST, each bullet ONE meaningful finding.\n"
+        "Immediate Loss Advice as a BULLET LIST, each bullet ONE substantial finding.\n"
         f"{_OBS_COUNT_RULE}"
-        "- SURVEY-FOCUSED: what WE physically observed at the premises, the "
-        "pattern and condition of the damage to the affected property (grouped, "
-        "never item by item: the item list with specifications and quantities is "
-        "the AFFECTED ITEMS table), the physical evidence, how the damage "
-        "manifested, what we did during the survey as the documents record it, "
-        "and each document's recorded status (requested / collected).\n"
-        "- Do NOT restate the Circumstances of Loss, the Nature & Extent of "
-        "Damage or the claim details, and write no summary bullet.\n"
+        "- FIRE ILA GUIDE: normally 5-7 substantial findings; up to 10 distinct points when "
+        "the case has further material findings; fewer where the evidence is limited. A "
+        "guide, never a quota.\n"
+        "- What this section covers, only where the evidence supports it, in this order: "
+        "our survey attendance and the persons present; identification of the equipment; "
+        "the physical damage WE observed; reported damage that was not available for our "
+        "inspection; the technical condition of associated equipment; equipment removed "
+        "before the survey; replacement equipment and its installation status; testing, "
+        "repair or restoration findings; other significant evidence or limitations; the "
+        "technical verification still pending that affects the assessment.\n"
+        "- SURVEY-FOCUSED: findings, not the story - never retell the incident chronology "
+        "(Circumstances of Loss), never re-list the damaged items with their quantities "
+        "(the AFFECTED ITEMS table and Nature & Extent), and no summary bullet.\n"
+        "- Each bullet carries a fact or qualification no other bullet carries: never two "
+        "bullets describing the same structure, condition or limitation in different words.\n"
         "- OUR observation ('we inspected', 'we observed', 'was evident') only where a survey "
         "record of ours (joint inspection report, minutes of meeting) records it. What the "
         "insured's own documents record (a damage list, a statement) is attributed to them "
-        "('As per the list of damaged items furnished by the insured, ...'), never our finding.\n"
+        "('the insured reported ...'), never our finding. A JIR/MOM title alone does not establish "
+        "physical inspection of an item; original equipment recorded as removed or unavailable "
+        "cannot be presented as observed.\n"
         "- KEEP FIVE KINDS OF FINDING APART, each worded as what it is: (1) what WE physically "
-        "observed (only with our survey record); (2) documentary findings, each attributed to its "
-        "document; (3) what the insured reports, attributed to the insured; (4) items NOT verified "
+        "observed (only with item-specific survey evidence); (2) documentary findings stated as "
+        "facts, never opened with a document's name; (3) what the insured reports, attributed to the insured; (4) items NOT verified "
         "(where the record says not physically verified, say so - never 'we observed'); (5) "
         "technical investigations still pending (a report or test awaited), stated as pending.\n"
         "- Do NOT write the stock valuation comparison: it is added from the "
@@ -1260,16 +1291,17 @@ def _p_fire_pp_cause(facts: str, sub_type: str, depth: str = "ila") -> str:
         "Write 'CAUSE OF LOSS' for the POLICY PURVIEW of a property (Fire-department) "
         "Immediate Loss Advice: the ACTUAL, evidence-grounded cause, using only "
         "the clear sentences the evidence and mechanism need.\n"
-        "- Say what the cause is observed to be and WHY: the physical evidence "
+        "- Say what the cause is observed to be and WHY, from the physical evidence "
         "at the site, the statements, the fire service / police record and the "
-        "other documents. State a finding about forced entry, a malicious act or "
+        "other documents - stated as reasons, never as a tour of what each document "
+        "says. State a finding about forced entry, a malicious act or "
         "third-party involvement ONLY where a document records it; silence is "
         "never a negative finding.\n"
         "- Make the cause only as strong as the evidence makes it; never conclude that "
         "the loss was accidental (or not deliberate) unless a claim document records that "
         "finding, and where the documents do not establish a cause, say so plainly.\n"
         "- Do not merely repeat the one-word cause as intimated.\n"
-        "- Two to five sentences: the mechanism as reported and which documents report it, what "
+        "- Two to five sentences: the mechanism as reported with necessary qualification, what "
         "the evidence establishes and what remains only reported, and what needs confirmation. "
         "No retelling of the chronology (Circumstances of Loss) and no list of damaged parts "
         "(the Affected Items table). Where the case record's cause and the documented mechanism "
@@ -1312,7 +1344,10 @@ def _p_fire_semantic(facts: str, sub_type: str, depth: str = "ila") -> str:
         "}\n"
         "RULES: decide occupancy_conforms and comes_under_definition by comparing "
         "the claim evidence with the POLICY facts below - never assume that "
-        "stock is contents or that every damaged item is covered. With no "
+        "stock is contents or that every damaged item is covered. Consider ALL scheduled "
+        "categories separately: building, stocks, contents, plant/machinery and other assets. "
+        "A no answer for one definition does not deny cover under other sections. "
+        "A definition is not an exclusion; excluded_items must not imply contractual denial. With no "
         "policy definition or no policy occupancy, answer \"undetermined\". "
         "Monetary values never appear in any answer.\n\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn ONLY the JSON object."
@@ -1451,7 +1486,7 @@ def statement_sources(repo: Dict[str, Any], cache_bundle: str = "") -> List[Dict
     first-person account. Pages come from the stored OCR / digital text."""
     from backend.rag.repo_fill import statement_detection, _schedule_docs
     from backend.rag.narrative_guard import passages_from_bundle
-    from backend.rag.statement_fidelity import testimony_title, _FIRST_PERSON
+    from backend.rag.statement_fidelity import testimony_title, _FIRST_PERSON, statement_source_role
     schedule = _schedule_docs(repo or {})
     by_doc: Dict[str, List[Tuple[int, str]]] = {}
     for d, p, t in passages_from_bundle(cache_bundle or str((repo or {}).get("_cache_bundle") or ""), schedule):
@@ -1491,7 +1526,7 @@ def statement_sources(repo: Dict[str, Any], cache_bundle: str = "") -> List[Dict
                     count = 0
         if not any(t.strip() for _, t in pages):
             pages, origin = sorted(by_doc.get(d) or []), "bundle"
-        if any(t.strip() for _, t in pages):
+        if any(t.strip() for _, t in pages) and not statement_source_role("\n".join(t for _, t in pages)):
             out.append({"document": d, "pages": sorted(pages), "page_count": count or len(pages),
                         "origin": origin})
     return out
@@ -1521,6 +1556,14 @@ def _p_fire_statement_pages(doc: str, pages: List[Tuple[int, str]]) -> str:
         "script for the reviewer, never a guessed spelling; keep negations, uncertainty "
         "('approximately', 'I think'), who told the maker what, and allegations as allegations. "
         "Add nothing, drop nothing, infer no cause.\n"
+        "- Use grammatical, natural English while preserving meaning and every material fact; "
+        "do not translate word order literally. OCR text is an unverified reading, not the image. "
+        "An alphabetic character before a numeric unit (for example S HP) is ambiguous: retain "
+        "the original reading, mark the English span [unclear: S HP], and list it under unclear. "
+        "Do not silently convert it to a number. Distinguish a system/pump rating from a panel rating. "
+        "Proper nouns and company spellings require source support; retain uncertain source words "
+        "and flag them, never invent Latin spellings. Devanagari script alone does not identify "
+        "Hindi rather than Marathi; identify the language from its words and grammar.\n"
         "- A word or passage you cannot read: write [illegible] (nothing legible) or [unclear] "
         "(partly legible) for THAT span only and list it under 'unclear' - never guess a word.\n"
         "- A page with no statement text at all (a blank page, a page of letterhead only) is "
@@ -1617,6 +1660,35 @@ def _parse_statement_reply(text: str, window_pages: List[int]) -> Optional[Dict[
     return {"found": bool(sts), "statements": sts, "blank_pages": blank}
 
 
+def _statement_terminology(repo: Dict[str, Any], statement_doc: str) -> str:
+    """Corroborating readings for review, never replacements for source testimony."""
+    import json
+    candidates = []
+    for document, doc in (repo.get("documents") or {}).items():
+        if document == statement_doc:
+            continue
+        values = doc.get("fields") or {}
+        if values.get("insured"):
+            candidates.append({"document": document, "kind": "insured name; role must be established",
+                               "reading": str(values["insured"]).splitlines()[0]})
+        if doc.get("doc_type") == "POLICY":
+            continue
+        for row in values.get("item_quantities") or []:
+            if not isinstance(row, dict):
+                continue
+            spec = str(row.get("specification") or "")
+            for match in re.finditer(r"\b\d+(?:\.\d+)?\s*(?:HP|kW|kVA|MW)\b", spec, re.I):
+                candidates.append({"document": document, "kind": "equipment rating; identity must be established",
+                                   "item": str(row.get("item") or ""), "reading": match.group(0)})
+    return ("\n\nCORROBORATING TERMINOLOGY READINGS (unverified candidates, not source testimony):\n"
+            + json.dumps(candidates, ensure_ascii=False)
+            + "\nPreserve the original transcription. Use another document only to flag a possible reading "
+              "for review; never silently correct testimony, replace its dates, identify an installer as the "
+              "insured, or attribute a system/pump rating to a panel. Identity pages among the source pages "
+              "may corroborate a maker's spelling only if they identify that same person. Record unresolved "
+              "names or ratings under unclear and retain the original reading.") if candidates else ""
+
+
 def statement_path(repo: Dict[str, Any], router, cache_bundle: str = "") -> Optional[Dict[str, Any]]:
     """The statement container (statement_fidelity.CONTRACT) from the full pages of
     every candidate document, or None when no reply could be read at all (the
@@ -1629,7 +1701,7 @@ def statement_path(repo: Dict[str, Any], router, cache_bundle: str = "") -> Opti
               "uncertainty, numbers, dates and repetition. Follow the JSON contract, not prose style rules.")
 
     def ask(doc, win):
-        oc = call_with_completion(router, "cached_complete", _p_fire_statement_pages(doc, win),
+        oc = call_with_completion(router, "cached_complete", _p_fire_statement_pages(doc, win) + _statement_terminology(repo, doc),
                                   cache_context="", task="deep", max_tokens=STATEMENT_MAX_TOKENS,
                                   system=system)
         if not oc.complete or not oc.text:
