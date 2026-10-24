@@ -149,11 +149,29 @@ REPORT_SPECIFIC_FIELDS = {
 }
 
 
+def evidence_basis(ref_no: str) -> Dict[str, str]:
+    """{digest, updated}: the evidence-inventory digest the cached fields were saved from
+    ('' for a record written before the digest was kept) and when. A read."""
+    path = _path_for(ref_no) if ref_no else ""
+    if not path or not os.path.exists(path):
+        return {"digest": "", "updated": ""}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            record = json.load(f) or {}
+    except (OSError, ValueError):
+        return {"digest": "", "updated": ""}
+    return {"digest": str(record.get("evidence_digest") or ""),
+            "updated": str(record.get("common_saved_at") or record.get("last_updated") or "")}
+
+
 @_transaction
 def save_fields(ref_no: str, report_type: str, fields: Dict[str, Any],
-                prov: Optional[Dict[str, Any]] = None) -> bool:
+                prov: Optional[Dict[str, Any]] = None, evidence_digest: str = "") -> bool:
     """Save fields to cache. Merges with any existing cached data for this ref_no.
     Newer values OVERWRITE older ones (so website edits update the cache).
+    `evidence_digest`: the digest of the documents these fields were derived from
+    (ingestion.inventory_digest) -- a later prefetch reuses them only while the case
+    still holds the same documents.
     """
     if not ref_no:
         log.debug("save_fields: no ref_no, skipping cache")
@@ -176,6 +194,12 @@ def save_fields(ref_no: str, report_type: str, fields: Dict[str, Any],
         record.setdefault("ref_no", ref_no)
         record["last_report_type"] = report_type
         record["last_updated"] = datetime.utcnow().isoformat()
+        if any(k in COMMON_FIELDS for k in fields):
+            # the common fields saved NOW describe this evidence: its digest (unknown,
+            # i.e. "", when the caller cannot name it) and the time they were saved -- a
+            # later save of report-type narrative alone moves neither
+            record["evidence_digest"] = evidence_digest or ""
+            record["common_saved_at"] = record["last_updated"]
         record.setdefault("created_at", record.get("last_updated"))
 
         # Per-report-type field snapshot (full fields for FSR + full fields for ILA stored separately)

@@ -881,6 +881,9 @@ _PAGES_COV_MEMO: Dict[Any, List[str]] = {}
 # (repo_fill.spec_conflicts). Same key and lifetime as the page memo.
 _PAGE_KINDS: Dict[str, Dict[str, Dict[str, str]]] = {}
 _PAGES_KIND_MEMO: Dict[Any, Dict[str, Dict[str, str]]] = {}
+# The evidence inventory ({file: content hash}) of the case's last page read -- what a
+# derived state records it was built from (payload["evidence_inventory"]).
+_INVENTORY: Dict[str, Dict[str, str]] = {}
 _pages_memo_lock = threading.Lock()
 
 
@@ -896,6 +899,7 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
     from backend.rag.ingestion import sanitize_id as _sid, session_upload_dir
     session_id = _sid(session_id)
     session_dir = session_upload_dir(session_id)
+    _INVENTORY.pop(session_id, None)          # never a previous read's inventory
     if not os.path.isdir(session_dir): return pages
     sel = {os.path.basename(d).strip().lower() for d in (selected_docs or [])}
     # Real OCR text, always. extract_pdf_text serves the OCR cache when warm
@@ -920,17 +924,31 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
             _seen.add(_rp)
             _paths.append(_p)
 
-    import hashlib
-    def _source_digest(path):
-        with open(path, 'rb') as stream:
-            return hashlib.sha256(stream.read()).hexdigest()
+    # ONLY active evidence: a document whose ingestion is still running (or was
+    # interrupted) or failed is never read for a report -- and never re-OCR'd here at
+    # the report's cost; it is named to the surveyor instead (re-upload to include it).
+    from backend.rag.ingestion import inactive_documents, file_sha256
+    _inactive = {d["name"]: d for d in inactive_documents(session_id)}
+    for _p in [p for p in _paths if os.path.basename(p) in _inactive]:
+        _d = _inactive[os.path.basename(_p)]
+        _cov.append("DOCUMENT_NOT_PROCESSED: %s - %s; it is not used in this report until it is "
+                    "uploaded again" % (_d["name"], "its upload is still being processed or was interrupted"
+                                        if _d["status"] == "pending" else
+                                        "its text could not be read at upload (%s)"
+                                        % (_d.get("error") or "unreadable").replace(";", ",")))
+        _paths.remove(_p)
+
     _sig = (session_id, tuple(sorted(sel)),
-            tuple(sorted((os.path.basename(_p), _source_digest(_p)) for _p in _paths)))
+            tuple(sorted((os.path.basename(_p), file_sha256(_p)) for _p in _paths)))
+    # the evidence inventory THIS read is built from ({name: content hash})
+    _inv = {os.path.basename(_p): file_sha256(_p) for _p in _paths
+            if not sel or os.path.basename(_p).lower() in sel}
     with _pages_memo_lock:
         _hit = _PAGES_MEMO.get(_sig)
         if _hit is not None:
             _cached_cov = _PAGES_COV_MEMO.get(_sig) or []
             _PAGE_KINDS[session_id] = _PAGES_KIND_MEMO.get(_sig) or {}
+            _INVENTORY[session_id] = dict(_inv)
             if _cached_cov:
                 _COVERAGE_NOTES[session_id] = list(_cached_cov)
             return list(_hit)
@@ -1017,6 +1035,7 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
         _PAGES_COV_MEMO[_sig] = list(_cov)
         _PAGES_KIND_MEMO[_sig] = kinds
         _PAGE_KINDS[session_id] = kinds
+        _INVENTORY[session_id] = dict(_inv)
     return pages
 
 
@@ -4761,6 +4780,291 @@ JSON:"""
         return EMPTY
 
 
+PREFETCH_MODES = ("auto", "open", "reextract")
+
+
+def field_cache_current(ref_no: str, session_id: str, inventory: Optional[Dict[str, str]] = None) -> bool:
+    """Whether the case's field-cache record was saved from the documents the case holds
+    now (`inventory`, default: its active documents): its evidence digest equals the
+    inventory's; a record from before the digest was kept counts only while no active
+    document is newer than the record itself."""
+    from backend.rag.field_cache import evidence_basis
+    from backend.rag.ingestion import active_documents, inventory_digest, inventory_of
+    docs = active_documents(session_id)
+    inv = inventory if inventory is not None else inventory_of(docs)
+    basis = evidence_basis(ref_no)
+    if basis.get("digest"):
+        return basis["digest"] == inventory_digest(inv)
+    try:
+        saved = datetime.fromisoformat(str(basis.get("updated") or ""))
+    except ValueError:
+        return False
+    newest = max((os.path.getmtime(d["path"]) for d in docs), default=0)
+    return datetime.utcfromtimestamp(newest) <= saved
+
+
+_field_cache_current = field_cache_current
+
+
+COMMON_STALE_TAG = "COMMON_NARRATIVE_STALE"
+_CN_LABELS = {"about_the_insured": "About the Insured", "preamble": "Preamble",
+              "item_description": "Item description", "page1_survey_brief": "Page-1 survey brief",
+              "project_description": "Project details", "affected_items_specification":
+              "Affected items specification", "incident_in_brief": "Incident in brief",
+              "cause_of_loss": "Cause of loss", "nature_extent_of_damage": "Nature and extent of damage",
+              "observation_and_findings": "Observation and findings", "our_observations": "Our observations"}
+
+
+def _json_obj(raw) -> Dict[str, Any]:
+    try:
+        v = json.loads(raw) if isinstance(raw, str) else (raw or {})
+    except (TypeError, ValueError):
+        return {}
+    return v if isinstance(v, dict) else {}
+
+
+def _common_narrative_reuse(fields: Dict[str, Any], prov: Dict[str, Any],
+                            prev_payload: Dict[str, Any], keys) -> Dict[str, Any]:
+    """The case's COMMON narrative (About the Insured ...) against the evidence it was
+    written from. A section the previous derived state wrote from THIS evidence revision
+    (`_common_narrative_basis`, or -- a state from before the basis -- a section that run
+    generated itself from the same `source_revision`) is reused: put in `fields`, so the
+    generation skips it (no call). One written from other evidence is NOT put back here:
+    it is regenerated, or kept and flagged (`_common_narrative_record`). Never the field
+    cache's copy (its basis is unknown)."""
+    from backend.rag.repo_narrative import common_basis_tag
+    rev = str(fields.get("source_revision") or "")
+    tag = common_basis_tag(rev)
+    pf = (prev_payload or {}).get("fields") or {}
+    pp = (prev_payload or {}).get("field_provenance") or {}
+    basis = _json_obj(pf.get("_common_narrative_basis"))
+    reused, stale = {}, {}
+    for k in keys:
+        old = pf.get(k)
+        if not isinstance(old, str) or not old.strip() or str(fields.get(k) or "").strip():
+            continue
+        current = (basis.get(k) == tag) if basis else (
+            bool(rev) and str(pf.get("source_revision") or "") == rev
+            and str((pp.get(k) or {}).get("source") or "") == "repo_narrative")
+        if current:
+            fields[k] = old
+            prov[k] = dict(pp.get(k) or {"source": "repo_narrative"}, reused_from_revision=rev[:12])
+            reused[k] = tag
+        else:
+            stale[k] = (old, dict(pp.get(k) or {"source": "repo_narrative"}), str(basis.get(k) or ""))
+    return {"tag": tag, "reused": reused, "stale": stale}
+
+
+def _common_narrative_record(fields: Dict[str, Any], prov: Dict[str, Any], state: Dict[str, Any],
+                             narr: Dict[str, Any], allowed: bool) -> None:
+    """After the common narrative step: the basis of every section (`_common_narrative_basis`:
+    the evidence revision + narrative rules it was written from), and -- where this run
+    could not write narrative -- each section written from earlier evidence KEPT as it was,
+    named in `_common_narrative_stale` and to the surveyor (COMMON_NARRATIVE_STALE), until
+    the explicit regeneration."""
+    basis = dict(state.get("reused") or {})
+    made = {k for k, v in ((narr or {}).get("fields") or {}).items()
+            if not str(k).startswith("_") and isinstance(v, str) and v.strip()}
+    for k in made:                                     # written in THIS run, from this evidence
+        basis[k] = state["tag"]
+    kept = []
+    for k, (old, old_prov, old_basis) in (state.get("stale") or {}).items():
+        if k in made:
+            continue                                   # regenerated from this evidence
+        if not str(fields.get(k) or "").strip():
+            fields[k] = old
+            prov[k] = dict(old_prov, stale=True)
+        basis[k] = old_basis
+        kept.append(k)
+    fields["_common_narrative_basis"] = json.dumps(basis, sort_keys=True)
+    fields["_common_narrative_stale"] = ",".join(kept)
+    from backend.rag.repo_fill import _replace_notes as _rn
+    _rn(fields, "_coverage_notes", (COMMON_STALE_TAG,), [
+        "%s: %s was written from earlier evidence (the case's documents changed since) - "
+        "regenerate the narrative to update it from all the documents"
+        % (COMMON_STALE_TAG, ", ".join(_CN_LABELS.get(k, k) for k in kept))] if kept else [])
+
+
+VISITS_KEY = "_survey_visits"
+VISITS_TAG = "SURVEY_VISITS"
+
+
+def _record_survey_visits(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[str, Any]) -> None:
+    """(Fire ILA) The case's survey visits, from ALL its documents (survey_visits.visit_history,
+    zero AI), stored as a derived fact (`_survey_visits`) -- the narrative, its staleness and
+    the preamble read this one answer. Two or more are named to the surveyor, and so is a
+    visit the case record's date of survey does not show (the field keeps the case record's
+    value; an authorised override can print every visit)."""
+    from backend.rag.repo_fill import _replace_notes as _rn
+    try:
+        from backend.rag.survey_visits import visit_history
+        visits = visit_history(repo, fields, prov)
+    except Exception as e:
+        log.warning("survey visits not read: %s", e)
+        visits = []
+    fields[VISITS_KEY] = json.dumps(visits, ensure_ascii=False)
+    notes = []
+    if len(visits) >= 2:
+        notes.append("%s: %d survey visits are established - %s" % (VISITS_TAG, len(visits), ", ".join(
+            "%s (%s)" % (v["display"], " / ".join(v.get("sources") or []) or "record") for v in visits)))
+        from backend.rag.survey_visits import dates_of
+        api_days = set(dates_of(fields.get("date_of_survey"))) if str(
+            (prov.get("date_of_survey") or {}).get("source") or "") in ("website_api", "api") else set()
+        beyond = [v["display"] for v in visits if api_days and not (api_days & {tuple(d) for d in v["dates"]})]
+        if beyond:
+            notes.append("%s_BEYOND_CASE_RECORD: the case record's date of survey shows %s; our survey records "
+                         "also establish %s - the DATE OF SURVEY field keeps the case record's value"
+                         % (VISITS_TAG, str(fields.get("date_of_survey") or "").replace(";", ","), ", ".join(beyond)))
+    _rn(fields, "_coverage_notes", (VISITS_TAG,), notes)
+
+
+def regenerate_common_narrative(session_id: str, department: str, sub_type: str = "") -> List[str]:
+    """EXPLICIT (the surveyor's narrative regeneration): rewrite the common narrative
+    sections the derived state names as written from earlier evidence
+    (`_common_narrative_stale`; the Fire ILA's About the Insured also when it was never
+    written) from ALL the current documents, and store them -- with their evidence basis --
+    in the department's derived state. Returns the keys rewritten ([] when nothing was
+    stale, a prefetch is running, or the provider did not complete them: the old text and
+    its stale flag then stay)."""
+    from backend.rag.ingestion import IngestionPipeline
+    from backend.rag.doc_repo import load_repo
+    from backend.rag.repo_narrative import generate_narrative, common_basis_tag
+    from backend.llm.router import get_router, case_scope
+    pipeline = IngestionPipeline(session_id)
+    profile = str(department or "Engineering").strip() or "Engineering"
+    with _LOCK_REGISTRY:
+        _lock = _PREFETCH_LOCKS.setdefault((session_id, profile), threading.Lock())
+        _got = _lock.acquire(blocking=False)
+    if not _got:
+        return []                      # a prefetch is re-deriving the case right now
+    try:
+        pf = dict(pipeline.get_report_prefetch(department) or {})
+        fields = dict(pf.get("fields") or {})
+        if pf.get("status") != "ready" or not fields:
+            return []
+        _fire = profile.lower() == "fire"
+        keys = [k for k in str(fields.get("_common_narrative_stale") or "").split(",") if k]
+        if _fire and not str(fields.get("about_the_insured") or "").strip() and "about_the_insured" not in keys:
+            keys.append("about_the_insured")
+        repo = load_repo(session_id) or {}
+        if not keys or not repo.get("documents"):
+            return []
+        repo["_department"] = profile
+        work = {k: v for k, v in fields.items() if k not in keys}
+        with case_scope(session_id, "common_narrative"):
+            narr = generate_narrative(repo, work, get_router(), sub_type=sub_type or pf.get("sub_type") or "",
+                                      cache_bundle=repo.get("_cache_bundle", ""), only_missing=False,
+                                      keys=set(keys))
+        made = {k: v for k, v in (narr.get("fields") or {}).items()
+                if k in keys and isinstance(v, str) and v.strip()}
+        if not made:
+            return []
+        prov = dict(pf.get("field_provenance") or {})
+        basis = _json_obj(fields.get("_common_narrative_basis"))
+        tag = common_basis_tag(str(fields.get("source_revision") or ""))
+        for k, v in made.items():
+            fields[k] = v
+            prov[k] = {"source": "repo_narrative", "regenerated": True}
+            basis[k] = tag
+        left = [k for k in keys if k not in made]
+        fields["_common_narrative_basis"] = json.dumps(basis, sort_keys=True)
+        fields["_common_narrative_stale"] = ",".join(left)
+        from backend.rag.repo_fill import _replace_notes as _rn
+        _rn(fields, "_coverage_notes", (COMMON_STALE_TAG,), [
+            "%s: %s was written from earlier evidence (the case's documents changed since) - regenerate "
+            "the narrative to update it from all the documents"
+            % (COMMON_STALE_TAG, ", ".join(_CN_LABELS.get(k, k) for k in left))] if left else [])
+        pipeline.set_report_prefetch(dict(pf, fields=fields, field_provenance=prov,
+                                          updated_at=datetime.utcnow().isoformat()), profile=department)
+        return sorted(made)
+    finally:
+        _lock.release()
+
+
+def _cached_text_chars(path: str) -> Optional[int]:
+    """The document's text length from what is ALREADY stored (the OCR cache, or a local
+    read of a text format) -- never a new OCR; None when unknown."""
+    ext = os.path.splitext(path)[1].lower()
+    try:
+        if ext in (".txt", ".docx", ".xlsx"):
+            from backend.rag.ingestion import _extract_text_from_file
+            return sum(len(d.text or "") for d in _extract_text_from_file(path))
+        from backend.ocr.engine import _load_cache
+        c = _load_cache(path) or {}
+        pages = c.get("pages") or []
+        return sum(len(str(p.get("text") or "")) for p in pages) if pages else None
+    except Exception:
+        return None
+
+
+def reextract_plan(session_id: str, department: str) -> Dict[str, Any]:
+    """What an explicit Re-Extract of this case would do -- a READ (no provider call, no OCR,
+    nothing written): the active documents it re-reads (new / replaced: a paid extraction),
+    the ones whose stored facts it reuses, the reused ones it re-reads only where an earlier
+    extraction was incomplete, the common narrative sections it rewrites (written from
+    earlier evidence), and an ESTIMATE of that extraction + narrative cost."""
+    import math
+    from backend.rag.ingestion import IngestionPipeline, active_documents, inventory_of, inventory_changes
+    from backend.rag.doc_repo import load_repo
+    pf = IngestionPipeline(session_id).get_report_prefetch(department) or {}
+    docs = (load_repo(session_id) or {}).get("documents") or {}
+    active = active_documents(session_id)
+    changes = inventory_changes(pf.get("evidence_inventory") if isinstance(pf.get("evidence_inventory"), dict)
+                                else None, inventory_of(active))
+    changed = set(changes.get("added") or []) | set(changes.get("replaced") or [])
+    to_read, reused, retry = [], [], []
+    for d in active:
+        rec = docs.get(d["name"]) or {}
+        same = (rec.get("file_sha256") == d["sha256"]) if rec.get("file_sha256") else (
+            bool(rec) and d["name"] not in changed)
+        if rec.get("fields") and same:
+            reused.append(d["name"])
+            if rec.get("incomplete_windows") and not rec.get("policy_read"):
+                retry.append(d["name"])
+        else:
+            to_read.append(d["name"])
+    win = int(os.getenv("REPO_BUNDLE_DOC_MAX_CHARS", "60000") or 60000)
+    cpt = max(1, int(os.getenv("TOKEN_CHARS_PER_TOKEN", "4") or 4))
+    calls, usd, unknown = 0, 0.0, []
+    try:
+        from backend.llm.router import task_model, estimate_token_cost, price_basis
+        model = task_model("deep")
+        basis = price_basis(model)
+    except Exception:
+        model, basis, estimate_token_cost = "", "unknown", None
+    paths = {d["name"]: d["path"] for d in active}
+    for n in to_read + retry:
+        chars = _cached_text_chars(paths[n])
+        if chars is None:
+            unknown.append(n)
+            chars = win // 2
+        n_calls = max(1, math.ceil(chars / win)) if n in to_read else 1
+        calls += n_calls
+        if estimate_token_cost:
+            usd += n_calls * estimate_token_cost(model, min(chars, win) // cpt + 3000, 0, 1500)
+    stale = [k for k in str((pf.get("fields") or {}).get("_common_narrative_stale") or "").split(",") if k]
+    if estimate_token_cost and stale:
+        usd += len(stale) * estimate_token_cost(model, 20000, 15000, 1200)
+    return {"documents": len(active), "evidence_changes": changes, "read": to_read, "reused": reused,
+            "retry_incomplete": retry, "common_narrative": stale,
+            "estimate": {"extraction_calls": calls, "narrative_calls": len(stale), "usd": round(usd, 4),
+                         "model": model, "price_basis": basis, "text_length_unknown": unknown,
+                         "note": "an ESTIMATE from the configured rates, never an invoice; the policy "
+                                 "relevance check may add one classification call"}}
+
+
+def report_on_record(session_id: str) -> bool:
+    """Whether the case already holds a report of its own: a saved workspace report or a
+    report-type narrative asset (uploads/<case>/reports/<TYPE>.json | .narrative.json)."""
+    from backend.rag.ingestion import session_upload_dir
+    d = os.path.join(session_upload_dir(session_id), "reports")
+    try:
+        return any(n.endswith(".json") and n.split(".", 1)[0].upper() in ("ILA", "FSR")
+                   for n in os.listdir(d))
+    except OSError:
+        return False
+
+
 def precompute_report_assets(
     session_id: str,
     selected_docs: Optional[List[str]] = None,
@@ -4768,7 +5072,21 @@ def precompute_report_assets(
     department: str = "",
     report_type: str = "ILA",
     sub_type: str = "",
+    mode: str = "",
 ) -> Dict[str,Any]:
+    """The ONE prefetch: every report fact re-derived from ALL the case's active documents
+    (a document already extracted from the same text is reused, never re-read).
+
+    mode -- WHO asked, which decides only the paid NARRATIVE step, never the facts:
+      'auto'       the upload's background run;
+      'open' / ''  the Report Builder preparing the case;
+      'reextract'  the surveyor's explicit Re-Extract.
+    A common narrative section (About the Insured ...) is reused while the evidence it was
+    written from is unchanged (`_common_narrative_basis`). Written from earlier evidence it
+    is regenerated on an explicit Re-Extract or while the case holds no report yet; on any
+    other run it is kept, flagged `_common_narrative_stale` for the explicit regeneration,
+    and no paid narrative call is made. Re-Extract also re-reads the pages an earlier
+    extraction left incomplete."""
     from backend.rag.report_schema import get_schema, detect_sub_type
     from backend.rag.ingestion import IngestionPipeline
     from backend.llm.router import get_router
@@ -4836,7 +5154,8 @@ def precompute_report_assets(
                 SR.checkpoint()
                 result = _precompute_report_assets(
                     pipeline, session_id, selected_docs, include_observation,
-                    department, report_type, sub_type)
+                    department, report_type, sub_type,
+                    mode if mode in PREFETCH_MODES else "open")
                 SR.checkpoint()
                 return result
             except SR.StrictProviderAttemptFailed as exc:
@@ -4855,6 +5174,7 @@ def _precompute_report_assets(
     department: str = "Engineering",
     report_type: str = "ILA",
     sub_type: str = "Solar",
+    mode: str = "open",
 ) -> Dict[str,Any]:
     from backend.rag.report_schema import get_schema, detect_sub_type
     from backend.llm.router import get_router
@@ -4865,9 +5185,26 @@ def _precompute_report_assets(
 
     start = time.time()
     router = get_router()
-    pipeline.set_report_prefetch({"status":"running","department":department,
-                                  "started_at":datetime.utcnow().isoformat(),"updated_at":datetime.utcnow().isoformat()},
-                                 profile=department)
+    # The previous COMPLETE derived state stays readable while this run works (a report
+    # generated, or an autosave compared, meanwhile reads it -- never an empty field set)
+    # and is restored intact when the run fails; only a finished run replaces it.
+    _prev_payload = dict(pipeline.get_report_prefetch(department) or {})
+    # a 'running' state that still carries fields is a run that never finished (a crash): its
+    # fields are the last COMPLETE state (only a ready state's fields are carried while running)
+    _prev_ready = (_prev_payload.get("status") in ("ready", "running")
+                   and isinstance(_prev_payload.get("fields"), dict) and bool(_prev_payload.get("fields")))
+    if _prev_ready:
+        _prev_payload["status"] = "ready"
+    _now = datetime.utcnow().isoformat()
+    pipeline.set_report_prefetch(
+        dict(_prev_payload, status="running", department=department, started_at=_now, updated_at=_now,
+             previous_status=_prev_payload.get("status", ""), mode=mode) if _prev_ready else
+        {"status":"running","department":department, "started_at":_now,"updated_at":_now, "mode": mode},
+        profile=department)
+    # Who asked decides only the paid NARRATIVE step (precompute_report_assets): the
+    # explicit Re-Extract, or a case with no report of its own yet, may write it.
+    _report_on_record = report_on_record(session_id)
+    _narrative_allowed = mode == "reextract" or not _report_on_record
     try:
         _record_extraction_event(session_id, report_type, sub_type, department, selected_docs, include_observation)
     except Exception as e:
@@ -4916,14 +5253,27 @@ def _precompute_report_assets(
         _ref_no = fields.get("ref_no", "") or _api_fields.get("ref_no", "")
         _cached_common: Dict[str, str] = {}
         _cache_hit = False
+        # EVIDENCE-AWARE: a cached field set is reused only while it was saved from the
+        # SAME documents (field_cache.evidence_digest; an older record only while no
+        # active document is newer than it). Saved from earlier evidence, its values are
+        # earlier REPORT output, never a fact that may outrank or block what the current
+        # documents produce. A narrative key never comes from here at all: the common
+        # narrative is reused only with the evidence revision it was written from (below).
+        from backend.rag.ingestion import sanitize_id as _sid_inv
+        _evidence_inventory = dict(_INVENTORY.get(_sid_inv(session_id)) or {})
         try:
             from backend.rag.field_cache import (
                 load_common_fields as _fc_load,
                 has_cache as _fc_has,
                 get_cached_report_types as _fc_types,
             )
-            if _ref_no and _fc_has(_ref_no):
-                _cached_common = _fc_load(_ref_no)
+            if _ref_no and _fc_has(_ref_no) and not _field_cache_current(_ref_no, session_id,
+                                                                           _evidence_inventory):
+                log.info("field cache for %s was saved from other evidence - not reused "
+                         "(the documents changed since)", _ref_no)
+            elif _ref_no and _fc_has(_ref_no):
+                from backend.rag.repo_narrative import COMMON_NARRATIVE_KEYS as _cn_all
+                _cached_common = {k: v for k, v in _fc_load(_ref_no).items() if k not in _cn_all}
                 if _cached_common:
                     _cache_hit = True
                     _cached_types = _fc_types(_ref_no)
@@ -5217,7 +5567,11 @@ def _precompute_report_assets(
                 repo = build_repo(all_pages, router, session_id=session_id,
                                   persist=True,
                                   loss_context=build_loss_context(fields),
-                                  profile="fire" if _fire else "")
+                                  profile="fire" if _fire else "",
+                                  # the explicit Re-Extract re-reads what an earlier
+                                  # extraction left incomplete (doc_repo: only those pages)
+                                  retry_incomplete=mode == "reextract", ref_no=_ref_no,
+                                  file_hashes=_evidence_inventory)
                 # How each page was read (digital text vs OCR), for the
                 # reconciliation's verification rule. Not persisted: it is a
                 # property of this run's page reads.
@@ -5238,18 +5592,27 @@ def _precompute_report_assets(
                 # Stage 2 finished: the exact fields are in hand whatever
                 # happens to the narrative below (P1-I).
                 _repo_ok = True
+                if _fire:
+                    _record_survey_visits(repo, fields, prov)
 
                 # Stage 3 — narrative (only when requested).
                 if include_observation:
                     # Fire prints ONE common narrative section (About the
                     # Insured); the Engineering sections would be paid for and
                     # never printed.
-                    narr = generate_narrative(
+                    # A section written from THIS evidence is reused (no call); one
+                    # written from earlier evidence is regenerated only where the run
+                    # may write narrative, else kept and flagged (precompute_report_assets).
+                    from backend.rag.repo_narrative import COMMON_NARRATIVE_KEYS as _cn_all
+                    _cn_keys = ("about_the_insured",) if _fire else _cn_all
+                    _cn_state = _common_narrative_reuse(fields, prov, _prev_payload, _cn_keys)
+                    narr = (generate_narrative(
                         repo, fields, router, sub_type=sub_type,
                         cache_bundle=repo.get("_cache_bundle", ""),
                         only_missing=True,
                         keys={"about_the_insured"} if _fire else None,
-                    )
+                    ) if _narrative_allowed else {"fields": {}, "detailed_observations": {}, "failed": []})
+                    _common_narrative_record(fields, prov, _cn_state, narr, _narrative_allowed)
                     # CLAUDE.md §8: a section the provider never completed is named,
                     # never a silent blank (it stays blank; the next run writes it)
                     if narr.get("failed"):
@@ -5261,8 +5624,11 @@ def _precompute_report_assets(
                         if v:
                             fields[k] = v
                             prov[k] = {"source": "repo_narrative"}
-                    _d = narr.get("detailed_observations") or {}
+                    _d = dict(narr.get("detailed_observations") or {})
                     for k in ("incident_in_brief", "our_observations", "cause_of_loss"):
+                        if not _d.get(k) and str(fields.get(k) or "").strip() and (
+                                k in _cn_state["reused"] or k in _cn_state["stale"]):
+                            _d[k] = fields[k]          # a reused / kept section is still the observation
                         if _d.get(k):
                             obs[k] = _d[k]
                     obs["paragraphs"] = [v for v in _d.values() if v]
@@ -5378,7 +5744,7 @@ def _precompute_report_assets(
         # Fire: no legacy re-run around a failed stage (it would read the
         # policy again); a gap stays visible as a gap.
         _need_fields = not _repo_ok and not _fire
-        _need_obs = include_observation and not _repo_narr_ok and not _fire
+        _need_obs = include_observation and not _repo_narr_ok and not _fire and _narrative_allowed
         if _need_fields or _need_obs:
             log.info("legacy recovery: fields=%s observations=%s",
                      _need_fields, _need_obs)
@@ -5737,7 +6103,8 @@ def _precompute_report_assets(
             len(_existing_cause) < 250
         )
 
-        if not _fire and any([_needs_preamble, _needs_regarding, _needs_about, _needs_ned,
+        # (a paid call: never on a run that may not write narrative -- precompute_report_assets)
+        if not _fire and _narrative_allowed and any([_needs_preamble, _needs_regarding, _needs_about, _needs_ned,
                 _needs_affected, _needs_item_desc, _needs_observation, _needs_cause_polish]):
             try:
                 # v23: SMART CONTEXT ROUTING — same 18K budget, RIGHT pages
@@ -6735,6 +7102,12 @@ JSON:"""
             "detailed_observations":obs,"schema_keys":[f.key for f in schema],
             # internal: the material-fact audit (fact_audit.audit_facts)
             "audit":_audit,
+            # the evidence this derived state is built from: a read compares it with the
+            # case's active documents (report.get_prefetch_status: evidence_status)
+            "evidence_inventory": _evidence_inventory,
+            "mode": mode, "report_on_record": _report_on_record,
+            "derived_revision": int(_prev_payload.get("derived_revision") or 0) + 1,
+            "previous_source_revision": str((_prev_payload.get("fields") or {}).get("source_revision") or ""),
         }
         try:
             # which engine produced THIS field set (secret-free; never printed)
@@ -6748,6 +7121,11 @@ JSON:"""
         return payload
     except Exception as e:
         log.error("Prefetch failed %s: %s", session_id, e)
-        payload = {"status":"error","updated_at":datetime.utcnow().isoformat(),"error":str(e),"elapsed_s":round(time.time()-start,2)}
+        _err = {"updated_at": datetime.utcnow().isoformat(), "error": str(e),
+                "elapsed_s": round(time.time()-start, 2)}
+        # the previous COMPLETE derived state is kept intact: a failed re-derivation never
+        # leaves the case with nothing (the read names the failure)
+        payload = (dict(_prev_payload, refresh_error=_err["error"], refresh_failed_at=_err["updated_at"])
+                   if _prev_ready else dict(_err, status="error"))
         pipeline.set_report_prefetch(payload, profile=department)
         return payload

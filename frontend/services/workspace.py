@@ -339,6 +339,9 @@ def adopt_prefetch(prefetch: dict) -> None:
     handed, and which SAVED values are superseded model copies (autosaves)."""
     fields = dict(prefetch.get("fields", {}) or {})
     st.session_state.rb_fields = fields
+    # the fields on screen were just replaced (first open, re-open, Re-Extract): the saved
+    # edits are applied on top again, or the next save would post the fresh values over them
+    st.session_state.rb_overrides_loaded = False
     st.session_state.rb_narrative = {
         "status": prefetch.get("narrative_status", ""),
         "reason": prefetch.get("narrative_reason", ""),
@@ -351,6 +354,11 @@ def adopt_prefetch(prefetch: dict) -> None:
     st.session_state.rb_review_items = list(prefetch.get("review_items") or [])
     st.session_state.rb_revision = {"enabled": bool(prefetch.get("revision_enabled")),
                                     "cap": float(prefetch.get("revision_cap_usd") or 0.0)}
+    # whether the case's documents are still the ones this data was built from, and which
+    # common narrative sections / surveyor edits were written against earlier evidence
+    st.session_state.rb_evidence = dict(prefetch.get("evidence") or {})
+    st.session_state.rb_common_stale = list(prefetch.get("common_narrative_stale") or [])
+    st.session_state.rb_stale_edits = list(prefetch.get("stale_edits") or [])
 
 
 def revise_section(section: str, by: str, max_cost_usd: float, rtype: str, sub: str, dept: str) -> dict:
@@ -612,6 +620,9 @@ def refresh_narrative(rtype: str, sub: str, dept: str, regenerate: bool = False)
         "keys": list(pf.get("narrative_keys") or []), "handed": dict(new), "superseded": []}
     st.session_state.rb_conflicts = list(pf.get("material_conflicts") or [])
     st.session_state.rb_review_items = list(pf.get("review_items") or [])
+    st.session_state.rb_evidence = dict(pf.get("evidence") or {})
+    st.session_state.rb_common_stale = list(pf.get("common_narrative_stale") or [])
+    st.session_state.rb_stale_edits = list(pf.get("stale_edits") or [])
     return sorted(kept)
 
 
@@ -628,6 +639,22 @@ def ready_prefetch(rtype: str, sub: str, dept: str, prefetch: dict) -> dict:
         return prefetch
     done.add(key)
     return prepare_narrative(rtype, sub, dept) or prefetch
+
+
+def reextract_plan(dept: str, rtype: str, sub: str) -> dict:
+    """GET /report/prefetch/{sid}/plan -- a READ: what a Re-Extract would re-read, reuse and
+    rewrite, with its ESTIMATED cost. Calls no model and starts nothing."""
+    r = api_get(f"/report/prefetch/{sid()}/plan?department={quote(dept)}&report_type={quote(rtype)}"
+                f"&sub_type={quote(sub)}", timeout=60)
+    return r if isinstance(r, dict) else {}
+
+
+def remove_document(name: str) -> dict:
+    """DELETE /workspace/{sid}/files/{name}: the document leaves the case (the backend keeps
+    a copy for audit and drops its vectors). The report data then says the evidence changed."""
+    r = api_delete(f"/workspace/{sid()}/files/{quote(name, safe='')}")
+    refresh_files()
+    return r if isinstance(r, dict) else {}
 
 
 def start_prefetch(dept: str, rtype: str, sub: str, force: bool = False) -> dict:

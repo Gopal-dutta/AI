@@ -1,0 +1,52 @@
+{
+  "1. CLAIM DETAILS": [
+    "date_of_loss",
+    "date_of_intimation",
+    "date_of_survey",
+    "fire_loss_location",
+    "fire_survey_location",
+    "cause_of_loss_brief",
+    "affected_items_rows",
+    "md_intimated_loss",
+    "fire_provision_amount",
+    "claim_bill_amount",
+    "initial_estimate",
+    "repair_estimate"
+  ],
+  "2. POLICY PARTICULARS": [
+    "policy_reference_values",
+    "policy_no",
+    "type_of_policy",
+    "policy_period",
+    "fire_risk_location",
+    "fire_policy_occupancy",
+    "fire_type_of_shop",
+    "fire_total_sum_insured",
+    "fire_si_rows",
+    "fire_excess_rows",
+    "policy_excess_inventory",
+    "fire_related_policies"
+  ],
+  "3. REPORT NARRATIVE": [
+    "fire_preamble",
+    "about_the_insured",
+    "fire_circumstances",
+    "fire_eyewitness",
+    "fire_nature_extent",
+    "fire_observations_final"
+  ],
+  "4. POLICY PURVIEW": [
+    "fire_pp_cause",
+    "fire_pp_validity",
+    "fire_pp_place",
+    "fire_pp_property",
+    "fire_pp_occupancy",
+    "fire_pp_interest"
+  ],
+  "5. FINAL DETAILS": [
+    "fire_insured_claim",
+    "fire_provision_text",
+    "lor_date",
+    "fire_status"
+  ]
+}

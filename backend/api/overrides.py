@@ -44,6 +44,34 @@ def _extracted_fields(session_id: str, department: Optional[str] = None) -> Dict
         return {}
 
 
+def _edit_provenance(session_id: str, profile: str, edits: Dict[str, Any],
+                     extracted: Dict[str, Any]) -> Dict[str, Any]:
+    """Each saved value's provenance, with the EVIDENCE it was edited against: the derived
+    state's source revision when the value was first saved, carried forward while it stays
+    the same (a later autosave of it is no new edit). An unchanged value saved before this
+    record existed keeps an unknown basis -- never stamped as made against today's evidence.
+    The report then names an edit made against earlier evidence for review (never replaces
+    it: report.stale_edit_review)."""
+    from datetime import datetime
+    state = get_overrides(session_id) or {}
+    prev_vals = (state.get("report_field_overrides") or {}).get(profile) or {}
+    prev_ep = (state.get("field_edit_provenance") or {}).get(profile) or {}
+    rev = str((extracted or {}).get("source_revision") or "")
+    now = datetime.now().isoformat(timespec="seconds")
+    out = {}
+    for k, v in (edits or {}).items():
+        p = {"source": "manual", "original_value": (extracted or {}).get(k), "value": v}
+        old = prev_ep.get(k) if isinstance(prev_ep.get(k), dict) else {}
+        if k in prev_vals and str(prev_vals.get(k)) == str(v):
+            for a in ("source_revision", "edited_at"):
+                if old.get(a):
+                    p[a] = old[a]
+        elif rev:
+            p.update(source_revision=rev, edited_at=now)
+        out[k] = p
+    return out
+
+
 class OverrideSaveRequest(BaseModel):
     # Additive context field: old clients remain Engineering-compatible, while
     # Fire report clients can never accidentally compare against Engineering
@@ -105,9 +133,7 @@ async def save_overrides_endpoint(session_id: str, req: OverrideSaveRequest) -> 
             profile = _case_department(session_id, req.department).casefold() + ':' + req.report_type.upper()
             edits = patch.pop('field_overrides')
             patch['report_field_overrides'] = {profile: edits}
-            patch['field_edit_provenance'] = {profile: {
-                k: {'source': 'manual', 'original_value': extracted.get(k), 'value': v}
-                for k, v in edits.items()}}
+            patch['field_edit_provenance'] = {profile: _edit_provenance(session_id, profile, edits, extracted)}
         updated = patch_overrides(session_id, patch)
 
         # Remember user's field edits keyed by insured company name

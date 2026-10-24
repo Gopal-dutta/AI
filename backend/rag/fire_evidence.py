@@ -63,6 +63,15 @@ _RULES = {
     "DOCUMENT_REFERENCE": (
         MINOR, "Narrative composition", "Keep the document's name only if it is indispensable (a contractual term, "
         "a formal procedural act, a material evidentiary limitation); otherwise state the fact itself."),
+    "VISIT_REFERENCE_UNSUPPORTED": (
+        MAJOR, "Survey visits", "State only the visits the case record and our survey records establish: correct "
+        "the visit reference, or record which attendance the evidence supports."),
+    "VISIT_NOT_NARRATED": (
+        MAJOR, "Survey visits", "Add the visit-wise point for this established visit to Observations & Findings "
+        "(what that visit's own records establish), or record why it carries no finding."),
+    "VISIT_DATE_MISMATCH": (
+        MAJOR, "Survey visits", "Correct the visit's date to the one its own record gives, or move the finding to "
+        "the visit that recorded it."),
     "POLICY_EXCESS_UNRESOLVED": (
         MAJOR, "Applicable excess", "Decide the relevant deductible provisions and precedence from the policy; unrelated section excesses must not be applied."),
     "UNRELATED_EXCESS_APPLIED": (
@@ -465,10 +474,16 @@ def package(repo: Dict[str, Any], fields: Dict[str, Any], prov: Optional[Dict[st
                 for r in c.get("readings") or [] if isinstance(r, dict)))
     conf += _notes(fields, "_coverage_notes", ("FIRE_LOSS_LOCATION", "FIRE_OCR_UNCORROBORATED",
                                                "INSURED_INTEREST_UNRESOLVED"))
+    # SURVEY VISITS: our own attendances from the whole document set (survey_visits)
+    try:
+        from backend.rag.survey_visits import visit_history
+        visits = visit_history(repo, fields, prov)
+    except Exception:
+        visits = []
     return {"version": VERSION, "chronology": chrono, "mechanism": mech, "statements": stm,
             "survey": survey, "inventory": inv, "other_damage": other, "policy": policy,
             "conflicts": list(dict.fromkeys(conf)), "assertions": assertions,
-            "api_managed": {k: fields[k] for k in fields if api(k)}}
+            "api_managed": {k: fields[k] for k in fields if api(k)}, "visits": visits}
 
 
 def _src_txt(e: Dict[str, Any]) -> str:
@@ -480,6 +495,102 @@ def _src_txt(e: Dict[str, Any]) -> str:
     if e.get("page"):
         s += ", page %s" % e["page"]
     return s + " [%s]" % e.get("kind")
+
+
+_VISIT_SECTIONS = ("fire_observations", "fire_nature_extent", "fire_circumstances", "fire_pp_cause")
+_VISIT_RULES = {
+    "fire_observations": (
+        "VISIT-WISE POINTS: %(n)d survey visits are established (listed above). BEGIN the list with ONE "
+        "bullet per visit, in date order, each opening 'During our %(first)s visit on <its date>, ...', "
+        "'During our second visit on <its date>, ...' (first, second, third ...), stating what THAT visit's "
+        "own records establish: what was examined and recorded, the condition found, damage identified or "
+        "changed since the previous visit, repair / replacement progress, testing and what remained pending "
+        "-- each fact under the visit that recorded it, never moved to another visit, nothing its records do "
+        "not state, what was only reported attributed. THEN continue with the consolidated findings below: "
+        "the visit-wise points are IN ADDITION to them (the 5-7 / up to 10 guide applies to the consolidated "
+        "findings) and never replace them; the consolidated findings never retell a visit."),
+    "fire_nature_extent": (
+        "VISITS: %(n)d survey visits are established. State the CONSOLIDATED damage position from all of them: "
+        "where a later inspection identified further damage or changed an earlier finding, state the later "
+        "position and what it added. The visit-by-visit account belongs to Observations & Findings - never "
+        "retell it here and never number the visits."),
+    "fire_circumstances": (
+        "VISITS: %(n)d survey visits are established; later developments (dismantling, repair, replacement) "
+        "may be stated in date order where recorded. The visit-by-visit account belongs to Observations & "
+        "Findings - never retell it here."),
+    "fire_pp_cause": (
+        "VISITS: %(n)d survey visits are established; weigh the cumulative findings of all of them. Never "
+        "retell the visits."),
+}
+
+
+_ORD_WORDS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
+# OUR numbered / sequenced attendance ('our second visit', 'our subsequent inspection', 'Visit No. 2')
+_VISIT_REF_RE = re.compile(
+    r"\bour\s+(?P<ord>%s|initial|subsequent|further|follow-?up|final|last|next|earlier|later|previous)\s+"
+    r"(?:site\s+)?(?:visit|inspection|survey|re-?inspection|attendance)\b|\bvisit\s+no\.?\s*(?P<num>\d{1,2})\b"
+    % "|".join(_ORD_WORDS), re.I)
+
+
+def _visit_index(m) -> Optional[int]:
+    """The 0-based visit a reference names ('second' -> 1, 'Visit No. 3' -> 2), None for an
+    unnumbered one ('our subsequent inspection')."""
+    if m.group("num"):
+        return int(m.group("num")) - 1
+    w = str(m.group("ord") or "").lower()
+    return _ORD_WORDS.index(w) if w in _ORD_WORDS else (0 if w == "initial" else None)
+
+
+def _visit_anchor(sent: str, visits: Sequence[Dict[str, Any]]) -> Optional[int]:
+    """The visit a sentence is anchored to (its ordinal reference, else one of its dates)."""
+    for m in _VISIT_REF_RE.finditer(sent):
+        i = _visit_index(m)
+        if i is not None and i < len(visits):
+            return i
+    said = set()
+    try:
+        from backend.rag.narrative_guard import dates_in
+        said = set(dates_in(sent))
+    except Exception:
+        pass
+    for i, v in enumerate(visits):
+        if said & {tuple(d) for d in v.get("dates") or []}:
+            return i
+    return None
+
+
+def render_visits(visits: Sequence[Dict[str, Any]], key: str) -> List[str]:
+    """The SURVEY VISITS block of one section's prompt. NOTHING with one visit (or none):
+    the section's prompt is then exactly what it always was -- no visit is numbered."""
+    vs = [v for v in visits or () if isinstance(v, dict) and v.get("display")]
+    if len(vs) < 2 or key not in _VISIT_SECTIONS:
+        return []
+    out = ["SURVEY VISITS (OUR own physical attendance, established from the case record's survey date and "
+           "our survey records - never a telephone / online / office meeting, a proposed visit, an appointment "
+           "mail or a repairer's visit): %d established, in date order:" % len(vs)]
+    for v in vs:
+        bits = []
+        if v.get("sources"):
+            bits.append("established by: " + "; ".join(v["sources"]))
+        if v.get("attendees"):
+            bits.append("persons met: " + "; ".join(v["attendees"]))
+        if v.get("location"):
+            bits.append("at: " + _one_line(v["location"]))
+        if v.get("items"):
+            bits.append("items its records list: " + "; ".join(
+                "%s%s%s" % (r.get("item"), (" - " + " ".join(x for x in (r.get("quantity"), r.get("unit")) if x))
+                            if r.get("quantity") else "", (" (" + r["condition"] + ")") if r.get("condition") else "")
+                for r in v["items"]))
+        notes = v.get("notes") or {}
+        for name, lbl in (("observed", "its records state"), ("not_verified", "NOT verified / not available"),
+                          ("changes", "changes recorded (dismantled / repaired / replaced / installed)"),
+                          ("testing", "testing / examination"), ("pending", "pending")):
+            if notes.get(name):
+                bits.append("%s: %s" % (lbl, " | ".join(_one_line(x) for x in notes[name])))
+        out.append("- %s visit on %s (%s)" % (str(v.get("label") or "").capitalize(), v["display"],
+                                               " ; ".join(bits) or "dates only"))
+    out.append(_VISIT_RULES[key] % {"n": len(vs), "first": "first"})
+    return out
 
 
 def render(pkg: Dict[str, Any], key: str) -> str:
@@ -527,6 +638,7 @@ def render(pkg: Dict[str, Any], key: str) -> str:
             if sv.get(k):
                 out.append("- %s: %s" % (lbl, sv[k]))
         out += ["- %s" % n for n in sv.get("notes") or []]
+    out += render_visits(pkg.get("visits") or [], key)
     if "inventory" in parts and pkg.get("inventory"):
         out.append("INVENTORY (the affected-items table, as extracted; the table prints it - group it, "
                    "never re-list it):")
@@ -847,6 +959,43 @@ def check(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]], fields: Di
                      "the sentence is organised around a document's name: '%s'"
                      % _DOC_LED_RE.search(s).group(0), s)
 
+    # 15. SURVEY VISITS: the narrative numbers only the visits the evidence establishes;
+    # with two or more, Observations & Findings carries a point for each, under its own date
+    visits = [v for v in (pkg or {}).get("visits") or [] if isinstance(v, dict) and v.get("display")]
+    nv = len(visits)
+    vdates = [{tuple(d) for d in v.get("dates") or []} for v in visits]
+    for key in ("circumstances", "nature", "observations", "cause"):
+        for s in NG._sentences(text[key]):
+            for m in _VISIT_REF_RE.finditer(s):
+                idx = _visit_index(m)
+                if nv <= 1 or (idx is not None and idx >= nv):
+                    find(15, "VISIT_REFERENCE_UNSUPPORTED", key, "the narrative refers to '%s' while %d survey "
+                         "visit(s) are established%s" % (m.group(0), nv, (" (%s)" % "; ".join(
+                             v["display"] for v in visits)) if visits else ""), s,
+                         [m.group(0), "%d visit(s) on record" % nv])
+                    break
+                said = set(NG.dates_in(s))
+                if idx is not None and said and not (said & vdates[idx]):
+                    other = next((visits[j]["display"] for j, ds in enumerate(vdates) if said & ds), "")
+                    find(15, "VISIT_DATE_MISMATCH", key, "'%s' is dated %s; that visit is on %s%s" % (
+                        m.group(0), ", ".join("%02d-%02d-%d" % (d[2], d[1], d[0]) for d in sorted(said)),
+                        visits[idx]["display"], ("; the date is the %s visit's" % visits[[
+                            j for j, ds in enumerate(vdates) if said & ds][0]]["label"]) if other else ""), s,
+                        [m.group(0), visits[idx]["display"]])
+                    break
+    if nv >= 2 and text["observations"].strip():
+        # (an EMPTY section is the narrative's own state -- missing / stale -- never this finding)
+        obs_sents = NG._sentences(text["observations"])
+        for i, v in enumerate(visits):
+            named = any(set(NG.dates_in(s)) & vdates[i] or any(_visit_index(m) == i for m in _VISIT_REF_RE.finditer(s))
+                        for s in obs_sents)
+            if not named:
+                find(15, "VISIT_NOT_NARRATED", "observations", "the %s visit (%s), established by %s, has no "
+                     "visit-wise point in Observations & Findings" % (v.get("label"), v["display"],
+                                                                     "; ".join(v.get("sources") or []) or "the record"),
+                     values=[v["display"]], evidence=[{"document": d, "label": "survey record"}
+                                                      for d in v.get("records") or []])
+
     row_src = [_src_of(r) for r in rows or [] if isinstance(r, dict) and (r.get("source_document") or r.get("row_id"))]
     row_src = [dict(t) for t in {tuple(sorted(e.items(), key=lambda kv: kv[0])) for e in row_src}]
 
@@ -1033,7 +1182,8 @@ def check(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]], fields: Di
     role_dates = {"loss": set(dol),
                   "intimation": set(NG.dates_in(claim.get("DATE OF INTIMATION TO US", "")
                                                 or str(fields.get("date_of_intimation") or ""))),
-                  "survey": set(NG.dates_in(claim.get("DATE OF SURVEY", "") or str(fields.get("date_of_survey") or ""))),
+                  "survey": set(NG.dates_in(claim.get("DATE OF SURVEY", "") or str(fields.get("date_of_survey") or "")))
+                            | {d for ds in vdates for d in ds},      # every established visit is a survey date
                   "appointment": {d for a in _jl(fields.get("_appointment_evidence")) if isinstance(a, dict)
                                   for d in NG.dates_in(str(a.get("date") or ""))}}
     for k, t in text.items():
@@ -1061,10 +1211,30 @@ def check(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]], fields: Di
             row_q[_words(r.get("item"))] = (int(q.group(1)), r)
     for k, t in text.items():
         for sent in NG._sentences(t):
+            _va = _visit_anchor(sent, visits) if nv >= 2 else None
+            if _va is not None and _va < nv - 1:
+                continue        # an EARLIER visit's own figure: history, never the table's current position
             sw = _words(sent)
-            qs = {int(x) for x in _QTY_RE.findall(sent)}
-            for w, (q, r) in row_q.items():
-                if w and w <= sw and qs and q not in qs and len(qs) == 1:
+            qm = list(_QTY_RE.finditer(sent))
+            qs = {int(x.group(1)) for x in qm}
+            low = sent.lower()
+            named = [(0, w, q, r) for w, (q, r) in row_q.items() if w and w <= sw]
+            if len(named) > 1 and qm:
+                # one figure in a sentence naming several items belongs to the item it stands
+                # beside ('... and 12 Nos solar PV modules'), never to every item named: the
+                # item whose words follow the figure ('N Nos <item>'), else precede it, then
+                # the nearest
+                q0, q1 = qm[0].start(), qm[0].end()
+                after, before = low[q1: q1 + 40], low[max(0, q0 - 40): q0]
+
+                def near(t):
+                    share = lambda span: sum(1 for x in t[1] if x in span) / max(1, len(t[1]))
+                    dist = min((abs(m.start() - q0) for x in t[1] for m in re.finditer(re.escape(x), low)),
+                               default=10 ** 6)
+                    return (-share(after), -share(before), dist)
+                named = [min(named, key=near)]
+            for _pos, w, q, r in named:
+                if qs and q not in qs and len(qs) == 1:
                     find(7, "QUANTITY_DIFFERS", k, "'%s' states %s for an item the table lists as %d"
                          % (_one_line(sent)[:160], next(iter(qs)), q), sent,
                          ["%s (%s)" % (next(iter(qs)), k), "%d (affected-items table)" % q],
@@ -1084,7 +1254,9 @@ def check(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]], fields: Di
                 break
     named_rows = [w for w in row_words if len(w) >= 1]
     for k in ("circumstances", "nature", "observations", "cause"):
-        sw = _words(text[k])
+        # a visit-wise point names what THAT visit examined: it is no inventory re-list
+        sw = _words(" ".join(s for s in NG._sentences(text[k])
+                             if nv < 2 or _visit_anchor(s, visits) is None))
         hits = sum(1 for w in named_rows if w and w <= sw)
         if len(named_rows) >= 4 and hits >= 4:
             find(8, "INVENTORY_REPEATED", k, "the %s names %d of the %d affected items the table already "

@@ -725,10 +725,51 @@ def _overrides_roundtrip():
                 and got.get("hidden_sections") == ["SECTION X"], (dept, got)
 
 
-@check("U-12 a ready prefetch is not re-run without an explicit force")
+@check("U-12 a ready prefetch of the case's CURRENT documents is not re-run without an explicit force")
 def _u12():
+    # 2026-10-24: a ready state built from OTHER documents (one added / replaced / removed
+    # since) is re-derived when the Builder opens -- mode 'open', which pays no narrative on
+    # a case with a report; Re-Extract (force) is mode 'reextract'. Exercised, not grepped.
     src = io.open("backend/api/report.py", encoding="utf-8").read()
-    assert "force: bool = False" in src and 'if cur.get("status") == "ready":' in src
+    assert "force: bool = False" in src
+    from fastapi import BackgroundTasks
+    from backend.api import report as R
+    import backend.rag.ingestion as ING
+    state = {"status": "ready", "fields": {"x": "1"}}
+    ev = {"status": "current"}
+    marked = []
+
+    class _P:
+        def __init__(self, *_a, **_k):
+            pass
+
+        def get_report_prefetch(self, *_a, **_k):
+            return dict(state)
+
+        def set_report_prefetch(self, payload, profile="Engineering"):
+            marked.append((dict(payload), profile))
+    saved = (ING.IngestionPipeline, R.evidence_state, R._profile_or_409)
+    ING.IngestionPipeline = _P
+    R.evidence_state = lambda *_a, **_k: dict(ev)
+    R._profile_or_409 = lambda sid, d, r, s: ("Fire", "ILA", "Fire")
+    try:
+        bt = BackgroundTasks()
+        out = R.refresh_prefetch("u12_case", bt, department="Fire", report_type="ILA", sub_type="Fire")
+        assert out == {"status": "ready", "started": False} and not bt.tasks and not marked, (out, bt.tasks)
+        ev["status"] = "changed"
+        bt = BackgroundTasks()
+        out = R.refresh_prefetch("u12_case", bt, department="Fire", report_type="ILA", sub_type="Fire")
+        assert out.get("started") and bt.tasks and bt.tasks[0].args[-1] == "open", bt.tasks
+        # a run that replaces a ready state marks it running BEFORE answering (a read in between
+        # never returns the old data as the result); the previous fields stay readable
+        assert marked == [({"status": "running", "fields": {"x": "1"}}, "Fire")], marked
+        ev["status"] = "current"
+        bt = BackgroundTasks()
+        out = R.refresh_prefetch("u12_case", bt, department="Fire", report_type="ILA", sub_type="Fire",
+                                 force=True)
+        assert out.get("started") and bt.tasks[0].args[-1] == "reextract", bt.tasks
+    finally:
+        ING.IngestionPipeline, R.evidence_state, R._profile_or_409 = saved
 
 
 @check("U-13 every LLM failure path registers, including Anthropic")

@@ -1091,9 +1091,12 @@ q("W7 a policy-typed document S0 does not read is claim evidence under v2 ('clai
   lambda: EX.doc_state("c.pdf", {"policy_route": EX.route(EX.layout_for("c", DOCS["syn_p8_claim_form.pdf"]))}) == "claim"
   and EX.doc_state("c.pdf", {}, DOCS["syn_p8_claim_form.pdf"]) == "claim")
 q("W8 doc_repo: under v2 a policy-class document read natively gets NO v1 flat-menu, structure or Fire policy call "
-  "(the native read returns before them); under v1 the engine's reader is never imported",
+  "(the native read returns before them); under v1 the engine's reader is never imported; a page-subset retry "
+  "(Re-Extract's incomplete pages) never runs a whole-document policy read",
   lambda: re.search(r"if _p8_route\[\"read\"\]:\s+return fn, _p8_policy_doc", _dr)
-  and "if _fire and not _pe_v2 and dtype in" in _dr and "if _pe_v2:\n        from backend.policy_engine import extract" in _dr)
+  and "if _fire and not _pe_v2 and not only_pages and dtype in" in _dr
+  and 'if _pe_v2 and dtype in ("POLICY", "ENDORSEMENT") and not only_pages:' in _dr
+  and "if _pe_v2:\n        from backend.policy_engine import extract" in _dr)
 q("W9 a v1-era record is REUSED under v2 (converted by P7; a re-read is the billed rebuild decision) and a native "
   "record is re-extracted under v1 (it is not v1's own extraction)",
   lambda: "_ok_profiles.add(profile + _pe_extract.PROFILE_SUFFIX)" in _dr and "not in _ok_profiles" in _dr)

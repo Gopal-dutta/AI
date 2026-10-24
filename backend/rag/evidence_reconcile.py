@@ -861,10 +861,12 @@ def finding_id(item: Dict[str, Any], revision: str = "") -> str:
 
 def release_items(fields: Dict[str, Any], findings: Optional[Sequence[Dict[str, Any]]] = None,
                   edit_review: Optional[Sequence[Dict[str, Any]]] = None,
-                  statement_blockers: Optional[Sequence[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+                  statement_blockers: Optional[Sequence[Dict[str, Any]]] = None,
+                  stale_edits: Optional[Sequence[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     """[{id, kind, code, severity, category, section, note, text, values, evidence, action,
-    resolution}] -- the narrative findings, the surveyor-edit review items and (for the
-    view; the statement gate decides them) the statement blockers. Pure."""
+    resolution}] -- the narrative findings, the surveyor-edit review items, the surveyor's
+    edits made against EARLIER evidence (`stale_edits`: report.stale_edit_review) and (for
+    the view; the statement gate decides them) the statement blockers. Pure."""
     import json
     if findings is None:
         try:
@@ -898,6 +900,22 @@ def release_items(fields: Dict[str, Any], findings: Optional[Sequence[Dict[str, 
                         "the evidence check could not support" % (len(rs), sec),
                         evidence=[], resolution="confirmation",
                         action="Your own text prints as typed: confirm the evidence for each sentence, or revise it."))
+    # an edit the surveyor made while the case held other documents: it prints as typed, and
+    # the new evidence is checked against it by the surveyor before a FINAL issue (the id binds
+    # the field, its text and the CURRENT evidence revision: further new evidence re-opens it)
+    for e in stale_edits or []:
+        if not isinstance(e, dict) or not e.get("key"):
+            continue
+        it = {"code": "MANUAL_EDIT_EVIDENCE_CHANGED", "section": str(e["key"]),
+              "text": re.sub(r"\s+", " ", str(e.get("value") or ""))[:300]}
+        out.append(dict(it, id=finding_id(it, rev), kind="stale_edit", severity=MAJOR,
+                        category="Surveyor edit and new evidence",
+                        note="%s was edited%s against earlier evidence; the case's documents changed since"
+                             % (str(e.get("label") or e["key"]), (" on " + str(e["edited_at"]))
+                                if e.get("edited_at") else ""),
+                        values=[], evidence=[], resolution="confirmation",
+                        action="Your edit prints as typed: check it against the new documents, then revise it or "
+                               "record that it stands."))
     for b in statement_blockers or []:
         if isinstance(b, dict) and b.get("code"):
             out.append({"id": "statement:%s:%s" % (b["code"], finding_id({"text": b.get("detail")})[:8]),

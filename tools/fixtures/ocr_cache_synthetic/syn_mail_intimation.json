@@ -1,0 +1,20 @@
+{
+ "synthetic": true,
+ "description": "A claim intimation e-mail quoting policy data.",
+ "full_text": "From: Claims Desk Sent: Monday, 01 June 2026 10:00 To: Surveyor Subject: Claim intimation - SYN-FL-01\nDear Sir, we wish to intimate a loss under Policy No SYN-FL-01, Period of Insurance 01-01-2026 to 31-12-2026, Sum Insured Rs 5,00,000.\nDate of loss 30-05-2026. Cause of loss: fire. Estimated loss Rs 2,00,000. Premium paid.",
+ "pages": [
+  {
+   "page": 1,
+   "text": "From: Claims Desk Sent: Monday, 01 June 2026 10:00 To: Surveyor Subject: Claim intimation - SYN-FL-01\nDear Sir, we wish to intimate a loss under Policy No SYN-FL-01, Period of Insurance 01-01-2026 to 31-12-2026, Sum Insured Rs 5,00,000.\nDate of loss 30-05-2026. Cause of loss: fire. Estimated loss Rs 2,00,000. Premium paid.",
+   "raw_ocr_text": "From: Claims Desk Sent: Monday, 01 June 2026 10:00 To: Surveyor Subject: Claim intimation - SYN-FL-01\nDear Sir, we wish to intimate a loss under Policy No SYN-FL-01, Period of Insurance 01-01-2026 to 31-12-2026, Sum Insured Rs 5,00,000.\nDate of loss 30-05-2026. Cause of loss: fire. Estimated loss Rs 2,00,000. Premium paid.",
+   "method": "sarvam_vision",
+   "chars": 324,
+   "verification_status": "UNVERIFIED_TRANSCRIPTION"
+  }
+ ],
+ "page_count": 1,
+ "page_count_total": 1,
+ "truncated_pages": 0,
+ "cached": false,
+ "elapsed_s": 0.0
+}

@@ -1,0 +1,87 @@
+{
+  "1. PREAMBLE": [
+    "preamble"
+  ],
+  "2. ABOUT THE INSURED": [
+    "about_the_insured"
+  ],
+  "3. INSURED DETAILS": [
+    "insured",
+    "insurer",
+    "insured_claim"
+  ],
+  "4. POLICY PARTICULARS": [
+    "policy_reference_values",
+    "policy_no",
+    "type_of_policy",
+    "policy_period",
+    "policy_excess",
+    "applicable_excess",
+    "policy_excess_inventory",
+    "co_insurance_rows",
+    "policy_clauses",
+    "policy_warranties",
+    "policy_conditions",
+    "policy_exclusions",
+    "policy_addon_covers"
+  ],
+  "5. APPOINTMENT DETAIL": [
+    "appointed_by",
+    "date_of_appointment"
+  ],
+  "6. LOSS DETAILS": [
+    "initial_estimate",
+    "repair_estimate",
+    "claim_bill_amount",
+    "date_of_loss",
+    "location_of_loss",
+    "affected_item_name",
+    "affected_items_rows"
+  ],
+  "7. PROJECT DETAILS": [
+    "wtg_insured_business",
+    "wtg_total_nos",
+    "wtg_total_capacity",
+    "wtg_affected_capacity",
+    "wtg_commissioning_date",
+    "wtg_location",
+    "project_description"
+  ],
+  "8. DETAIL ABOUT THE SECURITY": [
+    "security_arrangement_name",
+    "security_guards",
+    "cctv_detail"
+  ],
+  "9. SURVEY PARTICULARS": [
+    "date_of_survey",
+    "held_in_presence_of",
+    "place_held_at",
+    "is_different_than_intended",
+    "reason_of_delay"
+  ],
+  "10. OCCURRENCE OF LOSS & OBSERVATIONS": [
+    "incident_in_brief",
+    "cause_of_loss",
+    "nature_extent_of_damage",
+    "observation_and_findings",
+    "provision_amount"
+  ],
+  "11. ADEQUACY OF SUM INSURED": [
+    "fsr_adequacy_of_si"
+  ],
+  "12. INSURED'S CLAIM & ASSESSMENT OF LOSS": [
+    "fsr_claim_quantity",
+    "fsr_claim_rates",
+    "fsr_claim_depreciation",
+    "fsr_claim_salvage",
+    "fsr_claim_under_insurance",
+    "fsr_claim_excess"
+  ],
+  "13. UNDERWRITER LIABILITY": [
+    "fsr_uw_damage_section",
+    "fsr_uw_liability_amount"
+  ],
+  "14. BREACH OF WARRANTY": [
+    "fsr_breach_warranty"
+  ]
+}

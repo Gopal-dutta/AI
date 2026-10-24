@@ -740,8 +740,14 @@ def fill_exact_fields(
                  if n.strip() and not n.strip().startswith("AFFECTED_LIST_TIE")]
     if _tie:
         _cov_keep.append("AFFECTED_LIST_TIE: the damaged-item lists of %s rank equally - the table prints the "
-                         "list of %s (most damaged-property rows, then the content order, never a file name) - "
-                         "confirm which list records this loss" % (" and ".join(_tie), _tie[0]))
+                         "list of %s (%s, never a file name) - confirm which list records this loss" % (
+                             " and ".join(_tie), _tie[0],
+                             "the latest survey visit's own record - the earlier inspection's list stays its "
+                             "visit's record" if repo.get("_loss_list_tie_basis") == "latest_visit" else
+                             "most damaged-property rows, then the content order"))
+    _cov_keep = [n for n in _cov_keep if not n.startswith("ITEM_POSITION_UPDATED")]
+    for u in (repo.get("_item_position_updates") or []) if _items else []:
+        _cov_keep.append("ITEM_POSITION_UPDATED: %s - %s as recorded at the earlier inspection (%s), %s at the later one (%s) - the table prints the later inspection's position" % (u["item"], u["earlier"], u["earlier_source"], u["current"], u["current_source"]))
     if _cov_keep:
         fields["_coverage_notes"] = "; ".join(_cov_keep)
     else:
@@ -1166,6 +1172,8 @@ def pick_loss_item_list(repo: Dict[str, Any], prefer_source: str = "") -> Option
     repo["_property_evidence"] = evidence
     cands = eligible
     repo.pop("_loss_list_tie", None)
+    repo.pop("_loss_list_tie_basis", None)
+    repo.pop("_item_position_updates", None)
     if not cands:
         return None
     if prefer_source:
@@ -1181,11 +1189,42 @@ def pick_loss_item_list(repo: Dict[str, Any], prefer_source: str = "") -> Option
             contradictory = sum(str(r.get("verification_status") or "").upper() == "CONFLICTED"
                                 for r in c.get("value") or [] if isinstance(r, dict)) >= 2
             return quality == "garbled" and contradictory, -_loss_list_score(c), -len(c.get("value") or [])
-        best = min(cands, key=lambda c: (rank(c), content_key(repo, str(c.get("source") or ""))))
+
+        def visit(c):
+            # equal lists of OUR survey records of different visits: the LATER inspection is the
+            # current damage position (the earlier one stays its visit's own record, never merged)
+            d = _docs.get(str(c.get("source") or "")) or {}
+            if str(d.get("doc_type") or "").upper() not in ("JIR", "MOM"):
+                return (0, 0, 0)
+            from backend.rag.survey_visits import dates_of
+            f = d.get("fields") or {}
+            ds = dates_of(" ".join(str(f.get(k) or "") for k in ("date_of_survey", "meeting_date")))
+            return tuple(-x for x in max(ds)) if ds else (0, 0, 0)
+        best = min(cands, key=lambda c: (rank(c), visit(c), content_key(repo, str(c.get("source") or ""))))
         tied = [c for c in cands if c is not best and rank(c) == rank(best)
                 and _item_keys(c.get("value")) != _item_keys(best.get("value"))]
         if tied:
             repo["_loss_list_tie"] = [str(best.get("source") or "")] + [str(c.get("source") or "") for c in tied]
+            if visit(best) != (0, 0, 0) and any(visit(c) != visit(best) for c in tied):
+                repo["_loss_list_tie_basis"] = "latest_visit"
+        # an item an EARLIER visit's record states differently: the table prints the later
+        # inspection's position; the earlier reading stays its visit's record and is named
+        if visit(best) != (0, 0, 0):
+            mine = {_item_key(r): r for r in best.get("value") or [] if isinstance(r, dict)}
+            ups = []
+            for c in cands:
+                if c is best or visit(c) == (0, 0, 0) or visit(c) <= visit(best):
+                    continue
+                for r in c.get("value") or []:
+                    k = _item_key(r) if isinstance(r, dict) else ""
+                    q_old, q_new = str((r or {}).get("quantity") or "").strip(), str((mine.get(k) or {}).get(
+                        "quantity") or "").strip()
+                    if k in mine and q_old and q_new and q_old != q_new:
+                        ups.append({"item": str(r.get("item") or k), "earlier": q_old, "earlier_source":
+                                    str(c.get("source") or ""), "current": q_new,
+                                    "current_source": str(best.get("source") or "")})
+            if ups:
+                repo["_item_position_updates"] = ups
     else:
         best = max(cands, key=_loss_list_score)
     return _with_recorded_conditions(best, cands), str(best.get("source") or "")
@@ -4540,6 +4579,9 @@ def survey_attendees(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[st
             makers.append({"name": _SF.maker_name_latin(s), "role": str(s.get("speaker_role") or "").strip(),
                            "date": str(s.get("statement_date") or "")})
     out: List[Dict[str, Any]] = []
+    # one person is ONE attendee, however many records (visits) name them: the later records
+    # are added to `source_documents`, never a second row ('X; and X' in an introduction)
+    by_name: Dict[str, Dict[str, Any]] = {}
     # Fire ILA: the records in their content order (content_key), never their file names'
     _order = (lambda kv: content_key(repo, kv[0])) if fire_repo(repo) else (lambda kv: kv[0])
     for fn, d in sorted(docs.items(), key=_order):
@@ -4600,6 +4642,10 @@ def survey_attendees(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[st
             if key in seen:
                 continue
             seen.add(key)
+            if key in by_name:
+                if fn not in by_name[key]["source_documents"]:
+                    by_name[key]["source_documents"].append(fn)
+                continue
             mk = next((m for m in makers if m["name"] and all(
                 any(_word_seen(w, {x}) for x in m["name"].lower().split()) for w in key.split())), None)
             out.append({"name": nm, "designation": desig or (mk["role"] if mk else ""),
@@ -4607,11 +4653,13 @@ def survey_attendees(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[st
                                      if re.search(r"insured", cap or "", re.I) and re.search(r"represent", cap or "", re.I)
                                      else cap.lower() if cap else ""),
                         "met": True, "statement_maker": bool(mk), "source_document": fn,
+                        "source_documents": [fn],
                         "statement_date": mk["date"] if mk else "",
                         "basis": ("%s records meeting this person" % (CLIENT_DOC_LABELS_SAFE.get(
                             str((d or {}).get("doc_type") or "").upper(), "a meeting record")))
                                  + ("; name corroborated by another source" if unreliable else ""),
                         "verification": "corroborated" if unreliable else "as_recorded"})
+            by_name[key] = out[-1]
     return out
 
 

@@ -57,7 +57,8 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_report_builder_rows.py`, `test_report_builder_selection.py` | Report Builder state/lifecycle |
 | `test_final_validation.py` | ILA occurrence + cross-cutting validation |
 | `test_claim_amount_business.py` | claim-amount semantics + hardcoding audit |
-| `test_frontend_render.py`, `test_frontend_chat_index.py`, `test_frontend_contract.py` | frontend render + payload contract |
+| `test_frontend_render.py`, `test_frontend_chat_index.py` | frontend render + chat index |
+| `test_frontend_contract.py` | the frontend contract on SYNTHETIC cases (`tools/fixtures/frontend_contract/`, goldens recorded at the validated checkpoint): FIELD_SECTIONS of every profile; the request body (Solar structured SI JSON / WTG legacy flat SI keys, ILA / FSR, base / mutated, PDF / DOCX, FINAL) byte-identical; the AI-reachable surface of the WHOLE frontend package (paid endpoints only in `services/workspace.py`, every caller of a paid service reviewed, no `force_regenerate=True`, a forced re-extraction only behind the plan + 'Confirm Re-Extract' or 'Start over'); the REAL Builder via AppTest on a scripted backend (open ready / changed evidence, the evidence notice, the plan read and its estimate, an unreadable plan UNKNOWN never USD 0, cancel / confirm, saved edits re-applied after a Re-Extract and kept by the next save, the narrative controls, the download state) |
 | `test_chat_query.py` | chat backend: retrieval, citation provenance, case isolation, HTTP error categories, document-agnostic intake |
 | `test_field_matrix.py` | the field-by-field audit matrix: every report field's SOURCE -> mapper -> storage -> Builder -> PDF -> DOCX path, and its missing-data behaviour |
 | `test_document_agnostic.py` | one synthetic NON-Engineering case across nine document types: evidence aggregation, priority, SI hierarchy, report-type separation |
@@ -77,7 +78,7 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_common_layer.py` | the COMMON rules, both departments: party names (§5.10), the Date of Survey attribution, ISO dates, cross-document reconciliation + OCR verification (§5.4), the material-fact audit (§5.11), `tools/rebuild_case.py` isolation (CASE-A untouched when CASE-B is invalidated, sources untouched, dry run changes nothing), an Engineering value chain source -> canonical -> Builder -> PDF -> DOCX |
 | `test_policy_golden_spec.py` | Policy Intelligence Engine P0A/P0B (`POLICY_ENGINE_PLAN.md`): `backend/data/policy_ontology.json` is the one enum source (control vocabulary closed, domain vocabulary open with `recognition: unknown`); `golden.schema.json` resolves against it via `tools/policy_golden.py`; every golden in `tools/golden/policy/{examples,synthetic,cases}` validates; every promised violation is rejected (defaulted currency, derived state as origin, claim-side amount as policy value, unevidenced endorsement effect, printed heading as cover, singular applicable_section, stored derivation_role, forbidden operative primary); scenario variance and the `tools/policy_scorecard.py` v1 baseline are checked (every scorecard result carries its golden's `review_status`; a DRAFT real golden is advisory, never normative); the GOLDEN-SUFFICIENCY GUARD (`policy_golden.sufficiency_errors`, P6): a NORMATIVE golden (synthetic, or real + confirmed) states a definite contractual result only with evidence of the kind it needs in its OWN truth — grant evidence for THIS loss's peril (indicator / insuring wording / extension naming it, an all-risks or legal-liability grant, a stated peril scope of its kind), the loss stage inside a stage regime, the policy period for admissibility, a stated third-party loss / interruption, an exclusion's own wording, observed warranty facts (never an expected breach), a named clause's own wording + stated scope, a stated negating fact behind every negative result — a program / section family name is NEVER evidence; the guard checks the DIRECTION of that evidence, never its presence (A44 – A47: a negative needs the claim fact definitively OUTSIDE the stated scope — inside / possible / boundary / unknown never negate; a denying indicator counts only for the loss's own peril; an interest is never a cause; the loss date must lie where the expected admissibility says; a positive never stands against a stated negating fact); the schema's evidence fields (`scopes` incl. `stage_boundary` only beside `stage_scope`, provision `wording`, sourced `claim_truth.interests`); imports nothing from backend. jsonschema is in `requirements-dev.txt` |
 | `test_policy_model.py` | Policy Intelligence Engine P1: `backend/policy_engine` data model — every golden loads into PolicyModel / ClaimModel / Derivation and round-trips through JSON; unknown domain terms round-trip verbatim (no nearest-match coercion); control vocabularies closed; origin vs derivation, value_concept vs derivation_role, grounded-or-unknown currency, claim-side amounts never policy values, evidenced endorsement effects, heading presence vs insuring status, plural applicable_sections, a stated stage boundary only beside its stated stage scope (never repeating one of its stages), `mixed` a carried internal result; POLICY_ENGINE defaults to v1 and only the approved P7 integration points name the engine; no case / insurer literal |
-| `test_policy_layout.py` | Policy Intelligence Engine P2 (S0 structure only): `backend/policy_engine/layout.py` + `roles.py` over synthetic sources (`tools/golden/policy/sources/`), every stored OCR-cache document and the Cases/ policy PDFs (`POLICY_LAYOUT_CASES=0` skips those): raw text untouched, blocks tile every page, units partition the blocks, header/caption/key:value binding, cross-page tables, noise, duplicates, STRUCTURE_LOSS fallbacks, heading parent_relation (confirmed / candidate / ambiguous — never nested from numbers), conservative roles (`policy_candidate`, `unknown`; `not_policy` only on affirmative evidence — incl. a non-policy TITLE (survey / loss-assessment report, JIR, police record, minutes, challan, quotation, purchase order) at the head of page 1 before any policy title, however many policy particulars the document quotes); `best_schedule_candidate` returns a policy-capable document or None — never a not_policy / certificate / claim_form / unknown one; no interpretation vocabulary and no case literal in the layout code |
+| `test_policy_layout.py` | Policy Intelligence Engine P2 (S0 structure only): `backend/policy_engine/layout.py` + `roles.py` over synthetic sources (`tools/golden/policy/sources/`), every stored OCR-cache document and the Cases/ policy PDFs (`POLICY_LAYOUT_CASES=0` skips those): raw text untouched, blocks tile every page, units partition the blocks, header/caption/key:value binding, cross-page tables, noise, duplicates, STRUCTURE_LOSS fallbacks, heading parent_relation (confirmed / candidate / ambiguous — never nested from numbers), conservative roles (`policy_candidate`, `unknown`; `not_policy` only on affirmative evidence — incl. a non-policy TITLE (survey / loss-assessment report, JIR, police record, minutes, challan, quotation, purchase order) at the head of page 1 before any policy title, however many policy particulars the document quotes); a corpus check whose documents are not cached is SKIPPED (never counted as run) and the same role checks run over synthetic OCR-cache entries (`tools/fixtures/ocr_cache_synthetic/`); `best_schedule_candidate` returns a policy-capable document or None — never a not_policy / certificate / claim_form / unknown one; no interpretation vocabulary and no case literal in the layout code |
 | `test_policy_numbers.py` | Policy Intelligence Engine P3 (S3 / S4, parsing + grounding only): `backend/policy_engine/numbers.py` (Indian / Western grouping, lakh / crore, zero vs NIL vs blank vs dash vs NOT COVERED vs NOT SELECTED, explicit vs ambiguous currency markers, percentages, multipliers, formulas + the grounded-binding gate, dates incl. day/month ambiguity, periods, references kept unresolved, stated exchange rates) and `grounding.py` (every fact grounded to its P2 cell / block with an exact raw slice, STRUCTURE_LOSS read in quote mode, quarantine with reason codes, `ground_proposal` against hallucinated / mis-cited / claim-side proposals, per-currency totals, stated-rate conversion only); the same-number, multi-currency and claim-side fixtures (`tools/golden/policy/sources/src_p3_*`); OCR-cache + Cases/ corpus sweeps (`POLICY_LAYOUT_CASES=0` skips Cases/); no decision identifier, no case literal, engine named only at the approved P7 integration points |
 | `test_policy_reconcile.py` | Policy Intelligence Engine P4 (S5 / S6, relations and policy state only): `backend/policy_engine/reconcile.py` (`reconcile(docs) -> PolicyGraph` over the P3 facts, never modifying them) and `state.py` (`policy_state(graph, docs, facts, loss_date)`); reference data `backend/data/policy_relation_signals.json`. A component / total relation needs >= 2 STRUCTURAL signals and the total's whole row / column / section scope (addends are never searched for; exact arithmetic only corroborates); a printed total that does not add up is TOTAL_MISMATCH / PREMIUM_MISMATCH, never repaired; an exact percentage is corroborative_only unless wording states the base; references resolved / ambiguous (every candidate) / missing / claim-side unresolved; limit and deductible scopes as printed; co-insurance never reduces the 100% value; a floater is never allocated; duplicates linked, never collapsed, equal numbers never duplicates; lineage from grounded identifiers only (`same_policy` = same printed number); an endorsement effect is strong only with same contract + one named target + effective date + modifying wording, else unresolved with both values kept (SI_CONFLICT); state decided only where every date reading agrees, no loss date -> LOSS_DATE_MISSING, allowed durations never become actual dates; 30+ synthetic fixtures, the 03986 replay, the stored-upload / OCR-cache / Cases/ corpus sweep (`POLICY_LAYOUT_CASES=0` skips Cases/); no claim decision identifier, no case / insurer / family literal, engine named only at the approved P7 integration points |
 | `test_policy_claim.py` | Policy Intelligence Engine P5 (S7, claim facts only): `backend/policy_engine/claim.py` (`build_claim_model(statements)` — NO policy input; `statements_from_fields` refuses policy / endorsement / schedule / wording documents; `statements_from_api`), `backend/data/perils.json` (peril alias CANDIDATES + negations only — no policy family, cover or insurer meaning), `backend/data/claim_signals.json`. Several events + relations never flattened; cause statements verbatim per level (reported / observed / technical / RCA / loss category) with peril candidates, unmatched wording kept as an unknown term; `confirmed` only for an OEM / RCA technical conclusion; dates per role never substituted, ambiguity kept, conflicts only for singular roles with incompatible readings; locations per role; subjects + identifiers (partial -> item_unresolved); occurred vs claimed interest (MD / BI); claim amount kinds never policy-side; expense incurred / claimed / supported; salvage offer / approved / realised / deduction apart; quantities + tallies never forced; physical arithmetic (payload, excess load, %, elapsed days) with no contractual effect; photos never causal; the P1 brief filled only where the facts leave one answer; the 30 required fixtures, the real-corpus regressions and the stored claim-side corpus; no coverage / admissibility vocabulary, no case literal, engine named only at the approved P7 integration points |
@@ -128,6 +129,8 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_fire_ila_final_format.py` | the 2026-10-22 final Fire ILA format: document-led prose named (one MINOR, routine MAJOR) and comparisons MAJOR, the purview's own sentences never document-led; the same finding in other words removed (the fuller kept, never across a status / negation, Fire only); the 5-7 / up to 10 observation guide, ten points all print; the insurer office (appointing mail's signature, then the policy-handling office; surveyor / broker / insured / loss addresses never; two appointing offices -> conflict -> red slot; page 1 == Policy Particulars); LOSS CLAIMED from estimatedLoss; the standard STATUS sentence + LOR date field + `STATUS_TEMPLATE_REVIEW`; the exact DECLARATION after STATUS (and any added section), static; purview numbering; photographs through ReportLab AND Word (`FIRE_FORMAT_WORD=0` skips Word) for 0 / 1 / 2 / 3 / 4 / 5 / 8 / 9 / 12 photos +- a page-1 photo: the page-1 frame on every report (empty unless chosen), DOCX exact unsplittable slots of the page geometry (`FIRE_PHOTO_ROW_MM`), equal, each photo filling its slot's width or height, at most 2 x 2 per page, aspect kept, every photo once, page-1 photo on page 1 only, STATUS < DECLARATION < PHOTOGRAPHS < sign-off, the sign-off below a one-row last grid / opening the final page after a full one, no blank page, Word and ReportLab photo pages identical (their text pages may differ by one); the schedule's section entries against the date of loss, another section's excess never printed, an edited SI table kept, the recorded-values row never beside the schedule table; affected items: a newspaper's area damage never a component or a cross-check finding, each distinct condition once with its sources internal, a status-less row never under another row's status heading; the statement maker: a kinship word never a name, a Devanagari name's Latin spelling from the statement's own English text, a salutation before 'I, <name>'; the heading exactly 'DECLARATION:'; a stale Builder / DB-saved echo of server-derived evidence or of the narrative marker never wins at generation (real path); Engineering unchanged |
 | `test_fire_ila_layout_20261023.py` | the 2026-10-23 Fire ILA presentation standard: PROVISION AMOUNT the instructed sentence verbatim for every loss (no estimate / Sum Insured / item), only the slot red in DOCX + PDF, an entered reserve instead, LOSS CLAIMED + PROVISION AMOUNT rows kept, the real path (a typed reserve prints and is never overwritten, edit 2 replaces edit 1, an edited paragraph verbatim, zero provider calls); the page-1 photograph FRAME (DOCX fixed-width exact-height bordered cell, one empty paragraph, no icon / text; PDF the same frame; inside the margins, clear of the footer, banners + identification block kept; the chosen photo contain-fitted, an unchosen one never; page 1 too full -> no frame, the photo to the grid; Word COM: a picture inserted, resized, replaced, saved and re-opened in the frame on page 1, page count unchanged; `FIRE_FORMAT_WORD=0` skips Word); the grid geometry from the page, the sign-off rule, no padding duplicate, header + "Page X of Y" on a sign-off-only page |
 | `test_fire_targeted_20261023.py` | frozen snapshots of two real Fire cases (`tools/fixtures/fire_targeted_20261023/`, read-only evidence): a property-definition verdict never a whole-loss coverage verdict (per-item preliminary allocation, parent / child Sum Insured never added, `PROPERTY_COVERAGE_UNRESOLVED` / `BLANKET_NON_COVERAGE`); the case record's date of loss kept beside a documentary one; malformed OCR dates (calendar-validated) and supporting-structure contradictions as `SOURCE_EVIDENCE_REVIEW`; a garbled source's equipment roles / serial readings as `EQUIPMENT_IDENTITY_REVIEW`, never counted; replacement / unaffected units out of the damage table; statement review hints ('S HP') keep a statement pending; the Sarvam image cache hit; one Quote / Unquote; on the REAL path the source review reaches the release gate and an emptied Builder echo never clears it |
+
+| `test_incremental_reextract.py` | incremental ingestion + complete re-extraction + fresh regeneration + multi-visit, through the REAL upload endpoint -> ingestion (fake embeddings, temp Qdrant) -> background prefetch -> narrative -> GET -> generation -> DOCX + PDF (`tools/_incremental_fixture.py`): first-time full quality (every document extracted, both narratives, all sections), prefetch enabled vs disabled equivalent; only the new document ingested / embedded / extracted; duplicates (same name, other name, same batch) never ingested; a replaced document superseded (kept, old vectors dropped); a failed document never report evidence; the upload pays no narrative on a case with a report (common narrative kept + flagged); Re-Extract reuses every fact record and rewrites the stale common narrative; regeneration fresh; later inspection = current damage position, earlier figure its visit's history; incremental == batch; a manual edit made against earlier evidence prints as typed and holds FINAL; nothing changed -> zero calls; narrative / report history; a failed Re-Extract keeps the previous data; the plan read; document removal; incomplete pages re-read only on Re-Extract; visit detection, single-visit prompts byte-identical, the visit checks, the multi-item quantity rule; a run marked running before the endpoint answers; TEN documents + one later == all eleven at once (every narrative request, sections, DOCX / PDF, the fact ledger), a PDF read once (the OCR content cache after), none of the earlier ILA's prose in a regeneration request, and with `POLICY_ENGINE` unset no v2-only engine function reached |
 
 `tools/report_final_quality_offline.py [OUT_DIR]` is not a test -- it writes the STRESS
 simulated-AI Fire ILA, Engineering ILA and FSR (DOCX + PDF) for the visual gate (default
@@ -228,9 +231,9 @@ POST /api/upload                     api/upload.py
       _extract_text_from_file        scan detection -> OCR (Sarvam) or PyMuPDF
       _chunk_documents               RULE-BASED ONLY, verbatim, zero AI
       _embed_and_store               OpenAI text-embedding-3-large -> Qdrant
-    daemon thread _background_llm_work
-      REPORT_PREFETCH_LAZY=true -> build_repo only
-      otherwise                 -> rag/report_prefetch.precompute_report_assets
+    daemon thread background_report_work
+      REPORT_PREFETCH_LAZY=true -> build_repo only (the case record's profile)
+      otherwise                 -> rag/report_prefetch.precompute_report_assets(mode="auto")
 
 rag/report_prefetch.precompute_report_assets       THE one orchestrator
   _get_all_pages (every allowed file type)
@@ -1050,6 +1053,54 @@ make no provider call themselves. The v1 relevance re-judge does not run. v1 is 
   `test_policy_hardening.py` pins it to (`EXTRACT_VERSION`, `MAPPING_VERSION`); a stamp move is not a reason to
   move `EXTRACT_VERSION` (that re-bills every valid native read).
 
+### 5.13 Incremental evidence, re-extraction and regeneration
+
+The report is ALWAYS re-derived from the case's complete ACTIVE document set; only the work
+whose input changed is repeated.
+
+- **Content identity at upload** (`upload.upload_files`, the batch validated before anything is
+  written): the same bytes under the same name are `unchanged`, under another name (or twice in
+  one batch) a `duplicate` -- neither saved, ingested, embedded nor extracted; a changed file
+  under its name replaces it, the earlier version moved to `uploads/<case>/.superseded/`
+  (never deleted). `DELETE /workspace/{sid}/files/{name}` takes one document out (moved to
+  `.removed/`, its vectors dropped). Every file has a record in `.ingestion_meta.json["files"]`
+  -- `pending` / `indexed` / `failed` with its sha256 -- and a report reads only
+  `ingestion.active_documents` (pending / failed never; `DOCUMENT_NOT_PROCESSED` names them).
+- **Every derived state records its `evidence_inventory`** ({name: sha256}); the read compares it
+  with the active documents (`report.evidence_state`: current / changed with added / removed /
+  replaced / unknown). The upload overwrites no prefetch slot. A non-forced refresh re-runs a
+  ready state only when its evidence changed.
+- **The per-document fact cache is content-keyed** (`doc_repo.build_repo`): a record is reused
+  while its `src_hash` (page texts + `_EXTRACTION_SCHEMA`), profile and reader version match,
+  under any name (a renamed claim document reuses its record; a policy-class record never moves).
+  Every record carries `fact_cache` (schema, source hash, profile, model, when, status) and
+  `file_sha256`. Pages an earlier extraction left incomplete are re-read ONLY by the explicit
+  Re-Extract (`retry_incomplete`), only those pages, merged fill-if-empty.
+- **The field cache is evidence-aware**: `save_fields` records the documents' `evidence_digest`
+  with every common-field save; the prefetch and the report-time fill use cached values only
+  while the case holds the same documents (a record without a digest: only while no active
+  document is newer than it), and never a common-narrative key. The stale-value refresh is keyed
+  by the case reference (`ref_no`), not the session id.
+- **Who asked decides only the paid NARRATIVE step, never the facts** (`precompute_report_assets`
+  mode `auto` | `open` | `reextract`): the explicit Re-Extract, or a case with no report of its
+  own yet (`report_on_record`), may write narrative; any other run makes NO narrative call. The
+  common narrative (`repo_narrative.COMMON_NARRATIVE_KEYS`) is bound to the evidence revision it
+  was written from (`_common_narrative_basis` = source_revision + `COMMON_NARRATIVE_VERSION`):
+  reused while current (zero calls), regenerated where allowed, else kept as it was and flagged
+  (`_common_narrative_stale`, `COMMON_NARRATIVE_STALE`). The explicit narrative action
+  (`POST .../narrative`) rewrites stale common sections first (`regenerate_common_narrative`),
+  so a regenerated ILA is wholly fresh. A failed run keeps the previous complete derived state
+  (readable during the run, restored with `refresh_error` after it); `POST .../refresh` marks a ready
+  state running BEFORE it answers, so a read in between never returns the data being replaced as the result. `GET .../plan` is the
+  Re-Extract plan -- what is re-read / reused / retried / rewritten and an ESTIMATED cost; a read.
+- **A surveyor's edit is never replaced by new evidence**: each saved edit records the
+  `source_revision` it was made against (`overrides._edit_provenance`, carried while the value is
+  unchanged); a genuine edit made against earlier evidence prints as typed and is named
+  (`report.stale_edit_review`, `MANUAL_EDIT_EVIDENCE_CHANGED`; Fire ILA: a MAJOR release-review
+  item, FINAL waits for it). An edit saved before the revision was recorded has no known basis.
+- **History**: a narrative asset is archived before it is replaced (`reports/history/`, with an
+  index); the workspace report keeps `history` (each earlier revision's immutable snapshot).
+
 ## 6. Report rules
 
 ### 6.1 SCREEN == REPORT
@@ -1611,6 +1662,29 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
   cause (short circuit, electrical fault, overheating, arcing, sparking) that no
   CLAIM document names — the policy's own exclusion wording is never evidence —
   closing the cause section with `FIRE_CAUSE_OPEN`.
+- **Survey visits** (`backend/rag/survey_visits.py`, deterministic, from the WHOLE active document
+  set, stored by the Fire prefetch as `_survey_visits`): a visit is our physical attendance -- the
+  case record's survey date and our survey records (JIR / site MOM / a physically-verified record,
+  by content) through their own survey / meeting date and past-tense attendance sentences; never a
+  telephone / online / office meeting, a proposed visit, an appointment mail, a repairer's visit,
+  a document's own date or a date before the loss; one attendance read by several records, or on
+  consecutive days, is ONE visit; an unreliable transcription's date needs a second source. With
+  ONE visit (or none) every prompt is byte-identical to before and nothing is numbered. With two or
+  more: the Observations prompt gets the SURVEY VISITS block and the visit-wise rule (one bullet per
+  visit, 'During our first visit on <date>, ...', then the consolidated findings, never replaced);
+  Nature & Extent states the consolidated position; Circumstances / Cause never retell the visits;
+  the preamble adds 'Subsequently, we visited ... again on ...'; the checks
+  `VISIT_REFERENCE_UNSUPPORTED` / `VISIT_NOT_NARRATED` / `VISIT_DATE_MISMATCH` (MAJOR) guard it; an
+  earlier visit's own figure is its history, never a QUANTITY_DIFFERS. A saved narrative of a
+  two-or-more-visit case is current only with its `_survey_visits_basis` (`SURVEY_VISITS_CHANGED`).
+  DATE OF SURVEY keeps the case record's value (`SURVEY_VISITS_BEYOND_CASE_RECORD` names a later
+  visit). Equal-ranked damage lists of OUR survey records of different visits: the later inspection
+  is the current position (`ITEM_POSITION_UPDATED` names an earlier visit's differing quantity);
+  lists are still never merged. One person named by several records is one attendee
+  (`source_documents`). The case record stores DATE OF SURVEY as the API sends it (ISO
+  yyyy-mm-dd, `case_api`) and `narrative_guard.dates_in` reads no ISO: every visit date (case
+  record, document survey / meeting date, attendance sentence, date of loss) is read with
+  `survey_visits.dates_of`.
 - **Survey dates and chronology**: every survey day prints
   ("02-10-2026, 03-10-2026 & 04-10-2026"). A survey dated BEFORE the formal
   appointment is stated in date order — never "pursuant to the instructions … vide
@@ -2315,6 +2389,15 @@ function — **the frontend holds no second extraction or report-data path.**
   and is what stops a removed row's value bleeding into the row that moves up.
 - **An empty list renders empty.** A list the user emptied is a real state, not a
   cue to print a template; offer the way back instead.
+- **Evidence changes are explicit**: the Builder names documents added / replaced / removed since the
+  report data was prepared (and documents not processed) and offers Re-Extract in two steps -- the
+  plan with its ESTIMATED cost, then the confirmation (`reextract_confirm`); opening a case whose
+  evidence changed re-derives the facts first (no narrative is paid for by opening); a common
+  section written from earlier evidence is shown as it was and named until the explicit
+  regeneration; each document row has Remove (kept for audit). A plan that cannot be read shows its
+  cost as UNKNOWN, never USD 0. Whenever the Builder adopts newly prepared data (`ws.adopt_prefetch`:
+  first open, re-open, Re-Extract) it applies the saved edits on top again -- otherwise the next save
+  posts the fresh values over them and the surveyor's edits are lost.
 - Report setup never preselects a department the case record does not resolve to a
   READY format (a failed or unknown profile lookup included): no Engineering fallback;
   Fire ILA stays an explicit surveyor choice for any loss and never makes it a Fire

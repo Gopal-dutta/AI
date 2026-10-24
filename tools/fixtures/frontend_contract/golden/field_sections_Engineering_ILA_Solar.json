@@ -1,0 +1,83 @@
+{
+  "1. PREAMBLE": [
+    "preamble"
+  ],
+  "2. ABOUT THE INSURED": [
+    "about_the_insured"
+  ],
+  "3. INSURED DETAILS": [
+    "insured",
+    "insurer",
+    "insured_claim"
+  ],
+  "4. POLICY PARTICULARS": [
+    "policy_reference_values",
+    "policy_no",
+    "type_of_policy",
+    "policy_period",
+    "policy_excess",
+    "applicable_excess",
+    "policy_excess_inventory",
+    "co_insurance_rows",
+    "policy_clauses",
+    "policy_warranties",
+    "policy_conditions",
+    "policy_exclusions",
+    "policy_addon_covers"
+  ],
+  "5. APPOINTMENT DETAIL": [
+    "appointed_by",
+    "date_of_appointment"
+  ],
+  "6. LOSS DETAILS": [
+    "initial_estimate",
+    "repair_estimate",
+    "claim_bill_amount",
+    "date_of_loss",
+    "location_of_loss",
+    "affected_item_name",
+    "affected_items_rows"
+  ],
+  "7. PROJECT DETAILS": [
+    "solar_insured_business",
+    "solar_project_capacity",
+    "solar_commissioning_date",
+    "solar_risk_location",
+    "project_description"
+  ],
+  "8. DETAIL ABOUT THE SECURITY": [
+    "security_arrangement_name",
+    "security_guards",
+    "cctv_detail"
+  ],
+  "9. SURVEY PARTICULARS": [
+    "date_of_survey",
+    "held_in_presence_of",
+    "place_held_at",
+    "is_different_than_intended",
+    "reason_of_delay"
+  ],
+  "10. OCCURRENCE OF LOSS & OBSERVATIONS": [
+    "ila_occurrence",
+    "provision_amount"
+  ],
+  "11. POLICY LIABILITY": [
+    "md_intimated_loss",
+    "deductible_excess",
+    "preliminary_reserve",
+    "basis_of_reserve",
+    "liability_under_policy",
+    "pp_cause_of_loss",
+    "pp_policy_validity",
+    "pp_place_risk_location",
+    "pp_property_covered",
+    "pp_risk_occupancy",
+    "pp_insurable_interest",
+    "pp_fir_section"
+  ],
+  "12. REMARKS": [
+    "documents_collected",
+    "documents_requested",
+    "status"
+  ]
+}

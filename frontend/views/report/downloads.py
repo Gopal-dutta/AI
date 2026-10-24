@@ -167,11 +167,11 @@ def render(ctx) -> None:
             st.divider()
 
         st.markdown("**Read the documents again**")
-        st.caption("Discards every extracted value on this screen and re-reads "
-                   "the case documents from scratch. Manual edits saved as "
-                   "overrides are kept; unsaved ones are not.")
-        if st.button("Re-extract all fields", key="re_extract_all"):
-            ws.start_prefetch(ctx.dept, ctx.rtype, ctx.sub, force=True)
+        st.caption("Re-derives every extracted value on this screen from ALL the case documents: new or "
+                   "replaced documents are read, the others' stored facts are reused (no OCR, no "
+                   "embedding). Manual edits saved as overrides are kept; unsaved ones are not.")
+        from views.report import reextract_confirm
+        if reextract_confirm(ctx.dept, ctx.rtype, ctx.sub, "re_extract_all"):
             st.session_state.rb_fields = {}
             st.session_state.rb_jobs = {}
             st.session_state["_jobs_finished"] = set()

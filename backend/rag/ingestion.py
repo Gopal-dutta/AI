@@ -14,7 +14,7 @@ import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from llama_index.core import Settings, StorageContext, VectorStoreIndex
 from llama_index.core.schema import Document, TextNode
@@ -97,6 +97,121 @@ def session_upload_dir(session_id: str) -> str:
     if not os.path.isabs(base):
         base = os.path.join(PROJECT_ROOT, base)
     return os.path.join(base, sanitize_id(session_id))
+
+
+# ── The case's document inventory: which uploaded files are ACTIVE evidence ──────
+# Each file's ingestion leaves a record in .ingestion_meta.json["files"][name]:
+#   {status: pending | indexed | failed, indexed, sha256, size, uploaded_at, error}
+# A report reads only ACTIVE documents: on disk and not recorded as pending (its
+# ingestion has not finished -- or was interrupted) or failed. A record from before
+# these statuses existed ({"indexed": true}) and a file with no record are active, as
+# they always were. A removed or superseded file is moved out of the folder.
+INACTIVE_STATUSES = ("pending", "failed")
+_SHA_MEMO: Dict[Tuple[str, int, int], str] = {}
+_SHA_LOCK = threading.Lock()
+
+
+def file_sha256(path: str) -> str:
+    """The file's content hash, memoised on (path, size, mtime) -- the Builder's read
+    path compares inventories on every poll."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return ""
+    key = (os.path.abspath(path), st.st_size, st.st_mtime_ns)
+    with _SHA_LOCK:
+        hit = _SHA_MEMO.get(key)
+    if hit:
+        return hit
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            h.update(block)
+    digest = h.hexdigest()
+    with _SHA_LOCK:
+        if len(_SHA_MEMO) > 4096:
+            _SHA_MEMO.clear()
+        _SHA_MEMO[key] = digest
+    return digest
+
+
+def _now_iso() -> str:
+    from datetime import datetime
+    return datetime.utcnow().isoformat(timespec="seconds")
+
+
+def is_document_file(name: str) -> bool:
+    """An uploaded document (never the case's own metadata / API record)."""
+    return (Path(name).suffix.lower() in ALLOWED_EXTENSIONS
+            and not str(name).startswith((".", "_")))
+
+
+def document_records(session_id: str) -> Dict[str, Dict[str, Any]]:
+    """{file name: ingestion record} for the case (a copy; legacy records as stored).
+    A read: never creates the case folder."""
+    path = os.path.join(session_upload_dir(session_id), _META_FILENAME)
+    with _META_RMW_LOCK:
+        try:
+            with open(path, encoding="utf-8") as f:
+                files = (json.load(f) or {}).get("files") or {}
+        except (OSError, ValueError):
+            files = {}
+    return {k: dict(v) for k, v in files.items() if isinstance(v, dict)}
+
+
+def active_documents(session_id: str) -> List[Dict[str, Any]]:
+    """[{name, path, sha256, record}] of every document a report may read, in name
+    order: on disk, an allowed type, and not pending / failed by its ingestion. Read
+    only: never creates the folder, never writes the meta."""
+    folder = session_upload_dir(session_id)
+    if not os.path.isdir(folder):
+        return []
+    recs = document_records(session_id)
+    out = []
+    for name in sorted(os.listdir(folder)):
+        path = os.path.join(folder, name)
+        if not (os.path.isfile(path) and is_document_file(name)):
+            continue
+        rec = recs.get(name) or {}
+        if str(rec.get("status") or "") in INACTIVE_STATUSES:
+            continue
+        out.append({"name": name, "path": path, "sha256": file_sha256(path), "record": rec})
+    return out
+
+
+def inactive_documents(session_id: str) -> List[Dict[str, Any]]:
+    """[{name, status, error}] -- documents on disk a report does NOT read, and why."""
+    folder = session_upload_dir(session_id)
+    out = []
+    for name, rec in sorted(document_records(session_id).items()):
+        if (str(rec.get("status") or "") in INACTIVE_STATUSES
+                and os.path.isfile(os.path.join(folder, name))):
+            out.append({"name": name, "status": rec.get("status"), "error": str(rec.get("error") or "")})
+    return out
+
+
+def inventory_of(docs: List[Dict[str, Any]]) -> Dict[str, str]:
+    """{name: sha256} -- the evidence inventory a derived state is built from."""
+    return {d["name"]: d["sha256"] for d in docs}
+
+
+def inventory_digest(inventory: Dict[str, str]) -> str:
+    """One hash of the documents' CONTENTS (names excluded: a renamed copy is the same
+    evidence, a duplicate copy is no new evidence)."""
+    import hashlib
+    return hashlib.sha256("\n".join(sorted(set((inventory or {}).values()))).encode()).hexdigest()
+
+
+def inventory_changes(before: Optional[Dict[str, str]], after: Dict[str, str]) -> Dict[str, List[str]]:
+    """{added, removed, replaced} between two inventories by document NAME ({} when
+    `before` is unknown) -- the report names its documents, so a renamed copy is a change
+    too (its facts are then reused: doc_repo's content-keyed record)."""
+    if not isinstance(before, dict):
+        return {}
+    return {"added": sorted(n for n in after if n not in before),
+            "removed": sorted(n for n in before if n not in after),
+            "replaced": sorted(n for n in after if n in before and before[n] != after[n])}
 
 # ── Local Text Extractors ───────────────────────────────────────────────────────
 def _extract_text_from_file(file_path: str) -> List[Document]:
@@ -414,6 +529,21 @@ class IngestionPipeline:
                     meta[k] = v
             self._save_meta(meta)
 
+    def set_file_records(self, updates: Dict[str, Optional[Dict[str, Any]]]) -> None:
+        """Merge per-file ingestion records under the meta lock: each named file's record
+        is updated (its sha256 / upload time kept), never replaced wholesale; None drops it."""
+        with _META_RMW_LOCK:
+            meta = self._load_meta()
+            files = meta.get("files") if isinstance(meta.get("files"), dict) else {}
+            for name, rec in (updates or {}).items():
+                if rec is None:
+                    files.pop(name, None)
+                    continue
+                cur = files.get(name) if isinstance(files.get(name), dict) else {}
+                files[name] = dict(cur, **rec)
+            meta["files"] = files
+            self._save_meta(meta)
+
     def _save_meta(self, meta: Dict) -> None:
         """Write the case metadata atomically.
 
@@ -485,22 +615,29 @@ class IngestionPipeline:
                 doc_ids = resp.get("document_ids", [])
                 meta["nyaai_document_ids"] = meta.get("nyaai_document_ids", []) + doc_ids
                 self._save_meta(meta)
-                
+                # each file's outcome, as on the local path (a pending record is never evidence)
+                self.set_file_records({os.path.basename(f): {"indexed": True, "status": "indexed", "error": ""}
+                                       for f in file_paths})
                 return {"success": file_paths, "failed": [], "chunks": 0, "elapsed_s": time.time() - t0, "nyaai_job": job_id}
             except Exception as e:
                 log.error(f"NYAAI ingest failed: {e}")
+                self.set_file_records({os.path.basename(f): {"indexed": False, "status": "failed",
+                                                             "error": str(e)[:300] or type(e).__name__}
+                                       for f in file_paths})
                 return {"success": [], "failed": file_paths, "chunks": 0, "elapsed_s": time.time() - t0, "error": str(e)}
 
         # 2. LOCAL / HYBRID MODE
         success, failed = [], []
         all_docs = []
         profiles: Dict[str, Dict] = {}
+        errors: Dict[str, str] = {}
 
         def _process_file(fp: str):
             fname = os.path.basename(fp)
             try:
                 docs = _extract_text_from_file(fp)
                 if not docs:
+                    errors[fname] = "no text could be read from the document"
                     return fname, [], None
 
                 raw_text  = "\n\n".join(d.text for d in docs)
@@ -559,6 +696,7 @@ class IngestionPipeline:
 
             except Exception as e:
                 log.error(f"Local extract failed {fname}: {e}")
+                errors[fname] = str(e)[:300] or type(e).__name__
                 return fname, [], None
 
         workers = min(4, max(1, len(file_paths)))
@@ -584,20 +722,45 @@ class IngestionPipeline:
                 except Exception as e:
                     log.error("ingest failed for %s: %s", _name, e)
                     failed.append(_name)
+                    errors.setdefault(_name, str(e)[:300] or type(e).__name__)
                     _done_n += 1
                     _pb("reading", _done_n, len(file_paths), _name)
 
+        # Every file's outcome is recorded with its content hash: a FAILED file is never
+        # report evidence (active_documents) and keeps no vectors of an earlier version.
+        _sha = {os.path.basename(fp): file_sha256(fp) for fp in file_paths}
+        if failed:
+            self.set_file_records({f: {"indexed": False, "status": "failed", "sha256": _sha.get(f, ""),
+                                       "error": errors.get(f, "the document could not be read")}
+                                   for f in failed})
+            try:
+                from backend.vectordb.qdrant_manager import delete_file_points
+                delete_file_points(sanitize_id(self.session_id), failed)
+            except Exception as e:
+                log.warning("vectors of a failed document not dropped: %s", e)
+
         if all_docs:
             _pb("chunking", len(file_paths), len(file_paths))
-            chunks = _chunk_documents(all_docs)
-            _pb("embedding", 0, len(chunks))
-            self._embed_and_store(chunks)
+            try:
+                chunks = _chunk_documents(all_docs)
+                _pb("embedding", 0, len(chunks))
+                self._embed_and_store(chunks)
+            except Exception as e:
+                # nothing of this batch becomes active evidence half-stored
+                self.set_file_records({f: {"indexed": False, "status": "failed", "sha256": _sha.get(f, ""),
+                                           "error": "indexing failed: %s" % (str(e)[:250] or type(e).__name__)}
+                                       for f in success})
+                raise
             _pb("finishing", len(chunks), len(chunks))
-            self._merge_meta({
-                "files": {f: {"indexed": True} for f in success},
-                "profiles": profiles,
-            })
-            
+            _per_file: Dict[str, int] = {}
+            for _n in chunks:
+                _fn = str((_n.metadata or {}).get("file_name") or "")
+                _per_file[_fn] = _per_file.get(_fn, 0) + 1
+            self.set_file_records({f: {"indexed": True, "status": "indexed", "sha256": _sha.get(f, ""),
+                                       "chunks": _per_file.get(f, 0), "indexed_at": _now_iso(), "error": ""}
+                                   for f in success})
+            self._merge_meta({"profiles": profiles})
+
             try:
                 from backend.rag.query_engine import invalidate_index_cache
                 invalidate_index_cache(self.session_id)
@@ -661,8 +824,10 @@ class IngestionPipeline:
         return self._load_meta().get("profiles", {})
 
     def get_file_list(self) -> List[str]:
+        """The case's uploaded documents on disk (never its metadata or API record)."""
         if not os.path.isdir(self.session_dir): return []
-        return [f for f in os.listdir(self.session_dir) if f != _META_FILENAME and os.path.isfile(os.path.join(self.session_dir, f))]
+        return [f for f in os.listdir(self.session_dir)
+                if is_document_file(f) and os.path.isfile(os.path.join(self.session_dir, f))]
 
     @staticmethod
     def _prefetch_profile(profile: str = "Engineering") -> str:

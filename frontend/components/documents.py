@@ -153,6 +153,8 @@ def doc_state(f: dict) -> tuple:
     """
     if f.get("indexed"):
         return "Indexed", "ok"
+    if f.get("status") == "failed":
+        return "Failed", "err"           # this document's own ingestion record
     phase = str((st.session_state.index_progress or {}).get("phase") or "")
     if phase == "failed":
         return "Failed", "err"
@@ -245,7 +247,7 @@ def document_rows(limit: int | None = None, with_details: bool = True) -> None:
         meta = DOC_LABEL.get(dtype, "Document")
         if n_fields:
             meta += f" · {n_fields} values read"
-        cols = st.columns([8.2, 1.2]) if with_details else [st.container()]
+        cols = st.columns([7.0, 1.2, 1.2]) if with_details else [st.container()]
         target = cols[0] if with_details else cols[0]
         with target:
             st.markdown(
@@ -258,5 +260,12 @@ def document_rows(limit: int | None = None, with_details: bool = True) -> None:
                                            use_container_width=True):
             _details(f)
             st.rerun()
+        if with_details:
+            with cols[2].popover("Remove", use_container_width=True):
+                st.caption("Takes this document out of the case: it is no longer used in answers or "
+                           "reports (a copy is kept for audit). Re-Extract the report afterwards.")
+                if st.button("Remove from case", key=f"doc_rm_{i}", type="primary"):
+                    ws.remove_document(f.get("name", ""))
+                    st.rerun()
     if limit and len(files) > limit:
         st.caption(f"{len(files) - limit} more document(s).")

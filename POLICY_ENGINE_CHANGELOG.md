@@ -31,6 +31,30 @@ is final once the phase is closed.
 - **`POLICY_ENGINE` default: `v1`** (production unchanged; v2 only behind the flag). **v1 retained** — no
   v1 path deleted. One real pilot was made and stopped (evidence only); the controlled rerun is not run.
 
+### Known v2 defects found by the offline real-data replay (2026-10-24; P11 IN PROGRESS; NOT repaired)
+
+Found by running the suites' real-data sections over a guarded COPY of the local storage (no provider call). K1 – K3
+reproduce identically at `675d313` with the same data; K4 is new (a synthetic fixture). None is reachable with
+`POLICY_ENGINE` unset / `v1` (production): `test_incremental_reextract` T7 poisons these functions across upload,
+first ILA, Re-Extract and regeneration. Each needs a policy-engine pass (phase reopen, versions, revalidation):
+
+- **K1 (P8, `extract.build_conversion`)** — `_text_hash` still hashes the page texts the way `doc_repo` did before
+  `cb50005` (md5 of the texts joined by a space); `doc_repo`'s `src_hash` has since been the extraction schema + `page:text`.
+  Every stored native read is therefore `P8_PAGE_TEXT_CHANGED` and its P4 relations / state are never computed under
+  v2. Guard: `test_policy_extract` CORPUS6 (fails wherever stored cases exist).
+- **K2 (P7, `adapter._Projector.excess`)** — with `SEVERAL_SECTIONS` (claim-level excess `not_determined`) every
+  engaged section's own selected excess prints, once per section (one sectionless deductible three times in
+  `deductible_excess` / `fire_excess_rows`), although plan 6.4 prints nothing while the excess requires confirmation.
+  Guard: `test_policy_adapter` L4 (stored cases).
+- **K3 (P5 contract)** — `claim.add_time` keeps a time-only occurrence record (`time_of_loss`, no date reading) when the
+  same document's date of loss already carries a time; the corpus invariant "only a loss-date field ever yields an
+  occurrence date" counts it as a date. Decide whether the invariant reads occurrence DATES only or the model folds the
+  time. Guard: `test_policy_claim` C (stored cases).
+- **K4 (P2, `roles.classify_role`)** — an e-mail forwarding the policy particulars (From / Sent header, no claim words)
+  is read as `schedule` (a second schedule of the policy it quotes). Reproduced by
+  `tools/fixtures/ocr_cache_synthetic/syn_mail_particulars.json`; shown as KNOWN (never a pass) by `test_policy_layout`
+  C-SYN. The real cached e-mails are not affected (claim_form / policy_candidate / not_policy).
+
 ### Real p9.4 attempt (HTTP 400) and offline repair A89 + the unknown-cost acknowledgement (2026-10-06; P11 IN PROGRESS)
 
 **Real p9.4 attempt** (after `6b26ea2`; same audit `D:\P11B_03986_FINAL_POLICY_20261005_180157`, run

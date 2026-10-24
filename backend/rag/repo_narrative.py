@@ -2068,6 +2068,17 @@ _ON_DEMAND_FIELDS = {"ila_occurrence"} | set(FIRE_NARRATIVE_KEYS)
 # the sections a REPORT type owns (its narrative stage), never the common ones
 _REPORT_NARRATIVE_KEYS = _ON_DEMAND_FIELDS | {"incident_in_brief", "cause_of_loss",
                                              "nature_extent_of_damage", "observation_and_findings"}
+# The narrative the case-level PREFETCH writes (never an on-demand report section):
+# reused only with the evidence it was written from (report_prefetch._common_narrative_reuse).
+COMMON_NARRATIVE_KEYS = tuple(k for k, *_ in _NARRATIVE_SPEC if k not in _ON_DEMAND_FIELDS)
+# Bump when what a common narrative prompt asks for changes: a section written under
+# earlier rules is then not reused as current.
+COMMON_NARRATIVE_VERSION = "c1"
+
+
+def common_basis_tag(source_revision: str) -> str:
+    """What a common narrative section is bound to: the evidence revision + the rules."""
+    return "%s|%s" % (str(source_revision or ""), COMMON_NARRATIVE_VERSION)
 
 
 @SR.boundary

@@ -43,6 +43,11 @@ DEFAULTS = {
     "rb_review_items": [],
     # whether the backend offers ONE explicit AI correction attempt, and its cap (USD)
     "rb_revision": {},
+    # the documents the report data was built from vs the case now (evidence status),
+    # common narrative sections and surveyor edits written against earlier evidence
+    "rb_evidence": {},
+    "rb_common_stale": [],
+    "rb_stale_edits": [],
     # website API integration
     "api_fields_loaded": False,
     "api_fields": {},
@@ -114,6 +119,10 @@ def reset_rb() -> None:
     st.session_state.rb_conflicts = []
     st.session_state.rb_review_items = []
     st.session_state.rb_revision = {}
+    st.session_state.rb_evidence = {}
+    st.session_state.rb_common_stale = []
+    st.session_state.rb_stale_edits = []
+    st.session_state.pop("_reextract_plan", None)
     st.session_state.pop("rb_finalize", None)
     st.session_state.pop("_clause_cache", None)
     # Setup widgets keep their own state; a previous case's choice must not survive.

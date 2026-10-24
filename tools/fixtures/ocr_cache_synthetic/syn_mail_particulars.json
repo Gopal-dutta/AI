@@ -1,0 +1,20 @@
+{
+ "synthetic": true,
+ "description": "An e-mail forwarding the policy particulars to the surveyor.",
+ "full_text": "From: Qz Underwriting Desk\nSent: Tuesday, 02 June 2026 11:20\nTo: Surveyor\nSubject: Policy particulars - SYN-MCE-0001\n\nDear Sir,\nPlease find below the particulars of the policy for the captioned claim.\nInsured's Name : Synthetic Projects Ltd\nPolicy No. : SYN-MCE-0001\nPeriod of Insurance : 01/01/2026 to 31/12/2026\nSum Insured : 1,00,00,00,000\nPremium : 1,00,000\nDeductible : 5% of claim amount\nThe policy schedule is attached for your reference.\nRegards,\nUnderwriting Desk",
+ "pages": [
+  {
+   "page": 1,
+   "text": "From: Qz Underwriting Desk\nSent: Tuesday, 02 June 2026 11:20\nTo: Surveyor\nSubject: Policy particulars - SYN-MCE-0001\n\nDear Sir,\nPlease find below the particulars of the policy for the captioned claim.\nInsured's Name : Synthetic Projects Ltd\nPolicy No. : SYN-MCE-0001\nPeriod of Insurance : 01/01/2026 to 31/12/2026\nSum Insured : 1,00,00,00,000\nPremium : 1,00,000\nDeductible : 5% of claim amount\nThe policy schedule is attached for your reference.\nRegards,\nUnderwriting Desk",
+   "raw_ocr_text": "From: Qz Underwriting Desk\nSent: Tuesday, 02 June 2026 11:20\nTo: Surveyor\nSubject: Policy particulars - SYN-MCE-0001\n\nDear Sir,\nPlease find below the particulars of the policy for the captioned claim.\nInsured's Name : Synthetic Projects Ltd\nPolicy No. : SYN-MCE-0001\nPeriod of Insurance : 01/01/2026 to 31/12/2026\nSum Insured : 1,00,00,00,000\nPremium : 1,00,000\nDeductible : 5% of claim amount\nThe policy schedule is attached for your reference.\nRegards,\nUnderwriting Desk",
+   "method": "sarvam_vision",
+   "chars": 472,
+   "verification_status": "UNVERIFIED_TRANSCRIPTION"
+  }
+ ],
+ "page_count": 1,
+ "page_count_total": 1,
+ "truncated_pages": 0,
+ "cached": false,
+ "elapsed_s": 0.0
+}

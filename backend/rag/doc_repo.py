@@ -1418,6 +1418,33 @@ def _doc_windows(file_pages: List[Page], win_chars: int) -> List[Tuple[int, int,
     return wins or [(0, 0, "")]
 
 
+# The extraction SCHEMA a document record was asked under; part of its src_hash, so a
+# schema change re-reads every document once (never on a model or wording change).
+_EXTRACTION_SCHEMA = "roles-events-1"
+
+
+def _deep_model_name() -> str:
+    """The model the deep extraction tier calls now (recorded with a record; never a
+    reason to re-read one)."""
+    try:
+        from backend.llm.router import task_model
+        return str(task_model("deep") or "")
+    except Exception:
+        return ""
+
+
+def _incomplete_pages(labels) -> set:
+    """The page numbers a record's incomplete window labels name ('5', '3-4'); a P8 unit id
+    names none."""
+    out = set()
+    for lab in labels or ():
+        m = re.fullmatch(r"\s*(\d+)\s*(?:-\s*(\d+))?\s*", str(lab))
+        if m:
+            a, b = int(m.group(1)), int(m.group(2) or m.group(1))
+            out.update(range(min(a, b), max(a, b) + 1))
+    return out
+
+
 _WIN_PAGE_RE = re.compile(r"^\[p\d+(?:\.\d+)?\]$", re.M)
 
 
@@ -2222,8 +2249,21 @@ def build_repo(
     incremental: bool = True,
     loss_context: str = "",
     profile: str = "",
+    retry_incomplete: bool = False,
+    ref_no: str = "",
+    file_hashes: Optional[Dict[str, str]] = None,
 ) -> Dict[str, Any]:
     """Build the structured data repository from all uploaded document pages.
+
+    THE PER-DOCUMENT FACT CACHE: a document's extracted facts are reused while its record
+    was read from the SAME text (`src_hash`: the page texts + the extraction schema) under
+    this profile / reader version -- under any file name (a renamed copy of a claim
+    document reuses its record). `retry_incomplete` (the explicit Re-Extract): a reused
+    claim document whose earlier extraction left page windows incomplete has ONLY those
+    pages read again from its stored text (no OCR, no embedding) and merged in. Every
+    record carries `fact_cache` (schema, source hash, profile, model, when, status). The
+    case-level facts (by_field, bundle, measured values) are rebuilt from ALL documents
+    on every build. `ref_no`: the case reference the field cache is keyed by.
 
     profile="fire" (department Fire): each policy document is read by ONE
     call, _FIRE_POLICY_QUESTION, instead of the flat menu plus the Engineering
@@ -2290,7 +2330,7 @@ def build_repo(
     # they were extracted (e.g. OCR improved after a pipeline fix — without
     # the hash check, garbage fields extracted from bad OCR live forever).
     src_hash = {
-        fn: hashlib.md5(("roles-events-1\n" + " ".join(str(pn) + ":" + tx for _, pn, tx in fpages))
+        fn: hashlib.md5((_EXTRACTION_SCHEMA + "\n" + " ".join(str(pn) + ":" + tx for _, pn, tx in fpages))
                         .encode("utf-8", "ignore")).hexdigest()
         for fn, fpages in groups.items()
     }
@@ -2317,10 +2357,36 @@ def build_repo(
         # a native read made by another version of the reader is not this reader's output
         or (_pe_extract is not None and not _pe_extract.read_current(prev_docs.get(fn, {}) or {}))
     ]
+    # The fact cache is CONTENT-keyed: a claim document uploaded again under another name
+    # (the earlier name no longer in the case) is the same text -- its record is reused,
+    # never re-read. A policy-class record is not carried over (its policy read and its
+    # structure rows name their document).
+    _by_hash: Dict[str, Tuple[str, Dict[str, Any]]] = {}
+    for _n, _d in prev_docs.items():
+        if (_n not in groups and isinstance(_d, dict) and _d.get("fields") and not _d.get("policy_read")
+                and str(_d.get("doc_type") or "").upper() not in ("POLICY", "ENDORSEMENT")
+                and _d.get("extraction_profile", "") in _ok_profiles):
+            _by_hash.setdefault(str(_d.get("src_hash") or ""), (_n, _d))
+    for fn in list(to_extract):
+        _hit = _by_hash.get(src_hash[fn])
+        if _hit and fn not in prev_docs and doc_types.get(fn) not in ("POLICY", "ENDORSEMENT"):
+            prev_docs[fn] = dict(_hit[1], renamed_from=_hit[0])
+            to_extract.remove(fn)
+            log.info("repo incremental: %s is %s under another name - its facts are reused", fn, _hit[0])
     reused = [fn for fn in groups if fn not in to_extract]
     if reused:
         log.info("repo incremental: reusing %d doc(s), extracting %d new",
                  len(reused), len(to_extract))
+    # The explicit Re-Extract re-reads what an earlier extraction never completed: ONLY
+    # the incomplete page windows of a reused claim document, from its stored text.
+    _retry: Dict[str, set] = {}
+    if retry_incomplete:
+        for fn in reused:
+            _d = prev_docs.get(fn) or {}
+            _miss = _incomplete_pages(_d.get("incomplete_windows"))
+            if (_miss and not _d.get("policy_read")
+                    and not (_d.get("fields") or {}).get("policy_structure")):
+                _retry[fn] = _miss
     # A document already extracted keeps the type it was extracted under: its bundle
     # header, its routing and every saved narrative's source revision stay as they were
     # (a re-extraction re-types it). A new or changed document is typed by its CONTENT.
@@ -2436,9 +2502,20 @@ def build_repo(
     from backend.llm.router import case_scope as _case_scope, get_case as _get_case
     _ledger_case = _get_case() or (session_id or "")
 
-    def _extract_one(fn: str, prime: bool = False) -> Tuple[str, Dict[str, Any]]:
+    def _extract_one(fn: str, prime: bool = False, only_pages: Optional[set] = None
+                     ) -> Tuple[str, Dict[str, Any]]:
         with _case_scope(_ledger_case, "extract", document=fn):
-            return _extract_one_inner(fn, prime)
+            _fn, _rec = _extract_one_inner(fn, prime, only_pages)
+        if isinstance(_rec, dict):
+            # what THIS record is: the schema it was asked, the text it was read from, the
+            # profile / model, when, and whether every window completed
+            _rec["fact_cache"] = {
+                "schema": _EXTRACTION_SCHEMA, "src_hash": src_hash.get(fn, ""),
+                "profile": _rec.get("extraction_profile", profile), "model": _deep_model_name(),
+                "extracted_at": datetime.utcnow().isoformat(timespec="seconds"),
+                "status": "incomplete" if _rec.get("incomplete_windows") else "complete",
+                "pages": sorted(only_pages) if only_pages else len(groups.get(fn) or [])}
+        return _fn, _rec
 
     def _fire_policy_doc(fn: str, dtype: str, windows) -> Dict[str, Any]:
         """The ONE read of a Fire case's policy. Its facts become the document's
@@ -2500,10 +2577,11 @@ def build_repo(
                 "extraction_profile": profile + _pe_extract.PROFILE_SUFFIX,
                 "policy_route": rt, "policy_read": read.to_dict()}
 
-    def _extract_one_inner(fn: str, prime: bool = False) -> Tuple[str, Dict[str, Any]]:
+    def _extract_one_inner(fn: str, prime: bool = False, only_pages: Optional[set] = None
+                           ) -> Tuple[str, Dict[str, Any]]:
         dtype = doc_types[fn]
         _p8_route = None
-        if _pe_v2 and dtype in ("POLICY", "ENDORSEMENT"):
+        if _pe_v2 and dtype in ("POLICY", "ENDORSEMENT") and not only_pages:
             # S0 routes the read: a document P2 does not establish as policy-class
             # (claim form, not_policy, unknown) is claim evidence and keeps the menu
             # below — but no v1 policy read runs on it under v2.
@@ -2520,14 +2598,15 @@ def build_repo(
         # before. A document longer than the window is split on page boundaries
         # and each part extracted, then merged — instead of being head-truncated
         # at REPO_BUNDLE_DOC_MAX_CHARS and losing everything past it.
-        windows = _doc_windows(groups[fn], _doc_win)
+        windows = _doc_windows(groups[fn] if not only_pages else
+                               [pg for pg in groups[fn] if pg[1] in only_pages], _doc_win)
         if len(windows) > 1:
             log.info("repo extract %s: %d page-windows (%d pages)",
                      fn, len(windows), len(groups[fn]))
         # FIRE: a policy schedule is read ONCE, by the Fire question alone. A
         # policy-classified document that carries no schedule (a registration
         # certificate) is an ordinary claim document and takes the menu below.
-        if _fire and not _pe_v2 and dtype in ("POLICY", "ENDORSEMENT") and looks_like_schedule(
+        if _fire and not _pe_v2 and not only_pages and dtype in ("POLICY", "ENDORSEMENT") and looks_like_schedule(
                 " ".join(tx for _, _, tx in groups[fn]), fn in _ps_forced):
             return fn, _fire_policy_doc(fn, dtype, windows)
 
@@ -2702,7 +2781,7 @@ def build_repo(
         _ps_skipped = ""
         if _p8_route is not None:
             _ps_skipped = _p8_route["reason"]
-        elif dtype in ("POLICY", "ENDORSEMENT"):
+        elif dtype in ("POLICY", "ENDORSEMENT") and not only_pages:
             _full = " ".join(tx for _, _, tx in groups[fn])
             if not looks_like_schedule(_full, fn in _ps_forced):
                 _ps_skipped = ("only %d of %d policy-schedule signal(s)"
@@ -2748,6 +2827,7 @@ def build_repo(
     # fanning out. Every call sends the same digest as its prompt prefix; fired
     # concurrently they ALL miss the cache and each pays full input price. One
     # serial call writes the prefix, then the rest read it at ~10%.
+    _extracted = list(to_extract)                 # every document read now (the prime included)
     if to_extract:
         # Prime whenever there is a shared prefix at all: a SINGLE document with
         # eight windows is eight concurrent first calls, which is the same cache
@@ -2782,6 +2862,31 @@ def build_repo(
                     log.warning("repo future failed for %s: %s", fn, e)
                     documents[fn] = {"doc_type": doc_types.get(fn, "GENERAL"), "fields": {}}
 
+    # The explicit Re-Extract's retry: only the pages a reused record never completed,
+    # merged into it (an earlier window's value still wins, as on the first read); the
+    # windows that stay incomplete are named again, never stored as complete.
+    for fn, pages_missing in _retry.items():
+        try:
+            _fn, part = _extract_one(fn, only_pages=pages_missing)
+        except Exception as e:
+            log.warning("incomplete-page retry failed for %s: %s", fn, e)
+            continue
+        old = dict(documents.get(fn) or prev_docs.get(fn) or {})
+        f, fp = dict(old.get("fields") or {}), dict(old.get("field_pages") or {})
+        _merge_flat(f, (part or {}).get("fields") or {})
+        for k in (part or {}).get("fields") or {}:
+            if k not in (old.get("fields") or {}) and ((part or {}).get("field_pages") or {}).get(k):
+                fp[k] = part["field_pages"][k]
+        left = list((part or {}).get("incomplete_windows") or [])
+        old.update(fields=f, field_pages=fp, incomplete_windows=left,
+                   fact_cache=dict(old.get("fact_cache") or {}, status="incomplete" if left else "complete",
+                                   retried_pages=sorted(pages_missing),
+                                   retried_at=datetime.utcnow().isoformat(timespec="seconds")))
+        documents[fn] = old
+        _extracted.append(fn)
+        log.info("repo retry %s: pages %s re-read, %d window(s) still incomplete",
+                 fn, sorted(pages_missing), len(left))
+
     # -- Relevance is NOT judged here ----------------------------------------
     # It used to be judged three times over: once inside the deep extraction
     # prompt, once here for reused documents against the pre-narrative loss
@@ -2796,10 +2901,12 @@ def build_repo(
     # copies of those wrong values — refresh them so the fix actually reaches
     # the report. API/user-edited values differ from the old extraction and
     # are left alone (priority chain intact).
-    if session_id and prev_docs:
+    # Only when the evidence CHANGED (a document read now, or one no longer in the case):
+    # an unchanged case keeps every cached value exactly as it is.
+    if session_id and prev_docs and (_extracted or set(prev_docs) - set(groups)):
         try:
             repl: Dict[str, List[Tuple[Optional[str], Optional[str]]]] = {}
-            for fn in to_extract:
+            for fn in _extracted:
                 old_f = (prev_docs.get(fn) or {}).get("fields") or {}
                 new_f = (documents.get(fn) or {}).get("fields") or {}
                 for k, ov in old_f.items():
@@ -2816,7 +2923,11 @@ def build_repo(
                 narr_keys = []
             if repl or narr_keys:
                 from backend.rag.field_cache import refresh_stale_values
-                refresh_stale_values(session_id, repl, drop_keys=narr_keys)
+                # the field cache is keyed by the CASE REFERENCE (the case record's
+                # ref_no), not by the session id -- keyed by the session alone this
+                # never reached a real case's cache
+                for _ref in dict.fromkeys(r for r in (ref_no, session_id) if r):
+                    refresh_stale_values(_ref, repl, drop_keys=narr_keys)
             # Same treatment for user overrides — they outrank everything, so a
             # stale copy of the old extraction would freeze the fixed values.
             try:
@@ -2840,6 +2951,9 @@ def build_repo(
     # Invert into by_field for source-tagged lookup (from ALL docs old+new).
     by_field: Dict[str, List[Dict[str, Any]]] = {}
     for fn, data in documents.items():
+        if (file_hashes or {}).get(fn):
+            # the uploaded file this record was read from (the Re-Extract plan compares it)
+            data["file_sha256"] = file_hashes[fn]
         # ensure doc_types reflects every doc we kept
         doc_types.setdefault(fn, data.get("doc_type", "GENERAL"))
         if str(doc_types[fn]).upper() in ("POLICY", "ENDORSEMENT"):

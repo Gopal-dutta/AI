@@ -8,6 +8,8 @@ cache and from pdfplumber over the local Cases/ PDFs (the pipeline's own reader)
   A  reference data: signals load, no control characters, no insurer / case literal
   B  synthetic sources (tools/golden/policy/sources): every required layout
   C  stored OCR-cache corpus: every document tiles losslessly; roles; 03986 structure
+     (a check whose documents are not in the cache is SKIPPED, never counted as run)
+  C-SYN  the same role checks over synthetic OCR-cache entries (tools/fixtures/ocr_cache_synthetic)
   D  Cases/ policy PDFs through the pipeline's pdfplumber reader (POLICY_LAYOUT_CASES=0 skips)
   E  structure-only guard: no interpretation vocabulary in the layout code
   Z  offline
@@ -331,13 +333,20 @@ cache = sorted(glob.glob(os.path.join(_ROOT, "storage", "ocr_cache", "*.json")))
 DOCS = {}
 if not cache:
     print("  SKIP  no storage/ocr_cache on this machine")
+
+
+def cache_pages(d):
+    """The pages of one OCR-cache entry (the engine's cache payload), as the layout reads them."""
+    return [{"page_no": pg.get("page", i + 1), "text": pg.get("text") or "", "method": str(pg.get("method") or "")}
+            for i, pg in enumerate(d.get("pages") or []) if isinstance(pg, dict)]
+
+
 for p in cache:
     try:
         d = json.load(io.open(p, encoding="utf-8"))
     except Exception:  # noqa: BLE001
         continue
-    pages = [{"page_no": pg.get("page", i + 1), "text": pg.get("text") or "", "method": str(pg.get("method") or "")}
-             for i, pg in enumerate(d.get("pages") or []) if isinstance(pg, dict)]
+    pages = cache_pages(d)
     if not pages:
         continue
     doc = LY.parse_document(os.path.basename(p)[:8], pages)
@@ -360,10 +369,17 @@ if DOCS:
             continue
         ok(all(d.role.role == want for d in docs), "C  '%s...' -> %s" % (needle[:34], want))
     mce_docs = by_text("Policy No. : 12100044250800000049")
-    ok(sorted(d.role.role + "/" + str(d.role.subrole) for d in mce_docs) == ["endorsement/extension_of_policy", "schedule/None"],
-       "C  03986: the schedule stays a schedule, the extension keeps endorsement / extension_of_policy")
-    mails = [doc for doc, pages in DOCS.values() if re.search(r"\bFrom:.{0,200}\bSent:", pages[0]["text"][:600])]
-    ok(mails and all(d.role.role != "schedule" for d in mails), "C  intimation e-mails quoting policy data never become schedules (%d)" % len(mails))
+    if mce_docs:
+        ok(sorted(d.role.role + "/" + str(d.role.subrole) for d in mce_docs) == ["endorsement/extension_of_policy", "schedule/None"],
+           "C  03986: the schedule stays a schedule, the extension keeps endorsement / extension_of_policy")
+    else:
+        print("  SKIP  03986's schedule / extension are not in this OCR cache — never counted as run (C-SYN below)")
+    # (re.S: an e-mail's From: and Sent: usually sit on separate lines)
+    mails = [doc for doc, pages in DOCS.values() if re.search(r"\bFrom:.{0,200}\bSent:", pages[0]["text"][:600], re.S)]
+    if mails:
+        ok(all(d.role.role != "schedule" for d in mails), "C  intimation e-mails quoting policy data never become schedules (%d)" % len(mails))
+    else:
+        print("  SKIP  no e-mail in this OCR cache — never counted as run (C-SYN below)")
     sch = next((d for d in mce_docs if d.role.role == "schedule"), None)
     if sch:
         cev = next((c for t in sch.tables for c in t.cells if c.raw == "3045120000"), None)
@@ -381,6 +397,39 @@ if DOCS:
         ok(aog and aog.headers and aog.headers[0].startswith("For Acts of God"), "C  03986: AOG excess bound to its column")
         eq = next((c for t in sch.tables for c in t.cells if c.raw == "YES" and c.headers == ["Earth Quake Cover"]), None)
         ok(eq and eq.page == 5, "C  03986: 'Earth Quake Cover' header on page 4 bound to YES on page 5")
+
+# ═══ C-SYN — the same corpus checks over SYNTHETIC OCR-cache entries ═════════
+# The stored 03986 documents and its intimation e-mails were wiped with the workspace, so
+# the shapes those two checks guard are kept as synthetic entries in the OCR engine's own
+# cache payload (tools/fixtures/ocr_cache_synthetic/), read through the same loader.
+print("\nC-SYN  synthetic OCR-cache entries (a schedule + its extension, e-mails quoting policy data)")
+SYN = {}
+for p in sorted(glob.glob(os.path.join(_TOOLS, "fixtures", "ocr_cache_synthetic", "*.json"))):
+    d = json.load(io.open(p, encoding="utf-8"))
+    pages = cache_pages(d)
+    SYN[os.path.basename(p)[:-5]] = (LY.parse_document(os.path.basename(p)[:-5], pages), pages, d)
+ok(len(SYN) == 4 and all(d.get("synthetic") and d["pages"] and all(
+    pg.get("text") and pg.get("text") == pg.get("raw_ocr_text") for pg in d["pages"]) for _x, _p, d in SYN.values()),
+   "C-SYN four synthetic cache entries, each with its pages' text (never an empty transcription)")
+ok(all(lossless(doc, pages) and unit_partition(doc) for doc, pages, _d in SYN.values()),
+   "C-SYN every entry: raw untouched, pages tile, units partition the blocks")
+_pair = [SYN[k][0] for k in ("syn_schedule", "syn_extension") if k in SYN]
+ok(all("Policy No. : SYN-MCE-0001" in SYN[k][1][0]["text"][:400] for k in ("syn_schedule", "syn_extension"))
+   and sorted(d.role.role + "/" + str(d.role.subrole) for d in _pair) == ["endorsement/extension_of_policy", "schedule/None"],
+   "C-SYN the schedule stays a schedule and its extension (the same printed policy number) keeps endorsement / "
+   "extension_of_policy")
+_mail = SYN.get("syn_mail_intimation")
+ok(_mail is not None and re.search(r"\bFrom:.{0,200}\bSent:", _mail[1][0]["text"][:600], re.S)
+   and _mail[0].role.role != "schedule",
+   "C-SYN a claim-intimation e-mail quoting policy data never becomes a schedule (%s)"
+   % (_mail[0].role.role if _mail else "absent"))
+# KNOWN (found 2026-10-24, v2 only -- the P2 role is never computed under POLICY_ENGINE=v1): an
+# e-mail that forwards the policy particulars, with no claim words, scores as a schedule (a second
+# 'schedule' of the policy number it quotes). Shown on every run, never counted as a pass; its
+# correction belongs to a policy-engine pass (a P2 reopen moves the v2 reader's routing).
+_pm = SYN.get("syn_mail_particulars")
+print("  KNOWN  v2-only P2 limitation: an e-mail forwarding the policy particulars is read as '%s' "
+      "(expected: not a schedule)" % (_pm[0].role.role if _pm else "absent"))
 
 # ═══ D — Cases/ policy PDFs through the pipeline's own pdfplumber reader ═════
 print("\nD  Cases/ policy PDFs")

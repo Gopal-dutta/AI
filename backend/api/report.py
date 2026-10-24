@@ -84,12 +84,22 @@ def _save_workspace_report_locked(req: "ReportRequest", report: Dict[str, Any],
         # Preserve the original creation timestamp across updates.
         created_at = datetime.now().isoformat()
         revision = 1
+        history: List[Dict[str, Any]] = []
         if os.path.exists(path):
             try:
                 with open(path, encoding="utf-8") as f:
                     _prev = json.load(f) or {}
                 created_at = _prev.get("created_at", created_at)
                 revision = int(_prev.get("revision", 0)) + 1
+                # every earlier revision stays traceable: its immutable snapshot
+                # (generated_reports/report_<case>_<ts>.json) is what both renderers take
+                history = [h for h in (_prev.get("history") or []) if isinstance(h, dict)]
+                if _prev.get("snapshot"):
+                    _pf = _prev.get("fields") or {}
+                    history.append({"revision": _prev.get("revision"), "snapshot": _prev.get("snapshot"),
+                                    "updated_at": _prev.get("updated_at"),
+                                    "source_revision": str(_pf.get("source_revision") or "")[:16],
+                                    "narrative_asset": str(_pf.get(NARRATIVE_ASSET_KEY) or "")})
             except Exception:
                 pass
         payload = {
@@ -103,6 +113,7 @@ def _save_workspace_report_locked(req: "ReportRequest", report: Dict[str, Any],
             # report_<case>_<ts>.json snapshot it was rendered from.
             "revision": revision,
             "snapshot": report.get("snapshot", ""),
+            "history": history,
             # The editable state — fields hold the user's manual edits too.
             "fields": fields,
             "field_provenance": prov,
@@ -282,14 +293,100 @@ def _narrative_asset_path(session_id: str, report_type: str) -> str:
                         "%s.narrative.json" % rt)
 
 
+VISITS_BASIS_KEY = "_survey_visits_basis"
+
+
+def _visits_of(fields: Dict[str, Any]) -> List[Dict[str, Any]]:
+    try:
+        v = json.loads((fields or {}).get("_survey_visits") or "[]")
+    except (TypeError, ValueError):
+        return []
+    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
+
+
+def visits_basis(fields: Dict[str, Any]) -> str:
+    """The survey visits a narrative is written from ('25-07-2026|06-08-2026')."""
+    from backend.rag.survey_visits import basis
+    return basis(_visits_of(fields))
+
+
+def _visits_required(fields: Dict[str, Any]) -> Optional[str]:
+    """The visit basis a saved Fire narrative must carry to be current: only where TWO or
+    more visits are established (the narrative is then written visit-wise). None with one
+    visit or none: a narrative written before the visit rule stays current there."""
+    return visits_basis(fields) if len(_visits_of(fields)) >= 2 else None
+
+
+def _copy_visits_basis(values: Dict[str, Any]) -> str:
+    """The visit basis a saved copy was written from (a report copy: the visits it carried)."""
+    if VISITS_BASIS_KEY in (values or {}):
+        return str(values.get(VISITS_BASIS_KEY) or "")
+    return visits_basis(values) if (values or {}).get("_survey_visits") else ""
+
+
+def _archive_narrative_asset(session_id: str, report_type: str, reason: str) -> str:
+    """Keep the case's CURRENT narrative asset as a recoverable revision before anything
+    replaces it: reports/history/<TYPE>.<when>.narrative.json + one index line (id, when,
+    why, marker, source revision, sections). Never deletes, never rewrites a revision.
+    Returns the revision id ('' when there was no finished asset to keep)."""
+    path = _narrative_asset_path(session_id, report_type)
+    try:
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f) or {}
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(doc, dict) or not str(doc.get(NARRATIVE_ASSET_KEY) or "").strip():
+        return ""
+    try:
+        rt = str(report_type or "ILA").strip().upper()
+        rid = "%s.%s" % (rt, datetime.now().strftime("%Y%m%dT%H%M%S%f"))
+        hdir = os.path.join(os.path.dirname(path), "history")
+        os.makedirs(hdir, exist_ok=True)
+        from backend.rag.atomic_state import write_json
+        write_json(os.path.join(hdir, rid + ".narrative.json"), doc)
+        ipath = os.path.join(hdir, "index.json")
+        try:
+            with open(ipath, encoding="utf-8") as f:
+                index = json.load(f)
+        except (OSError, ValueError):
+            index = []
+        index = index if isinstance(index, list) else []
+        index.append({"id": rid, "at": datetime.now().isoformat(timespec="seconds"), "reason": reason,
+                      "marker": str(doc.get(NARRATIVE_ASSET_KEY) or ""),
+                      "source_revision": str(doc.get("source_revision") or ""),
+                      "sections": sorted(k for k in doc if not str(k).startswith("_")
+                                         and k not in (NARRATIVE_ASSET_KEY, "source_revision")
+                                         and str(doc.get(k) or "").strip())})
+        write_json(ipath, index)
+        return rid
+    except Exception as e:
+        log.warning("narrative asset not archived (%s): %s", report_type, e)
+        return ""
+
+
+def narrative_history(session_id: str, report_type: str) -> List[Dict[str, Any]]:
+    """The case's earlier narrative revisions of this report type, oldest first (a read)."""
+    try:
+        with open(os.path.join(os.path.dirname(_narrative_asset_path(session_id, report_type)),
+                               "history", "index.json"), encoding="utf-8") as f:
+            index = json.load(f)
+        return [r for r in index if isinstance(r, dict)] if isinstance(index, list) else []
+    except (OSError, ValueError):
+        return []
+
+
 def _write_narrative_asset(session_id: str, report_type: str,
                            fields: Dict[str, Any], keys) -> None:
     """Persist the generated asset (its keys + completion marker), atomically,
     the moment it exists -- inside the narrative lock, so a renderer waiting on
-    that lock reuses it instead of paying for a second, different one."""
+    that lock reuses it instead of paying for a second, different one. The asset it
+    replaces is kept first as a recoverable revision (reports/history)."""
     payload = {k: str(fields[k]) for k in keys if str(fields.get(k) or "").strip()}
     payload[NARRATIVE_ASSET_KEY] = str(fields.get(NARRATIVE_ASSET_KEY) or "")
     payload['source_revision'] = str(fields.get('source_revision') or '')
+    # the survey visits it was written from (a two-or-more-visit case re-reads it by them)
+    payload[VISITS_BASIS_KEY] = visits_basis(fields)
+    _archive_narrative_asset(session_id, report_type, "replaced by a new generation")
     gates = _narrative_gates(fields.get('_lifecycle_gates'))
     if gates:
         payload['_lifecycle_gates'] = json.dumps(gates, ensure_ascii=False)
@@ -333,18 +430,22 @@ def _merge_narrative_gates(fields: Dict[str, Any], raw) -> None:
 
 
 def _saved_narrative(session_id: str, report_type: str, keys,
-                     ref_no: str = "", department: str = "", source_revision: str = "") -> Dict[str, str]:
+                     ref_no: str = "", department: str = "", source_revision: str = "",
+                     visits: Optional[str] = None) -> Dict[str, str]:
     """Report-type-specific narrative persisted for THIS report type only.
 
     Reads the workspace report (FSR.json / ILA.json) first, then the field
     cache's per-report-type snapshot. Never reads the other report type. A source
     whose completion marker belongs to older narrative rules of this profile is
     not read at all; a reusable marker is returned under NARRATIVE_ASSET_KEY.
+    `visits`: where two or more survey visits are established (_visits_required), a copy
+    is current only when it was written from exactly those visits.
     """
     out: Dict[str, str] = {}
     def current(values):
         return (not source_revision or values.get('source_revision') == source_revision) and \
-               _marker_ok(values.get(NARRATIVE_ASSET_KEY), report_type, department)
+               _marker_ok(values.get(NARRATIVE_ASSET_KEY), report_type, department) and \
+               (visits is None or _copy_visits_basis(values) == visits)
     try:
         path = _workspace_report_path(session_id, report_type)
         if os.path.exists(path):
@@ -665,6 +766,7 @@ def narrative_state(session_id: str, report_type: str, department: str,
     keys = _narrative_keys(rt, department)
     ready = _finished(fields, keys) or all(str(fields.get(k) or "").strip() for k in keys)
     rev = str(fields.get("source_revision") or "")
+    need_visits = _visits_required(fields) if _is_fire_ila(department, rt) else None
     reason, superseded, gen_failed = "", {}, False
     for vals in _narrative_copies(session_id, rt, department,
                                   str(fields.get("ref_no") or fields.get("akg_ref") or "")):
@@ -681,6 +783,10 @@ def narrative_state(session_id: str, report_type: str, department: str,
         # a paid narrative on its own and take an autosave of the old text for an edit
         if not why and rev and str(vals.get("source_revision") or "") != rev:
             why = "SOURCE_REVISION_CHANGED"
+        if not why and need_visits is not None and _copy_visits_basis(vals) != need_visits:
+            # two or more survey visits are established: a copy written without them (or from
+            # other visits) is not the visit-wise narrative -- regenerated only on request
+            why = "SURVEY_VISITS_CHANGED"
         if not why:
             continue                       # a current copy
         reason = reason or why
@@ -785,7 +891,7 @@ _REVIEW_VIEW_KEYS = ("id", "kind", "code", "severity", "category", "section", "n
 
 def _release_review(report: Dict[str, Any], fields: Dict[str, Any], reported_conflicts: str,
                     edit_review: List[Dict[str, Any]], stmt_blockers: List[Dict[str, Any]],
-                    finalize: bool = False) -> Dict[str, Any]:
+                    finalize: bool = False, stale_edits: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Fire ILA, at generation: the release review over the report AS COMPOSED (the same
     gate as the conflicts, evidence_reconcile.confirmation_status). Every narrative
     finding and surveyor-edit review item, with its status, is recorded in
@@ -795,7 +901,8 @@ def _release_review(report: Dict[str, Any], fields: Dict[str, Any], reported_con
     from backend.rag.fire_evidence import FINDINGS_KEY as _FK, _jl as _fjl
     from backend.rag.evidence_reconcile import release_items, confirmation_status, CONFIRMATIONS_KEY
     findings = _fjl((((report or {}).get("fire_ila") or {}).get("values") or {}).get(_FK))
-    items = release_items((report or {}).get("raw_fields") or fields, findings, edit_review, stmt_blockers)
+    items = release_items((report or {}).get("raw_fields") or fields, findings, edit_review, stmt_blockers,
+                          stale_edits)
     st = confirmation_status({"_fact_conflicts": reported_conflicts}, fields.get(CONFIRMATIONS_KEY),
                              review=items)
     rel = report.setdefault("release", {})
@@ -818,8 +925,8 @@ def _release_review(report: Dict[str, Any], fields: Dict[str, Any], reported_con
 
 
 def fire_review_items(session_id: str, fields: Dict[str, Any], prov: Optional[Dict[str, Any]] = None,
-                      saved: Optional[Dict[str, Any]] = None, photos: Optional[List[str]] = None
-                      ) -> List[Dict[str, Any]]:
+                      saved: Optional[Dict[str, Any]] = None, photos: Optional[List[str]] = None,
+                      stale_edits: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
     """The Builder's view of the release review (a READ, Fire ILA): the report as generation
     will compose it from the HANDED fields with the surveyor's SAVED Builder values applied by
     the same rule (`_apply_builder_edits`: only a real edit, never an autosave of a handed or
@@ -842,7 +949,7 @@ def fire_review_items(session_id: str, fields: Dict[str, Any], prov: Optional[Di
         blockers = _SF.release_blockers(_SF.statement_views(view, p2))
     except Exception:
         blockers = []
-    items = release_items(view, _fjl(vals.get(_FK)), edits, blockers)
+    items = release_items(view, _fjl(vals.get(_FK)), edits, blockers, stale_edits)
     return confirmation_status(view, view.get(CONFIRMATIONS_KEY), review=items)["review"]
 
 
@@ -860,7 +967,8 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
         saved = _saved_narrative(
             req.session_id, rtype, keys,
             ref_no=str(fields.get("ref_no") or fields.get("akg_ref") or ""),
-            department=dept, source_revision=str(fields.get('source_revision') or ''))
+            department=dept, source_revision=str(fields.get('source_revision') or ''),
+            visits=_visits_required(fields) if _is_fire_ila(dept, rtype) else None)
         marker = saved.pop(NARRATIVE_ASSET_KEY, "")
         _merge_narrative_gates(fields, saved.pop('_lifecycle_gates', ''))
         for k, v in saved.items():
@@ -4394,7 +4502,10 @@ _JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
                       # the Fire source review, equipment evidence and property schedule
                       # (fire_source_review / fire_coverage): a formatted list is unreadable
                       # and its Release Review findings vanish
-                      "_fire_source_review_notes", "_fire_equipment_evidence", "_fire_property_schedule"}
+                      "_fire_source_review_notes", "_fire_equipment_evidence", "_fire_property_schedule",
+                      # the case's survey visits (survey_visits, a derived fact) and the
+                      # common narrative's evidence basis (report_prefetch)
+                      "_survey_visits", "_common_narrative_basis"}
 
 
 # ── Report style: source soft wraps + casing (report_text) ───────────────────
@@ -6037,6 +6148,16 @@ def compose_fire_ila(report: dict) -> dict:
               + f"{dos}, {presence}. The formal appointment from your "
                 f"office was received " + (f"vide email dated {appoint_mail}." if appoint_mail
                                           else f"on {appoint_rec}."))
+    # SURVEY VISITS: with two or more established (survey_visits), the later attendances are
+    # stated in date order after the first -- one visit (or none) leaves the paragraph as it was
+    _later = [v for v in _visits_of(raw)
+              if not ({tuple(d) for d in v.get("dates") or []}
+                      & {(x.year, x.month, x.day) for x in _dos_d})] if len(_visits_of(raw)) >= 2 else []
+    if _later and _dos_d:
+        _ds = [v["display"] for v in _later]
+        p1 += " Subsequently, we visited the %s again on %s." % (
+            "affected property" if (survey_loc or loc_conflict or not physical) else (premises or "affected premises"),
+            _ds[0] if len(_ds) == 1 else ", ".join(_ds[:-1]) + " and " + _ds[-1])
     p3 = _FIRE_PREAMBLE_P3 if physical else _FIRE_PREAMBLE_P3_NONPHYS
     p2 = fire_survey_acts(raw, report, physical, lkind == NON_PHYSICAL_LOSS)
     pre_edit = edited("fire_preamble")
@@ -7535,7 +7656,10 @@ _SERVER_DERIVED_KEYS = frozenset({
     "_statement_detected", "_appointment_evidence", "_incident_locations", "_claim_bill_check",
     "_survey_attendees", "_survey_attendees_text", "_untranslated_item_rows", "_event_times",
     "_narrative_support", "_fire_evidence_package", "_narrative_consistency",
-    "_fire_source_review_notes", "_fire_equipment_evidence", "_fire_property_schedule"})
+    "_fire_source_review_notes", "_fire_equipment_evidence", "_fire_property_schedule",
+    # the survey visits, the narrative's visit basis and the common narrative's evidence
+    # state are the server's own derived facts: an echo never replaces them
+    "_survey_visits", "_survey_visits_basis", "_common_narrative_basis", "_common_narrative_stale"})
 
 
 def _apply_builder_edits(req: "ReportRequest", fields: Dict[str, Any],
@@ -7628,9 +7752,16 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     # current prefetch already has, and the user's manual edits below, win.
     try:
         from backend.rag.field_cache import load_common_fields as _fc_load
+        from backend.rag.report_prefetch import field_cache_current
+        from backend.rag.repo_narrative import COMMON_NARRATIVE_KEYS as _cn_keys
         _ref_for_cache = fields.get("ref_no", "") or fields.get("akg_ref", "")
-        if _ref_for_cache:
-            _fill_from_field_cache(fields, prov, _fc_load(_ref_for_cache) or {})
+        # only a cache saved from the documents this report is built from; never a common
+        # narrative section (the prefetch's own, bound to its evidence revision) -- a blank
+        # left by fresh evidence is never filled with an earlier report's value
+        if _ref_for_cache and field_cache_current(_ref_for_cache, req.session_id,
+                                                  prefetch.get("evidence_inventory")):
+            _fill_from_field_cache(fields, prov, {k: v for k, v in (_fc_load(_ref_for_cache) or {}).items()
+                                                  if k not in _cn_keys})
     except Exception as _e:
         log.debug("Field cache load skipped: %s", _e)
 
@@ -7654,10 +7785,16 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     from backend import strict_runtime as SR
     SR.checkpoint(req.session_id)
 
+    # the surveyor's saved edits made against EARLIER evidence (named, never replaced),
+    # read against the fields as handed -- before this request's edits are applied
+    _stale_edits = stale_edit_review(req.session_id, req.department, req.report_type, dict(fields), dict(prov))
     if req.manual_fields:
         _user_keys = _apply_builder_edits(req, fields, prov, req.manual_fields)
     else:
         _user_keys = []
+    if _stale_edits:
+        fields["_coverage_notes"] = _replace_notes(fields.get("_coverage_notes"), (STALE_EDIT_TAG,),
+                                                   _stale_edit_notes(_stale_edits))
     fields = (_fire_fmt(fields, as_typed=set(_user_keys)) if _is_fire_ila(req.department, req.report_type)
               else _apply_fmt(fields, as_typed=set(_user_keys)))
     clean_obs = {k:_strip_md(str(obs.get(k) or fields.get(k,"")))
@@ -7797,6 +7934,8 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
         "confirmations": [dict(c["confirmation"], note=c["note"]) for c in _release["conflicts"]
                           if c.get("confirmation")],
         "rejected_confirmations": _release["rejected"]}
+    # edits made against earlier evidence: recorded with every report (Fire ILA: in the release review)
+    report["release"]["stale_edits"] = _stale_edits
     if _is_fire_ila(req.department, req.report_type):
         report["release"]["statement_blockers"] = _stmt_blockers
         report["release"]["narrative_edit_review"] = _edit_review
@@ -7820,7 +7959,7 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
         # text -- through the SAME attributed records as the conflicts. A CRITICAL or MAJOR
         # item with no valid record leaves the report a draft; a FINAL issue is refused.
         _release_review(report, fields, _reported_conflicts, _edit_review, _stmt_blockers,
-                        finalize=bool(req.finalize))
+                        finalize=bool(req.finalize), stale_edits=_stale_edits)
     try:
         from backend.rag.fact_audit import evaluate_ledger, gate_summary
         _ledger = json.loads(report['raw_fields'].get('_canonical_fact_ledger') or '[]')
@@ -7851,9 +7990,14 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     # common fields will be loaded from this cache instead of re-extracted.
     try:
         from backend.rag.field_cache import save_fields as _fc_save
+        from backend.rag.ingestion import inventory_digest
         _ref = fields.get("ref_no", "") or report.get("ref_no", "")
+        _inv = prefetch.get("evidence_inventory")
         if _ref:
-            _fc_save(_ref, req.report_type, fields, prov)
+            # with the evidence these fields were derived from: a later prefetch reuses
+            # them only while the case holds the same documents
+            _fc_save(_ref, req.report_type, fields, prov,
+                     evidence_digest=inventory_digest(_inv) if isinstance(_inv, dict) else "")
     except Exception as _e:
         log.debug("Field cache save skipped: %s", _e)
 
@@ -12021,6 +12165,12 @@ def get_prefetch_status(session_id: str, report_type: str = "",
         return {"prefetch": {"status": "confirmation_required", "profile": state}}
     department, _rtype, sub_type = prof
     pf = IngestionPipeline(session_id).get_report_prefetch(department) or {"status":"not_started"}
+    if pf.get("fields") or pf.get("status") == "ready":
+        # whether the case's documents are still the ones this state was built from, and
+        # which common narrative sections were written from earlier evidence (a read)
+        pf = dict(pf, evidence=evidence_state(session_id, pf),
+                  common_narrative_stale=[k for k in str((pf.get("fields") or {}).get(
+                      "_common_narrative_stale") or "").split(",") if k])
     if pf.get("fields"):
         _f = pf["fields"]
         _sup: Dict[str, List[str]] = {}
@@ -12054,6 +12204,16 @@ def get_prefetch_status(session_id: str, report_type: str = "",
             _f = fire_builder_fields(_f, pf.get("field_provenance") or {}, _case_photos(session_id))
             _f = _saved_edit_review(session_id, department, report_type, _f,
                                     pf.get("field_provenance") or {}, _sup)
+        _stale_edits: List[Dict[str, Any]] = []
+        if pf.get("status") == "ready" and report_type:
+            # the surveyor's edits made against EARLIER evidence: printed as typed, named for review
+            _stale_edits = stale_edit_review(session_id, department, report_type, _f,
+                                             pf.get("field_provenance") or {})
+            if _stale_edits:
+                _f = dict(_f, _coverage_notes=_replace_notes(_f.get("_coverage_notes"), (STALE_EDIT_TAG,),
+                                                             _stale_edit_notes(_stale_edits)))
+            pf = dict(pf, stale_edits=_stale_edits)
+        if pf.get("status") == "ready" and _is_fire_ila(department, report_type):
             if "material_conflicts" in pf:   # incl. the API display conflicts
                 from backend.rag.evidence_reconcile import material_conflicts as _mc2
                 pf = dict(pf, material_conflicts=_mc2(_f))
@@ -12063,7 +12223,8 @@ def get_prefetch_status(session_id: str, report_type: str = "",
                     from backend.db.user_overrides_db import get_overrides as _go, report_fields as _rf
                     _saved = _rf(_go(session_id) or {}, department, report_type)
                     pf = dict(pf, review_items=fire_review_items(session_id, _f, pf.get("field_provenance") or {},
-                                                                 _saved, _case_photos(session_id)),
+                                                                 _saved, _case_photos(session_id),
+                                                                 stale_edits=_stale_edits),
                               revision_enabled=revision_enabled(), revision_cap_usd=_revision_cap())
                 except Exception as _rie:
                     log.warning("release review view skipped: %s", _rie)
@@ -12097,6 +12258,48 @@ def _saved_edit_review(session_id: str, department: str, report_type: str,
         return fields
 
 
+STALE_EDIT_TAG = "MANUAL_EDIT_EVIDENCE_CHANGED"
+
+
+def stale_edit_review(session_id: str, department: str, report_type: str, fields: Dict[str, Any],
+                      prov: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+    """[{key, label, value, edited_at}] -- the surveyor's GENUINE saved edits (the rule generation
+    applies: _apply_builder_edits) made against EARLIER evidence than the derived state now holds
+    (their recorded source revision is not the current one). They print as typed -- a surveyor's
+    decision is never replaced -- and are named for review. An edit saved before the revision was
+    recorded has no known basis and is not named. A read, zero AI."""
+    try:
+        from backend.db.user_overrides_db import get_overrides, report_fields
+        cur = str((fields or {}).get("source_revision") or "")
+        state = get_overrides(session_id) or {}
+        profile = str(department or "Engineering").strip().casefold() + ":" + str(report_type or "ILA").upper()
+        ep = (state.get("field_edit_provenance") or {}).get(profile) or {}
+        saved = report_fields(state, department, report_type)
+        cand = {k: v for k, v in saved.items()
+                if not str(k).startswith("_") and k not in _SERVER_DERIVED_KEYS and str(v or "").strip()
+                and isinstance(ep.get(k), dict) and ep[k].get("source_revision")
+                and ep[k]["source_revision"] != cur}
+        if not (cur and cand):
+            return []
+        view = dict(fields or {})
+        p2 = {k: (dict(v) if isinstance(v, dict) else v) for k, v in (prov or {}).items()}
+        typed = _apply_builder_edits(ReportRequest(session_id=session_id, department=department,
+                                                   report_type=report_type), view, p2,
+                                     dict(cand, _fire_seed=view.get("_fire_seed", "")))
+        return [{"key": k, "label": k.replace("_", " ").strip(), "value": str(cand[k]),
+                 "edited_at": str(ep[k].get("edited_at") or "")} for k in typed if k in cand]
+    except Exception as e:
+        log.debug("stale edit review skipped: %s", e)
+        return []
+
+
+def _stale_edit_notes(stale: List[Dict[str, Any]]) -> List[str]:
+    return ["%s: %s was edited%s against earlier evidence - the case's documents changed since - it prints as "
+            "you typed it - review it against the new documents" % (
+                STALE_EDIT_TAG, e["label"], (" on " + e["edited_at"].replace("T", " ")) if e.get("edited_at") else "")
+            for e in stale or []]
+
+
 def _saved_superseded_keys(session_id: str, department: str, report_type: str,
                            superseded: Dict[str, List[str]]) -> List[str]:
     """Keys whose value the Builder SAVED is a superseded model copy (an autosave,
@@ -12123,6 +12326,12 @@ def prepare_report_narrative(session_id: str, report_type: str = "ILA",
     department, report_type, sub_type = _profile_or_409(session_id, department, report_type, sub_type)
     pf = IngestionPipeline(session_id).get_report_prefetch(department) or {}
     if pf.get("status") == "ready" and pf.get("fields"):
+        # the COMMON sections written from earlier evidence (About the Insured ...) are
+        # rewritten by this same explicit action, from all the current documents, so the
+        # narrative it prepares is wholly fresh (report_prefetch.regenerate_common_narrative)
+        from backend.rag.report_prefetch import regenerate_common_narrative
+        if regenerate_common_narrative(session_id, department, sub_type):
+            pf = IngestionPipeline(session_id).get_report_prefetch(department) or pf
         # `regenerate`: the surveyor's explicit rewrite of a CURRENT narrative (a
         # stale or missing one is written by this call anyway); billed, never a read
         _ensure_report_type_narrative(session_id, pf["fields"], report_type, sub_type,
@@ -12332,6 +12541,17 @@ def revise_report_narrative(session_id: str, req: NarrativeRevisionRequest):
     return revise_fire_narrative(session_id, req)
 
 
+@router.get("/report/prefetch/{session_id}/plan")
+def reextract_plan_view(session_id: str, department: str = "", report_type: str = "ILA", sub_type: str = ""):
+    """A READ: what an explicit Re-Extract would re-read, reuse and rewrite, with its estimated
+    cost (report_prefetch.reextract_plan) -- no provider call, no OCR, nothing written."""
+    from backend.rag.report_prefetch import reextract_plan
+    prof, state = resolve_report_profile(session_id, department, report_type, sub_type)
+    if prof is None:
+        return {"status": "confirmation_required", "profile": state}
+    return reextract_plan(session_id, prof[0])
+
+
 @router.post("/report/prefetch/{session_id}/refresh")
 def refresh_prefetch(session_id: str, background_tasks: BackgroundTasks,
                      department: str="", report_type: str="ILA", sub_type: str="",
@@ -12349,12 +12569,37 @@ def refresh_prefetch(session_id: str, background_tasks: BackgroundTasks,
     from backend.rag.ingestion import IngestionPipeline
     # a billed run is never started on a guessed format
     department, report_type, sub_type = _profile_or_409(session_id, department, report_type, sub_type)
+    pipe = IngestionPipeline(session_id)
+    cur = pipe.get_report_prefetch(department) or {}
     if not force:
-        cur = IngestionPipeline(session_id).get_report_prefetch(department) or {}
-        if cur.get("status") == "ready":
+        # a ready derived state is reused -- unless the case's documents changed since it
+        # was built (a document added, replaced or removed): opening the Builder then
+        # re-derives the facts from ALL of them (no paid narrative on a case with a report)
+        if cur.get("status") == "ready" and evidence_state(session_id, cur)["status"] != "changed":
             return {"status": "ready", "started": False}
-    background_tasks.add_task(precompute_report_assets, session_id, None, True, department, report_type, sub_type)
+    if cur.get("status") == "ready":
+        # marked before this answer: a read between the answer and the run's own start must
+        # not hand the Builder the data this run replaces as its result (the previous fields
+        # stay readable meanwhile; a failed run restores them as they were)
+        pipe.set_report_prefetch(dict(cur, status="running"), profile=department)
+    background_tasks.add_task(precompute_report_assets, session_id, None, True, department, report_type, sub_type,
+                              "reextract" if force else "open")
     return {"status":"running","started":True}
+
+
+def evidence_state(session_id: str, prefetch: Dict[str, Any]) -> Dict[str, Any]:
+    """{status, changes, documents} -- whether the case's ACTIVE documents are the ones the
+    derived state was built from (its `evidence_inventory`): 'current', 'changed' (with the
+    documents added / removed / replaced since) or 'unknown' (a state from before the
+    inventory was kept). Documents not processed (pending / failed) are listed. A READ."""
+    from backend.rag.ingestion import active_documents, inactive_documents, inventory_changes, inventory_of
+    now = inventory_of(active_documents(session_id))
+    before = (prefetch or {}).get("evidence_inventory")
+    ch = inventory_changes(before if isinstance(before, dict) else None, now)
+    status = ("unknown" if not isinstance(before, dict) else
+              "changed" if any(ch.values()) else "current")
+    return {"status": status, "changes": ch, "documents": len(now),
+            "not_processed": inactive_documents(session_id)}
 
 @router.post("/report/jobs/start")
 def start_report_job(req: ReportJobStartRequest, background_tasks: BackgroundTasks):

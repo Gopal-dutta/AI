@@ -153,11 +153,15 @@ def _setup() -> None:
         # Sub-type only selects WHICH project fields are shown — the repo and
         # the exact-fill are sub-type independent, so a ready prefetch is
         # reusable and must not trigger a billed re-extraction.
-        prefetch = ws.ready_prefetch(rtype, sub, dept, ws.get_prefetch(rtype, sub, dept))
-        if prefetch.get("status") == "ready":
+        prefetch = ws.get_prefetch(rtype, sub, dept)
+        if prefetch.get("status") == "ready" and (prefetch.get("evidence") or {}).get("status") != "changed":
+            prefetch = ws.ready_prefetch(rtype, sub, dept, prefetch)
+        if prefetch.get("status") == "ready" and (prefetch.get("evidence") or {}).get("status") != "changed":
             ws.adopt_prefetch(prefetch)
             st.session_state.rb_prefetch_status = "ready"
         else:
+            # not prepared yet, or prepared from other documents than the case holds now: the
+            # facts are re-derived from ALL of them first (no narrative is paid for by opening)
             ws.start_prefetch(dept, rtype, sub)
             st.session_state.rb_prefetch_status = "running"
         st.rerun()
@@ -490,7 +494,79 @@ def _setup_bar(dept: str, rtype: str, sub: str) -> None:
 _NARRATIVE_REASON = {
     "SOURCE_REVISION_CHANGED": "the case evidence changed after it was written",
     "NARRATIVE_RULES_CHANGED": "it was written under earlier narrative rules",
+    "SURVEY_VISITS_CHANGED": "it was written before the survey visits now on record were taken into account",
 }
+_COMMON_LABEL = {"about_the_insured": "About the Insured", "preamble": "the Preamble",
+                 "item_description": "the item description", "page1_survey_brief": "the page-1 survey brief",
+                 "project_description": "the project details", "affected_items_specification":
+                 "the affected-items specification"}
+
+
+def reextract_confirm(dept: str, rtype: str, sub: str, key: str) -> bool:
+    """The explicit Re-Extract, in two steps: what it would do and its ESTIMATED cost (a read,
+    nothing runs), then the surveyor's confirmation. Returns True when it was started."""
+    plan = st.session_state.get("_reextract_plan")
+    if plan is None:
+        if st.button("Re-Extract (AI) — re-read the case", key=f"{key}_plan",
+                     help="Shows what will be re-read and its estimated cost first; nothing runs yet."):
+            st.session_state["_reextract_plan"] = ws.reextract_plan(dept, rtype, sub) or {}
+            st.rerun()
+        return False
+    est = plan.get("estimate")
+    if not isinstance(est, dict) or plan.get("error") or est.get("price_basis") == "unknown":
+        # unknown cost is never shown as zero: a plan that could not be read (or priced) says so
+        st.warning("The Re-Extract plan could not be read%s: what it would re-read and its AI cost are "
+                   "UNKNOWN (not zero). Confirm only if you accept a billed re-read of the new or changed "
+                   "documents." % ((" (%s)" % str(plan["error"])[:160]) if plan.get("error") else ""))
+    else:
+        st.markdown("**Re-Extract plan** — %d document(s) in the case" % int(plan.get("documents") or 0))
+        st.caption("Read again (new or replaced): %s" % (", ".join(plan.get("read") or []) or "none"))
+        st.caption("Reused as already read (no OCR, no embedding, no AI): %d document(s)"
+                   % len(plan.get("reused") or []))
+        if plan.get("retry_incomplete"):
+            st.caption("Pages an earlier reading left incomplete, read again: " + ", ".join(plan["retry_incomplete"]))
+        if plan.get("common_narrative"):
+            st.caption("Rewritten from all the documents: " + ", ".join(
+                _COMMON_LABEL.get(k, k) for k in plan["common_narrative"]))
+        st.caption("Every report fact is then re-derived from ALL the documents. Estimated AI cost: about USD %.3f "
+                   "(%d extraction and %d narrative call(s), %s rates) — an estimate, not an invoice.%s Your edits "
+                   "are kept; the report narrative is rewritten only when you ask."
+                   % (float(est.get("usd") or 0), int(est.get("extraction_calls") or 0),
+                      int(est.get("narrative_calls") or 0), est.get("price_basis") or "configured",
+                      (" The text length of %s is not known, so its share is a rough allowance."
+                       % ", ".join(est["text_length_unknown"])) if est.get("text_length_unknown") else ""))
+    c1, c2 = st.columns(2)
+    if c1.button("Confirm Re-Extract", key=f"{key}_go", type="primary", use_container_width=True):
+        st.session_state.pop("_reextract_plan", None)
+        ws.start_prefetch(dept, rtype, sub, force=True)
+        return True
+    if c2.button("Cancel", key=f"{key}_cancel", use_container_width=True):
+        st.session_state.pop("_reextract_plan", None)
+        st.rerun()
+    return False
+
+
+def _evidence_notice(dept: str, rtype: str, sub: str) -> None:
+    """The case's documents are no longer the ones this report data was built from (a
+    document added, replaced or removed since): say which, and offer the explicit
+    Re-Extract. A document whose upload was not processed is named too."""
+    if st.session_state.rb_prefetch_status != "ready":
+        return
+    ev = st.session_state.get("rb_evidence") or {}
+    ch = ev.get("changes") or {}
+    for d in ev.get("not_processed") or []:
+        st.warning("%s is not used in the report: %s. Upload it again to include it." % (
+            d.get("name"), "its upload is still being processed or was interrupted"
+            if d.get("status") == "pending" else "its text could not be read (%s)" % (d.get("error") or "unreadable")))
+    if ev.get("status") != "changed":
+        return
+    bits = [("added", "added"), ("replaced", "replaced"), ("removed", "removed")]
+    st.warning("The case's documents changed after this report data was prepared — " + "; ".join(
+        "%s: %s" % (lbl, ", ".join(ch[k])) for k, lbl in bits if ch.get(k))
+        + ". Re-Extract to re-derive every fact from all the documents.")
+    if reextract_confirm(dept, rtype, sub, "rb_ev_reextract"):
+        st.session_state.rb_prefetch_status = "running"
+        st.rerun()
 
 
 def _narrative_notice(dept: str, rtype: str, sub: str) -> None:
@@ -505,7 +581,13 @@ def _narrative_notice(dept: str, rtype: str, sub: str) -> None:
     nar = st.session_state.get("rb_narrative") or {}
     status, failure = nar.get("status"), nar.get("failure") or {}
     failed = bool(failure) or nar.get("reason") == "GENERATION_FAILED"
-    if status not in ("stale", "missing") and not failed:
+    common = [k for k in st.session_state.get("rb_common_stale") or []]
+    if common and status == "ready" and not failed:
+        names = ", ".join(_COMMON_LABEL.get(k, k) for k in common)
+        st.warning("%s was written from earlier evidence (the case's documents changed since) and is shown as "
+                   "it was. Regenerate the narrative to rewrite it from all the documents."
+                   % (names[:1].upper() + names[1:]))
+    if status not in ("stale", "missing") and not failed and not common:
         return
     if failed:
         st.warning("The last attempt to prepare this report's narrative did not complete: the AI "
@@ -518,14 +600,16 @@ def _narrative_notice(dept: str, rtype: str, sub: str) -> None:
         st.warning("The saved report narrative is not used: "
                    + _NARRATIVE_REASON.get(nar.get("reason"), "it is out of date")
                    + ". Its sections stay empty until you regenerate it.")
-    else:
+    elif status == "missing":
         st.info("This report's narrative has not been prepared yet.")
     c1, _ = st.columns([2, 5])
     if c1.button("Prepare narrative (AI)" if status == "missing" else "Regenerate narrative (AI)",
                  key="rb_narrative_regen", use_container_width=True,
                  help="One billed AI step. Sections you edited are kept as you wrote them."):
         with st.spinner("Writing the report narrative..."):
-            kept = ws.refresh_narrative(rtype, sub, dept, regenerate=(status == "ready"))
+            # a current report narrative is kept when only a common section is stale: the
+            # same explicit action rewrites what is stale and nothing else
+            kept = ws.refresh_narrative(rtype, sub, dept, regenerate=(status == "ready" and not common))
         if kept:
             st.session_state["_narrative_kept"] = kept
         st.rerun()
@@ -544,6 +628,7 @@ def _workspace() -> None:
         ws.restore_superseded()
 
     _setup_bar(dept, rtype, sub)
+    _evidence_notice(dept, rtype, sub)
     _narrative_notice(dept, rtype, sub)
 
     if st.session_state.rb_prefetch_status != "ready":
