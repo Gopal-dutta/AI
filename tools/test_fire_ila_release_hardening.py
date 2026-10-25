@@ -935,16 +935,15 @@ ok(_m["honest"]["insurer_address"] == "4th Floor, Qz Towers, Station Road, Qzpur
    "appointment first")
 
 
-def norm_print(t, sid, names):
+def norm_print(t, sid):
     t = str(t or "").replace(sid, "SID")
-    for fn in names.values():
-        t = t.replace(fn, "").replace(os.path.splitext(fn)[0], "")
+    # A file named Statement.txt must not erase genuine editorial speaker labels.
+    # File-name leakage is checked independently below; compare all report words.
     return re.sub(r"\s+", " ", t).strip()
 
 
 for fmt in ("docx", "pdf"):
-    _texts = {k: norm_print(RUNS[k][fmt], "rh_real_" + k, n) for k, n in
-              (("honest", HONEST), ("swapped", SWAPPED), ("reversed", REVERSED))}
+    _texts = {k: norm_print(RUNS[k][fmt], "rh_real_" + k) for k in RUNS}
     _i = next((i for i, (x, y) in enumerate(zip(_texts["honest"], _texts["reversed"])) if x != y), None)
     ok(_texts["honest"] == _texts["swapped"] == _texts["reversed"],
        "F8 the %s prints the same report under every naming / order (first difference near %r)"

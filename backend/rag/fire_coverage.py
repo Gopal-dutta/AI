@@ -14,7 +14,7 @@ def categories(text):
         "building": r"\b(?:building|roof|roofing|shed|wall|structur\w*)\b",
         "stock": r"\b(?:stocks?|raw materials?|finished goods|goods in process|stock in process|merchandise)\b",
         "contents": r"\b(?:contents?|furniture|fixtures?|fittings?|partitions?|hand tools?)\b",
-        "plant/machinery": r"\b(?:plant|machiner\w*|machines?|computers?|servers?|equipment|controllers?|panels?|modules?|wiring|cables?)\b",
+        "plant/machinery": r"\b(?:plant|machiner\w*|machines?|computers?|servers?|equipment|inverters?|controllers?|panels?|modules?|wiring|cables?)\b",
     }
     return [name for name, pattern in rules.items() if re.search(pattern, str(text or ""), re.I)] or ["other assets"]
 
@@ -66,13 +66,14 @@ def assessment(fields, item_names, fallback_rows=()):
     return out
 
 
-def preliminary_text(fields, item_names, fallback_rows=()):
+def preliminary_text(fields, item_names, fallback_rows=(), label_formatter=None):
     mapped = assessment(fields, item_names, fallback_rows)
     if not mapped:
         return ""
     lines = []
     for row in mapped:
-        possible = row["potential_schedule_entries"]
+        possible = [label_formatter(label) if label_formatter else label
+                    for label in row["potential_schedule_entries"]]
         lines.append("%s (%s): %s" % (row["item"], ", ".join(row["property_categories"]),
                      "potentially relevant scheduled cover is " + ", ".join(possible) if possible
                      else "allocation to a scheduled insured category requires confirmation"))

@@ -5340,6 +5340,41 @@ def _statement_blocks(sec: Dict[str, Any]) -> List[Dict[str, Any]]:
              "quote": list((sec or {}).get("quote") or [])}]
 
 
+def _statement_presentation(sec: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Shared Word/PDF presentation; records, edits and review gates stay separate.
+
+    Labels are editorial paragraphs, never part of a source statement. All review
+    notices precede the single quotation, including notices for later speakers.
+    """
+    blocks = _statement_blocks(sec)
+    quoted = [b for b in blocks if b.get("quote")]
+    multiple = len(quoted) > 1
+    intro, notices = [], []
+    for b in blocks:
+        for line in b.get("intro") or []:
+            if str(line).strip():
+                line = str(line).strip()
+                if multiple and b.get("intro_edited") is False:
+                    from backend.rag.statement_fidelity import _QUOTED_AS_UNDER
+                    line = line.removesuffix(", " + _QUOTED_AS_UNDER).rstrip(".,") + "."
+                intro.append(line)
+        for line in b.get("note") or []:
+            if str(line).strip():
+                prefix = (str(b.get("label") or "Statement") + " ") if multiple else ""
+                notices.append({"kind": "note", "text": prefix + str(line)})
+    if multiple and intro:
+        intro.append("The statements are reproduced below:")
+    out = ([{"kind": "intro", "text": " ".join(intro)}] if intro else []) + notices
+    if quoted:
+        out.append({"kind": "marker", "text": "Quote"})
+        for index, b in enumerate(quoted, 1):
+            if multiple:
+                out.append({"kind": "speaker", "text": b.get("label") or "Statement %d:" % index})
+            out.extend({"kind": "testimony", "text": q} for q in b["quote"])
+        out.append({"kind": "marker", "text": "Unquote"})
+    return out
+
+
 def _fire_shop(business: str) -> str:
     """TYPE OF SHOP from the insured's business as the evidence states it:
     'textile dyeing business' -> 'Textile Dyeing'. At most three words; "" when none."""
@@ -6356,6 +6391,10 @@ def compose_fire_ila(report: dict) -> dict:
         # state stays in the block, the Builder's Statement review and the release gate, which
         # refuses a FINAL issue until the explicit approval -- never an approval by omission.
         stmt_blocks.append({"intro": intro, "note": notes, "quote": quote, "content": v["content"],
+                            "intro_edited": bool(intro_e),
+                            "label": ("Statement of " + _SF.maker_description(_mrec, insured_name, v["text"]) + ":"
+                                      if _SF.maker_description(_mrec, insured_name, v["text"])
+                                      else "Statement %d (maker not identified):" % (len(stmt_blocks) + 1)),
                             "verification": v["verification"], "draft": bool(v["draft"]),
                             "statement_id": _SF.record_id(srec)})
         rec("Statement of Eyewitness" + (" %d" % (v["index"] + 1) if v["index"] else ""), "\n\n".join(quote),
@@ -6643,19 +6682,21 @@ def compose_fire_ila(report: dict) -> dict:
         prop_src = ("POLICY+DETERMINISTIC", "applicable sum insured rows (si_decision) + affected "
                     "items; incident-site conflict (_incident_locations)", "deterministic_template")
     elif si_rows and (items or affected_names):
-        # No item-level match and no definition verdict, but the applicability
-        # engine DID establish which section of the schedule responds to this
-        # loss: state that, with its figure, and leave the definition question
-        # open rather than answering it.
+        # Selected SI rows can describe the whole scheduled risk. Their presence
+        # does not establish that every property category responds to this loss.
+        # Keep the SI table intact; allocate only the actual damaged property.
+        from backend.rag.fire_coverage import preliminary_text
         _what = items or affected_names
+        _names = [str(r.get("item") or "").strip() for r in aff_rows if str(r.get("item") or "").strip()]
+        _names = _names or [x.strip() for x in _what.split(",") if x.strip()]
         _secs = [f"‘{_fire_label(r.get('description'))}’ (Sum Insured {fmt_money(r.get('amount'))})"
                  for r, c in zip(si_rows, counted) if c and _gc(r.get("description")).strip()]
-        prop_txt = (f"The claim has been lodged for {_what}. As per the policy schedule, the "
-                    f"cover applicable to this loss is " + " and ".join(_secs) + ". Whether the "
-                    f"claimed property comes within the definition and terms of this cover is "
-                    f"subject to verification of the policy wording.")
-        prop_src = ("POLICY+DETERMINISTIC", "applicable sum insured rows (si_decision) + "
-                    "affected items", "deterministic_template")
+        prop_txt = (f"The claim has been lodged for {_what}. The policy schedule lists "
+                    + " and ".join(_secs) + ". These scheduled entries do not establish that "
+                    "all of these property sections apply to this loss. "
+                    + preliminary_text(raw, _names, si_rows, label_formatter=_fire_label))
+        prop_src = ("POLICY+DETERMINISTIC", "per-item potential schedule allocation; selected SI "
+                    "rows alone do not establish property applicability", "deterministic_template")
     elif prim_items and (_blines or items):
         # No applicable row, no definition verdict -- but the policy schedule's own
         # items are known (policy_particulars). Affected property is related to an
@@ -6943,7 +6984,7 @@ def compose_fire_ila(report: dict) -> dict:
             if r["label"] == "AFFECTED ITEMS":
                 # a condition the claim list RECORDS is not our observation: the
                 # column says what it is (the surveyor's own table keeps its header)
-                r["items_table"] = _AI.table(aff_rows, headers=(
+                r["items_table"] = _AI.table(aff_rows, normalize_count_units=True, headers=(
                     {"condition": _AI.RECORDED_CONDITION_HEADER}
                     if src_rows and not rows_edit and all(
                         str(x.get("condition_basis") or "") == "as_recorded" for x in aff_rows) else None))
@@ -8653,19 +8694,20 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths, first_fr
             flows = [bullet_para("• " + t(x), st_obb, st_ob)
                      for x in sec["items"]]
         elif kind == "statement":
-            # One block per maker: the attribution, any status note (a DRAFT label
-            # sits here, OUTSIDE the quotation, in red), then Quote, the complete
-            # statement paragraph by paragraph, Unquote.
             flows, keep = [], []
-            for b in _statement_blocks(sec):
-                flows += [Paragraph(t(ln), st_j) for ln in b.get("intro") or [] if str(ln).strip()]
-                flows += [Paragraph(f'<b><font color="{FIRE_USER_FILL_HEX}">{t(ln)}</font></b>', S["body"])
-                          for ln in b.get("note") or [] if str(ln).strip()]
-                if b.get("quote"):
-                    keep.append(len(flows) + 1)      # its band row: "Quote" keeps its first line
-                    flows.append(Paragraph("<b><i><u>Quote</u></i></b>", S["body"]))
-                    flows += [Paragraph(f"<i>{t(q)}</i>", st_j) for q in b["quote"]]
-                    flows.append(Paragraph("<b><i><u>Unquote</u></i></b>", S["body"]))
+            for entry in _statement_presentation(sec):
+                k, ln = entry["kind"], entry["text"]
+                if k == "marker":
+                    if ln == "Quote":
+                        keep.append(len(flows) + 1)
+                    flows.append(Paragraph(f"<b><i><u>{ln}</u></i></b>", S["body"]))
+                elif k == "speaker":
+                    keep.append(len(flows) + 1)
+                    flows.append(Paragraph(f"<b>{t(ln)}</b>", S["body"]))
+                elif k == "note":
+                    flows.append(Paragraph(f'<b><font color="{FIRE_USER_FILL_HEX}">{t(ln)}</font></b>', S["body"]))
+                else:
+                    flows.append(Paragraph(f"<i>{t(ln)}</i>" if k == "testimony" else t(ln), st_j))
             # "Quote" never ends a page without the statement.
             E += _band(sec["title"], flows, keep_with_next=tuple(keep)) + [Spacer(1, 3 * mm)]
             continue
@@ -10831,20 +10873,20 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
                 r = p.add_run(word)
                 _set_font(r, bold=True, italic=True)
                 r.underline = True
-            # the PDF's twin: attribution, status note (red, outside the quotation),
-            # Quote, the complete statement, Unquote -- one block per maker
-            for b in _statement_blocks(s):
-                for ln in b.get("intro") or []:
-                    if str(ln).strip():
-                        runs(cp(), ln)
-                for ln in b.get("note") or []:
-                    if str(ln).strip():
-                        _set_font(cp(align=AL.LEFT).add_run(_annex_apply(ln)), bold=True, color=RED)
-                if b.get("quote"):
-                    mark("Quote")
-                    for q in b["quote"]:
-                        _set_font(cp().add_run(q), italic=True)
-                    mark("Unquote")
+            for entry in _statement_presentation(s):
+                k, ln = entry["kind"], entry["text"]
+                if k == "marker":
+                    mark(ln)
+                elif k == "speaker":
+                    p = cp(align=AL.LEFT)
+                    p.paragraph_format.keep_with_next = True
+                    _set_font(p.add_run(ln), bold=True)
+                elif k == "note":
+                    _set_font(cp(align=AL.LEFT).add_run(_annex_apply(ln)), bold=True, color=RED)
+                elif k == "testimony":
+                    _set_font(cp().add_run(ln), italic=True)
+                else:
+                    runs(cp(), ln)
         else:                                                   # subsections
             for sub in s["subsections"]:
                 p = cp(align=AL.LEFT, after=2)

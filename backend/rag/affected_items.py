@@ -237,16 +237,19 @@ def widths(cols: List[str]) -> List[float]:
 SNO_MIN = 0.09
 
 
-def cell(r: Dict[str, Any], col: str, cols: List[str]) -> str:
+def cell(r: Dict[str, Any], col: str, cols: List[str], normalize_count_units: bool = False) -> str:
     if col == "specification":
         loc = _s(r.get("location")) if "location" not in cols else ""
         v = ", ".join(x for x in (loc, _s(r.get("specification"))) if x)
     else:
         v = _s(r.get(col))
+    if col == "quantity" and normalize_count_units:
+        v = display_count_units(v)
     return v or DASH
 
 
-def table(rows: List[Dict[str, Any]], headers: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+def table(rows: List[Dict[str, Any]], headers: Optional[Dict[str, str]] = None,
+          normalize_count_units: bool = False) -> Dict[str, Any]:
     """{'title', 'columns', 'headers', 'widths', 'align', 'body'} -- body items are
     {'cells': [...]} or {'group': heading}. S. No. runs through the groups.
     `headers` renames a column for one profile (the Fire ILA's recorded condition)."""
@@ -258,7 +261,7 @@ def table(rows: List[Dict[str, Any]], headers: Optional[Dict[str, str]] = None) 
             body.append({"group": c})
         cat = c
         n += 1
-        body.append({"cells": [str(n) if k == "sno" else cell(r, k, cols) for k in cols]})
+        body.append({"cells": [str(n) if k == "sno" else cell(r, k, cols, normalize_count_units) for k in cols]})
     names = dict(HEADERS, **(headers or {}))
     return {"title": TITLE, "columns": cols, "headers": [names[c] for c in cols],
             "widths": widths(cols), "align": [ALIGN[c] for c in cols], "body": body}
@@ -329,7 +332,23 @@ def display_quantity(qty: Any, unit: Any) -> str:
         return ""
     if not u:
         return q
-    return "%s %s" % (q, _UNIT_DISPLAY.get(u.lower(), u))
+    return display_count_units("%s %s" % (q, _UNIT_DISPLAY.get(u.lower(), u)))
+
+
+def display_count_units(value: str) -> str:
+    """Inflect ordinary count units only, preserving numbers and technical units.
+
+    Applied to display cells too, so legacy/API/manual rows receive the same
+    presentation without rewriting their saved values or source terminology.
+    """
+    def replace(match):
+        number, unit = match.group(1), match.group(2).lower().rstrip(".")
+        singular = float(number.replace(",", "")) == 1
+        forms = {"no": ("No.", "Nos."), "nos": ("No.", "Nos."),
+                 "set": ("Set", "Sets"), "sets": ("Set", "Sets")}
+        return number + " " + forms[unit][0 if singular else 1]
+    return re.sub(r"(?<![\w.,/-])(\d+(?:,\d{2,3})*(?:\.\d+)?)\s+(nos?\.?|sets?)(?![\w./-])",
+                  replace, value, flags=re.I)
 
 
 def rows_from_source(src_rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

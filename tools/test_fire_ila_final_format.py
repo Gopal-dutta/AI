@@ -541,7 +541,13 @@ def j():
                "J %s %s: STATUS < DECLARATION < sign-off < PHOTOGRAPHS %s %s" % (tag, label, pos, sign))
             last = pages[-1]
             if grid_photos:
-                ok(len(last["rects"]) == last_n and "Issued Without Prejudice" not in last["text"],
+                # A short final grid can share the signed closing page. What is
+                # forbidden is a signature-only tail, or a signature AFTER the
+                # appendix, not a correctly ordered signature before its photos.
+                ok(len(last["rects"]) == last_n and (
+                    "Issued Without Prejudice" not in last["text"] or
+                    ("PHOTOGRAPHS" in last["text"] and last["text"].index("Issued Without Prejudice")
+                     < last["text"].index("PHOTOGRAPHS"))),
                    "J %s %s: photograph appendix ends with its actual final grid, no signature-only tail page" % (tag, label))
             else:
                 ok("Issued Without Prejudice" in last["text"] and (last["rects"] or "This report is issued without "

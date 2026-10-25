@@ -508,8 +508,12 @@ def s6_s7():
     docx, pdf = H.render(rep)
     for name, t in (("DOCX", FX.docx_text(docx)), ("PDF", FX.pdf_body_text(pdf))):
         q = quotes(t)
-        ok(sorted(q) == sorted([flat(HI_EXPECTED), flat(EN_EXPECTED), flat(BI_EN)]),
-           "S7 %s: each maker's complete statement between its own Quote / Unquote" % name)
+        ok(len(q) == 1 and all(flat(body) in q[0] for body in (HI_EXPECTED, EN_EXPECTED, BI_EN)),
+           "S7 %s: all complete statements inside one Quote / Unquote" % name)
+        ok(q == [flat(" ".join(b["label"] + " " + " ".join(b["quote"]) for b in blocks))],
+           "S7 %s: quotation equals the separate labelled bodies exactly, in record order" % name)
+        ok(all(flat(b["label"]) in q[0] for b in blocks),
+           "S7 %s: each maker has a separate editorial label" % name)
         ft = flat(t)
         ok("written statement of the security guard was" in ft and "written statement of Qzz Singh, Driver, was"
            in ft and "Full English translation" not in ft,

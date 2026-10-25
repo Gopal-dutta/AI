@@ -576,8 +576,13 @@ def l5():
        "L5 the introductions are English (makers named as the statements record them)")
     d, p = H.render(rep)
     for name, t in (("DOCX", FX.docx_text(d)), ("PDF", FX.pdf_text(p))):
-        ok(sorted(quotes(t)) == sorted([flat(" ".join(GUARD_EN)), flat(DRIVER_EN)]),
-           "L5 %s: Quote ... Unquote == the approved English of each maker" % name)
+        quoted = quotes(FX.pdf_body_text(p) if name == "PDF" else t)
+        ok(len(quoted) == 1 and all(body in quoted[0] for body in (flat(" ".join(GUARD_EN)), flat(DRIVER_EN))),
+           "L5 %s: one quotation preserves the complete approved English of each maker" % name)
+        ok(quoted == [flat(" ".join(b["label"] + " " + " ".join(b["quote"]) for b in blocks))],
+           "L5 %s: quotation equals the labelled bodies exactly, in record order" % name)
+        ok(all(flat(b["label"]) in quoted[0] for b in blocks),
+           "L5 %s: each maker identified separately inside the quotation" % name)
     # Hindi left in the English text: a structure finding + a statement blocker; printed as recorded
     H2 = run_case(hindi_case("hindi_left"))
     h2 = H2.handed()
@@ -741,8 +746,11 @@ def l7_l8():
     d2, p2 = H.render(rep_final)
     for name, t in (("DOCX", FX.docx_text(d2)), ("PDF", FX.pdf_text(p2))):
         ok(not DEV.search(t), "L8 %s: the FINAL report prints no Devanagari anywhere" % name)
-        ok(sorted(quotes(t)) == sorted([flat(" ".join(GUARD_EN)), flat(DRIVER_EN)]),
-           "L8 %s: the quotations are the approved English" % name)
+        quoted = quotes(FX.pdf_body_text(p2) if name == "PDF" else t)
+        blocks = next(s for s in rep_final["fire_ila"]["sections"] if s["key"] == "eyewitness")["blocks"]
+        ok(len(quoted) == 1 and all(body in quoted[0] for body in (flat(" ".join(GUARD_EN)), flat(DRIVER_EN)))
+           and quoted == [flat(" ".join(b["label"] + " " + " ".join(b["quote"]) for b in blocks))],
+           "L8 %s: one quotation preserves the complete approved English in speaker order" % name)
         ok("PCC, 9 m" in t and "QZ-7781" in t and "25 m" in t, "L8 %s: technical values printed as recorded" % name)
     ok(len(case["router"].calls) == n0, "L7 GET, every generation and every render made zero provider calls")
 

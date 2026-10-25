@@ -424,10 +424,12 @@ def test_builder_canonical(f, p):
         if k == "fire_affected_items":
             continue                  # the table's plain form: printed as the table below
         if k == "affected_items_rows":
-            # the table the Builder shows: every cell of every row prints
-            parts = [c for r in json.loads(shown.get(k) or "[]")
-                     for c in (r.get("item"), r.get("specification"), r.get("quantity"),
-                               r.get("condition")) if str(c or "").strip()]
+            # Every source cell remains intact in the model (checked above).
+            # The rendered singular count uses the corrected Fire presentation.
+            parts = [("1 No." if key == "quantity" and _n(r.get(key)) in ("1 Nos", "1 Nos.")
+                      else r.get(key)) for r in json.loads(shown.get(k) or "[]")
+                     for key in ("item", "specification", "quantity", "condition")
+                     if str(r.get(key) or "").strip()]
         else:
             parts = [x for x in re.split(r"\n\s*\n|\n?• ", shown.get(k) or "") if x.strip()]
         for part in parts:

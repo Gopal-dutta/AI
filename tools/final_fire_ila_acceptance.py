@@ -534,8 +534,11 @@ def main():
             check(sample["sections"][key] and "To Be Filled By User" not in sample["sections"][key], label + ": mandatory " + key)
         check("To Be Filled By User" not in " ".join(sample["sections"].values()), label + ": no unfinished client-facing placeholder")
         findings = FE._jl(sample["report"]["fire_ila"]["values"].get(FE.FINDINGS_KEY))
-        check(not [f for f in findings if f.get("code") != "CONSTRUCTION_EVIDENCE_DIFFERS"],
+        check(not [f for f in findings if f.get("code") not in
+                   ("CONSTRUCTION_EVIDENCE_DIFFERS", "PROPERTY_COVERAGE_UNRESOLVED")],
               label + ": no unexpected substantive release finding " + repr([f.get("code") for f in findings]))
+        check(any(f.get("code") == "PROPERTY_COVERAGE_UNRESOLVED" for f in findings),
+              label + ": provisional property allocation retains the existing surveyor review requirement")
         check_render(sample)
         quality[label] = audit_manifest(sample, optional=label != "sample_04_missing_optional_evidence", late=label != "sample_02_initial_before_new_documents")
     negative_tests(first)

@@ -134,8 +134,9 @@ def run(harness, handed, rows, tag):
     return rep, dx, pf, dtx, ptx
 
 
-def cells_print(rows, dtx, ptx):
-    vals = [v for r in rows for v in (r["item"], r["specification"], r["quantity"], r["condition"]) if v]
+def cells_print(rows, dtx, ptx, fire=False):
+    vals = [v for r in rows for v in (r["item"], r["specification"],
+            "1 No." if fire and r["quantity"] == "1 Nos." else r["quantity"], r["condition"]) if v]
     return all(FX.flat(v)[:50] in ptx and FX.flat(v)[:50] in dtx for v in vals)
 
 
@@ -155,7 +156,8 @@ for dept, case, sid in (("Fire ILA", FX.fire_case(), "zqx_ait_fire"),
     for n in (1, 2, 5, 10, 30):
         rows = mixed(n)
         rep, dx, pf, dtx, ptx = run(H, handed, rows, n)
-        ok(cells_print(rows, dtx, ptx), "T5 %s %d rows: every Builder cell prints in PDF and DOCX" % (dept, n))
+        ok(cells_print(rows, dtx, ptx, fire=dept == "Fire ILA"),
+           "T5 %s %d rows: every Builder cell prints (Fire singular count normalized)" % (dept, n))
         with fitz.open(pf) as d:
             pages = [p.get_text() for p in d]
         heads = sum(1 for t in pages if "Affected Item" in t and "S. No." in t)
