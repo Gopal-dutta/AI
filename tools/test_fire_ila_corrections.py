@@ -409,7 +409,7 @@ def test_builder_canonical(f, p):
     editor = {k for rows in fire_field_sections().values() for k, _ in rows}
     # AFFECTED ITEMS is edited as a TABLE (affected_items_rows); fire_affected_items is
     # that table's plain text form, kept for sentences -- never a second widget
-    ok((set(R.FIRE_DERIVED_KEYS) - {"fire_affected_items"}) <= editor and "fire_affected_items" not in editor
+    ok((set(R.FIRE_DERIVED_KEYS) - {"fire_affected_items", "fire_related_policies"}) <= editor and "fire_affected_items" not in editor
        and "_fire_seed" in shown, "every derived value is on the editor (affected items as a table)")
     ok(shown["fire_type_of_shop"] == "Cold Storage" and "‘Cold Storage’" in shown["fire_pp_occupancy"],
        "type of shop / risk occupancy on screen")

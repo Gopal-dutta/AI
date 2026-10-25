@@ -19,7 +19,7 @@
      re-open, the page count unchanged
   C  the photograph pages: four equal slots from the page geometry, the sign-off rule, an
      incomplete last grid never padded with a duplicate, the running header and
-     "Page X of Y" on every later page including a sign-off-only final page
+     "Page X of Y" on every later page; declaration/sign-off before the appendix
 The photo-count matrix (0 - 12 photos, Word == ReportLab) is test_fire_ila_final_format J.
 Zero network / provider calls.
 """
@@ -437,15 +437,17 @@ def c():
     ok(len(grid_pages) == 1 and len(pages[grid_pages[0]][1]) == 3,
        "C4 three photographs: one grid page, three images -- the empty fourth slot is never padded")
     last_text = pages[-1][0]
-    ok("Issued Without Prejudice" in last_text and not pages[-1][1] and grid_pages[0] == len(pages) - 2,
-       "C5 under a full (two-row) last grid the sign-off opens the final page")
+    all_text = "\n".join(t for t, _ in pages)
+    ok("Issued Without Prejudice" not in last_text and grid_pages[0] == len(pages) - 1
+       and all_text.index("Issued Without Prejudice") < all_text.index("PHOTOGRAPHS"),
+       "C5 declaration/sign-off precede the appendix; no signature-only final page")
     ref = R.compose_fire_ila(report())["page1"]["ref_no"]
     n = len(pages)
     ok(all(ref in t and ("Page %d of %d" % (i + 1, n)) in t for i, (t, _) in enumerate(pages) if i),
        "C6 the running header and 'Page X of Y' on every later page, the sign-off page included")
     dx = _dx.Document(str(d))
     sign = next(pp for pp in dx.paragraphs if pp.text.strip() == "Issued Without Prejudice")
-    ok(sign.paragraph_format.page_break_before is True, "C7 DOCX: the sign-off opens the final page (page break before)")
+    ok(not sign.paragraph_format.page_break_before, "C7 DOCX: the sign-off flows with the declaration")
     ph2 = photos(2, "C2")
     d2, p2 = render(report(ph=ph2), "c_two")
     dx2 = _dx.Document(str(d2))
@@ -454,8 +456,8 @@ def c():
         last2 = doc[-1]
         imgs2 = [r for im in last2.get_images(full=True) for r in last2.get_image_rects(im[0]) if 35 < r.width / MM < 205]
         txt2 = last2.get_text()
-    ok(not sign2.paragraph_format.page_break_before and len(imgs2) == 2 and "Issued Without Prejudice" in txt2,
-       "C8 a one-row last grid keeps the sign-off on its page, below the photographs")
+    ok(not sign2.paragraph_format.page_break_before and len(imgs2) == 2 and "Issued Without Prejudice" not in txt2,
+       "C8 a one-row appendix follows the signed report without repeating its signature")
 
 
 section("A provision amount", a)

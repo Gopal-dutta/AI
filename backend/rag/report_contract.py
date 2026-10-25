@@ -16,6 +16,7 @@ OWNERS = {
     'md_intimated_loss': 'amounts', 'claim_bill_amount': 'amounts', 'repair_estimate': 'amounts',
     'affected_items_specification': 'affected_items', 'fire_eyewitness': 'statement',
     'preamble': 'narrative', 'fire_circumstances': 'narrative',
+    'fire_construction': 'narrative', 'fire_newspaper_police_report': 'narrative',
     'cause_of_loss': 'narrative', 'nature_extent_of_damage': 'narrative',
     'our_observations': 'narrative', 'insureds_claim': 'narrative',
 }

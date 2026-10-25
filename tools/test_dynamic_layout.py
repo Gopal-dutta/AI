@@ -175,7 +175,7 @@ extra = dict(custom_fields={"1. CLAIM DETAILS": [{"key": "custom_1_qz", "label":
              deleted_fields={"3. REPORT NARRATIVE": ["fire_nature_extent"]})
 rep = HF.generate(stress, None, **extra)
 d, p, dt, pt = texts(HF, rep)
-for mk in ("QZLONGNARR", "QZLONGPURVIEW", "QZRELATED0", "QZRELATED3", "QZCUSTOMVALUE",
+for mk in ("QZLONGNARR", "QZLONGPURVIEW", "QZCUSTOMVALUE",
            "QZSECTIONVALUE", "QZRENAMED TYPE", "Qzstate 400099", "Qz Item 30"):
     ok(mk in dt and mk in pt, "D2 Fire stressed: %s prints in DOCX and PDF" % mk)
 ok("NATURE & EXTENT OF DAMAGE" not in pt and "NATURE & EXTENT OF DAMAGE" not in dt,

@@ -82,6 +82,12 @@ class Scripted:
             return '{}'
         if p.startswith('Read the WHOLE policy schedule') or p.startswith('Read the policy schedule'):
             return json.dumps(self.answers['policy_structure'])
+        # Narrative requests also quote source filenames in their evidence.
+        # Match the operation before looking for an extraction filename: a
+        # structured fact JSON object is not a narrative response.
+        if p.startswith('Write') or any(x in p for x in ('Occurrence of Loss & Observation', 'POLICY PURVIEW',
+                                                        'preamble')):
+            return self.narrative
         for filename, facts in self.answers.items():
             if filename != 'policy_structure' and ("'" + filename + "'") in p:
                 return json.dumps(facts)
@@ -91,9 +97,6 @@ class Scripted:
             return ''                         # the legacy recovery pass: nothing more is recorded
         if "'About the Insured'" in p:
             return ''                         # no document states the insured's business
-        if p.startswith('Write') or any(x in p for x in ('Occurrence of Loss & Observation', 'POLICY PURVIEW',
-                                                          'preamble')):
-            return self.narrative
         self.unknown.append(p[:160])
         return ''
 

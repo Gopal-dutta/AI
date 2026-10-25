@@ -1,0 +1,790 @@
+[
+  {
+    "id": "incident_date",
+    "category": "incident",
+    "source_document": "01-Intimation.txt",
+    "source_page": 1,
+    "source_text": "fire on 20-07-2026",
+    "expected_sections": [
+      "circumstances"
+    ],
+    "expected_tokens": [
+      "20-07-2026"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "discovery",
+    "category": "chronology",
+    "source_document": "01-Intimation.txt",
+    "source_page": 1,
+    "source_text": "2:30 PM the security guard first noticed smoke",
+    "expected_sections": [
+      "circumstances"
+    ],
+    "expected_tokens": [
+      "2:30",
+      "smoke"
+    ],
+    "status": "reported",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "manager_informed",
+    "category": "chronology",
+    "source_document": "01-Intimation.txt",
+    "source_page": 1,
+    "source_text": "plant manager at 2:35 PM",
+    "expected_sections": [
+      "circumstances"
+    ],
+    "expected_tokens": [
+      "2:35"
+    ],
+    "status": "reported",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "brigade_call",
+    "category": "chronology",
+    "source_document": "01-Intimation.txt",
+    "source_page": 1,
+    "source_text": "at 2:42 PM",
+    "expected_sections": [
+      "circumstances"
+    ],
+    "expected_tokens": [
+      "2:42"
+    ],
+    "status": "reported",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "brigade_arrival",
+    "category": "chronology",
+    "source_document": "01-Intimation.txt",
+    "source_page": 1,
+    "source_text": "at 3:01 PM",
+    "expected_sections": [
+      "circumstances"
+    ],
+    "expected_tokens": [
+      "3:01"
+    ],
+    "status": "reported",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "fire_control",
+    "category": "chronology",
+    "source_document": "01-Intimation.txt",
+    "source_page": 1,
+    "source_text": "by 3:35 PM",
+    "expected_sections": [
+      "circumstances"
+    ],
+    "expected_tokens": [
+      "3:35"
+    ],
+    "status": "reported",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "appointment",
+    "category": "appointment",
+    "source_document": "01-Intimation.txt",
+    "source_page": 1,
+    "source_text": "Sent: 21 July 2026",
+    "expected_sections": [
+      "preamble"
+    ],
+    "expected_tokens": [
+      "21-07-2026"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "business",
+    "category": "business",
+    "source_document": "04-Claim form.txt",
+    "source_page": 1,
+    "source_text": "processes and packs grain products",
+    "expected_sections": [
+      "about"
+    ],
+    "expected_tokens": [
+      "grain",
+      "processing"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "frame",
+    "category": "construction",
+    "source_document": "05-JIR first.txt",
+    "source_page": 1,
+    "source_text": "G+1 RCC framed building",
+    "expected_sections": [
+      "construction"
+    ],
+    "expected_tokens": [
+      "G+1",
+      "RCC"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "roof",
+    "category": "construction",
+    "source_document": "05-JIR first.txt",
+    "source_page": 1,
+    "source_text": "GI sheet roof over the rear shed on steel trusses",
+    "expected_sections": [
+      "construction"
+    ],
+    "expected_tokens": [
+      "GI",
+      "steel trusses"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "temporary",
+    "category": "construction",
+    "source_document": "05-JIR first.txt",
+    "source_page": 1,
+    "source_text": "No kutcha or temporary structures were observed",
+    "expected_sections": [
+      "construction"
+    ],
+    "expected_tokens": [
+      "No kutcha",
+      "temporary structures"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "policy_area",
+    "category": "construction",
+    "source_document": "02-Policy.txt",
+    "source_page": 1,
+    "source_text": "Built-up area: 2,400 sq. m",
+    "expected_sections": [
+      "construction"
+    ],
+    "expected_tokens": [
+      "2,400"
+    ],
+    "status": "disputed",
+    "should_appear": true,
+    "requires_review": true,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "site_area",
+    "category": "construction",
+    "source_document": "09-Construction.txt",
+    "source_page": 1,
+    "source_text": "Measured built-up area: 2,500 sq. m",
+    "expected_sections": [
+      "construction"
+    ],
+    "expected_tokens": [
+      "2,500",
+      "verification"
+    ],
+    "status": "disputed",
+    "should_appear": true,
+    "requires_review": true,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "plot_not_building",
+    "category": "construction",
+    "source_document": "09-Construction.txt",
+    "source_page": 1,
+    "source_text": "plot area is 6,000 sq. m",
+    "expected_sections": [],
+    "expected_tokens": [],
+    "status": "confirmed",
+    "should_appear": false,
+    "requires_review": false,
+    "deliberately_withheld": true
+  },
+  {
+    "id": "statement_07",
+    "category": "statement",
+    "source_document": "07-Insured statement.txt",
+    "source_page": 1,
+    "source_text": "I am the director of the insured unit. We process and pack grain products. I was informed by our plant manager that smoke was noticed on 20-07-2026. I did not witness the start of the fire. We initially reported 10 affected modules, subject to inspection. We requested technical verification of the inverter.",
+    "expected_sections": [
+      "eyewitness"
+    ],
+    "expected_tokens": [
+      "I am the director of the insured unit. We process and pack grain products. I was informed by our plant manager that smoke was noticed on 20-07-2026. I did not witness the start of the fire. We initially reported 10 affected modules, subject to inspection. We requested technical verification of the inverter."
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "statement_08",
+    "category": "statement",
+    "source_document": "08-Eyewitness statement.txt",
+    "source_page": 1,
+    "source_text": "I am the security guard on duty at this unit. On 20-07-2026 at about 2:30 PM I noticed smoke coming out of the rooftop inverter room. I informed the plant manager at 2:35 PM. The manager switched off the main breaker and called the fire brigade. I gave the [illegible] keys to the manager. The fire tender arrived at about 3:01 PM. I did not see how the fire started.",
+    "expected_sections": [
+      "eyewitness"
+    ],
+    "expected_tokens": [
+      "I am the security guard on duty at this unit. On 20-07-2026 at about 2:30 PM I noticed smoke coming out of the rooftop inverter room. I informed the plant manager at 2:35 PM. The manager switched off the main breaker and called the fire brigade. I gave the [illegible] keys to the manager. The fire tender arrived at about 3:01 PM. I did not see how the fire started."
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "source_marker",
+    "category": "uncertainty",
+    "source_document": "08-Eyewitness statement.txt",
+    "source_page": 1,
+    "source_text": "[illegible]",
+    "expected_sections": [
+      "eyewitness"
+    ],
+    "expected_tokens": [
+      "[illegible]"
+    ],
+    "status": "uncertain",
+    "should_appear": true,
+    "requires_review": true,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "media",
+    "category": "media",
+    "source_document": "12-Newspaper.txt",
+    "source_page": 1,
+    "source_text": "Fictional Veyra Chronicle",
+    "expected_sections": [
+      "newspaper_police"
+    ],
+    "expected_tokens": [
+      "Fictional Veyra Chronicle",
+      "22-07-2026",
+      "20-07-2026"
+    ],
+    "status": "reported",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "police",
+    "category": "police",
+    "source_document": "13-Police record.txt",
+    "source_page": 1,
+    "source_text": "Complaint/GD No: SYN/GD/TEST/022",
+    "expected_sections": [
+      "newspaper_police"
+    ],
+    "expected_tokens": [
+      "SYN/GD/TEST/022",
+      "22-07-2026"
+    ],
+    "status": "reported",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "embedded_police",
+    "category": "police",
+    "source_document": "05-JIR first.txt",
+    "source_page": 1,
+    "source_text": "Police complaint reference SYN/GD/TEST/022",
+    "expected_sections": [
+      "newspaper_police"
+    ],
+    "expected_tokens": [
+      "SYN/GD/TEST/022",
+      "requested"
+    ],
+    "status": "reported",
+    "should_appear": true,
+    "requires_review": true,
+    "deliberately_withheld": false,
+    "stages": [
+      "initial"
+    ]
+  },
+  {
+    "id": "visit_one",
+    "category": "survey",
+    "source_document": "05-JIR first.txt",
+    "source_page": 1,
+    "source_text": "Date of survey: 25-07-2026",
+    "expected_sections": [
+      "observations"
+    ],
+    "expected_tokens": [
+      "25-07-2026"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "visit_two",
+    "category": "survey",
+    "source_document": "06-JIR second.txt",
+    "source_page": 1,
+    "source_text": "Date of survey: 06-08-2026",
+    "expected_sections": [
+      "observations"
+    ],
+    "expected_tokens": [
+      "06-08-2026"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "initial_count",
+    "category": "quantity",
+    "source_document": "05-JIR first.txt",
+    "source_page": 1,
+    "source_text": "Eight (8 Nos)",
+    "expected_sections": [
+      "observations"
+    ],
+    "expected_tokens": [
+      "8"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "reported_count",
+    "category": "quantity",
+    "source_document": "11-Damage inventory.txt",
+    "source_page": 1,
+    "source_text": "10 Nos",
+    "expected_sections": [
+      "nature",
+      "observations"
+    ],
+    "expected_tokens": [
+      "10",
+      "reported"
+    ],
+    "status": "reported",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "latest_count",
+    "category": "quantity",
+    "source_document": "06-JIR second.txt",
+    "source_page": 1,
+    "source_text": "latest verified total is 12 Nos",
+    "expected_sections": [
+      "nature"
+    ],
+    "expected_tokens": [
+      "12",
+      "540 Wp"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "module_condition",
+    "category": "damage",
+    "source_document": "06-JIR second.txt",
+    "source_page": 1,
+    "source_text": "micro-cracked 540 Wp modules",
+    "expected_sections": [
+      "nature"
+    ],
+    "expected_tokens": [
+      "micro-cracks",
+      "EL testing"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "inverter",
+    "category": "damage",
+    "source_document": "05-JIR first.txt",
+    "source_page": 1,
+    "source_text": "50 kW solar inverter was burnt externally",
+    "expected_sections": [
+      "nature"
+    ],
+    "expected_tokens": [
+      "50 kW",
+      "burnt"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "igbt",
+    "category": "technical",
+    "source_document": "06-JIR second.txt",
+    "source_page": 1,
+    "source_text": "IGBT power module",
+    "expected_sections": [
+      "nature",
+      "observations"
+    ],
+    "expected_tokens": [
+      "IGBT power module",
+      "burnt internally"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "capacitor",
+    "category": "technical",
+    "source_document": "06-JIR second.txt",
+    "source_page": 1,
+    "source_text": "DC capacitor bank",
+    "expected_sections": [
+      "nature",
+      "observations"
+    ],
+    "expected_tokens": [
+      "DC capacitor bank"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "restoration",
+    "category": "technical",
+    "source_document": "06-JIR second.txt",
+    "source_page": 1,
+    "source_text": "Installation and commissioning remain pending",
+    "expected_sections": [
+      "nature",
+      "observations"
+    ],
+    "expected_tokens": [
+      "installation",
+      "commissioning",
+      "pending"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "salvage",
+    "category": "technical",
+    "source_document": "06-JIR second.txt",
+    "source_page": 1,
+    "source_text": "preserved as salvage",
+    "expected_sections": [
+      "nature",
+      "observations"
+    ],
+    "expected_tokens": [
+      "salvage"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "soot",
+    "category": "observation",
+    "source_document": "05-JIR first.txt",
+    "source_page": 1,
+    "source_text": "walls carried soot",
+    "expected_sections": [
+      "observations"
+    ],
+    "expected_tokens": [
+      "soot"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "unaffected",
+    "category": "observation",
+    "source_document": "14-Technical report.txt",
+    "source_page": 1,
+    "source_text": "distribution board and earthing were found intact",
+    "expected_sections": [
+      "observations"
+    ],
+    "expected_tokens": [
+      "distribution board",
+      "earthing",
+      "intact"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "cause_uncertain",
+    "category": "cause",
+    "source_document": "14-Technical report.txt",
+    "source_page": 1,
+    "source_text": "cause cannot be established",
+    "expected_sections": [
+      "purview"
+    ],
+    "expected_tokens": [
+      "cause",
+      "not",
+      "established"
+    ],
+    "status": "uncertain",
+    "should_appear": true,
+    "requires_review": true,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "cause_not_confirmed",
+    "category": "cause",
+    "source_document": "14-Technical report.txt",
+    "source_page": 1,
+    "source_text": "A short circuit is not confirmed",
+    "expected_sections": [],
+    "expected_tokens": [],
+    "status": "uncertain",
+    "should_appear": false,
+    "requires_review": true,
+    "deliberately_withheld": true
+  },
+  {
+    "id": "claim",
+    "category": "claim_amount",
+    "source_document": "04-Claim form.txt",
+    "source_page": 1,
+    "source_text": "Rs. 16,80,000",
+    "expected_sections": [],
+    "expected_tokens": [],
+    "status": "reported",
+    "should_appear": false,
+    "requires_review": true,
+    "deliberately_withheld": true,
+    "withholding_reason": "Established template prints the API intimated estimate; formal claim remains internal evidence for assessment."
+  },
+  {
+    "id": "quotation",
+    "category": "estimate",
+    "source_document": "10-Quotation.txt",
+    "source_page": 1,
+    "source_text": "Rs. 14,20,000",
+    "expected_sections": [
+      "observations"
+    ],
+    "expected_tokens": [
+      "14,20,000",
+      "quotation"
+    ],
+    "status": "reported",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "sum_insured",
+    "category": "policy",
+    "source_document": "02-Policy.txt",
+    "source_page": 1,
+    "source_text": "Rs. 4,00,00,000",
+    "expected_sections": [
+      "policy_particulars"
+    ],
+    "expected_tokens": [
+      "4,00,00,000"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "excess",
+    "category": "policy",
+    "source_document": "02-Policy.txt",
+    "source_page": 1,
+    "source_text": "5% of claim amount subject to minimum Rs. 10,000",
+    "expected_sections": [
+      "policy_particulars"
+    ],
+    "expected_tokens": [
+      "5%",
+      "10,000"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "policy_period",
+    "category": "policy",
+    "source_document": "02-Policy.txt",
+    "source_page": 1,
+    "source_text": "01-04-2026 to 31-03-2027",
+    "expected_sections": [
+      "purview"
+    ],
+    "expected_tokens": [
+      "01-04-2026",
+      "31-03-2027"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "policy_location",
+    "category": "policy",
+    "source_document": "02-Policy.txt",
+    "source_page": 1,
+    "source_text": "Plot 17, Veyra Test Industrial Estate, Fictional District 000777",
+    "expected_sections": [
+      "purview"
+    ],
+    "expected_tokens": [
+      "Plot 17",
+      "Veyra"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "pending_records",
+    "category": "status",
+    "source_document": "15-Supplementary correspondence.txt",
+    "source_page": 1,
+    "source_text": "Purchase records and the final OEM cause report remain awaited",
+    "expected_sections": [
+      "observations",
+      "status"
+    ],
+    "expected_tokens": [
+      "purchase records",
+      "OEM",
+      "awaited"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "separate_policy",
+    "category": "secondary_policy",
+    "source_document": "15-Supplementary correspondence.txt",
+    "source_page": 1,
+    "source_text": "SYN/GLASS/TEST/0002",
+    "expected_sections": [],
+    "expected_tokens": [],
+    "status": "reported",
+    "should_appear": false,
+    "requires_review": true,
+    "deliberately_withheld": true
+  },
+  {
+    "id": "intimated_estimate",
+    "category": "api_authority",
+    "source_document": "synthetic_case_record.json",
+    "source_page": 1,
+    "source_text": "md_intimated_loss=18,50,000",
+    "expected_sections": [
+      "claim_details",
+      "insured_claim"
+    ],
+    "expected_tokens": [
+      "18,50,000"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  },
+  {
+    "id": "reserve",
+    "category": "api_authority",
+    "source_document": "synthetic_case_record.json",
+    "source_page": 1,
+    "source_text": "fire_provision_amount=10,00,000",
+    "expected_sections": [
+      "claim_details",
+      "provision"
+    ],
+    "expected_tokens": [
+      "10,00,000"
+    ],
+    "status": "confirmed",
+    "should_appear": true,
+    "requires_review": false,
+    "deliberately_withheld": false
+  }
+]

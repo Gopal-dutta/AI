@@ -78,7 +78,7 @@ LONG_FIELDS = {
     "fire_nature_extent", "fire_observations_final", "fire_pp_cause",
     "fire_pp_validity", "fire_pp_place", "fire_pp_property", "fire_pp_occupancy",
     "fire_pp_interest", "fire_insured_claim", "fire_provision_text", "fire_status",
-    "fire_related_policies",
+    "fire_related_policies", "fire_construction", "fire_newspaper_police_report",
 }
 
 # Fields whose lines are auto-bulleted when the payload is built.
@@ -212,15 +212,21 @@ _FIRE_POLICY = [
     ("fire_si_rows", "Sum Insured Details"),
     ("fire_excess_rows", "Applicable Excess"),
     ("policy_excess_inventory", "Excess provisions recorded in the policy — reference, not printed"),
-    ("fire_related_policies", "Related Policies"),
 ]
 
+# The PREAMBLE follows the claim details in the report (backend api/report.FIRE_SECTION_ORDER):
+# its own section, shown on the Claim tab.
+_FIRE_PREAMBLE = [("fire_preamble", "Preamble")]
+
+# In report order. CONSTRUCTION and NEWSPAPER CUTTING / POLICE REPORT are written from the
+# evidence located in the documents; blank (and editable) when none is located.
 _FIRE_NARRATIVE = [
-    ("fire_preamble", "Preamble"),
     ("about_the_insured", "About the Insured"),
+    ("fire_construction", "Construction"),
     ("fire_circumstances", "Circumstances of Loss"),
     # rendered as the STATEMENT REVIEW panel (views/report/statement.py)
     ("fire_eyewitness", "Statement of Eyewitness (the complete statement, printed between Quote and Unquote)"),
+    ("fire_newspaper_police_report", "Newspaper Cutting / Police Report"),
     ("fire_nature_extent", "Nature & Extent of Damage"),
     ("fire_observations_final", "Observations & Findings"),
 ]
@@ -245,6 +251,7 @@ _FIRE_FINAL = [
 def fire_field_sections() -> dict:
     return {
         "1. CLAIM DETAILS": list(_FIRE_CLAIM),
+        "PREAMBLE": list(_FIRE_PREAMBLE),
         "2. POLICY PARTICULARS": list(_FIRE_POLICY),
         "3. REPORT NARRATIVE": list(_FIRE_NARRATIVE),
         "4. POLICY PURVIEW": list(_FIRE_PURVIEW),

@@ -117,7 +117,14 @@ def run(answer, sid):
     ok(len(r.calls) == n_gen, "85 generation + DOCX + PDF make no provider call (%s)" % sid)
     stmt_calls = [c for c in r.calls if "TRANSCRIBE" in c["head"] or c["max_tokens"] >= 6000]
     ok(len(stmt_calls) == 1, "exactly one statement call (%s)" % sid)
-    return H, case, built, handed, rep, FX.docx_text(docx), FX.pdf_text(pdf)
+    # Compare the body text: when a faithful quote spans pages, running page
+    # numbers and the reference header are outside the quotation in the PDF.
+    # Their positions must not be mistaken for inserted source-statement words.
+    import fitz
+    with fitz.open(pdf) as document:
+        body_text = "\n".join(page.get_text(clip=fitz.Rect(
+            0, 50, page.rect.width, page.rect.height - 35)) for page in document)
+    return H, case, built, handed, rep, FX.docx_text(docx), body_text
 
 
 for variant, answer, expected in (("EN", FX.STATEMENT_EN_ANSWER, FX.STATEMENT_EN),

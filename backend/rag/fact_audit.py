@@ -456,6 +456,9 @@ def narrative_destinations(key, department):
                                                                      'ila_occurrence']
     if key in ('reported_loss', 'loss_site', 'incident_count'):
         return ['fire_circumstances'] if fire else ['incident_in_brief', 'occurrence_of_loss', 'ila_occurrence']
+    if key in ('police_ref_no', 'police_date', 'police_station') and fire:
+        # a police record's own particulars print in NEWSPAPER CUTTING / POLICE REPORT
+        return ['fire_newspaper_police_report', 'fire_observations', 'fire_observations_final']
     if key in ('invoice_amount', 'reported_loss_amount', 'line_items'):
         return ['fire_insured_claim', 'insured_claim'] if fire else ['insured_claim', 'insureds_claim']
     return ['fire_observations', 'fire_observations_final'] if fire else [

@@ -209,7 +209,11 @@ class Router(FX.ScriptRouter):
             return json.dumps({"found": False})
         if "CIRCUMSTANCES OF LOSS" in p and "Write the" in p:
             self.calls.append({"task": task, "max_tokens": max_tokens, "head": p[:120]})
-            return CIRCUMSTANCES
+            # An incomplete/absent/unusable statement supports no chronology.
+            # The remaining intimation records the fire and loss date; answer
+            # from that source instead of scripting an inadmissible quotation.
+            return ("A fire was reported at the showroom on 30-09-2026."
+                    if self.fail or self.mode or not getattr(self, "has_statement", True) else CIRCUMSTANCES)
         return super().cached_complete(prompt, cache_context, task, max_tokens, system)
 
 
@@ -239,6 +243,7 @@ def make_case(stmt_docs=(HI_DOC,), router=None, detected_only=(), case_status=No
     if case_status:
         c["fields"]["case_status"] = case_status
     c["router"] = router or Router()
+    c["router"].has_statement = bool(stmt_docs)
     return c
 
 
@@ -341,7 +346,7 @@ def s1_s3():
        "S2 report model: the quotation == the approved translation")
     ok(len(sec["blocks"][0]["quote"]) == 4, "S2 the substantive paragraph sequence is kept (4 paragraphs)")
     docx, pdf = H.render(rep)
-    dt, pt = FX.docx_text(docx), FX.pdf_text(pdf)
+    dt, pt = FX.docx_text(docx), FX.pdf_body_text(pdf)
     for name, t in (("DOCX", dt), ("PDF", pt)):
         q = quotes(t)
         ok(len(q) == 1 and q[0] == flat(HI_EXPECTED), "S2 %s: Quote ... Unquote == the approved translation"
@@ -361,8 +366,11 @@ def s1_s3():
            "S3 %s: never 'during our survey we met / recorded'" % name)
         ok(SF.DRAFT_NOTE not in (q[0] if q else ""), "S3 %s: the label is not part of the quotation" % name)
     keys = [s.get("key") for s in rep["fire_ila"]["sections"] if s]
-    ok(keys.index("circumstances") + 1 == keys.index("eyewitness") == keys.index("nature") - 1,
-       "S3 report model order: circumstances, eyewitness, nature")
+    # 2026-10-24 order: the statement sits between Circumstances and NEWSPAPER CUTTING / POLICE
+    # REPORT, which Nature & Extent follows (report.FIRE_SECTION_ORDER)
+    ok(keys.index("circumstances") + 1 == keys.index("eyewitness") == keys.index("newspaper_police") - 1
+       == keys.index("nature") - 2,
+       "S3 report model order: circumstances, eyewitness, newspaper / police, nature")
     rel = rep.get("release") or {}
     ok(rel.get("state") == "DRAFT_STATEMENT_REVIEW_PENDING"
        and {b["code"] for b in rel.get("statement_blockers") or []}
@@ -434,7 +442,7 @@ def s4_s5():
     ok(not finalize_error(H2, reviewed(H2, approved)),
        "S4 FINAL issues once the statement is approved and the narrative review is recorded")
     d1, p1 = H2.render(rep_ok)
-    for name, t in (("DOCX", FX.docx_text(d1)), ("PDF", FX.pdf_text(p1))):
+    for name, t in (("DOCX", FX.docx_text(d1)), ("PDF", FX.pdf_body_text(p1))):
         ok(SF.DRAFT_NOTE not in flat(t) and quotes(t) == [flat(HI_EXPECTED)],
            "S4 %s: the approved statement prints unlabelled and complete" % name)
     # the approval persists: reopening (a fresh read) + the same approval record
@@ -498,7 +506,7 @@ def s6_s7():
     blocks = stmt_sec(rep)["blocks"]
     ok(len(blocks) == 3, "S7 one block per maker, never merged")
     docx, pdf = H.render(rep)
-    for name, t in (("DOCX", FX.docx_text(docx)), ("PDF", FX.pdf_text(pdf))):
+    for name, t in (("DOCX", FX.docx_text(docx)), ("PDF", FX.pdf_body_text(pdf))):
         q = quotes(t)
         ok(sorted(q) == sorted([flat(HI_EXPECTED), flat(EN_EXPECTED), flat(BI_EN)]),
            "S7 %s: each maker's complete statement between its own Quote / Unquote" % name)

@@ -590,9 +590,10 @@ ok(len(_tbl.get("rows") or []) == 7 and _tbl.get("total") == "Rs. 15,60,00,000"
 ok(POL["EXCESS"]["value"].startswith("1. 5% of each claim") and "Terrorism" in POL["EXCESS"]["value"]
    and "To Be Filled" not in POL["EXCESS"]["value"], "E5 the policy's deductible clause as printed")
 _rel = [r["value"] for r in SEC["policy_particulars"]["rows"] if r["label"] == "RELATED POLICY"]
-ok(len(_rel) == 1 and POL_B in _rel[0] and CLM_B in _rel[0] and "Rs. 55,00,000" in _rel[0]
-   and "not added" in _rel[0] and "concurrent cover" in _rel[0],
-   "E6 the related policy printed separately, never added, overlap flagged")
+_rel_evidence = M["values"].get("fire_related_policies", "")
+ok(not _rel and POL_B in _rel_evidence and CLM_B in _rel_evidence and "Rs. 55,00,000" in _rel_evidence
+   and "not added" in _rel_evidence and "concurrent cover" in _rel_evidence,
+   "E6 no related-policy row; separate evidence retained, never added, overlap flagged")
 _txt = json.dumps(M, ensure_ascii=False)
 ok("16,15,00,000" not in _txt and "16,10,00,000" not in _txt and "1,05,00,000" not in _txt,
    "E7 no Sum Insured is ever summed across the two policies (15.60 Cr + 55 L, 50 L + 55 L)")
@@ -708,12 +709,15 @@ if _layout_err is None:
                         for c2 in r2.cells:
                             _parts += [p.text for p in c2.paragraphs]
     DOCX_TXT = flat(" ".join(_parts))
-    for probe in (CLM_A, "Rs. 15,60,00,000", "Rs. 6,50,00,000", "Rs. 55,00,000", POL_B, CLM_B,
+    for probe in (CLM_A, "Rs. 15,60,00,000", "Rs. 6,50,00,000", POL_B,
                   "of which 3 Nos. totally damaged and 9 Nos. partially damaged",
                   "02-10-2026, 03-10-2026 & 04-10-2026", R.FIRE_LOR_STATUS.format(date=R._FIRE_SLOT),
                   "1. 5% of each claim", "Pursuant to the instructions received from your office",
                   RN.FIRE_CAUSE_OPEN, "Repaired bumper set 45"):
         ok(flat(probe) in PDF_TXT and flat(probe) in DOCX_TXT, "F5 PDF == DOCX: %s" % probe[:60])
+    ok("RELATED POLICY" not in PDF_TXT and "RELATED POLICY" not in DOCX_TXT
+       and CLM_B not in PDF_TXT and CLM_B not in DOCX_TXT,
+       "F5 no separate policy particulars row in either renderer; evidence remains internal")
     for bad in ("Page 2 of 4", "short circuit", "Awaited", "extinguisher",
                 "ESTIMATED LOSS (AS INTIMATED)", "Hose reel"):
         ok(bad.lower() not in PDF_TXT.lower() and bad.lower() not in DOCX_TXT.lower(),

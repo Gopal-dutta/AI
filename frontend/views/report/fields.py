@@ -44,6 +44,55 @@ def statement_verification_note(raw) -> str:
             + (" Unverified words: " + "; ".join(words) if words else ""))
 
 
+# CONSTRUCTION / NEWSPAPER-POLICE (Fire ILA): written from the evidence located in the documents.
+# The Builder says why such a section is blank and shows the located facts it was written from.
+_EVIDENCE_LED = {"fire_construction": "fire_construction_facts",
+                 "fire_newspaper_police_report": "fire_newspaper_police_facts"}
+_BLANK_WHY = {
+    "no_evidence": "No such evidence was located in the documents on record.",
+    "ok": "The documents on record record none.",
+    "ungrounded": "The AI answer cited nothing located in the documents, so it was withheld.",
+    "generation_failed": "The AI step for this section did not complete: prepare / regenerate the narrative.",
+    "unparsed": "The AI answer was not usable: prepare / regenerate the narrative.",
+}
+
+
+def evidence_led_view(raw_record, text: str):
+    """(caption, rows) for an evidence-led section. Pure: reads the stored record only."""
+    import json
+    try:
+        rec = json.loads(raw_record) if isinstance(raw_record, str) and raw_record.strip() else (raw_record or {})
+    except ValueError:
+        rec = {}
+    rec = rec if isinstance(rec, dict) else {}
+    items = [x for x in (rec.get("facts") or rec.get("records") or []) if isinstance(x, dict)]
+    if not rec:
+        caption = ("" if str(text or "").strip() else
+                   "This section was added after the report narrative was prepared. Regenerate the narrative (AI) "
+                   "to prepare it from the documents, or type it here.")
+    else:
+        caption = "" if str(text or "").strip() else _BLANK_WHY.get(rec.get("status"), "")
+        if not str(text or "").strip() and rec.get("status") == "ok" and (rec.get("pack") or {}).get("passages"):
+            caption = ("Source passages were located, but this section is blank. Review the evidence and complete "
+                       "the section, or record why the passages do not support report content.")
+    rows = [{"located": "yes" if x.get("grounded") else "no (%s)" % x.get("grounding", ""),
+             "what": x.get("attribute") or x.get("type") or "",
+             "value": x.get("value") or x.get("reference_no") or x.get("publication") or x.get("incident_description") or "",
+             "basis": x.get("basis") or x.get("record_type") or x.get("embedded") or "",
+             "document": x.get("document") or "", "page": x.get("found_page") or x.get("page") or "",
+             "quote": x.get("quote") or ""} for x in items]
+    return caption, rows
+
+
+def _evidence_led_note(ctx, key: str, text: str) -> None:
+    caption, rows = evidence_led_view(ctx.fields.get(_EVIDENCE_LED[key]), text)
+    if caption:
+        st.caption(caption)
+    if rows:
+        with st.expander("Located evidence this section was written from (surveyor only)", expanded=False):
+            st.dataframe(rows, use_container_width=True, hide_index=True)
+
+
 def _is_si(key: str) -> bool:
     return key.startswith(_SI_PREFIXES)
 
@@ -238,6 +287,8 @@ def render_section(ctx, sec_name: str, field_list: list, title: str | None = Non
                     save_overrides()
                     st.rerun()
         ctx.edited[key] = new_val
+        if key in _EVIDENCE_LED:
+            _evidence_led_note(ctx, key, new_val)
 
         # Fields the user inserted at this position
         for pi, pf in enumerate([] if si_mode == "only" else list(inserted.get(fi, []))):

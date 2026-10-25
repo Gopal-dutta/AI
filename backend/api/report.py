@@ -159,7 +159,12 @@ _FIRE_ILA_NARRATIVE_KEYS = ("fire_circumstances", "fire_eyewitness",
                             "fire_pp_cause", "fire_semantic",
                             # the statement RECORD behind fire_eyewitness: source,
                             # pages, speaker, language, original transcription
-                            "fire_statement")
+                            "fire_statement",
+                            # CONSTRUCTION and NEWSPAPER CUTTING / POLICE REPORT (fire_sections):
+                            # each section's prose and the record of the located facts it was
+                            # written from. An asset written before them simply lacks them.
+                            "fire_construction", "fire_newspaper_police_report",
+                            "fire_construction_facts", "fire_newspaper_police_facts")
 
 
 def _is_fire_ila(department: str, report_type: str) -> bool:
@@ -262,7 +267,7 @@ def _generation_failure(session_id: str, report_type: str) -> Optional[Dict[str,
 
 
 def _record_generation_failure(session_id: str, report_type: str, fields: Dict[str, Any],
-                               failed: List[str]) -> None:
+                               failed: List[str], reasons: Optional[Dict[str, str]] = None) -> None:
     """A generation the provider did not complete: one tagged surveyor note, and a record
     beside the case's asset -- never a completion marker; a saved copy's sections are left
     exactly as they were -- so every read can say why the narrative is missing."""
@@ -278,6 +283,7 @@ def _record_generation_failure(session_id: str, report_type: str, fields: Dict[s
             doc = {}
         doc = doc if isinstance(doc, dict) else {}
         doc[GENERATION_FAILED_KEY] = {"sections": list(failed), "at": datetime.now().isoformat(timespec="seconds"),
+                                      "reasons": dict(reasons or {}),
                                       "source_revision": str(fields.get("source_revision") or "")}
         from backend.rag.atomic_state import write_json
         write_json(path, doc)
@@ -1019,7 +1025,7 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
         # a resumable partial asset if failures prove frequent.
         failed = failed or _prose
         log.warning("%s narrative NOT finished: the provider did not complete %s", rtype, ", ".join(failed))
-        _record_generation_failure(req.session_id, rtype, fields, failed)
+        _record_generation_failure(req.session_id, rtype, fields, failed, narr.get("failure_reasons"))
         return failed
     if held.get("fire_statement"):
         _keep_complete_statement(narr.setdefault("fields", {}), held)
@@ -4476,7 +4482,7 @@ _JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
                       "fire_si_rows", "fire_excess_rows", "fire_property_definitions",
                       "fire_claimed_contents", "fire_semantic", "_fire_candidates",
                       "fire_covered_items", "fire_spec_conflicts", "_fire_seed",
-                      "fire_statement",
+                      "fire_statement", "fire_construction_facts", "fire_newspaper_police_facts",
                       # the affected-items TABLE (both departments, affected_items.py)
                       "affected_items_rows", "_party_candidates", "_claim_resolution",
                       "_policy_selection", "_policy_identity",
@@ -4524,7 +4530,8 @@ _STYLE_PROSE_KEYS = frozenset((
     "basis_of_reserve", "fire_circumstances", "fire_nature_extent", "fire_observations",
     "fire_observations_final", "fire_pp_cause", "fire_preamble", "fire_pp_validity",
     "fire_pp_place", "fire_pp_property", "fire_pp_occupancy", "fire_pp_interest",
-    "fire_insured_claim", "fire_provision_text", "fire_status")) | _EXCESS_KEYS
+    "fire_insured_claim", "fire_provision_text", "fire_status",
+    "fire_construction", "fire_newspaper_police_report")) | _EXCESS_KEYS
 # fire_affected_items is not here: its untouched value is composed from the
 # styled item keys, and an edited one is the surveyor's reading, printed as typed.
 _STYLE_ITEM_KEYS = frozenset(("affected_item_name", "affected_items_specification"))
@@ -4769,8 +4776,8 @@ FIRE_LOR_STATUS = ("We have shared our List of preliminary required documents (L
 FIRE_PROVISION_TEXT = ("Based on our physical inspection and preliminary verification, the underwriters "
                        "are advised to maintain a precautionary reserve of {amount} at this stage, subject "
                        "to the policy terms and revision on receipt of the required documents.")
-# The DECLARATION closes the report body (STATUS -> DECLARATION -> PHOTOGRAPHS ->
-# sign-off): fixed AKG wording, two paragraphs, printed exactly as written -- never
+# The DECLARATION closes the report body (STATUS -> DECLARATION -> sign-off ->
+# PHOTOGRAPHS): fixed AKG wording, two paragraphs, printed exactly as written -- never
 # sent to a model, never restyled, never removed by a Builder section or field edit.
 FIRE_DECLARATION_TITLE = "DECLARATION:"   # the heading exactly as instructed
 FIRE_DECLARATION = (
@@ -4801,6 +4808,14 @@ FIRE_DERIVED_KEYS = ("fire_affected_items", "fire_type_of_shop", "fire_total_sum
                      "fire_status", "fire_related_policies", "affected_items_rows")
 # Data keys the editor shows as the report prints them (display form).
 _FIRE_SHOWN_DATA_KEYS = ("fire_loss_location", "fire_survey_location", "fire_risk_location")
+# THE Fire ILA section order (the approved AKG ILA layout): Claim Details, Preamble, Policy
+# Particulars, About the Insured, Construction, Circumstances, the statement, Newspaper Cutting /
+# Police Report, Nature & Extent, Observations, Policy Purview, Insured's Claim, Provision, Status
+# -- then the DECLARATION and the photographs. The composer sorts by it, both renderers print the
+# model as sorted, and the Report Builder's sections mirror it (frontend schema).
+FIRE_SECTION_ORDER = ("claim_details", "preamble", "policy_particulars", "about", "construction",
+                      "circumstances", "eyewitness", "newspaper_police", "nature", "observations",
+                      "purview", "insured_claim", "provision", "status")
 
 
 def _fire_fp(v) -> str:
@@ -4856,7 +4871,9 @@ FIRE_SOURCE_MAP = [
     ("Time of loss",             "CLAIM DOCUMENT","statement / survey notes / fire report"),
     ("About the insured",        "LLM",           "common narrative, generated once per case"),
     ("Circumstances of loss",    "LLM",           "fire_circumstances (claim documents only)"),
+    ("Construction",             "LLM",           "fire_construction from the construction passages located in every active document (the policy schedule included); each fact grounded on its own quote (fire_construction_facts); documentary description vs our survey observation; blank when none is located"),
     ("Eyewitness statement",     "CLAIM DOCUMENT","fire_statement record: the COMPLETE statement (English source verbatim, else its complete English translation), never a summary; section omitted when there is none"),
+    ("Newspaper cutting / police report", "LLM",  "fire_newspaper_police_report from the media / police passages located in every active document (a JIR / MOM / statement quoting one included); each record grounded on its own quote (fire_newspaper_police_facts); media and police apart, attributed; blank when none is located"),
     ("Nature & extent",          "LLM",           "fire_nature_extent"),
     ("Observations (bullets)",   "LLM",           "fire_observations"),
     ("Purview: cause of loss",   "LLM",           "fire_pp_cause"),
@@ -5472,6 +5489,9 @@ def compose_fire_ila(report: dict) -> dict:
         prints as typed, never re-cased."""
         return str((prov.get(key) or {}).get("source") or "") in ("manual", "user", "user_saved")
 
+    def _cleared(key):
+        return key in raw and _typed(key) and not str(raw.get(key) or "").strip()
+
     def edited(key):
         """The surveyor's own text for a derived key ("" when the value is the
         one the Builder was handed, i.e. untouched). A JSON payload (the table)
@@ -5485,6 +5505,10 @@ def compose_fire_ila(report: dict) -> dict:
     def final(key, computed, label):
         """The printed paragraphs of a derived key: the surveyor's edit (its
         provenance record replacing the composed one), else the composed text."""
+        if _cleared(key):
+            V[key] = ""
+            rec(label, "", source="USER", doc="Report Builder intentional blank", kind="user_edit")
+            return [""]
         e = edited(key)
         V[key] = e or computed
         if not e:
@@ -6076,8 +6100,7 @@ def compose_fire_ila(report: dict) -> dict:
                                           else (si_total_only or FIRE_USER_FILL), "table": si_table},
     ] + ([{"label": "SUM INSURED OF THE AFFECTED LOCATION", "value": FIRE_SI_LOCATION}]
          if _sched and _sched["location_reference"] else []) + (
-        [{"label": "CO-INSURANCE", "value": coins_txt}] if coins_txt else []) + [
-        {"label": "RELATED POLICY", "value": ln} for ln in rel_lines]
+        [{"label": "CO-INSURANCE", "value": coins_txt}] if coins_txt else [])
     # the recorded values stand in for a missing schedule table; beside the schedule's own
     # entries they would state the same figures twice (they stay in the Builder and the audit)
     if raw.get('policy_reference_values') and not si_recorded and not _sched:
@@ -6161,9 +6184,10 @@ def compose_fire_ila(report: dict) -> dict:
     p3 = _FIRE_PREAMBLE_P3 if physical else _FIRE_PREAMBLE_P3_NONPHYS
     p2 = fire_survey_acts(raw, report, physical, lkind == NON_PHYSICAL_LOSS)
     pre_edit = edited("fire_preamble")
-    preamble = paras_of(pre_edit) if pre_edit else [p for p in (p1, p2, p3) if p]
+    preamble = ([""] if _cleared("fire_preamble") else
+                paras_of(pre_edit) if pre_edit else [p for p in (p1, p2, p3) if p])
     V["fire_preamble"] = "\n\n".join(preamble)
-    if pre_edit:
+    if pre_edit or _cleared("fire_preamble"):
         rec("Preamble", V["fire_preamble"], source="USER", doc="Report Builder edit",
             kind="user_edit")
     else:
@@ -6192,6 +6216,30 @@ def compose_fire_ila(report: dict) -> dict:
     circ = _fire_drop_title(_fire_paras(raw.get("fire_circumstances"), _typed("fire_circumstances")),
                             "CIRCUMSTANCES OF LOSS")
     rec("Circumstances of Loss", "\n\n".join(circ) or FIRE_USER_FILL, "fire_circumstances" if circ else "")
+    # ── CONSTRUCTION / NEWSPAPER CUTTING / POLICE REPORT (fire_sections) ────
+    # Evidence-led sections: their own model-written text (or the surveyor's), else BLANK -- the
+    # heading stays with one empty, editable line; never a placeholder or a claim that nothing
+    # exists. Located evidence left unnarrated is a review item (fire_sections.findings).
+    from backend.rag import fire_sections as _FSn
+
+    def _evidence_section(key, label, *alt_titles):
+        if _cleared(key):
+            rec(label, "", source="USER", doc="Report Builder intentional blank", kind="user_edit")
+            return []
+        paras = _fire_drop_title(_fire_paras(raw.get(key), _typed(key)), _FSn.TITLES[key], *alt_titles)
+        if paras:
+            rec(label, "\n\n".join(paras), key)
+            return paras
+        st = _FSn.load(raw.get(_FSn.FACTS_KEY[key])).get("status")
+        rec(label, "", source="blank", kind="evidence_blank", doc={
+            _FSn.NO_EVIDENCE: "no such evidence is located in the documents on record",
+            _FSn.OK: "the answer supplied no narrative; review any located source passages",
+            _FSn.UNGROUNDED: "the AI answer cited nothing located in the documents - withheld",
+            _FSn.FAILED: "the AI step for this section did not complete - prepare the narrative again",
+            _FSn.UNPARSED: "the AI answer was not usable - prepare the narrative again"}.get(
+                st, "not prepared: the narrative predates this section (prepare it again to write it)"))
+        return []
+    construction = _evidence_section(_FSn.CONSTRUCTION_KEY, "Construction")
     # ── STATEMENT OF EYEWITNESS (statement_fidelity: the statement contract) ──
     # A genuine statement ALWAYS keeps its section, in the required place: the
     # COMPLETE English text between Quote and Unquote (its own words, or its
@@ -6302,9 +6350,8 @@ def compose_fire_ila(report: dict) -> dict:
         if v["content"] == _SF.UNACCOUNTED and v["verification"] != _SF.HUMAN_APPROVED:
             notes.append("Completeness not established — whether the text below covers the whole "
                          "source has not been checked.")
-        if v["markers"] and not (v.get("approval") or {}).get("accept_marked_unreadable"):
-            notes.append("%d passage(s) of the source are marked unreadable or unclear in the text below."
-                         % len(v["markers"]))
+        # Uncertainty stays at its exact position in the quotation and in the
+        # statement/release review. Do not add a client-facing count notice.
         # An unverified text is NOT labelled in the printed report (the AKG layout): its review
         # state stays in the block, the Builder's Statement review and the release gate, which
         # refuses a FINAL issue until the explicit approval -- never an approval by omission.
@@ -6331,6 +6378,8 @@ def compose_fire_ila(report: dict) -> dict:
             kind="no statement in the documents" if _SF.container(raw.get(_SF.STATEMENT_KEY)).get("contract")
             or raw.get(_SF.STATEMENT_KEY) else "no statement record")
     V["_statement_review"] = json.dumps(s_review, ensure_ascii=False)
+    news_police = _evidence_section(_FSn.NEWS_KEY, "Newspaper Cutting / Police Report",
+                                    "NEWSPAPER CUTTING", "POLICE REPORT", "NEWSPAPER CUTTING/POLICE REPORT")
     nature = _fire_drop_title(_fire_paras(raw.get("fire_nature_extent"), _typed("fire_nature_extent")),
                               "NATURE & EXTENT OF DAMAGE",
                               "NATURE AND EXTENT OF DAMAGE")
@@ -6388,12 +6437,13 @@ def compose_fire_ila(report: dict) -> dict:
     # The FINAL list is the section: a bullet the surveyor deleted (or a
     # deterministic line they corrected) must not come back.
     obs_edit = edited("fire_observations_final")
-    if obs_edit:
+    if obs_edit or _cleared("fire_observations_final"):
         obs = [o for o in (re.sub(r"^\s*[•➤◦\-*]\s*", "", ln).strip()
                            for ln in obs_edit.split("\n")) if o]
         rec("Observations & Findings", "\n".join(obs), source="USER",
             doc="Report Builder edit", kind="user_edit")
-    V["fire_observations_final"] = "\n".join(f"• {o}" for o in obs) or FIRE_USER_FILL
+    V["fire_observations_final"] = ("" if _cleared("fire_observations_final") else
+                                   "\n".join(f"• {o}" for o in obs) or FIRE_USER_FILL)
 
     # ── Policy purview ───────────────────────────────────────────────────────
     ppc = _fire_drop_title(_fire_paras(raw.get("fire_pp_cause"), _typed("fire_pp_cause")), "CAUSE OF LOSS")
@@ -6774,7 +6824,7 @@ def compose_fire_ila(report: dict) -> dict:
             doc="claim evidence naming another owner (_insured_interest); ownership never asserted",
             kind="deterministic_template")
     purview = [
-        {"num": "i.", "title": "CAUSE OF LOSS", "paras": ppc or [FIRE_USER_FILL]},
+        {"num": "i.", "title": "CAUSE OF LOSS", "paras": ppc or ["" if _cleared("fire_pp_cause") else FIRE_USER_FILL]},
         {"num": "ii.", "title": "POLICY VALIDITY",
          "paras": final("fire_pp_validity", validity, "Purview: Policy Validity")},
         {"num": "iii.", "title": "PLACE (RISK LOCATION)",
@@ -6858,17 +6908,22 @@ def compose_fire_ila(report: dict) -> dict:
          "intro": _FIRE_PP_INTRO, "rows": pol_rows},
         {"key": "preamble", "title": "PREAMBLE", "kind": "paras", "paras": preamble},
         {"key": "about", "title": "ABOUT THE INSURED", "kind": "paras",
-         "paras": about or [FIRE_USER_FILL]},
+         "paras": about or ["" if _cleared("about_the_insured") else FIRE_USER_FILL]},
+        # blank -> one empty line under the heading (editable in Word), never a placeholder
+        {"key": "construction", "title": _FSn.TITLES[_FSn.CONSTRUCTION_KEY], "kind": "paras",
+         "paras": construction or [""]},
         {"key": "circumstances", "title": "CIRCUMSTANCES OF LOSS", "kind": "paras",
-         "paras": circ or [FIRE_USER_FILL]},
+         "paras": circ or ["" if _cleared("fire_circumstances") else FIRE_USER_FILL]},
         stmt_section,
+        {"key": "newspaper_police", "title": _FSn.TITLES[_FSn.NEWS_KEY], "kind": "paras",
+         "paras": news_police or [""]},
         {"key": "nature", "title": ("NATURE & EXTENT OF LOSS" if lkind == NON_PHYSICAL_LOSS
                                     else "NATURE & EXTENT OF DAMAGE"), "kind": "paras",
-         "paras": [" ".join(nature)] if nature else [FIRE_USER_FILL]},
+         "paras": [" ".join(nature)] if nature else ["" if _cleared("fire_nature_extent") else FIRE_USER_FILL]},
         ({"key": "observations", "title": "OBSERVATIONS & FINDINGS", "kind": "bullets",
           "items": obs} if obs else
          {"key": "observations", "title": "OBSERVATIONS & FINDINGS", "kind": "paras",
-          "paras": [FIRE_USER_FILL]}),
+          "paras": ["" if _cleared("fire_observations_final") else FIRE_USER_FILL]}),
         {"key": "purview", "title": "POLICY PURVIEW", "kind": "subsections",
          "subsections": purview},
         {"key": "insured_claim", "title": "INSURED’S CLAIM", "kind": "paras",
@@ -6878,6 +6933,9 @@ def compose_fire_ila(report: dict) -> dict:
         {"key": "status", "title": "STATUS", "kind": "paras",
          "paras": final("fire_status", status, "Status")},
     ]
+    # THE ONE section order (FIRE_SECTION_ORDER): both renderers print the model in this order and
+    # the Report Builder's sections mirror it (frontend schema.fire_field_sections)
+    sections = sorted((s for s in sections if s), key=lambda s: FIRE_SECTION_ORDER.index(s["key"]))
     if aff_rows:
         # AFFECTED ITEMS prints as its own FULL-WIDTH table (the renderers end the
         # two-column table there); the text value stays the row's plain form.
@@ -6903,6 +6961,9 @@ def compose_fire_ila(report: dict) -> dict:
         from backend.rag import fire_evidence as _FE
         _fnd = _FE.check(sections, aff_rows, raw, table_edited=bool(aff_edit))
         _fnd += _fire_api_display_findings(sections, page1, raw, prov) + _quote_findings
+        # construction readings that disagree; a media / police record dating the incident off
+        # the date of loss (fire_sections): reviewed, never resolved
+        _fnd += _FSn.findings(raw)
         _fnd += _fire_claim_status_findings(raw, prov, sections, estimate=bool(estimate),
                                             bill_shown=bool(_bill_figure and not estimate),
                                             status_edited=bool(edited("fire_status")))
@@ -6930,7 +6991,9 @@ def compose_fire_ila(report: dict) -> dict:
 # surveyor holds the composed English the Builder was handed, so it names nothing.
 _FIRE_LANG_SOURCES = (
     ("about_the_insured", "about the insured", "ABOUT THE INSURED"),
+    ("fire_construction", "construction", "CONSTRUCTION"),
     ("fire_circumstances", "circumstances", "CIRCUMSTANCES OF LOSS"),
+    ("fire_newspaper_police_report", "newspaper / police", "NEWSPAPER CUTTING / POLICE REPORT"),
     ("fire_nature_extent", "nature", "NATURE & EXTENT OF DAMAGE"),
     ("fire_observations", "observations", "OBSERVATIONS & FINDINGS"),
     ("fire_observations_final", "observations", "OBSERVATIONS & FINDINGS"),
@@ -7032,10 +7095,10 @@ _FIRE_KEY_ROW = {
     "fire_total_sum_insured": ("policy_particulars", "TOTAL SUM INSURED"),
     "fire_si_rows": ("policy_particulars", "SUM INSURED"),
     "fire_excess_rows": ("policy_particulars", "EXCESS"),
-    "fire_related_policies": ("policy_particulars", "RELATED POLICY"),
 }
 _FIRE_KEY_SECTION = {
     "fire_preamble": "preamble", "about_the_insured": "about",
+    "fire_construction": "construction", "fire_newspaper_police_report": "newspaper_police",
     "fire_circumstances": "circumstances", "fire_eyewitness": "eyewitness",
     "fire_nature_extent": "nature", "fire_observations_final": "observations",
     "fire_insured_claim": "insured_claim", "fire_provision_text": "provision",
@@ -7047,9 +7110,12 @@ _FIRE_KEY_PURVIEW = {"fire_pp_cause": 0, "fire_pp_validity": 1, "fire_pp_place":
 # of it prints (after the last of them).
 _FIRE_BUILDER_SECTIONS = {
     "1. CLAIM DETAILS": ("claim_details",),
+    # the PREAMBLE follows the claim details (FIRE_SECTION_ORDER): its own Builder section,
+    # shown on the Claim tab (a removed preamble field is honoured whichever section recorded it)
+    "PREAMBLE": ("preamble",),
     "2. POLICY PARTICULARS": ("policy_particulars",),
-    "3. REPORT NARRATIVE": ("preamble", "about", "circumstances", "eyewitness", "nature",
-                            "observations"),
+    "3. REPORT NARRATIVE": ("about", "construction", "circumstances", "eyewitness", "newspaper_police",
+                            "nature", "observations"),
     "4. POLICY PURVIEW": ("purview",),
     "5. FINAL DETAILS": ("insured_claim", "provision", "status"),
 }
@@ -7207,7 +7273,8 @@ def fire_builder_fields(fields: Dict[str, Any],
     # newer narrative or a corrected fact; only a real edit does.
     seed = {k: _fire_fp(out[k]) for k in tuple(FIRE_DERIVED_KEYS) + tuple(intro_keys)}
     seed.update({k: _fire_fp(out[k]) for k in _FIRE_ILA_NARRATIVE_KEYS
-                 if k not in ("fire_semantic", "fire_statement")
+                 if k not in ("fire_semantic", "fire_statement", "fire_construction_facts",
+                              "fire_newspaper_police_facts")
                  and str(out.get(k) or "").strip()})
     seed.update({k: _fire_fp(out[k]) for k in out if _SF.is_text_key(k) and str(out.get(k) or "").strip()})
     out["_fire_seed"] = json.dumps(seed)
@@ -7653,6 +7720,7 @@ def _builder_handed(req: "ReportRequest", fields: Dict[str, Any],
 # evidence and property schedule the prefetch writes: an emptied echo never clears a finding.
 _SERVER_DERIVED_KEYS = frozenset({
     "fire_item_rows_source", "fire_semantic", "narrative_asset", "source_revision",
+    "fire_construction_facts", "fire_newspaper_police_facts",
     "_statement_detected", "_appointment_evidence", "_incident_locations", "_claim_bill_check",
     "_survey_attendees", "_survey_attendees_text", "_untranslated_item_rows", "_event_times",
     "_narrative_support", "_fire_evidence_package", "_narrative_consistency",
@@ -8061,7 +8129,8 @@ FIRE_P1_SAFETY_MM = 6                 # DOCX: margin under Word's own page-1 lay
 
 def fire_signoff_with_grid(n_photos: int) -> bool:
     """Does the sign-off fit on the last photo page, below its grid of `n_photos`
-    (a one-row grid: yes; a full 2 x 2 grid: no)? Both renderers ask this."""
+    (a one-row grid: yes; a full 2 x 2 grid: no)? Legacy geometry helper;
+    current renderers place the sign-off before the photograph appendix."""
     rows = (n_photos + 1) // 2
     return rows * FIRE_PHOTO_ROW_MM + FIRE_SIGNOFF_MM + FIRE_PHOTO_HEAD_MM <= FIRE_PHOTO_BODY_MM
 
@@ -8609,7 +8678,10 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths, first_fr
                 flows += [Paragraph(t(p), st_sub_j) for p in sub["paras"]]
             E += _band(sec["title"], flows, keep_with_next=heads) + [Spacer(1, 3 * mm)]
             continue
-        E += _band(sec["title"], flows) + [Spacer(1, 3 * mm)]
+        # a BLANK section (its heading and one empty, editable line) never ends a page: it
+        # starts here only with room for the next section's heading and first lines too
+        blank = kind == "paras" and not any(str(p).strip() for p in sec["paras"])
+        E += _band(sec["title"], flows, room=48 * mm if blank else 24 * mm) + [Spacer(1, 3 * mm)]
 
     # ── Photographs (2 x 2 per page) and the sign-off ────────────────────────
     stamp = _find_image(_STAMP_PATHS)
@@ -8681,24 +8753,8 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths, first_fr
                 return []                   # a heading never stays alone at a page foot
             return [parts[0], KeepTogether([parts[1]] + list(self.tail))]
 
-    groups = [photos[i:i + 4] for i in range(0, len(photos), 4)]
-    if groups:
-        # the heading travels with the first grid; a grid that does not fit what the
-        # page has left starts the next page whole; the sign-off travels with the last
-        # grid when it fits below it, else (a full grid fills its page) it opens the
-        # final page -- the DOCX twin decides the same way (fire_signoff_with_grid)
-        head = _band(_PHOTO_TITLE, [])[-1]
-        tail = fire_signoff_with_grid(len(groups[-1]))
-        for gi, g in enumerate(groups):
-            unit = ([head, Spacer(1, 3 * mm)] if gi == 0 else []) + [_grid(g)]
-            if gi == len(groups) - 1 and tail:
-                unit += [Spacer(1, 5 * mm)] + block
-            E.append(KeepTogether(unit))
-        if not tail:
-            E += [PageBreak(), KeepTogether(block)]
-        return E
-    # No photographs: the sign-off follows the last section (the DECLARATION), whose
-    # last row travels with it (_TailTie) -- never a signature-only page.
+    # The sign-off follows the DECLARATION, before any photograph appendix.
+    # Its closing row travels with it -- never a signature-only final page.
     tail = E[_last_start:]
     band = next((f for f in tail if isinstance(f, Table)), None)
     if band is not None:
@@ -8707,6 +8763,11 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths, first_fr
             _TailTie(band, [Spacer(1, 8 * mm)] + block)]
     else:
         E.append(KeepTogether(block))
+    groups = [photos[i:i + 4] for i in range(0, len(photos), 4)]
+    for gi, g in enumerate(groups):
+        head = _band(_PHOTO_TITLE, [])[-1] if gi == 0 else None
+        unit = ([head, Spacer(1, 3 * mm)] if head else []) + [_grid(g)]
+        E.append(KeepTogether(unit))
     return E
 
 
@@ -10800,14 +10861,36 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
         box_rows(t)
         widths(t, (W_CM,))
         last_tbl, last_gap = t, para(doc, after=2)
+        if s["kind"] == "paras" and not any(str(p).strip() for p in s["paras"]):
+            # a BLANK section (heading + one empty, editable line) travels with the next
+            # section's heading -- never alone at a page foot (the PDF twin's rule)
+            for row in t.rows:
+                for p in row.cells[0].paragraphs:
+                    p.paragraph_format.keep_with_next = True
+            last_gap.paragraph_format.keep_with_next = True
 
-    # PHOTOGRAPHS: 2 x 2 per page, each page's photos one real table of equal slots
-    # (exact row height, rows never split); the heading keeps with the first grid, so a
-    # grid that does not fit what the page has left starts the next page whole. The last
-    # grid keeps with the sign-off when the sign-off fits below it; under a full grid the
-    # sign-off opens the final page (fire_signoff_with_grid, the PDF twin's rule).
+    # The declaration's closing paragraph travels with the complete sign-off.
+    # Photographs follow the signed report, in the same order as the PDF.
+    if last_tbl is not None:
+        for p in last_tbl.rows[-1].cells[0].paragraphs:
+            p.paragraph_format.keep_with_next = True
+        last_gap.paragraph_format.keep_with_next = True
+    para(doc, after=10).paragraph_format.keep_with_next = True
+    stamp = _find_image(_STAMP_PATHS)
+    sign = [para(doc, "Issued Without Prejudice", bold=True, after=2)]
+    if stamp:
+        try:
+            sp = para(doc, after=2)
+            sp.add_run().add_picture(stamp, width=Cm(3))
+            sign.append(sp)
+        except Exception:
+            pass
+    sign += [para(doc, "Authorized Signatory", after=2),
+             para(doc, "For: AKG INSURANCE SURVEYOR AND LOSS ASSESSORS PVT. LTD.", bold=True)]
+    for p in sign[:-1]:
+        p.paragraph_format.keep_with_next = True      # the sign-off stays whole
+    # Photograph appendix: unchanged equal 2 x 2 contain-fitted slots.
     groups = [photos[i:i + 4] for i in range(0, len(photos), 4)]
-    tail = not groups or fire_signoff_with_grid(len(groups[-1]))
     if groups:
         t10 = doc.add_table(rows=1, cols=1)
         t10.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -10830,31 +10913,20 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
                     _cell_borders(cell)
                     k = ri * 2 + ci
                     photo_cell(cell, g[k] if k < len(g) else "", sw - 2 * pd, sh - 2 * pd,
-                               keep=ri < n - 1 or (gi == len(groups) - 1 and tail))
-    elif last_tbl is not None:
-        # no photographs: the last section's last row (the DECLARATION's closing
-        # paragraph) travels with the sign-off
-        for p in last_tbl.rows[-1].cells[0].paragraphs:
-            p.paragraph_format.keep_with_next = True
-        last_gap.paragraph_format.keep_with_next = True
-    # the sign-off stays whole (below); the sections before it flow
-    if tail:
-        para(doc, after=10).paragraph_format.keep_with_next = True
-    stamp = _find_image(_STAMP_PATHS)
-    sign = [para(doc, "Issued Without Prejudice", bold=True, after=2)]
-    if not tail:
-        sign[0].paragraph_format.page_break_before = True
-    if stamp:
-        try:
-            sp = para(doc, after=2)
-            sp.add_run().add_picture(stamp, width=Cm(3))
-            sign.append(sp)
-        except Exception:
-            pass
-    sign += [para(doc, "Authorized Signatory", after=2),
-             para(doc, "For: AKG INSURANCE SURVEYOR AND LOSS ASSESSORS PVT. LTD.", bold=True)]
-    for p in sign[:-1]:
-        p.paragraph_format.keep_with_next = True      # the sign-off stays whole
+                               keep=ri < n - 1)
+        # Word inserts a terminal paragraph after a final table. Its default
+        # 11-point paragraph can spill onto an otherwise empty page after a
+        # full grid. Supply the required mark explicitly at one point.
+        end = doc.add_paragraph()
+        end.paragraph_format.space_before = Pt(0)
+        end.paragraph_format.space_after = Pt(0)
+        end.paragraph_format.line_spacing = Pt(1)
+        mark = OxmlElement("w:rPr")
+        size = OxmlElement("w:sz")
+        size.set(qn("w:val"), "2")
+        mark.append(size)
+        end._p.get_or_add_pPr().append(mark)
+
 
 
 @_isolated_render

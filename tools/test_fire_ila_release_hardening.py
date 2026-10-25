@@ -696,8 +696,14 @@ ok("CURRENT TEXT:" in CALLED[0] and "PROBLEMS:" in CALLED[0] and FX.STATEMENT_EN
 r2case, R2H = gate_case("rh_rev2")
 _r2pf = R.get_prefetch_status("rh_rev2", **R2H.args())["prefetch"]
 _old2 = str(_r2pf["fields"][_key])
-_good = ("- As recorded in the joint inspection report, the spare parts stock in the first-floor store was burnt."
-         if _key == "fire_observations" else _old2.split(".")[0] + ".")
+_good = ("- We observed that the roof sheets above the spare store collapsed at two locations and the purlins showed heat distortion over about 40 sq.m.\n"
+         "- The electrical distribution board adjoining the store was charred.\n"
+         "- We observed that the spare parts stock in the first-floor store was burnt."
+         if _key == "fire_observations" else (
+             "The spare parts stock in the first-floor store was burnt and the roof sheets above it collapsed. "
+             "The workshop walls carried heavy soot. The vehicles in the workshop bay carried heat and soot damage. "
+             "The showroom was affected by smoke only. The glass door, hydraulic lift, CCTV cameras, "
+             "server room AC and compressor were damaged. The electrical distribution board adjoining the store was charred."))
 _r_ok = revise("rh_rev2", _key, fake(_good))
 ok(_r_ok.get("outcome") == "applied" and _r_ok.get("revised_text"), "R6 a correction the guard and the check pass "
    "is KEPT: %s %s" % (_r_ok.get("outcome"), _r_ok.get("reasons")))

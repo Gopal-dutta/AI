@@ -32,6 +32,8 @@ ALIASES = {
     'fire_observations': ('Observations & Findings',),
     'fire_observations_final': ('Observations & Findings',),
     'fire_eyewitness': ('Statement of Eyewitness',),
+    'fire_construction': ('Construction',),
+    'fire_newspaper_police_report': ('Newspaper Cutting / Police Report',),
     # the Fire purview points (printed 'iii. PLACE (RISK LOCATION):') and STATUS
     'fire_pp_place': ('Place (Risk Location)',),
     'fire_pp_cause': ('Cause of Loss',),

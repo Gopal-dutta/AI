@@ -50,6 +50,8 @@ def main():
     parser.add_argument('--suite', action='append', default=[])
     parser.add_argument('--changed-files', action='store_true')
     parser.add_argument('--timeout', type=int, default=600)
+    parser.add_argument('--collect-final-fire-acceptance', action='store_true',
+                        help='Collect the marked synthetic acceptance artifacts into the local audit package')
     args = parser.parse_args()
     start = time.monotonic()
     files = source_files()
@@ -159,6 +161,10 @@ def main():
         candidate = sandbox/'audit'/artifact
         if candidate.is_file():
             shutil.copy2(candidate, output/artifact)
+    if args.collect_final_fire_acceptance:
+        candidate = sandbox/'audit'/'final_fire_ila_acceptance_20261024'
+        if candidate.is_dir():
+            shutil.copytree(candidate, ROOT/'audit'/'final_fire_ila_acceptance_20261024', dirs_exist_ok=True)
     result['duration_s'] = round(time.monotonic()-start, 3)
     result['reported_checks'] = sum(r['checks'] or 0 for r in result['suites'])
     result['suites_without_check_count'] = [r['suite'] for r in result['suites'] if r['checks'] is None]

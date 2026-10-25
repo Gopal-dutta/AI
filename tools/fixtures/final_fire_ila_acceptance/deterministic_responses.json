@@ -1,0 +1,792 @@
+[
+  {
+    "purpose": "extract:01-Intimation.txt",
+    "response": "{\"date_of_loss\": \"20-07-2026\", \"intimation_date\": \"21-07-2026\", \"location_of_loss\": \"Plot 17, Veyra Test Industrial Estate, Fictional District 000777\", \"cause_of_loss_short\": \"Fire in the rooftop solar inverter room; exact cause not established\", \"time_of_loss\": \"about 2:30 PM\"}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "extract:03-Endorsement.txt",
+    "response": "{\"policy_no\": \"SYN/SFSP/TEST/2026/0041\", \"key_values\": {\"effect\": \"rooftop solar plant included within existing P&M SI; no additional SI\"}}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "03-Endorsement.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "extract:04-Claim form.txt",
+    "response": "{\"claim_bill_amount\": \"16,80,000\", \"reported_loss\": \"Fire affecting solar inverter and modules\", \"business_description\": \"agro processing and grain packing\", \"date_of_loss\": \"20-07-2026\"}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "extract:06-JIR second.txt",
+    "response": "{\"date_of_survey\": \"06-08-2026\", \"place_held_at\": \"Plot 17, Veyra Test Industrial Estate, Fictional District 000777\", \"held_in_presence_of\": \"Mr. Rivan Testperson, Plant Manager\", \"item_quantities\": [{\"item\": \"Solar PV module\", \"quantity\": \"12\", \"unit\": \"Nos\", \"specification\": \"540 Wp each\", \"condition\": \"Cracked glass and burn marks; four additional micro-cracked modules confirmed by EL testing\", \"verification_status\": \"OBSERVED\"}, {\"item\": \"Solar inverter 50 kW\", \"quantity\": \"1\", \"unit\": \"No\", \"specification\": \"50 kW grid-tied\", \"condition\": \"Burnt internally after dismantling\", \"verification_status\": \"OBSERVED\"}, {\"item\": \"IGBT power module\", \"quantity\": \"1\", \"unit\": \"No\", \"condition\": \"Burnt internally\", \"verification_status\": \"OBSERVED\"}, {\"item\": \"DC capacitor bank\", \"quantity\": \"1\", \"unit\": \"Set\", \"condition\": \"Burnt internally\", \"verification_status\": \"OBSERVED\"}]}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "extract:05-JIR first.txt",
+    "response": "{\"date_of_survey\": \"25-07-2026\", \"place_held_at\": \"Plot 17, Veyra Test Industrial Estate, Fictional District 000777\", \"held_in_presence_of\": \"Mr. Rivan Testperson, Plant Manager\", \"item_quantities\": [{\"item\": \"Solar PV module\", \"quantity\": \"8\", \"unit\": \"Nos\", \"specification\": \"540 Wp each\", \"condition\": \"Cracked glass and burn marks\", \"verification_status\": \"OBSERVED\"}, {\"item\": \"Solar inverter 50 kW\", \"quantity\": \"1\", \"unit\": \"No\", \"specification\": \"50 kW grid-tied\", \"condition\": \"Burnt externally\", \"verification_status\": \"OBSERVED\"}], \"lor_date\": \"23-07-2026\"}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "extract:07-Insured statement.txt",
+    "response": "{\"statement_by\": \"Director\", \"statement_summary\": \"I am the director of the insured unit. We process and pack grain products. I was informed by our plant manager that smoke was noticed on 20-07-2026. I did not witness the start of the fire. We initially reported 10 affected modules, subject to inspection. We requested technical verification of the inverter.\"}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "extract:08-Eyewitness statement.txt",
+    "response": "{\"statement_by\": \"Security Guard\", \"statement_summary\": \"I am the security guard on duty at this unit. On 20-07-2026 at about 2:30 PM I noticed smoke coming out of the rooftop inverter room. I informed the plant manager at 2:35 PM. The manager switched off the main breaker and called the fire brigade. I gave the [illegible] keys to the manager. The fire tender arrived at about 3:01 PM. I did not see how the fire started.\"}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "extract:09-Construction.txt",
+    "response": "{\"key_values\": {\"built-up area\": \"2,500 sq. m\", \"plot area\": \"6,000 sq. m\", \"area conflict\": \"policy 2,400 vs site 2,500 sq. m\"}}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "09-Construction.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "extract:10-Quotation.txt",
+    "response": "{\"repair_estimate\": \"14,20,000\", \"invoice_no\": \"SYN/Q/TEST/052\", \"supplier\": \"Fictional Solar Service Workshop\"}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "extract:11-Damage inventory.txt",
+    "response": "{\"item_quantities\": [{\"item\": \"Solar PV module\", \"quantity\": \"10\", \"unit\": \"Nos\", \"condition\": \"Reported affected\", \"verification_status\": \"NOT_PHYSICALLY_VERIFIED\"}]}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "extract:12-Newspaper.txt",
+    "response": "{\"key_values\": {\"publication\": \"Fictional Veyra Chronicle\", \"publication_date\": \"22-07-2026\", \"incident_date\": \"20-07-2026\"}}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "extract:13-Police record.txt",
+    "response": "{\"date_of_loss\": \"20-07-2026\", \"key_values\": {\"GD No\": \"SYN/GD/TEST/022\", \"registration_date\": \"22-07-2026\", \"inquiry\": \"pending\"}}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "policy_read",
+    "response": "{\"facts\": {\"policy_no\": \"SYN/SFSP/TEST/2026/0041\", \"policy_period\": \"01-04-2026 to 31-03-2027\", \"insured\": \"Zyphora Foods Private Limited\", \"insurer\": \"Fable Horizon Assurance Limited\", \"insurer_address\": \"8 Fictional Review Avenue, Veyra Test District 000777\", \"type_of_policy\": \"Standard Fire and Special Perils Policy\", \"risk_location\": \"Plot 17, Veyra Test Industrial Estate, Fictional District 000777\", \"occupancy\": \"Agro processing unit\"}, \"sum_insured_rows\": [{\"description\": \"Building\", \"amount\": \"2,00,00,000\", \"level\": 1, \"section\": \"Section I\", \"value_kind\": \"main_si\"}, {\"description\": \"Plant and Machinery including rooftop solar plant\", \"amount\": \"1,50,00,000\", \"level\": 1, \"section\": \"Section I\", \"value_kind\": \"main_si\"}, {\"description\": \"Stock\", \"amount\": \"50,00,000\", \"level\": 1, \"section\": \"Section I\", \"value_kind\": \"main_si\"}], \"excess\": [{\"claim_type\": \"Fire claims\", \"text\": \"5% of claim amount subject to minimum Rs. 10,000\", \"section\": \"Section I\"}]}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "extract:14-Technical report.txt",
+    "response": "{\"key_values\": {\"AC distribution board\": \"intact\", \"cause\": \"uncertain; further testing required\"}}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "extract:15-Supplementary correspondence.txt",
+    "response": "{\"lor_date\": \"23-07-2026\", \"documents_collected\": \"police complaint copy and newspaper clipping\", \"documents_requested\": \"purchase records and final OEM cause report\"}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "about_the_insured",
+    "response": "Zyphora Foods Private Limited operates an agro processing and grain packing unit at Plot 17, Veyra Test Industrial Estate, Fictional District 000777.",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "03-Endorsement.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "09-Construction.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "policy_relevance",
+    "response": "{\"rows\": [{\"id\": \"sum_insured_rows:0\", \"applies_to_loss\": true, \"relevance\": \"Fire loss at the scheduled premises; retain the scheduled property and fire excess\"}, {\"id\": \"sum_insured_rows:1\", \"applies_to_loss\": true, \"relevance\": \"Fire loss at the scheduled premises; retain the scheduled property and fire excess\"}, {\"id\": \"sum_insured_rows:2\", \"applies_to_loss\": true, \"relevance\": \"Fire loss at the scheduled premises; retain the scheduled property and fire excess\"}, {\"id\": \"excess:0\", \"applies_to_loss\": true, \"relevance\": \"Fire loss at the scheduled premises; retain the scheduled property and fire excess\"}]}",
+    "input_evidence_identifiers": [
+      "policy_row:sum_insured_rows:0",
+      "policy_row:sum_insured_rows:1",
+      "policy_row:sum_insured_rows:2",
+      "policy_row:excess:0"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "statement",
+    "response": "{\"found\": true, \"statements\": [{\"source_document\": \"08-Eyewitness statement.txt\", \"source_pages\": \"1\", \"maker_name\": \"\", \"maker_role\": \"Security Guard\", \"speaker_role\": \"Security Guard\", \"statement_date\": \"\", \"source_language\": \"English\", \"confidence\": \"medium\", \"transcription_original\": \"I am the security guard on duty at this unit. On 20-07-2026 at about 2:30 PM I noticed smoke coming out of the rooftop inverter room. I informed the plant manager at 2:35 PM. The manager switched off the main breaker and called the fire brigade. I gave the [illegible] keys to the manager. The fire tender arrived at about 3:01 PM. I did not see how the fire started.\", \"translation_english\": \"I am the security guard on duty at this unit. On 20-07-2026 at about 2:30 PM I noticed smoke coming out of the rooftop inverter room. I informed the plant manager at 2:35 PM. The manager switched off the main breaker and called the fire brigade. I gave the [illegible] keys to the manager. The fire tender arrived at about 3:01 PM. I did not see how the fire started.\", \"unreadable_spans\": [\"[illegible]\"], \"segments\": [{\"page\": 1, \"kind\": \"letterhead\", \"original\": \"SYNTHETIC TEST EVIDENCE — NOT A REAL CLAIM\", \"english\": \"SYNTHETIC TEST EVIDENCE — NOT A REAL CLAIM\", \"unclear\": []}, {\"page\": 1, \"kind\": \"heading\", \"original\": \"Statement of Security Guard\", \"english\": \"Statement of Security Guard\", \"unclear\": []}, {\"page\": 1, \"kind\": \"body\", \"original\": \"I am the security guard on duty at this unit. On 20-07-2026 at about 2:30 PM I noticed smoke coming out of the rooftop inverter room. I informed the plant manager at 2:35 PM. The manager switched off the main breaker and called the fire brigade. I gave the [illegible] keys to the manager. The fire tender arrived at about 3:01 PM. I did not see how the fire started.\", \"english\": \"I am the security guard on duty at this unit. On 20-07-2026 at about 2:30 PM I noticed smoke coming out of the rooftop inverter room. I informed the plant manager at 2:35 PM. The manager switched off the main breaker and called the fire brigade. I gave the [illegible] keys to the manager. The fire tender arrived at about 3:01 PM. I did not see how the fire started.\", \"unclear\": [\"[illegible]\"]}]}], \"pages_without_statement_text\": []}",
+    "input_evidence_identifiers": [
+      "02-Policy.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "08-Eyewitness statement.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "statement",
+    "response": "{\"found\": true, \"statements\": [{\"source_document\": \"07-Insured statement.txt\", \"source_pages\": \"1\", \"maker_name\": \"\", \"maker_role\": \"Director\", \"speaker_role\": \"Director\", \"statement_date\": \"\", \"source_language\": \"English\", \"confidence\": \"high\", \"transcription_original\": \"I am the director of the insured unit. We process and pack grain products. I was informed by our plant manager that smoke was noticed on 20-07-2026. I did not witness the start of the fire. We initially reported 10 affected modules, subject to inspection. We requested technical verification of the inverter.\", \"translation_english\": \"I am the director of the insured unit. We process and pack grain products. I was informed by our plant manager that smoke was noticed on 20-07-2026. I did not witness the start of the fire. We initially reported 10 affected modules, subject to inspection. We requested technical verification of the inverter.\", \"unreadable_spans\": [], \"segments\": [{\"page\": 1, \"kind\": \"letterhead\", \"original\": \"SYNTHETIC TEST EVIDENCE — NOT A REAL CLAIM\", \"english\": \"SYNTHETIC TEST EVIDENCE — NOT A REAL CLAIM\", \"unclear\": []}, {\"page\": 1, \"kind\": \"heading\", \"original\": \"Statement of Director\", \"english\": \"Statement of Director\", \"unclear\": []}, {\"page\": 1, \"kind\": \"body\", \"original\": \"I am the director of the insured unit. We process and pack grain products. I was informed by our plant manager that smoke was noticed on 20-07-2026. I did not witness the start of the fire. We initially reported 10 affected modules, subject to inspection. We requested technical verification of the inverter.\", \"english\": \"I am the director of the insured unit. We process and pack grain products. I was informed by our plant manager that smoke was noticed on 20-07-2026. I did not witness the start of the fire. We initially reported 10 affected modules, subject to inspection. We requested technical verification of the inverter.\", \"unclear\": []}]}], \"pages_without_statement_text\": []}",
+    "input_evidence_identifiers": [
+      "02-Policy.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_circumstances",
+    "response": "The insured reported a fire on 20-07-2026 at Plot 17, Veyra Test Industrial Estate, Fictional District 000777. At about 2:30 PM the security guard first noticed smoke from the rooftop inverter room. He informed the plant manager at 2:35 PM. The manager isolated the main breaker and called the fire brigade at 2:42 PM.\n\nThe fire tender arrived at 3:01 PM and the fire was extinguished by 3:35 PM. The exact cause of the fire remains to be established. The inverter was subsequently dismantled for inspection, and the insured ordered a replacement inverter.",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_nature_extent",
+    "response": "The 50 kW solar inverter was burnt externally. After dismantling, its IGBT power module and DC capacitor bank were found burnt internally. The latest verified total is 12 Nos solar PV modules of 540 Wp each. The modules had cracked glass and burn marks, with four additional modules having micro-cracks identified by EL testing. The insured's initial reported figure of 10 modules was subject to physical verification. A replacement inverter has been ordered. Its installation and commissioning remain pending. The damaged inverter and modules were preserved as salvage.",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_observations",
+    "response": "- During our first visit on 25-07-2026, we inspected the inverter room and observed external burning of the inverter and damage to 8 Nos solar PV modules. The internal condition could not then be verified because the inverter had not been dismantled.\n- During our second visit on 06-08-2026, the inverter was dismantled in our presence. Its IGBT power module and DC capacitor bank were burnt internally. EL testing confirmed four additional micro-cracked modules, giving a total of 12 damaged modules.\n- The walls of the inverter room carried soot.\n- The AC distribution board and earthing were found intact, as recorded in the technical inspection report.\n- The repair quotation dated 28-07-2026 totals Rs. 14,20,000. The scope remains subject to technical verification.\n- The replacement inverter has been ordered, but installation and commissioning remain pending. The damaged property was preserved as salvage.\n- The police complaint copy and newspaper clipping have been submitted. Purchase records and the final OEM cause report remain awaited.",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_semantic",
+    "response": "{\"affected_premises\": \"affected rooftop inverter room\", \"actual_premises_use\": \"being used as an agro processing unit\", \"insured_business_short\": \"agro processing unit\", \"loss_nature\": \"fire damage\", \"occupancy_conforms\": \"yes\", \"property_match\": {\"insured_category\": \"\", \"damaged_items\": \"\", \"comes_under_definition\": \"\", \"excluded_items\": \"\"}}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_pp_cause",
+    "response": "The insured reported a fire in the rooftop inverter room. The technical report states that an electrical fault is one possible explanation, subject to further testing. The exact cause has not been established. The technical workshop reported that a short circuit has not been confirmed.",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_construction",
+    "response": "{\"facts\": [{\"document\": \"02-Policy.txt\", \"page\": 1, \"quote\": \"Built-up area: 2,400 sq. m\", \"attribute\": \"area_built_up\", \"value\": \"2,400 sq. m\", \"basis\": \"documentary\", \"status\": \"present\"}, {\"document\": \"09-Construction.txt\", \"page\": 1, \"quote\": \"Measured built-up area: 2,500 sq. m\", \"attribute\": \"area_built_up\", \"value\": \"2,500 sq. m\", \"basis\": \"documentary\", \"status\": \"present\"}, {\"document\": \"05-JIR first.txt\", \"page\": 1, \"quote\": \"G+1 RCC framed building with a GI sheet roof\", \"attribute\": \"floors\", \"value\": \"G+1\", \"basis\": \"survey_observation\", \"status\": \"present\"}, {\"document\": \"05-JIR first.txt\", \"page\": 1, \"quote\": \"GI sheet roof over the rear shed on steel trusses\", \"attribute\": \"roof\", \"value\": \"GI sheet roof on steel trusses\", \"basis\": \"survey_observation\", \"status\": \"present\"}, {\"document\": \"05-JIR first.txt\", \"page\": 1, \"quote\": \"No kutcha or temporary structures were observed in the premises\", \"attribute\": \"temporary_structure\", \"value\": \"No kutcha or temporary structures\", \"basis\": \"survey_observation\", \"status\": \"absent\"}, {\"document\": \"06-JIR second.txt\", \"page\": 1, \"quote\": \"GI sheet roof over the rear shed on steel trusses was confirmed\", \"attribute\": \"roof\", \"value\": \"GI sheet roof on steel trusses\", \"basis\": \"survey_observation\", \"status\": \"present\"}], \"paragraphs\": [\"During our survey, the premises were observed as a G+1 RCC framed building with a GI sheet roof over the rear shed on steel trusses. No kutcha or temporary structures were observed in the premises.\", \"The policy schedule records a built-up area of 2,400 sq. m, while the site construction record gives 2,500 sq. m. The difference requires verification. The plot area is not treated as built-up area.\"]}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "09-Construction.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_newspaper_police_report",
+    "response": "{\"records\": [{\"type\": \"media\", \"document\": \"12-Newspaper.txt\", \"page\": 1, \"quote\": \"Fictional Veyra Chronicle, test edition, dated 22-07-2026\", \"publication\": \"Fictional Veyra Chronicle\", \"published_date\": \"22-07-2026\", \"reported_incident_date\": \"20-07-2026\", \"insured_premises_named\": \"no\"}, {\"type\": \"police\", \"document\": \"13-Police record.txt\", \"page\": 1, \"quote\": \"Complaint/GD No: SYN/GD/TEST/022\", \"record_type\": \"Complaint/GD entry\", \"reference_no\": \"SYN/GD/TEST/022\", \"police_station\": \"Fictional Veyra Test Police Station\", \"registration_date\": \"22-07-2026\", \"reported_incident_date\": \"20-07-2026\", \"investigation_status\": \"Inquiry remains pending\"}], \"paragraphs\": [\"The Fictional Veyra Chronicle dated 22-07-2026 reports a fire on 20-07-2026 at an agro processing unit in Veyra Test Industrial Estate. The article does not name the insured and does not establish a technical cause.\", \"The complaint was registered at Fictional Veyra Test Police Station under GD No. SYN/GD/TEST/022 on 22-07-2026. It records the reported fire on 20-07-2026. Inquiry remains pending.\"]}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_circumstances",
+    "response": "The insured reported a fire on 20-07-2026 at Plot 17, Veyra Test Industrial Estate, Fictional District 000777. At about 2:30 PM the security guard first noticed smoke from the rooftop inverter room. He informed the plant manager at 2:35 PM. The manager isolated the main breaker and called the fire brigade at 2:42 PM.\n\nThe fire tender arrived at 3:01 PM and the fire was extinguished by 3:35 PM. The exact cause of the fire remains to be established.",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "14-Technical report.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_nature_extent",
+    "response": "The 50 kW solar inverter was burnt externally, and 8 Nos solar PV modules of 540 Wp each had cracked glass and burn marks. The insured initially reported 10 affected modules, subject to physical verification. The inverter had not been dismantled and its internal condition could not be verified. Further testing is pending.",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "14-Technical report.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_observations",
+    "response": "- During our survey on 25-07-2026, we inspected the inverter room and observed external burning of the inverter and damage to 8 Nos solar PV modules. The internal condition could not then be verified because the inverter had not been dismantled.\n- The walls of the inverter room carried soot.\n- The AC distribution board and earthing were found intact, as recorded in the technical inspection report.\n- The repair quotation dated 28-07-2026 totals Rs. 14,20,000. The scope remains subject to technical verification.",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "14-Technical report.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_construction",
+    "response": "{\"facts\": [{\"document\": \"02-Policy.txt\", \"page\": 1, \"quote\": \"Built-up area: 2,400 sq. m\", \"attribute\": \"area_built_up\", \"value\": \"2,400 sq. m\", \"basis\": \"documentary\", \"status\": \"present\"}, {\"document\": \"09-Construction.txt\", \"page\": 1, \"quote\": \"Measured built-up area: 2,500 sq. m\", \"attribute\": \"area_built_up\", \"value\": \"2,500 sq. m\", \"basis\": \"documentary\", \"status\": \"present\"}, {\"document\": \"05-JIR first.txt\", \"page\": 1, \"quote\": \"G+1 RCC framed building with a GI sheet roof\", \"attribute\": \"floors\", \"value\": \"G+1\", \"basis\": \"survey_observation\", \"status\": \"present\"}, {\"document\": \"05-JIR first.txt\", \"page\": 1, \"quote\": \"GI sheet roof over the rear shed on steel trusses\", \"attribute\": \"roof\", \"value\": \"GI sheet roof on steel trusses\", \"basis\": \"survey_observation\", \"status\": \"present\"}, {\"document\": \"05-JIR first.txt\", \"page\": 1, \"quote\": \"No kutcha or temporary structures were observed in the premises\", \"attribute\": \"temporary_structure\", \"value\": \"No kutcha or temporary structures\", \"basis\": \"survey_observation\", \"status\": \"absent\"}], \"paragraphs\": [\"During our survey, the premises were observed as a G+1 RCC framed building with a GI sheet roof over the rear shed on steel trusses. No kutcha or temporary structures were observed in the premises.\", \"The policy schedule records a built-up area of 2,400 sq. m, while the site construction record gives 2,500 sq. m. The difference requires verification. The plot area is not treated as built-up area.\"]}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "09-Construction.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "14-Technical report.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_newspaper_police_report",
+    "response": "{\"records\": [{\"type\": \"media\", \"document\": \"12-Newspaper.txt\", \"page\": 1, \"quote\": \"Fictional Veyra Chronicle, test edition, dated 22-07-2026\", \"publication\": \"Fictional Veyra Chronicle\", \"published_date\": \"22-07-2026\", \"reported_incident_date\": \"20-07-2026\", \"insured_premises_named\": \"no\"}, {\"type\": \"police\", \"document\": \"05-JIR first.txt\", \"page\": 1, \"quote\": \"Police complaint reference SYN/GD/TEST/022 was mentioned by the insured; its copy was requested\", \"embedded\": \"quoted in another document\", \"record_type\": \"reported complaint reference\", \"reference_no\": \"SYN/GD/TEST/022\"}], \"paragraphs\": [\"The Fictional Veyra Chronicle dated 22-07-2026 reports a fire on 20-07-2026 at an agro processing unit in Veyra Test Industrial Estate. The article does not name the insured and does not establish a technical cause.\", \"During the first inspection, the insured mentioned police complaint reference SYN/GD/TEST/022. A copy of the complaint was requested.\"]}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "14-Technical report.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_observations",
+    "response": "- During our first visit on 25-07-2026, we inspected the inverter room and observed external burning of the inverter and damage to 8 Nos solar PV modules. The internal condition could not then be verified because the inverter had not been dismantled.\n- During our second visit on 06-08-2026, the inverter was dismantled in our presence. Its IGBT power module and DC capacitor bank were burnt internally. EL testing confirmed four additional micro-cracked modules, giving a total of 12 damaged modules.\n- The walls of the inverter room carried soot.\n- The AC distribution board and earthing were found intact, as recorded in the technical inspection report.\n- The repair quotation dated 28-07-2026 totals Rs. 14,20,000. The scope remains subject to technical verification.\n- The replacement inverter has been ordered, but installation and commissioning remain pending. The damaged property was preserved as salvage.",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "14-Technical report.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_nature_extent",
+    "response": "",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "empty"
+  },
+  {
+    "purpose": "fire_circumstances",
+    "response": "A fire occurred. The matter is under review.",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_pp_cause",
+    "response": "The fire was caused by a confirmed short circuit.",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_nature_extent",
+    "response": "The 50 kW solar inverter and 99 Nos solar PV modules were burnt.",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_observations",
+    "response": "- During our first visit on 25-07-2026, the inverter was burnt externally.",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_construction",
+    "response": "{\"facts\": [], \"paragraphs\": []}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "09-Construction.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_newspaper_police_report",
+    "response": "{\"records\": [], \"paragraphs\": []}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_observations",
+    "response": "- It is pertinent to mention that the aforementioned inverter was damaged.",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_observations",
+    "response": "- We observed that 99 Nos solar PV modules were damaged.",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_nature_extent",
+    "response": "The inverter was damaged and",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  },
+  {
+    "purpose": "fire_nature_extent",
+    "response": "{\"unrelated_field\":\"not narrative\"}",
+    "input_evidence_identifiers": [
+      "01-Intimation.txt",
+      "02-Policy.txt",
+      "04-Claim form.txt",
+      "05-JIR first.txt",
+      "06-JIR second.txt",
+      "07-Insured statement.txt",
+      "08-Eyewitness statement.txt",
+      "10-Quotation.txt",
+      "11-Damage inventory.txt",
+      "12-Newspaper.txt",
+      "13-Police record.txt",
+      "14-Technical report.txt",
+      "15-Supplementary correspondence.txt"
+    ],
+    "response_status": "returned"
+  }
+]

@@ -505,7 +505,8 @@ ok(" ".join(blk["quote"]) == " ".join(R._fire_statement_paras(FX.STATEMENT_HI_EN
 # the AKG layout (2026-10-15): the specific statuses print; the generic draft label does not --
 # the block keeps its draft state for the Builder and the release gate
 ok(any("Completeness not established" in n for n in blk["note"]) and SF.DRAFT_NOTE not in blk["note"]
-   and any("unreadable or unclear" in n for n in blk["note"]) and blk.get("draft") is True,
+   and not any("unreadable or unclear" in n for n in blk["note"])
+   and "[unclear]" in " ".join(blk["quote"]) and blk.get("draft") is True,
    "D9 labelled: completeness not established, the unclear passage; a draft in its record: %r" % blk["note"])
 try:
     UH.generate(dict(uh), finalize=True)

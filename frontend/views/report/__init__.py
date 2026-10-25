@@ -672,13 +672,15 @@ def _workspace() -> None:
         tabs = st.tabs(tab_names)
 
         if fire_mode:
+            # in report order: the Preamble follows the claim details, on the Claim tab
             fire_tab_sections = [
-                "1. CLAIM DETAILS", "2. POLICY PARTICULARS", "3. REPORT NARRATIVE",
-                "4. POLICY PURVIEW", "5. FINAL DETAILS",
+                ("1. CLAIM DETAILS", "PREAMBLE"), ("2. POLICY PARTICULARS",), ("3. REPORT NARRATIVE",),
+                ("4. POLICY PURVIEW",), ("5. FINAL DETAILS",),
             ]
-            for tab, sec in zip(tabs[:5], fire_tab_sections):
+            for tab, secs in zip(tabs[:5], fire_tab_sections):
                 with tab:
-                    fields_view.render_section(ctx, sec, sections.get(sec, []))
+                    for sec in secs:
+                        fields_view.render_section(ctx, sec, sections.get(sec, []))
             with tabs[1]:                               # Policy: surveyor-only, view only
                 derivation.render(ctx.fields)
             with tabs[-3]:

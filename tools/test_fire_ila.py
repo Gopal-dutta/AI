@@ -423,12 +423,14 @@ def _pdf_structure_checks(pdf):
         lines = [l.strip() for l in p.splitlines() if l.strip()
                  and not l.strip().startswith("Page ")]
         ok(not lines or lines[-1] != "Quote", f"'Quote' is not orphaned on page {i+1}")
-    ok("Authorized Signatory" in pages[-1], "signatory on the last page")
+    joined = "\n".join(pages)
+    ok("Authorized Signatory" in joined and ("PHOTOGRAPHS" not in joined or
+       joined.index("Authorized Signatory") < joined.index("PHOTOGRAPHS")), "signatory precedes the photograph appendix")
     import fitz
     with fitz.open(pdf) as d:
         ok(all(abs(pg.rect.width - 595.28) < 1 and abs(pg.rect.height - 841.89) < 1
                for pg in d), "Fire PDF is A4 on every page")
-        last = d[-1]
+        last = next(pg for pg in d if "Issued Without Prejudice" in pg.get_text())
         y = lambda t: last.search_for(t)[0].y0
         ys = [y("Issued Without Prejudice"), y("Authorized Signatory"),
               y("For: AKG INSURANCE SURVEYOR AND LOSS ASSESSORS PVT. LTD.")]
@@ -532,7 +534,9 @@ def _photo_matrix(report):
         else:
             ok("PHOTOGRAPHS" in "\n".join(pages), f"{n} photos: photo section")
             ok(total - img0 == n, f"{n} photos: every photo placed once ({total - img0})")
-        ok("Authorized Signatory" in pages[-1], f"{n} photos: signatory on last page")
+        joined = "\n".join(pages)
+        ok("Authorized Signatory" in joined and (not n or joined.index("Authorized Signatory") < joined.index("PHOTOGRAPHS")),
+           f"{n} photos: signatory after declaration and before appendix")
         ok(all(FIRE_API_SUMMARY["jobNo"] in p for p in pages[1:]),
            f"{n} photos: continuation header on every page")
         ok(all(f"Page {i} of {len(pages)}" in p for i, p in enumerate(pages, 1) if i > 1),

@@ -2999,6 +2999,19 @@ def build_repo(
         # policy arrives as the structured facts of the ONE policy read.
         narrative_bundle = _build_cache_bundle(
             fire_narrative_groups(groups, _claim_groups, documents), doc_types=doc_types)
+    _section_pack = None
+    if _fire:
+        # CONSTRUCTION / NEWSPAPER-POLICE evidence (fire_sections, zero AI): located in EVERY
+        # active document's own pages -- a policy on its schedule pages only -- on every
+        # build, cached documents included, so it never re-bills an extraction
+        try:
+            from backend.rag import fire_sections as _FS
+            from backend.rag.evidence_reconcile import doc_label as _dl
+            _section_pack = _FS.evidence_pack(
+                {fn: [(pn, tx) for _, pn, tx in fp] for fn, fp in groups.items()}, doc_types,
+                {fn: _dl({"documents": documents}, fn) for fn in groups})
+        except Exception as _spe:
+            log.warning("fire section evidence not located: %s", _spe)
 
     repo = {
         '_ingest_gate': ingest_gate,
@@ -3013,6 +3026,7 @@ def build_repo(
         # {file: {type, content, name_hint}}: a document whose type, content reading and
         # file name disagree (provenance for the surveyor; never a fact)
         **({"_doc_type_review": _type_review} if _type_review else {}),
+        **({"_fire_section_evidence": _section_pack} if _section_pack else {}),
         "built_at": datetime.utcnow().isoformat(),
         "elapsed_s": round(time.time() - t0, 2),
         **({"_profile": profile} if profile else {}),

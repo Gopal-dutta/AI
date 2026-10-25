@@ -1356,6 +1356,116 @@ def _p_fire_semantic(facts: str, sub_type: str, depth: str = "ila") -> str:
 
 
 
+# ── CONSTRUCTION and NEWSPAPER CUTTING / POLICE REPORT (Fire ILA) ──────────────
+# Each its own call over the case's LOCATED evidence (fire_sections.evidence_pack, rendered into
+# the facts): the located facts / records first, each quoting its passage, then the prose written
+# from them. The code grounds every quote (fire_sections.ground) and the evidence guard checks
+# every sentence (narrative_guard's section rules); a section with no located evidence is never
+# asked for. The existing sections' prompts are not touched.
+_FIRE_SECTION_LANGUAGE = (
+    "- Every word in plain English whatever language a document is in (a Hindi clipping or FIR is "
+    "translated faithfully); figures, units, dates, numbers and identifiers exactly as printed; names in "
+    "the spelling the documents give them - never a guessed spelling.\n"
+    "- No monetary amount, no policy coverage conclusion, no '(Annexure: ...)' citation.\n")
+
+
+def _p_fire_construction(facts: str, sub_type: str, depth: str = "ila") -> str:
+    return (
+        "Write the 'CONSTRUCTION' section of a property (Fire-department) Immediate Loss Advice: the "
+        "PHYSICAL CONSTRUCTION of the premises / structure where the reported loss occurred, and nothing "
+        "else.\n"
+        "STEP 1 - FACTS. From the CONSTRUCTION EVIDENCE passages below (the documents are context), list "
+        "every construction fact of the affected premises: type of premises / building; number of blocks or "
+        "structures; number of floors and the floor notation (e.g. B+G+1); built-up / covered / plinth / "
+        "floor-wise area and plot / land area, each under its OWN label with its unit exactly as printed; "
+        "roof type and roofing material; structural frame (RCC, steel / PEB, load-bearing); walls; columns "
+        "and beams; sheds, annexes, extensions and other structures at the risk location; kutcha / pucca / "
+        "temporary construction. For each fact give: attribute; value as the source states it; basis "
+        "'documentary' (a policy schedule, proposal, certificate, plan, letter or report DESCRIBES it) or "
+        "'survey_observation' (a passage marked 'our survey record' records it as seen during our "
+        "inspection); status 'present', or 'absent' ONLY where the source affirmatively records that the "
+        "feature is not there; document (exactly as in the passage header); page; quote (copied WORD FOR "
+        "WORD from that passage, containing the value).\n"
+        "STEP 2 - PROSE. Write the section from those facts only, in one or two short paragraphs of "
+        "professional surveyor English:\n"
+        "- What the documents DESCRIBE is stated as described ('The insured premises are described as "
+        "...'); what OUR inspection saw as observed ('During our inspection, ...'). Where they agree, one "
+        "cohesive statement without repetition; where they differ, state both plainly - never choose one.\n"
+        "- A feature's ABSENCE (e.g. 'no kutcha construction or temporary shed structures were observed') "
+        "only where our survey record affirmatively records it. Absence of evidence is not evidence of "
+        "absence: never infer it from the documents' silence.\n"
+        "- Construction ONLY: never the insured's business, operations, processes, machinery, stock or "
+        "equipment, and never the damage, its cause or the incident (Nature & Extent of Damage and "
+        "Circumstances of Loss own them) - a damaged roof is described here only by its construction.\n"
+        "- Figures, units and floor notations exactly as printed: never convert, round or add floor areas "
+        "into a total; never call a plot / land / project area a built-up area; never take a machine's or "
+        "an item's size for a building dimension. A conversion only where unavoidable: the source value "
+        "first, the converted figure after it in brackets marked 'derived'.\n"
+        "- Never a conventional or assumed construction ('standard construction', 'pucca building') no "
+        "passage states, and never a fact of another location of the insured.\n"
+        + _FIRE_SECTION_LANGUAGE +
+        "If no construction fact of the affected premises is recorded, answer {\"facts\": [], "
+        "\"paragraphs\": []}.\n"
+        "Answer STRICT JSON only:\n"
+        "{\"facts\": [{\"attribute\": \"<building_type|blocks|floors|area_built_up|area_covered|area_floor|"
+        "area_plot|roof|structure_frame|walls|columns_beams|shed|temporary_structure|kutcha_pucca|"
+        "additional_structure|other>\", \"value\": \"\", \"basis\": \"documentary|survey_observation\", "
+        "\"status\": \"present|absent\", \"document\": \"\", \"page\": 0, \"quote\": \"\"}], "
+        "\"paragraphs\": [\"\"]}\n\n"
+        f"VERIFIED FACTS:\n{facts}\n\nReturn ONLY the JSON object.")
+
+
+def _p_fire_news_police(facts: str, sub_type: str, depth: str = "ila") -> str:
+    return (
+        "Write the 'NEWSPAPER CUTTING / POLICE REPORT' section of a property (Fire-department) Immediate "
+        "Loss Advice: what MEDIA coverage and POLICE records on record say about the reported incident, and "
+        "nothing else.\n"
+        "STEP 1 - RECORDS. From the MEDIA / POLICE EVIDENCE passages below (the documents are context), "
+        "list every media report and every police record, whatever document carries it - a clipping, an "
+        "FIR, a complaint, or a report, minutes or a statement that quotes or refers to one. A police record "
+        "is a police document (FIR, police complaint, e-complaint, NCR, general diary / daily diary entry, "
+        "police report) - never the insurance policy, a surveyor's report, an internal security report or a "
+        "newspaper. For each: type 'media' or 'police'; document (exactly as in the passage header); page; "
+        "quote (copied WORD FOR WORD from that passage); embedded 'standalone' or 'quoted in another "
+        "document'; and ONLY the details the source states -\n"
+        "  media: publication / outlet, medium (print / online), headline, published date, the reported "
+        "incident date, time, location and description, insured_premises_named 'yes' only where the report "
+        "names the insured or the insured's premises, else 'no';\n"
+        "  police: record type, reference number (FIR / complaint / NCR / GD / DD number), police station, "
+        "complaint date, registration date, complainant, the reported incident date, time, location and "
+        "nature, the property / items it identifies with quantities, the investigation status where "
+        "expressly recorded.\n"
+        "  The incident date, the date reported to the police and the registration date are different "
+        "facts. Never invent a number, a station, a date or a publication.\n"
+        "STEP 2 - PROSE. Write the section from those records only, in professional surveyor English:\n"
+        "- Media and police in SEPARATE paragraphs (media first) when both exist; never merged into one "
+        "account of the event.\n"
+        "- Every fact attributed to its record: 'The newspaper clipping reports ...', 'The clipping "
+        "describes ...', 'The FIR records ...', 'The complaint states ...'. A news report is evidence of what "
+        "was published and a police complaint of what was reported to the police: never write that either "
+        "proves, confirms or establishes the incident or its cause, and never that the police confirmed or "
+        "concluded anything a police record does not expressly record.\n"
+        "- 'Registered' only for a registration the record shows (an FIR / case number, or the word "
+        "registered); a complaint the documents only refer to was 'reportedly submitted'.\n"
+        "- A regional report that does not name the insured's premises is stated as such (e.g. 'reporting a "
+        "hailstorm in and around <place> on <date>'), never as a report of the insured's loss.\n"
+        "- A record dating the incident differently from the date of loss on record is stated with its own "
+        "date, attributed, without resolving the difference.\n"
+        "- Never write that no police report was filed or that no newspaper reported it unless a document "
+        "affirmatively records that.\n"
+        + _FIRE_SECTION_LANGUAGE +
+        "If no media report or police record is on record, answer {\"records\": [], \"paragraphs\": []}.\n"
+        "Answer STRICT JSON only:\n"
+        "{\"records\": [{\"type\": \"media|police\", \"document\": \"\", \"page\": 0, \"quote\": \"\", "
+        "\"embedded\": \"standalone|quoted in another document\", \"publication\": \"\", \"medium\": \"\", "
+        "\"headline\": \"\", \"published_date\": \"\", \"record_type\": \"\", \"reference_no\": \"\", "
+        "\"police_station\": \"\", \"complaint_date\": \"\", \"registration_date\": \"\", \"complainant\": \"\", "
+        "\"investigation_status\": \"\", \"reported_incident_date\": \"\", \"reported_incident_time\": \"\", "
+        "\"reported_location\": \"\", \"incident_description\": \"\", \"property_described\": \"\", "
+        "\"insured_premises_named\": \"yes|no\"}], \"paragraphs\": [\"\"]}\n\n"
+        f"VERIFIED FACTS:\n{facts}\n\nReturn ONLY the JSON object.")
+
+
 def _fire_two_paras(text: str) -> str:
     """Compatibility name: preserve all evidence-driven paragraphs, no quota."""
     from backend.rag.report_text import collapse_source_soft_wraps
@@ -1910,7 +2020,10 @@ def _fire_semantic_json(text: str) -> str:
 
 
 FIRE_NARRATIVE_KEYS = ("fire_circumstances", "fire_eyewitness", "fire_nature_extent",
-                       "fire_observations", "fire_pp_cause", "fire_semantic")
+                       "fire_observations", "fire_pp_cause", "fire_semantic",
+                       # CONSTRUCTION and NEWSPAPER CUTTING / POLICE REPORT (fire_sections)
+                       "fire_construction", "fire_newspaper_police_report")
+_SECTION_KEYS = ("fire_construction", "fire_newspaper_police_report")
 
 # A technical cause the narrative may name only when a CLAIM document names it.
 # Damaged electrical points near the area of origin are an observation; "possible
@@ -2013,6 +2126,9 @@ _NARRATIVE_SPEC = [
     ("fire_observations",          _p_fire_observations, _fire_bullets, "field"),
     ("fire_pp_cause",              _p_fire_pp_cause, _para_block,    "field"),
     ("fire_semantic",              _p_fire_semantic, _fire_semantic_json, "field"),
+    # each its own JSON answer (located facts + prose), finished by fire_sections
+    ("fire_construction",          _p_fire_construction, _clean_out, "field"),
+    ("fire_newspaper_police_report", _p_fire_news_police, _clean_out, "field"),
 ]
 
 # ── Fire ILA: ONE controlled correction of a failed model-written section ────
@@ -2231,6 +2347,17 @@ def generate_narrative(
     _fsr = (depth == "fsr")
     _max_tokens = 3200 if _fsr else 1600
 
+    # CONSTRUCTION / NEWSPAPER-POLICE: the case's located evidence (fire_sections, zero AI) --
+    # a section none of whose evidence is located is never asked for (no call, no text)
+    _sec_pack: Dict[str, Any] = {}
+    _sec_skipped: set = set()
+
+    def _section_pack():
+        if "p" not in _sec_pack:
+            from backend.rag import fire_sections as _FS
+            _sec_pack["p"] = _FS.pack_of(dict(repo or {}, _cache_bundle=cache_bundle or ""))
+        return _sec_pack["p"]
+
     jobs = []
     for fkey, build_prompt, postproc, dest in _NARRATIVE_SPEC:
         if keys is not None:
@@ -2264,6 +2391,11 @@ def generate_narrative(
                 continue
         if fkey == "fire_eyewitness":
             continue          # the dedicated full-statement path below, never a prose job
+        if fkey in _SECTION_KEYS:
+            from backend.rag import fire_sections as _FS
+            if not _FS.has_evidence(_section_pack(), fkey):
+                _sec_skipped.add(fkey)
+                continue
         jobs.append((fkey, build_prompt, postproc, dest))
 
     # ── The STATEMENT first (Fire ILA): its complete English text is what the
@@ -2327,6 +2459,19 @@ def generate_narrative(
                     _NG.passages_from_bundle(cache_bundle or "", _ex)))
                 _event_rule["r"] = ("\nEVENT TIMES (each is a DIFFERENT event):\n"
                                     + "\n".join(_ln) + "\n") if _ln else ""
+            if fkey in _SECTION_KEYS:
+                # the section's own located evidence, a statement's pages left out (its facts
+                # are the STATEMENT(S) ON RECORD below, attributed use only)
+                from backend.rag import fire_sections as _FS
+                from backend.rag.statement_fidelity import statement_page_map
+                _sm = statement_page_map(dict(fields, **out_fields))
+                _pk = dict(_section_pack())
+                for _t in ("construction", "media", "police"):
+                    _pk[_t] = [r for r in _pk.get(_t) or [] if not (
+                        r.get("document") in _sm and (not _sm[r["document"]] or r.get("page") is None
+                                                      or r.get("page") in _sm[r["document"]]))]
+                return (_fire_facts_block(fields) + _event_rule["r"] + _measured_rule + _NO_ANNEX_RULE
+                        + _stmt_block + _FS.render_pack(_pk, fkey))
             # Policy facts go only to the one call that compares the claim
             # against them; the prose sections get the claim facts alone.
             _ep = ""
@@ -2361,6 +2506,8 @@ def generate_narrative(
         log.info("narrative: %d duplicate prompt(s) collapsed", _dups)
     jobs = list(_groups.items())          # [(prompt, [job, ...])]
 
+    failure_reasons = {}
+
     def _one(item):
         prompt, group = item
         _names = ", ".join(g[0] for g in group)
@@ -2381,6 +2528,7 @@ def generate_narrative(
         _budget = max(_max_tokens, 6000) if _stmt else _max_tokens
         _again_tail = ("" if _stmt else
                        "\n\nBe concise enough to finish this section completely.")
+        reason = "EMPTY_RESPONSE"
         try:
             from backend.llm.router import call_with_completion
             _outcome = call_with_completion(
@@ -2393,7 +2541,8 @@ def generate_narrative(
             # with room to finish; if that truncates too, NOTHING is written —
             # a half sentence in the client's report is worse than a gap the
             # surveyor can see.
-            if raw and not _outcome.complete:
+            if raw and not _outcome.complete and (not any(g[0] in _FIRE_PROSE_KEYS for g in group)
+                                                  or str(raw).strip()):
                 SR.fail("STRICT_SINGLE_ATTEMPT_TRUNCATED")
                 # ONE larger-budget retry (the completion contract allows
                 # exactly one). It used to re-send the SAME max_tokens while
@@ -2412,14 +2561,27 @@ def generate_narrative(
                     system=_system)
                 raw = _again.text if _again.complete else ""
                 if not _again.complete:
+                    reason = "TRUNCATED_RESPONSE_AFTER_CONTROLLED_RETRY"
                     log.warning("narrative for %s is still incomplete; no "
                                 "partial text will enter the report", _names)
         except Exception as e:
+            reason = "%s: %s" % (type(e).__name__, str(e)[:500])
             log.warning("narrative gen failed for %s: %s", _names, e)
             raw = ""
-        if not raw:
+        if not raw or (any(g[0] in _FIRE_PROSE_KEYS for g in group) and not str(raw).strip()):
+            for g in group:
+                failure_reasons[g[0]] = reason
             return [(g[0], g[3], None) for g in group]     # never completed: MISSING
-        return [(g[0], g[3], g[2](raw)) for g in group]
+        results = []
+        for g in group:
+            try:
+                results.append((g[0], g[3], g[2](raw)))
+            except Exception as e:
+                if g[0] not in _FIRE_PROSE_KEYS:
+                    raise
+                failure_reasons[g[0]] = "POSTPROCESSING_%s: %s" % (type(e).__name__, str(e)[:500])
+                results.append((g[0], g[3], None))
+        return results
 
     if jobs:
         import concurrent.futures as _cf
@@ -2430,6 +2592,9 @@ def generate_narrative(
                 failed.add(fkey)
                 return
             if not val:
+                if fkey in _FIRE_PROSE_KEYS:
+                    failed.add(fkey)
+                    failure_reasons[fkey] = "EMPTY_AFTER_POSTPROCESSING"
                 return
             if dest == "obs":
                 detailed[fkey] = val
@@ -2489,6 +2654,50 @@ def generate_narrative(
         else:
             out_fields.pop("fire_eyewitness", None)
 
+    # CONSTRUCTION / NEWSPAPER-POLICE: the section's answer -> its located facts (each grounded on
+    # its own quote, fire_sections.ground) and its prose. Each is its own unit: one the provider
+    # did not complete, or whose answer is not the asked object, is left blank and NAMED in its
+    # record (FACTS_KEY) -- never a reason to discard the rest of the narrative. Prose prints
+    # only when at least one of its facts is located; the evidence guard below checks it.
+    _sec_ask = [k for k in _SECTION_KEYS if keys is not None and k in keys]
+    if _sec_ask:
+        from backend.rag import fire_sections as _FS
+        _sev = None
+        for _sk in _sec_ask:
+            _fk = _FS.FACTS_KEY[_sk]
+            if _sk in _sec_skipped:
+                out_fields[_sk], out_fields[_fk] = "", _FS.record(_sk, _FS.NO_EVIDENCE, pack=_section_pack())
+                continue
+            if _sk in failed:
+                failed.discard(_sk)
+                out_fields[_sk] = ""
+                out_fields[_fk] = _FS.record(_sk, _FS.FAILED, pack=_section_pack(),
+                                             detail="the provider did not complete this section")
+                continue
+            _parsed = _FS.parse_reply(out_fields.get(_sk), _sk) if str(out_fields.get(_sk) or "").strip() else None
+            if _parsed is None:
+                out_fields[_sk] = ""
+                out_fields[_fk] = _FS.record(_sk, _FS.UNPARSED, pack=_section_pack(),
+                                             detail="the answer was not the asked JSON object")
+                continue
+            if _sev is None:
+                try:
+                    from backend.rag import narrative_guard as _NGs
+                    from backend.rag.repo_fill import _schedule_docs as _sds
+                    _sev = _NGs.evidence_for(dict(repo or {}, _cache_bundle=cache_bundle or ""),
+                                             dict(fields, **out_fields), _sds(repo or {}), fire_ila=True)
+                except Exception as _ee:
+                    log.warning("section evidence not built: %s", _ee)
+                    _sev = False
+            _view = _sev.section_view(_sk) if _sev else None
+            _items = _FS.ground(_parsed["items"], (list(_view.passages) + list(_view.testimony)) if _view else [])
+            _ok = any(i.get("grounded") for i in _items)
+            _none = not _items and not _parsed["paragraphs"]          # 'nothing recorded' -- a finding
+            out_fields[_sk] = "\n\n".join(_parsed["paragraphs"]) if _ok else ""
+            out_fields[_fk] = _FS.record(_sk, _FS.OK if (_ok or _none) else _FS.UNGROUNDED, _items,
+                                         _section_pack(), "" if (_ok or _none) else
+                                         "no fact of the answer is located in the documents on record")
+
     # EVERY report family: the EVIDENCE CONTRACT (narrative_guard) on what is about
     # to be stored -- peril language, negative findings, totals / figures, physical
     # conditions, document status, event times -- so no unchecked model text is ever
@@ -2523,9 +2732,9 @@ def generate_narrative(
 
     # Fire: no section names a technical cause the claim documents never name
     # (fail closed: the cause section then says the cause is not established).
-    if any(k in out_fields for k in _FIRE_PROSE_KEYS):
+    if any(k in out_fields for k in _FIRE_PROSE_KEYS + _SECTION_KEYS):
         _ev = _claim_evidence_text(repo, cache_bundle or "")
-        for _k in _FIRE_PROSE_KEYS:
+        for _k in _FIRE_PROSE_KEYS + _SECTION_KEYS:
             if out_fields.get(_k):
                 _new, _gone = fire_cause_guard(out_fields[_k], _ev,
                                                close_open=_k in ("fire_pp_cause",
@@ -2546,6 +2755,8 @@ def generate_narrative(
     _pool.pop("fire_semantic", None)       # a JSON answer, not prose
     _pool.pop("fire_eyewitness", None)     # testimony: quoted as given, never reconciled
     _pool.pop(FIRE_STATEMENT_KEY, None)
+    for _fk in ("fire_construction_facts", "fire_newspaper_police_facts"):
+        _pool.pop(_fk, None)               # a located-facts record, not prose
     _before = dict(_pool)
     _pool, _notes = reconcile_measurements(_pool, _measured)
     # Write back EVERY field the pass touched, not only the freshly generated
@@ -2561,6 +2772,23 @@ def generate_narrative(
         log.info("measurement reconciliation: %s", "; ".join(_notes[:8]))
 
     from backend.rag.narrative_quality import apply as _quality_apply, PROSE_KEYS
+    # Provider completion is not substantive completion. A placeholder, whitespace
+    # or a response entirely rejected by the evidence guard is not a finished
+    # Fire narrative. Keep the existing asset through the caller's failure path.
+    from backend.rag.fire_narrative_completeness import unusable as _unusable
+    for _k in _FIRE_PROSE_KEYS:
+        if _k in out_fields and _unusable(out_fields[_k]):
+            failed.add(_k)
+            failure_reasons[_k] = "UNUSABLE_AFTER_VALIDATION"
+            try:
+                import json as _failure_json
+                _rejected = _failure_json.loads(out_fields.get(_NG.REMOVED_KEY) or "[]")
+                _why = list(dict.fromkeys(str(r.get("reason") or "") for r in _rejected
+                                         if r.get("section") == _k and r.get("reason")))
+                if _why:
+                    failure_reasons[_k] += ": " + " | ".join(_why)
+            except (ValueError, TypeError, AttributeError):
+                pass
     if any(k in out_fields for k in PROSE_KEYS):
         _quality_apply(out_fields)  # never a rewrite/provider call or empty result
 
@@ -2576,4 +2804,5 @@ def generate_narrative(
         for _k in ('_canonical_fact_ledger', '_lifecycle_gates'):
             if _ledger_fields.get(_k):
                 out_fields[_k] = _ledger_fields[_k]
-    return {"fields": out_fields, "detailed_observations": detailed, "failed": sorted(failed)}
+    return {"fields": out_fields, "detailed_observations": detailed, "failed": sorted(failed),
+            "failure_reasons": failure_reasons}

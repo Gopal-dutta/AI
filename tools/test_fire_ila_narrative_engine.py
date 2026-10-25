@@ -290,8 +290,8 @@ POLICY_STRUCTURE = {"facts": POLICY_FACTS, "sum_insured_rows": [
     "excess": [{"claim_type": "All claims", "text": "5% of claim amount subject to minimum Rs. 10,000",
                 "section": "Section I"}]}
 NARRATIVE = {
-    "fire_circumstances": ("As reported in the claim intimation, on 01-10-2026 flood water entered the insured's "
-                           "warehouse and damaged the stored cartons of packaged food."),
+    "fire_circumstances": ("The insured reported that on 01-10-2026 flood water entered the warehouse at "
+                           "Plot 4, Qzpur Industrial Area, damaging stored cartons of packaged food."),
     "fire_nature_extent": ("The cartons of packaged food were wet and damaged, as recorded in the joint "
                            "inspection report."),
     "fire_observations": ("- As recorded in the joint inspection report, a water mark was noted at 2 feet on the "
@@ -529,9 +529,9 @@ ROWS = [{"item": "HT Bushing", "quantity": "3 Nos", "condition": "Broken", "spec
         {"item": "LT Terminal Box", "quantity": "1 No", "condition": "Bend"}]
 # 2026-10-22: a consistent report states the facts, never organised around document names
 clean = secs(circ="On 28-09-2026, a loaded truck reportedly hit the transformer pole.",
-             nature="The HT bushings of the 63 kVA transformer were broken and its oil leaked.",
+             nature="The HT bushings of the 63 kVA transformer were broken and its oil leaked. Its LT terminal box showed bending.",
              obs=["The LT terminal box was bent."],
-             cause="It is reported that a truck hit the transformer pole; the peril requires "
+             cause="It is reported that a truck hit the transformer pole. The peril requires "
                    "confirmation.",
              purview_extra="Warranted that T&D lines are not covered - its application to this loss requires "
                            "confirmation.",

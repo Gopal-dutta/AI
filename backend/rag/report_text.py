@@ -915,6 +915,8 @@ SECTION_HEADINGS = {
     "ila_occurrence": ("Occurrence of Loss and Observation", "Occurrence of Loss & Observation"),
     "project_description": ("Project Description", "Project Details"),
     "fire_insured_claim": ("Insured's Claim",), "fire_status": ("Status",),
+    "fire_construction": ("Construction",),
+    "fire_newspaper_police_report": ("Newspaper Cutting / Police Report", "Newspaper Cutting", "Police Report"),
 }
 
 
@@ -927,7 +929,7 @@ def _heading_rx(title: str) -> str:
             parts.append(r"(?:&|and)")
         else:
             parts.append(re.escape(w.replace("'s", "")) + r"(?:['’]?s)?")
-    return r"[\s\-]*".join(parts)
+    return r"[\s\-/]*".join(parts)
 
 
 def strip_section_heading(text, titles) -> str:

@@ -13,6 +13,9 @@
     "initial_estimate",
     "repair_estimate"
   ],
+  "PREAMBLE": [
+    "fire_preamble"
+  ],
   "2. POLICY PARTICULARS": [
     "policy_reference_values",
     "policy_no",
@@ -24,14 +27,14 @@
     "fire_total_sum_insured",
     "fire_si_rows",
     "fire_excess_rows",
-    "policy_excess_inventory",
-    "fire_related_policies"
+    "policy_excess_inventory"
   ],
   "3. REPORT NARRATIVE": [
-    "fire_preamble",
     "about_the_insured",
+    "fire_construction",
     "fire_circumstances",
     "fire_eyewitness",
+    "fire_newspaper_police_report",
     "fire_nature_extent",
     "fire_observations_final"
   ],

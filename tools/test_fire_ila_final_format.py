@@ -21,10 +21,9 @@
      frame; never pushes page 1 over), end grid 2 x 2 per page in four EQUAL slots of the
      full page geometry (FIRE_PHOTO_ROW_MM, enlarged from 88 mm) that never split,
      contain-fit (aspect kept), the page-1 photo never repeated in the grid, the sign-off
-     with a one-row last grid and opening the final page after a full one, the
-     DECLARATION's last paragraph with the sign-off when there are no photographs;
+     with the DECLARATION's last paragraph before the photograph appendix;
      0 / 0+p1 / 1 / 2 / 3 / 4 / 5 / 8 / 9 / 12 photos through ReportLab AND a local Word
-     (FIRE_FORMAT_WORD=0 skips Word): same page count, DECLARATION < PHOTOGRAPHS < sign-off
+     (FIRE_FORMAT_WORD=0 skips Word): same page count, DECLARATION < sign-off < PHOTOGRAPHS
   K  policy: the schedule's section entries against the date of loss (an addition after
      the loss never counted, several never added blindly, a theft reads Burglary), another
      section's excess never printed for this loss, an edited SI table never overridden
@@ -479,7 +478,6 @@ def j():
                 ratio[x] = im.size[0] / im.size[1]
         grid_photos = ph[1:] if p1 else ph
         last_n = len(grid_photos) % 4 or 4
-        alone = bool(grid_photos) and not R.fire_signoff_with_grid(last_n)
         tabs = docx_photo_tables(dx)
         grid_tabs = [t for t in tabs if t["cols"] == 2]
         p1_tabs = [t for t in tabs if t["cols"] == 1]
@@ -538,21 +536,17 @@ def j():
                "J %s %s: every grid photo fills its slot's width or height" % (tag, label))
             pos, sign = order_ok(pages)
             ok(pos["STATUS"] < pos["DECLARATION:"] and (pos["PHOTOGRAPHS"] == -1 if not grid_photos
-                                                       else pos["DECLARATION:"] < pos["PHOTOGRAPHS"] < sign)
+                                                       else pos["DECLARATION:"] < sign < pos["PHOTOGRAPHS"])
                and sign > pos["DECLARATION:"],
-               "J %s %s: STATUS < DECLARATION < PHOTOGRAPHS < sign-off %s %s" % (tag, label, pos, sign))
+               "J %s %s: STATUS < DECLARATION < sign-off < PHOTOGRAPHS %s %s" % (tag, label, pos, sign))
             last = pages[-1]
-            if alone:
-                # a full last grid fills its page: the sign-off opens the final page, below the
-                # running header only -- the photographs end on the page before, whole
-                ok("Issued Without Prejudice" in last["text"] and not last["rects"]
-                   and "PHOTOGRAPHS" not in last["text"] and "DECLARATION" not in last["text"]
-                   and len(pages[-2]["rects"]) == last_n,
-                   "J %s %s: after a full last grid the sign-off opens the final page" % (tag, label))
+            if grid_photos:
+                ok(len(last["rects"]) == last_n and "Issued Without Prejudice" not in last["text"],
+                   "J %s %s: photograph appendix ends with its actual final grid, no signature-only tail page" % (tag, label))
             else:
                 ok("Issued Without Prejudice" in last["text"] and (last["rects"] or "This report is issued without "
                                                                      "prejudice" in last["text"].replace("\n", " ")),
-                   "J %s %s: the sign-off shares its page with the last photographs / the DECLARATION's close"
+                   "J %s %s: without an appendix the sign-off shares the DECLARATION's close"
                    % (tag, label))
             ok(all(len(p["text"].strip()) > 20 or p["rects"] for p in pages), "J %s %s: no blank page" % (tag, label))
             if label == "Word":

@@ -571,7 +571,8 @@ def _u7():
     assert "_groups.setdefault(_p, []).append(_j)" in src, (
         "our_observations and observation_and_findings share a prompt builder "
         "and were generating the same section twice, at full bundle price")
-    assert "return [(g[0], g[3], g[2](raw)) for g in group]" in src
+    assert "results.append((g[0], g[3], g[2](raw)))" in src, (
+        "each deduplicated job still post-processes the same raw response; a Fire post-processing failure is recorded per field")
 
 
 @check("U-8 chat cites the passages the answer was written from")

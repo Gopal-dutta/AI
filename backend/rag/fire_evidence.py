@@ -36,6 +36,33 @@ CRITICAL, MAJOR, MINOR = "critical", "major", "minor"
 # code -> (severity, problem category, the action the surveyor takes). ALLEGATION_AS_FINDING
 # is CRITICAL in the cause section (an unsupported cause conclusion), MAJOR elsewhere.
 _RULES = {
+    "CONSTRUCTION_EVIDENCE_NOT_NARRATED": (
+        MAJOR, "Construction narrative incomplete", "Review the located construction passages and complete the section, "
+        "or record why they do not support a construction description. No facts should be invented."),
+    "MEDIA_POLICE_EVIDENCE_NOT_NARRATED": (
+        MAJOR, "Media / police narrative incomplete", "Review the located documentary records and complete the section, "
+        "or document why they do not apply. A blank section with no source evidence remains acceptable."),
+    "IGNITION_ORIGIN_NOT_ESTABLISHED": (
+        CRITICAL, "Ignition origin", "Discovery of smoke and the location of damage do not establish the ignition "
+        "origin. Qualify the source account or remove the unsupported origin conclusion."),
+    "NARRATIVE_ENDS_INCOMPLETE": (
+        MAJOR, "Incomplete narrative response", "Complete the unfinished section from its sources; "
+        "do not issue a truncated model answer as finished narration."),
+    "TECHNICAL_FINDINGS_NOT_NARRATED": (
+        MAJOR, "Technical observations completeness", "Retain the material technical survey findings, "
+        "their verification status and pending tests, using the reliable survey records."),
+    "NARRATIVE_WRITING_REVIEW": (
+        MAJOR, "Narrative writing quality", "Review the named writing defect without changing facts, "
+        "source attribution, quoted testimony or technical terms."),
+    "EVIDENCE_SUPPORTED_NARRATIVE_MISSING": (
+        MAJOR, "Missing evidence-supported narrative", "Generate or complete the named section from its sources. "
+        "For an intentional manual blank, record the surveyor's reason before FINAL issue."),
+    "DAMAGE_ITEM_NOT_NARRATED": (
+        MAJOR, "Damage narrative completeness", "Review the source item and its condition, specification and "
+        "verification status; retain qualified reported damage separately from physical findings."),
+    "INCIDENT_EVENT_NOT_NARRATED": (
+        MAJOR, "Incident chronology completeness", "Check the source event and narrate material incident developments "
+        "in date order, preserving attribution and uncertainty."),
     "SOURCE_EVIDENCE_REVIEW": (
         MAJOR, "Source evidence fidelity", "Compare the original source and retain both readings. "
         "Resolve or explicitly review the equipment condition, count or malformed source date before FINAL issue."),
@@ -149,6 +176,15 @@ _RULES = {
     "INVENTORY_REPEATED": (
         MAJOR, "Repetition",
         "Group the items instead of re-listing the affected-items table."),
+    # 16. CONSTRUCTION / NEWSPAPER-POLICE (fire_sections.findings)
+    "CONSTRUCTION_EVIDENCE_DIFFERS": (
+        MAJOR, "Construction",
+        "The documents and / or our survey record the construction differently: confirm the premises' "
+        "construction and state both readings, or record which one stands and why."),
+    "MEDIA_POLICE_DATE_DIFFERS": (
+        MAJOR, "Newspaper / police record",
+        "The media / police record dates the incident differently from the date of loss on record: confirm "
+        "the date, and keep the record's date attributed to it."),
     "ORPHAN_CONNECTIVE": (
         MAJOR, "Narrative coherence",
         "The section opens by answering a sentence that is not there: complete or remove the sentence."),
@@ -483,6 +519,12 @@ def package(repo: Dict[str, Any], fields: Dict[str, Any], prov: Optional[Dict[st
     return {"version": VERSION, "chronology": chrono, "mechanism": mech, "statements": stm,
             "survey": survey, "inventory": inv, "other_damage": other, "policy": policy,
             "conflicts": list(dict.fromkeys(conf)), "assertions": assertions,
+            "origin_findings": [dict(src(d, page), value=sentence) for d, page, body in passages
+                                for sentence in NG._sentences(body)
+                                if re.search(r"\b(?:fire\s+(?:(?:had|has)\s+)?(?:originated|started)\b|"
+                                             r"(?:point|seat)\s+of\s+(?:origin|fire)|ignition\s+origin)\b", sentence, re.I)
+                                and not re.search(r"\b(?:not|unknown|unestablished|uncertain|suspected|may|might)\b",
+                                                  sentence, re.I)],
             "api_managed": {k: fields[k] for k in fields if api(k)}, "visits": visits}
 
 
@@ -760,10 +802,15 @@ _ACTOR_ATTRIB_RE = re.compile(r"\b(?:insured|complainant|owner|proprietor|guard|
                               r"claimant|manager|executive|police|fire\s+brigade)\b[^.;]{0,40}\b(?:attributed|"
                               r"alleged|alleges|asserted|asserts|contended|contends|suspected|suspects|believes|"
                               r"believed)\b", re.I)
-_DOC_HANDLING_RE = re.compile(r"\b(?:certificate|documents?|cop(?:y|ies)|invoices?|bills?|forms?|reports?|"
+_DOC_HANDLING_RE = re.compile(r"\b(?:certificate|documents?|records?|cop(?:y|ies)|invoices?|bills?|forms?|reports?|"
                               r"statements?|letters?|mails?|registers?|photographs?)\b[^.;]{0,120}\b(?:was|were|"
                               r"has\s+been|have\s+been|is|are)\s+(?:collected|obtained|received|furnished|submitted|"
-                              r"requested|provided|awaited)\b", re.I)
+                              r"requested|provided|awaited)\b|\b(?:records?|reports?|documents?)\b[^.;]{0,80}"
+                              r"\bremain(?:s)?\s+(?:awaited|pending)\b|\b(?:repair\s+)?quotation\b[^.;]{0,100}"
+                              r"\b(?:totals?|quotes?|states?)\b", re.I)
+_CAUSE_STATUS_RE = re.compile(r"\s*(?:the\s+)?(?:exact\s+)?cause(?:\s+of\s+(?:the\s+)?(?:fire|loss|incident))?\s+"
+                              r"(?:has\s+not\s+been\s+established|is\s+not\s+(?:established|confirmed)|"
+                              r"remains?\s+(?:unknown|unestablished|to\s+be\s+established))[.!]?\s*", re.I)
 # the APPOINTMENT of the surveyor (never another party 'instructed' to do something)
 _APPOINTED_RE = re.compile(r"\b(?:we\s+were|were|was)\s+(?:appointed|deputed)\b|\bappointed\s+(?:us|as\s+(?:the\s+)?"
                            r"surveyors?)\b|\bdeputed\s+us\b|\bsurvey\s+was\s+(?:assigned|allotted)\b", re.I)
@@ -882,6 +929,28 @@ def check(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]], fields: Di
         if not any(x["code"] == f["code"] and x["section"] == f["section"] and x["detail"] == f["detail"]
                    for x in out):
             out.append(f)
+
+    from backend.rag.fire_narrative_completeness import assess
+    for code, section, detail, evidence in assess(text, pkg):
+        find(16, code, section, detail, evidence=[_src_of(e) for e in evidence])
+    from backend.rag.narrative_quality import validate as _writing_check
+    _writing_fields = {"fire_circumstances": text["circumstances"], "fire_nature_extent": text["nature"],
+                       "fire_observations": text["observations"], "fire_pp_cause": text["cause"]}
+    _homes = {"fire_circumstances": "circumstances", "fire_nature_extent": "nature",
+              "fire_observations": "observations", "fire_pp_cause": "cause"}
+    for issue in _writing_check(_writing_fields)["findings"]:
+        if issue.get("severity") != "advisory" and issue["code"] != "SEMICOLON_CHAIN":
+            find(17, "NARRATIVE_WRITING_REVIEW", _homes[issue["section"]], issue["code"], issue["text"])
+    if "origin_findings" in pkg and not pkg["origin_findings"]:
+        for section, prose in text.items():
+            for sentence in NG._sentences(prose):
+                if re.search(r"\bfire\s+(?:(?:had|has)\s+)?(?:originated\s+(?:in|at|from)|started\s+(?:in|at))\b",
+                             sentence, re.I) and not re.search(
+                                 r"\b(?:not|unknown|unestablished|uncertain|suspected|reportedly|reported|may|might)\b",
+                                 sentence, re.I):
+                    find(18, "IGNITION_ORIGIN_NOT_ESTABLISHED", section,
+                         "The report identifies an ignition origin, but the admissible documentary package "
+                         "does not record an origin finding. Smoke discovery and damage location alone do not establish it.", sentence)
 
     from backend.rag.policy_particulars import fire_schedule_summary
     for note in _jl(fields.get("_fire_source_review_notes")):
@@ -1137,6 +1206,7 @@ def check(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]], fields: Di
         _t = str(rec.get("text") or "")
         if docs and all(kinds.get(d, REPORTED) == REPORTED for d in docs) and \
                 not (NG._ATTRIB_RE.search(_t) or _ACTOR_ATTRIB_RE.search(_t) or _DOC_HANDLING_RE.search(_t)
+                     or _CAUSE_STATUS_RE.fullmatch(_t)
                      or _SURVEYED_RE.search(_t)):
             pages = {str(c["source_document"]): c.get("source_page") or c.get("page") for c in cl
                      if c.get("source_document")}
@@ -1258,6 +1328,11 @@ def check(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]], fields: Di
         sw = _words(" ".join(s for s in NG._sentences(text[k])
                              if nv < 2 or _visit_anchor(s, visits) is None))
         hits = sum(1 for w in named_rows if w and w <= sw)
+        if k == "nature" and re.search(r"\b(?:burnt|burned|charred|crack\w*|micro.crack\w*|soot|bent|"
+                                       r"distort\w*|leak\w*|dismantl\w*|testing|unverified|unavailable)\b", text[k], re.I):
+            # Nature owns the explanation of each affected component. Naming all
+            # components with their condition/testing detail is not a table re-list.
+            continue
         if len(named_rows) >= 4 and hits >= 4:
             find(8, "INVENTORY_REPEATED", k, "the %s names %d of the %d affected items the table already "
                  "lists" % (k, hits, len(named_rows)))
@@ -1355,6 +1430,7 @@ def check(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]], fields: Di
 # identifier in Latin letters is never a finding.
 _LANG_SECTION = {"claim_details": "claim details", "policy_particulars": "policy particulars",
                  "preamble": "preamble", "about": "about the insured", "circumstances": "circumstances",
+                 "construction": "construction", "newspaper_police": "newspaper / police",
                  "eyewitness": "statement", "nature": "nature", "observations": "observations",
                  "purview": "purview", "insured_claim": "insured's claim", "provision": "provision",
                  "status": "status"}

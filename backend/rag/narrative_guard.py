@@ -231,7 +231,17 @@ class Evidence:
                  incident_premises: Iterable[str] = (),
                  record_values: Optional[Iterable[str]] = None,
                  contract_passages: Sequence[Tuple[str, Optional[int], str]] = (),
-                 unreliable_docs: Iterable[str] = (), name_extra: str = ""):
+                 unreliable_docs: Iterable[str] = (), name_extra: str = "",
+                 section_passages: Optional[Dict[str, Sequence[Tuple[str, Optional[int], str]]]] = None,
+                 insured_name: str = ""):
+        # what this evidence was built from: a SECTION VIEW (section_view) is the same
+        # evidence with the section's own located passages added
+        self._args = {k: v for k, v in locals().items() if k not in ("self", "section_passages")}
+        self.section_passages = dict(section_passages or {})
+        self._views: Dict[str, "Evidence"] = {}
+        # the insured's name as the case records it: a media report names it only where its
+        # own text does (the newspaper / police section rules)
+        self.insured_name = str(insured_name or "")
         times = list(times)
         # documents whose transcription is unreliable (handwriting OCR nothing else
         # corroborates, evidence_reconcile.document_reliability): they support no NAME
@@ -320,6 +330,19 @@ class Evidence:
                                                        else record_values) if v]
         self.contract_text = "\n".join(_clean(t) for _, _, t in contract_passages if str(t or "").strip())
         self._t_index: Dict[str, Any] = {}
+
+    def section_view(self, section: str) -> "Evidence":
+        """This evidence with `section`'s own located passages added (fire_sections: the
+        CONSTRUCTION / NEWSPAPER-POLICE passages of every active document, the policy schedule
+        included) -- the same rules, read against what that section may write from. Itself when
+        the section has none."""
+        extra = [x for x in self.section_passages.get(section) or () if x not in self._args["passages"]]
+        if not extra:
+            return self
+        if section not in self._views:
+            kw = dict(self._args)
+            self._views[section] = Evidence(list(kw.pop("passages")) + extra, **kw)
+        return self._views[section]
 
     def name_supported(self, name: str) -> bool:
         """Every distinctive word of a proper name is written by a RELIABLE claim passage,
@@ -972,6 +995,237 @@ def _attribute_to_statement(s: str) -> str:
     return "According to the written statement on record, " + s
 
 
+# ── CONSTRUCTION / NEWSPAPER-POLICE (Fire ILA): the section rules ──────────────
+# Read against the section's own evidence (Evidence.section_view). Construction: every
+# structural term is recorded; OUR observation ('during our inspection ...') only as our
+# survey record records it; a feature's ABSENCE only where a record affirmatively records it
+# (our survey record, when stated as observed); a measurement with its unit and its kind of
+# area (built-up vs plot) as recorded; construction only -- never the business or the damage.
+# Media / police: a reference number as a police record prints it; 'registered' only for a
+# recorded registration; never 'proves / confirms / established'; never 'no FIR / not
+# reported' unless recorded; the insured named by a news report only where its text does.
+from backend.rag.fire_sections import CONSTRUCTION_KEY as _CONSTRUCTION, NEWS_KEY as _NEWS
+SECTION_RULE_KEYS = (_CONSTRUCTION, _NEWS)
+_C_TERMS = tuple((n, re.compile(rx, re.I)) for n, rx in (
+    ("RCC", r"\bR\.?\s?C\.?\s?C\.?(?![a-z])|reinforced\s+(?:cement\s+)?concrete"),
+    ("steel", r"\bsteel\b|\bM\.?\s?S\.?\s+(?:structure|frame\w*|truss\w*|columns?|sheds?|girders?)\b|\bPEB\b|"
+              r"pre[\s-]?engineered"),
+    ("sheet", r"\bsheet(?:s|ed|ing)?\b"), ("shed", r"\bsheds?\b"), ("truss", r"\btruss(?:es)?\b|\bpurlins?\b"),
+    ("brick", r"\bbrick\w*|\bmasonry\b|\bblock\s*work\b"), ("concrete", r"\bconcrete\b"),
+    ("kutcha", r"\bkutcha\b|\bkachcha\b|\bkacha\b|\bkuchha\b"), ("pucca", r"\bpucca\b|\bpukka\b|\bpakka\b"),
+    ("temporary", r"\btemporary\b|\bmakeshift\b"),
+    ("floors", r"\b[BLG]\s*\+\s*\d\b|\bG\s*\+\s*(?:\d|[IVX]{1,3})\b|\b(?:single|double|one|two|three|four|five|"
+               r"six|\d{1,2})[\s-]*(?:stor(?:e)?(?:y|ys|ies|eys|ied))\b|\bmulti[\s-]?stor\w*"),
+    ("basement", r"\bbasement\b"), ("mezzanine", r"\bmezzanine\b"), ("slab", r"\bslabs?\b"),
+    ("tiles", r"\btiled\b|\btiles?\b"), ("thatch", r"\bthatch\w*"), ("timber", r"\btimber\b|\bwooden\b|\bbamboo\b"),
+    ("polycarbonate", r"\bpolycarbonate\b"), ("asbestos", r"\basbestos\b|\bA\.?\s?C\.?\s+sheet"),
+    ("GI", r"\bG\.?\s?I\.?\s+(?:sheet|roof)\w*|\bgalvani[sz]ed\b"), ("fibre", r"\bfib(?:re|er)\b|\bFRP\b"),
+    ("tin", r"\btin\s+(?:sheet|roof|shed)\w*"), ("built-up area", r"\bbuilt[\s-]*up\b|\bcovered\s+area\b|\bplinth\s+area\b|"
+                                                                r"\bcarpet\s+area\b"),
+    ("plot area", r"\bplot\b|\bland\s+area\b")))
+_C_STRUCTURAL_RE = re.compile(r"\b(?:construct\w*|structur\w*|buildings?|blocks?|floors?|stor(?:e)?y|stor(?:e)?ys|"
+                              r"storied|stories|roof\w*|walls?|columns?|beams?|plinth|foundations?|built[\s-]*up|"
+                              r"area|frame\w*|truss\w*|slabs?|sheet\w*|sheds?|annex\w*|extensions?|mezzanine|"
+                              r"basement|kutcha|pucca|steel|brick\w*|masonry|concrete|R\.?\s?C\.?\s?C\.?)(?![a-z])",
+                              re.I)
+_C_BUSINESS_RE = re.compile(r"\b(?:manufactur\w*|engaged\s+in|business|trading|processing|production|machines?|"
+                            r"machinery|equipment|stocks?|inventory|raw\s+materials?|finished\s+goods|products?|"
+                            r"operations?|occupancy|dyeing|bleaching|printing|turnover)\b", re.I)
+_C_DAMAGE_RE = re.compile(r"\b(?:damag\w*|broken|burnt|burned|charred|crack\w*|collaps\w*|destroy\w*|torn|"
+                          r"dent(?:ed|s)?|gutted|blown\s+(?:off|away)|caved\s+in|fallen|leak\w*|punctur\w*|"
+                          r"shatter\w*|smash\w*|hail\w*|storm\w*|flood\w*|inundat\w*|"
+                          r"fire(?![\s-]?(?:resist\w*|proof|rated|retardant|walls?|safety|fighting|hydrants?|exits?|"
+                          r"escapes?|alarms?|extinguish\w*|NOC)))\b", re.I)
+# a negation -- never the abbreviation 'No.' of a number ('FIR No. 12' records a FIR)
+_C_NEG_RE = re.compile(r"\b(?:no(?!\s*\.?\s*[:#-]?\s*\d)|not|nor|neither|without|never|nil|none|absent|"
+                       r"absence\s+of|free\s+(?:from|of))\b", re.I)
+_LEGAL_FORM = frozenset(("private", "limited", "company", "corporation", "industries", "enterprises", "llp"))
+_C_OBS_RE = re.compile(r"\bduring\s+(?:our|the)\s+(?:physical\s+|site\s+)?(?:inspection|survey|visit)\b|"
+                       r"\b(?:at\s+the\s+time\s+of|in\s+the\s+course\s+of)\s+(?:our|the)\s+(?:inspection|survey|visit)\b",
+                       re.I)
+# a measurement with its unit -- area or length -- and the unit family it belongs to
+_C_MEASURE_RE = re.compile(
+    r"(\d[\d,]*(?:\.\d+)?)\s*(sq\.?\s*(?:ft|feet)\b\.?|square\s+f(?:ee|oo)t\b|sqft\b|sft\b|ft2\b|"
+    r"sq\.?\s*(?:m|mt|mtr|mtrs|metres?|meters?)\b\.?|square\s+met(?:er|re)s?\b|sqm\b|m2\b|"
+    r"sq\.?\s*(?:yds?|yards?)\b\.?|square\s+yards?\b|acres?\b|hectares?\b|"
+    r"(?:ft|feet|foot)\b\.?|(?:m|mtrs?|metres?|meters?)\b\.?)", re.I)
+_C_FACTOR = {("sqm", "sqft"): 10.7639, ("sqft", "sqm"): 0.092903, ("m", "ft"): 3.28084, ("ft", "m"): 0.3048}
+_C_BUILT_RE = re.compile(r"\b(?:built[\s-]*up|covered|plinth|carpet|floor|constructed|construction|super\s+built)\b",
+                         re.I)
+_C_LAND_RE = re.compile(r"\b(?:plot|land|site|campus|project|compound)\b", re.I)
+
+
+def _c_unit(u: str) -> str:
+    u = re.sub(r"[\s.]+", "", str(u or "").lower())
+    if re.search(r"^(?:sq|square)", u) or u in ("sqft", "sft", "ft2", "sqm", "m2"):
+        return ("sqft" if re.search(r"f(?:ee|oo)?t|sft", u) else "sqyd" if "y" in u else "sqm")
+    if "acre" in u:
+        return "acre"
+    if "hect" in u:
+        return "ha"
+    return "ft" if re.search(r"f(?:ee|oo)?t", u) else "m"
+
+
+def _c_measures(text: str) -> List[Tuple[float, str, int]]:
+    """(value, unit family, position) of every measurement with its unit."""
+    out = []
+    for m in _C_MEASURE_RE.finditer(str(text or "")):
+        v = _num(m.group(1))
+        if v is not None:
+            out.append((v, _c_unit(m.group(2)), m.start()))
+    return out
+
+
+def _c_area_kind(text: str, pos: int) -> str:
+    """'built' / 'land' -- the label a measurement stands under (the words before it), or ''."""
+    head = str(text or "")[max(0, pos - 70):pos]
+    head = re.split(r"[.;]\s", head)[-1]
+    b, l = list(_C_BUILT_RE.finditer(head)), list(_C_LAND_RE.finditer(head))
+    if not (b or l):
+        return ""
+    return "built" if (b[-1].start() if b else -1) > (l[-1].start() if l else -1) else "land"
+
+
+def _negated_terms(s: str) -> List[str]:
+    """The construction terms a clause states as ABSENT ('no kutcha construction or temporary
+    shed structures', 'free from kutcha construction')."""
+    out = []
+    for m in _C_NEG_RE.finditer(s):
+        tail = re.split(r"[.;:]|\b(?:but|however|whereas|while)\b", s[m.end():m.end() + 90], maxsplit=1)[0]
+        out += [n for n, rx in _C_TERMS if rx.search(tail) and n not in out]
+    return out
+
+
+def _records_absence(rx: "re.Pattern", pool: Sequence[Tuple[str, Optional[int], str]]) -> bool:
+    """A passage records the feature as ABSENT: the term with a negation beside it ('Kutcha
+    construction: Nil', 'No temporary structure was observed')."""
+    for _d, _p, t in pool:
+        for m in rx.finditer(t):
+            if _C_NEG_RE.search(t[max(0, m.start() - 60):m.end() + 60]):
+                return True
+    return False
+
+
+def _construction_rule(s: str, ev: "Evidence", attributed: bool) -> Optional[str]:
+    # each sub-sentence on its own ('... 2,400 sq. m. During our inspection, ...' is two
+    # statements the splitter keeps together after the unit's abbreviation)
+    parts = [x for x in re.split(r"(?<=[.;])\s+(?=[A-Z])", s) if x.strip()]
+    if len(parts) > 1:
+        # A qualification of the preceding construction discrepancy adds no new
+        # physical fact. Keep it only beside a validated structural description;
+        # a free-standing generic sentence is still outside this section.
+        qualification = re.compile(r"\s*(?:the|this)\s+(?:difference|discrepancy)\s+"
+                                   r"(?:requires?|remains?\s+subject\s+to)\s+(?:verification|confirmation|review)[.!]?\s*$", re.I)
+        structural = [x for x in parts if not qualification.fullmatch(x)]
+        if structural and any(_C_STRUCTURAL_RE.search(x) for x in structural):
+            return next((w for w in (_construction_rule(x, ev, attributed) for x in structural) if w), None)
+        return "CONSTRUCTION_OFF_SCOPE (a qualification needs its construction context)"
+    if not _C_STRUCTURAL_RE.search(s) or (_C_BUSINESS_RE.search(s) and not any(rx.search(s) for _, rx in _C_TERMS)):
+        return "CONSTRUCTION_OFF_SCOPE (the construction section describes the premises' construction only)"
+    if _C_DAMAGE_RE.search(s):
+        return "CONSTRUCTION_DAMAGE_OFF_SCOPE (damage and the incident belong to Nature & Extent / Circumstances)"
+    observed = bool(_C_OBS_RE.search(s) or _OUR_OBS_RE.search(s) or _OBS_PRED_RE.search(s)) and not attributed
+    survey = [(d, p, t) for d, p, t in ev.passages if d in ev.survey_records]
+    # an attributed statement fact ('the insured stated that the godown is a tin shed') rests on
+    # the statement's own text, never on our observation
+    pool = survey if observed else list(ev.passages) + (list(ev.testimony) if attributed else [])
+    neg = _negated_terms(s)
+    for name, rx in _C_TERMS:
+        if not rx.search(s):
+            continue
+        if name in neg:
+            if not _records_absence(rx, pool):
+                return ("CONSTRUCTION_ABSENCE_UNSUPPORTED (%s: no %s affirmatively records its absence)"
+                        % (name, "survey record of ours" if observed else "document"))
+            continue
+        if not any(rx.search(t) for _d, _p, t in pool):
+            return ("CONSTRUCTION_OBSERVATION_UNSUPPORTED (%s: our survey record does not record it)" % name
+                    if observed else "CONSTRUCTION_TERM_UNSUPPORTED (%s: no document records it)" % name)
+    have = [(v, u, t, pos) for _d, _p, t in pool for v, u, pos in _c_measures(t)]
+    said = _c_measures(s)
+    for v, u, pos in said:
+        if any(abs(v - hv) < 1e-6 and u == hu for hv, hu, _t, _p in have):
+            kind = _c_area_kind(s, pos)
+            kinds = {_c_area_kind(t, p) for hv, hu, t, p in have if abs(v - hv) < 1e-6 and u == hu} - {""}
+            if kind and kinds and kind not in kinds:
+                return ("CONSTRUCTION_AREA_KIND_MISMATCH (%g %s is recorded as a %s area, not a %s area)"
+                        % (v, u, "/".join(sorted(kinds)), kind))
+            continue
+        # a conversion is printed only as DERIVED, beside the recorded figure it converts
+        if re.search(r"\bderived\b", s[max(0, pos - 30):pos + 60], re.I) and any(
+                abs(v - ov * _C_FACTOR.get((ou, u), 0)) <= 0.01 * v for ov, ou, op in said if op != pos):
+            continue
+        return ("CONSTRUCTION_MEASURE_UNSUPPORTED (%g %s - no %s records this measurement)"
+                % (v, u, "survey record of ours" if observed else "document"))
+    return None
+
+
+_P_REF_RE = re.compile(r"\b(?:F\.?\s?I\.?\s?R\.?|e[\s-]?complaint|complaint|N\.?C\.?R\.?|G\.?\s?D\.?|D\.?\s?D\.?|diary|"
+                       r"case|crime)\s*(?:No\.?|Number|#)?\s*[:.\-]?\s*([A-Z]{0,4}[\-/]?\d[\w/\-]*)", re.I)
+_P_POLICE_RE = re.compile(r"\bF\.?\s?I\.?\s?R\.?(?![a-z])|first\s+information\s+report|\bpolice\b|\bcomplaint\b|"
+                          r"\bN\.?C\.?R\.?\b|\bthana\b|\bdiary\b|थाना|पुलिस", re.I)
+_P_REGISTERED_RE = re.compile(r"\bregist(?:ered|ration)\b", re.I)
+_P_REG_EVIDENCE_RE = re.compile(r"\bregist\w*|\bF\.?\s?I\.?\s?R\.?\s*(?:No|number|#)|\bcase\s+(?:no|crime)|"
+                                r"\bcrime\s+no|\bu/s\b|\bunder\s+sections?\s+\d|पंजीकृत|दर्ज", re.I)
+_P_CONFIRM_RE = re.compile(r"\b(?:prov(?:e|es|ed|en|ing)|confirm(?:s|ed|ing|ation)?|establish(?:es|ed|ing)?|"
+                           r"conclusive\w*|corroborat\w*|substantiat\w*|concluded|verif(?:y|ies|ied))\b", re.I)
+_P_SOURCE_RE = re.compile(r"\b(?:news\w*|clipping|cutting|article|media|publication|report\w*|F\.?\s?I\.?\s?R\.?|"
+                          r"complaint|police|investigation)\b", re.I)
+_P_NOT_FILED_RE = re.compile(r"\bno\s+(?:F\.?\s?I\.?\s?R\.?|police\s+(?:complaint|report|case)|complaint|newspaper|"
+                             r"news|media)\b|\b(?:F\.?\s?I\.?\s?R\.?|complaint|police\s+report)\s+(?:was|has|had)\s+not\s+"
+                             r"(?:been\s+)?(?:lodged|filed|registered|reported|made)|\bnot\s+(?:been\s+)?(?:reported|"
+                             r"intimated)\s+to\s+(?:the\s+)?police\b|\bwithout\s+(?:any\s+)?(?:F\.?\s?I\.?\s?R|police)",
+                             re.I)
+_P_MEDIA_RE = re.compile(r"\b(?:news\w*|clipping|cutting|article|media|publication|published|paper)\b", re.I)
+_P_NOT_NAMED_RE = re.compile(r"\b(?:does|did|do)\s+not\s+(?:name|mention|identify|refer)|\bwithout\s+(?:naming|"
+                             r"identifying|mentioning)|\bnot\s+(?:expressly\s+)?(?:named|mentioned|identified)", re.I)
+
+
+def _news_rule(s: str, ev: "Evidence") -> Optional[str]:
+    police = [t for _d, _p, t in ev.passages if _P_POLICE_RE.search(t)]
+    for m in _P_REF_RE.finditer(s):
+        tok = re.sub(r"[\s.]", "", m.group(1)).lower()
+        if not any(tok in re.sub(r"[\s.]", "", t).lower() for t in police):
+            return "POLICE_REFERENCE_UNSUPPORTED (%s - no police record on record prints it)" % m.group(1)
+    if _P_REGISTERED_RE.search(s) and _P_POLICE_RE.search(s) and \
+            not any(_P_REG_EVIDENCE_RE.search(t) for t in police):
+        return "POLICE_REGISTRATION_UNSUPPORTED (no police record shows a registration)"
+    cm = _P_CONFIRM_RE.search(s)
+    if cm and re.search(r"\b(?:not|cannot|never|no)\b[^.;]{0,25}$", s[:cm.start()], re.I):
+        cm = None                    # 'does not establish' states no confirmation
+    if cm and _P_SOURCE_RE.search(s):
+        stem = re.escape(cm.group(0).lower()[:6])
+        if not any(re.search(r"\b" + stem, t, re.I) for _d, _p, t in ev.passages
+                   if _P_POLICE_RE.search(t) or _P_MEDIA_RE.search(t)):
+            return ("MEDIA_POLICE_CONFIRMATION_UNSUPPORTED ('%s' - a news report / police record shows what was "
+                    "published / reported, not that it is established)" % cm.group(0))
+    if _P_NOT_FILED_RE.search(s):
+        word = re.compile(r"\b(?:F\.?\s?I\.?\s?R|police|complaint|news\w*|media)\b", re.I)
+        if not _records_absence(word, ev.passages):
+            return "POLICE_ABSENCE_UNSUPPORTED (no document records that no report was made)"
+    if ev.insured_name and _P_MEDIA_RE.search(s) and not _P_NOT_NAMED_RE.search(s):
+        from backend.rag.evidence_reconcile import _distinct_words
+        words = [w for w in _distinct_words(ev.insured_name) if len(w) >= 4 and w not in _LEGAL_FORM]
+        low = s.lower()
+        if words and any(re.search(r"\b" + re.escape(w), low) for w in words):
+            from backend.rag.fire_sections import _MEDIA_RE as _FS_MEDIA
+            media = " ".join(t for _d, _p, t in ev.passages if _FS_MEDIA.search(t) and not _P_POLICE_RE.search(t)).lower()
+            if media and not all(re.search(r"\b" + re.escape(w), media) for w in words if re.search(
+                    r"\b" + re.escape(w), low)):
+                return "MEDIA_PREMISES_UNSUPPORTED (the news report on record does not name the insured)"
+    return None
+
+
+def _section_rule(s: str, ev: "Evidence", section: str, attributed: bool) -> Optional[str]:
+    """The reason a CONSTRUCTION / NEWSPAPER-POLICE claim does not stand, or None. Every proper
+    name it states is written by the evidence (always, in these sections)."""
+    for nm in _proper_names(s):
+        if not ev.name_supported(nm):
+            return "PROPER_NAME_UNSUPPORTED (%s)" % nm
+    return (_construction_rule(s, ev, attributed) if section == _CONSTRUCTION else
+            _news_rule(s, ev) if section == _NEWS else None)
+
+
 def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: bool = False
               ) -> Tuple[List[str], List[Dict[str, Any]], Optional[str]]:
     """(claim types, support sources, reason) of ONE claim. The reason is the first
@@ -995,6 +1249,14 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: boo
             return True
         return False
 
+    # Fire ILA, CONSTRUCTION / NEWSPAPER-POLICE: the section's own rules first
+    if ev.fire_ila and section in SECTION_RULE_KEYS:
+        why_s = _section_rule(s, ev, section, attributed)
+        if why_s:
+            types.append("section")
+            return types, srcs, why_s
+        # a conversion the section rule verified as DERIVED is not a figure of the record
+        s = re.sub(r"\(\s*derived\b[^)]*\)", " ", s, flags=re.I)
     # Fire ILA, a case holding an UNRELIABLE transcription: a PROPER NAME (place, person,
     # organisation) only as a reliable source writes it -- never an OCR garble of
     # handwriting the model 'repaired' into a name
@@ -1143,6 +1405,20 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: boo
             if not need(name, rx):
                 return types, srcs, "PHYSICAL_CONDITION_UNSUPPORTED (%s: %s)" % (name, pm.group(0))
     if ev.fire_ila:
+        # A technical term in an uncertain or negated source is not evidence
+        # for a confirmed cause. Policy wording is absent from ev.passages.
+        technical = re.compile(r"short[\s-]*circuit\w*|electrical\s+(?:fault|failure)|\barcing\b|over[\s-]?heat\w*", re.I)
+        causal = re.compile(r"\b(?:caused\s+by|due\s+to|resulted\s+from|confirmed|established|determined)\b", re.I)
+        uncertain = re.compile(r"\b(?:not|no|possible|possibly|suspected|suspect|unconfirmed|uncertain|may|might|reported|reportedly)\b", re.I)
+        if technical.search(s) and causal.search(s) and not uncertain.search(s):
+            for term in technical.finditer(s):
+                term_rx = re.compile(re.escape(term.group()).replace(r"\ ", r"\s+"), re.I)
+                supported = any(term_rx.search(source_sentence) and not uncertain.search(source_sentence)
+                    and (causal.search(source_sentence) or re.search(r"\bcause(?:\s+of\s+(?:loss|fire))?\s*[:\-]", source_sentence, re.I))
+                    for _doc, _page, body in ev.passages for source_sentence in _sentences(body))
+                if not supported:
+                    types.append("cause")
+                    return types, srcs, "CAUSE_CONFIRMATION_UNSUPPORTED (uncertain or negated source terms do not establish %s)" % term.group()
         # the insured's / a witness's account of a document stays theirs (attributed)
         why_doc = None if attributed else _fire_doc_status(s, ev)
         if why_doc:
@@ -1180,8 +1456,18 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: boo
         srcs.append({"claim": "document_status", "document": "case record",
                      "excerpt": "documents collected / requested"})
     # EVENTS: a time / date is stated only as the event it was recorded for
-    kind = _event_kind(s)
-    times, dates = _times_in(s), dates_in(s)
+    event_body = s
+    if ev.fire_ila:
+        # A source citation names the document, not the event being dated:
+        # 'As reported in the claim intimation, on X a fire broke out ...'
+        # dates the fire. The insurer was not necessarily intimated on X.
+        # Strip only this leading citation; an actual notification clause in
+        # the remaining text still goes through all event/date/time checks.
+        event_body = re.sub(
+            r"^\s*(?:as\s+(?:reported|recorded|stated|noted|mentioned)\s+in|according\s+to|as\s+per)\s+"
+            r"(?:the\s+)?(?:claim\s+)?intimation(?:\s+(?:mail|email|notice))?\s*,\s*", "", s, flags=re.I)
+    kind = _event_kind(event_body)
+    times, dates = _times_in(event_body), dates_in(event_body)
     if kind and (times or dates or _IMMEDIATE_RE.search(s)):
         types.append("event:" + kind)
     if kind and ev.times:
@@ -1226,7 +1512,10 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: boo
             srcs.append({"claim": "testimony", "testimony": True,
                          "document": ev.testimony[0][0], "page": ev.testimony[0][1],
                          "excerpt": _excerpt(tm["statement"])})
-    why = _testimony_lock(s, ev) if attributed else None
+    # (a fact the NEWSPAPER / POLICE section attributes to a police / media record is that record's,
+    # never the statement's: the statement's semantic lock reads statement-attributed clauses only)
+    why = _testimony_lock(s, ev) if attributed and not (
+        section == _NEWS and not re.search(r"\b(?:stat(?:ed|es|ement)|informed|told)\b", s, re.I)) else None
     if why:
         types.append("testimony")
         return types, srcs, why
@@ -1479,6 +1768,16 @@ def _reattribute(rest: str, ev: "Evidence", perils: set, section: str
         # Fire ILA: a passage holding one date or figure of the fact is not a record of
         # the fact -- the document must state its figures and its words
         doc = None
+    if not doc and ev.fire_ila:
+        # assess()/locate() may select a survey page merely because it shares
+        # a location number with the incident. Before rejecting the account,
+        # check every admissible claim document for the WHOLE fact. Pending
+        # statement pages and policy wording are already excluded from passages.
+        # Keep the same words/figures test; never relax testimony verification.
+        candidates = [d for d in dict.fromkeys(d for d, _, _ in ev.passages) if _doc_records(rest, ev, d)]
+        candidates.sort(key=lambda d: (str(ev.doc_types.get(d) or ""), ev.label(d),
+                                       " ".join(t for dn, _, t in ev.passages if dn == d)))
+        doc = candidates[0] if candidates else None
     if not doc:
         return "", UNVERIFIED + " (the statement is not verified and no claim document records it)"
     new = "As recorded in the %s, %s" % (ev.label(doc) if doc != "case record" else "case record", rest)
@@ -1497,7 +1796,10 @@ def _doc_records(claim: str, ev: "Evidence", doc: str) -> bool:
     # a 5-letter stem of the singular: an OCR spelling ('Acceserios') and a plural ('clips'
     # beside 'wire clip') are the same word
     hit = {w for w in words if re.search(r"\b" + re.escape(re.sub(r"(?<=..)s$", "", w)[:5]), text)}
-    return claim_figures(claim) <= claim_figures(text) and (not words or len(hit) / len(words) >= 0.6)
+    return (claim_figures(claim) <= claim_figures(text)
+            and set(dates_in(claim)) <= set(dates_in(text))
+            and _clock_times(claim) <= _clock_times(text)
+            and (not words or len(hit) / len(words) >= 0.6))
 
 
 def _figure_reattribute(rest: str, ev: "Evidence", perils: set, section: str, miss: set
@@ -1892,7 +2194,9 @@ def guard_text(text: str, ev: "Evidence", perils: set, section: str
             # explicitly marked TESTIMONY_UNVERIFIED).
             if ev.statement_pending and _STATEMENT_CITE_RE.match(sent):
                 new, why = _guard_sentence(sent, ev, perils, section)
-            elif _verbatim_statement(sent, ev):
+            elif _verbatim_statement(sent, ev) and not (
+                    ev.fire_ila and not re.search(r"\b(?:I|my|mine)\b", sent)
+                    and any(_doc_records(sent, ev, d) for d in {d for d, _, _ in ev.passages})):
                 # the statement is quoted in full in its own section; outside it a
                 # statement fact is re-worded and attributed, never copied
                 new, why = "", "TESTIMONY_VERBATIM_REPEAT (a statement sentence copied outside the quote)"
@@ -1946,8 +2250,10 @@ def guard_text(text: str, ev: "Evidence", perils: set, section: str
     return out, recs
 
 
+# (the CONSTRUCTION and NEWSPAPER-POLICE sections come LAST: a sentence they repeat from an
+# earlier section is theirs to lose, never the existing sections')
 GUARDED_KEYS = ("fire_circumstances", "fire_nature_extent", "fire_observations",
-                "fire_pp_cause", "about_the_insured")
+                "fire_pp_cause", "about_the_insured") + SECTION_RULE_KEYS
 # The model-written prose of the OTHER report families: the case-level narrative
 # every report shares (repo_narrative's prefetch pass) and each report type's own
 # sections. Exact fields are never model-written and never listed here.
@@ -2095,7 +2401,7 @@ def apply(fields: Dict[str, Any], prov: Dict[str, Any], ev: Evidence,
         # one attribution, never two ('According to the written statement on record, the
         # statement records that ...' -- an earlier guard's prefix on an attributed sentence)
         v = _DOUBLE_ATTR_RE.sub("According to the written statement on record, ", v)
-        new, r = guard_text(v, ev, perils, k)
+        new, r = guard_text(v, ev.section_view(k), perils, k)
         if k in _CITES_EVIDENCE:
             # the cause is reasoned FROM the observations: citing one is its job
             rr = []
@@ -2161,7 +2467,7 @@ def review_edits(fields: Dict[str, Any], prov: Dict[str, Any], ev: Evidence,
             m = _LEAD_RE.match(ln)
             for sent in _sentences(ln[m.end():] if m else ln):
                 sent = sent.strip()
-                why = _testimony_issue(sent, ev, k, bool(_ATTRIB_RE.search(sent)))[1] if sent else None
+                why = _testimony_issue(sent, ev.section_view(k), k, bool(_ATTRIB_RE.search(sent)))[1] if sent else None
                 if why:
                     recs.append({"section": k, "text": sent, "status": "review", "reason": why})
         # Fire ILA: every other evidence finding the guard would have made on generated text
@@ -2173,7 +2479,7 @@ def review_edits(fields: Dict[str, Any], prov: Dict[str, Any], ev: Evidence,
         if perils is None:
             perils = perils_of(fields)
         flagged = {r["text"] for r in recs if r["section"] == k}
-        for r in guard_text(v, ev, perils, k)[1]:
+        for r in guard_text(v, ev.section_view(k), perils, k)[1]:
             why = str(r.get("reason") or "")
             said = str(r.get("trimmed") or r.get("text") or "").strip()
             if (r.get("status") in ("removed", "attribution") or r.get("trimmed")) and why and said \
@@ -2280,7 +2586,10 @@ def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
                                      "_fire_evidence_package", "_narrative_consistency",
                                      # source-language text the English backstop dropped from
                                      # the report's own values (report._fire_fmt): never evidence
-                                     "_english_removed"}
+                                     "_english_removed",
+                                     # the CONSTRUCTION / NEWSPAPER-POLICE records quote the
+                                     # documents: a digest, never a source a claim is located in
+                                     "fire_construction_facts", "fire_newspaper_police_facts"}
     # every statement text / attribution / review record is testimony or a surveyor
     # record, never a case-record value a claim could be "located" in
     values = [str(v) for k, v in (fields or {}).items()
@@ -2344,7 +2653,19 @@ def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
                 # policy's fact
                 + [("policy", None, str((fields or {}).get(k))) for k in POLICY_FACT_KEYS
                    if str((fields or {}).get(k) or "").strip()]) if fire_ila else []
+    # CONSTRUCTION / NEWSPAPER-POLICE (Fire ILA): each section also reads its own located passages
+    # (fire_sections: every active document, the policy schedule included); a statement's own
+    # pages stay testimony there too
+    sec_pass: Dict[str, List[Tuple[str, Optional[int], str]]] = {}
+    if fire_ila:
+        from backend.rag import fire_sections as _FS
+        _pk = _FS.pack_of(repo or {})
+        for _k in SECTION_RULE_KEYS:
+            sec_pass[_k] = [(d, p, t) for d, p, t in _FS.passages(_pk, _k)
+                            if not (d in s_map and (not s_map[d] or p is None or p in s_map[d]))]
+    _insd = re.sub(r"^\s*M/s\.?\s*", "", str((fields or {}).get("insured") or "").split("\n")[0], flags=re.I)
     return Evidence(passages, values, qty, received, requested, times, incident_premises=inc_prem,
+                    section_passages=sec_pass, insured_name=_insd if fire_ila else "",
                     record_values=record, contract_passages=contract,
                     testimony=testimony, intimation_dates=intim,
                     statement_text="\n".join(str(v or "") for k, v in (fields or {}).items()

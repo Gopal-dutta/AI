@@ -1,0 +1,114 @@
+{
+  "checks": 435,
+  "failed_checks": 0,
+  "failures": [],
+  "network_events": 0,
+  "provider_calls": 0,
+  "section_equivalence": {
+    "claim_details": true,
+    "preamble": true,
+    "policy_particulars": true,
+    "about": true,
+    "construction": true,
+    "circumstances": true,
+    "eyewitness": true,
+    "newspaper_police": true,
+    "nature": true,
+    "observations": true,
+    "purview": true,
+    "insured_claim": true,
+    "provision": true,
+    "status": true,
+    "declaration": true
+  },
+  "manual_edits_protected": true,
+  "api_fields_protected": true,
+  "regression": {
+    "total_suites": 106,
+    "passed_suites": 106,
+    "failed_suites": 0,
+    "reported_checks": 16456,
+    "failed_checks": 0,
+    "suites_without_numeric_counts": [
+      "test_case_api_base",
+      "test_llm_provider",
+      "test_plan_guards",
+      "test_policy_controlled_repairs",
+      "test_policy_validation_runner",
+      "test_provider_switch"
+    ],
+    "skipped_suites": 0,
+    "skipped_subtest_notices": 15,
+    "explicit_skip_notices": [
+      {
+        "suite": "test_narrative_grounding",
+        "explicit_skip_notices": 1
+      },
+      {
+        "suite": "test_party_resolution",
+        "explicit_skip_notices": 1
+      },
+      {
+        "suite": "test_policy_adapter",
+        "explicit_skip_notices": 2
+      },
+      {
+        "suite": "test_policy_claim",
+        "explicit_skip_notices": 1
+      },
+      {
+        "suite": "test_policy_derive",
+        "explicit_skip_notices": 1
+      },
+      {
+        "suite": "test_policy_extract",
+        "explicit_skip_notices": 2
+      },
+      {
+        "suite": "test_policy_layout",
+        "explicit_skip_notices": 2
+      },
+      {
+        "suite": "test_policy_numbers",
+        "explicit_skip_notices": 2
+      },
+      {
+        "suite": "test_policy_reconcile",
+        "explicit_skip_notices": 2
+      },
+      {
+        "suite": "test_policy_structured_output",
+        "explicit_skip_notices": 1
+      }
+    ],
+    "network_safety_events": 0,
+    "paid_provider_calls": 0,
+    "python_files_parsed": 278,
+    "static_errors": 0,
+    "compileall_exit": 0,
+    "diff_check_exit": 0,
+    "superseded_failed_attempts": [
+      {
+        "suite": "test_fire_ila_final_format",
+        "failed_checks": 2,
+        "log": "audit\\validation\\1792861850599084500\\test_fire_ila_final_format.log"
+      },
+      {
+        "suite": "test_fire_ila",
+        "failed_checks": null,
+        "log": "audit\\validation\\1792861850599084500\\test_fire_ila.log"
+      },
+      {
+        "suite": "test_fire_ila",
+        "failed_checks": null,
+        "log": "audit\\validation\\1792901719967596700\\test_fire_ila.log"
+      },
+      {
+        "suite": "test_final_fire_ila_acceptance",
+        "failed_checks": 1,
+        "log": "audit\\validation\\1792902170295277900\\test_final_fire_ila_acceptance.log"
+      }
+    ],
+    "all_gates_pass": true
+  }
+}

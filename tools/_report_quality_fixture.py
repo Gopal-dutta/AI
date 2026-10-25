@@ -461,6 +461,18 @@ def pdf_text(path) -> str:
         return "\n".join(page.get_text() for page in doc)
 
 
+def pdf_body_text(path) -> str:
+    """Body-only oracle for quotation fidelity across page boundaries.
+
+    Running header/footer text is outside the quote. Layout tests must keep
+    using pdf_text/get_text so the furniture itself is independently checked.
+    """
+    import fitz
+    with fitz.open(path) as doc:
+        return "\n".join(page.get_text(clip=fitz.Rect(
+            0, 50, page.rect.width, page.rect.height - 35)) for page in doc)
+
+
 def flat(s: str) -> str:
     """Whitespace-insensitive form for comparing printed text (line wraps differ)."""
     return re.sub(r"\s+", " ", str(s or "")).strip()

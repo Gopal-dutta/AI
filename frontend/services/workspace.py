@@ -154,6 +154,22 @@ def clear_history() -> dict:
 
 
 # ── Overrides ───────────────────────────────────────────────────────────────
+def _saved_fire_narrative_blank(key, value, overrides, department, report_type):
+    """Only an attributed Fire ILA edit may restore an intentional empty narrative.
+
+    Legacy empty autosaves and API fields keep their established behaviour.
+    """
+    keys = {"fire_preamble", "about_the_insured", "fire_construction", "fire_circumstances",
+            "fire_newspaper_police_report", "fire_nature_extent", "fire_observations_final",
+            "fire_pp_cause", "fire_insured_claim"}
+    if str(department).casefold() != "fire" or str(report_type).upper() != "ILA" or key not in keys:
+        return False
+    profile = (overrides.get("field_edit_provenance") or {}).get("fire:ILA") or {}
+    record = profile.get(key) or {}
+    return (value == "" and record.get("source") == "manual" and record.get("value") == ""
+            and bool(record.get("original_value") or record.get("edited_at")))
+
+
 def load_overrides() -> None:
     """Load saved user overrides from the backend into session state."""
     if not st.session_state.get('rb_department'):
@@ -178,7 +194,8 @@ def load_overrides() -> None:
             }
             saved = ov.get("field_overrides", {}) or {}
             for k, v in saved.items():
-                if v:
+                if v or _saved_fire_narrative_blank(k, v, ov, st.session_state.get('rb_department'),
+                                                    st.session_state.get('rb_report_type') or 'ILA'):
                     st.session_state.rb_fields[k] = v
     except Exception:
         pass

@@ -193,7 +193,7 @@ def fire_edit(n: int):
 
 FIRE_MARKS = ("QASCALAR{n}", "QANARR{n}", "SYN-CLM-QA{n}", "SYN/BLUS/2026/111{n}", "QAADDR{n}",
               "0{n}-04-2026", "0{p}-10-2026", "QALOC{n}", "QAITEM{n}", "QASHOP{n}", "13,6{n},00,000",
-              "QASIDESC{n}", "5,0{n},00,000", "QAEXCESS{n}", "QARELATED{n}", "QACUSTOM{n}",
+              "QASIDESC{n}", "5,0{n},00,000", "QAEXCESS{n}", "QACUSTOM{n}",
               "QASECTION{n}", "QALABEL{n}", "1{n}-10-2026")
 prev = {}
 for n in (1, 2):
