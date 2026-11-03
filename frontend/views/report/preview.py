@@ -77,6 +77,56 @@ def _rows(rows: list) -> None:
                     unsafe_allow_html=True)
 
 
+# The Bajaj General Fire FSR's rows in the template's order (backend fire_fsr): (label, value key)
+_FSR_ROWS = [("SURVEY REPORT", None), ("Insurance Company", "insurance_company"),
+             ("Surveyor Reference Number", "ref_no"), ("Claim Number", "claim_no"), ("Date of Loss", "date_of_loss"),
+             ("Date of Intimation", "date_of_intimation"), ("Date of Surveyor Appointment", "appointment_date"),
+             ("Surveyor Contact Person", "contact_person"), ("Contact Number", "contact_number"),
+             ("HYPOTHECATIONS / LOAN PARTICULARS", None), ("Bank Name", "bank_name"),
+             ("Bank Account Number", "bank_account_no"), ("Bank Branch Name", "bank_branch"),
+             ("CC Limit / Loan amount", "cc_limit"), ("INSURANCE POLICY PARTICULARS", None),
+             ("Insured's Name", "insured_name"), ("Place of Loss Detailed Address", "loss_address"),
+             ("Pin Code", "pin_code"), ("Risk Location", "risk_location"), ("Type of Policy", "policy_type"),
+             ("Insurance Policy Number", "policy_no"), ("Occupancy", "occupancy"),
+             ("SURVEY PARTICULARS", None), ("Nature of Business", "nature_of_business"),
+             ("Circumstances of Loss", "circumstances"), ("Cause of Loss", "cause"),
+             ("Nature & Extent of damage", "nature_extent"), ("Water level inside the premises", "water_level"),
+             ("Insured's Claimed Amount", "claimed_amount"), ("Our comment on Liability", "liability_comment"),
+             ("Dead Stock, Slow moving factor", "dead_stock"), ("Salvage Component", "salvage"),
+             ("Hypothecation Clause", "hypothecation_clause"), ("Endorsements", "endorsements"),
+             ("Remark on Overall Survey", "overall_remark")]
+
+
+def _kv(label: str, value: str) -> None:
+    st.markdown(f'<div class="kv"><div class="k">{esc(label)}</div><div class="v">{esc(value)}</div></div>',
+                unsafe_allow_html=True)
+
+
+def _fire_fsr(m: dict) -> None:
+    """The Bajaj General Fire FSR model as both writers print it (a reading view)."""
+    v = m.get("values") or {}
+    st.markdown('<div class="pv">', unsafe_allow_html=True)
+    _kv("Survey Report Date", str(m.get("date") or ""))
+    _kv("Report Received Date", str(m.get("received_date") or ""))
+    for label, key in _FSR_ROWS:
+        if key is None:
+            st.markdown(f'<div class="pv-sec">{esc(label)}</div>', unsafe_allow_html=True)
+            continue
+        if key == "overall_remark":          # the template's order: the enclosures, then the remark
+            _kv("Enclosures Documents", "\n".join("%d. %s" % (i + 1, x)
+                                                  for i, x in enumerate(m.get("enclosures") or [])))
+        _kv(label, str(v.get(key) or ""))
+        if key == "occupancy":
+            per = m.get("period") or {}
+            _kv("Policy Period", "Start Date : %s    End Date : %s" % (per.get("start", ""), per.get("end", "")))
+            si = m.get("si") or {}
+            rows = [" | ".join(x for x in (r.get("description"), r.get("amount"), r.get("remark")) if x)
+                    for r in si.get("rows") or []]
+            _kv("Section Wise Detailed Description & Sum Insured",
+                "\n".join(rows + ["Total | %s" % si.get("total", "")]))
+    st.markdown('</div>', unsafe_allow_html=True)
+
+
 def render(ctx) -> None:
     st.markdown('<div class="section-header">Preview</div>', unsafe_allow_html=True)
     st.caption("Shows the report data exactly as the PDF and Word writers will "
@@ -105,6 +155,10 @@ def render(ctx) -> None:
         return
 
     _quality(report)
+
+    if isinstance(report.get("fire_fsr"), dict) and report["fire_fsr"].get("values"):
+        _fire_fsr(report["fire_fsr"])        # the Bajaj General Fire FSR prints its own model
+        return
 
     sections = report.get("sections") or {}
     obs = report.get("observations") or {}

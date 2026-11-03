@@ -5218,7 +5218,11 @@ def _precompute_report_assets(
         # is used, so detecting it again decided nothing.
         if sub_type == "auto" and all_pages:
             sub_type = detect_sub_type(" ".join(t for _,_,t in all_pages[:5]))
-        schema = get_schema(department, report_type, sub_type)
+        # The Fire department's prefetch is ONE slot whichever Fire report asked for it (the Fire
+        # ILA, or the Bajaj General Fire FSR, which composes from the same facts): its extraction
+        # schema is the Fire profile's, so the slot never depends on the requesting report type.
+        schema = (get_schema(department, "ILA", "Fire") if str(department or "").strip().lower() == "fire"
+                  else get_schema(department, report_type, sub_type))
         # FIRE ILA PROFILE. The policy is read ONCE, by doc_repo's Fire question;
         # every legacy path below that would send policy text to a model again
         # (excess re-extraction, the consolidated rich-content fallback, the
@@ -6910,7 +6914,7 @@ JSON:"""
 
         # API precedence (last word): no document-derived cleanup above may
         # overwrite a value the website API supplied.
-        if _fire and str(report_type).upper() == "ILA":
+        if _fire:      # either Fire report: one Fire prefetch slot
             _canonical_parties(fields, prov, _api_fields, repo)
             _restore_api_authoritative(fields, prov, _api_fields, fire_ila=True)
         else:

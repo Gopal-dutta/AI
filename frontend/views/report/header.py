@@ -354,3 +354,25 @@ def fire_report_header(ctx) -> None:
             fields[key] = v
     if st.session_state.rb_header.get("ref_no"):
         fields["akg_ref"] = st.session_state.rb_header["ref_no"]
+
+
+def fire_fsr_report_header(ctx) -> None:
+    """Bajaj General Fire FSR: the surveyor reference and the Survey Report Date (printed in both
+    places the template asks for it). A blank date is the date of issue in India, fixed when the
+    report is generated -- a saved revision keeps its own. The insurance company is the template's
+    (Bajaj General Insurance Limited); every case-record value is edited in Common information."""
+    fields = ctx.fields
+    with st.expander("Survey report - reference and Survey Report Date", expanded=False):
+        ai_ref = fields.get("akg_ref", "") or fields.get("ref_no", "")
+        c1, c2 = st.columns(2)
+        st.session_state.rb_header["ref_no"] = c1.text_input(
+            "Surveyor Reference Number",
+            value=st.session_state.rb_header.get("ref_no", "") or ai_ref,
+            placeholder="e.g. AKG/DL/26-27/09901", key="fsr_hdr_ref_no")
+        st.session_state.rb_header["date"] = c2.text_input(
+            "Survey Report Date (leave blank for the date of issue)",
+            value=st.session_state.rb_header.get("date", ""),
+            placeholder="dd-mm-yyyy", key="fsr_hdr_date")
+        st.caption("Insurance Company prints as Bajaj General Insurance Limited (this template).")
+    if st.session_state.rb_header.get("ref_no"):
+        fields["ref_no"] = fields["akg_ref"] = st.session_state.rb_header["ref_no"]

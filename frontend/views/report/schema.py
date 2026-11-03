@@ -79,6 +79,10 @@ LONG_FIELDS = {
     "fire_pp_validity", "fire_pp_place", "fire_pp_property", "fire_pp_occupancy",
     "fire_pp_interest", "fire_insured_claim", "fire_provision_text", "fire_status",
     "fire_related_policies", "fire_construction", "fire_newspaper_police_report",
+    # Bajaj General Fire FSR prose / addresses / manual remarks
+    "bfsr_loss_address", "bfsr_risk_location", "fsr_nature_of_business", "fsr_water_level",
+    "bfsr_liability_comment", "bfsr_dead_stock", "bfsr_salvage", "bfsr_hypothecation_clause",
+    "bfsr_endorsements", "bfsr_enclosures", "bfsr_overall_remark", "bfsr_voucher_loss",
 }
 
 # Fields whose lines are auto-bulleted when the payload is built.
@@ -259,6 +263,69 @@ def fire_field_sections() -> dict:
     }
 
 
+# The Bajaj General Fire FSR (the Cyclone-Arnab.docx format) shows exactly what that report prints,
+# in the template's order (backend fire_fsr.compose). The case record's values (claim / policy number,
+# period, type, dates, insured, estimated loss) are edited in the Common information card and print
+# under the API display precedence; the 'bfsr_' rows are composed from the facts while untouched and
+# print as typed once edited; the assessment part is the surveyor's own.
+FIRE_FSR_TEMPLATE = "Bajaj General"
+FIRE_FSR_SECTIONS = {
+    "FSR 1. SURVEY REPORT": [
+        ("bfsr_report_received_date", "Report Received Date (dd-mm-yyyy)"),
+        ("insurer_claim_no", "Claim Number"), ("date_of_loss", "Date of Loss"),
+        ("date_of_intimation", "Date of Intimation"),
+        ("bfsr_appointment_date", "Date of Surveyor Appointment (the appointing document's own date)"),
+        ("bfsr_contact_person", "Surveyor Contact Person"), ("bfsr_contact_number", "Contact Number")],
+    "FSR 2. HYPOTHECATIONS / LOAN PARTICULARS": [
+        ("bfsr_bank_name", "Bank Name"), ("bfsr_bank_account_no", "Bank Account Number (exact digits)"),
+        ("bfsr_bank_branch", "Bank Branch Name"), ("bfsr_cc_limit", "CC Limit / Loan amount")],
+    "FSR 3. INSURANCE POLICY PARTICULARS": [
+        ("insured", "Insured's Name"), ("bfsr_loss_address", "Place of Loss Detailed Address"),
+        ("bfsr_pin_code", "Pin Code"), ("bfsr_risk_location", "Risk Location (as per Policy)"),
+        ("type_of_policy", "Type of Policy"), ("policy_no", "Insurance Policy Number"),
+        ("bfsr_occupancy", "Occupancy"), ("policy_period", "Policy Period"),
+        ("bfsr_si_rows", "Section Wise Detailed Description & Sum Insured"),
+        ("bfsr_si_total", "Total Sum Insured (the policy's own printed total)")],
+    "FSR 4. SURVEY PARTICULARS": [
+        ("fsr_nature_of_business", "Nature of Business"), ("fire_circumstances", "Circumstances of Loss"),
+        ("fire_pp_cause", "Cause of Loss"), ("fire_nature_extent", "Nature & Extent of Damage"),
+        ("fsr_water_level", "Water Level inside the Premises"),
+        ("md_intimated_loss", "Insured's Claimed Amount (the case record's estimated loss)")],
+    "FSR 5. LIABILITY & ADEQUACY": [
+        ("bfsr_liability_comment", "Our Comment on Liability"),
+        ("bfsr_dead_stock", "Dead Stock, Slow Moving Factor"), ("bfsr_salvage", "Salvage Component"),
+        ("bfsr_var_rows", "Value at Risk (Calculation)"), ("bfsr_var_total", "Value at Risk - total (Rs.)"),
+        ("bfsr_var_total_remark", "Value at Risk - total remark"),
+        ("bfsr_adequacy_var", "Adequacy: Value at risk (Rs.)"), ("bfsr_adequacy_si", "Adequacy: Sum Insured (Rs.)"),
+        ("bfsr_adequacy_under_rs", "Adequacy: Underinsurance (Rs.)"),
+        ("bfsr_adequacy_under_pct", "Adequacy: Underinsurance (%)"),
+        ("bfsr_hypothecation_clause", "Hypothecation Clause"), ("bfsr_endorsements", "Endorsements")],
+    "FSR 6. ADJUSTMENT OF LOSS": [
+        ("bfsr_adjustment_rows", "Adjustment of Loss"),
+        ("bfsr_net_adjusted_loss", "Net Adjusted Loss - Assessment (Rs.)"),
+        ("bfsr_net_adjusted_other", "Net Adjusted Loss - (column 5 / remark)")],
+    "FSR 7. ENCLOSURES & SIGN-OFF": [
+        ("bfsr_enclosures", "Enclosures Documents (one per line)"),
+        ("bfsr_overall_remark", "Remark on Overall Survey"), ("bfsr_surveyor_name", "Surveyor Name")],
+    "FSR 8. CLAIM DISCHARGE VOUCHER": [
+        ("bfsr_voucher_include", "Include the Claim Discharge cum Satisfaction Voucher "
+                                 "(an unsigned blank form - left out unless you include it)"),
+        ("bfsr_voucher_claim_no", "Voucher: Claim No."), ("bfsr_voucher_policy_no", "Voucher: Policy Number"),
+        ("bfsr_voucher_amount", "Voucher: settlement amount (blank until settlement is approved)"),
+        ("bfsr_voucher_loss", "Voucher: damage to / loss of (blank = a line to fill)"),
+        ("bfsr_voucher_loss_date", "Voucher: on (date)")],
+}
+FIRE_FSR_TABS = [("Survey report", ["FSR 1. SURVEY REPORT", "FSR 2. HYPOTHECATIONS / LOAN PARTICULARS"]),
+                 ("Policy & sum insured", ["FSR 3. INSURANCE POLICY PARTICULARS"]),
+                 ("Survey particulars", ["FSR 4. SURVEY PARTICULARS"]),
+                 ("Assessment", ["FSR 5. LIABILITY & ADEQUACY", "FSR 6. ADJUSTMENT OF LOSS"]),
+                 ("Closing & voucher", ["FSR 7. ENCLOSURES & SIGN-OFF", "FSR 8. CLAIM DISCHARGE VOUCHER"])]
+
+
+def fire_fsr_field_sections() -> dict:
+    return {k: list(v) for k, v in FIRE_FSR_SECTIONS.items()}
+
+
 # Marine cargo ILA: the shipment particulars a cargo loss turns on (backend
 # report_schema.SECTION_SHIPMENT), in place of project details; no security
 # section is asked of a cargo case.
@@ -276,7 +343,7 @@ _SHIPMENT = [
 def field_sections(report_type: str, sub_type: str, department: str = "Engineering") -> dict:
     """The editor's section map for this report type. Order mirrors the report."""
     if (department or "").strip().lower() == "fire":
-        return fire_field_sections()
+        return fire_fsr_field_sections() if str(report_type or "").upper() == "FSR" else fire_field_sections()
     if (department or "").strip().lower() == "marine":
         s = dict(_SHARED)
         return {

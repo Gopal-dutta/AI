@@ -19,6 +19,10 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+# These optional local snapshots contain actual claim records, not synthetic fixtures.
+# Their suites already report SKIP when absent and retain their synthetic assertions.
+PRIVATE_FIXTURE_DIRS = {Path('tools/fixtures/fire_ila_20261022'),
+                        Path('tools/fixtures/fire_targeted_20261023')}
 FAMILIES = {
     'ocr': ('native_pdf', 'sarvam', 'strict_runtime', 'xlsx', 'document_agnostic'),
     'policy': ('policy_', 'si_', 'applicability', 'claim_resolution', 'excess_'),
@@ -38,9 +42,12 @@ def source_files():
                      if '__pycache__' not in p.parts)
     # task-owned offline test fixtures (frozen source snapshots the suites read)
     paths.update(p.relative_to(ROOT) for p in (ROOT/'tools'/'fixtures').rglob('*.json'))
-    return sorted(p for p in paths if p.parts[0] in ('backend', 'frontend', 'tools', 'tests', 'docs', 'assets')
-                  or p.name in ('CLAUDE.md', 'POLICY_ENGINE_PLAN.md', 'POLICY_ENGINE_CHANGELOG.md',
-                                'Logo AKG.jpeg', 'Header.jpeg', 'Footer.png', 'Stamp.jpg', 'Clauses.txt'))
+    # report layout templates the renderers fill (the Bajaj General Fire FSR's .docx)
+    paths.update(p.relative_to(ROOT) for p in (ROOT/'backend'/'data'/'templates').glob('*.docx'))
+    return sorted(p for p in paths if not any(folder in p.parents for folder in PRIVATE_FIXTURE_DIRS)
+                  and (p.parts[0] in ('backend', 'frontend', 'tools', 'tests', 'docs', 'assets')
+                       or p.name in ('CLAUDE.md', 'POLICY_ENGINE_PLAN.md', 'POLICY_ENGINE_CHANGELOG.md',
+                                     'Logo AKG.jpeg', 'Header.jpeg', 'Footer.png', 'Stamp.jpg', 'Clauses.txt')))
 
 
 def main():
@@ -121,6 +128,13 @@ def main():
                PYTHONUNBUFFERED='1', REPORTS_DIR=str(sandbox/'storage'/'generated_reports'),
                UPLOAD_DIR=str(sandbox/'storage'/'uploads'), FIELD_CACHE_DIR=str(sandbox/'storage'/'field_cache'),
                P9_SCHEMA_03986='0')
+    # tiktoken's encoding file is read from the copy an installed dependency ships (its hash is
+    # tiktoken's own pin), never from the ambient %TEMP% download cache: the OS purges that cache,
+    # and its absence made tiktoken try to download the file -- a refused NETWORK attempt.
+    import sysconfig
+    _tiktoken = Path(sysconfig.get_paths()['purelib'])/'llama_index'/'core'/'_static'/'tiktoken_cache'
+    if _tiktoken.is_dir():
+        env['TIKTOKEN_CACHE_DIR'] = str(_tiktoken)
     # Do not inherit live persistence paths even if the parent shell defines them.
     for key in ('DOC_REPO_DIR', 'OCR_CACHE_DIR', 'LLM_LEDGER_DIR', 'VECTOR_DB_DIR'):
         env[key] = str(sandbox/'storage'/key.lower())
@@ -144,6 +158,7 @@ def main():
         row = dict(suite=suite, return_code=rc, duration_s=round(time.monotonic()-t0, 3),
                    checks=int(counts[-1][0]) if counts else None,
                    failed_checks=int(counts[-1][1]) if counts else None,
+                   skips=[line.strip() for line in text.splitlines() if re.match(r'^SKIP\b', line)],
                    safety_refusals=safety.read_text().splitlines() if safety.exists() else [],
                    log=str(log.relative_to(ROOT)))
         row['passed'] = rc == 0 and not row['failed_checks'] and not row['safety_refusals']

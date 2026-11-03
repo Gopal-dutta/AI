@@ -13,7 +13,7 @@ import uuid
 import streamlit as st
 
 from services.workspace import save_overrides
-from views.report import items, policy, statement
+from views.report import fsr_tables, items, policy, statement
 from views.report.schema import LONG_FIELDS, SI_ANCHOR_FIELD, SI_CARRIER_SECTION
 
 _SI_PREFIXES = ("si_ai_row_", "sum_insured_")
@@ -170,12 +170,14 @@ def _delete_field(ctx, sec_name: str, key: str) -> None:
 
 
 def render_section(ctx, sec_name: str, field_list: list, title: str | None = None,
-                   si_mode: str = "inline", show_actions: bool = True) -> None:
+                   si_mode: str = "inline", show_actions: bool = True, fixed: bool = False) -> None:
     """Render one section of the editor.
 
     `sec_name` stays the canonical schema name whatever the heading says: the
     delete / insert / rename bookkeeping keys and the payload's deleted_fields
-    map are keyed by it.
+    map are keyed by it. `fixed`: a template whose rows are fixed (the Bajaj
+    General Fire FSR) -- every value is editable, but no row is renamed, removed
+    or added there (the report could not print the change: SCREEN == REPORT).
     """
     if sec_name in st.session_state.rb_hidden_sections:
         return
@@ -208,6 +210,10 @@ def render_section(ctx, sec_name: str, field_list: list, title: str | None = Non
 
         if key == "co_insurance_rows":
             policy.co_insurance_editor(ctx, key, label)
+            continue
+        if key in fsr_tables.KEYS:
+            # the Fire FSR's tables: plain cells, never the JSON behind them
+            fsr_tables.editor(ctx, key, label, sec_name)
             continue
         if key == items.KEY:
             # the affected items TABLE: plain cells, never the JSON behind them
@@ -251,6 +257,13 @@ def render_section(ctx, sec_name: str, field_list: list, title: str | None = Non
             else:
                 new_val = st.text_input(display_label, value=current, key=wkey,
                                         label_visibility="collapsed")
+            if key == fsr_tables.ENCLOSURES_KEY and ctx.dept == "Fire" and ctx.rtype == "FSR":
+                fsr_tables.enclosure_note(ctx)
+        if fixed:
+            ctx.edited[key] = new_val
+            if key in _EVIDENCE_LED:
+                _evidence_led_note(ctx, key, new_val)
+            continue
         with ac:
             with st.popover("Edit", use_container_width=True):
                 if st.button("Rename field", key=f"_rn_btn_{sec_name}_{key}_g{gen}",
@@ -313,9 +326,10 @@ def render_section(ctx, sec_name: str, field_list: list, title: str | None = Non
         if _is_si(key):
             si_seen += 1
 
-    if not show_actions:
+    if not show_actions or fixed:
         # A partial view of a section (the Sum Insured tab) must not render the
-        # section's management UI a second time — same widget keys, same state.
+        # section's management UI a second time — same widget keys, same state;
+        # a fixed template has none.
         return
 
     # ── custom fields the user added to this section ────────────────────────

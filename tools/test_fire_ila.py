@@ -584,8 +584,15 @@ def _run():
     ok("7. PROJECT DETAILS" not in field_sections("ILA", "Fire", "Fire"),
        "Fire frontend schema has no Engineering Project Details")
     setup_src = (ROOT / "frontend" / "views" / "report" / "__init__.py").read_text(encoding="utf-8")
-    ok('report_options = ["ILA"] if dept in ("Fire", "Marine")' in setup_src,
-       "Fire FSR (and Marine FSR) is not enabled by frontend setup")
+    # The Fire FSR exists ONLY as a named template (an insurer's own format, fire_fsr): the setup
+    # offers it as an explicit choice, never preselected, and is not ready without it, so no Fire
+    # FSR silently borrows a layout (the AppTest of tools/test_bajaj_fsr_builder.py drives it).
+    # Marine FSR stays off.
+    ok('report_options = ["ILA"] if dept == "Marine" else list(REPORT_TYPES)' in setup_src,
+       "Marine FSR is not enabled by frontend setup")
+    ok('key="setup_fsr_template"' in setup_src
+       and 'and not (dept == "Fire" and rtype == "FSR" and sub != FIRE_FSR_TEMPLATE)' in setup_src,
+       "a Fire FSR is enabled only through its explicit template choice")
 
     ok(fields["date_of_loss"] == "08 Sep 2026", "API Date of Loss is preserved")
     ok(fields["date_of_intimation"] == "10 Sep 2026", "API intimation date is preserved")

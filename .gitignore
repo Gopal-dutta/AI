@@ -22,6 +22,9 @@ API KEYS.txt
 
 # Documents
 *.docx
+# the Bajaj General Fire FSR layout template (Cyclone-Arnab.docx): a code asset the
+# renderer fills, never a claim document
+!backend/data/templates/bajaj_fire_fsr.docx
 *.pdf
 *.txt
 *.zip
@@ -45,6 +48,10 @@ API KEYS.txt
 tools/**/__pycache__/*.pyc
 tools/**/__pycache__/*.pyo
 tools/**/__pycache__/
+
+# Optional frozen claim records are private local evidence, never test source assets.
+tools/fixtures/fire_ila_20261022/
+tools/fixtures/fire_targeted_20261023/
 
 .gstack/
 !CLAUDE.md

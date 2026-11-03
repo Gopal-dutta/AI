@@ -111,10 +111,25 @@ def render(ctx) -> None:
     # Fire ILA: the statement of record must be complete and its English text
     # approved against the source (the backend refuses a FINAL issue otherwise)
     stmt_open = (statement.open_blockers(dict(st.session_state.rb_fields), ctx.edited)
-                 if ctx.dept == "Fire" else [])
+                 if ctx.dept == "Fire" and ctx.rtype == "ILA" else [])   # the Fire FSR quotes no statement
     # Fire ILA: the narrative findings (critical / major) and the review of your own text
     review_open = ws.open_review_items() if ctx.dept == "Fire" else []
-    blocked = bool(finalize and (open_ or stmt_open or review_open))
+    # Bajaj General Fire FSR: the seal and signature are applied only to a complete FINAL issue
+    fsr = ctx.dept == "Fire" and ctx.rtype == "FSR"
+    fsr_open = (ws.fsr_final_blockers() if fsr else None) or []
+    if fsr:
+        st.caption("A draft prints WITHOUT the AKG seal and signature. They are applied only to a FINAL "
+                   "issue, once every red entry, the Value at Risk total, the adequacy row, the Net Adjusted "
+                   "Loss and the enclosures are complete (write 'Nil' or 'Not applicable' where nothing "
+                   "applies). The discharge voucher prints only when you include it, always unsigned.")
+    if finalize and fsr and ws.fsr_final_blockers() is None:
+        st.info("Build a preview (Preview tab) to see what a FINAL issue still needs; the server refuses an "
+                "incomplete FINAL report.")
+    if finalize and fsr_open:
+        st.warning("Not ready for a FINAL issue (as of the last preview) - complete: "
+                   + "; ".join(str(b.get("field") or "") for b in fsr_open)
+                   + ". Then build the preview again, or generate an unsigned draft.")
+    blocked = bool(finalize and (open_ or stmt_open or review_open or fsr_open))
     if finalize and open_:
         st.warning("%d material conflict(s) are not yet confirmed or acknowledged. "
                    "Record them under Points for reconciliation, or generate a draft."

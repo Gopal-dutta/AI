@@ -29,7 +29,8 @@ from styles.theme import room_backdrop
 from views.report import (cost, derivation, downloads, fields as fields_view,
                           header as header_view, photos, policy, preview)
 from views.report.context import RB
-from views.report.schema import FSR_DEFAULTS, TAB_GROUPS, field_sections
+from views.report.schema import (FIRE_FSR_TABS, FIRE_FSR_TEMPLATE, FSR_DEFAULTS, TAB_GROUPS,
+                                 field_sections)
 
 DEPARTMENTS = ["Engineering", "Marine", "Fire", "MISC"]
 DEPARTMENT_READY = {"Engineering", "Fire", "Marine"}
@@ -105,7 +106,7 @@ def _setup() -> None:
                 f"department this build covers.")
 
     st.markdown('<p class="eyebrow">Report type</p>', unsafe_allow_html=True)
-    report_options = ["ILA"] if dept in ("Fire", "Marine") else list(REPORT_TYPES)
+    report_options = ["ILA"] if dept == "Marine" else list(REPORT_TYPES)
     default_rtype = st.session_state.rb_report_type
     if default_rtype not in report_options:
         default_rtype = report_options[0]
@@ -114,10 +115,19 @@ def _setup() -> None:
         default=default_rtype, label_visibility="collapsed")
     if rtype:
         st.caption(REPORT_TYPES[rtype])
-    if dept in ("Fire", "Marine"):
-        st.caption(f"{dept} FSR is not enabled in this build.")
+    if dept == "Marine":
+        st.caption("Marine FSR is not enabled in this build.")
 
-    if dept == "Fire":
+    if dept == "Fire" and rtype == "FSR":
+        # ONE Fire FSR template today: chosen explicitly, never a default for every Fire FSR
+        st.markdown('<p class="eyebrow">Template</p>', unsafe_allow_html=True)
+        sub = st.segmented_control(
+            "Template", [FIRE_FSR_TEMPLATE], key="setup_fsr_template",
+            default=(FIRE_FSR_TEMPLATE if st.session_state.rb_sub_type == FIRE_FSR_TEMPLATE else None),
+            format_func=lambda x: f"{x} (Cyclone-Arnab format)", label_visibility="collapsed")
+        st.caption("Bajaj General Insurance Limited's Fire Final Survey Report format: the insurance company "
+                   "prints as Bajaj General Insurance Limited. Choose it only for a Bajaj General claim.")
+    elif dept == "Fire":
         st.session_state.setup_sub = FIRE_SUB_TYPE
         sub = FIRE_SUB_TYPE
         st.markdown('<p class="eyebrow">Profile</p>', unsafe_allow_html=True)
@@ -139,7 +149,8 @@ def _setup() -> None:
 
     st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
     ready = bool(dept in DEPARTMENT_READY and rtype and sub
-                 and not (dept in ("Fire", "Marine") and rtype == "FSR"))
+                 and not (dept == "Marine" and rtype == "FSR")
+                 and not (dept == "Fire" and rtype == "FSR" and sub != FIRE_FSR_TEMPLATE))
     c1, _ = st.columns([2, 5])
     if c1.button("Open report workspace", type="primary", disabled=not ready,
                  use_container_width=True, key="setup_go"):
@@ -243,6 +254,26 @@ def _reconciliation(ctx) -> None:
                    "for the report to state as unreconciled.")
         for label, part in notes:
             st.markdown(f"- **{label}:** {part}")
+
+
+def _fsr_insurer_notice() -> None:
+    """Bajaj General Fire FSR: the policy's insurer as the backend read it (case record / policy
+    documents) beside the insurer this format prints. Shown, never decided here."""
+    chk = st.session_state.get("rb_fsr_insurer") or {}
+    if not isinstance(chk, dict):
+        return
+    mine = chk.get("template_insurer") or "the template's insurer"
+    if chk.get("status") == "mismatch":
+        said = "; ".join("%s (%s)" % (r.get("name"), ", ".join(r.get("sources") or []))
+                         for r in chk.get("readings") or [] if isinstance(r, dict))
+        st.warning(f"This format prints **{mine}**, but the policy's insurer reads: {said}. Use this format only "
+                   f"for a {mine} policy. A FINAL report waits for your confirmation under Material conflicts that "
+                   f"the policy IS {mine}'s - the original policy document sighted or the insurer's written "
+                   "confirmation, named in the note. Acknowledging the conflict as unresolved allows a draft only; "
+                   "otherwise choose the report format of the policy's insurer.")
+    elif chk.get("status") == "unknown":
+        st.info(f"No case record or policy document names the policy's insurer. This format prints {mine}: "
+                "confirm the policy is theirs before you issue it.")
 
 
 def _evidence_package(ctx) -> None:
@@ -640,7 +671,7 @@ def _workspace() -> None:
         if v and not st.session_state.rb_fields.get(k):
             st.session_state.rb_fields[k] = v
 
-    if rtype == "FSR":
+    if rtype == "FSR" and dept != "Fire":       # the Engineering FSR's standard wording only
         for k, v in FSR_DEFAULTS.items():
             if not st.session_state.rb_fields.get(k):
                 st.session_state.rb_fields[k] = v
@@ -653,6 +684,28 @@ def _workspace() -> None:
     with main:
         header_view.common_information(ctx)
         _reconciliation(ctx)
+        if dept == "Fire" and rtype == "FSR":
+            # the Bajaj General Fire FSR: its own fixed template (Cyclone-Arnab format)
+            _fsr_insurer_notice()
+            _evidence_package(ctx)
+            _api_override_panel()
+            header_view.fire_fsr_report_header(ctx)
+            names = [n for n, _ in FIRE_FSR_TABS] + ["Preview", "Download"]
+            tabs = st.tabs(names)
+            for tab, (_n, secs) in zip(tabs, FIRE_FSR_TABS):
+                with tab:
+                    for sec in secs:
+                        fields_view.render_section(ctx, sec, sections.get(sec, []), fixed=True)
+            with tabs[-2]:
+                preview.render(ctx)
+            with tabs[-1]:
+                downloads.render(ctx)
+                cost.render()          # read-only ledger view
+            drawer.render(side)
+            merged = dict(st.session_state.rb_fields)
+            merged.update(ctx.edited)
+            st.session_state.rb_fields = merged
+            return
         if dept == "Fire" and rtype == "ILA":
             _evidence_package(ctx)
             _api_override_panel()

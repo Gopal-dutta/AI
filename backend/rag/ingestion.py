@@ -160,10 +160,11 @@ def document_records(session_id: str) -> Dict[str, Dict[str, Any]]:
     return {k: dict(v) for k, v in files.items() if isinstance(v, dict)}
 
 
-def active_documents(session_id: str) -> List[Dict[str, Any]]:
+def active_documents(session_id: str, with_hash: bool = True) -> List[Dict[str, Any]]:
     """[{name, path, sha256, record}] of every document a report may read, in name
     order: on disk, an allowed type, and not pending / failed by its ingestion. Read
-    only: never creates the folder, never writes the meta."""
+    only: never creates the folder, never writes the meta. `with_hash=False`: the
+    names alone (sha256 ''), no file is read."""
     folder = session_upload_dir(session_id)
     if not os.path.isdir(folder):
         return []
@@ -176,7 +177,7 @@ def active_documents(session_id: str) -> List[Dict[str, Any]]:
         rec = recs.get(name) or {}
         if str(rec.get("status") or "") in INACTIVE_STATUSES:
             continue
-        out.append({"name": name, "path": path, "sha256": file_sha256(path), "record": rec})
+        out.append({"name": name, "path": path, "sha256": file_sha256(path) if with_hash else "", "record": rec})
     return out
 
 

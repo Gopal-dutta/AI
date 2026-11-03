@@ -284,6 +284,29 @@ RESPONSIBILITY = {
         "inventory, no coverage conclusion -- never an exclusion inferred for an asset from a related "
         "line, structure or component."),
 }
+# The Bajaj General Fire FSR's own responsibilities for the same sections: it prints no
+# Observations and no statement section, so Circumstances carries the attributed statement
+# summary and Nature & Extent the visit-by-visit findings and the consolidated position.
+RESPONSIBILITY_FSR = {
+    "fire_circumstances": (
+        "a detailed chronological account of the incident: date, time and place, the events before the "
+        "loss, how and by whom it was discovered, immediate actions and emergency response, later "
+        "developments -- and a faithful ATTRIBUTED summary of every material fact of each statement on "
+        "record, each maker apart (this report has no statement section). What the insured reported, what "
+        "a witness saw, what we observed, what an expert concluded and what remains unverified are kept "
+        "apart. No damage inventory, no cause reasoning, no document-by-document comparison."),
+    "fire_nature_extent": (
+        "the complete, technically specific detail of the affected property: every damaged item / "
+        "component with its specification, quantity, location, nature and extent of damage and its "
+        "verification status (verified by us, reported, pending), testing / dismantling findings, repair "
+        "or replacement status, what each survey visit found and the latest consolidated damage position. "
+        "No incident chronology; replacement equipment supplied after the loss is never the damaged "
+        "equipment."),
+    "fire_pp_cause": (
+        "the reported cause (attributed), the technical explanation and physical evidence where recorded, "
+        "expert findings, whether the cause is established, and conflicting explanations stated apart. No "
+        "chronology, no inventory, no coverage conclusion."),
+}
 _PARTS = {"fire_circumstances": ("mechanism", "chronology", "statements", "conflicts"),
           "fire_nature_extent": ("inventory", "survey", "conflicts"),
           "fire_observations": ("survey", "inventory", "statements", "conflicts"),
@@ -566,6 +589,16 @@ _VISIT_RULES = {
 }
 
 
+# Bajaj General Fire FSR: no Observations section -- the visit-by-visit findings belong to Nature &
+# Extent (then the consolidated position); Circumstances / Cause as in the ILA
+_VISIT_RULES_FSR = dict(_VISIT_RULES, fire_nature_extent=(
+    "VISITS: %(n)d survey visits are established (listed above). State what EACH visit's own records "
+    "establish about the damage, in date order ('During our %(first)s visit on <its date>, ...', 'During "
+    "our second visit on <its date>, ...'), each fact under the visit that recorded it and never moved to "
+    "another, then the CONSOLIDATED damage position from all of them (where a later inspection identified "
+    "further damage or changed an earlier finding, the later position and what it added)."))
+
+
 _ORD_WORDS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
 # OUR numbered / sequenced attendance ('our second visit', 'our subsequent inspection', 'Visit No. 2')
 _VISIT_REF_RE = re.compile(
@@ -601,9 +634,10 @@ def _visit_anchor(sent: str, visits: Sequence[Dict[str, Any]]) -> Optional[int]:
     return None
 
 
-def render_visits(visits: Sequence[Dict[str, Any]], key: str) -> List[str]:
+def render_visits(visits: Sequence[Dict[str, Any]], key: str, fsr: bool = False) -> List[str]:
     """The SURVEY VISITS block of one section's prompt. NOTHING with one visit (or none):
-    the section's prompt is then exactly what it always was -- no visit is numbered."""
+    the section's prompt is then exactly what it always was -- no visit is numbered.
+    `fsr`: the Bajaj General Fire FSR's rules (_VISIT_RULES_FSR)."""
     vs = [v for v in visits or () if isinstance(v, dict) and v.get("display")]
     if len(vs) < 2 or key not in _VISIT_SECTIONS:
         return []
@@ -631,13 +665,14 @@ def render_visits(visits: Sequence[Dict[str, Any]], key: str) -> List[str]:
                 bits.append("%s: %s" % (lbl, " | ".join(_one_line(x) for x in notes[name])))
         out.append("- %s visit on %s (%s)" % (str(v.get("label") or "").capitalize(), v["display"],
                                                " ; ".join(bits) or "dates only"))
-    out.append(_VISIT_RULES[key] % {"n": len(vs), "first": "first"})
+    out.append((_VISIT_RULES_FSR if fsr else _VISIT_RULES)[key] % {"n": len(vs), "first": "first"})
     return out
 
 
-def render(pkg: Dict[str, Any], key: str) -> str:
+def render(pkg: Dict[str, Any], key: str, fsr: bool = False) -> str:
     """The package as the prompt of ONE section reads it, with the section's job. '' for a
-    section the package does not serve."""
+    section the package does not serve. `fsr`: the Bajaj General Fire FSR's own section
+    responsibilities (RESPONSIBILITY_FSR); without it, the Fire ILA's -- unchanged."""
     parts = _PARTS.get(key)
     if not parts or not isinstance(pkg, dict):
         return ""
@@ -650,7 +685,7 @@ def render(pkg: Dict[str, Any], key: str) -> str:
            "[our survey record] may contain observed AND reported facts: verify each item's own status. "
            "A document's role alone never proves physical inspection. Never add a fact neither this package "
            "nor the documents record; where they are silent, say nothing or say it is not established.",
-           "SECTION RESPONSIBILITY: " + RESPONSIBILITY.get(key, "")]
+           "SECTION RESPONSIBILITY: " + ((RESPONSIBILITY_FSR if fsr else {}).get(key) or RESPONSIBILITY.get(key, ""))]
     if "mechanism" in parts and pkg.get("mechanism"):
         out.append("MECHANISM / CAUSE AS RECORDED (each as its source states it):")
         out += ["- %s (%s)%s" % (m.get("value"), _src_txt(m), " - " + m["note"] if m.get("note") else "")
@@ -680,7 +715,7 @@ def render(pkg: Dict[str, Any], key: str) -> str:
             if sv.get(k):
                 out.append("- %s: %s" % (lbl, sv[k]))
         out += ["- %s" % n for n in sv.get("notes") or []]
-    out += render_visits(pkg.get("visits") or [], key)
+    out += render_visits(pkg.get("visits") or [], key, fsr=fsr)
     if "inventory" in parts and pkg.get("inventory"):
         out.append("INVENTORY (the affected-items table, as extracted; the table prints it - group it, "
                    "never re-list it):")

@@ -149,7 +149,14 @@ REPORT_SPECIFIC_FIELDS = {
     # The report-type narrative asset's completion marker (api/report.py
     # NARRATIVE_ASSET_KEY): stored and read WITH that report type's narrative.
     "narrative_asset",
+    # The Bajaj General Fire FSR's own narrative entries and record (fire_fsr)
+    "fsr_nature_of_business", "fsr_water_level", "fsr_water_level_facts",
 }
+# ...and every Bajaj General Fire FSR Builder field (its derived rows and the surveyor's manual
+# assessment): never common data a cache could serve to another report -- or bring back after
+# the surveyor cleared it
+from backend.rag.fire_fsr import DERIVED_KEYS as _BFSR_DERIVED, MANUAL_KEYS as _BFSR_MANUAL  # noqa: E402
+REPORT_SPECIFIC_FIELDS |= set(_BFSR_DERIVED) | set(_BFSR_MANUAL)
 
 
 def evidence_basis(ref_no: str) -> Dict[str, str]:

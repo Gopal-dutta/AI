@@ -155,16 +155,21 @@ def clear_history() -> dict:
 
 # ── Overrides ───────────────────────────────────────────────────────────────
 def _saved_fire_narrative_blank(key, value, overrides, department, report_type):
-    """Only an attributed Fire ILA edit may restore an intentional empty narrative.
+    """Only an attributed Fire edit may restore an intentional empty value: a Fire ILA narrative
+    section, or the Bajaj General Fire FSR's enclosure list (otherwise the suggestion would show
+    again on screen while the report prints the surveyor's empty list).
 
     Legacy empty autosaves and API fields keep their established behaviour.
     """
-    keys = {"fire_preamble", "about_the_insured", "fire_construction", "fire_circumstances",
-            "fire_newspaper_police_report", "fire_nature_extent", "fire_observations_final",
-            "fire_pp_cause", "fire_insured_claim"}
-    if str(department).casefold() != "fire" or str(report_type).upper() != "ILA" or key not in keys:
+    keys = {"ILA": {"fire_preamble", "about_the_insured", "fire_construction", "fire_circumstances",
+                    "fire_newspaper_police_report", "fire_nature_extent", "fire_observations_final",
+                    "fire_pp_cause", "fire_insured_claim"},
+            # the Bajaj General Fire FSR's enclosure list the surveyor deliberately emptied
+            "FSR": {"bfsr_enclosures"}}
+    rtype = str(report_type).upper()
+    if str(department).casefold() != "fire" or key not in keys.get(rtype, ()):
         return False
-    profile = (overrides.get("field_edit_provenance") or {}).get("fire:ILA") or {}
+    profile = (overrides.get("field_edit_provenance") or {}).get("fire:" + rtype) or {}
     record = profile.get(key) or {}
     return (value == "" and record.get("source") == "manual" and record.get("value") == ""
             and bool(record.get("original_value") or record.get("edited_at")))
@@ -369,6 +374,8 @@ def adopt_prefetch(prefetch: dict) -> None:
         "superseded": list(prefetch.get("narrative_superseded_keys") or [])}
     st.session_state.rb_conflicts = list(prefetch.get("material_conflicts") or [])
     st.session_state.rb_review_items = list(prefetch.get("review_items") or [])
+    # Bajaj General Fire FSR: the policy's insurer beside the one the format prints (a read)
+    st.session_state.rb_fsr_insurer = dict(prefetch.get("fsr_insurer") or {})
     st.session_state.rb_revision = {"enabled": bool(prefetch.get("revision_enabled")),
                                     "cap": float(prefetch.get("revision_cap_usd") or 0.0)}
     # whether the case's documents are still the ones this data was built from, and which
@@ -465,6 +472,16 @@ def finding_bases(item: dict) -> dict:
     if item.get("severity") == "critical":
         return {k: v for k, v in FINDING_BASES.items() if k != "ACKNOWLEDGED_AS_WRITTEN"}
     return dict(FINDING_BASES)
+
+
+def fsr_final_blockers():
+    """Bajaj General Fire FSR: what a FINAL issue still waits for, as the server listed it for the
+    latest preview (the report as posted, your edits included); None while no preview was built.
+    The server re-checks on every FINAL request."""
+    model = (st.session_state.get("rb_preview") or {}).get("fire_fsr")
+    if not isinstance(model, dict):
+        return None
+    return [b for b in model.get("release_blockers") or [] if isinstance(b, dict)]
 
 
 def open_review_items() -> list:
@@ -637,6 +654,7 @@ def refresh_narrative(rtype: str, sub: str, dept: str, regenerate: bool = False)
         "keys": list(pf.get("narrative_keys") or []), "handed": dict(new), "superseded": []}
     st.session_state.rb_conflicts = list(pf.get("material_conflicts") or [])
     st.session_state.rb_review_items = list(pf.get("review_items") or [])
+    st.session_state.rb_fsr_insurer = dict(pf.get("fsr_insurer") or {})
     st.session_state.rb_evidence = dict(pf.get("evidence") or {})
     st.session_state.rb_common_stale = list(pf.get("common_narrative_stale") or [])
     st.session_state.rb_stale_edits = list(pf.get("stale_edits") or [])

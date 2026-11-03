@@ -25,11 +25,18 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 VERSION = "fs1"
 CONSTRUCTION_KEY = "fire_construction"
 NEWS_KEY = "fire_newspaper_police_report"
+# the Fire ILA's two sections (its findings / guard rules / Builder are keyed on these only)
 SECTION_KEYS = (CONSTRUCTION_KEY, NEWS_KEY)
-FACTS_KEY = {CONSTRUCTION_KEY: "fire_construction_facts", NEWS_KEY: "fire_newspaper_police_facts"}
-TITLES = {CONSTRUCTION_KEY: "CONSTRUCTION", NEWS_KEY: "NEWSPAPER CUTTING / POLICE REPORT"}
+# Bajaj General Fire FSR: WATER LEVEL INSIDE THE PREMISES, the same located-evidence pattern
+# (passages by content -> one strict-JSON call -> each fact grounded on its own quote). Never
+# an ILA section: SECTION_KEYS is unchanged.
+WATER_KEY = "fsr_water_level"
+FACTS_KEY = {CONSTRUCTION_KEY: "fire_construction_facts", NEWS_KEY: "fire_newspaper_police_facts",
+             WATER_KEY: "fsr_water_level_facts"}
+TITLES = {CONSTRUCTION_KEY: "CONSTRUCTION", NEWS_KEY: "NEWSPAPER CUTTING / POLICE REPORT",
+          WATER_KEY: "WATER LEVEL INSIDE THE PREMISES"}
 PACK_KEY = "_fire_section_evidence"
-TOPICS = {CONSTRUCTION_KEY: ("construction",), NEWS_KEY: ("media", "police")}
+TOPICS = {CONSTRUCTION_KEY: ("construction",), NEWS_KEY: ("media", "police"), WATER_KEY: ("water",)}
 # the section record's states (FACTS_KEY): written / no evidence located / the provider did not
 # complete it / its answer was not the asked object
 OK, NO_EVIDENCE, FAILED, UNPARSED, UNGROUNDED = "ok", "no_evidence", "generation_failed", "unparsed", "ungrounded"
@@ -63,7 +70,20 @@ _POLICE_RE = re.compile(
     r"\bnon[\s-]?cogni[sz]able|\bG\.?\s?D\.?\s+(?:entry|no)\b|\bgeneral\s+diary|\bdaily\s+diary|"
     r"\bD\.?\s?D\.?\s+(?:entry|no)\b|\be[\s-]?complaint|\binvestigating\s+officer|\bpanch[a]?nama\b|"
     r"थाना|पुलिस|प्राथमिकी", re.I)
-_SIGNALS = {"construction": _CONSTRUCTION_RE, "media": _MEDIA_RE, "police": _POLICE_RE}
+# Water inside the premises: a level / height / depth / mark, inundation, water entering or
+# standing. 'water' alone (a fire tender, water used to douse a fire) is no signal.
+_WATER_RE = re.compile(
+    r"\bwater\s*(?:level|height|depth|marks?|markings|line|stains?)\b|"
+    r"\b(?:flood|rain|storm|sea|river|drain(?:age)?)\s*water\b|\binundat\w*|\bsubmerg\w*|"
+    r"\bwater[\s-]*logg\w*|\bingress\s+of\s+water\b|"
+    r"\bwater\s+(?:had\s+|has\s+|was\s+|were\s+)?(?:entered|ingress\w*|accumulat\w*|stagnat\w*|rose|risen|"
+    r"collected|flowed|seeped|penetrat\w*|came\s+(?:in|inside))\b|"
+    r"\b(?:knee|waist|ankle|chest)[\s-]*(?:deep|high|level)\b|"
+    r"\b\d+(?:\.\d+)?\s*(?:ft|feet|foot|inch(?:es)?|cm|mm|mtrs?|metres?|meters?)\.?\s+(?:of\s+)?"
+    r"(?:flood\s*|rain\s*)?water\b|पानी|जलभराव|जल\s*स्तर", re.I)
+_SIGNALS = {"construction": _CONSTRUCTION_RE, "media": _MEDIA_RE, "police": _POLICE_RE, "water": _WATER_RE}
+# A policy's wording on flood / inundation is product wording, never the premises' water level.
+_NOT_FROM_POLICY = ("water",)
 # A policy's own STANDARD WORDING is not the schedule (policy_particulars._schedule_page_texts):
 # its generic 'kutcha construction' warranty or 'buildings under construction' exclusion is
 # product wording, never a description of THIS insured's premises.
@@ -126,6 +146,8 @@ def evidence_pack(pages: Dict[str, Sequence[Tuple[Any, str]]], doc_types: Dict[s
             str(t) for _, t in pages[d])) != OUR_SURVEY, str(doc_types.get(d, "")).upper() not in _POLICY_TYPES, d))
         for d in order:
             dt = str(doc_types.get(d, "")).upper()
+            if dt in _POLICY_TYPES and topic in _NOT_FROM_POLICY:
+                continue
             pp = [(p, _clean(t)) for p, t in pages[d] if str(t or "").strip()]
             if dt in _POLICY_TYPES:
                 pp = _schedule_page_texts(pp)
@@ -163,17 +185,22 @@ def pack_of(repo: Dict[str, Any]) -> Dict[str, Any]:
     """The case's section evidence: the one build_repo stored, else (a repo built before it)
     the narrative bundle's claim documents. The same answer at generation and on every read."""
     p = (repo or {}).get(PACK_KEY)
-    if isinstance(p, dict) and p.get("version"):
+    if isinstance(p, dict) and p.get("version") and all(t in p for t in _SIGNALS):
         return p
     try:
         from backend.rag.repo_fill import _schedule_docs
         from backend.rag.evidence_reconcile import doc_label
         dt = {n: str((d or {}).get("doc_type") or "") for n, d in ((repo or {}).get("documents") or {}).items()
               if isinstance(d, dict)}
-        return pack_from_bundle(str((repo or {}).get("_cache_bundle") or ""), dt, _schedule_docs(repo or {}),
-                                {n: doc_label(repo, n) for n in dt})
+        fb = pack_from_bundle(str((repo or {}).get("_cache_bundle") or ""), dt, _schedule_docs(repo or {}),
+                              {n: doc_label(repo, n) for n in dt})
     except Exception:
-        return {"version": VERSION, "source": "none"}
+        fb = {"version": VERSION, "source": "none"}
+    if not (isinstance(p, dict) and p.get("version")):
+        return fb
+    # a pack stored before a topic existed (the FSR's water level): that topic alone is read
+    # from the narrative bundle's claim documents; the stored topics are never replaced
+    return dict(p, **{t: fb.get(t) or [] for t in _SIGNALS if t not in p})
 
 
 def passages(pack: Optional[Dict[str, Any]], key: str) -> List[Tuple[str, Any, str]]:
@@ -207,8 +234,12 @@ def render_pack(pack: Optional[Dict[str, Any]], key: str) -> str:
 
 
 # ── The section's answer ────────────────────────────────────────────────────
-_ITEMS = {CONSTRUCTION_KEY: "facts", NEWS_KEY: "records"}
+_ITEMS = {CONSTRUCTION_KEY: "facts", NEWS_KEY: "records", WATER_KEY: "facts"}
 _CONSTRUCTION_FIELDS = ("attribute", "value", "basis", "status", "document", "page", "quote")
+# WATER: the level as the source states it, where, when, and on what footing (measured /
+# estimated / reported / water marks seen) -- never a depth read off a photograph
+_WATER_FIELDS = ("value", "unit", "location", "area", "basis", "reported_by", "date", "time", "status",
+                 "document", "page", "quote")
 _NEWS_FIELDS = ("type", "document", "page", "quote", "embedded", "publication", "medium", "headline",
                 "published_date", "record_type", "reference_no", "police_station", "complaint_date",
                 "registration_date", "complainant", "investigation_status", "reported_incident_date",
@@ -229,7 +260,7 @@ def parse_reply(text: str, key: str) -> Optional[Dict[str, Any]]:
             or not isinstance(d.get("paragraphs", []), list):
         return None
     s = lambda v: re.sub(r"[ \t]+", " ", str(v if v is not None else "")).strip()
-    fields = _CONSTRUCTION_FIELDS if key == CONSTRUCTION_KEY else _NEWS_FIELDS
+    fields = {CONSTRUCTION_KEY: _CONSTRUCTION_FIELDS, WATER_KEY: _WATER_FIELDS}.get(key, _NEWS_FIELDS)
     items = []
     for x in d.get(_ITEMS[key]) or []:
         if isinstance(x, dict):
@@ -258,7 +289,7 @@ def _figures(text: Any) -> Tuple[set, set]:
 
 
 _NOT_VALUES = ("document", "page", "quote", "basis", "status", "type", "embedded", "medium", "attribute",
-               "insured_premises_named", "record_type")
+               "insured_premises_named", "record_type", "reported_by", "unit")
 
 
 def ground(items: List[Dict[str, Any]], pool: Sequence[Tuple[str, Any, str]]) -> List[Dict[str, Any]]:

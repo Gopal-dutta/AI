@@ -709,6 +709,50 @@ SECTION_FIRE_ILA: List[FieldDef] = [
 ILA_FIRE = (SECTION_INSURED_DETAIL + SECTION_APPOINTMENT + SECTION_LOSS_DETAILS
             + SECTION_SURVEY + SECTION_FIRE_ILA)
 
+# ─── FIRE FSR TEMPLATE (an insurer's own format) ──────────────────────────────────
+# Department Fire, report type FSR, sub-type = the template id fire_fsr.TEMPLATE_ID: the
+# insurer's name and layout belong to that template module, never to this shared schema.
+# The report is composed by backend/rag/fire_fsr.compose (zero AI) and printed into the
+# reference template itself
+# (fire_fsr_render); these definitions name the fields it prints, for completeness checks and
+# the Builder. Values come from the website API, the Fire extraction (policy, affected items,
+# bank readings), the FSR narrative, or the surveyor -- never from a label regex here.
+SECTION_FIRE_FSR_TEMPLATE: List[FieldDef] = [
+    FieldDef(key="insurer_claim_no", label="Claim Number", section="SURVEY REPORT", required=True),
+    FieldDef(key="date_of_loss", label="Date of Loss", section="SURVEY REPORT", required=True),
+    FieldDef(key="date_of_intimation", label="Date of Intimation", section="SURVEY REPORT"),
+    FieldDef(key="bfsr_appointment_date", label="Date of Surveyor Appointment", section="SURVEY REPORT"),
+    FieldDef(key="bfsr_contact_person", label="Surveyor Contact Person", section="SURVEY REPORT"),
+    FieldDef(key="bfsr_contact_number", label="Contact Number", section="SURVEY REPORT"),
+    FieldDef(key="bfsr_bank_name", label="Bank Name", section="HYPOTHECATIONS / LOAN PARTICULARS"),
+    FieldDef(key="bfsr_bank_account_no", label="Bank Account Number", section="HYPOTHECATIONS / LOAN PARTICULARS"),
+    FieldDef(key="bfsr_bank_branch", label="Bank Branch Name", section="HYPOTHECATIONS / LOAN PARTICULARS"),
+    FieldDef(key="bfsr_cc_limit", label="CC Limit / Loan amount", section="HYPOTHECATIONS / LOAN PARTICULARS"),
+    FieldDef(key="insured", label="Insured's Name", section="INSURANCE POLICY PARTICULARS", required=True),
+    FieldDef(key="bfsr_loss_address", label="Place of Loss Detailed Address",
+             section="INSURANCE POLICY PARTICULARS", required=True),
+    FieldDef(key="bfsr_pin_code", label="Pin Code", section="INSURANCE POLICY PARTICULARS"),
+    FieldDef(key="bfsr_risk_location", label="Risk Location", section="INSURANCE POLICY PARTICULARS"),
+    FieldDef(key="type_of_policy", label="Type of Policy", section="INSURANCE POLICY PARTICULARS", required=True),
+    FieldDef(key="policy_no", label="Insurance Policy Number", section="INSURANCE POLICY PARTICULARS", required=True),
+    FieldDef(key="bfsr_occupancy", label="Occupancy", section="INSURANCE POLICY PARTICULARS"),
+    FieldDef(key="policy_period", label="Policy Period", section="INSURANCE POLICY PARTICULARS", required=True),
+    FieldDef(key="bfsr_si_rows", label="Section Wise Detailed Description & Sum Insured",
+             section="INSURANCE POLICY PARTICULARS"),
+    FieldDef(key="fsr_nature_of_business", label="Nature of Business", section="SURVEY PARTICULARS"),
+    FieldDef(key="fire_circumstances", label="Circumstances of Loss", section="SURVEY PARTICULARS", required=True),
+    FieldDef(key="fire_pp_cause", label="Cause of Loss", section="SURVEY PARTICULARS", required=True),
+    FieldDef(key="fire_nature_extent", label="Nature & Extent of damage", section="SURVEY PARTICULARS",
+             required=True),
+    FieldDef(key="fsr_water_level", label="Water level inside the premises", section="SURVEY PARTICULARS"),
+    FieldDef(key="md_intimated_loss", label="Insured's Claimed Amount", section="SURVEY PARTICULARS",
+             is_amount=True),
+]
+FSR_FIRE_TEMPLATE = SECTION_FIRE_FSR_TEMPLATE
+# the template module imports nothing at load time (its helpers import lazily): no import cycle
+from backend.rag.fire_fsr import TEMPLATE_ID as _FIRE_FSR_ID, TEMPLATE_LABEL as _FIRE_FSR_LABEL  # noqa: E402
+FIRE_FSR_TEMPLATES = (_FIRE_FSR_ID,)
+
 SCHEMA_REGISTRY: Dict[tuple, List[FieldDef]] = {
     ("Engineering","ILA","Solar"):    ILA_ENGINEERING_SOLAR,
     ("Engineering","ILA","WTG"):      ILA_ENGINEERING_WTG,
@@ -738,7 +782,14 @@ def detect_sub_type(text):
 def get_schema(department, report_type, sub_type):
     if department == 'Marine' and report_type == 'ILA' and sub_type == 'Cargo':
         return ILA_MARINE
-    if department not in ('Engineering', 'Fire') or (department == 'Fire' and report_type == 'FSR'):
+    if department == 'Fire' and report_type == 'FSR':
+        # the one Fire FSR format: the template its sub-type names -- any other Fire FSR is not
+        # implemented and never borrows another layout
+        if sub_type in FIRE_FSR_TEMPLATES:
+            return FSR_FIRE_TEMPLATE
+        raise ValueError('REPORT_PROFILE_UNSUPPORTED: no Fire FSR template "%s" (available: %s)'
+                         % (sub_type, ", ".join(FIRE_FSR_TEMPLATES)))
+    if department not in ('Engineering', 'Fire'):
         raise ValueError('REPORT_PROFILE_UNSUPPORTED: this department/report type has no implemented report schema')
     # FSR shares every extraction field with ILA and adds the FSR-only
     # assessment sections 11-14 (P3). It used to fall through to the ILA schema
@@ -775,8 +826,9 @@ CATEGORY_TREE = {
     # (frontend/views/report DEPARTMENT_READY) does not offer Fire yet.
     "Fire":   {"implemented": True, "report_types": {
         "ILA": {"label":"ILA (Immediate Loss Advice)","sub_types":["Fire"],"implemented":True},
-        "FSR": {"label":"FSR (Final Survey Report)","sub_types":[],"implemented":False,
-                "message":"Fire FSR coming soon."},
+        # one template per insurer format; the sub-type names it (fire_fsr)
+        "FSR": {"label":"FSR (Final Survey Report)","sub_types":list(FIRE_FSR_TEMPLATES),"implemented":True,
+                "templates": {_FIRE_FSR_ID: _FIRE_FSR_LABEL}},
     }},
     "MISC":   {"implemented":False,"message":"MISC coming soon."},
 }

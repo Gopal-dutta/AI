@@ -29,10 +29,62 @@ def ok(value, message):
     assert value, message
 
 
+# Always exercise the release-critical contracts with fictional evidence. Optional
+# private snapshots below add corpus checks; their absence must not skip this suite.
+synthetic_fields = {FC.SCHEDULE_KEY: json.dumps([
+    {"description": "Contents", "amount": "9,87,650", "level": 1},
+    {"description": "Plant and Machinery", "amount": "9,87,650", "level": 2},
+    {"description": "Floater Stocks", "amount": "1,20,000", "level": 1}])}
+for name, category in (("raw material stock", "stock"), ("roof sheets", "building"),
+                       ("office furniture", "contents"), ("computer", "plant/machinery")):
+    allocation = FC.assessment(synthetic_fields, [name])[0]
+    ok(category in allocation["property_categories"], "synthetic: property category " + name)
+    ok(allocation["status"] == "REQUIRES_REVIEW", "synthetic: category never certifies coverage " + name)
+ok(not FC.assessment(synthetic_fields, ["roof sheets"])[0]["potential_schedule_entries"],
+   "synthetic: an unscheduled building interest is unresolved, never invented or denied")
+ok(not FC.assessment({FC.SCHEDULE_KEY: [{"description": "Burglary Contents", "applies_to_loss": False}]},
+                     ["Contents"])[0]["potential_schedule_entries"],
+   "synthetic: an unrelated peril supplies no candidate coverage")
+denial = [{"key": "purview", "subsections": [{"paras": [
+    "Hence, we found the damaged items are not covered under the policy."]}]}]
+ok("BLANKET_NON_COVERAGE" in {r["code"] for r in FE.check(denial, [], synthetic_fields, pkg={})},
+   "synthetic: blanket non-coverage remains a release-review finding")
+for value in ("12/10/2026", "12 October 2026", "2026-10-12", "१२/१०/२०२६"):
+    ok(date_key(value) == (2026, 10, 12), "synthetic: date normalization " + value)
+ok(date_key("31/02/2026") is None and date_key("1210/12026") is None,
+   "synthetic: impossible or garbled dates are never guessed")
+api = {"date_of_loss": "12-10-2026", "insured": "Synthetic Targeted Unit Limited"}
+edited = {"date_of_loss": "11-10-2026", "insured": "Another fictional name"}
+_restore_api_authoritative(edited, {}, api, fire_ila=True)
+ok(edited == api, "synthetic: API dates and insured identity retain display precedence")
+ambiguous = {"source_document": "Synthetic witness statement.txt", "source_pages": "1",
+             "source_language": "English", "speaker_role": "Witness", "speaker_name": "",
+             "transcription_original": "I installed an S HP pump.",
+             "translation_english": "I installed an S HP pump."}
+before_review = copy.deepcopy(ambiguous)
+ok("EQUIPMENT_RATING_AMBIGUOUS" in {h["code"] for h in SF.review_hints(ambiguous)},
+   "synthetic: alphabetic equipment rating requires human review")
+ok(ambiguous == before_review, "synthetic: review preserves the original and English readings")
+ambiguous["fidelity"] = SF.check(ambiguous, ambiguous["transcription_original"], False)
+statement_fields = {SF.STATEMENT_KEY: json.dumps({"statements": [ambiguous]})}
+views = SF.statement_views(statement_fields)
+ok(views[0]["draft"] and any(b["code"] == "STATEMENT_REVIEW_REQUIRED" for b in SF.release_blockers(views)),
+   "synthetic: equal English OCR cannot auto-approve an ambiguous rating for FINAL")
+approved_text = "I installed a 5 HP pump."
+statement_fields[SF.text_key(0)] = approved_text
+statement_fields[SF.APPROVAL_KEY] = json.dumps([
+    SF.make_approval(ambiguous, approved_text, "Synthetic reviewer", "2026-11-03")])
+approved = SF.statement_views(statement_fields, {SF.text_key(0): {"source": "manual"}})[0]
+ok(approved["verification"] == SF.HUMAN_APPROVED and approved["text"] == approved_text,
+   "synthetic: attributed approval preserves the human correction verbatim")
+ok(FX.NET["calls"] == 0, "synthetic: zero provider/network calls")
+
+
 _FIXTURES = ROOT / "tools/fixtures/fire_targeted_20261023"
 if not all((_FIXTURES / (cid + ".json")).exists() for cid in ("05089", "04932")):
     # the frozen real-case snapshots are local evidence (claim records), never committed
-    print("SKIP: frozen real-case snapshots absent (%s) -- no check run, never counted as passed" % _FIXTURES)
+    print("SKIP: frozen real-case snapshots absent (%s) -- private snapshot checks not run" % _FIXTURES)
+    print("%d checks, 0 failed; zero paid provider calls" % checks)
     sys.exit(0)
 fixtures = {cid: json.loads((_FIXTURES / (cid + ".json")).read_text(encoding="utf-8"))
             for cid in ("05089", "04932")}

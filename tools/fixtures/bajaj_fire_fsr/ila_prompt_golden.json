@@ -1,0 +1,17 @@
+{
+ "head": "3de549e8afb26eaec9cbc1921ec4798551a91e21",
+ "facts": "- Date of loss: 20-07-2026\n- Location of loss: Plot 12, Qzpur\nSTATEMENT(S) ON RECORD ...",
+ "prompts": {
+  "_p_fire_circumstances": "3180ce4984e4eb03a1cf37e417a382118782ea7d31d87836bc99fd57b312b6aa",
+  "_p_fire_nature": "38da4e6febd961b0dda4ecf69e6690eb99ef45c8af941e7a8308a6eecf08f9fe",
+  "_p_fire_pp_cause": "cd263def3e2bb383acea333d0c60fdf09cfbd82abc887de8c4a5da077d49a782",
+  "_p_fire_observations": "0a3303d58cc4cfb047b9040cc38aa1bfda6a77d562f4b545ad80910322868daf",
+  "_p_fire_eyewitness": "c4d0bd706875ed7b67c68ab8852c704deceb4aee43b658d6a36688f451580cc9",
+  "_p_fire_semantic": "4e72387cf94f802ee240a4945f8480a805ce6fedbf9dbfa52d54c72cb5a0647b",
+  "_p_fire_construction": "41e5fa2ae6b8395f586404e114fba345608a6f610381b1b5b44f941ea36bdad2",
+  "_p_fire_news_police": "a6391a4b34568ac95a01dbcbfe64fca8c545b886f7459375d06e6c25d58ee275"
+ },
+ "fire_evidence_rule": "321c3e2472f9e2babc17f0fc83496d3edce1453085a49a3c178a9006dd8ffb4b",
+ "global_rules_ila": "ebf292a95ba2a8427efa08ea84067deed78e4fae9bc30d9256d96cebf3e2e217",
+ "global_rules_fsr": "4042cb5a135ea90900c95610421e589c6a7007ebfa7739ad861784060c9b4e35"
+}

@@ -19,6 +19,8 @@ OWNERS = {
     'fire_construction': 'narrative', 'fire_newspaper_police_report': 'narrative',
     'cause_of_loss': 'narrative', 'nature_extent_of_damage': 'narrative',
     'our_observations': 'narrative', 'insureds_claim': 'narrative',
+    # the Bajaj General Fire FSR's own narrative entries (fire_fsr)
+    'fsr_nature_of_business': 'narrative', 'fsr_water_level': 'narrative',
 }
 OWNER_STAGE = {'policy': 'POST_POLICY', 'narrative': 'POST_NARRATIVE',
                'statement': 'POST_NARRATIVE', 'renderer': 'POST_RENDER',

@@ -908,7 +908,7 @@ def _clock_times(text: str) -> set:
 def _t_sources(ev: "Evidence", section: str) -> Dict[str, Any]:
     """Cached per Evidence: the index of what the non-statement sources record, its
     clock times, and each statement sentence's index and times."""
-    key = "about" if section == "about_the_insured" else "loss"
+    key = "about" if section in ABOUT_SECTIONS else "loss"
     hit = ev._t_index.get(key)
     if hit is None:
         other = "\n".join([ev.text] + ev.record_values + ([ev.contract_text] if key == "about" else []))
@@ -1004,8 +1004,15 @@ def _attribute_to_statement(s: str) -> str:
 # Media / police: a reference number as a police record prints it; 'registered' only for a
 # recorded registration; never 'proves / confirms / established'; never 'no FIR / not
 # reported' unless recorded; the insured named by a news report only where its text does.
-from backend.rag.fire_sections import CONSTRUCTION_KEY as _CONSTRUCTION, NEWS_KEY as _NEWS
+from backend.rag.fire_sections import CONSTRUCTION_KEY as _CONSTRUCTION, NEWS_KEY as _NEWS, WATER_KEY as _WATER
 SECTION_RULE_KEYS = (_CONSTRUCTION, _NEWS)
+# Sections about the INSURED itself (the about-view: the policy's own facts may support them, a
+# document status never belongs in them): About the Insured, and the Bajaj General Fire FSR's
+# Nature of Business.
+ABOUT_SECTIONS = ("about_the_insured", "fsr_nature_of_business")
+# The Bajaj General Fire FSR's own model-written sections (fire_fsr): checked by the same rules as
+# the Fire sections; its other prose reuses the Fire keys above.
+FIRE_FSR_PROSE_KEYS = ("fsr_nature_of_business", _WATER)
 _C_TERMS = tuple((n, re.compile(rx, re.I)) for n, rx in (
     ("RCC", r"\bR\.?\s?C\.?\s?C\.?(?![a-z])|reinforced\s+(?:cement\s+)?concrete"),
     ("steel", r"\bsteel\b|\bM\.?\s?S\.?\s+(?:structure|frame\w*|truss\w*|columns?|sheds?|girders?)\b|\bPEB\b|"
@@ -1440,7 +1447,7 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: boo
     # DOCUMENT STATUS: requested / pending is never received / furnished
     if _RECEIPT_RE.search(s) and _DOC_WORD_RE.search(s):
         types.append("document_status")
-        if section == "about_the_insured":
+        if section in ABOUT_SECTIONS:
             return types, srcs, ("DOCUMENT_STATUS_OUT_OF_SECTION (About the Insured describes "
                                  "the insured)")
         low = _stems(re.findall(r"[a-z]+", s.lower()))
@@ -2264,17 +2271,23 @@ _REPORT_PROSE = {"ILA": ("ila_occurrence",),
                          "observation_and_findings", "our_observations")}
 # every key the contract may be asked to check, whatever wrote it
 MODEL_PROSE_KEYS = tuple(dict.fromkeys(GUARDED_KEYS + COMMON_PROSE_KEYS
-                                       + _REPORT_PROSE["ILA"] + _REPORT_PROSE["FSR"]))
+                                       + _REPORT_PROSE["ILA"] + _REPORT_PROSE["FSR"] + FIRE_FSR_PROSE_KEYS))
+# The Bajaj General Fire FSR's prose in the guard's order (fire_fsr.PROSE_KEYS): Nature of Business,
+# Circumstances, Nature & Extent, Water level, then the Cause, which reasons FROM the damage findings
+# (_CITES_EVIDENCE) -- as the Fire ILA guards its cause last.
+FIRE_FSR_GUARD_ORDER = ("fsr_nature_of_business", "fire_circumstances", "fire_nature_extent", _WATER,
+                        "fire_pp_cause")
 
 
 def prose_keys(report_type: str = "ILA", department: str = "") -> Tuple[str, ...]:
     """The model-written prose a report of this family prints, in reading order:
-    the Fire ILA's own sections for a Fire ILA, else the common narrative plus the
-    report type's sections. ONE contract for every family; what is checked never
-    depends on the department (the peril comes from the recorded cause, perils_of)."""
+    the Fire ILA's own sections for a Fire ILA, the Bajaj General Fire FSR's for a Fire
+    FSR, else the common narrative plus the report type's sections. ONE contract for
+    every family; what is checked never depends on the department (the peril comes from
+    the recorded cause, perils_of)."""
     rt = str(report_type or "ILA").strip().upper()
-    if str(department or "").strip().lower() == "fire" and rt != "FSR":
-        return GUARDED_KEYS
+    if str(department or "").strip().lower() == "fire":
+        return FIRE_FSR_GUARD_ORDER if rt == "FSR" else GUARDED_KEYS
     return COMMON_PROSE_KEYS + _REPORT_PROSE.get(rt, _REPORT_PROSE["ILA"])
 
 
@@ -2589,12 +2602,15 @@ def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
                                      "_english_removed",
                                      # the CONSTRUCTION / NEWSPAPER-POLICE records quote the
                                      # documents: a digest, never a source a claim is located in
-                                     "fire_construction_facts", "fire_newspaper_police_facts"}
+                                     "fire_construction_facts", "fire_newspaper_police_facts",
+                                     # the Bajaj General Fire FSR's own sections and records
+                                     "fsr_nature_of_business", _WATER, "fsr_water_level_facts"}
     # every statement text / attribution / review record is testimony or a surveyor
-    # record, never a case-record value a claim could be "located" in
+    # record, never a case-record value a claim could be "located" in; neither is a value the
+    # Fire FSR composed for presentation (its derived / manual rows, bank readings)
     values = [str(v) for k, v in (fields or {}).items()
               if k not in narrative and k != "_narrative_quality" and isinstance(v, (str, int, float))
-              and not str(k).startswith(("fire_pp_", "fire_eyewitness", "_statement_"))
+              and not str(k).startswith(("fire_pp_", "fire_eyewitness", "_statement_", "bfsr_", "_fsr_"))
               and not (s_map and k in ("_canonical_fact_ledger", "_fire_loss_brief"))]
     if s_map:
         # the fact ledger and the loss brief carry every document's facts, the statement's
@@ -2660,7 +2676,7 @@ def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
     if fire_ila:
         from backend.rag import fire_sections as _FS
         _pk = _FS.pack_of(repo or {})
-        for _k in SECTION_RULE_KEYS:
+        for _k in SECTION_RULE_KEYS + (_WATER,):
             sec_pass[_k] = [(d, p, t) for d, p, t in _FS.passages(_pk, _k)
                             if not (d in s_map and (not s_map[d] or p is None or p in s_map[d]))]
     _insd = re.sub(r"^\s*M/s\.?\s*", "", str((fields or {}).get("insured") or "").split("\n")[0], flags=re.I)

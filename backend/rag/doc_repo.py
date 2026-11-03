@@ -3012,6 +3012,26 @@ def build_repo(
                 {fn: _dl({"documents": documents}, fn) for fn in groups})
         except Exception as _spe:
             log.warning("fire section evidence not located: %s", _spe)
+    _bank_pack = None
+    if _fire:
+        # the Bajaj General Fire FSR's bank readings (fire_fsr.bank_evidence, zero AI): every labelled
+        # account a cancelled cheque / bank letter / statement prints, by CONTENT, from every active
+        # document's own pages on every build -- cached documents included, nothing re-billed
+        try:
+            from backend.rag.fire_fsr import bank_evidence as _bank_ev
+            _bank_pack = _bank_ev({fn: [(pn, tx) for _, pn, tx in fp] for fn, fp in groups.items()}, doc_types)
+        except Exception as _bpe:
+            log.warning("bank readings not located: %s", _bpe)
+    _kind_pack = None
+    if _fire:
+        # the Fire FSR's enclosure kinds (fire_fsr.document_catalogue, zero AI): each document's kind by
+        # its own content and the copies among them, on every build -- cached documents included
+        try:
+            from backend.rag.fire_fsr import document_catalogue as _doc_cat
+            _kind_pack = _doc_cat({fn: [(pn, tx) for _, pn, tx in fp] for fn, fp in groups.items()}, doc_types,
+                                  {fn: (documents.get(fn) or {}).get("source_roles") or () for fn in groups})
+        except Exception as _kpe:
+            log.warning("document kinds not read: %s", _kpe)
 
     repo = {
         '_ingest_gate': ingest_gate,
@@ -3027,6 +3047,8 @@ def build_repo(
         # file name disagree (provenance for the surveyor; never a fact)
         **({"_doc_type_review": _type_review} if _type_review else {}),
         **({"_fire_section_evidence": _section_pack} if _section_pack else {}),
+        **({"_fsr_bank_evidence": _bank_pack} if _bank_pack is not None else {}),
+        **({"_fsr_document_kinds": _kind_pack} if _kind_pack is not None else {}),
         "built_at": datetime.utcnow().isoformat(),
         "elapsed_s": round(time.time() - t0, 2),
         **({"_profile": profile} if profile else {}),

@@ -93,7 +93,7 @@ _FSR_RULES = (
 
 
 def _global_rules(depth: str) -> str:
-    return _GLOBAL_RULES + (_FSR_RULES if depth == "fsr" else "")
+    return _GLOBAL_RULES + (_FSR_RULES if depth in ("fsr", "fire_fsr") else "")
 
 
 # Amounts live in policy/assessment tables; evidence attribution is preserved.
@@ -1141,6 +1141,8 @@ def _fire_facts_block(fields: Dict[str, str], with_policy: bool = False) -> str:
 
 
 def _p_fire_circumstances(facts: str, sub_type: str, depth: str = "ila") -> str:
+    if depth == FIRE_FSR_DEPTH:
+        return _p_fsr_circumstances(facts)
     return (
         "Write the 'CIRCUMSTANCES OF LOSS' section of a property (Fire-department) "
         "Immediate Loss Advice in short prose paragraphs as the material facts "
@@ -1218,6 +1220,8 @@ def _p_fire_eyewitness(facts: str, sub_type: str, depth: str = "ila") -> str:
 
 
 def _p_fire_nature(facts: str, sub_type: str, depth: str = "ila") -> str:
+    if depth == FIRE_FSR_DEPTH:
+        return _p_fsr_nature(facts)
     return (
         "Write the 'NATURE & EXTENT OF DAMAGE' section of a property (Fire-department) "
         "Immediate Loss Advice in concise prose driven by the supported damage findings.\n"
@@ -1287,6 +1291,8 @@ def _p_fire_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
 
 
 def _p_fire_pp_cause(facts: str, sub_type: str, depth: str = "ila") -> str:
+    if depth == FIRE_FSR_DEPTH:
+        return _p_fsr_cause(facts)
     return (
         "Write 'CAUSE OF LOSS' for the POLICY PURVIEW of a property (Fire-department) "
         "Immediate Loss Advice: the ACTUAL, evidence-grounded cause, using only "
@@ -1464,6 +1470,164 @@ def _p_fire_news_police(facts: str, sub_type: str, depth: str = "ila") -> str:
         "\"reported_location\": \"\", \"incident_description\": \"\", \"property_described\": \"\", "
         "\"insured_premises_named\": \"yes|no\"}], \"paragraphs\": [\"\"]}\n\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn ONLY the JSON object.")
+
+
+# ── Bajaj General Fire FSR (fire_fsr): the Fire ILA's evidence, rules, guard and evidence
+#    package, written for a FINAL SURVEY REPORT. Selected by depth="fire_fsr" -- the ILA's own
+#    prompts above are untouched (byte-identical for depth "ila"). The FSR prints no statement
+#    section: its Circumstances carry the attributed summary of every statement on record.
+_FSR_STMT_OLD = ("word - the full statement is quoted in its own section. Circumstances may give a "
+                 "concise attributed chronology; Observations keep statement facts attributed; ")
+_FSR_STMT_NEW = ("word - this report does not quote the statement anywhere, so Circumstances of Loss "
+                 "carries a faithful, attributed summary of every material fact each statement on record "
+                 "states (what its maker personally saw and did, what they were told, and when), each maker "
+                 "kept apart; ")
+assert _FSR_STMT_OLD in _FIRE_EVIDENCE_RULE, "the Fire evidence rule changed: re-align the FSR statement rule"
+_FIRE_FSR_EVIDENCE_RULE = _FIRE_EVIDENCE_RULE.replace(_FSR_STMT_OLD, _FSR_STMT_NEW)
+FIRE_FSR_DEPTH = "fire_fsr"
+
+
+def _p_fsr_circumstances(facts: str) -> str:
+    return (
+        "Write the 'CIRCUMSTANCES OF LOSS' section of a property (Fire-department) FINAL SURVEY REPORT "
+        "in professional surveyor prose: as many short paragraphs as the material facts require, "
+        "separated by a blank line.\n"
+        "- WHAT HAPPENED, in date order: the date (DD-MM-YYYY) and time as recorded, the actual place of "
+        "loss, the events preceding the loss, how and by whom (by role) the incident was discovered, the "
+        "immediate actions and the emergency response (fire brigade / police / others) as recorded, then "
+        "the later developments as recorded (dismantling, removal, repair, replacement, restoration).\n"
+        "- STATEMENTS: this report has NO separate statement section. Give here a faithful summary of "
+        "EVERY material fact the STATEMENT(S) ON RECORD below state, each attributed to its maker by role "
+        "('The plant manager stated that ...', 'As stated by the security guard, ...'): what the maker "
+        "personally saw, heard or did, what they were told by others (say so), times as they give them "
+        "with their approximations ('about 2:30 PM'), their negations ('he did not see any flames') and "
+        "their uncertainty. Keep each maker's account apart: never merge several speakers into one "
+        "continuous account, never present a statement fact as our observation or as established fact, "
+        "never copy a statement sentence word for word, never leave out a material statement fact.\n"
+        "- KEEP APART, each worded as what it is: what the insured reported; what an eyewitness "
+        "witnessed; what WE observed during our survey (only where our survey record records it); what a "
+        "technical expert, repairer or the fire service concluded (attributed); what remains unverified "
+        "or requires confirmation.\n"
+        "- State a material uncertainty or discrepancy plainly and once - never a document-by-document "
+        "comparison.\n"
+        "- Do NOT describe the damage item by item (that is 'Nature & Extent of Damage') and do NOT reason "
+        "on the cause (that is 'Cause of Loss'); a brief reference to the reported cause is allowed.\n"
+        "- A detailed account where the evidence records one - never a generic two-line summary of a "
+        "fuller recorded chronology - and never a sentence to fill space.\n"
+        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_FSR_EVIDENCE_RULE}\n"
+        f"VERIFIED FACTS:\n{facts}\n\nReturn only the prose."
+    )
+
+
+def _p_fsr_nature(facts: str) -> str:
+    return (
+        "Write the 'NATURE & EXTENT OF DAMAGE' section of a property (Fire-department) FINAL SURVEY REPORT: "
+        "the complete, technically specific account of the affected property, in professional surveyor "
+        "prose (short paragraphs, grouped by equipment / category).\n"
+        "- For EVERY materially affected item or category: what it is (make, model, rating / capacity and "
+        "specification as recorded), its quantity, where it was, the nature of the physical damage AS "
+        "RECORDED FOR THE ACTUAL PERIL, its condition and extent (total or partial, what remained sound) "
+        "and its verification status - what WE verified during the survey, what the insured reported and "
+        "was not independently verified, what is still pending.\n"
+        "- Include, where recorded, the testing / dismantling findings, the repair or replacement status "
+        "(replacement equipment supplied after the loss is never the damaged equipment), what each later "
+        "inspection found and the latest consolidated damage position.\n"
+        "- Do NOT retell the incident chronology (Circumstances of Loss), do NOT reason on the cause "
+        "(Cause of Loss), and never reduce this section to a list of items with one-word conditions: "
+        "explain the damage.\n"
+        "- A supported affected component missing from the affected-items list is still described, with "
+        "its verification status.\n"
+        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_FSR_EVIDENCE_RULE}\n"
+        f"VERIFIED FACTS:\n{facts}\n\nReturn only the paragraph(s)."
+    )
+
+
+def _p_fsr_cause(facts: str) -> str:
+    return (
+        "Write the 'CAUSE OF LOSS' section of a property (Fire-department) FINAL SURVEY REPORT: the cause "
+        "as the evidence establishes it, in one or two short paragraphs.\n"
+        "- State the REPORTED cause (attributed to who reported it), the technical explanation where a "
+        "document records one, the physical evidence relevant to the cause, and the findings of any "
+        "expert, repairer, fire service or police record (attributed) - and whether the cause is "
+        "established.\n"
+        "- Make the cause exactly as strong as the evidence makes it: reported circumstances are never a "
+        "conclusive technical cause. Where the documents do not establish the cause, say plainly that it "
+        "has not been conclusively established. Where explanations conflict, state each, attributed, and "
+        "that the cause requires confirmation - never choose one.\n"
+        "- No retelling of the chronology (Circumstances of Loss), no list of damaged parts (Nature & "
+        "Extent of Damage), no coverage or admissibility conclusion.\n"
+        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_FSR_EVIDENCE_RULE}\n"
+        f"VERIFIED FACTS:\n{facts}\n\nReturn only the paragraph(s)."
+    )
+
+
+def _p_fsr_nature_of_business(facts: str, sub_type: str, depth: str = "ila") -> str:
+    return (
+        "Write the 'NATURE OF BUSINESS' entry of a property (Fire-department) FINAL SURVEY REPORT: one to "
+        "three sentences of professional surveyor English on what the INSURED does - its business, what it "
+        "makes, processes, stores or trades, and its material operations at the insured premises.\n"
+        "- Start from the occupancy and the About the Insured text below; add an operational detail "
+        "(products, processes, scale of operations) only where a document records it.\n"
+        "- Do NOT merely repeat the occupancy line word for word where the evidence gives a fuller "
+        "description, and never state a business the evidence does not establish (a project "
+        "classification, a peril or an installation is not a business).\n"
+        "- No history (incorporation / establishment dates), no personnel or ownership, no financial "
+        "details, no policy particulars, and nothing about the loss, the damage or the survey.\n"
+        "- Every word in plain English; names as the documents spell them; no '(Annexure: ...)' citation.\n"
+        f"VERIFIED FACTS:\n{facts}\n\nReturn only the sentence(s)."
+    )
+
+
+def _fsr_business_facts(fields: Dict[str, str]) -> str:
+    """The facts the Nature of Business entry starts from (the policy's occupancy, the case's
+    evidence-checked About the Insured, the insured's business as the Fire facts state it)."""
+    import json as _j
+    lines = []
+    for lbl, k in (("Insured", "insured_name"), ("Occupancy as printed in the policy", "fire_policy_occupancy"),
+                   ("About the Insured (evidence-checked)", "about_the_insured")):
+        v = str(fields.get(k) or "").strip()
+        if v:
+            lines.append(f"- {lbl}: {v}")
+    try:
+        sem = _j.loads(fields.get("fire_semantic") or "{}")
+        biz = str((sem or {}).get("insured_business_short") or "").strip() if isinstance(sem, dict) else ""
+    except (TypeError, ValueError):
+        biz = ""
+    if biz:
+        lines.append(f"- The insured's business as the claim documents state it: {biz}")
+    return "\n".join(lines)
+
+
+def _p_fsr_water_level(facts: str, sub_type: str, depth: str = "ila") -> str:
+    return (
+        "Write the 'WATER LEVEL INSIDE THE PREMISES' entry of a property (Fire-department) FINAL SURVEY "
+        "REPORT: what the evidence records about water INSIDE the insured premises, and nothing else.\n"
+        "STEP 1 - FACTS. From the WATER EVIDENCE passages below (the documents are context), list every "
+        "recorded reading of water inside the premises: value and unit EXACTLY as the source states them "
+        "('2' / 'feet', '1.5' / 'ft', 'knee deep'); the location / area inside the premises (room, floor, "
+        "godown, shed) as recorded; basis 'measured' (a measurement is recorded), 'water_marks' (marks or "
+        "stains seen at a height), 'estimated' (an approximation) or 'reported' (someone's account); who "
+        "recorded or reported it ('our survey record', 'the insured', a role); date and time as recorded; "
+        "status 'present', or 'absent' ONLY where a source affirmatively records that no water entered; "
+        "document (exactly as in the passage header); page; quote (copied WORD FOR WORD from that passage, "
+        "containing the value).\n"
+        "STEP 2 - PROSE. One to three sentences from those facts only: the level and unit exactly as "
+        "recorded (never converted, rounded or averaged - a conversion only where unavoidable, the source "
+        "value first and the converted figure after it in brackets marked 'derived'), where, when, and on "
+        "what footing ('was reported by the insured', 'water marks were observed during our survey at a "
+        "height of about ...' - OUR observation only where our survey record records it). Where readings "
+        "differ (reported vs observed, two areas, two dates), state each, attributed - never choose one.\n"
+        "- Never infer a depth from a photograph, a flood map or the peril; never write 'Nil' or 'no water "
+        "ingress' unless a source records it; nothing about the cause, the damage or the policy.\n"
+        + _FIRE_SECTION_LANGUAGE +
+        "If no reading of water inside the premises is recorded, answer {\"facts\": [], \"paragraphs\": []}.\n"
+        "Answer STRICT JSON only:\n"
+        "{\"facts\": [{\"value\": \"\", \"unit\": \"\", \"location\": \"\", \"area\": \"\", "
+        "\"basis\": \"measured|water_marks|estimated|reported\", \"reported_by\": \"\", \"date\": \"\", "
+        "\"time\": \"\", \"status\": \"present|absent\", \"document\": \"\", \"page\": 0, \"quote\": \"\"}], "
+        "\"paragraphs\": [\"\"]}\n\n"
+        f"VERIFIED FACTS:\n{facts}\n\nReturn ONLY the JSON object."
+    )
 
 
 def _fire_two_paras(text: str) -> str:
@@ -2023,7 +2187,11 @@ FIRE_NARRATIVE_KEYS = ("fire_circumstances", "fire_eyewitness", "fire_nature_ext
                        "fire_observations", "fire_pp_cause", "fire_semantic",
                        # CONSTRUCTION and NEWSPAPER CUTTING / POLICE REPORT (fire_sections)
                        "fire_construction", "fire_newspaper_police_report")
-_SECTION_KEYS = ("fire_construction", "fire_newspaper_police_report")
+# Bajaj General Fire FSR: its two own sections (fire_fsr); the rest of its narrative is the Fire
+# keys above, written by the FSR prompts into the FSR's own asset
+FIRE_FSR_OWN_KEYS = ("fsr_nature_of_business", "fsr_water_level")
+# located-evidence sections (fire_sections: one strict-JSON call each, every fact grounded)
+_SECTION_KEYS = ("fire_construction", "fire_newspaper_police_report", "fsr_water_level")
 
 # A technical cause the narrative may name only when a CLAIM document names it.
 # Damaged electrical points near the area of origin are an observation; "possible
@@ -2129,6 +2297,9 @@ _NARRATIVE_SPEC = [
     # each its own JSON answer (located facts + prose), finished by fire_sections
     ("fire_construction",          _p_fire_construction, _clean_out, "field"),
     ("fire_newspaper_police_report", _p_fire_news_police, _clean_out, "field"),
+    # BAJAJ GENERAL FIRE FSR -- on demand, for that report only
+    ("fsr_nature_of_business",     _p_fsr_nature_of_business, _flatten_para, "field"),
+    ("fsr_water_level",            _p_fsr_water_level, _clean_out, "field"),
 ]
 
 # ── Fire ILA: ONE controlled correction of a failed model-written section ────
@@ -2180,7 +2351,7 @@ def fire_revision_post(key: str, reply: str) -> str:
 # Narrative that belongs to ONE report type and must never be reused by the
 # other. generate_narrative() skips these unless the caller names them in
 # `keys`, so the case-level prefetch never pays for a report nobody asked for.
-_ON_DEMAND_FIELDS = {"ila_occurrence"} | set(FIRE_NARRATIVE_KEYS)
+_ON_DEMAND_FIELDS = {"ila_occurrence"} | set(FIRE_NARRATIVE_KEYS) | set(FIRE_FSR_OWN_KEYS)
 # the sections a REPORT type owns (its narrative stage), never the common ones
 _REPORT_NARRATIVE_KEYS = _ON_DEMAND_FIELDS | {"incident_in_brief", "cause_of_loss",
                                              "nature_extent_of_damage", "observation_and_findings"}
@@ -2344,7 +2515,8 @@ def generate_narrative(
                           "observation_and_findings", "ila_occurrence"}
     _SLIM_FIELDS = _OCCURRENCE_FIELDS | {"preamble"}
 
-    _fsr = (depth == "fsr")
+    _fsr = depth in ("fsr", FIRE_FSR_DEPTH)
+    _fire_fsr = depth == FIRE_FSR_DEPTH
     _max_tokens = 3200 if _fsr else 1600
 
     # CONSTRUCTION / NEWSPAPER-POLICE: the case's located evidence (fire_sections, zero AI) --
@@ -2396,6 +2568,10 @@ def generate_narrative(
             if not _FS.has_evidence(_section_pack(), fkey):
                 _sec_skipped.add(fkey)
                 continue
+        if _fire_fsr and fkey == "fire_nature_extent":
+            # the FSR's Nature & Extent is a detailed, grouped account: its paragraphs are kept
+            # (the Fire ILA's single-paragraph post-processor is the ILA's)
+            postproc = _fire_two_paras
         jobs.append((fkey, build_prompt, postproc, dest))
 
     # ── The STATEMENT first (Fire ILA): its complete English text is what the
@@ -2444,7 +2620,11 @@ def generate_narrative(
         return _pkg["p"]
 
     def _facts_for(fkey):
-        if fkey in FIRE_NARRATIVE_KEYS:
+        if fkey == "fsr_nature_of_business":
+            # the Bajaj General Fire FSR's business entry: the policy's occupancy and the case's
+            # evidence-checked About the Insured first; the documents (cached bundle) for detail
+            return _fsr_business_facts(fields) + _NO_ANNEX_RULE
+        if fkey in FIRE_NARRATIVE_KEYS or fkey in _SECTION_KEYS:
             # Typed event times, each under its OWN event name, read from the claim
             # documents' labels (narrative_guard.event_times) -- never relabelled.
             if "r" not in _event_rule:
@@ -2466,7 +2646,7 @@ def generate_narrative(
                 from backend.rag.statement_fidelity import statement_page_map
                 _sm = statement_page_map(dict(fields, **out_fields))
                 _pk = dict(_section_pack())
-                for _t in ("construction", "media", "police"):
+                for _t in _FS.TOPICS.get(fkey, ()):
                     _pk[_t] = [r for r in _pk.get(_t) or [] if not (
                         r.get("document") in _sm and (not _sm[r["document"]] or r.get("page") is None
                                                       or r.get("page") in _sm[r["document"]]))]
@@ -2477,7 +2657,8 @@ def generate_narrative(
             _ep = ""
             if fkey in _FIRE_PROSE_KEYS and _fire_package():
                 from backend.rag.fire_evidence import render as _render_pkg
-                _ep = _render_pkg(_fire_package(), fkey)
+                # (the FSR's own section responsibilities: no Observations section beside it)
+                _ep = _render_pkg(_fire_package(), fkey, fsr=_fire_fsr)
             return (_fire_facts_block(fields, with_policy=(fkey == "fire_semantic"))
                     + _event_rule["r"] + _measured_rule + _ALL_DOCS_RULE + _NO_ANNEX_RULE
                     + (_stmt_block if fkey in _FIRE_PROSE_KEYS else "") + _ep)
@@ -2755,7 +2936,7 @@ def generate_narrative(
     _pool.pop("fire_semantic", None)       # a JSON answer, not prose
     _pool.pop("fire_eyewitness", None)     # testimony: quoted as given, never reconciled
     _pool.pop(FIRE_STATEMENT_KEY, None)
-    for _fk in ("fire_construction_facts", "fire_newspaper_police_facts"):
+    for _fk in ("fire_construction_facts", "fire_newspaper_police_facts", "fsr_water_level_facts"):
         _pool.pop(_fk, None)               # a located-facts record, not prose
     _before = dict(_pool)
     _pool, _notes = reconcile_measurements(_pool, _measured)

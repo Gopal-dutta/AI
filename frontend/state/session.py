@@ -41,6 +41,8 @@ DEFAULTS = {
     # the release review of the handed report (Fire ILA): narrative findings, the review
     # of the surveyor's own text, statement blockers -- id, severity, evidence, status
     "rb_review_items": [],
+    # Bajaj General Fire FSR: the policy's insurer beside the one the format prints (a read)
+    "rb_fsr_insurer": {},
     # whether the backend offers ONE explicit AI correction attempt, and its cap (USD)
     "rb_revision": {},
     # the documents the report data was built from vs the case now (evidence status),
@@ -118,6 +120,7 @@ def reset_rb() -> None:
     st.session_state.rb_narrative = {}
     st.session_state.rb_conflicts = []
     st.session_state.rb_review_items = []
+    st.session_state.rb_fsr_insurer = {}
     st.session_state.rb_revision = {}
     st.session_state.rb_evidence = {}
     st.session_state.rb_common_stale = []
@@ -126,7 +129,7 @@ def reset_rb() -> None:
     st.session_state.pop("rb_finalize", None)
     st.session_state.pop("_clause_cache", None)
     # Setup widgets keep their own state; a previous case's choice must not survive.
-    for key in ("setup_dept", "setup_rtype", "setup_sub"):
+    for key in ("setup_dept", "setup_rtype", "setup_sub", "setup_fsr_template"):
         st.session_state.pop(key, None)
 
 

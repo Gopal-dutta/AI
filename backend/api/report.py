@@ -173,10 +173,26 @@ def _is_fire_ila(department: str, report_type: str) -> bool:
             and str(report_type or "ILA").upper() != "FSR")
 
 
+def _is_fire_fsr(department: str, report_type: str) -> bool:
+    """Department Fire, report type FSR: the Bajaj General Fire FSR profile (fire_fsr) -- the one
+    Fire FSR format; its sub-type names the template (report_schema)."""
+    from backend.rag.fire_fsr import is_fire_fsr
+    return is_fire_fsr(department, report_type)
+
+
+def _fire_dept(department: str) -> bool:
+    """Either Fire report: the Fire department's evidence rules (read-time evidence, the API
+    display precedence, the Fire formatting) apply to both."""
+    return str(department or "").strip().lower() == "fire"
+
+
 def _narrative_keys(report_type: str, department: str = ""):
     """The occurrence family that belongs to THIS report (type + department)."""
     if _is_fire_ila(department, report_type):
         return _FIRE_ILA_NARRATIVE_KEYS
+    if _is_fire_fsr(department, report_type):
+        from backend.rag.fire_fsr import NARRATIVE_KEYS as _bfsr_keys
+        return _bfsr_keys
     return (_FSR_NARRATIVE_KEYS if str(report_type or "ILA").upper() == "FSR"
             else _ILA_NARRATIVE_KEYS)
 
@@ -220,11 +236,15 @@ GENERATION_FAILED_KEY = "_generation_failed"
 #            document-by-document comparison, no repetition across sections), and
 #            observations follow the 5-7 (up to 10) guide. Old assets are retained;
 #            new provider work still requires an explicit preparation request.
-_NARRATIVE_ASSET_VERSION = {"fire_ila": "fire-n8"}
+#   bfsr-n1  2026-11-02: the Bajaj General Fire FSR (fire_fsr) -- the Fire sections written by the
+#            FSR prompts (an attributed statement summary inside Circumstances, the visit-wise damage
+#            position inside Nature & Extent), Nature of Business, Water level (located evidence)
+_NARRATIVE_ASSET_VERSION = {"fire_ila": "fire-n8", "fire_fsr": "bfsr-n1"}
 
 
 def _narrative_profile(report_type: str, department: str = "") -> str:
     return ("fire_ila" if _is_fire_ila(department, report_type)
+            else "fire_fsr" if _is_fire_fsr(department, report_type)
             else str(report_type or "ILA").strip().lower())
 
 
@@ -527,9 +547,14 @@ def _gen_report_narrative(req: "ReportRequest", fields: Dict[str, Any],
     Returns {"fields": {...}, "detailed_observations": {...}} or {} when the
     repo pipeline is off or no repo exists on disk. Never fabricates.
     """
+    _req_dept = getattr(req, "department", "") or ""
     if (os.getenv("USE_REPO_PIPELINE", "false").lower() != "true"
-            and not _is_fire_ila(req.department, req.report_type)):
+            and not _fire_dept(_req_dept)):
         return {}
+    if _is_fire_fsr(_req_dept, getattr(req, "report_type", "") or ""):
+        # the Bajaj General Fire FSR's own prompts over the Fire evidence (repo_narrative)
+        from backend.rag.repo_narrative import FIRE_FSR_DEPTH
+        depth = FIRE_FSR_DEPTH
     try:
         from backend.rag.doc_repo import load_repo
         from backend.rag.repo_narrative import generate_narrative
@@ -544,7 +569,7 @@ def _gen_report_narrative(req: "ReportRequest", fields: Dict[str, Any],
         # cache of this case's own upload, never a new OCR run)
         repo["_session_id"] = req.session_id
         _dept = getattr(req, "department", "") or ""
-        if _is_fire_ila(_dept, getattr(req, "report_type", "") or ""):
+        if _fire_dept(_dept):
             # the Fire evidence package tells the case record's values from the documents'
             # by their provenance: the prefetch slot's own map (a read, never a run)
             try:
@@ -656,11 +681,14 @@ def _resolve_narrative(req: "ReportRequest", fields: Dict[str, Any],
     # Bounded: a (case, report type) lock nobody holds or waits on is dropped
     # rather than accumulated for the life of the server.
     failed: List[str] = []
+    # the Engineering FSR's occurrence comes out of the case-level prefetch; the Fire FSR's
+    # narrative is generated for that report, on demand, like the Fire ILA's
+    _prefetch_fsr = rtype == "FSR" and not _is_fire_fsr(dept, rtype)
     if not generate:
         # A read: no generation, so nothing to serialise -- and a poll must never
         # sit behind a generation that holds the lock.
         _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
-                                  rtype == "FSR", False)
+                                  _prefetch_fsr, False)
     else:
         _key = (req.session_id, rtype)
         _nl = _acquire_narrative_lock(_key)
@@ -669,7 +697,7 @@ def _resolve_narrative(req: "ReportRequest", fields: Dict[str, Any],
                 from backend.rag.atomic_state import state_lock
                 with state_lock(_narrative_asset_path(req.session_id, rtype)):
                     failed = _resolve_narrative_locked(req, fields, prov, obs, rtype, force,
-                                                       keys, rtype == "FSR", generate) or []
+                                                       keys, _prefetch_fsr, generate) or []
         finally:
             _release_narrative_lock(_key)
     _guard_report_narrative(req.session_id, fields, prov, rtype, dept, obs)
@@ -690,6 +718,10 @@ def _guard_report_narrative(session_id: str, fields: Dict[str, Any], prov: Dict[
     before = {k: fields.get(k) for k in keys if isinstance(fields.get(k), str)}
     if fire:
         _guard_fire_narrative(session_id, fields, prov)
+    elif _is_fire_fsr(department, report_type):
+        # the Fire department's whole read-time flow (read evidence, statement checks, evidence
+        # package) over the Bajaj General Fire FSR's own sections
+        _guard_fire_narrative(session_id, fields, prov, keys=keys, fire_flow=True)
     else:
         # the deterministic composition (finalise_ila_occurrence) is added after this
         _guard_fire_narrative(session_id, fields, prov, keys=keys)
@@ -772,7 +804,7 @@ def narrative_state(session_id: str, report_type: str, department: str,
     keys = _narrative_keys(rt, department)
     ready = _finished(fields, keys) or all(str(fields.get(k) or "").strip() for k in keys)
     rev = str(fields.get("source_revision") or "")
-    need_visits = _visits_required(fields) if _is_fire_ila(department, rt) else None
+    need_visits = _visits_required(fields) if _fire_dept(department) else None
     reason, superseded, gen_failed = "", {}, False
     for vals in _narrative_copies(session_id, rt, department,
                                   str(fields.get("ref_no") or fields.get("akg_ref") or "")):
@@ -822,26 +854,38 @@ def _fire_read_evidence(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict
 
 
 def _guard_fire_narrative(session_id: str, fields: Dict[str, Any],
-                          prov: Dict[str, Any], keys=None) -> None:
+                          prov: Dict[str, Any], keys=None, fire_flow: bool = False) -> None:
     """The EVIDENCE CONTRACT over a report's narrative AS READ (saved or new), before
     the Builder or a renderer sees it: every material claim of a model-written
     section is checked against the case's claim evidence (narrative_guard) and, for
     Fire, the statement passes its fidelity gate (statement_fidelity). `keys` names
     another report family's sections (Engineering / Marine ILA occurrence, the FSR
-    sections). Deterministic, zero AI, idempotent; a surveyor's own edit is applied
-    after this and is never touched."""
+    sections); with `fire_flow` (the Bajaj General Fire FSR) they are checked through
+    the Fire department's whole flow. Deterministic, zero AI, idempotent; a surveyor's
+    own edit is applied after this and is never touched."""
     try:
         from backend.rag import narrative_guard as NG
         from backend.rag import statement_fidelity as SF
         from backend.rag.doc_repo import load_repo
         from backend.rag.repo_fill import _schedule_docs
         repo = load_repo(session_id) or {}
+        if fire_flow:
+            # the Fire FSR's bank readings: located by content in every active document at
+            # build time (doc_repo), else read from the narrative bundle of an older build
+            from backend.rag import fire_fsr as _BF
+            fields[_BF.BANK_CANDIDATES_KEY] = json.dumps(_BF.bank_evidence_of(repo), ensure_ascii=False)
+            # the case's ACTIVE documents by kind (the enclosure catalogue; a removed / pending / failed
+            # document is no enclosure)
+            from backend.rag.ingestion import active_documents, session_upload_dir
+            _act = ([d["name"] for d in active_documents(session_id, with_hash=False)]
+                    if os.path.isdir(session_upload_dir(session_id)) else None)
+            fields[_BF.DOCUMENTS_KEY] = json.dumps(_BF.documents_of(repo, _act), ensure_ascii=False)
         if not str(repo.get("_cache_bundle") or "").strip():
             return
         contracts = _schedule_docs(repo)
         passages = NG.passages_from_bundle(repo["_cache_bundle"], contracts)
         fields[NG.EVENT_TIMES_KEY] = json.dumps(NG.event_times(passages), ensure_ascii=False)
-        if keys:
+        if keys and not fire_flow:
             NG.apply(fields, prov, NG.evidence_for(repo, fields, contracts, prov), keys=keys)
             return
         # the Fire ILA's read-time evidence (zero AI, from the stored repo): the
@@ -859,7 +903,8 @@ def _guard_fire_narrative(session_id: str, fields: Dict[str, Any],
             fields[FE.PACKAGE_KEY] = json.dumps(FE.package(repo, fields, prov), ensure_ascii=False)
         except Exception as _pe:
             log.warning("fire evidence package skipped: %s", _pe)
-        NG.apply(fields, prov, NG.evidence_for(repo, fields, contracts, prov, fire_ila=True))
+        NG.apply(fields, prov, NG.evidence_for(repo, fields, contracts, prov, fire_ila=True),
+                 **({"keys": keys} if keys else {}))
     except Exception as e:
         # The contract could not be checked: say so to the surveyor, never silently.
         log.warning("fire narrative evidence guard failed: %s", e)
@@ -974,7 +1019,7 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
             req.session_id, rtype, keys,
             ref_no=str(fields.get("ref_no") or fields.get("akg_ref") or ""),
             department=dept, source_revision=str(fields.get('source_revision') or ''),
-            visits=_visits_required(fields) if _is_fire_ila(dept, rtype) else None)
+            visits=_visits_required(fields) if _fire_dept(dept) else None)
         marker = saved.pop(NARRATIVE_ASSET_KEY, "")
         _merge_narrative_gates(fields, saved.pop('_lifecycle_gates', ''))
         for k, v in saved.items():
@@ -1000,7 +1045,7 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
     if not generate:
         return  # even force_regenerate cannot authorize a paid read/render
     held = {}
-    if _is_fire_ila(dept, rtype) and force:
+    if _fire_dept(dept) and force:
         # the statement the case holds now (a current asset): a regeneration whose
         # statement read fails or comes back incomplete never replaces a complete one
         try:
@@ -1270,7 +1315,21 @@ def _profile_or_409(session_id: str, department: str = "", report_type: str = ""
             "REPORT_PROFILE_CONFIRMATION_REQUIRED", "PRE_INGEST",
             detail=str(state.get("reason") or "choose the report format that fits this loss"),
             confirmation_required=True), profile=state))
+    _fsr_template_or_422(*prof)
     return prof
+
+
+def _fsr_template_or_422(department: str, report_type: str, sub_type: str) -> None:
+    """A Fire FSR is ONE named template (the Bajaj General format prints that insurer's name):
+    a request that does not name it is refused -- never a guessed template."""
+    if _is_fire_fsr(department, report_type):
+        from backend.rag.report_schema import FIRE_FSR_TEMPLATES
+        if sub_type not in FIRE_FSR_TEMPLATES:
+            from backend.rag.report_contract import diagnostic
+            raise HTTPException(422, diagnostic(
+                "REPORT_PROFILE_UNSUPPORTED", "PRE_INGEST", confirmation_required=False,
+                detail='Fire FSR template "%s" is not implemented (available: %s)'
+                       % (sub_type, ", ".join(FIRE_FSR_TEMPLATES))))
 
 
 def _set_job(jid,p): set_report_job(jid,p)
@@ -4511,7 +4570,12 @@ _JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
                       "_fire_source_review_notes", "_fire_equipment_evidence", "_fire_property_schedule",
                       # the case's survey visits (survey_visits, a derived fact) and the
                       # common narrative's evidence basis (report_prefetch)
-                      "_survey_visits", "_common_narrative_basis"}
+                      "_survey_visits", "_common_narrative_basis",
+                      # the Bajaj General Fire FSR's tables and records (fire_fsr): read back
+                      # cell by cell, never formatted as prose
+                      "bfsr_si_rows", "bfsr_var_rows", "bfsr_adjustment_rows", "bfsr_adjustment_headers",
+                      "fsr_water_level_facts", "_fsr_bank_candidates", "_fsr_documents",
+                      "_fsr_enclosure_suggestions", "_fsr_enclosure_basis"}
 
 
 # ── Report style: source soft wraps + casing (report_text) ───────────────────
@@ -4531,7 +4595,9 @@ _STYLE_PROSE_KEYS = frozenset((
     "fire_observations_final", "fire_pp_cause", "fire_preamble", "fire_pp_validity",
     "fire_pp_place", "fire_pp_property", "fire_pp_occupancy", "fire_pp_interest",
     "fire_insured_claim", "fire_provision_text", "fire_status",
-    "fire_construction", "fire_newspaper_police_report")) | _EXCESS_KEYS
+    "fire_construction", "fire_newspaper_police_report",
+    # the Bajaj General Fire FSR's own model-written entries
+    "fsr_nature_of_business", "fsr_water_level")) | _EXCESS_KEYS
 # fire_affected_items is not here: its untouched value is composed from the
 # styled item keys, and an edited one is the surveyor's reading, printed as typed.
 _STYLE_ITEM_KEYS = frozenset(("affected_item_name", "affected_items_specification"))
@@ -7741,10 +7807,13 @@ def _builder_handed(req: "ReportRequest", fields: Dict[str, Any],
     try:
         if rtype != "FSR" and not _is_fire_ila(req.department, rtype):
             finalise_ila_occurrence(handed)
-        handed = _with_regarding_full(handed, prov, fire=_is_fire_ila(req.department, rtype))
+        handed = _with_regarding_full(handed, prov, fire=_fire_dept(req.department))
         if _is_fire_ila(req.department, rtype):
             handed = fire_builder_fields(handed, prov, req.photo_paths if req.photo_paths is not None
                                          else _case_photos(req.session_id))
+        elif _is_fire_fsr(req.department, rtype):
+            from backend.rag.fire_fsr import builder_fields as _bfsr_fields
+            handed = _bfsr_fields(handed, prov)
     except Exception as e:
         log.debug("builder baseline composition skipped: %s", e)
     return handed
@@ -7768,7 +7837,10 @@ _SERVER_DERIVED_KEYS = frozenset({
     "_fire_source_review_notes", "_fire_equipment_evidence", "_fire_property_schedule",
     # the survey visits, the narrative's visit basis and the common narrative's evidence
     # state are the server's own derived facts: an echo never replaces them
-    "_survey_visits", "_survey_visits_basis", "_common_narrative_basis", "_common_narrative_stale"})
+    "_survey_visits", "_survey_visits_basis", "_common_narrative_basis", "_common_narrative_stale",
+    # the Bajaj General Fire FSR's bank readings, its water-level record, the case's documents by
+    # kind and the enclosure suggestion built on them (fire_fsr)
+    "_fsr_bank_candidates", "fsr_water_level_facts", "_fsr_documents", "_fsr_enclosure_suggestions"})
 
 
 def _apply_builder_edits(req: "ReportRequest", fields: Dict[str, Any],
@@ -7853,6 +7925,7 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     # The conflicts as the RECONCILIATION reported them: the release gate reads this
     # copy, never one a client posts back (an emptied list would hide a conflict).
     _reported_conflicts = str(fields.get("_fact_conflicts") or "")
+    _fsr_insurer: Dict[str, Any] = {}        # Bajaj General Fire FSR: the insurer check on the server's copy
     prov   = dict(prefetch.get("field_provenance") or {})
     obs    = prefetch.get("detailed_observations") or {}
 
@@ -7884,12 +7957,20 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
             _resolve_narrative(req, fields, prov, obs, generate=False)
     except Exception as _e:
         log.debug("Narrative resolution skipped: %s", _e)
-    if _is_fire_ila(req.department, req.report_type):
+    if _fire_dept(req.department):
         # the Fire ILA's read-time reconciliation (repo_fill.fire_read_evidence: the
         # peril / incident site / appointment the case record and the documents state
         # differently) is server-computed from the stored evidence and joins the
         # gate's copy here -- still never a copy a client posts back
         _reported_conflicts = str(fields.get("_fact_conflicts") or "")
+        if _is_fire_fsr(req.department, req.report_type):
+            # the Bajaj General Fire FSR: a policy of ANOTHER insurer than the one this format prints,
+            # read from the server's own copy of the case before any edit -- a FINAL issue waits for
+            # the surveyor's attributed confirmation (fire_fsr.insurer_check)
+            from backend.rag import fire_fsr as _BFI
+            _fsr_insurer = _BFI.insurer_check(fields, prov)
+            _reported_conflicts = _replace_notes(_reported_conflicts, (_BFI.INSURER_CONFLICT_TAG,),
+                                                 _fsr_insurer["conflicts"])
 
     from backend import strict_runtime as SR
     SR.checkpoint(req.session_id)
@@ -7904,7 +7985,7 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     if _stale_edits:
         fields["_coverage_notes"] = _replace_notes(fields.get("_coverage_notes"), (STALE_EDIT_TAG,),
                                                    _stale_edit_notes(_stale_edits))
-    fields = (_fire_fmt(fields, as_typed=set(_user_keys)) if _is_fire_ila(req.department, req.report_type)
+    fields = (_fire_fmt(fields, as_typed=set(_user_keys)) if _fire_dept(req.department)
               else _apply_fmt(fields, as_typed=set(_user_keys)))
     clean_obs = {k:_strip_md(str(obs.get(k) or fields.get(k,"")))
                  for k in ("incident_in_brief","our_observations","cause_of_loss")}
@@ -7946,8 +8027,8 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     except Exception as _e:
         log.debug("Clause selections skipped: %s", _e)
 
-    if _is_fire_ila(req.department, req.report_type):
-        # API DISPLAY PRECEDENCE (Fire ILA): after every edit, cache fill and selection, each
+    if _fire_dept(req.department):
+        # API DISPLAY PRECEDENCE (Fire ILA, and the Bajaj General Fire FSR): after every edit, cache fill and selection, each
         # API-managed field holds the case record's value (or its authorized override); a
         # displaced value stays in provenance. The conflicts it leaves open are
         # server-computed and join the release gate's copy.
@@ -7959,7 +8040,7 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
     # the surveyor's own narrative text prints as typed; what in it only the statement
     # records is named to them (surveyor-only, never printed, never rewritten)
     _edit_review = (_review_fire_edits(req.session_id, fields, prov)
-                    if _is_fire_ila(req.department, req.report_type) else [])
+                    if _fire_dept(req.department) else [])
 
     # The FINAL ILA occurrence asset, composed ONCE, here — after the manual
     # edits and the Report Builder's selections, before the report object is
@@ -8069,6 +8150,59 @@ def _generate_report_impl(req: ReportRequest) -> Dict[str,Any]:
         # item with no valid record leaves the report a draft; a FINAL issue is refused.
         _release_review(report, fields, _reported_conflicts, _edit_review, _stmt_blockers,
                         finalize=bool(req.finalize), stale_edits=_stale_edits)
+    elif _is_fire_fsr(req.department, req.report_type):
+        # The ONE Bajaj General Fire FSR model both renderers print (fire_fsr.compose): its issue
+        # date is fixed here, in India's time, and travels with the saved revision.
+        from backend.rag import fire_fsr as _BFSR
+        report["issue_date"] = _BFSR.issue_date()
+        report[_BFSR.MODEL_KEY] = _BFSR.compose(report)
+        _bm = report[_BFSR.MODEL_KEY]
+        # INSURER GATE (this format): the policy's insurer as the SERVER's copy of the case reads it (a
+        # Builder post never changes it). A policy of another insurer is issued FINAL only on an
+        # affirmative, documented confirmation that the insurer IS this format's -- acknowledging the
+        # conflict as unresolved, or confirming another insurer, never is
+        from backend.rag.report_contract import diagnostic as _dg
+        if _fsr_insurer:
+            _bm["insurer"] = {k: _fsr_insurer.get(k) for k in ("status", "readings", "conflicts")}
+        _ins_bl = _BFSR.insurer_release_blockers((_fsr_insurer or {}).get("conflicts") or [],
+                                                 fields.get(CONFIRMATIONS_KEY))
+        if _fsr_insurer.get("status") == "unknown":
+            # Missing identity is not an affirmative match. Read this from the server's
+            # evidence, so posting the template insurer into the Builder cannot seal it.
+            _ins_bl.append({"code": "FSR_INSURER_UNCONFIRMED", "field": "Insurance Company",
+                            "detail": "no case record or primary policy identifies the insurer - correct the "
+                                      "case record or supply the primary policy before issuing FINAL"})
+        if _ins_bl:
+            _bm["release_blockers"] = list(_bm["release_blockers"]) + _ins_bl
+            _bm["seal"] = False
+        if req.finalize and _ins_bl:
+            raise HTTPException(409, dict(_dg(
+                "FSR_INSURER_UNRESOLVED", "PRE_RENDER",
+                detail="the %s format is issued FINAL only for a policy confirmed as %s's: %s - the report can "
+                       "be issued as an unsigned draft" % (_BFSR.TEMPLATE_ID, _BFSR.INSURER,
+                                                           " | ".join(b["detail"] for b in _ins_bl)),
+                confirmation_required=True), fsr_blockers=_ins_bl))
+        # FINAL GATE (this format): the AKG seal and signature print only on a FINAL issue with every
+        # red slot and the surveyor's assessment conclusion complete -- refused before anything is
+        # written; a draft is issued unsigned with the open entries recorded
+        if req.finalize and _bm["release_blockers"]:
+            from backend.rag.report_contract import diagnostic
+            _bl = _bm["release_blockers"]
+            raise HTTPException(409, dict(diagnostic(
+                "FSR_FINAL_INCOMPLETE", "PRE_RENDER",
+                detail="%d entr%s still open for a FINAL issue (the AKG seal and signature print only on a "
+                       "complete FINAL report): %s%s - the report can be issued as an unsigned draft"
+                       % (len(_bl), "y is" if len(_bl) == 1 else "ies are",
+                          "; ".join(b["field"] for b in _bl[:12]), " ..." if len(_bl) > 12 else ""),
+                confirmation_required=True), fsr_blockers=_bl))
+        if not req.finalize and _bm["release_blockers"] and report["release"]["state"] == "DRAFT":
+            report["release"]["state"] = "DRAFT_ASSESSMENT_INCOMPLETE"
+        report["release"]["fsr_blockers"] = list(_bm["release_blockers"])
+        report["release"]["seal_applied"] = bool(_bm["seal"])
+        report["release"]["insurer_check"] = dict(_bm.get("insurer") or {})
+        report["release"]["fsr_notes"] = list(_bm.get("notes") or [])
+        report["release"]["narrative_consistency"] = list(_bm.get("consistency") or [])
+        report["release"]["narrative_edit_review"] = _edit_review
     try:
         from backend.rag.fact_audit import evaluate_ledger, gate_summary
         _ledger = json.loads(report['raw_fields'].get('_canonical_fact_ledger') or '[]')
@@ -8958,6 +9092,12 @@ def _render_pdf(report: Dict, session_id: str) -> str:
     output_dir = os.path.join(reports_dir, uuid.uuid4().hex)
     os.makedirs(output_dir, exist_ok=True)
     pdf_path = os.path.join(output_dir, f"{_ref_to_filename(report)}.pdf")
+    if _is_fire_fsr(report.get("department"), report.get("report_type")):
+        # the Bajaj General Fire FSR: its own template layout over its ONE saved model
+        from backend.rag import fire_fsr as _BFSR, fire_fsr_render as _BFR
+        _m = (report.get(_BFSR.MODEL_KEY) if report.get('canonical_snapshot') and report.get(_BFSR.MODEL_KEY)
+              else _BFSR.compose(report))
+        return _BFR.render_pdf(_m, pdf_path)
 
     from reportlab.platypus import BaseDocTemplate, PageTemplate, Frame
     from reportlab.lib.pagesizes import A4 as _A4
@@ -11008,6 +11148,12 @@ def _render_docx(report: Dict, session_id: str) -> str:
     output_dir = os.path.join(reports_dir, uuid.uuid4().hex)
     os.makedirs(output_dir, exist_ok=True)
     path = os.path.join(output_dir, f"{_fname}.docx")
+    if _is_fire_fsr(report.get("department"), report.get("report_type")):
+        # the Bajaj General Fire FSR: the reference template itself, filled from the SAME model
+        from backend.rag import fire_fsr as _BFSR, fire_fsr_render as _BFR
+        _m = (report.get(_BFSR.MODEL_KEY) if report.get('canonical_snapshot') and report.get(_BFSR.MODEL_KEY)
+              else _BFSR.compose(report))
+        return _BFR.render_docx(_m, path)
 
     raw  = report.get("raw_fields",{})
     obs  = report.get("observations",{})
@@ -12210,9 +12356,12 @@ async def get_report_fields(req: ReportFieldsRequest):
             req.session_id, prefetch.get("fields", {}), req.report_type,
             req.sub_type, req.department)
         _prov = prefetch.get("field_provenance", {})
-        _f = _with_regarding_full(_f, _prov, fire=_is_fire_ila(req.department, req.report_type))
+        _f = _with_regarding_full(_f, _prov, fire=_fire_dept(req.department))
         if _is_fire_ila(req.department, req.report_type):
             _f = fire_builder_fields(_f, _prov, _case_photos(req.session_id))
+        elif _is_fire_fsr(req.department, req.report_type):
+            from backend.rag.fire_fsr import builder_fields as _bfsr_fields
+            _f = _bfsr_fields(_f, _prov)
         return {"fields":_f,"field_provenance":_prov,"from_cache":True}
     merged = extract_report_fields_with_provenance(req.session_id, req.selected_documents)
     _lf = dict(merged.get("fields", {}) if isinstance(merged, dict) else {})
@@ -12278,6 +12427,13 @@ def get_prefetch_status(session_id: str, report_type: str = "",
         # never hand back another department's data
         return {"prefetch": {"status": "confirmation_required", "profile": state}}
     department, _rtype, sub_type = prof
+    if _is_fire_fsr(department, report_type):
+        from backend.rag.report_schema import FIRE_FSR_TEMPLATES
+        if sub_type not in FIRE_FSR_TEMPLATES:
+            # a READ: a Fire FSR that names no implemented template is never handed a layout
+            return {"prefetch": {"status": "unsupported", "profile": {
+                "reason": 'Fire FSR template "%s" is not implemented (available: %s)'
+                          % (sub_type, ", ".join(FIRE_FSR_TEMPLATES))}}}
     pf = IngestionPipeline(session_id).get_report_prefetch(department) or {"status":"not_started"}
     if pf.get("fields") or pf.get("status") == "ready":
         # whether the case's documents are still the ones this state was built from, and
@@ -12312,12 +12468,39 @@ def get_prefetch_status(session_id: str, report_type: str = "",
                       narrative_superseded_keys=_saved_superseded_keys(
                           session_id, department, report_type, _sup))
         _f = _with_regarding_full(_f, pf.get("field_provenance") or {},
-                                  fire=_is_fire_ila(department, report_type))
+                                  fire=_fire_dept(department))
         if pf.get("status") == "ready" and _is_fire_ila(department, report_type):
             # SCREEN == REPORT: the Fire editor shows what the report prints.
             _f = fire_builder_fields(_f, pf.get("field_provenance") or {}, _case_photos(session_id))
             _f = _saved_edit_review(session_id, department, report_type, _f,
                                     pf.get("field_provenance") or {}, _sup)
+        elif pf.get("status") == "ready" and _is_fire_fsr(department, report_type):
+            # SCREEN == REPORT: the Bajaj General Fire FSR editor shows what that report prints
+            from backend.rag.fire_fsr import builder_fields as _bfsr_fields
+            _f = _bfsr_fields(_f, pf.get("field_provenance") or {})
+            _f = _saved_edit_review(session_id, department, report_type, _f,
+                                    pf.get("field_provenance") or {}, _sup)
+            try:
+                # the enclosure list after new evidence (a read: nothing saved) -- a saved untouched
+                # suggestion follows the documents now relied upon; the surveyor's own list gains what
+                # was relied upon since it was made, named, never an entry they removed
+                from backend.db.user_overrides_db import get_overrides as _go3, report_fields as _rf3
+                from backend.rag.fire_fsr import enclosure_handover as _ench
+                _f, _enc_keys = _ench(_f, _rf3(_go3(session_id) or {}, department, report_type))
+                if _enc_keys:
+                    # ... and the reconciliation panel names what changed (the notes as handed now)
+                    pf = dict(pf, narrative_superseded_keys=sorted(
+                        set(pf.get("narrative_superseded_keys") or []) | set(_enc_keys) | {"_coverage_notes"}))
+            except Exception as _ehe:
+                log.warning("enclosure hand-over skipped: %s", _ehe)
+            if "material_conflicts" in pf:   # incl. a policy of another insurer than this format's
+                from backend.rag.evidence_reconcile import material_conflicts as _mc3
+                pf = dict(pf, material_conflicts=_mc3(_f))
+            # the policy's insurer beside the one this format prints (a read, never a field: the
+            # Builder's notice follows the case's current evidence, never a saved copy)
+            from backend.rag import fire_fsr as _BFN
+            pf = dict(pf, fsr_insurer=dict(_BFN.insurer_check(_f, pf.get("field_provenance") or {}),
+                                           template_insurer=_BFN.INSURER))
         _stale_edits: List[Dict[str, Any]] = []
         if pf.get("status") == "ready" and report_type:
             # the surveyor's edits made against EARLIER evidence: printed as typed, named for review

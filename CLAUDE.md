@@ -24,8 +24,9 @@ FastAPI backend + Streamlit frontend. Git repository.
 
 Department **Engineering** with three project sub-types — **Solar / WTG /
 Erection** — are the authoritative implemented formats. They share every section;
-only "PROJECT DETAILS" fields differ. Other lines of business (Fire, Marine,
-Property) run through the same pipeline on an Engineering template until a
+only "PROJECT DETAILS" fields differ. Fire ILA (§6.7), the Fire FSR in the Bajaj
+General template (§6.8) and the Marine cargo ILA (§15) are dedicated profiles. Other
+lines of business run through the same pipeline on an Engineering template until a
 dedicated one exists; a template name must NEVER manufacture facts.
 
 ## 2. Commands
@@ -132,10 +133,22 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_fire_ila_sections_20261024.py` | the Fire ILA section order (Claim Details, Preamble, Policy Particulars, About, Construction, Circumstances, statement, Newspaper Cutting / Police Report, Nature & Extent, Observations, Purview, Insured's Claim, Provision, Status, Declaration) in the model, the Builder, DOCX and PDF; CONSTRUCTION and NEWSPAPER / POLICE from located evidence (`fire_sections`: policy schedule pages only, content not file names, embedded in JIR / MOM / statement); grounding; the guard's section rules (documentary vs our observation, absence only as recorded, plot vs built-up area, invented dimensions / materials / business / damage, reference numbers, registration, 'confirms', 'no FIR', the insured named by a news report); conflict findings; blank = heading + one empty line, no call, no release item; failed / unusable section never fails the narrative; an older asset served with the sections blank; existing prompts byte-identical; Engineering unchanged |
 
 | `test_incremental_reextract.py` | incremental ingestion + complete re-extraction + fresh regeneration + multi-visit, through the REAL upload endpoint -> ingestion (fake embeddings, temp Qdrant) -> background prefetch -> narrative -> GET -> generation -> DOCX + PDF (`tools/_incremental_fixture.py`): first-time full quality (every document extracted, both narratives, all sections), prefetch enabled vs disabled equivalent; only the new document ingested / embedded / extracted; duplicates (same name, other name, same batch) never ingested; a replaced document superseded (kept, old vectors dropped); a failed document never report evidence; the upload pays no narrative on a case with a report (common narrative kept + flagged); Re-Extract reuses every fact record and rewrites the stale common narrative; regeneration fresh; later inspection = current damage position, earlier figure its visit's history; incremental == batch; a manual edit made against earlier evidence prints as typed and holds FINAL; nothing changed -> zero calls; narrative / report history; a failed Re-Extract keeps the previous data; the plan read; document removal; incomplete pages re-read only on Re-Extract; visit detection, single-visit prompts byte-identical, the visit checks, the multi-item quantity rule; a run marked running before the endpoint answers; TEN documents + one later == all eleven at once (every narrative request, sections, DOCX / PDF, the fact ledger), a PDF read once (the OCR content cache after), none of the earlier ILA's prose in a regeneration request, and with `POLICY_ENGINE` unset no v2-only engine function reached |
+| `test_bajaj_fire_fsr.py` | the Bajaj General Fire FSR (§6.8) on a synthetic case (`tools/_bajaj_fsr_fixture.py`, scripted router, every provider / OCR / socket edge blocked): the pure rules (bank readings by content and label -- never a cheque no. / MICR / IFSC / a payee's account --, address completion and PIN, the Sum Insured table + damage remarks, the issue date); the narrative contract (the FSR prompts; every Fire ILA prompt byte-identical to the frozen fingerprints `tools/fixtures/bajaj_fire_fsr/ila_prompt_golden.json`); the REAL path upload -> ingestion -> prefetch -> FSR narrative -> generation -> DOCX + PDF, first-time AND an initial batch + later documents + Re-Extract (every material fact equal), saved manual sections surviving the Re-Extract, negatives (Fire ILA untouched, no appointment mail, a cheque without an account, a Fire FSR without its template refused, the registered office never the place of loss, a photograph-derived water level never printed, a Nature & Extent omission named as `FSR_NATURE_EXTENT_INCOMPLETE`); the DOCX keeps the template's structure with none of its sample text, PDF == DOCX values, surveyor notes never printed; the release (E): the insurer check (another insurer a critical conflict read from the server's copy, an earlier name the same insurer, a related policy never a reading), the seal only on a complete FINAL issue (absent from a draft's DOCX package and PDF, present once on FINAL), 409 `FSR_FINAL_INCOMPLETE`, the attributed confirmation opening the gate, the voucher off by default / unexecuted, the Adjustment of Loss headings kept |
+| `test_bajaj_fsr_builder.py` | the REAL Builder (AppTest, scripted backend) for the Fire FSR template: the template an explicit choice (never preselected, setup not ready without it), the template's tabs and fixed rows (no rename / add / hide), tables as plain cells (never JSON), a remark edit changes that row only, Value at Risk / Adjustment of Loss rows added and typed and a heading renamed, the generated request (Fire / FSR / template, zero AI) carries every edit, no Engineering FSR wording seeded, the voucher 'No' by default, the insurer warning, the Download tab's unsigned-draft notice and FINAL held back while the latest preview lists open entries |
 
 `tools/report_final_quality_offline.py [OUT_DIR]` is not a test -- it writes the STRESS
 simulated-AI Fire ILA, Engineering ILA and FSR (DOCX + PDF) for the visual gate (default
 `D:\REPORT_FINAL_QUALITY_OFFLINE_<timestamp>`), zero network.
+
+`tools/bajaj_fire_fsr_offline.py [OUT_DIR]` is not a test -- it writes the synthetic Bajaj
+General Fire FSR through the real path (as generated, and with an illustrative completed manual
+part) as DOCX + PDF + its model for the visual check (default
+`D:\BAJAJ_FIRE_FSR_OFFLINE_<timestamp>`), zero network.
+
+`tools/test_bajaj_fsr_enclosures.py` covers content classification, documentary reliance and
+source links, duplicate copies versus distinct dated JIRs, saved edits and incremental Re-Extract,
+DOCX/PDF numbering, the Word page-boundary sweep and original-anchor regression proof, unsigned
+drafts/vouchers, and affirmative insurer identity including forged-payload safeguards.
 
 `tools/report_quality_offline.py [OUT_DIR]` is not a test -- it writes the offline
 SIMULATED-AI Fire ILA (English + Hindi statement), Engineering ILA and FSR DOCX / PDF
@@ -2111,6 +2124,108 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
   documents' English spelling, else a transliteration of a clearly legible one, else the name as
   written -- never a guessed spelling.
 
+### 6.8 Fire FSR — the Bajaj General template (Cyclone-Arnab format)
+
+Department Fire, report type FSR, sub-type `fire_fsr.TEMPLATE_ID`. `backend/rag/fire_fsr.py`
+(`compose`, zero AI) builds the ONE model (`report["fire_fsr"]`) that both renderers
+(`fire_fsr_render`) print and the Builder shows (SCREEN == REPORT).
+
+- **A Fire FSR is a NAMED TEMPLATE, chosen explicitly.** The template module owns the insurer's
+  name (`fire_fsr.INSURER`, printed by THIS template only, never an API / policy value) and its
+  layout; the shared schema names the template only by its id. Any other Fire FSR sub-type is
+  refused (422 `REPORT_PROFILE_UNSUPPORTED`; the GET answers `status: unsupported`) -- no Fire
+  FSR borrows a layout. The Builder setup offers the template as an explicit choice, never
+  preselected, and is not ready without it.
+- **The layout IS the reference template**: `backend/data/templates/bajaj_fire_fsr.docx` (a byte
+  copy of `Cyclone-Arnab.docx`; the one `.gitignore` exception for a .docx) is filled by
+  `render_docx` -- every value cell overwritten, tables grown by cloning a template row, none of
+  the template's sample text ever printed; `render_pdf` draws the same rows, spans, shading and
+  banners (the template's own media) with ReportLab. `{User Need to Fill It}` (`USER_FILL`)
+  prints red in both.
+- **Survey Report Date** is the generation date in India's time (`issue_date()`), fixed in the
+  saved revision (`report["issue_date"]`): a saved report re-renders with its own date.
+- **Values**: claim no., dates of loss / intimation, policy no. / type / period, insured, the
+  contact person and number (the case record's loss contact) follow API DISPLAY PRECEDENCE as in
+  the Fire ILA. Insured's Claimed Amount is the case record's estimated loss
+  (`md_intimated_loss`); a different formal claim on record is `FSR_CLAIM_AMOUNT_DIFFERS`, never
+  printed in its place. Date of Surveyor Appointment is the appointing mail's own date
+  (`_appointment_evidence`), never the case record's intimation or survey date; none -> the slot.
+- **Bank** (`bank_evidence`, stored by `doc_repo` on every Fire build as `_fsr_bank_evidence`, no
+  re-billing, outside `source_revision`): LABELLED account numbers only, kept as exact digit
+  strings (leading zeros), from documents ranked by CONTENT (cancelled cheque > bank certificate /
+  statement > a claim document's own statement of the insured's bank details); a cheque number,
+  MICR, IFSC or customer id is never an account, and a policy's or invoice's payee details are
+  never the insured's. `bank_choice`: one account -> it; several -> the insured's unique one;
+  otherwise `FSR_BANK_ACCOUNT_CONFLICT` and the slot. No branch from a lookup; the CC limit is
+  always the surveyor's.
+- **Place of loss / PIN / risk location**: the case record's place, COMPLETED by a claim document's
+  fuller reading of the same place (no conflicting PIN / plot); a different place never prints
+  over it (`FSR_LOSS_ADDRESS_CONFLICT`). PIN: the printed place's own, else the risk location's
+  only when it is the same premises (`FSR_PIN_UNRESOLVED`). Risk Location: the policy's insured
+  premises, never an insurer office (`FSR_RISK_LOCATION_REVIEW`). Occupancy is the policy's (the
+  Fire ILA rule); Nature of Business is its own evidence-led section (`fsr_nature_of_business`);
+  neither stands in for the other.
+- **Section-wise Sum Insured**: every scheduled row of `_fire_property_schedule`, hierarchy and
+  headings kept, a sub-limit labelled and never added; the total is the policy's printed total
+  first (`FSR_SI_TOTAL_MISMATCH` when the rows disagree). The 'If any Remark' column is a
+  PRESENTATION join (`damage_remarks`): each affected-item row's recorded condition goes to the
+  ONE scheduled category its head noun names (`item_category`); an item fitting none or several
+  is `FSR_SI_REMARK_UNMAPPED`, never forced. It is never a coverage decision and never written
+  back into a policy fact; Policy Engine v1 is untouched.
+- **Narrative**: the report-type asset `FSR` (marker `bfsr-n1`, depth
+  `repo_narrative.FIRE_FSR_DEPTH`) writes the Fire narrative keys (circumstances, nature &
+  extent, cause, the semantic record, the statement) with its OWN prompts, plus
+  `fsr_nature_of_business` and `fsr_water_level`, through the Fire evidence package
+  (`render(..., fsr=True)`, `RESPONSIBILITY_FSR`: no Observations section, visit-wise findings in
+  Nature & Extent), the full Fire guard (`narrative_guard.FIRE_FSR_GUARD_ORDER`) and the Fire
+  consistency check over its own sections (`release.narrative_consistency`, surveyor-only). The
+  statement is transcribed, never printed: its facts reach Circumstances only attributed. Every
+  Fire ILA prompt stays byte-identical. An affected item (its head noun) or a recorded quantity the Nature &
+  Extent never states is `FSR_NATURE_EXTENT_INCOMPLETE` (`nature_extent_gaps`, surveyor-only, the text never
+  rewritten).
+- **Water level** is a located-evidence section (`fire_sections` topic `water`; never a policy
+  page): a value only as a record states it (measurement, unit, place, who and when), a
+  conversion marked derived, never 'Nil', never from photographs; nothing located -> blank.
+- **The surveyor's part** (`MANUAL_KEYS`: report received date, CC limit, liability, dead stock,
+  salvage, Value at Risk, adequacy, hypothecation clause, endorsements, Adjustment of Loss + net,
+  remark, surveyor name, the voucher's entries) is never derived, never AI, never
+  overwritten by a Re-Extract; the adjustment table's headings are editable (the template's
+  placeholder heading starts blank). Derived rows (`DERIVED_KEYS`) follow the facts while
+  untouched (`_fire_seed`) and print as typed once edited.
+- **Enclosures** are derived from printed facts' provenance and located narrative support, never
+  from the upload inventory. Content supplies professional names; internal source filenames remain
+  linked. Copies group once, distinct dates/quantities and later pages prevent false duplicates.
+  An edited list retains its order, names, additions and deletions (including blank or Nil);
+  Re-Extract adds a newly relied-upon kind under the recorded merge basis and names it for review.
+- **Claim Discharge cum Satisfaction Voucher**: the template's own last page, printed ONLY when the
+  surveyor includes it (`bfsr_voucher_include` 'Yes'; blank = excluded), prefilled with the claim and
+  policy numbers only; the settlement amount, loss and date are the surveyor's; no signature, seal
+  or acceptance is ever filled.
+- **The insurer this format prints vs the policy's own** (`insurer_check`): the case record's and the
+  primary policy documents' insurer readings (`_party_candidates`, the policy particulars; a related
+  policy never) are compared against the template's legal name and its recorded former
+  Bajaj Allianz General Insurance Company Limited name. Shared branding alone never matches
+  a life insurer, broker or other entity.
+  Another insurer -> ONE critical `FACT_CONFLICT: insurer (report format / policy)` note, joined to
+  the generation's release gate from the server's own copy before any edit (a posted copy never
+  clears it) and to the Builder's material conflicts; a FINAL issue waits for the surveyor's
+  affirmative, documented, attributed confirmation of this insurer; acknowledging an unresolved
+  mismatch never opens this gate. No reading -> `FSR_INSURER_UNCONFIRMED`, also blocking FINAL
+  from the server's evidence even if a Builder post supplies an insurer. The GET read carries
+  `fsr_insurer` (top level, never a field) for the Builder's warning.
+- **Seal and signature only on a complete FINAL issue**: the template's AKG seal / signature
+  artwork (`fire_fsr_render.STAMP_MEDIA`) prints only when `model["seal"]` -- the release state is
+  FINAL and `release_blockers` is empty (every red slot, the Value at Risk total, the four adequacy
+  cells, the Net Adjusted Loss and >= 1 enclosure filled; 'Nil' / 'Not applicable' count). A draft
+  keeps the sign-off layout with the stamp area empty and its DOCX does not carry the image. A FINAL
+  request with blockers is refused with 409 `FSR_FINAL_INCOMPLETE` (`fsr_blockers`) before anything
+  is written; a draft records them (`release.fsr_blockers`, `DRAFT_ASSESSMENT_INCOMPLETE`,
+  `seal_applied`). The Builder holds FINAL back while the latest preview lists blockers.
+  The sign-off row cannot split; the artwork is anchored in Authorised Signatory with the
+  reference geometry re-expressed against that paragraph. PDF uses matching offsets beside
+  both signatory/company lines, never over text or the footer.
+- `FSR_` notes are surveyor-only (`_coverage_notes`), never printed.
+
 ## 7. Extraction rules
 
 - **Nothing is truncated.** A long document is read in overlapping PAGE WINDOWS
@@ -2527,8 +2642,13 @@ redirects persistence, and installs an audit-hook network/live-write guard. Safe
 refusals fail the suite. Logs, durations, failed-check counts and slowest suites are
 saved under `audit/validation`. Never interpret an exit-code-only suite as a known
 number of assertions. The synthetic corpus uses scripted model output and does
-not certify real OCR/model accuracy. Fire FSR and Marine FSR remain unimplemented;
-unsupported layouts must never borrow another department's schema silently.
+not certify real OCR/model accuracy. A Fire FSR exists only as a named template (§6.8)
+and Marine FSR remains unimplemented; unsupported layouts must never borrow another
+department's schema silently. The sandbox reads tiktoken's encoding from the copy an
+installed dependency ships (`TIKTOKEN_CACHE_DIR`), never the OS-purged download cache.
+Optional private frozen Fire snapshots under `tools/fixtures/fire_ila_20261022` and
+`tools/fixtures/fire_targeted_20261023` are excluded from this copy; their existing
+absence paths report skipped snapshot checks. Preserve those local files outside Git.
 
 **Marine cargo ILA** (department Marine, sub-type Cargo, `report_schema.ILA_MARINE`)
 is its own profile: the common sections plus SHIPMENT PARTICULARS
