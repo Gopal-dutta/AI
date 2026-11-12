@@ -351,6 +351,46 @@ def display_count_units(value: str) -> str:
                   replace, value, flags=re.I)
 
 
+def consolidate_book_rows(rows: List[Dict[str, Any]], fields: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Presentation only. Keep every source cell; never sum overlapping inventories.
+
+    A total already recorded as a separate JIR row remains separate. No total
+    (including a case-specific expected count) is manufactured from title rows.
+    Manual tables do not call this function.
+    """
+    from backend.rag.fire_coverage import book_stock_evidence
+    groups = {}
+    for i, row in enumerate(rows):
+        if book_stock_evidence(fields, row.get("item")) and not re.search(
+                r"\b(?:total|all books|books presented)\b", str(row.get("item") or ""), re.I):
+            key = (row.get("source_document"), row.get("category"), row.get("verification_status"))
+            groups.setdefault(key, []).append(i)
+    replacements, skipped = {}, set()
+    for indices in groups.values():
+        if len(indices) < 4:
+            continue
+        members = [dict(rows[i]) for i in indices]
+        conditions = list(dict.fromkeys(str(r.get("condition") or "").strip() for r in members if r.get("condition")))
+        replacements[indices[0]] = dict(members[0], item="Book stock", specification=(
+            "%d title entries; individual descriptions and quantities retained in the source inventory." % len(members)),
+            quantity="As detailed in source inventory", quantity_raw="", unit_raw="",
+            condition="; ".join(conditions), source_rows=members,
+            source_row_ids=[r.get("row_id") for r in members], row_id="books:" + str(members[0].get("row_id") or indices[0]))
+        try:
+            count = json.loads(fields.get("_fire_book_count") or "{}")
+        except (TypeError, ValueError):
+            count = {}
+        count = count if isinstance(count, dict) else {}
+        has_total_row = any(re.search(r"\b(?:total|all books|books presented)\b", str(r.get("item") or ""), re.I)
+                            and book_stock_evidence(fields, r.get("item")) for r in rows)
+        if (len(groups) == 1 and not has_total_row and count.get("state") == "SOURCE_VERIFIED"
+                and isinstance(count.get("count"), int) and count["count"] > 0):
+            replacements[indices[0]]["quantity"] = "%s books (JIR record)" % format(count["count"], ",")
+            replacements[indices[0]]["count_evidence"] = count
+        skipped.update(indices[1:])
+    return [replacements.get(i, r) for i, r in enumerate(rows) if i not in skipped]
+
+
 def rows_from_source(src_rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Canonical table rows from structured source rows, in source order. The group
     shown is the source's own heading; when the heading does not state the rows'

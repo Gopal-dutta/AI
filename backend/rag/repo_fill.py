@@ -4966,6 +4966,15 @@ def fire_read_evidence(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[
     from backend.rag.narrative_guard import _PERIL_CAUSE
     from backend.rag.loc_match import location_match
     steps = []
+    from backend.rag.fire_coverage import verified_book_count
+    count = verified_book_count(repo)
+    stored_count = _json_or(fields.get("_fire_book_count"))
+    stored_count = stored_count if isinstance(stored_count, dict) else {}
+    if count:
+        count["source_revision"] = str(fields.get("source_revision") or "")
+        fields["_fire_book_count"] = json.dumps(count, ensure_ascii=False)
+    elif "_page_kinds" in repo or stored_count.get("source_revision") != str(fields.get("source_revision") or ""):
+        fields.pop("_fire_book_count", None)
     try:
         rows = _fire_source_item_rows(repo, fields, prov)
         if rows:

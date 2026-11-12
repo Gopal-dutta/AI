@@ -111,7 +111,9 @@ def _cache_get(key: str) -> Optional[dict]:
         if os.path.exists(fp):
             with open(fp, encoding="utf-8") as f:
                 d = json.load(f)
-                return d if isinstance(d.get("pages"), list) else None
+                pages = d.get("pages")
+                return d if isinstance(pages, list) and pages and all(
+                    isinstance(p, str) and p.strip() for p in pages) else None
     except Exception:
         pass
     return None

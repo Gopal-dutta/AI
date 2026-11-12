@@ -887,6 +887,12 @@ _INVENTORY: Dict[str, Dict[str, str]] = {}
 _pages_memo_lock = threading.Lock()
 
 
+def _source_read_incomplete(notes) -> bool:
+    return any(str(note).split(":", 1)[0] in {
+        "OCR_PAGE_MISSING", "OCR_TIMEOUT", "OCR_PAGE_FAILED", "OCR_EMPTY_RESPONSE",
+        "SOURCE_UNREADABLE", "PAGES_NOT_READ", "OCR_PAGE_ALIGNMENT_UNCERTAIN"} for note in notes or [])
+
+
 def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -> List[Tuple[str,int,str]]:
     import glob as _glob
     pages: List[Tuple[str,int,str]] = []
@@ -945,7 +951,7 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
             if not sel or os.path.basename(_p).lower() in sel}
     with _pages_memo_lock:
         _hit = _PAGES_MEMO.get(_sig)
-        if _hit is not None:
+        if _hit is not None and not _source_read_incomplete(_PAGES_COV_MEMO.get(_sig)):
             _cached_cov = _PAGES_COV_MEMO.get(_sig) or []
             _PAGE_KINDS[session_id] = _PAGES_KIND_MEMO.get(_sig) or {}
             _INVENTORY[session_id] = dict(_inv)
@@ -960,8 +966,11 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
         _ext = os.path.splitext(fn)[1].lower()
         if _ext == ".pdf":
             try:
-                from backend.ocr.engine import extract_pdf_text
+                from backend.ocr.engine import extract_pdf_text, page_failures
                 res = extract_pdf_text(p) or {}
+                for failure in page_failures(res):
+                    _cov.append("%s: %s page %s - transcription unavailable (%s); source review required" % (
+                        failure["code"], fn, failure["page"] or "unknown", failure["method"]))
                 _tp = int(res.get("truncated_pages") or 0)
                 if _tp > 0:
                     _cov.append(
@@ -1031,9 +1040,10 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
             _PAGES_MEMO.clear()
             _PAGES_COV_MEMO.clear()
             _PAGES_KIND_MEMO.clear()
-        _PAGES_MEMO[_sig] = list(pages)
-        _PAGES_COV_MEMO[_sig] = list(_cov)
-        _PAGES_KIND_MEMO[_sig] = kinds
+        if not _source_read_incomplete(_cov):
+            _PAGES_MEMO[_sig] = list(pages)
+            _PAGES_COV_MEMO[_sig] = list(_cov)
+            _PAGES_KIND_MEMO[_sig] = kinds
         _PAGE_KINDS[session_id] = kinds
         _INVENTORY[session_id] = dict(_inv)
     return pages

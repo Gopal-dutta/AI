@@ -269,9 +269,22 @@ def _prose_of(keys) -> List[str]:
 
 
 def _finished(vals: Dict[str, Any], keys) -> bool:
-    """A FINISHED asset: its completion marker beside at least one written prose section of
-    `keys` -- a marker alone is what a generation the provider never completed used to leave."""
+    """A marked asset with usable prose; Fire ILA requires every core section.
+
+    Optional sections may legitimately have no source evidence.
+    """
     prose = _prose_of(keys)
+    if "fire_pp_cause" in keys:
+        from backend.rag.fire_narrative_completeness import unusable
+        required = {"fire_circumstances", "fire_nature_extent", "fire_observations", "fire_pp_cause"}.intersection(keys)
+        if vals.get(GENERATION_FAILED_KEY) or any(unusable(vals.get(k)) for k in required):
+            return False
+        if "fire_semantic" in keys:
+            try:
+                if not isinstance(json.loads(vals.get("fire_semantic") or "null"), dict):
+                    return False
+            except (TypeError, ValueError):
+                return False
     return bool(str(vals.get(NARRATIVE_ASSET_KEY) or "").strip()) and (
         not prose or any(str(vals.get(k) or "").strip() for k in prose))
 
@@ -410,6 +423,8 @@ def _write_narrative_asset(session_id: str, report_type: str,
     payload = {k: str(fields[k]) for k in keys if str(fields.get(k) or "").strip()}
     payload[NARRATIVE_ASSET_KEY] = str(fields.get(NARRATIVE_ASSET_KEY) or "")
     payload['source_revision'] = str(fields.get('source_revision') or '')
+    if fields.get("_narrative_status"):
+        payload["_narrative_status"] = fields["_narrative_status"]
     # the survey visits it was written from (a two-or-more-visit case re-reads it by them)
     payload[VISITS_BASIS_KEY] = visits_basis(fields)
     _archive_narrative_asset(session_id, report_type, "replaced by a new generation")
@@ -544,8 +559,8 @@ def _gen_report_narrative(req: "ReportRequest", fields: Dict[str, Any],
                           keys, depth: str) -> Dict[str, Any]:
     """Generate the report-type-specific narrative for the report being made.
 
-    Returns {"fields": {...}, "detailed_observations": {...}} or {} when the
-    repo pipeline is off or no repo exists on disk. Never fabricates.
+    Returns fields and section failures, including unavailable source evidence.
+    The disabled legacy pipeline returns {}. Never fabricates.
     """
     _req_dept = getattr(req, "department", "") or ""
     if (os.getenv("USE_REPO_PIPELINE", "false").lower() != "true"
@@ -560,10 +575,15 @@ def _gen_report_narrative(req: "ReportRequest", fields: Dict[str, Any],
         from backend.rag.repo_narrative import generate_narrative
         from backend.llm.router import get_router
         repo = load_repo(req.session_id)
-        if not repo:
+        if not repo or not (repo.get("_cache_bundle") or any(
+                isinstance(d, dict) and d.get("fields") for d in (repo.get("documents") or {}).values())):
             log.info("narrative gen skipped — no repo on disk for %s",
                      req.session_id)
-            return {}
+            reason = ("OCR_SOURCE_INCOMPLETE" if re.search(r"OCR_(?:PAGE_|EMPTY_|TIMEOUT)|SOURCE_UNREADABLE",
+                       str(fields.get("_coverage_notes") or "")) else
+                      "SOURCE_REPOSITORY_MISSING" if not repo else "MISSING_SOURCE_EVIDENCE")
+            return {"fields": {}, "failed": list(keys),
+                    "failure_reasons": {k: reason for k in keys}}
         repo["_department"] = getattr(req, "department", "") or "Engineering"
         # the statement path reads the statement document's stored pages (the OCR
         # cache of this case's own upload, never a new OCR run)
@@ -578,6 +598,7 @@ def _gen_report_narrative(req: "ReportRequest", fields: Dict[str, Any],
                     _dept) or {}).get("field_provenance") or {})
             except Exception:
                 repo["_prov"] = {}
+        # Fire ILA retains validated successes as a separate incomplete asset.
         return generate_narrative(
             repo, fields, get_router(), sub_type=req.sub_type,
             cache_bundle=repo.get("_cache_bundle", ""),
@@ -585,7 +606,9 @@ def _gen_report_narrative(req: "ReportRequest", fields: Dict[str, Any],
         ) or {}
     except Exception as e:
         log.warning("narrative generation failed (keeping existing): %s", e)
-        return {}
+        from backend.rag.narrative_status import exception_kind
+        return {"fields": {}, "failed": list(keys),
+                "failure_reasons": {k: exception_kind(e) + ":" + type(e).__name__ for k in keys}}
 
 
 def _keep_complete_statement(new: Dict[str, Any], held: Dict[str, Any]) -> None:
@@ -1004,6 +1027,66 @@ def fire_review_items(session_id: str, fields: Dict[str, Any], prov: Optional[Di
     return confirmation_status(view, view.get(CONFIRMATIONS_KEY), review=items)["review"]
 
 
+def _partial_value_usable(key, value):
+    if key in _JSON_PAYLOAD_KEYS:
+        try:
+            return isinstance(json.loads(value), dict if key == "fire_semantic" else (dict, list))
+        except (ValueError, TypeError):
+            return False
+    from backend.rag.fire_narrative_completeness import unusable
+    return not unusable(value)
+
+
+def _read_partial_narrative(session_id, rtype, fields, prov, keys):
+    """Reuse only validated successes of an unfinished Fire ILA on this evidence."""
+    if "fire_pp_cause" not in keys:
+        return {}
+    if not str(fields.get("source_revision") or "").strip():
+        return {}
+    try:
+        with open(_narrative_asset_path(session_id, rtype), encoding="utf-8") as stream:
+            record = json.load(stream)
+        partial = record.get("_partial_narrative") or {}
+        if (partial.get("source_revision") != str(fields.get("source_revision") or "")
+                or partial.get("rules") != narrative_marker(rtype, "Fire")):
+            return {}
+        values = {k: v for k, v in (partial.get("fields") or {}).items()
+                  if k in keys and _partial_value_usable(k, v)}
+        for k, v in values.items():
+            if not str(fields.get(k) or "").strip() and (prov.get(k) or {}).get("source") not in ("manual", "user", "user_saved"):
+                fields[k] = v
+                prov[k] = {"source": "ila_partial"}
+        if record.get(GENERATION_FAILED_KEY):
+            fields["_narrative_status"] = partial.get("status", "{}")
+        if partial.get("removed"):
+            fields[_NARRATIVE_REMOVED_KEY] = partial["removed"]
+        return values
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+
+
+def _save_partial_narrative(session_id, rtype, fields, prov, keys, made, failed):
+    values = {k: v for k, v in made.items() if k in keys and k not in failed
+              and str(v or "").strip() and _partial_value_usable(k, v)}
+    # A failed refresh cannot replace an earlier complete section or a manual edit.
+    for k, v in values.items():
+        if not str(fields.get(k) or "").strip() and (prov.get(k) or {}).get("source") not in ("manual", "user", "user_saved"):
+            fields[k] = v
+            prov[k] = {"source": "ila_partial"}
+    path = _narrative_asset_path(session_id, rtype)
+    from backend.rag.atomic_state import write_json
+    try:
+        with open(path, encoding="utf-8") as stream:
+            record = json.load(stream)
+        record["_partial_narrative"] = {"fields": values, "source_revision": str(fields.get("source_revision") or ""),
+                                         "rules": narrative_marker(rtype, "Fire"),
+                                         "removed": made.get(_NARRATIVE_REMOVED_KEY, ""),
+                                         "status": fields.get("_narrative_status", "{}")}
+        write_json(path, record)
+    except (OSError, ValueError, TypeError) as exc:
+        log.warning("partial narrative persist failed: %s", type(exc).__name__)
+
+
 def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
                               is_fsr, generate: bool = True) -> None:
     dept = getattr(req, "department", "") or ""
@@ -1023,13 +1106,15 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
         marker = saved.pop(NARRATIVE_ASSET_KEY, "")
         _merge_narrative_gates(fields, saved.pop('_lifecycle_gates', ''))
         for k, v in saved.items():
+            if (prov.get(k) or {}).get("source") in ("manual", "user", "user_saved"):
+                continue
             fields[k] = v
             prov[k] = {"source": f"{rtype.lower()}_saved"}
             if k in ("incident_in_brief", "our_observations", "cause_of_loss"):
                 obs[k] = v
         if marker:
-            # The asset EXISTS (its marker says so), whatever keys it left blank:
-            # it is reused, never regenerated on a read.
+            # Required sections passed _finished. Optional sections may be
+            # absent; reads reuse this asset without a paid generation.
             fields[NARRATIVE_ASSET_KEY] = marker
             return
         # An FSR's occurrence also comes out of the case-level prefetch, so a
@@ -1040,6 +1125,7 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
                       and any(str(fields.get(k, "")).strip() for k in keys)):
             return
         if not generate:
+            _read_partial_narrative(req.session_id, rtype, fields, prov, keys)
             return                    # a READ never pays for a narrative
 
     if not generate:
@@ -1055,23 +1141,46 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
                                     source_revision=str(fields.get('source_revision') or ''))
         except Exception as _e:
             log.debug("held statement not read: %s", _e)
-    narr = _gen_report_narrative(req, fields, keys,
+    partial = _read_partial_narrative(req.session_id, rtype, fields, prov, keys)
+    requested = [k for k in keys if force or k not in partial]
+    narr = _gen_report_narrative(req, fields, requested,
                                  depth="fsr" if is_fsr else "ila")
     if not narr:
-        return
+        narr = {"fields": {}, "failed": list(requested),
+                "failure_reasons": {k: "EMPTY_GENERATION_RESULT" for k in requested}}
     failed = sorted(set(narr.get("failed") or ()))
     _made = dict(narr.get("detailed_observations") or {}, **(narr.get("fields") or {}))
+    _made = dict(partial, **_made)
     _prose = _prose_of(keys)
+    if _is_fire_ila(dept, rtype):
+        from backend.rag.fire_narrative_completeness import unusable
+        reasons = narr.setdefault("failure_reasons", {})
+        for key in {"fire_circumstances", "fire_nature_extent", "fire_observations", "fire_pp_cause"}.intersection(keys):
+            if unusable(_made.get(key)):
+                failed = sorted(set(failed) | {key})
+                reasons.setdefault(key, "VALIDATION_MISSING_REQUIRED_SECTION")
+        if "fire_semantic" in keys and not _partial_value_usable("fire_semantic", _made.get("fire_semantic")):
+            failed = sorted(set(failed) | {"fire_semantic"})
+            reasons.setdefault("fire_semantic", "MALFORMED_STRUCTURED_RESPONSE")
+        from backend.rag.narrative_status import section_status
+        status = section_status(keys, _made, failed, reasons)
+        status["preliminary_reserve"] = {"state": "INTENTIONAL_MANUAL_ENTRY", "reason": "Surveyor reserve"}
+        fields["_narrative_status"] = json.dumps(status, ensure_ascii=False)
     if failed or (_prose and not any(str(_made.get(k) or "").strip() for k in _prose)):
         # CLAUDE.md §8: a section the provider never completed is MISSING. No completion
         # marker and nothing written over a saved copy -- the read names the failure, and
         # the next generation is again the surveyor's explicit action.
-        # ponytail: a partial failure discards the sections that did complete; keep them as
-        # a resumable partial asset if failures prove frequent.
+        # Fire ILA successes remain resumable on this evidence, separately from
+        # the last finished revision and without a completion marker.
         failed = failed or _prose
+        if _is_fire_ila(dept, rtype) and not _finished(fields, keys):
+            fields.pop(NARRATIVE_ASSET_KEY, None)
         log.warning("%s narrative NOT finished: the provider did not complete %s", rtype, ", ".join(failed))
         _record_generation_failure(req.session_id, rtype, fields, failed, narr.get("failure_reasons"))
+        if _is_fire_ila(dept, rtype):
+            _save_partial_narrative(req.session_id, rtype, fields, prov, keys, _made, failed)
         return failed
+    narr["fields"] = dict(partial, **(narr.get("fields") or {}))
     if held.get("fire_statement"):
         _keep_complete_statement(narr.setdefault("fields", {}), held)
     _merge_narrative_gates(fields, (narr.get("fields") or {}).get("_lifecycle_gates"))
@@ -1079,11 +1188,11 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
         fields[_NARRATIVE_REMOVED_KEY] = narr["fields"][_NARRATIVE_REMOVED_KEY]
     src = f"{rtype.lower()}_narrative"
     for k, v in (narr.get("fields") or {}).items():
-        if v and k in keys:
+        if v and k in keys and (prov.get(k) or {}).get("source") not in ("manual", "user", "user_saved"):
             fields[k] = v
             prov[k] = {"source": src}
     for k, v in (narr.get("detailed_observations") or {}).items():
-        if v and k in keys:
+        if v and k in keys and (prov.get(k) or {}).get("source") not in ("manual", "user", "user_saved"):
             obs[k] = v
             fields[k] = v
             prov[k] = {"source": src}
@@ -4536,6 +4645,7 @@ def _ear_claim_note(raw, report_type, sub_type=""):
 # the section-heading detection and the source filenames. These keys are read
 # back with json.loads, never printed, so no text normalisation belongs on them.
 _JSON_PAYLOAD_KEYS = {"si_ai_rows", "_si_deleted_keys", "_clause_candidates",
+                      "_fire_book_count", "_narrative_status",
                       "clause_selections",
                       # Fire ILA structured data (repo_fill / repo_narrative)
                       "fire_si_rows", "fire_excess_rows", "fire_property_definitions",
@@ -5785,7 +5895,7 @@ def compose_fire_ila(report: dict) -> dict:
         affected = aff_edit
     elif src_rows:
         # a reading the source cannot support prints marked, never as an established term
-        aff_rows = _AI.mark_unclear(_AI.rows_from_source(src_rows))
+        aff_rows = _AI.consolidate_book_rows(_AI.mark_unclear(_AI.rows_from_source(src_rows)), raw)
         affected = _AI.rows_to_text(aff_rows)
         if conflicts:
             affected = fire_strip_contested(affected, conflicts)
@@ -7829,6 +7939,7 @@ def _builder_handed(req: "ReportRequest", fields: Dict[str, Any],
 # nor make a record made on older evidence count. So are the Fire source review, equipment
 # evidence and property schedule the prefetch writes: an emptied echo never clears a finding.
 _SERVER_DERIVED_KEYS = frozenset({
+    "_fire_book_count", "_narrative_status",
     "fire_item_rows_source", "fire_semantic", "narrative_asset", "source_revision",
     "fire_construction_facts", "fire_newspaper_police_facts",
     "_statement_detected", "_appointment_evidence", "_incident_locations", "_claim_bill_check",

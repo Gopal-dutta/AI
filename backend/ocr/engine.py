@@ -1179,6 +1179,8 @@ def _process_page(
 
     # ── Layer 2: doctr ────────────────────────────────────────────────────────
     doctr_text, doctr_conf = "", 0.0
+    if not DOCTR_OK and _local_ocr_enabled():
+        _load_doctr()
     if DOCTR_OK:
         doctr_text, doctr_conf = _doctr_ocr_image(page_img)
 
@@ -1231,6 +1233,29 @@ def _process_page(
 
 # ── Main API ──────────────────────────────────────────────────────────────────
 
+def page_failures(result: Dict) -> List[Dict]:
+    """Conservative transcription accounting, including legacy cache entries.
+
+    Empty OCR is not proof of a blank original. Only an explicitly accepted
+    blank page may have no text without requiring source review.
+    """
+    pages = {p.get("page"): p for p in result.get("pages", []) if isinstance(p, dict)}
+    failures = []
+    for number in range(1, int(result.get("page_count") or 0) + 1):
+        page = pages.get(number)
+        method = str((page or {}).get("method") or "unknown")
+        code = ("OCR_PAGE_MISSING" if page is None else
+                "OCR_TIMEOUT" if method == "timeout" else
+                "OCR_PAGE_FAILED" if method in ("failed", "OCR_REQUIRED") else
+                "OCR_EMPTY_RESPONSE" if not str(page.get("text") or "").strip()
+                and method != "blank_verified" else "")
+        if code:
+            failures.append({"page": number, "code": code, "method": method})
+    if not pages and not failures:
+        failures.append({"page": None, "code": "SOURCE_UNREADABLE", "method": "unknown"})
+    return failures
+
+
 @SR.boundary
 def extract_pdf_text(
     pdf_path:   str,
@@ -1250,7 +1275,7 @@ def extract_pdf_text(
 
     if not force_ocr:
         c = _load_cache(pdf_path)
-        if c and not c.get("partial"):
+        if c and not c.get("partial") and not page_failures(c):
             # A cache entry written while a page cap was in force covers only
             # part of the document. Serving it now that the cap allows more
             # would make raising the cap a no-op.
@@ -1274,7 +1299,9 @@ def extract_pdf_text(
             log.warning(f"pdfplumber page count: {e}")
 
     if not page_count:
-        return {"pages":[], "full_text":"", "page_count":0, "cached":False, "elapsed_s":0}
+        return {"pages":[], "full_text":"", "page_count":0, "cached":False, "elapsed_s":0,
+                "status": "incomplete", "partial": True,
+                "page_failures": [{"page": None, "code": "SOURCE_UNREADABLE", "method": "unknown"}]}
 
     # U-5: the cap used to truncate silently — pages past it were never OCR'd,
     # never indexed and never extracted, with nothing in the result to say so.
@@ -1288,8 +1315,8 @@ def extract_pdf_text(
 
     # Warm up doctr model before batch processing — but only when local OCR is
     # actually part of the configured path.
-    if not DOCTR_OK and _local_ocr_enabled():
-        _load_doctr()
+    # Local models are loaded inside the bounded page worker, not here where
+    # a native-library/model startup could escape the page deadline.
 
     log.info(
         f"OCR v7.0: {fname} — {page_count}p | "
@@ -1300,6 +1327,13 @@ def extract_pdf_text(
     all_results: Dict[int, str] = {}
     all_methods: Dict[int, str] = {}
     _last_partial = [0.0]        # see the throttle note at the save site
+    # Digital pages need no worker/model startup. Use the same canonical
+    # routing decision as _process_page; rejected scanner text stays rejected.
+    from backend.ocr.native_pdf import inspect_pdf_routing
+    for i, route in enumerate(inspect_pdf_routing(pdf_path)["pages"][:page_count]):
+        if route["route"] == "NATIVE_ACCEPTED":
+            all_results[i] = route["native_text"]
+            all_methods[i] = "native_pdf"
 
     # ── Sarvam smart pre-pass (cloud + OCR_CLOUD_PROVIDER=sarvam only) ──────
     # Finds the scanned pages, packs ONLY those into a mini-PDF and OCRs them
@@ -1359,25 +1393,13 @@ def extract_pdf_text(
                 log.warning(f"fitz rasterize batch: {e}")
 
         workers = min(OCR_PAGE_WORKERS, len(batch_indices))
-        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
-            fmap = {
-                ex.submit(
-                    _process_page,
-                    pdf_path, i, batch_imgs.get(i), page_count, doc_id,
-                ): i
-                for i in batch_indices
-            }
-            for fut in concurrent.futures.as_completed(fmap):
-                i = fmap[fut]
-                try:
-                    idx, text, method = fut.result(timeout=OCR_PAGE_TIMEOUT)
-                    all_results[idx]  = text
-                    all_methods[idx]  = method
-                    log.info(f"  p{idx+1}: [{method}] {len(text)} chars")
-                except Exception as e:
-                    log.warning(f"  p{i+1} failed: {e}")
-                    all_results[i] = ""
-                    all_methods[i] = "failed"
+        from backend.ocr.page_workers import run_pages
+        from backend.llm.router import get_case
+        tasks = [(i, (pdf_path, i, batch_imgs.get(i), page_count, doc_id)) for i in batch_indices]
+        for idx, text, method in run_pages(tasks, workers, OCR_PAGE_TIMEOUT, case=get_case()):
+            all_results[idx] = text
+            all_methods[idx] = method
+            log.info("  p%s: [%s] %s chars", idx + 1, method, len(text))
 
         # Crash-resilience snapshot. It rewrites the WHOLE accumulated document
         # each time, so writing it after every 6-page batch is quadratic disk
@@ -1409,6 +1431,9 @@ def extract_pdf_text(
         "cached":     False,
         "elapsed_s":  round(time.time() - t0, 1),
     }
+    result["page_failures"] = page_failures(result)
+    result["partial"] = bool(result["page_failures"] or result["truncated_pages"])
+    result["status"] = "incomplete" if result["partial"] else "complete"
     _save_cache(pdf_path, result)
     total_chars = sum(p["chars"] for p in pages)
     log.info(f"OCR done: {fname} — {result['elapsed_s']}s, {total_chars} chars")

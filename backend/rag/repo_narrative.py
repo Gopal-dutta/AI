@@ -2773,7 +2773,7 @@ def generate_narrative(
                 failed.add(fkey)
                 return
             if not val:
-                if fkey in _FIRE_PROSE_KEYS:
+                if fkey in _FIRE_PROSE_KEYS or fkey == "fire_semantic":
                     failed.add(fkey)
                     failure_reasons[fkey] = "EMPTY_AFTER_POSTPROCESSING"
                 return

@@ -67,7 +67,9 @@ def assess(text, pkg):
         for row in inventory:
             words = _words(row["item"])
             name = str(row["item"])
-            if words and name not in seen and not _covered(words, narrated):
+            category_covered = (row.get("property_kind") == "book_stock" and bool(
+                re.search(r"\bbooks?\b", text["nature"], re.I)))
+            if words and name not in seen and not category_covered and not _covered(words, narrated):
                 seen.add(name)
                 yield ("DAMAGE_ITEM_NOT_NARRATED", "nature",
                        "Review whether Nature & Extent accounts for '%s' and its recorded condition/verification status."

@@ -200,9 +200,15 @@ def health_ocr():
         pymupdf_ok = False
     result = {"mode": mode, "pymupdf": pymupdf_ok}
     if mode == "cloud":
-        gcp_key = os.getenv("GOOGLE_CLOUD_VISION_API_KEY","")
-        result["google_vision"] = "key_set" if gcp_key else "key_missing"
-        result["note"] = "PyMuPDF for digital pages, Google Vision for scanned pages"
+        provider = os.getenv("OCR_CLOUD_PROVIDER", "google").strip().lower()
+        result["provider"] = provider
+        if provider == "sarvam":
+            result["sarvam"] = "key_set" if os.getenv("SARVAM_API_KEY", "").strip() else "key_missing"
+            result["note"] = "PyMuPDF for digital pages, Sarvam for scanned pages"
+        else:
+            gcp_key = os.getenv("GOOGLE_CLOUD_VISION_API_KEY", "")
+            result["google_vision"] = "key_set" if gcp_key else "key_missing"
+            result["note"] = "PyMuPDF for digital pages, Google Vision for scanned pages"
     else:
         tess = shutil.which("tesseract") is not None
         try:

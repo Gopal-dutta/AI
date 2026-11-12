@@ -37,6 +37,7 @@ tabula-py>=2.9.0
 # ── v8.0 NEW: Smart document routing ─────────────────────────
 # PyMuPDF — fast digital PDF extraction + table detection
 PyMuPDF>=1.24.0
+sarvamai==0.1.28
 
 # unstructured[pdf] — table-heavy PDF extraction (optional but recommended)
 # Install: pip install "unstructured[pdf]" --break-system-packages

@@ -458,7 +458,9 @@ def package(repo: Dict[str, Any], fields: Dict[str, Any], prov: Optional[Dict[st
         rows = _fire_source_item_rows(repo, fields, prov)
     except Exception:
         rows = []
+    from backend.rag.fire_coverage import book_stock_evidence
     inv = [{"item": r.get("item"), "specification": r.get("specification"), "quantity": r.get("quantity"),
+            "property_kind": "book_stock" if book_stock_evidence(fields, r.get("item")) else "",
             "unit": r.get("unit"), "condition": r.get("condition"), "group": r.get("group"),
             "verification_status": r.get("verification_status"), "context": r.get("context"),
             "verification_evidence": r.get("verification_evidence"), "verification_conflicted": r.get("verification_conflicted"),
@@ -1151,6 +1153,15 @@ def check(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]], fields: Di
 
     # 2 / 3. components: the table vs the inventory and the other documents' damage lists
     row_words = [_words(r.get("item")) for r in rows or [] if isinstance(r, dict)]
+    # A category summary represents its retained source rows, never an arbitrary
+    # client-supplied nested list. Rebuild the expected presentation from server
+    # evidence and accept members only when the summary itself matches it.
+    from backend.rag.affected_items import consolidate_book_rows, rows_from_source
+    expected = consolidate_book_rows(rows_from_source(_jl(fields.get("fire_item_rows_source"))), fields)
+    for summary in expected:
+        if summary.get("source_rows") and any(all(r.get(k) == summary.get(k) for k in
+                ("row_id", "item", "specification", "quantity", "condition")) for r in rows or [] if isinstance(r, dict)):
+            row_words.extend(_words(r.get("item")) for r in summary["source_rows"])
     for r in (pkg or {}).get("other_damage") or []:
         w = _words(r.get("item"))
         if w and not _covered(w, row_words):
