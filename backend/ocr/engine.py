@@ -1110,6 +1110,7 @@ def _process_page(
     page_img:    Optional[Image.Image],
     total_pages: int,
     doc_id:      str,
+    native_route: Optional[Dict] = None,
 ) -> Tuple[int, str, str]:
     """
     Full OCR pipeline for one page.
@@ -1123,7 +1124,10 @@ def _process_page(
     """
     # ── Layer 1: pdfplumber ───────────────────────────────────────────────────
     from backend.ocr.native_pdf import inspect_pdf_routing
-    route = inspect_pdf_routing(pdf_path)['pages'][page_idx]
+    # extract_pdf_text already inspected the unchanged source once. Reusing
+    # that exact decision avoids parsing an entire >8 MiB PDF in every child
+    # for every page (the content-keyed routing cache deliberately caps bytes).
+    route = native_route if native_route is not None else inspect_pdf_routing(pdf_path)['pages'][page_idx]
     if route['route'] == 'NATIVE_ACCEPTED':
         return page_idx, route['native_text'], 'native_pdf'
     # Rejected text is never a fallback transcription or a quality competitor.
@@ -1133,7 +1137,7 @@ def _process_page(
     # A full-page raster scan is NEVER a digital page, even when a scanner app
     # embedded its own (often garbage) OCR text layer — force real OCR and keep
     # the plumber text only as a last-resort fallback.
-    _is_scan = page_idx in _scanned_page_set(pdf_path)
+    _is_scan = route['route'] != 'NATIVE_ACCEPTED'
 
     if not _is_scan and _is_text_usable(plumber) and plumber_conf >= 0.6:
         return page_idx, plumber, f"plumber(conf={plumber_conf:.2f})"
@@ -1233,6 +1237,44 @@ def _process_page(
 
 # ── Main API ──────────────────────────────────────────────────────────────────
 
+def _blank_source_page(pdf_path, page_idx):
+    """Conservative source proof, independent of the provider's response.
+
+    Text, drawings, annotations, widgets or any non-white pixel rule out
+    automatic verification. In particular, faint marks are never thresholded.
+    """
+    try:
+        import fitz
+        with fitz.open(pdf_path) as doc:
+            page = doc[page_idx]
+            if (page.get_text().strip() or page.get_drawings()
+                    or next(page.annots(), None) is not None
+                    or next(page.widgets(), None) is not None):
+                return False
+            images = page.get_images(full=True)
+            if len(page.get_image_info()) > len(images):
+                return False  # inline/repeated image placement needs source review
+            for image in images:
+                if image[1] or image[4] not in (1, 8):
+                    return False
+                # Decode outside MuPDF's global image store. Creating a Pixmap
+                # for every nonblank scan retains a large decoded-image cache
+                # throughout a long document, despite closing each PDF handle.
+                encoded = doc.extract_image(image[0]).get("image")
+                if not encoded:
+                    return False
+                with Image.open(io.BytesIO(encoded)) as source:
+                    if source.mode not in ("RGB", "L", "1", "P") or "transparency" in source.info:
+                        return False
+                    with source.convert("RGB") as rgb:
+                        if any(extrema != (255, 255) for extrema in rgb.getextrema()):
+                            return False
+            rendered = page.get_pixmap(dpi=200, alpha=False)
+            return bool(rendered.samples) and np.frombuffer(rendered.samples, dtype=np.uint8).min() == 255
+    except Exception:
+        return False  # unreadable/unsupported is never proof of blankness
+
+
 def page_failures(result: Dict) -> List[Dict]:
     """Conservative transcription accounting, including legacy cache entries.
 
@@ -1330,22 +1372,28 @@ def extract_pdf_text(
     # Digital pages need no worker/model startup. Use the same canonical
     # routing decision as _process_page; rejected scanner text stays rejected.
     from backend.ocr.native_pdf import inspect_pdf_routing
-    for i, route in enumerate(inspect_pdf_routing(pdf_path)["pages"][:page_count]):
+    routes = inspect_pdf_routing(pdf_path)["pages"][:page_count]
+    for i, route in enumerate(routes):
         if route["route"] == "NATIVE_ACCEPTED":
             all_results[i] = route["native_text"]
             all_methods[i] = "native_pdf"
+        elif _blank_source_page(pdf_path, i):
+            all_results[i] = ""
+            all_methods[i] = "blank_verified"
 
     # ── Sarvam smart pre-pass (cloud + OCR_CLOUD_PROVIDER=sarvam only) ──────
     # Finds the scanned pages, packs ONLY those into a mini-PDF and OCRs them
     # in one chunked Sarvam Vision call (any Indian language, auto-detected).
     # Digital pages stay free on pdfplumber; failure -> {} -> old path runs.
-    if os.getenv("LLM_MODE", "local").lower() == "cloud":
+    if len(all_results) < page_count and os.getenv("LLM_MODE", "local").lower() == "cloud":
         try:
             from backend.ocr.sarvam_ocr import sarvam_prepass
             _unal: set = set()
-            _pre = sarvam_prepass(pdf_path, include_empty=True, unaligned=_unal)
+            _blanks = {i for i, method in all_methods.items() if method == "blank_verified"}
+            _pre = sarvam_prepass(pdf_path, include_empty=True, unaligned=_unal,
+                                  **({"skip_pages": _blanks} if _blanks else {}))
             for _pi, _pt in _pre.items():
-                if _pi < page_count:
+                if _pi < page_count and all_methods.get(_pi) != "blank_verified":
                     all_results[_pi] = _pt.strip()
                     # "sarvam_unaligned": the text is Sarvam's, but WHICH page
                     # it sits on could not be established -- reported to the
@@ -1360,62 +1408,60 @@ def extract_pdf_text(
         except Exception as _e:
             log.warning(f"Sarvam pre-pass skipped: {_e}")
 
-    for batch_start in range(0, page_count, OCR_PAGE_BATCH_SIZE):
-        batch_end     = min(batch_start + OCR_PAGE_BATCH_SIZE, page_count)
-        batch_indices = [i for i in range(batch_start, batch_end)
-                         if i not in all_results]   # skip pre-pass pages
-        if not batch_indices:
-            continue
-        log.info(f"Batch {batch_start+1}-{batch_end}/{page_count}")
+    from backend.ocr.page_workers import run_pages, PagePool
+    from backend.llm.router import get_case
+    with PagePool() as pool:
+        for batch_start in range(0, page_count, OCR_PAGE_BATCH_SIZE):
+            batch_end     = min(batch_start + OCR_PAGE_BATCH_SIZE, page_count)
+            batch_indices = [i for i in range(batch_start, batch_end)
+                             if i not in all_results]   # skip pre-pass pages
+            if not batch_indices:
+                continue
+            log.info(f"Batch {batch_start+1}-{batch_end}/{page_count}")
 
-        batch_imgs: Dict[int, Image.Image] = {}
-        if PDF2IMAGE_OK and _poppler_path:
-            kw = {"dpi": OCR_DPI, "fmt": "jpeg",
-                  "first_page": batch_start+1, "last_page": batch_end}
-            if _poppler_path:
-                kw["poppler_path"] = _poppler_path
-            try:
-                for li, im in enumerate(convert_from_path(pdf_path, **kw)):
-                    batch_imgs[batch_start + li] = im
-            except Exception as e:
-                log.warning(f"pdf2image batch: {e}")
-        if not batch_imgs:
-            # poppler-free fallback — without page images every scanned page
-            # silently degrades to the (often garbage) pdfplumber text.
-            try:
-                import fitz
-                with fitz.open(pdf_path) as _fd:
-                    for i in batch_indices:
-                        pix = _fd[i].get_pixmap(dpi=min(OCR_DPI, 200))
-                        batch_imgs[i] = Image.frombytes(
-                            "RGB", (pix.width, pix.height), pix.samples)
-            except Exception as e:
-                log.warning(f"fitz rasterize batch: {e}")
+            batch_imgs: Dict[int, Image.Image] = {}
+            if PDF2IMAGE_OK and _poppler_path:
+                kw = {"dpi": OCR_DPI, "fmt": "jpeg",
+                      "first_page": batch_start+1, "last_page": batch_end}
+                if _poppler_path:
+                    kw["poppler_path"] = _poppler_path
+                try:
+                    for li, im in enumerate(convert_from_path(pdf_path, **kw)):
+                        batch_imgs[batch_start + li] = im
+                except Exception as e:
+                    log.warning(f"pdf2image batch: {e}")
+            if not batch_imgs:
+                # poppler-free fallback — without page images every scanned page
+                # silently degrades to the (often garbage) pdfplumber text.
+                try:
+                    import fitz
+                    with fitz.open(pdf_path) as _fd:
+                        for i in batch_indices:
+                            pix = _fd[i].get_pixmap(dpi=min(OCR_DPI, 200))
+                            batch_imgs[i] = Image.frombytes(
+                                "RGB", (pix.width, pix.height), pix.samples)
+                except Exception as e:
+                    log.warning(f"fitz rasterize batch: {e}")
+            tasks = [(i, (pdf_path, i, batch_imgs.get(i), page_count, doc_id, routes[i])) for i in batch_indices]
+            for idx, text, method in run_pages(tasks, OCR_PAGE_WORKERS, OCR_PAGE_TIMEOUT, case=get_case(), pool=pool):
+                all_results[idx] = text
+                all_methods[idx] = method
+                log.info("  p%s: [%s] %s chars", idx + 1, method, len(text))
+            del tasks
+            batch_imgs.clear()
 
-        workers = min(OCR_PAGE_WORKERS, len(batch_indices))
-        from backend.ocr.page_workers import run_pages
-        from backend.llm.router import get_case
-        tasks = [(i, (pdf_path, i, batch_imgs.get(i), page_count, doc_id)) for i in batch_indices]
-        for idx, text, method in run_pages(tasks, workers, OCR_PAGE_TIMEOUT, case=get_case()):
-            all_results[idx] = text
-            all_methods[idx] = method
-            log.info("  p%s: [%s] %s chars", idx + 1, method, len(text))
-
-        # Crash-resilience snapshot. It rewrites the WHOLE accumulated document
-        # each time, so writing it after every 6-page batch is quadratic disk
-        # I/O on a long PDF (a 300-page document wrote the growing JSON 50
-        # times). Nothing depends on its freshness — the complete result is
-        # written by _save_cache below — so it is throttled by time.
-        if time.time() - _last_partial[0] >= _PARTIAL_SAVE_EVERY_S:
-            _save_partial(pdf_path, all_results, all_methods, page_count)
-            _last_partial[0] = time.time()
+            # Keep crash-resilience writes throttled across the document.
+            if time.time() - _last_partial[0] >= _PARTIAL_SAVE_EVERY_S:
+                _save_partial(pdf_path, all_results, all_methods, page_count)
+                _last_partial[0] = time.time()
 
     pages, parts = [], []
     for i in range(page_count):
         t = all_results.get(i, "").strip()
         m = all_methods.get(i, "unknown")
         pages.append({"page": i+1, "text": t, "raw_ocr_text": t, "method": m, "chars": len(t),
-                      "verification_status": "NATIVE_ACCEPTED" if m == "native_pdf" else "OCR_TRANSCRIPTION_UNVERIFIED"})
+                      "verification_status": "NATIVE_ACCEPTED" if m == "native_pdf" else
+                      "BLANK_VERIFIED" if m == "blank_verified" else "OCR_TRANSCRIPTION_UNVERIFIED"})
         if t:
             parts.append(f"[Page {i+1}]\n{t}")
 

@@ -111,8 +111,10 @@ class FireCorrections(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = str(Path(folder, "scan.pdf"))
             doc = fitz.open()
-            doc.new_page()
-            doc.new_page()
+            # This is an OCR-failure fixture, so both source pages must contain
+            # marks. Truly blank originals now correctly bypass OCR entirely.
+            doc.new_page().draw_line((20, 20), (40, 40))
+            doc.new_page().draw_line((20, 20), (40, 40))
             doc.save(path)
             doc.close()
             with patch.dict("os.environ", {"LLM_MODE": "local"}), \

@@ -28,6 +28,13 @@ def unusable(text):
                         r"<\s*(?:insert|placeholder|narrative)\b", value, re.I)))
 
 
+def incomplete_prose(text):
+    """Completion predicate; keep the original text available for manual review."""
+    return unusable(text) or bool(re.search(
+        r"\b(?:and|because|due to|subject to|including|such as|the|of|to)\s*$",
+        str(text or ""), re.I))
+
+
 def assess(text, pkg):
     """Yield (code, section, detail, evidence) for materially supported sections.
 

@@ -275,11 +275,15 @@ def _finished(vals: Dict[str, Any], keys) -> bool:
     """
     prose = _prose_of(keys)
     if "fire_pp_cause" in keys:
-        from backend.rag.fire_narrative_completeness import unusable
+        from backend.rag.fire_narrative_completeness import incomplete_prose, unusable
+        fire_ila = "fire_observations" in keys
+        core_check = incomplete_prose if fire_ila else unusable
         required = {"fire_circumstances", "fire_nature_extent", "fire_observations", "fire_pp_cause"}.intersection(keys)
-        if vals.get(GENERATION_FAILED_KEY) or any(unusable(vals.get(k)) for k in required):
+        if vals.get(GENERATION_FAILED_KEY) or any(core_check(vals.get(k)) for k in required):
             return False
-        if "fire_semantic" in keys:
+        # Historical marked prose predates semantic metadata. New generations
+        # validate semantics before marking and persist the strict contract.
+        if "fire_semantic" in keys and (not fire_ila or vals.get("fire_semantic") or vals.get("_narrative_completion_contract")):
             try:
                 if not isinstance(json.loads(vals.get("fire_semantic") or "null"), dict):
                     return False
@@ -315,8 +319,12 @@ def _record_generation_failure(session_id: str, report_type: str, fields: Dict[s
         except (OSError, ValueError):
             doc = {}
         doc = doc if isinstance(doc, dict) else {}
+        previous = {k: v for k, v in doc.items() if k != GENERATION_FAILED_KEY}
+        previous_dept = "Fire" if any(str(k).startswith("fire_") for k in previous) else ""
+        retained_completed = _finished(previous, _narrative_keys(report_type, previous_dept))
         doc[GENERATION_FAILED_KEY] = {"sections": list(failed), "at": datetime.now().isoformat(timespec="seconds"),
                                       "reasons": dict(reasons or {}),
+                                      "retained_completed_asset": retained_completed,
                                       "source_revision": str(fields.get("source_revision") or "")}
         from backend.rag.atomic_state import write_json
         write_json(path, doc)
@@ -423,6 +431,8 @@ def _write_narrative_asset(session_id: str, report_type: str,
     payload = {k: str(fields[k]) for k in keys if str(fields.get(k) or "").strip()}
     payload[NARRATIVE_ASSET_KEY] = str(fields.get(NARRATIVE_ASSET_KEY) or "")
     payload['source_revision'] = str(fields.get('source_revision') or '')
+    if "fire_pp_cause" in keys and "fire_observations" in keys:
+        payload['_narrative_completion_contract'] = 'fire_core_semantic_v1'
     if fields.get("_narrative_status"):
         payload["_narrative_status"] = fields["_narrative_status"]
     # the survey visits it was written from (a two-or-more-visit case re-reads it by them)
@@ -484,6 +494,19 @@ def _saved_narrative(session_id: str, report_type: str, keys,
     """
     out: Dict[str, str] = {}
     def current(values):
+        if "fire_pp_cause" in keys and "fire_observations" in keys:
+            completed = {k: v for k, v in values.items() if k != GENERATION_FAILED_KEY}
+            # A failed regeneration is recorded BESIDE the last finished asset.
+            # It must remain readable; a failed first attempt has no valid marker
+            # and cannot pass this check. Unmarked legacy metadata gaps are not
+            # upgraded to completed generations by ignoring their failure record.
+            failure = values.get(GENERATION_FAILED_KEY)
+            if failure:
+                retained = isinstance(failure, dict) and failure.get("retained_completed_asset") is True
+                if not _finished(completed, keys) or (not values.get("fire_semantic") and not retained):
+                    return False
+            if values.get('_narrative_completion_contract') and not _finished(completed, keys):
+                return False
         return (not source_revision or values.get('source_revision') == source_revision) and \
                _marker_ok(values.get(NARRATIVE_ASSET_KEY), report_type, department) and \
                (visits is None or _copy_visits_basis(values) == visits)
@@ -1116,6 +1139,11 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
             # Required sections passed _finished. Optional sections may be
             # absent; reads reuse this asset without a paid generation.
             fields[NARRATIVE_ASSET_KEY] = marker
+            if _is_fire_ila(dept, rtype) and not fields.get("fire_semantic"):
+                fields["_coverage_notes"] = _replace_notes(fields.get("_coverage_notes"),
+                    ("LEGACY_NARRATIVE_METADATA_GAP",), [
+                    "LEGACY_NARRATIVE_METADATA_GAP: completed historical prose reused unchanged; "
+                    "semantic metadata is absent and remains subject to source review."])
             return
         # An FSR's occurrence also comes out of the case-level prefetch, so a
         # first FSR needs no call. An ILA's does not exist until it is asked
@@ -1153,10 +1181,10 @@ def _resolve_narrative_locked(req, fields, prov, obs, rtype, force, keys,
     _made = dict(partial, **_made)
     _prose = _prose_of(keys)
     if _is_fire_ila(dept, rtype):
-        from backend.rag.fire_narrative_completeness import unusable
+        from backend.rag.fire_narrative_completeness import incomplete_prose
         reasons = narr.setdefault("failure_reasons", {})
         for key in {"fire_circumstances", "fire_nature_extent", "fire_observations", "fire_pp_cause"}.intersection(keys):
-            if unusable(_made.get(key)):
+            if incomplete_prose(_made.get(key)):
                 failed = sorted(set(failed) | {key})
                 reasons.setdefault(key, "VALIDATION_MISSING_REQUIRED_SECTION")
         if "fire_semantic" in keys and not _partial_value_usable("fire_semantic", _made.get("fire_semantic")):

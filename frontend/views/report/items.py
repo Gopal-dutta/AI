@@ -11,6 +11,7 @@ does not print); the Builder always offers the four editable cells.
 from __future__ import annotations
 
 import json
+import copy
 
 import streamlit as st
 
@@ -35,8 +36,53 @@ def rows_of(raw) -> list:
 def view(raw) -> list:
     """[(S. No., item, specification, quantity, condition)] as the surveyor sees
     them -- plain values, no JSON. Pure, so the no-JSON contract is testable."""
-    return [(str(i + 1),) + tuple(str(r.get(f) or "") for f, _ in CELLS)
-            for i, r in enumerate(rows_of(raw))]
+    result = []
+    for i, row in enumerate(rows_of(raw)):
+        result.append((str(i + 1),) + tuple(str(row.get(f) or "") for f, _ in CELLS))
+        for j, child in enumerate(source_view(row)):
+            result.append((f"{i + 1}.{j + 1}",) + tuple(str(child.get(f) or "") for f, _ in CELLS))
+    return result
+
+
+def source_view(row) -> list:
+    """Effective child cells; originals/provenance remain immutable in source_rows."""
+    edits = row.get("source_row_edits") or {}
+    result = []
+    for i, original in enumerate(row.get("source_rows") or []):
+        if not isinstance(original, dict):
+            continue
+        identity = str(original.get("row_id") or f"source-position-{i}")
+        child = dict(original)
+        child.update({k: v for k, v in (edits.get(identity) or {}).items()
+                      if k in dict(CELLS) or k == "verification_status"})
+        child["_edit_identity"] = identity
+        result.append(child)
+    return result
+
+
+def with_source_edit(row, identity, values):
+    """Store surveyor corrections separately; never promote children into totals."""
+    out = copy.deepcopy(row)
+    original = next((r for i, r in enumerate(out.get("source_rows") or [])
+                     if isinstance(r, dict) and str(r.get("row_id") or f"source-position-{i}") == identity), None)
+    if original is None:
+        return out
+    edits = out.setdefault("source_row_edits", {})
+    delta = dict(edits.get(identity) or {})
+    for field in list(dict(CELLS)) + ["verification_status"]:
+        if field in values:
+            value = str(values[field] or "")
+            if value == str(original.get(field) or ""):
+                delta.pop(field, None)
+            else:
+                delta[field] = value
+    if delta:
+        edits[identity] = delta
+    else:
+        edits.pop(identity, None)
+    if not edits:
+        out.pop("source_row_edits", None)
+    return out
 
 
 def with_edit(rows: list, i: int, values: dict) -> list:
@@ -102,7 +148,29 @@ def editor(ctx, key: str, label: str, section: str) -> None:
         if cs[4].button("Remove", key=f"_ai_del_{i}_g{gen}", type="tertiary",
                         help=f"Remove row {i + 1}"):
             save(without(rows, i))
-        new_rows.append(with_edit([row], 0, vals)[0])
+        edited_row = with_edit([row], 0, vals)[0]
+        if row.get("source_rows"):
+            with st.expander(f"Source inventory for row {i + 1} ({len(row['source_rows'])} entries)"):
+                st.caption("Corrections are saved separately from the original evidence. "
+                           "Source entries are not counted again or expanded in the printed report. "
+                           "Review the summary quantity separately when correcting a source quantity.")
+                for j, child in enumerate(source_view(row)):
+                    identity = child["_edit_identity"]
+                    original = row["source_rows"][j]
+                    st.caption(f"{identity} | {child.get('source_document', '')} | "
+                               f"Page {child.get('source_page', '')} | "
+                               f"Original verification: {original.get('verification_status', '')}")
+                    st.caption("Original reading: " + " | ".join(
+                        str(original.get(f) or "") for f, _ in CELLS))
+                    if original.get("quantity_raw") or original.get("unit_raw"):
+                        st.caption("Source quantity / unit: " + str(original.get("quantity_raw") or "")
+                                   + " / " + str(original.get("unit_raw") or ""))
+                    child_values = {}
+                    for f, heading in CELLS + (("verification_status", "Verification status (surveyor correction)"),):
+                        child_values[f] = st.text_input(heading, value=str(child.get(f) or ""),
+                            key=f"_ai_source_{i}_{j}_{f}_g{gen}")
+                    edited_row = with_source_edit(edited_row, identity, child_values)
+        new_rows.append(edited_row)
     if not rows:
         st.caption("No affected item. Add one by hand.")
     if st.button("Add row", key=f"_ai_add_g{gen}"):

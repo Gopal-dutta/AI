@@ -51,6 +51,8 @@ VERSION = "bfsr2"                                   # bfsr2: the seal, the FINAL
 MODEL_KEY = "fire_fsr"
 INSURER = "Bajaj General Insurance Limited"         # this template only; never an API / policy value
 USER_FILL = "{User Need to Fill It}"
+# Approved only for evidence-supported Cyclone Arnab flood claims.
+CAUSE_TEXT = "Flood caused due to Cyclone Arnab"
 CLOSING = "This report is issued subject to Policy terms & conditions."
 SIGNATORY_FIRM = "For: AKG INSURANCE SURVEYOR AND LOSS ASSESSORS PVT. LTD."
 IST = timezone(timedelta(hours=5, minutes=30))      # India has no DST: a fixed offset is exact
@@ -1326,6 +1328,29 @@ def _filled(rows: List[Dict[str, str]]) -> List[Dict[str, str]]:
     return [r for r in rows if any(v for v in r.values())]
 
 
+def cause_of_loss_text(raw: Dict[str, Any]) -> str:
+    """Bajaj profile only: preserve the case's cause; Arnab is never a default.
+
+    Use the existing document-before-case precedence. The approved wording is
+    selected only when that source identifies both the event and flood peril.
+    Missing or qualified/conflicting evidence is never completed from a template.
+    The existing derived-field mechanism still owns surveyor edits.
+    """
+    from backend.rag.fire_narrative_completeness import unusable
+    from backend.rag.narrative_guard import perils_of
+    text = next((_s((raw or {}).get(k)) for k in
+                 ("_fire_documented_cause", "cause_of_loss_short", "cause_of_loss_brief")
+                 if not unusable((raw or {}).get(k))), "")
+    if (re.search(r"\bCyclone\s+Arnab\b", text, re.I)
+            and re.search(r"\bflood\w*\b|\binundat\w*\b", text, re.I)
+            and all(name.casefold() == "arnab" for name in re.findall(r"\bCyclone\s+(\w+)", text, re.I))
+            and not re.search(r"\b(?:not|no|unconfirmed|unverified|disputed|denied|unrelated)\b", text, re.I)
+            and perils_of(raw) <= {"flood", "storm"}):
+        return CAUSE_TEXT
+    return text
+
+
+
 def compose(report: Dict[str, Any]) -> Dict[str, Any]:
     """The complete Bajaj General Fire FSR model + its provenance. Pure; zero AI. Every value the
     report prints, the Builder key it comes from, and the surveyor-only notes (never printed)."""
@@ -1548,7 +1573,14 @@ def compose(report: Dict[str, Any]) -> Dict[str, Any]:
     # ── Survey particulars (second part) ─────────────────────────────────────
     nob = prose(NATURE_OF_BUSINESS_KEY, "Nature of Business", "NATURE OF BUSINESS")
     circ = prose("fire_circumstances", "Circumstances of Loss", "CIRCUMSTANCES OF LOSS")
-    cause = prose("fire_pp_cause", "Cause of Loss", "CAUSE OF LOSS")
+    recorded_cause = cause_of_loss_text(raw)
+    if edited("bfsr_cause") or (recorded_cause == CAUSE_TEXT and not typed("fire_pp_cause")):
+        cause = derived("bfsr_cause", recorded_cause, "Cause of Loss",
+                        "CLAIM DOCUMENT" if raw.get("_fire_documented_cause") or raw.get("cause_of_loss_short")
+                        else "CASE RECORD", "source-supported Cyclone Arnab wording")
+    else:
+        # Retain the committed narrative/manual path for every other claim.
+        cause = prose("fire_pp_cause", "Cause of Loss", "CAUSE OF LOSS")
     ned = prose("fire_nature_extent", "Nature & Extent of Damage", "NATURE & EXTENT OF DAMAGE",
                 "NATURE AND EXTENT OF DAMAGE")
     for gap in nature_extent_gaps(ned, items):

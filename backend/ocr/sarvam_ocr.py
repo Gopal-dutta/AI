@@ -460,7 +460,7 @@ def sarvam_ocr_pdf(pdf_path: str, language: Optional[str] = None,
 
 @SR.boundary
 def sarvam_prepass(pdf_path: str, include_empty: bool = False,
-                   unaligned: Optional[set] = None) -> Dict[int, str]:
+                   unaligned: Optional[set] = None, skip_pages: Optional[set] = None) -> Dict[int, str]:
     """SMART PRE-PASS for engine.extract_pdf_text (cloud+sarvam mode).
 
     1. pdfplumber finds which pages already have usable digital text (free).
@@ -472,6 +472,8 @@ def sarvam_prepass(pdf_path: str, include_empty: bool = False,
        can record the attempt and avoid buying the identical page OCR again.
        `unaligned`, when given, receives the ORIGINAL page indices whose OCR
        page placement is uncertain (sarvam_ocr_pdf).
+       `skip_pages` contains zero-based pages independently verified blank by
+       the engine. They are not submitted or charged again during a retry.
 
     Any failure returns {} — the engine then falls back to its existing
     per-page Google/local pipeline, so indexing never dies.
@@ -481,7 +483,7 @@ def sarvam_prepass(pdf_path: str, include_empty: bool = False,
     if SR.enabled():
         from backend.ocr.sarvam_doc_ai import extract_document
         return {p['page']-1: p['text'] for p in extract_document(pdf_path)['pages']
-                if p['method'] == 'sarvam_doc_ai'}
+                if p['method'] == 'sarvam_doc_ai' and p['page']-1 not in (skip_pages or set())}
     if not _api_key():
         return {}
     try:
@@ -503,6 +505,8 @@ def sarvam_prepass(pdf_path: str, include_empty: bool = False,
     try:
         with pdfplumber.open(pdf_path) as pdf:
             for i, pg in enumerate(pdf.pages):
+                if i in (skip_pages or set()):
+                    continue
                 try:
                     t = (pg.extract_text() or "").strip()
                 except Exception:
