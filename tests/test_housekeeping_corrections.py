@@ -21,6 +21,75 @@ import run_validation as runner
 
 
 class CorrectionsTests(unittest.TestCase):
+    def test_accounting_propagates_real_errors_and_preserves_open_database(self):
+        import sqlite3
+        from _test_workspace import tree_bytes, reject_links
+        with TestWorkspace('correction-active-database') as work:
+            root=work.path/'db-fixture'
+            root.mkdir()
+            database=root/'active.sqlite'
+            with contextlib.closing(sqlite3.connect(database)) as connection:
+                connection.execute('CREATE TABLE evidence (value TEXT)')
+                connection.execute("INSERT INTO evidence VALUES ('verified')")
+                before=database.read_bytes()
+                self.assertGreater(tree_bytes(root),0)
+                self.assertEqual(connection.execute('SELECT value FROM evidence').fetchone()[0],'verified')
+                self.assertEqual(database.read_bytes(),before)
+                self.assertTrue(database.exists())
+                original_lstat=Path.lstat
+                original_stat=Path.stat
+                for error in (PermissionError('denied'),OSError(5,'I/O failure')):
+                    def failing_lstat(path,*args,**kwargs):
+                        if path==database:raise error
+                        return original_lstat(path,*args,**kwargs)
+                    with self.subTest(error=type(error).__name__,phase='link-check'), \
+                         mock.patch.object(Path,'lstat',failing_lstat):
+                        with self.assertRaises(type(error)):reject_links(database)
+                    calls=[]
+                    def failing_stat(path,*args,**kwargs):
+                        if path==database and kwargs.get('follow_symlinks',True):
+                            calls.append(path)
+                            if len(calls)==3:raise error
+                        return original_stat(path,*args,**kwargs)
+                    with self.subTest(error=type(error).__name__,phase='size'), \
+                         mock.patch.object(Path,'stat',failing_stat):
+                        with self.assertRaises(type(error)):tree_bytes(root)
+                    with self.subTest(error=type(error).__name__,phase='directory-scan'), \
+                         mock.patch('os.scandir',side_effect=error):
+                        with self.assertRaises(type(error)):tree_bytes(root)
+                self.assertTrue(database.exists())
+                self.assertEqual(connection.execute('SELECT value FROM evidence').fetchone()[0],'verified')
+
+    def test_budget_scan_tolerates_unlinked_temporary_journal(self):
+        from _test_workspace import tree_bytes
+        with TestWorkspace('correction-vanishing-journal') as work:
+            root = work.path/'journal-fixture'
+            root.mkdir()
+            victim = root/'storage.sqlite-journal'
+            stable = root/'stable.bin'
+            stable.write_bytes(b'kept')
+            original_stat = Path.stat
+            original_lstat = Path.lstat
+            # Both actual races: exists -> lstat and is_file -> final size stat.
+            for phase in ('lstat', 'size'):
+                victim.write_bytes(b'transient')
+                calls = []
+                def racing_lstat(path, *args, **kwargs):
+                    if path == victim and phase == 'lstat':
+                        victim.unlink()
+                    return original_lstat(path, *args, **kwargs)
+                def racing_stat(path, *args, **kwargs):
+                    if path == victim and kwargs.get('follow_symlinks', True):
+                        calls.append(path)
+                        if phase == 'size' and len(calls) == 3:
+                            victim.unlink()
+                    return original_stat(path, *args, **kwargs)
+                with self.subTest(phase=phase), mock.patch.object(Path,'lstat',racing_lstat), \
+                     mock.patch.object(Path,'stat',racing_stat):
+                    self.assertEqual(tree_bytes(root),4)
+                self.assertFalse(victim.exists())
+                self.assertEqual(stable.read_bytes(),b'kept')
+
     def test_existing_lock_repaired_without_replacement(self):
         with TestWorkspace('correction-lock') as work:
             lock = work.path/'.allocation.lock'

@@ -87,19 +87,30 @@ def reject_links(path):
     """Check every existing ancestor, including Windows junctions."""
     for item in (path, *path.parents):
         if item.exists() or item.is_symlink():
-            info = item.lstat()
+            try:
+                info = item.lstat()
+            except FileNotFoundError:
+                # A live test can unlink a temporary journal after exists().
+                # Continue checking the remaining ancestors for links.
+                continue
             if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
                 raise ValueError('Linked/reparse path refused: ' + str(item))
 
 
 def tree_bytes(path):
+    def scan_error(error):
+        if not isinstance(error, FileNotFoundError):
+            raise error  # os.walk otherwise silently ignores unreadable directories.
     total = 0
-    for folder, dirs, files in os.walk(path, followlinks=False):
+    for folder, dirs, files in os.walk(path, followlinks=False, onerror=scan_error):
         for name in dirs + files:
             item = Path(folder) / name
             reject_links(item)
             if item.is_file():
-                total += item.stat().st_size
+                try:
+                    total += item.stat().st_size
+                except FileNotFoundError:
+                    pass  # Deleted after is_file(); it consumes no storage now.
     return total
 
 

@@ -176,11 +176,49 @@ def rows_from_json(raw: Any) -> List[Dict[str, Any]]:
     return out
 
 
+def source_correction_note(row: Dict[str, Any]) -> str:
+    """Print active child deltas without changing source evidence or parent totals."""
+    edits = row.get("source_row_edits")
+    if not isinstance(edits, dict):
+        return ""
+    labels = (("item", "description"), ("specification", "particulars"),
+              ("quantity", "quantity"), ("condition", "condition"),
+              ("verification_status", "verification status"))
+    notes = []
+    children = row.get("source_rows")
+    for i, original in enumerate(children if isinstance(children, list) else []):
+        if not isinstance(original, dict):
+            continue
+        identity = str(original.get("row_id") or f"source-position-{i}")
+        delta = edits.get(identity)
+        if not isinstance(delta, dict):
+            continue
+        cells = [f"{label}: {_s(delta[key]) or '(cleared)'}" for key, label in labels
+                 if key in delta and _s(delta[key]) != _s(original.get(key))]
+        if cells:
+            notes.append(f"entry {i + 1}: " + "; ".join(cells))
+    return ("Surveyor corrections (overall quantity unchanged): " + " | ".join(notes)) if notes else ""
+
+
+def _presentation_row(row: Dict[str, Any]) -> Dict[str, Any]:
+    """Existing consolidated row plus corrections; never persist this projection."""
+    note = source_correction_note(row)
+    if not note:
+        return row
+    result = dict(row)
+    result["specification"] = "\n".join(x for x in (_s(row.get("specification")), note) if x)
+    if _s(row.get("condition")):
+        result["condition"] = ("Summary retained: " + _s(row["condition"])
+                               + "; see child corrections in particulars.")
+    return result
+
+
 def rows_to_text(rows: List[Dict[str, Any]]) -> str:
     """The canonical item text of rows (for sentences and the item facts): one
     '• Name (spec) — qty (condition)' line per row under its group heading."""
     out, cat = [], None
-    for r in rows:
+    for original in rows:
+        r = _presentation_row(original)
         c = _s(r.get("category"))
         if c and c != cat:
             out.append(f"<b>{c}</b>")
@@ -253,6 +291,7 @@ def table(rows: List[Dict[str, Any]], headers: Optional[Dict[str, str]] = None,
     """{'title', 'columns', 'headers', 'widths', 'align', 'body'} -- body items are
     {'cells': [...]} or {'group': heading}. S. No. runs through the groups.
     `headers` renames a column for one profile (the Fire ILA's recorded condition)."""
+    rows = [_presentation_row(r) for r in rows]
     cols = columns(rows)
     body, cat, n = [], None, 0
     for r in rows:

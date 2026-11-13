@@ -152,8 +152,9 @@ def editor(ctx, key: str, label: str, section: str) -> None:
         if row.get("source_rows"):
             with st.expander(f"Source inventory for row {i + 1} ({len(row['source_rows'])} entries)"):
                 st.caption("Corrections are saved separately from the original evidence. "
-                           "Source entries are not counted again or expanded in the printed report. "
-                           "Review the summary quantity separately when correcting a source quantity.")
+                           "Saved child corrections print in the consolidated row's particulars, "
+                           "without adding rows or changing its overall quantity. "
+                           "Review the summary quantity and condition separately after a child correction.")
                 for j, child in enumerate(source_view(row)):
                     identity = child["_edit_identity"]
                     original = row["source_rows"][j]
@@ -170,6 +171,10 @@ def editor(ctx, key: str, label: str, section: str) -> None:
                         child_values[f] = st.text_input(heading, value=str(child.get(f) or ""),
                             key=f"_ai_source_{i}_{j}_{f}_g{gen}")
                     edited_row = with_source_edit(edited_row, identity, child_values)
+            from backend.rag.affected_items import source_correction_note
+            correction_note = source_correction_note(edited_row)
+            if correction_note:
+                st.caption(correction_note)
         new_rows.append(edited_row)
     if not rows:
         st.caption("No affected item. Add one by hand.")
