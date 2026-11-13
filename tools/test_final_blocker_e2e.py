@@ -15,6 +15,14 @@ counted across the corpus and written to audit/final_blocker_acceptance.json.
 Offline: the socket layer and every provider entry point are poisoned; storage is a
 temporary tree; no real case is read. venv\\Scripts\\python.exe tools\\test_final_blocker_e2e.py
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import copy
 import json
 import os

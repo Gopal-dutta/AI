@@ -14,6 +14,14 @@ No provider, no network: httpx.post is replaced by a scripted fake, the socket i
 poisoned, time.sleep is a no-op, the ledger is a temp directory and the budget
 file is never touched.
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import contextlib
 import io
 import json

@@ -34,6 +34,14 @@ poisoned); storage is a temporary tree; no real case, insurer or insured.
      the exact sentence, evidence, action and status; a resolution record; FINAL waits;
      the AI correction offer only when enabled.
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import copy
 import json
 import os

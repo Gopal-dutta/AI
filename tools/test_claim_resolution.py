@@ -20,6 +20,14 @@ first / last / latest / largest / filename / a model:
      documents named; no API number -> the relationship rule unchanged
   C4 the Builder's candidate view is plain values (claim, policy, source, reason)
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import json
 import sys
 from pathlib import Path

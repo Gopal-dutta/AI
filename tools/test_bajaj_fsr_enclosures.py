@@ -26,6 +26,14 @@ Run: venv\\Scripts\\python.exe tools\\test_bajaj_fsr_enclosures.py
 """
 from __future__ import annotations
 
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
+
 import copy
 import io
 import json

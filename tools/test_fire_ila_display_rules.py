@@ -30,6 +30,14 @@ GET hand-over -> generation -> DOCX + PDF) where the rule is a report rule.
      never decide; a surveyor's edit prints as typed and is named for review (Builder
      read and generation); the statement section and its quotation are untouched.
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import copy
 import json
 import re

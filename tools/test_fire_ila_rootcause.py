@@ -40,6 +40,14 @@ class the real-case diagnosis traced to ClaimBrain code (this pass's local audit
   K  POLICY TYPE: 'SFSP' displays as the product's name, no false type conflict.
   L  COST VIEW: the latest run and an unknown-cost attempt counted apart (never $0).
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import json
 import os
 import re

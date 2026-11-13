@@ -12,6 +12,14 @@ Zero provider / network calls (tools/_report_quality_fixture poisons every edge)
      table with autofit off, every cell sized, the header rows marked to repeat and no
      fixed row height; 30 rows continue onto the next page with the header repeated
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import copy
 import json
 import sys

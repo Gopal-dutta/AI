@@ -15,8 +15,12 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
+
+try:
+    from ._test_workspace import TestWorkspace, reject_links, diagnostic_tail
+except ImportError:
+    from _test_workspace import TestWorkspace, reject_links, diagnostic_tail
 
 ROOT = Path(__file__).resolve().parents[1]
 # These optional local snapshots contain actual claim records, not synthetic fixtures.
@@ -55,11 +59,28 @@ def main():
     parser.add_argument('--tier', choices=('static', 'smoke', 'component', 'full'), required=True)
     parser.add_argument('--subsystem', choices=tuple(FAMILIES))
     parser.add_argument('--suite', action='append', default=[])
+    parser.add_argument('--suite-arg', action='append', default=[],
+                        help='Forward an argument unchanged to a single legacy suite')
+    parser.add_argument('--preserve-suite-return-code', action='store_true',
+                        help='Preserve a single legacy CLI suite exit code')
     parser.add_argument('--changed-files', action='store_true')
     parser.add_argument('--timeout', type=int, default=600)
     parser.add_argument('--collect-final-fire-acceptance', action='store_true',
                         help='Collect the marked synthetic acceptance artifacts into the local audit package')
+    parser.add_argument('--task', default='validation', help='Reuse one audit folder per task')
+    parser.add_argument('--batch', type=int, choices=range(1, 100), help='Isolated batch within the same task audit')
+    parser.add_argument('--budget-gib', type=float, default=2)
+    parser.add_argument('--max-workspaces', type=int, default=2)
     args = parser.parse_args()
+    if (args.suite_arg or args.preserve_suite_return_code) and len(args.suite) != 1:
+        parser.error('Legacy CLI options require exactly one --suite')
+    workspace_name = args.task + ('-batch-%d' % args.batch if args.batch else '')
+    with TestWorkspace(workspace_name, budget_bytes=int(args.budget_gib * 1024**3),
+                       max_active=args.max_workspaces) as workspace:
+        return validate(args, workspace, parser)
+
+
+def validate(args, workspace, parser):
     start = time.monotonic()
     files = source_files()
     suites = sorted(p.stem for p in files if p.parent == Path('tools') and p.name.startswith('test_') and p.suffix == '.py')
@@ -83,10 +104,25 @@ def main():
         suites = [s for s in suites if any(w in s for w in FAMILIES[args.subsystem]) or s == 'test_global_hardening']
     if args.tier == 'static':
         suites = []
-    runid = str(time.time_ns())
-    output = ROOT/'audit'/'validation'/runid
-    output.mkdir(parents=True)
+    output = ROOT/'audit'/'validation'/args.task
+    if args.batch:
+        output = output/('batch-%d' % args.batch)
+    reject_links(output)
+    output.mkdir(parents=True, exist_ok=True)
+    # Keep compact evidence of unresolved previous failures before overwriting a retry.
+    previous = output/'result.json'
+    if previous.exists():
+        old = json.loads(previous.read_text(encoding='utf-8'))
+        if old.get('failures') or any(not row.get('passed') for row in old.get('suites', [])):
+            (output/'previous_failure.json').write_text(json.dumps(old, indent=2), encoding='utf-8')
+            for row in old.get('suites', []):
+                if not row.get('passed') and row.get('log'):
+                    failed_log = output/(row['suite']+'.log')
+                    if failed_log.is_file():
+                        (output/(row['suite']+'.previous_failure.log')).write_text(
+                            diagnostic_tail(failed_log), encoding='utf-8', newline='')
     result = dict(tier=args.tier, subsystem=args.subsystem, suites=[], static=[], real_provider_calls=0,
+                  run_started_ns=time.time_ns(),
                   note='isolated source copy; no saved real cases are available to these suites')
     for p in files:
         if p.suffix == '.py':
@@ -101,13 +137,15 @@ def main():
     result['source_manifest'] = {str(p): hashlib.sha256((ROOT/p).read_bytes()).hexdigest()
                                  for p in files}
     result['starting_head'] = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT).decode().strip()
-    sandbox = Path(tempfile.mkdtemp(prefix='akg_validation_'))
+    sandbox = workspace.path/'source'
+    sandbox.mkdir()
     result['sandbox'] = str(sandbox)
     # The child is guarded against ALL writes to ROOT; outputs are collected by this parent.
     for p in files:
         target = sandbox/p
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT/p, target)
+    workspace.check_budget()
     # Tests of .env precedence need a file, never the user's secrets: only the provider
     # SELECTION line (no key) is carried over, so the configuration guard reads the real choice.
     real_env = ROOT/'.env'
@@ -119,7 +157,7 @@ def main():
     subprocess.run(['git', 'init', '-q', str(sandbox)], check=True)
     subprocess.run(['git', '-c', 'user.name=Offline Validation', '-c', 'user.email=offline@example.invalid',
                     'commit', '--allow-empty', '-qm', 'Offline validation fixture'], cwd=sandbox, check=True)
-    env = dict(os.environ)
+    env = workspace.environment()
     for key in list(env):
         if any(s in key.upper() for s in ('API_KEY', 'SECRET', 'TOKEN', 'PASSWORD')):
             env.pop(key, None)
@@ -142,17 +180,26 @@ def main():
         safety = sandbox/(suite+'.safety.log')
         env['AKG_VALIDATION_SAFETY_LOG'] = str(safety)
         log = output/(suite+'.log')
+        temporary_log = workspace.path/(suite+'.log')
         print('START', suite, flush=True)
         t0 = time.monotonic()
-        with log.open('w', encoding='utf-8') as stream:
+        run_error = None
+        with temporary_log.open('w', encoding='utf-8') as stream:
             try:
-                proc = subprocess.run([sys.executable, str(sandbox/'tools'/(suite+'.py'))],
+                proc = workspace.run([sys.executable, str(sandbox/'tools'/(suite+'.py'))]
+                                      + getattr(args, 'suite_arg', []),
                                       cwd=sandbox, env=env, stdout=stream, stderr=subprocess.STDOUT,
                                       timeout=args.timeout)
                 rc = proc.returncode
             except subprocess.TimeoutExpired:
                 rc = 124
-        text = log.read_text(encoding='utf-8', errors='replace')
+            except RuntimeError as exc:
+                rc, run_error = 125, str(exc)
+            except BaseException:
+                stream.flush()
+                log.write_text(diagnostic_tail(temporary_log), encoding='utf-8', newline='')
+                raise
+        text = diagnostic_tail(temporary_log)
         counts = re.findall(r'(\d+)\s+checks[,\s]+(\d+)\s+failed', text, re.I)
         counts += re.findall(r'checks:\s*(\d+)\s+failed:\s*(\d+)', text, re.I)
         row = dict(suite=suite, return_code=rc, duration_s=round(time.monotonic()-t0, 3),
@@ -161,16 +208,32 @@ def main():
                    skips=[line.strip() for line in text.splitlines() if re.match(r'^SKIP\b', line)],
                    safety_refusals=safety.read_text().splitlines() if safety.exists() else [],
                    log=str(log.relative_to(ROOT)))
+        if run_error:
+            row['run_error'] = run_error
         row['passed'] = rc == 0 and not row['failed_checks'] and not row['safety_refusals']
+        if row['passed']:
+            # Existing audit consumers expect a usable log path. Keep just the
+            # structured success record rather than the disposable full transcript.
+            log.write_text(json.dumps(row, indent=2), encoding='utf-8')
+        else:
+            log.write_text(text, encoding='utf-8', newline='')
+        temporary_log.unlink()
         result['suites'].append(row)
         print(json.dumps(row), flush=True)
         (output/'result.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
-    if args.tier == 'full':
-        with (output/'compileall.log').open('w', encoding='utf-8') as stream:
-            compiled = subprocess.run([sys.executable, '-m', 'compileall', '-q',
+        if run_error:
+            break  # A budget/containment failure must not launch another suite.
+    if args.tier == 'full' and not any(r.get('run_error') for r in result['suites']):
+        temporary_log = workspace.path/'compileall.log'
+        try:
+            with temporary_log.open('w', encoding='utf-8') as stream:
+                compiled = workspace.run([sys.executable, '-m', 'compileall', '-q',
                                        'backend', 'frontend', 'tools', 'tests'],
-                                      cwd=sandbox, env=env, stdout=stream, stderr=subprocess.STDOUT)
-        result['compileall'] = compiled.returncode
+                                      cwd=sandbox, env=env, stdout=stream, stderr=subprocess.STDOUT,
+                                      timeout=args.timeout)
+            result['compileall'] = compiled.returncode
+        finally:
+            (output/'compileall.log').write_text(diagnostic_tail(temporary_log), encoding='utf-8', newline='')
     # Copy only task-produced JSON diagnostics, never user sources or storage.
     for artifact in ('global_acceptance.json', 'global_field_trace.json', 'final_blocker_acceptance.json'):
         candidate = sandbox/'audit'/artifact
@@ -187,6 +250,10 @@ def main():
     result['top_20_slowest'] = sorted(result['suites'], key=lambda r:r['duration_s'], reverse=True)[:20]
     (output/'result.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
     print('RESULT', str(output/'result.json'), 'failures=', result['failures'], flush=True)
+    if getattr(args, 'preserve_suite_return_code', False) and len(result['suites']) == 1:
+        row = result['suites'][0]
+        if row['return_code']:
+            return row['return_code']
     return int(bool(result['failures']))
 
 

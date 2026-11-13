@@ -15,6 +15,14 @@ path (tools/_report_quality_fixture), zero provider / network calls.
      band's x-extent (margins + width) on every page, the fonts used, the running
      header / footer positions. Content may add rows and pages, nothing else.
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import json
 import re
 import sys

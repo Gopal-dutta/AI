@@ -20,6 +20,14 @@ Covers, in order:
   J  incomplete markers survive
   K  call counts, by category
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import hashlib
 import io
 import json

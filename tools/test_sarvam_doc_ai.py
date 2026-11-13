@@ -1,4 +1,12 @@
 """Offline Document AI wire contract; every HTTP transport is fake."""
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import hashlib
 import io
 import json

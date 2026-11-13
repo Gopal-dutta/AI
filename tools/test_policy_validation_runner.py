@@ -1,5 +1,13 @@
 """Offline checks for atomic P8 response/native checkpoints, outbound guard wiring and the audit-bound
 historical unknown-cost acknowledgement (no provider transport anywhere)."""
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import copy
 import json
 import jsonschema

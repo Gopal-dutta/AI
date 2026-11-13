@@ -2,6 +2,14 @@
 
 Run: venv/Scripts/python.exe -B tools/test_midland_fire_corrections.py
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import copy
 import json
 import multiprocessing

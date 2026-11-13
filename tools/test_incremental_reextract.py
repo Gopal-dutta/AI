@@ -27,6 +27,14 @@ the socket layer are poisoned; the scripted router counts every call by kind.
   V  VISITS: detection rules, single-visit prompts byte-identical, the visit checks, the
      multi-item quantity rule, one attendee per person across records.
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import copy
 import hashlib
 import json

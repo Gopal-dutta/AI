@@ -4,6 +4,11 @@ import json
 from pathlib import Path
 import subprocess
 
+try:
+    from ._test_workspace import reject_links
+except ImportError:
+    from _test_workspace import reject_links
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "audit/fire_ila_output_completeness_20261024"
 FIRST_FINAL_RUN = 1792855892514958900
@@ -12,13 +17,18 @@ PRODUCTION = ["backend/api/report.py", "backend/rag/repo_narrative.py", "backend
               "frontend/views/report/schema.py", "frontend/services/workspace.py"]
 
 def main():
+    reject_links(OUT)
+    OUT.mkdir(parents=True, exist_ok=True)
     expected = sorted(p.stem for p in (ROOT / "tools").glob("test_*.py"))
     hashes = {p.replace("/", "\\"): hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in PRODUCTION}
     latest, included, mismatch = {}, [], []
-    for path in sorted((ROOT / "audit/validation").glob("*/result.json")):
-        if not path.parent.name.isdigit() or int(path.parent.name) < FIRST_FINAL_RUN:
-            continue
+    for path in sorted((ROOT / "audit/validation").glob("**/result.json"),
+                       key=lambda p: int(p.parent.name) if p.parent.name.isdigit() else p.stat().st_mtime_ns):
         data = json.loads(path.read_text(encoding="utf-8"))
+        started = data.get('run_started_ns') or (int(path.parent.name)
+                  if path.parent.name.isdigit() else path.stat().st_mtime_ns)
+        if started < FIRST_FINAL_RUN:
+            continue
         manifest = data.get("source_manifest") or {}
         if any(manifest.get(p) != h for p, h in hashes.items()):
             mismatch.append(str(path.relative_to(ROOT)))

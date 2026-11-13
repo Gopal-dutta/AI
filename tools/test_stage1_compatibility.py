@@ -1,4 +1,12 @@
 """Stage 1 gates: temporary persistence, controlled providers, no paid calls."""
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 from pathlib import Path
 import copy
 import io
