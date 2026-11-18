@@ -278,7 +278,9 @@ def test_compose_and_render(f, p):
     ok(claim["PLACE OF LOSS"] == R._fire_addr(f["location_of_loss"]) and "Unit 4" not in claim["PLACE OF LOSS"],
        "PLACE OF LOSS prints the case record's place of loss: %r" % claim["PLACE OF LOSS"])
     pre = S["preamble"]["paras"][0]
-    ok("Vega Rewinding Works" in pre, "preamble: inspection at the survey location")
+    ok("Vega Rewinding Works" in pre and "recorded survey location" in pre
+       and "physical inspection" not in pre,
+       "preamble retains the recorded survey location without claiming unverified attendance")
     _pl = pur["PLACE (RISK LOCATION)"]
     ok("Unit 4" in _pl and "Vega Rewinding Works" in _pl and "requires confirmation" in _pl
        and "matches" not in _pl,
@@ -292,21 +294,23 @@ def test_compose_and_render(f, p):
     ok("2950 RPM" in rating_review and "2900 RPM" in rating_review,
        "every disputed reading remains available in review provenance")
     ok("eyewitness" not in S, "no statement -> no eyewitness section")
-    ok("To Be Filled By User" == claim["PROVISION AMOUNT"], "provision amount stays manual")
+    ok("Awaiting surveyor’s reserve decision" == claim["PROVISION AMOUNT"], "missing provision remains a surveyor decision without a printed placeholder")
     ok(pur["INSURABLE INTEREST"] == "To Be Filled By User",
        "unresolved insurable interest stays a visible manual slot")
     ok("an estimated loss of Rs. 41,000" in S["insured_claim"]["paras"][0]
        and "provisional" not in json.dumps(m, ensure_ascii=False), "'estimated', never 'provisional'")
     st = S["status"]["paras"][0]
-    # 2026-10-22: STATUS is the ONE standard LOR sentence; with no LOR date on record its
-    # date is the red slot the surveyor completes (never a borrowed date)
-    ok(st == R.FIRE_LOR_STATUS.format(date=R._FIRE_SLOT),
-       "no lorDate: the standard sentence with the red date slot, no survey / report / loss date borrowed: %r" % st)
+    # No LOR issue date or receipt-status evidence exists in this fixture.
+    # The former fixed sentence falsely asserted an email and wholly pending submissions.
+    ok('issue date' in st and 'require confirmation' in st and 'yet to be submitted' not in st,
+       "missing LOR evidence stays unresolved without inventing correspondence: %r" % st)
     for d in ("05-08-2026", "06-08-2026", "03-08-2026"):
         ok(d not in st, f"status never borrows {d}")
     m2 = R.compose_fire_ila(_report(f, p, lor_date="07 Aug 2026"))
     st2 = [s for s in m2["sections"] if s["key"] == "status"][0]["paras"][0]
-    ok(st2 == R.FIRE_LOR_STATUS.format(date="07-08-2026"), "status uses the API lorDate")
+    ok("07-08-2026" in st2 and 'submissions requires confirmation' in st2
+       and 'yet to be submitted' not in st2,
+       "status formats the API LOR date but does not infer submission status")
     m3 = R.compose_fire_ila(_report(f, p, fire_policy_occupancy="Others"))
     pol3 = {r["label"]: r["value"] for s in m3["sections"] if s["key"] == "policy_particulars"
             for r in s["rows"]}
@@ -453,8 +457,8 @@ def test_builder_canonical(f, p):
        "untouched validity follows a corrected date of loss")
     ok(v2["fire_total_sum_insured"] == "To Be Filled By User",
        "untouched total follows the rows (none left -> the placeholder the report prints)")
-    ok(v2["fire_status"] == R.FIRE_LOR_STATUS.format(date="07-08-2026"),
-       "untouched status follows the LOR date typed in the editor")
+    ok("07-08-2026" in v2["fire_status"] and "yet to be submitted" not in v2["fire_status"],
+       "untouched status follows the corrected LOR date without inventing pending submissions")
     # Edited values print verbatim, with USER provenance.
     mine = "The affected motor is individually listed in the policy annexure."
     m3 = R.compose_fire_ila(_report_from(dict(shown, fire_pp_property=mine,
@@ -470,8 +474,9 @@ def test_builder_canonical(f, p):
     # 2026-10-23: the provision is the ONE standard reserve sentence; the edited total
     # prints in TOTAL SUM INSURED (above), never repeated there
     _prov3 = [s for s in m3["sections"] if s["key"] == "provision"][0]["paras"][0]
-    ok(_prov3 == R.FIRE_PROVISION_TEXT.format(amount="Rs. " + R._FIRE_SLOT) and "5,00,000" not in _prov3,
-       "the provision sentence is the standard wording, never the edited total: %r" % _prov3)
+    ok(_prov3 == 'The reserve amount awaits the surveyor’s decision.'
+       and "5,00,000" not in _prov3,
+       "missing reserve awaits the surveyor decision without a placeholder recommendation: %r" % _prov3)
     ok("‘Cold Chain Storage’" in pur3["RISK OCCUPANCY"], "risk occupancy follows the edited type of shop")
     srcs = {x["field"]: x["source"] for x in m3["provenance"]}
     ok(srcs.get("Purview: Property (Item Covered)") == "USER" and srcs.get("Total Sum Insured") == "USER",
@@ -550,7 +555,7 @@ def test_three_locations():
     ok(claim["PLACE OF LOSS"] == R._fire_addr(WORKSHOP) and "Warehouse" not in claim["PLACE OF LOSS"],
        "PLACE OF LOSS prints the case record's place (API display precedence), never the survey site")
     ok("Central Warehouse" in S["preamble"]["paras"][0] and "Vega" not in S["preamble"]["paras"][0],
-       "preamble: inspection at the survey location, not the repairer")
+       "preamble retains the recorded survey site separately from the repairer")
     ok("Unit 4" in place and "requires confirmation" in place and "matches" not in place
        and "Central Warehouse" in place,
        "the documents' place of loss stated beside the case record's; the survey site named apart")

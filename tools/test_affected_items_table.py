@@ -181,9 +181,13 @@ for dept, case, sid in (("Fire ILA", FX.fire_case(), "zqx_ait_fire"),
             hdr_rows = [r for r in t.rows if r._tr.trPr is not None
                         and r._tr.trPr.find(qn("w:tblHeader")) is not None]
             ok(len(hdr_rows) == 2, "T6 %s DOCX: label + column header repeat on every page" % dept)
-            ok(not any(r._tr.trPr is not None and (r._tr.trPr.find(qn("w:trHeight")) is not None or
-                                                   r._tr.trPr.find(qn("w:cantSplit")) is not None)
-                       for r in t.rows), "T6 %s DOCX: no fixed row height, rows may break" % dept)
+            # Fire ILA's short rows now stay whole; the other profiles retain
+            # their previous flow. Oversized Fire rows are tested separately.
+            no_height = all(r._tr.trPr is None or r._tr.trPr.find(qn("w:trHeight")) is None for r in t.rows)
+            split_rule = (all(r._tr.trPr.find(qn("w:cantSplit")) is not None for r in t.rows[2:])
+                          if dept == "Fire ILA" else
+                          all(r._tr.trPr is None or r._tr.trPr.find(qn("w:cantSplit")) is None for r in t.rows))
+            ok(no_height and split_rule, "T6 %s DOCX: no fixed heights; profile-specific short-row flow" % dept)
             prev_el, next_el = t._tbl.getprevious(), t._tbl.getnext()
             ok(prev_el is not None and prev_el.tag == qn("w:p") and next_el is not None
                and next_el.tag == qn("w:p"),

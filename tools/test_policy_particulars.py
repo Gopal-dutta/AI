@@ -411,7 +411,8 @@ _txt = json.dumps(M, ensure_ascii=False)
 ok("Cash — Rs. 3,40,000 (Reported stolen; withdrawn by cheque" in V["fire_affected_items"],
    "K5 affected item: money formatted, the row's recorded condition first, evidence context kept")
 ok("physical inspection" not in V["fire_preamble"] and "photographs" not in V["fire_preamble"]
-   and "survey at" in V["fire_preamble"], "K6 non-physical preamble: no inspection / photographs of damage")
+   and "attendance require surveyor confirmation" in V["fire_preamble"],
+   "K6 a survey date without attendance evidence cannot establish a visit")
 _stmt = next(s for s in M["sections"] if s["key"] == "eyewitness")
 # 2026-10-06: a statement is attributed to the author it RECORDS (fire_statement_by);
 # the person present at the survey is named only when the statement names them, and
@@ -455,9 +456,11 @@ ok(re.fullmatch(r"The insured has intimated an estimated loss of Rs\. [\d,]+ tow
    "K13 insured's claim: one amount sentence referring to the affected items (Cash)")
 # 2026-10-23: PROVISION AMOUNT is the ONE standard AKG reserve sentence for every Fire ILA
 # (its wording exactly as instructed, whatever the loss); no estimate, no Sum Insured
-ok(V["fire_provision_text"] == R.FIRE_PROVISION_TEXT.format(amount="Rs. " + R._FIRE_SLOT)
+# The fixture has no verified survey package. Retain the reserve slot and every
+# substantive term, qualifying only the unsupported physical-inspection premise.
+ok(V["fire_provision_text"] == 'The reserve amount awaits the surveyor’s decision.'
    and "exceeds" not in V["fire_provision_text"] and "estimated" not in V["fire_provision_text"],
-   "K14 the provision is the standard sentence; the reserve stays the surveyor's (red slot): %r"
+   "K14 a missing reserve awaits an explicit surveyor decision: %r"
    % V["fire_provision_text"])
 _nat = next(s for s in M["sections"] if s["key"] == "nature")
 ok(_nat["title"] == "NATURE & EXTENT OF LOSS", "K15 non-physical section title")
@@ -477,15 +480,26 @@ _V2 = R.compose_fire_ila(_rep2)["values"]
 # CLAUDE.md 6.7: photographs only when the report CARRIES them -- a template never
 # establishes that any were taken (the post-real-test contract; the approved
 # wording is kept whenever a photograph is in the report).
-ok("physical inspection" in _V2["fire_preamble"] and "photographs" not in _V2["fire_preamble"],
-   "K18 a physical loss with no photograph in the report claims none")
+ok("physical inspection" not in _V2["fire_preamble"] and "photographs" not in _V2["fire_preamble"]
+   and "attendance require surveyor confirmation" in _V2["fire_preamble"],
+   "K18 reported physical damage alone proves neither attendance nor photographs")
 import tempfile as _tf
 from PIL import Image as _Img
 _ph = Path(_tf.mkdtemp(prefix="k18_")) / "k18.jpg"
 _Img.new("RGB", (8, 8), "white").save(_ph)
 _V3 = R.compose_fire_ila(dict(_rep2, photo_paths=[str(_ph)]))["values"]
-ok("physical inspection" in _V3["fire_preamble"] and "photographs evidencing the damage" in _V3["fire_preamble"],
-   "K18 a physical loss whose report carries photographs keeps the approved preamble wording")
+ok("physical inspection" not in _V3["fire_preamble"] and "photographs evidencing the damage" not in _V3["fire_preamble"]
+   and "attendance require surveyor confirmation" in _V3["fire_preamble"],
+   "K18 an uploaded photograph alone does not prove our physical attendance")
+# Positive counterpart: verified survey evidence restores the existing approved
+# wording; a photograph is mentioned only when actually carried by the report.
+_verified = copy.deepcopy(_rep2)
+_verified['raw_fields']['_fire_evidence_package'] = json.dumps({'survey': {'our_observation_allowed': True}})
+_v4 = R.compose_fire_ila(_verified)['values']
+_v5 = R.compose_fire_ila(dict(_verified, photo_paths=[str(_ph)]))['values']
+ok('physical inspection' in _v4['fire_preamble'] and 'photographs' not in _v4['fire_preamble']
+   and 'physical inspection' in _v5['fire_preamble'] and 'photographs evidencing the damage' in _v5['fire_preamble'],
+   'K18 verified survey retains attendance and report-photo safeguards')
 
 # ═══ Z — safety ═════════════════════════════════════════════════════════════
 print("\nZ. Safety")

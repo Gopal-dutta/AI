@@ -915,6 +915,9 @@ def _guard_fire_narrative(session_id: str, fields: Dict[str, Any],
         from backend.rag.doc_repo import load_repo
         from backend.rag.repo_fill import _schedule_docs
         repo = load_repo(session_id) or {}
+        if not keys and not fire_flow:
+            from backend.rag.fire_ila_policy import recover_cached_schedule
+            recover_cached_schedule(session_id, repo, fields, prov)
         if fire_flow:
             # the Fire FSR's bank readings: located by content in every active document at
             # build time (doc_repo), else read from the narrative bundle of an older build
@@ -951,6 +954,11 @@ def _guard_fire_narrative(session_id: str, fields: Dict[str, Any],
             log.warning("fire evidence package skipped: %s", _pe)
         NG.apply(fields, prov, NG.evidence_for(repo, fields, contracts, prov, fire_ila=True),
                  **({"keys": keys} if keys else {}))
+        if not keys and not fire_flow:
+            from backend.rag.fire_ila_intelligence import enrich
+            enriched, enriched_prov = enrich(fields, prov, repo)
+            fields.update(enriched)
+            prov.update(enriched_prov)
     except Exception as e:
         # The contract could not be checked: say so to the surveyor, never silently.
         log.warning("fire narrative evidence guard failed: %s", e)
@@ -998,6 +1006,16 @@ def _release_review(report: Dict[str, Any], fields: Dict[str, Any], reported_con
     from backend.rag.fire_evidence import FINDINGS_KEY as _FK, _jl as _fjl
     from backend.rag.evidence_reconcile import release_items, confirmation_status, CONFIRMATIONS_KEY
     findings = _fjl((((report or {}).get("fire_ila") or {}).get("values") or {}).get(_FK))
+    if finalize and any(f.get("code") == "FIRE_ILA_VALIDATION_INCOMPLETE" for f in findings):
+        raise HTTPException(409, {"code": "FIRE_ILA_VALIDATION_INCOMPLETE",
+                                  "detail": "Fire ILA validation must complete before final issue; review confirmations cannot replace a failed check."})
+    if (report or {}).get("fire_ila"):
+        from backend.rag.fire_ila_intelligence import financial_blockers
+        financial = financial_blockers(fields, (report or {}).get('field_provenance') or {})
+        report.setdefault('release', {})['financial_blockers'] = financial
+        if finalize and financial:
+            raise HTTPException(409, {"code": "FINANCIAL_DECISION_REQUIRED",
+                "detail": financial[0]['detail'], "financial_blockers": financial})
     items = release_items((report or {}).get("raw_fields") or fields, findings, edit_review, stmt_blockers,
                           stale_edits)
     st = confirmation_status({"_fact_conflicts": reported_conflicts}, fields.get(CONFIRMATIONS_KEY),
@@ -5551,6 +5569,21 @@ def _statement_presentation(sec: Dict[str, Any]) -> List[Dict[str, str]]:
     notices precede the single quotation, including notices for later speakers.
     """
     blocks = _statement_blocks(sec)
+    if any(b.get("representation") for b in blocks):
+        # Classified Fire ILA statements distinguish originals from translations.
+        # Existing profiles/legacy blocks retain their registered presentation.
+        out = []
+        for block in blocks:
+            if len(blocks)>1:
+                out.append({"kind": "speaker", "text": block.get("label") or block.get("title") or "Statement:"})
+            out.extend({"kind": "intro", "text": t} for t in block.get("intro") or [])
+            out.extend({"kind": "note", "text": t} for t in block.get("note") or [])
+            if block.get("quote_markers"):
+                out.append({"kind": "marker", "text": "Quote"})
+            out.extend({"kind": "testimony", "text": t} for t in block.get("quote") or [])
+            if block.get("quote_markers"):
+                out.append({"kind": "marker", "text": "Unquote"})
+        return out
     quoted = [b for b in blocks if b.get("quote")]
     multiple = len(quoted) > 1
     intro, notices = [], []
@@ -5684,6 +5717,42 @@ def _fire_conflict_line(conflicts) -> str:
 _AFFECTED_NAMES_MAX = 6      # ponytail: names in a sentence; more points to the table
 
 
+def _fire_chronology_discrepancies(raw: dict, prov: dict) -> dict:
+    """Compare like events in retained evidence; never choose or overwrite dates.
+
+    A statement's issue date is not a survey; API intimation/appointment aliases
+    are not evidence of attendance. Explicit surveyor date corrections stand.
+    """
+    facts = _fire_json(raw, "_event_facts") or []
+    out = {}
+    for key, event, label in (("date_of_loss", "INCIDENT", "loss date"),
+                              ("date_of_survey", "SURVEY", "survey date")):
+        if str((prov.get(key) or {}).get("source") or "") not in ("api", "website_api"):
+            continue
+        recorded = set(_fire_date_list(raw.get(key)))
+        readings = []
+        for fact in facts if isinstance(facts, list) else []:
+            if not isinstance(fact, dict) or fact.get("field") != key or fact.get("event_type") != event:
+                continue
+            if fact.get("status") != "RECORDED_IN_DOCUMENT":
+                continue
+            dates = set(_fire_date_list(fact.get("value")))
+            if recorded and dates and dates != recorded:
+                readings.append("%s (%s)" % (_fire_dates(fact["value"]),
+                                             fact.get("source") or "claim document"))
+        if readings:
+            out[key] = ("The case record gives the %s as %s; the documentary date readings include %s. "
+                        "The recorded value is retained and the discrepancy requires surveyor review."
+                        % (label, _fire_dates(raw.get(key)), "; ".join(dict.fromkeys(readings))))
+            visit_note = str(raw.get("reason_of_delay") or "").strip()
+            visit_source = str((prov.get("reason_of_delay") or {}).get("source") or "")
+            if (key == "date_of_survey" and visit_source.startswith("repo:")
+                    and re.search(r"\bvisit(?:ed)?\b", visit_note, re.I)
+                    and _fire_date_list(visit_note)):
+                out[key] += ' The source also reports: “%s” (%s).' % (visit_note, visit_source[5:])
+    return out
+
+
 def compose_fire_ila(report: dict) -> dict:
     """The complete Fire ILA model + provenance. Pure; zero AI."""
     from backend.rag.repo_fill import fire_si_counted, fire_si_total
@@ -5696,6 +5765,10 @@ def compose_fire_ila(report: dict) -> dict:
     _api_changed = fire_api_display(raw, prov)
     if _api_changed:
         raw.update(_apply_fmt({k: raw[k] for k in _api_changed if k in raw}))
+    from backend.rag.fire_ila_fields import recover as _recover_ila_fields
+    raw, prov, _field_recovery = _recover_ila_fields(raw, prov)
+    from backend.rag import fire_ila_intelligence as _FII
+    raw, prov = _FII.enrich(raw, prov)
     hdr = (report or {}).get("header_overrides") or raw.get("_header_overrides") or {}
     if isinstance(hdr, str):              # the Builder's copy travels as JSON text
         try:
@@ -5722,6 +5795,9 @@ def compose_fire_ila(report: dict) -> dict:
     seed = _fire_json(raw, "_fire_seed")
     seed = seed if isinstance(seed, dict) else {}
     V: Dict[str, str] = {}          # editor key -> the value this report prints
+    V.update({k: raw[k] for k in ("policy_excess", "fire_time_of_loss", "fire_construction") if raw.get(k)})
+    V.update({r["field"]: raw[r["field"]] for r in _field_recovery
+              if r["state"] == "recovered_documentary"})
 
     def _typed(key):
         """True when `key` holds the surveyor's own text (a Builder edit): it
@@ -5748,7 +5824,7 @@ def compose_fire_ila(report: dict) -> dict:
             V[key] = ""
             rec(label, "", source="USER", doc="Report Builder intentional blank", kind="user_edit")
             return [""]
-        e = edited(key)
+        e = (_gc(raw.get(key)).strip() if key in _FIRE_KEY_PURVIEW and _typed(key) else edited(key))
         V[key] = e or computed
         if not e:
             return paras_of(computed) or [computed]
@@ -5860,6 +5936,7 @@ def compose_fire_ila(report: dict) -> dict:
     dol, doi = (_fire_date(raw.get(k)) if k else "" for k in (k_dol, k_doi))
     # A survey held on several days is printed with every day, never the first only.
     dos = _fire_dates(raw.get(k_dos)) if k_dos else ""
+    chronology_discrepancies = _fire_chronology_discrepancies(raw, prov)
     # The APPOINTMENT as evidenced: the appointing mail's own date (the claim
     # documents, repo_fill.appointment_evidence), else the case record's date of
     # appointment -- never the intimation date, and 'vide email' only for a mail.
@@ -5916,14 +5993,24 @@ def compose_fire_ila(report: dict) -> dict:
     # line read as an ordered list item, a group heading glued to a quantity cell, two
     # entries of one name collapsed). The text path stays for a case with no
     # structured list (an API / typed value).
-    src_rows = [] if aff_edit else [r for r in (_fire_json(raw, "fire_item_rows_source") or [])
+    _rows_intentionally_empty = bool(rows_edit) and not aff_rows
+    src_rows = [] if aff_edit or _rows_intentionally_empty else [r for r in (_fire_json(raw, "fire_item_rows_source") or [])
                                     if isinstance(r, dict)]
+    from backend.rag.fire_ila_fields import affected_source_rows as _select_ila_rows
+    src_rows, _excluded_source_rows = _select_ila_rows(src_rows)
     aff_left_out: List[str] = []
-    if aff_edit:
+    if aff_edit or _rows_intentionally_empty:
         affected = aff_edit
-    elif src_rows:
+    elif src_rows or _excluded_source_rows:
         # a reading the source cannot support prints marked, never as an established term
         aff_rows = _AI.consolidate_book_rows(_AI.mark_unclear(_AI.rows_from_source(src_rows)), raw)
+        # Source status was assigned in the Fire ILA evidence mapping. Keep it
+        # visible in condition cells without changing the shared row renderer.
+        _status_rows = {str(r.get("row_id") or ""): r for r in src_rows if r.get("row_id")}
+        for _row in aff_rows:
+            _source_row = _status_rows.get(str(_row.get("row_id") or "")) or {}
+            if _source_row.get("damage_status"):
+                _row["damage_status"] = _source_row["damage_status"]
         affected = _AI.rows_to_text(aff_rows)
         if conflicts:
             affected = fire_strip_contested(affected, conflicts)
@@ -5937,9 +6024,11 @@ def compose_fire_ila(report: dict) -> dict:
             _debold(_compose_affected_items(raw)), conflicts), physical=_lk(raw) == _PD)
         affected = affected.strip()
     V["fire_affected_items"] = affected or FIRE_USER_FILL
-    if not rows_edit and not src_rows:
+    if not rows_edit and not src_rows and not _excluded_source_rows:
         aff_rows = _AI.rows_from_text(affected, lambda ln: bool(_SPEC_HDR_LINE_RE.match(ln)))
     V[_AI.ROWS_KEY] = _AI.dumps(aff_rows)
+    V["_fire_ila_field_recovery"] = json.dumps(_field_recovery, ensure_ascii=False)
+    V["_fire_ila_excluded_inventory"] = json.dumps(_excluded_source_rows, ensure_ascii=False)
     # every row checked before it renders: a visible review issue, never a silent drop
     for _iss in _AI.validate_rows(aff_rows):
         rec("Affected Items: review row %s" % _iss["row"], _iss["detail"], source="DETERMINISTIC",
@@ -6420,6 +6509,13 @@ def compose_fire_ila(report: dict) -> dict:
         p1 += " Subsequently, we visited the %s again on %s." % (
             "affected property" if (survey_loc or loc_conflict or not physical) else (premises or "affected premises"),
             _ds[0] if len(_ds) == 1 else ", ".join(_ds[:-1]) + " and " + _ds[-1])
+    if "date_of_survey" in chronology_discrepancies:
+        # An API survey date is retained in Claim Details, but a conflicting
+        # meeting record cannot support the template's assertion of attendance
+        # on that API date, mutual confirmation or the insured's presence.
+        p1 = (_instr + "the case record lists the survey date as %s. " % dos
+              + "The documentary chronology differs (see Observations & Findings); "
+                "physical attendance on the recorded date requires surveyor confirmation.")
     p3 = _FIRE_PREAMBLE_P3 if physical else _FIRE_PREAMBLE_P3_NONPHYS
     p2 = fire_survey_acts(raw, report, physical, lkind == NON_PHYSICAL_LOSS)
     pre_edit = edited("fire_preamble")
@@ -6568,7 +6664,7 @@ def compose_fire_ila(report: dict) -> dict:
         # date formatting, repeat removal, the cause guard) may change a word of it. A
         # surveyor's edit is theirs (the statement gate re-reviews it).
         _rec_txt = str(srec.get("translation_english") or "")
-        if not v.get("edited") and _rec_txt.strip() and \
+        if str(srec.get("source_language") or "").lower().startswith("english") and v.get("verification") == _SF.AUTO_VERIFIED and not v.get("edited") and _rec_txt.strip() and \
                 re.sub(r"\s+", "", " ".join(quote)) != re.sub(r"\s+", "", _rec_txt):
             from backend.rag import fire_evidence as _FEq
             _quote_findings.append({
@@ -6620,6 +6716,40 @@ def compose_fire_ila(report: dict) -> dict:
         rec("Statement of Eyewitness", "", source="omitted",
             kind="no statement in the documents" if _SF.container(raw.get(_SF.STATEMENT_KEY)).get("contract")
             or raw.get(_SF.STATEMENT_KEY) else "no statement record")
+    from backend.rag.fire_ila_statement import compose as _statement_compose
+    for _block, _view in zip(stmt_blocks, [v for v in s_views if not v.get("removed")]):
+        if _view.get("index") is None:
+            continue
+        _presentation_maker = dict(_view['record'], speaker_role=_view['record'].get('speaker_role') or (author if ' / ' not in author else ''))
+        _presentation = _statement_compose(dict(_view,
+            maker_description=_SF.maker_description(_presentation_maker, insured_name, _view.get('text') or ''),
+            source_reviews=_FII.obj(raw.get('_fire_ila_source_reviews'), [])))
+        _block.update({k: _presentation[k] for k in ("quote", "quote_markers", "representation", "title")})
+        if not _block.get("intro_edited"):
+            _block["intro"] = _presentation["intro"]
+        _block["note"] = list(dict.fromkeys((_block.get("note") or []) + _presentation["note"]))
+        _block["source_document"] = _view["record"].get("source_document")
+        _block["logical_page_order"] = _presentation["logical_page_order"]
+        _block["page_order_basis"] = _presentation["page_order_basis"]
+        _block["statement_tables"] = _presentation["tables"]
+        if _view.get("key"):
+            # Preserve the text to which an English fidelity check or human
+            # approval is bound; only the printed table layout is adapted.
+            V[_view["key"]] = (_view.get("text") or "") if _presentation["tables"] and (
+                _view.get("approval") or str(_view["record"].get("source_language") or "").lower().startswith("english")) else "\n\n".join(_presentation["quote"])
+        _review = next((x for x in s_review if x.get("key") == _view.get("key")), None)
+        if _review is not None:
+            _review.update(classification=_presentation["title"], representation=_presentation["representation"],
+                           logical_page_order=_presentation["logical_page_order"],
+                           page_order_basis=_presentation["page_order_basis"],
+                           source_original_full=_presentation["source_text"],
+                           presentation_issues=_presentation["issues"])
+        for _issue in _presentation["issues"]:
+            _quote_findings.append(_FII.diagnostic(_issue, "statement",
+                "Statement presentation requires source review: " + _issue,
+                [{"document": _view["record"].get("source_document"),
+                  "page": _view["record"].get("source_pages")}],
+                "critical" if _issue in ("STATEMENT_TRANSLATION_SEGMENT_MISSING", "STATEMENT_SOURCE_SEGMENTS_UNAVAILABLE") else "major"))
     V["_statement_review"] = json.dumps(s_review, ensure_ascii=False)
     news_police = _evidence_section(_FSn.NEWS_KEY, "Newspaper Cutting / Police Report",
                                     "NEWSPAPER CUTTING", "POLICE REPORT", "NEWSPAPER CUTTING/POLICE REPORT")
@@ -6677,6 +6807,11 @@ def compose_fire_ila(report: dict) -> dict:
         rec("Observations: differing event dates", date_line, source="DETERMINISTIC",
             doc="the claim documents' own dates of the same event (_event_readings)",
             kind="deterministic")
+    for key, line in chronology_discrepancies.items():
+        obs.append(line)
+        rec("Chronology discrepancy: " + key, line, source="DETERMINISTIC",
+            doc="case record and retained _event_facts (same event only)",
+            kind="discrepancy_review")
     # The FINAL list is the section: a bullet the surveyor deleted (or a
     # deterministic line they corrected) must not come back.
     obs_edit = edited("fire_observations_final")
@@ -6699,10 +6834,10 @@ def compose_fire_ila(report: dict) -> dict:
                      else f"The subject incident of loss occurred on {_ds}")
                     + f", while the policy period is valid from {_per[0].strftime('%d-%m-%Y')} "
                       f"to {_per[-1].strftime('%d-%m-%Y')}. Hence, the date of loss "
-                    + ("falls within the policy period and the policy was valid and in force "
-                       "as on the date of loss." if _per[0] <= d_loss <= _per[-1] else
-                       "does not fall within the policy period and the policy was not valid."))
-        if re.search(r"FACT_CONFLICT:\s*date of loss\b", str(raw.get("_fact_conflicts") or ""), re.I):
+                    + ("falls within the policy period." if _per[0] <= d_loss <= _per[-1] else
+                       "does not fall within the stated policy period; applicability requires confirmation."))
+        if ("date_of_loss" in chronology_discrepancies or
+                re.search(r"FACT_CONFLICT:\s*date of loss\b", str(raw.get("_fact_conflicts") or ""), re.I)):
             validity = (f"The date of loss on the case record is {_ds}. The policy period is "
                         f"{_per[0].strftime('%d-%m-%Y')} to {_per[-1].strftime('%d-%m-%Y')}. "
                         + ("The recorded date falls within that period." if _per[0] <= d_loss <= _per[-1]
@@ -6980,6 +7115,7 @@ def compose_fire_ila(report: dict) -> dict:
         doc=prop_src[1] if _has else "", kind=prop_src[2] if _has else "")
     use = str(sem.get("actual_premises_use") or "").strip()
     conf = str(sem.get("occupancy_conforms") or "").strip().lower()
+    from backend.rag.fire_ila_quality import verified_survey as _fire_verified_survey
     occ_inline = " ".join(str(occupancy or "").split())   # a printed line break is no sentence break
     if not occupancy and shop:
         # No occupancy in the policy: the occupancy is the business the
@@ -6992,7 +7128,7 @@ def compose_fire_ila(report: dict) -> dict:
                    f"occupancy for the risk.")
     elif not occupancy:
         occ_txt = FIRE_NOT_FOUND
-    elif use and conf in ("yes", "no") and not loc_conflict:
+    elif use and conf in ("yes", "no") and not loc_conflict and _fire_verified_survey(raw, chronology_discrepancies):
         occ_txt = (f"As per the policy, the type of premises/shop is described as ‘{occ_inline}’. "
                    f"On verification during the course of survey, we observed that the affected "
                    f"premises is {use}. Thus, the occupancy at the risk location is in "
@@ -7141,7 +7277,8 @@ def compose_fire_ila(report: dict) -> dict:
 
     # No genuine statement on record -> no section (never an empty Quote / Unquote).
     # One block per maker: their voices and accounts are never combined.
-    stmt_section = ({"key": "eyewitness", "title": "STATEMENT OF EYEWITNESS", "kind": "statement",
+    _statement_titles = list(dict.fromkeys(b.get("title") or "Written Statement" for b in stmt_blocks))
+    stmt_section = ({"key": "eyewitness", "title": (_statement_titles[0].upper() if len(_statement_titles)==1 else "STATEMENTS ON RECORD"), "kind": "statement",
                      "blocks": stmt_blocks,
                      # the first block, as the earlier model read it
                      "intro": " ".join(stmt_blocks[0]["intro"]), "quote": stmt_blocks[0]["quote"]}
@@ -7190,8 +7327,7 @@ def compose_fire_ila(report: dict) -> dict:
                 # column says what it is (the surveyor's own table keeps its header)
                 r["items_table"] = _AI.table(aff_rows, normalize_count_units=True, headers=(
                     {"condition": _AI.RECORDED_CONDITION_HEADER}
-                    if src_rows and not rows_edit and all(
-                        str(x.get("condition_basis") or "") == "as_recorded" for x in aff_rows) else None))
+                    if src_rows and not rows_edit else None))
     sections = _fire_builder_structure([s for s in sections if s], raw, report or {})
     # the DECLARATION closes the body, after every Builder-added section: static AKG
     # wording, outside every Builder section (no edit, hide or removal reaches it)
@@ -7199,12 +7335,54 @@ def compose_fire_ila(report: dict) -> dict:
                      "paras": list(FIRE_DECLARATION), "static": True})
     rec("Declaration", "\n\n".join(FIRE_DECLARATION), source="STATIC", doc="fixed AKG declaration",
         kind="static")
+    # Fire-only drafting safeguards operate on the composed copy. Preserve
+    # Builder edits, deliberate blanks, quotations and policy wording.
+    from backend.rag import fire_ila_quality as _FIQ
+    _quality_keys = {"preamble": "fire_preamble", "about": "about_the_insured",
+                     "construction": "fire_construction", "newspaper_police": "fire_newspaper_police_report",
+                     "circumstances": "fire_circumstances", "nature": "fire_nature_extent",
+                     "observations": "fire_observations_final", "provision": "fire_provision_text",
+                     "status": "fire_status", "insured_claim": "fire_insured_claim"}
+    _protected = {section for section, key in _quality_keys.items()
+                  if _typed(key) or (key in FIRE_DERIVED_KEYS and (edited(key) or _cleared(key)))}
+    if _typed("fire_observations"):
+        _protected.add("observations")
+    # A manual policy subsection protects itself, never its untouched peers.
+    _protected.update(k for k in _FIRE_KEY_PURVIEW if _typed(k) or edited(k) or _cleared(k))
+    sections, _drafting_changes = _FIQ.prepare(sections, raw, _protected, chronology_discrepancies)
+    _prior_sections = {s.get("key"): s for s in sections}
+    sections, _intelligence_findings = _FII.report_sections(sections, raw, _protected,
+        context={"appointment": appoint_mail or appoint_rec,
+                 "verified_survey": _FIQ.verified_survey(raw, chronology_discrepancies)})
+    _drafting_changes = list(set(_drafting_changes) | {s.get("key") for s in sections
+                              if s != _prior_sections.get(s.get("key"))})
+    for _section in sections:
+        _sk = _section.get("key")
+        if _sk in _drafting_changes:
+            _text = "\n\n".join(_section.get("paras") or _section.get("items") or [])
+            if _quality_keys.get(_sk):
+                V[_quality_keys[_sk]] = _text
+            rec("Evidence-qualified drafting: " + _sk, _text, source="DETERMINISTIC",
+                doc="retained source evidence and automatic prose only", kind="drafting_safeguard")
+    # Policy qualifications change nested paragraphs, not the parent section's
+    # text. Hand the Builder the final composed subsection, including manual
+    # wording already protected above, rather than the pre-qualification draft.
+    # Use stable subsection identity: deleted fields compact the printed list.
+    _purview_keys = [k for k in _FIRE_KEY_PURVIEW if k not in {
+        key for keys in ((report or {}).get("deleted_fields") or {}).values()
+        for key in (keys or [])}]
+    for _section in sections:
+        if _section.get("key") == "purview":
+            for _key, _subsection in zip(_purview_keys, _section.get("subsections") or []):
+                V[_key] = "\n\n".join(_subsection.get("paras") or [])
     # the cross-section consistency check over the report AS COMPOSED (fire_evidence):
     # surveyor findings, never a change to what prints -- plus the two invariants only the
     # composer can see: the case record's display values and the statement's quotation
     try:
         from backend.rag import fire_evidence as _FE
         _fnd = _FE.check(sections, aff_rows, raw, table_edited=bool(aff_edit))
+        _fnd += _FIQ.findings(sections, aff_rows, raw, chronology_discrepancies, _protected)
+        _fnd += _intelligence_findings
         _fnd += _fire_api_display_findings(sections, page1, raw, prov) + _quote_findings
         # construction readings that disagree; a media / police record dating the incident off
         # the date of loss (fire_sections): reviewed, never resolved
@@ -7223,6 +7401,14 @@ def compose_fire_ila(report: dict) -> dict:
         V[_FE.FINDINGS_KEY] = json.dumps(_fnd, ensure_ascii=False)
     except Exception as _ce:
         log.warning("fire consistency check skipped: %s", _ce)
+        # A failed validator is not a completed check. Keep drafts available,
+        # but route this failure into the existing final-release review gate.
+        V["_narrative_consistency"] = json.dumps([{
+            "code": "FIRE_ILA_VALIDATION_INCOMPLETE", "section": "report",
+            "severity": "major", "category": "Validation incomplete",
+            "detail": "The Fire ILA consistency validation did not complete.",
+            "text": "", "values": [], "evidence": [],
+            "action": "Restore and rerun validation before final issue; a draft may be reviewed."}])
     V.update(fire_loss_location=place, fire_survey_location=survey_loc, fire_risk_location=risk)
     return {"profile": "fire_ila", "page1": page1, "sections": sections,
             "values": V, "provenance": P, "source_map": [
@@ -7474,6 +7660,14 @@ def fire_builder_fields(fields: Dict[str, Any],
     from backend.rag import statement_fidelity as _SF
     out = {k: v for k, v in (fields or {}).items()
            if k not in FIRE_DERIVED_KEYS and not str(k).startswith("fire_eyewitness_intro")}
+    # Reopening the Builder must retain actual policy edits/intentional blanks.
+    # Untouched derived values still follow current Policy Engine evidence.
+    _policy_seed = _fire_json(fields or {}, "_fire_seed") or {}
+    for _key in _FIRE_KEY_PURVIEW:
+        if _key in (fields or {}) and (
+                str(((prov or {}).get(_key) or {}).get("source") or "") in ("manual", "user", "user_saved")
+                or (_key in _policy_seed and _fire_fp(fields[_key]) != _policy_seed[_key])):
+            out[_key] = fields[_key]
     # API display precedence: the Builder is handed the case record's values in their
     # fields (the caller's provenance is never mutated)
     prov = {k: (dict(v) if isinstance(v, dict) else v) for k, v in (prov or {}).items()}
@@ -7496,13 +7690,21 @@ def fire_builder_fields(fields: Dict[str, Any],
         return dict(fields or {})
     intro_keys = [k for k in vals if str(k).startswith("fire_eyewitness_intro")]
     out.update({k: vals.get(k, "") for k in FIRE_DERIVED_KEYS})
+    out.update({k: vals[k] for k in _FIRE_KEY_PURVIEW if k in vals})
     out.update({k: vals[k] for k in intro_keys})
     out.update({k: vals[k] for k in _FIRE_SHOWN_DATA_KEYS if vals.get(k)})
+    out.update({k: vals[k] for k in ("fire_construction", "fire_circumstances", "fire_nature_extent",
+                "fire_newspaper_police_report", "policy_excess", "fire_time_of_loss") if k in vals})
+    out.update({k: vals[k] for k in vals if _SF.is_text_key(k)})
     if vals.get("about_the_insured"):
         # the Fire presentation of the shared About the Insured (this hand-over's copy
         # only: a read never writes, and an autosave of it is not an edit -- the same
         # composition is what _builder_handed compares with)
         out["about_the_insured"] = vals["about_the_insured"]
+    # Ordinary-fire excess is the selected Policy Engine value, not a stale
+    # generic/terrorism candidate. Manual and API values stay reviewable.
+    from backend.rag.fire_ila_intelligence import enrich as _ila_enrich
+    out, _ = _ila_enrich(out, prov)
     # what the surveyor reviews (never printed): each statement's state, and the
     # affected-item rows' review issues
     out["_statement_review"] = vals.get("_statement_review") or "[]"
@@ -8980,7 +9182,10 @@ def _fire_pdf_story(model, S, BF, NF, W, SEC, bullet_para, photo_paths, first_fr
                 elif k == "note":
                     flows.append(Paragraph(f'<b><font color="{FIRE_USER_FILL_HEX}">{t(ln)}</font></b>', S["body"]))
                 else:
-                    flows.append(Paragraph(f"<i>{t(ln)}</i>" if k == "testimony" else t(ln), st_j))
+                    rendered = t(ln)
+                    if k == "testimony" and any(b.get("representation") for b in _statement_blocks(sec)):
+                        rendered = rendered.replace("\n", "<br/>")
+                    flows.append(Paragraph(f"<i>{rendered}</i>" if k == "testimony" else rendered, st_j))
             # "Quote" never ends a page without the statement.
             E += _band(sec["title"], flows, keep_with_next=tuple(keep)) + [Spacer(1, 3 * mm)]
             continue
@@ -10742,12 +10947,14 @@ def _render_photos_docx(doc, photo_paths):
 
 
 def _items_table_docx(doc, tbl: Dict[str, Any], width_cm: float, cell_text, cell_borders,
-                      cell_bg, label: str = "", keep_groups: bool = False):
+                      cell_bg, label: str = "", keep_groups: bool = False,
+                      keep_short_rows: bool = False):
     """The AFFECTED ITEMS table as a TOP-LEVEL Word table across the full content
     width (the DOCX twin of _items_table_pdf). A top-level table, never one nested
     in a cell: only a top-level table repeats its header rows (w:tblHeader) on the
-    pages it continues on. No fixed row height, rows may break across pages,
-    autofit off and a width on every cell (Word ignores widths otherwise)."""
+    pages it continues on. No fixed row height; oversized rows may flow. Fire ILA
+    alone opts into keeping short data rows whole. Autofit and widths stay fixed.
+    """
     from docx.shared import Cm
     from docx.enum.text import WD_ALIGN_PARAGRAPH as AL
     from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL
@@ -10822,6 +11029,16 @@ def _items_table_docx(doc, tbl: Dict[str, Any], width_cm: float, cell_text, cell
                     p.paragraph_format.keep_with_next = True
         else:
             add(b["cells"], aligns=[align_of(c, v) for c, v in zip(cols, b["cells"])])
+            if keep_short_rows:
+                # A few lines should not leave their item/quantity on one page
+                # and their damage wording on the next. Long rows still flow;
+                # no keep-with-next chain is added between independent items.
+                lines = max((_text_lines(str(v), max(5, w * 10 - 4), REPORT_FONT_PT - 1)
+                             for v, w in zip(b["cells"], cw)), default=1)
+                if lines <= 12 and not any(len(word) > 80 for v in b["cells"] for word in str(v).split()):
+                    cs = OxmlElement("w:cantSplit")
+                    cs.set(qn("w:val"), "true")
+                    t.rows[-1]._tr.get_or_add_trPr().append(cs)
     sep()                              # and apart from the table that resumes below
     return t
 
@@ -11069,7 +11286,7 @@ def _fire_docx_story(doc, model, report, _set_font, _cell_bg, _cell_borders,
                     widths(t, (C1_CM, W_CM - C1_CM))
                     lab = r["label"] if r["label"] != "AFFECTED ITEMS" else r["items_table"]["title"]
                     _items_table_docx(doc, r["items_table"], W_CM, _cell_text, _cell_borders,
-                                      _cell_bg, label=lab, keep_groups=True)
+                                      _cell_bg, label=lab, keep_groups=True, keep_short_rows=True)
                     t = doc.add_table(rows=0, cols=2)
                     t.alignment = WD_TABLE_ALIGNMENT.CENTER
                     continue

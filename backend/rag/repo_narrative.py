@@ -1147,6 +1147,9 @@ def _p_fire_circumstances(facts: str, sub_type: str, depth: str = "ila") -> str:
         "Write the 'CIRCUMSTANCES OF LOSS' section of a property (Fire-department) "
         "Immediate Loss Advice in short prose paragraphs as the material facts "
         "require, separated by a blank line.\n"
+        "- FIRE ILA DETAIL GUIDE: approximately 3-5 distinct points for a simple incident, "
+        "5-7 for a moderately complex account and up to 10 when supported. Keep the "
+        "existing paragraph presentation. Never pad or discard a material event to meet a count.\n"
         "- WHAT HAPPENED - when (date written DD-MM-YYYY, time as "
         "recorded), how the incident was discovered and by whom (by role, "
         "e.g. 'a neighbour', 'the proprietor'), and the immediate and emergency "
@@ -1963,7 +1966,7 @@ def _statement_terminology(repo: Dict[str, Any], statement_doc: str) -> str:
               "names or ratings under unclear and retain the original reading.") if candidates else ""
 
 
-def statement_path(repo: Dict[str, Any], router, cache_bundle: str = "") -> Optional[Dict[str, Any]]:
+def statement_path(repo: Dict[str, Any], router, cache_bundle: str = "", *, fire_ila: bool = False) -> Optional[Dict[str, Any]]:
     """The statement container (statement_fidelity.CONTRACT) from the full pages of
     every candidate document, or None when no reply could be read at all (the
     caller then writes nothing -- an earlier valid asset is never overwritten)."""
@@ -1986,6 +1989,16 @@ def statement_path(repo: Dict[str, Any], router, cache_bundle: str = "") -> Opti
     for src in sources:
         doc = src["document"]
         searched.append(doc)
+        if fire_ila:
+            from backend.rag.fire_ila_statement import native_record, ordered_pages
+            exact = native_record(src, doc, ((repo or {}).get('_page_kinds') or {}).get(doc) or {})
+            if exact:
+                statements.append(exact)
+                any_reply = True
+                continue
+            order, _ = ordered_pages(src['pages'])
+            rank = {p: i for i, p in enumerate(order)}
+            src = dict(src, pages=sorted(src['pages'], key=lambda item: rank[item[0]]))
         units: List[Tuple[List[Tuple[int, str]], Optional[Dict[str, Any]]]] = []
         for win in _statement_windows(src["pages"]):
             try:
@@ -2579,7 +2592,7 @@ def generate_narrative(
     _stmt_container = None
     if keys is not None and "fire_eyewitness" in keys:
         try:
-            _stmt_container = statement_path(repo, router, cache_bundle or "")
+            _stmt_container = statement_path(repo, router, cache_bundle or "", fire_ila=not _fire_fsr)
         except Exception as _se:
             log.warning("fire statement path failed: %s", _se)
             _stmt_container = None

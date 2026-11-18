@@ -122,6 +122,15 @@ def render(ctx) -> None:
         with st.container(border=True):
             st.markdown(f"**{doc}** — pages {v.get('source_pages') or '?'} · "
                         f"{v.get('source_language') or 'language not stated'}")
+            if v.get('classification'):
+                st.caption(v['classification'] + ' · ' + str(v.get('representation') or ''))
+                order = v.get('logical_page_order') or []
+                if order:
+                    st.caption('Logical source-page order: ' + ' → '.join(str(p) for p in order)
+                               + ' (' + str(v.get('page_order_basis') or 'review required') + ')')
+                if v.get('source_original_full'):
+                    with st.expander('Complete original-language source segments'):
+                        st.text(v['source_original_full'])
             if v.get("index") is None:
                 st.warning("A statement is recorded in this document but its text has not been transcribed "
                            "and translated. The report shows the section with that status. Prepare the "

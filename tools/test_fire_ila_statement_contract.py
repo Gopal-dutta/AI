@@ -231,6 +231,10 @@ def make_case(stmt_docs=(HI_DOC,), router=None, detected_only=(), case_status=No
     `detected_only` is a statement whose extraction records it but whose pages hold
     no stored text (an unreadable scan)."""
     c = FX.fire_case()
+    # Statement approval is tested independently of the required reserve decision.
+    # This is an explicit synthetic surveyor entry, never an application default.
+    c['fields']['fire_provision_amount']='10000'
+    c['prov']['fire_provision_amount']={'source':'manual'}
     repo = c["repo"]
     repo["documents"].pop(FX.FIRE_STMT_FILE, None)
     head = "===== DOCUMENT: %s (TYPE: STATEMENT) =====\n[p1]\n%s" % (FX.FIRE_STMT_FILE, FX.STATEMENT_EN)
@@ -357,18 +361,17 @@ def s1_s3():
     dt, pt = FX.docx_text(docx), FX.pdf_body_text(pdf)
     for name, t in (("DOCX", dt), ("PDF", pt)):
         q = quotes(t)
-        ok(len(q) == 1 and q[0] == flat(HI_EXPECTED), "S2 %s: Quote ... Unquote == the approved translation"
+        ok(not q and flat(HI_EXPECTED) in flat(t) and 'English translation' in t, "S2 %s: faithful translation distinguished from an original English quotation"
            % name)
         ft = flat(t)
-        ci, si, ni = ft.find("CIRCUMSTANCES OF LOSS"), ft.find("STATEMENT OF EYEWITNESS"), ft.find("NATURE & EXTENT")
-        ok(0 <= ci < si < ni, "S3 %s: CIRCUMSTANCES -> STATEMENT OF EYEWITNESS -> NATURE & EXTENT" % name)
-        qi = ft.find("Quote ", si)
+        ci, si, ni = ft.find("CIRCUMSTANCES OF LOSS"), ft.find(sec['title']), ft.find("NATURE & EXTENT")
+        ok(0 <= ci < si < ni, "S3 %s: circumstances, classified statement, nature retain registered order" % name)
+        qi = ft.find(flat(sec['blocks'][0]['quote'][0]),si)
         # the AKG layout (2026-10-15): the introduction, no printed draft label (the review
         # state stays in the block and the release gate below)
         ok(ft.find(SF.DRAFT_NOTE, si) < 0, "S3 %s: no draft label printed" % name)
         intro = ft[si:qi]
-        ok("The written statement of Qzz Kumar, Proprietor, was obtained, as per which the sequence of loss "
-           "is quoted as under:" in intro and "Full English translation" not in intro,
+        ok(intro.count('Qzz Kumar')==1 and 'was obtained' not in intro,
            "S3 %s: the introduction names the maker the statement records: %r" % (name, intro[:200]))
         ok(not re.search(r"(?i)we (?:met|recorded)|during (?:our|the) survey", intro),
            "S3 %s: never 'during our survey we met / recorded'" % name)
@@ -440,8 +443,8 @@ def s4_s5():
     ok(not rep_ok["release"]["statement_blockers"] and not any(i["kind"] == "statement" for i in _open)
        and rep_ok["release"]["state"] == ("DRAFT_NARRATIVE_REVIEW_PENDING" if _open else "DRAFT"),
        "S4 the explicit approval clears the statement")
-    ok(not sec["blocks"][0]["note"] and sec["blocks"][0]["verification"] == SF.HUMAN_APPROVED,
-       "S4 an approved statement carries no draft label")
+    ok(sec["blocks"][0]["note"] == ['English translation.'] and sec["blocks"][0]["verification"] == SF.HUMAN_APPROVED,
+       "S4 an approved translation retains its translation label and source approval")
     ok("[unclear]" in " ".join(sec["blocks"][0]["quote"]),
        "S4 accepting an unreadable passage keeps its marker, nothing is manufactured")
     _e = finalize_error(H2, approved)
@@ -451,8 +454,8 @@ def s4_s5():
        "S4 FINAL issues once the statement is approved and the narrative review is recorded")
     d1, p1 = H2.render(rep_ok)
     for name, t in (("DOCX", FX.docx_text(d1)), ("PDF", FX.pdf_body_text(p1))):
-        ok(SF.DRAFT_NOTE not in flat(t) and quotes(t) == [flat(HI_EXPECTED)],
-           "S4 %s: the approved statement prints unlabelled and complete" % name)
+        ok(SF.DRAFT_NOTE not in flat(t) and not quotes(t) and flat(HI_EXPECTED) in flat(t) and 'English translation.' in t,
+           "S4 %s: the approved translation prints labelled and complete" % name)
     # the approval persists: reopening (a fresh read) + the same approval record
     again = H2.handed()
     ok(not H2.generate(dict(again, **{SF.APPROVAL_KEY: json.dumps([appr])}))["release"]["statement_blockers"],
@@ -516,19 +519,19 @@ def s6_s7():
     docx, pdf = H.render(rep)
     for name, t in (("DOCX", FX.docx_text(docx)), ("PDF", FX.pdf_body_text(pdf))):
         q = quotes(t)
-        ok(len(q) == 1 and all(flat(body) in q[0] for body in (HI_EXPECTED, EN_EXPECTED, BI_EN)),
-           "S7 %s: all complete statements inside one Quote / Unquote" % name)
-        ok(q == [flat(" ".join(b["label"] + " " + " ".join(b["quote"]) for b in blocks))],
-           "S7 %s: quotation equals the separate labelled bodies exactly, in record order" % name)
-        ok(all(flat(b["label"]) in q[0] for b in blocks),
+        ok(q == [flat(EN_EXPECTED)] and all(flat(body) in flat(t) for body in (HI_EXPECTED, EN_EXPECTED, BI_EN)),
+           "S7 %s: only verified English is quoted; each full translation remains separate" % name)
+        positions=[flat(t).find(flat(' '.join(b['quote']))) for b in blocks]
+        ok(all(x>=0 for x in positions) and positions==sorted(positions),
+           "S7 %s: every body remains intact and in record order" % name)
+        ok(all(flat(b["label"]) in flat(t) for b in blocks),
            "S7 %s: each maker has a separate editorial label" % name)
         ft = flat(t)
-        ok("written statement of the security guard was" in ft and "written statement of Qzz Singh, Driver, was"
-           in ft and "Full English translation" not in ft,
+        ok("Security Guard" in ft and "Qzz Singh, Driver" in ft and all('was obtained' not in x for b in blocks for x in b['intro']),
            "S7 %s: each block introduced with its own maker" % name)
         ok(ft.count(SF.DRAFT_NOTE) == 0 and SF.DRAFT_NOTE_EN not in ft
            and sorted(bool(b.get("draft")) for b in blocks) == [False, True, True],
-           "S7 %s: no printed label; the two translations awaiting review are drafts in their record" % name)
+           "S7 %s: verification modes remain distinct and translations still await review" % name)
     # FINAL waits for BOTH translations, not the verified one
     err = finalize_error(H, dict(handed))
     ok(err.get("code") == "STATEMENT_REVIEW_REQUIRED" and len(err.get("statement_blockers") or []) >= 2,
@@ -566,7 +569,7 @@ def s8():
     rep = H.generate(dict(handed))
     note = " ".join(stmt_sec(rep)["blocks"][0]["note"])
     ok("page(s) 2" in note and "not the complete statement" in note and SF.DRAFT_NOTE not in note,
-       "S8 the specific completeness status prints before Quote (no generic draft label)")
+       "S8 the specific completeness status prints before the incomplete statement")
     ok("STATEMENT_INCOMPLETE" in {b["code"] for b in rep["release"]["statement_blockers"]},
        "S8 FINAL waits for the complete statement")
     ok("9,74,135" not in json.dumps(stmt_sec(rep), ensure_ascii=False),
@@ -584,7 +587,7 @@ def s8():
        "S8 ... and FINAL waits for it")
     d2, p2 = H2.render(rep2)
     for name, t in (("DOCX", FX.docx_text(d2)), ("PDF", FX.pdf_text(p2))):
-        ok("STATEMENT OF EYEWITNESS" in flat(t) and not quotes(t),
+        ok(sec2['title'] in flat(t) and 'not yet been transcribed' in flat(t) and not quotes(t),
            "S8 %s: the section prints its status, never Quote ... Unquote" % name)
     # an explicit regeneration whose statement read comes back incomplete never
     # replaces the complete statement already on record
@@ -652,7 +655,8 @@ def s10():
                 "but I do not know for certain", "possibly caused", "I was told on the phone"):
         ok(tok in quote, "S10 the quotation keeps %r untouched (money / names / dates / negation / hearsay)" % tok)
     circ = handed.get("fire_circumstances") or ""
-    ok("According to the written statement on record, the proprietor was told on the phone" in circ,
+    ok(('According to the written statement on record' in circ or 'The insured reported' in circ or
+        'The statement maker reported:' in circ) and 'told on the phone' in circ,
        "S10 Circumstances keep the ATTRIBUTED summary of the statement")
     ok("I declare that the above information" not in circ,
        "S10 a statement sentence copied word for word outside the quote is removed")
