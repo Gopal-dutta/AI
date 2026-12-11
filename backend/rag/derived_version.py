@@ -76,7 +76,16 @@ from typing import Any, Dict, Iterable, Tuple
 #     hints -- a particulars record without them prints the older SI / excess form
 #   * party_resolver (Fire): the insurer office of the appointing correspondence
 # ---------------------------------------------------------------------------
-DERIVED_VERSION = "2026-10-22.fire1"
+# 2026-11-21.fire2  Fire ILA final corrections (case-literal free):
+#   * policy_particulars: two disagreeing printed totals both kept (FACT_CONFLICT),
+#     annexure rows never added to the referring row, a limit line never a schedule item
+#   * places: a sub-location inside the premises refines the case record's place; an
+#     unreliable transcription's one-letter misreading superseded (FIRE_LOCATION_VARIANT);
+#     the survey site / survey date read only from OUR survey records (by content)
+#   * insurer office (identifier labels, passive appointment); e-mail = correspondence
+# A stale stamp makes the Builder's open re-derive the facts once (report.evidence_state).
+# ---------------------------------------------------------------------------
+DERIVED_VERSION = "2026-11-21.fire2"
 
 # POLICY_ENGINE=v2 (P7) derives the policy fields with a DIFFERENT algorithm (the Policy
 # Intelligence Engine). Its stamp carries this suffix, so a field set derived by one
@@ -124,6 +133,8 @@ VERSIONED_FIELDS: Tuple[str, ...] = (
     # and the client-printed material keys an earlier build wrote (now retired)
     "policy_reference_values", "cargo_condition", "shortage_details",
     "property_observations", "property_context", "fact_conflicts", "fact_confirmations",
+    # 2026-11-21.fire2: the places the final corrections re-read
+    "fire_loss_location", "fire_survey_location",
 )
 
 STALE_NOTE = ("DERIVED_DATA_STALE: policy particulars were produced by an "

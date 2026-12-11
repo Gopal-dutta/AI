@@ -36,6 +36,29 @@ CRITICAL, MAJOR, MINOR = "critical", "major", "minor"
 # code -> (severity, problem category, the action the surveyor takes). ALLEGATION_AS_FINDING
 # is CRITICAL in the cause section (an unsupported cause conclusion), MAJOR elsewhere.
 _RULES = {
+    # FIRE-1 real-document correction (shared evidence rules; see evidence_normalize /
+    # entity_reconcile / incident_taxonomy)
+    "CLAIM_AMOUNT_APPROXIMATION_COMPATIBLE": (
+        MINOR, "Claim amount (approximation)", "A documentary estimate states the case record amount approximately "
+        "('about ...'); it is recorded as a compatible approximation, not an exact equality. No action unless the "
+        "figures should be reconciled."),
+    "PROCEDURAL_CLAIM_UNSUPPORTED": (
+        MAJOR, "Procedural action not evidenced", "A sentence states an action of ours (requested / explained / "
+        "advised / collected / informed ...) that no record of ours evidences; it was not printed. Restore it only "
+        "with the record that evidences it."),
+    "INCIDENT_RECORD_REVIEW": (
+        MAJOR, "Incident / authority record", "An authority-related record was identified by its structure and "
+        "markers; confirm its type (police / fire service / other), the authority and the date before relying on it."),
+    "STATEMENT_ROLE_CONFLICT": (
+        MAJOR, "Statement maker's role", "The role the statement gives its maker is contradicted by another record "
+        "(another person in that role, a non-owner relation, or the maker's own words); the role is not printed "
+        "until the surveyor confirms it."),
+    "DATE_YEAR_REVIEW": (
+        MAJOR, "Date / year", "A document writes a date whose year differs from the date of loss on record; the "
+        "source is quoted as written. Confirm the date."),
+    "LOCATION_COMPONENT_DIFFERENCE": (
+        MAJOR, "Location comparison", "The policy's risk location and another reading of the premises differ in a "
+        "material component (PIN / number / locality). Confirm the insured location; no coverage conclusion is drawn."),
     "CONSTRUCTION_EVIDENCE_NOT_NARRATED": (
         MAJOR, "Construction narrative incomplete", "Review the located construction passages and complete the section, "
         "or record why they do not support a construction description. No facts should be invented."),
@@ -103,6 +126,25 @@ _RULES = {
         MAJOR, "Applicable excess", "Decide the relevant deductible provisions and precedence from the policy; unrelated section excesses must not be applied."),
     "UNRELATED_EXCESS_APPLIED": (
         CRITICAL, "Unrelated deductible", "Remove the unrelated section deductible or document why that provision applies to this loss."),
+    "EXCESS_BASIS_REVIEW": (
+        MAJOR, "Applicable excess", "Confirm the sum insured the percentage excess is calculated on (the "
+        "affected item's own scheduled value, not the policy total) before any excess is applied."),
+    "CLAIM_AMOUNT_RECONCILIATION": (
+        MAJOR, "Amount roles", "Reconcile the order / repair amounts with the insured's intimated estimate "
+        "and the formal claim (pre-tax and tax separately); each figure keeps its own role."),
+    "PHOTO_DUPLICATE": (
+        MAJOR, "Photographs", "Remove the repeated photograph (the same file appears twice)."),
+    "PHOTO_NEAR_DUPLICATE": (
+        MINOR, "Photographs", "Keep near-identical frames only where each shows different evidence."),
+    "PHOTO_DECODE_SUSPECT": (
+        MAJOR, "Photographs", "Replace the damaged image with the camera original; the file itself is "
+        "damaged, so it cannot be re-rendered correctly."),
+    "INSURED_ADDRESS_IS_LOSS_LOCATION": (
+        MAJOR, "Insured's address", "Confirm the insured's own (registered / correspondence) address; the "
+        "place of loss is kept in its own field and is never the insured's address."),
+    "DATE_FIELD_INVALID": (
+        CRITICAL, "Date field", "Enter the date from the source record; the value held is not a date "
+        "(an address or a description) and is not printed."),
     "POLICY_SCHEDULE_RECONCILIATION": (
         MAJOR, "Scheduled Fire sum insured", "Confirm endorsement effect, dates and location limit; do not equate an overall SI with beneficiary cover."),
     "LOCATION_ANNEXURE_UNRESOLVED": (
@@ -1020,7 +1062,58 @@ def check(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]], fields: Di
                  scheduled["section"], ("Rs. " + scheduled["total_figure"]) if scheduled["total"] is not None
                  else "none"), "", values=vals,
              evidence=[{"document": primary.get("source_document"), "label": "policy schedule"}])
+    _amt = lambda x: re.sub(r"[^\d.]", "", re.sub(r"(?i)rs\.?|inr", "", str(x or ""))).strip(".")
+    _est = _amt(fields.get("md_intimated_loss"))
+    for _po in _jl(fields.get("_order_amounts")):
+        if not isinstance(_po, dict):
+            continue
+        _vals = ["%s %s: Rs. %s" % (_po.get("order_no"), t.get("label"), t.get("amount"))
+                 for t in _po.get("totals") or [] if isinstance(t, dict)]
+        _nums = {_amt(t.get("amount")) for t in _po.get("totals") or [] if isinstance(t, dict)}
+        if _vals and _est and _est not in _nums:
+            find(14, "CLAIM_AMOUNT_RECONCILIATION", "claim_details",
+                 "an order dated %s records its own amount(s); the intimated estimate is %s - an order "
+                 "amount is never the formal claim, the figures require reconciliation" % (
+                     _po.get("date") or "(undated)", fields.get("md_intimated_loss")), "",
+                 values=_vals, evidence=[{"document": _po.get("document"), "label": "purchase / work order"}])
+    # the insured's address printed is only the place of loss, while the policy schedule prints
+    # the insured's own address: named for the surveyor, the case record's value never changed
+    _ins_lines = [x.strip() for x in str(fields.get("insured") or "").split("\n") if x.strip()]
+    _ins_addr = " ".join(_ins_lines[1:])
+    _lol = str(fields.get("location_of_loss") or "").strip()
+    if _ins_addr and _lol:
+        from backend.rag.loc_match import location_match as _lm
+        _sched = [c for c in _jl(fields.get("_party_candidates")) if isinstance(c, dict)
+                  and c.get("party_role") == "insured" and c.get("relationship") == "primary_schedule"
+                  and str(c.get("address") or "").strip()]
+        if (_lm(_ins_addr, _lol)[0] and len(_ins_addr) <= len(_lol) + 3 and _sched
+                and not _lm(_sched[0]["address"], _ins_addr)[0]):
+            find(14, "INSURED_ADDRESS_IS_LOSS_LOCATION", "policy_particulars",
+                 "the insured's address printed ('%s') is the place of loss; the policy schedule prints the "
+                 "insured's address as '%s'" % (_ins_addr, _sched[0]["address"]), "",
+                 values=[_ins_addr, _sched[0]["address"]],
+                 evidence=[{"document": _sched[0].get("source_document"), "label": "policy schedule"}])
+    from backend.api.report import not_a_date as _nad
+    for _dk, _dl in (("date_of_loss", "DATE OF LOSS"), ("date_of_intimation", "DATE OF INTIMATION"),
+                     ("date_of_survey", "DATE OF SURVEY")):
+        if _nad(fields.get(_dk)):
+            find(14, "DATE_FIELD_INVALID", "claim_details", "%s holds a value that is not a date "
+                 "- it is not printed" % _dl, "", values=[str(fields.get(_dk))[:120]])
     excess_rows = [r for r in _jl(fields.get("fire_excess_rows")) if isinstance(r, dict)]
+    # a percentage of "Sum Insured" names no base: with no affected-item value established (the
+    # policy's totals disagree, or the schedule refers its value to an annexure) the base is open
+    from backend.rag.policy_particulars import _REFERENCE_ROW_RE
+    _si_open = bool(primary.get("total_si_conflict")) or any(
+        _REFERENCE_ROW_RE.match(str(r.get("description") or ""))
+        for r in _jl(fields.get("fire_si_rows")) if isinstance(r, dict))
+    for row in excess_rows:
+        _t = str(row.get("text") or "")
+        if _si_open and re.search(r"%\s*of\s+(?:the\s+)?(?:s\.?\s?i\b|sum\s+insured)", _t, re.I):
+            find(14, "EXCESS_BASIS_REVIEW", "purview",
+                 "the excess is a percentage of 'Sum Insured' and the affected item's own sum insured is "
+                 "not established in the schedule - the base requires confirmation; no excess is computed",
+                 "", values=[_t], evidence=[{"document": primary.get("source_document"), "label": "policy excess"}])
+            break
     if primary.get("recorded_excess") and not excess_rows:
         find(14, "POLICY_EXCESS_UNRESOLVED", "purview",
              "printed deductible provisions are retained, but none is decided for this loss",
@@ -1164,6 +1257,13 @@ def check(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]], fields: Di
             row_words.extend(_words(r.get("item")) for r in summary["source_rows"])
     for r in (pkg or {}).get("other_damage") or []:
         w = _words(r.get("item"))
+        from backend.rag.repo_fill import _equip_same
+        # one item named two ways ('PSO601' / 'PS0601 conversion kit') is in the table; a part
+        # SUPPLIED for the repair (replacement) is never a missing damaged component
+        if str(r.get("equipment_role") or "").upper() in ("REPLACEMENT", "UNAFFECTED") or any(
+                _equip_same(str(r.get("item") or ""), str(x.get("item") or ""))
+                for x in rows or [] if isinstance(x, dict)):
+            continue
         if w and not _covered(w, row_words):
             find(3, "COMPONENT_NOT_IN_TABLE", "affected items",
                  "'%s'%s, recorded as damaged in the %s, is not in the affected-items table"

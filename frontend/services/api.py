@@ -14,7 +14,12 @@ from __future__ import annotations
 import requests
 import streamlit as st
 
-API = "http://localhost:8000/api"
+import os
+
+# 127.0.0.1, not "localhost": on Windows "localhost" resolves to ::1 first, the backend
+# binds IPv4 (0.0.0.0) and every request paid a ~2 s refused-IPv6 fallback (GEF v1,
+# measured 2046 ms vs 13 ms median). AKG_API_BASE overrides it for another host.
+API = os.getenv("AKG_API_BASE", "http://127.0.0.1:8000/api").rstrip("/")
 
 # A wedged backend must not hang the Streamlit worker for ever. Report
 # generation is the long one (a forced narrative regeneration runs the model),

@@ -58,6 +58,7 @@ tools/fixtures/fire_targeted_20261023/
 !Clauses.txt
 
 !README.md
+!docs/report-architecture-and-development-sequence.md
 .venv/
 
 venv/

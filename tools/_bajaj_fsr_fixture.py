@@ -4,7 +4,7 @@
   a local Qdrant in a temp folder) -> the upload's background report work -> the Fire prefetch
   (build_repo with its bank readings and section evidence, fill, the common narrative) ->
   GET /report/prefetch (Fire / FSR / Bajaj General) -> POST .../narrative (the FSR narrative:
-  statement transcription, circumstances, cause, nature & extent, semantic facts, nature of
+  statement transcription, circumstances, nature & extent, semantic facts, nature of
   business, water level) -> generation -> DOCX + PDF.
 
 The environment is the incremental fixture's (every provider / socket / OCR edge poisoned, all
@@ -259,12 +259,6 @@ class Router:
                         "sent for rewinding. On re-inspection, 55 bags of rice in total were found wet, including 15 "
                         "more bags at the rear of the godown. The roof sheets have been replaced by the insured.")
             return rec("narrative:fsr_nature_extent", txt)
-        if fsr and "'CAUSE OF LOSS' section" in p:
-            return rec("narrative:fsr_cause",
-                       "The insured reported that flood water entered the processing hall and the finished goods "
-                       "godown following heavy rain and a storm on the night of 19-07-2026, and the plant manager "
-                       "stated that part of the roof sheets had blown off during the storm. The exact cause of the "
-                       "roof sheet damage requires confirmation.")
         if fsr and "'NATURE OF BUSINESS' entry" in p:
             return rec("narrative:fsr_nature_of_business",
                        "The insured is engaged in grain processing and packing at its unit at Qzpur Industrial "

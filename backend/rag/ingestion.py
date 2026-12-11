@@ -67,7 +67,10 @@ def nyaai_query(question, document_ids=None, file=None):
     return resp.json()
 
 PROJECT_ROOT       = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-ALLOWED_EXTENSIONS = {".pdf", ".docx", ".xlsx", ".txt", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
+# derived from the ONE capability registry (document_capabilities): upload gate, extractor
+# and registry can never disagree
+from backend.rag.document_capabilities import admitted_extensions as _admitted
+ALLOWED_EXTENSIONS = _admitted()
 IMAGE_EXTENSIONS   = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
 _META_FILENAME     = ".ingestion_meta.json"
 _PAGE_BREAK        = "--- PAGE BREAK ---"
@@ -240,6 +243,19 @@ def _extract_text_from_file(file_path: str) -> List[Document]:
         except Exception as e:
             log.error(f"TXT read failed {filename}: {e}")
             raise ValueError(f'SOURCE_UNREADABLE: TXT {filename}') from e
+
+    if ext == ".csv":
+        # The ONE CSV reader (docint.loader.read_csv): quoted commas / line breaks kept, rows joined
+        # with the same " | " cell join as XLSX / DOCX tables, so downstream label readers see one shape.
+        try:
+            from backend.docint.loader import read_csv
+            r = read_csv(file_path)
+            return [Document(text=r["text"], metadata={"file_name": filename, "page": 1,
+                "csv_delimiter": r["delimiter"], "source_encoding": r["encoding"],
+                "source_quality_flags": list(r["flags"])})] if r["text"].strip() else []
+        except Exception as e:
+            log.warning(f"CSV parse failed {filename}: {e}")
+            raise ValueError(f'SOURCE_UNREADABLE: CSV {filename}') from e
 
     if ext == ".docx":
         try:

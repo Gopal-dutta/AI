@@ -12,6 +12,7 @@ import glob
 import io
 import os
 import re
+import tokenize
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -28,6 +29,20 @@ ALLOWED = {
 _IMPORT = re.compile(r"from\s+backend\.policy_engine(?:\.(\w+))?\s+import\s+([\w\s,]+?)(?:\s+as\s+\w+)?\s*$")
 
 
+def _boundary_text(text):
+    """Exclude only the approved provenance literal, never engine references.
+
+    Fire ILA labels selected schedule evidence with this string. It is not a
+    module/name access. Other literals (including dynamic import targets),
+    comments, identifiers and every import retain the original strict checks.
+    """
+    tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
+    return tokenize.untokenize([
+        t._replace(string="''") if t.type == tokenize.STRING and
+        t.string in ("'selected_policy_engine'", '"selected_policy_engine"') else t
+        for t in tokens])
+
+
 def violations():
     """[(path, why)] for every file outside the engine that names it without approval."""
     bad = []
@@ -36,7 +51,7 @@ def violations():
     for p in files:
         if os.sep + "policy_engine" + os.sep in p:
             continue
-        text = io.open(p, encoding="utf-8", errors="ignore").read()
+        text = _boundary_text(io.open(p, encoding="utf-8", errors="ignore").read())
         if "policy_engine" not in text:
             continue
         rel = os.path.relpath(p, _ROOT).replace(os.sep, "/")

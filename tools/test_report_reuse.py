@@ -5,6 +5,14 @@ counted, so this proves the CALL BEHAVIOUR, not just the code shape.
 
     venv\Scripts\python.exe tools\test_report_reuse.py
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import io, json, os, sys, tempfile, types
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -37,7 +45,7 @@ CALLS = []            # every key the model was asked to write
 
 def _fake_generate_narrative(repo, fields, router, sub_type="Solar",
                              cache_bundle="", only_missing=True,
-                             depth="ila", keys=None):
+                             depth="ila", keys=None, all_or_nothing=False):
     asked = sorted(keys or {k for k, *_ in RN._NARRATIVE_SPEC})
     CALLS.append((depth, tuple(asked)))
     out = {k: f"[{depth}] generated {k}" for k in asked}

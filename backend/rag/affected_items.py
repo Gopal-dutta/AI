@@ -181,7 +181,7 @@ def rows_to_text(rows: List[Dict[str, Any]]) -> str:
     '• Name (spec) — qty (condition)' line per row under its group heading."""
     out, cat = [], None
     for r in rows:
-        c = _s(r.get("category"))
+        c = group_heading(r.get("category"))
         if c and c != cat:
             out.append(f"<b>{c}</b>")
         cat = c
@@ -391,6 +391,65 @@ def consolidate_book_rows(rows: List[Dict[str, Any]], fields: Dict[str, Any]) ->
     return [replacements.get(i, r) for i, r in enumerate(rows) if i not in skipped]
 
 
+# ── FIRE-1 real-document correction: SEMANTIC ROW ROLES ─────────────────────────────────────
+# A source table / form carries structure as well as property: a form's field label ('Type of
+# loss', 'Nature of Loss'), a section label ('Observations & Findings', 'Inspection Findings',
+# 'Damage Details', 'Equipment Details', 'Remarks'), a total, a note. Only an ITEM-like row is
+# affected property, and only a PROPERTY group ('Godown stock', 'Electrical items') heads a group
+# of rows. The extracted value is never changed: the role decides presentation only.
+ROW_ROLES = ("HEADER", "SECTION_LABEL", "FIELD_LABEL", "ITEM", "SUBTOTAL", "TOTAL", "NOTE",
+             "OBSERVATION", "UNKNOWN")
+_TOTAL_LABEL_RE = re.compile(r"^\W*(?:grand\s+|net\s+|sub[\s-]?)?totals?\b", re.I)
+_FIELD_LABEL_RE = re.compile(
+    r"\b(?:type|nature|kind|extent|cause|date|time|place|mode|details?|description|particulars|name|"
+    r"list|value|amount|quantity|condition|status|summary)\s+of\b|"
+    r"\b(?:details?|particulars|description|observations?|findings?|remarks?|notes?|summary|inspection|"
+    r"information|comments?|(?:s|sr|serial)\.?\s*no\b\.?(?!\s*[:.\-#]?\s*[A-Z]{0,3}\d)|annexure|schedule|questionnaire|"
+    r"(?:yes|no)\s*/\s*(?:yes|no))\b|[:?]\s*$", re.I)
+_HEADER_CELL_RE = re.compile(r"^\W*(?:items?|description|particulars|qty|quantity|unit|rate|amount|remarks?|"
+                             r"specification|make|model|condition|s\.?\s*no\.?)\W*$", re.I)
+_NOTE_RE = re.compile(r"^\W*(?:note|n\.?b\.?|remark)s?\s*[:\-]", re.I)
+_OBS_RE = re.compile(r"\b(?:was|were|is|are)\s+(?:found|observed|noticed|seen)\b|\bit\s+was\s+observed\b", re.I)
+
+
+def label_role(label: Any) -> str:
+    """The role of a GROUP label: 'TOTAL', 'FIELD_LABEL' (a form's question / section label --
+    never a property group), 'PROPERTY_GROUP', or '' for a blank. A verification status beside a
+    property word stays a property group ('Godown stock -- not physically verified')."""
+    t = re.sub(r"\s*[—–-]\s*(?:not\s+)?(?:physically\s+)?(?:verified|unverified|reported).*$", "",
+               _s(label), flags=re.I).strip()
+    if not t:
+        return ""
+    if _TOTAL_LABEL_RE.match(t):
+        return "TOTAL"
+    if _FIELD_LABEL_RE.search(t):
+        return "FIELD_LABEL"
+    return "PROPERTY_GROUP"
+
+
+def row_role(row: Dict[str, Any]) -> str:
+    """One of ROW_ROLES for a source row (presentation only; nothing is dropped from evidence)."""
+    name = _s((row or {}).get("item") or (row or {}).get("name") or (row or {}).get("description"))
+    if not name:
+        return "UNKNOWN"
+    if _TOTAL_LABEL_RE.match(name):
+        return "SUBTOTAL" if re.match(r"^\W*sub", name, re.I) else "TOTAL"
+    if _HEADER_CELL_RE.match(name):
+        return "HEADER"
+    if _NOTE_RE.match(name):
+        return "NOTE"
+    if label_role(name) == "FIELD_LABEL" and not _s((row or {}).get("quantity")) and len(name.split()) <= 5:
+        return "SECTION_LABEL" if not re.search(r"\bof\b|[:?]\s*$", name) else "FIELD_LABEL"
+    if _OBS_RE.search(name) and len(name.split()) > 6:
+        return "OBSERVATION"
+    return "ITEM"
+
+
+def group_heading(label: Any) -> str:
+    """The label as a printable property-group heading, '' when it is form structure."""
+    return _s(label) if label_role(label) == "PROPERTY_GROUP" else ""
+
+
 def rows_from_source(src_rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Canonical table rows from structured source rows, in source order. The group
     shown is the source's own heading; when the heading does not state the rows'
@@ -400,8 +459,10 @@ def rows_from_source(src_rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     for r in src_rows or []:
         if not isinstance(r, dict) or not (_s(r.get("item")) or _s(r.get("quantity"))):
             continue
+        if row_role(r) in ("HEADER", "SECTION_LABEL", "FIELD_LABEL", "NOTE") and not _s(r.get("quantity")):
+            continue                   # form structure, never affected property (a total keeps its own handling)
         st = str(r.get("verification_status") or "")
-        grp = _s(r.get("group"))
+        grp = group_heading(r.get("group"))
         if st and not _VERIFY_WORDS_RE.search(grp):
             label = STATUS_LABEL.get(st, "").capitalize()
             grp = "%s — %s" % (grp, label[:1].lower() + label[1:]) if grp else label
@@ -430,6 +491,8 @@ TRANSLATION_KEYS = ("source_text", "source_english", "translation_uncertain")
 
 
 UNCLEAR = "[unclear]"
+_STATUS_PREFIX_RE = re.compile(r"^(?:reported(?:;\s*not\s+physically\s+verified)?|observed|physically\s+verified|"
+                               r"disputed|unaffected|extent\s+unverified)\s*:?\s*", re.I)
 
 
 def condition_unrecognised(cond: Any) -> bool:
@@ -439,6 +502,10 @@ def condition_unrecognised(cond: Any) -> bool:
     from backend.rag.source_roles import _NEGATIVE, _STATE_DAMAGE
     from backend.rag.report_text import has_non_english
     c = _s(cond).replace(UNCLEAR, "").strip()
+    # FIRE-1 real-document correction: a STATUS LABEL the pipeline wrote ('Extent unverified',
+    # 'Reported: ...') is no source reading -- only the source words after it can be unreadable,
+    # and a label standing alone states the row's status, never an unreadable condition
+    c = _STATUS_PREFIX_RE.sub("", c).strip()
     # a cell in another language is untranslated, not unreadable: the report-language
     # check names it with its source reading (fire_evidence.language_check)
     return bool(c) and not has_non_english(c) and not (

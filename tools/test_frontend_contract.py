@@ -253,7 +253,9 @@ PAID_CALLERS = {
                           ("views/report/downloads.py", "render"): 1},
     "revise_section": {("views/report/__init__.py", "_revision_offer"): 1},
     "start_job": {("views/report/downloads.py", "_format_column"): 1},
-    "reextract_confirm": {("views/report/__init__.py", "_evidence_notice"): 1,
+    # _evidence_notice: changed documents AND (2026-11-21, D1) data prepared under earlier
+    # report rules -- exclusive branches, both through the two-step plan + confirmation.
+    "reextract_confirm": {("views/report/__init__.py", "_evidence_notice"): 2,
                           ("views/report/downloads.py", "render"): 1},
     "upload_files": {("components/documents.py", "start_indexing"): 1,
                      ("components/documents.py", "uploader"): 1},

@@ -22,7 +22,7 @@ import streamlit as st
 from components import drawer
 from components import case_header
 from components import documents as docs
-from components.status import esc, pill
+from components.status import ai_failure_lines, esc, pill
 from services import workspace as ws
 from styles.assets import welcome_bg_uri
 from styles.theme import room_backdrop
@@ -592,6 +592,13 @@ def _evidence_notice(dept: str, rtype: str, sub: str) -> None:
     if ev.get("status") != "changed":
         return
     bits = [("added", "added"), ("replaced", "replaced"), ("removed", "removed")]
+    if (ev.get("derivation") or {}).get("stale") and not any(ch.get(k) for k, _ in bits):
+        st.warning("This report data was prepared by an earlier version of the report rules. "
+                   "Re-Extract to re-derive the facts from the same documents (your edits are kept).")
+        if reextract_confirm(dept, rtype, sub, "rb_ev_reextract"):
+            st.session_state.rb_prefetch_status = "running"
+            st.rerun()
+        return
     st.warning("The case's documents changed after this report data was prepared — " + "; ".join(
         "%s: %s" % (lbl, ", ".join(ch[k])) for k, lbl in bits if ch.get(k))
         + ". Re-Extract to re-derive every fact from all the documents.")
@@ -621,12 +628,22 @@ def _narrative_notice(dept: str, rtype: str, sub: str) -> None:
     if status not in ("stale", "missing") and not failed and not common:
         return
     if failed:
-        st.warning("The last attempt to prepare this report's narrative did not complete: the AI "
-                   "provider returned no answer%s%s. Nothing was saved as finished%s. "
-                   "Check the AI provider (billing, usage limits), then try again."
-                   % (" for %d section(s)" % len(failure["sections"]) if failure.get("sections") else "",
+        # WHY, in the surveyor's words: a call the application's own spending limit refused
+        # never reached the AI provider -- "the provider returned no answer" misdirected the fix
+        labels = {k: lbl for rows in field_sections(rtype, sub, dept).values() for k, lbl in rows}
+        secs = [labels.get(k, k) for k in failure.get("sections") or []]
+        why = (ai_failure_lines((failure.get("reasons") or {}).values())
+               if failure.get("causes_recorded") else [])
+        st.warning("The last attempt to prepare this report's narrative did not complete%s%s. "
+                   "Nothing was saved as finished%s. %s"
+                   % (" for %d section(s) (%s)" % (len(secs), ", ".join(secs)) if secs else "",
                       " on %s" % failure["at"].replace("T", " ") if failure.get("at") else "",
-                      "; the narrative shown is the earlier one" if status == "ready" else ""))
+                      "; the narrative shown is the earlier one" if status == "ready" else "",
+                      ("Cause: " + "; ".join(why) + ". Resolve it before preparing the narrative again "
+                       "— each attempt is billed.") if why else
+                      "Its cause was not recorded (an attempt made before causes were kept): check the "
+                      "AI budget left in the System panel and the backend log before trying again "
+                      "— each attempt is billed."))
     elif status == "stale":
         st.warning("The saved report narrative is not used: "
                    + _NARRATIVE_REASON.get(nar.get("reason"), "it is out of date")

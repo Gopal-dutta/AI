@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from components import documents as docs, drawer
+from components import document_analysis, documents as docs, drawer
 from components.case_header import case_data_panel, header
 from services import workspace as ws
 from styles.assets import welcome_bg_uri
@@ -40,5 +40,6 @@ def render() -> None:
                         unsafe_allow_html=True)
             docs.scope_control()
 
+        document_analysis.render()
         case_data_panel()
     drawer.render(side)

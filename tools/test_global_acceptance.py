@@ -4,6 +4,14 @@ Extraction/narrative answers are scripted, never claims about real-model quality
 Marine shapes verify shared evidence plus explicit unsupported-profile refusal;
 they are not certified as implemented Marine report layouts.
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import copy
 import hashlib
 import io

@@ -1,13 +1,21 @@
 """Bajaj General Fire FSR -- the Cyclone-Arnab.docx format (department Fire, report type FSR,
 sub-type 'Bajaj General'). The deterministic core: zero AI, pure over the report data.
 
-  bank_evidence      every bank-account reading the active documents print, by CONTENT (a
-                     cancelled cheque, a bank certificate / confirmation, an account statement,
-                     a claim document's bank details) -- labelled account numbers only, kept as
-                     exact digit strings; a cheque number, MICR, IFSC or customer id is never an
-                     account number. Stored by doc_repo on every Fire build (no re-billing).
+  bank_evidence      every bank reading the active documents print, by CONTENT, read through the
+                     OCR markup flattener (a label and its value in two table cells are one run):
+                     labelled ACCOUNT numbers (a cheque leaf, a bank mandate form, a bank
+                     certificate / statement, a loan sanction / renewal document, any record),
+                     exact digit strings -- a cheque number, MICR, IFSC or customer id is never an
+                     account; credit FACILITY limits (cash credit / overdraft / term loan ...) of a
+                     bank document; the policy's FINANCIER entries (bank, branch, loan account) --
+                     a policy is read for those alone. Stored by doc_repo on every Fire build.
   bank_choice        the account this claim's report prints: one account on record, or the one
-                     whose holder is the insured; anything else is a conflict for the surveyor.
+                     whose holder is the insured; anything else is a conflict for the surveyor. Its
+                     bank name / branch / holder come from EVERY document printing that number.
+  loan_limit         the CC limit / loan amount: the facility limit the bank documents print for
+                     the selected account (one figure per facility, else the surveyor's).
+  hypothecation      '<Bank>, <Branch>; loan A/c <account>': the policy's own financier entry, else
+                     the selected account's credit facility.
   loss_address       the case record's place of loss, COMPLETED by a claim document's fuller
                      reading of the same place; a different place is never printed over it.
   pin_code           the place of loss's own PIN, else the policy risk location's when that
@@ -30,8 +38,9 @@ sub-type 'Bajaj General'). The deterministic core: zero AI, pure over the report
   enclosure_merge    an enclosure list the surveyor edited prints as typed; a suggestion relied upon
                      since the edit is added and named, one they removed never comes back.
   release_blockers   what a FINAL issue still waits for: every red slot the report prints and the
-                     surveyor's assessment conclusion. The AKG seal / signature artwork prints ONLY
-                     on a FINAL issue that passed every gate (`seal`); a draft is never signed.
+                     surveyor's assessment conclusion. The AKG stamp artwork is part of the
+                     standard presentation and prints on EVERY issue, draft or FINAL (`seal`); it
+                     never changes the release state and never approves an open entry.
   compose            the ONE model both renderers print (fire_fsr_render) and the Builder shows.
 
 Policy evidence (Policy Engine v1's structured read), the damaged property (the affected-items
@@ -47,12 +56,51 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 # ── The profile ──────────────────────────────────────────────────────────────
 TEMPLATE_ID = "Bajaj General"
 TEMPLATE_LABEL = "Bajaj General (Cyclone-Arnab format)"
-VERSION = "bfsr2"                                   # bfsr2: the seal, the FINAL blockers, the insurer check
+VERSION = "bfsr3"                                   # bfsr3: the template's standard wording, bank / loan readings
 MODEL_KEY = "fire_fsr"
 INSURER = "Bajaj General Insurance Limited"         # this template only; never an API / policy value
 USER_FILL = "{User Need to Fill It}"
 CLOSING = "This report is issued subject to Policy terms & conditions."
 SIGNATORY_FIRM = "For: AKG INSURANCE SURVEYOR AND LOSS ASSESSORS PVT. LTD."
+# The template's standard wording (the surveyors' own, 2026-11-03). Printed as DERIVED rows: untouched
+# a row follows the facts its variables read, edited it prints as typed.
+CONTACT_PERSON = "Akg Surveyors"
+CONTACT_NUMBER = "011-26190298"
+SURVEYOR_NAME = "Akg Surveyors"
+CAUSE_TEXT = "Flood due to Cyclone Arnab."
+LIABILITY_TEXT = ("The loss is reported to be due to {cause} at the insured risk premises{period}. Liability "
+                  "and quantum remain subject to verification of covered peril, stock records, policy "
+                  "conditions, sum insured, salvage and applicable excess of {excess}.")
+DEAD_STOCK_TEXT = ("Considering the nature of the items and possibility of non-moving/slow-moving stock, a "
+                   "deduction of {pct} has been considered. This is a standard allowance made to reflect stock "
+                   "that may not have immediate marketability.")
+DEAD_STOCK_NA = "Not applicable."
+# The surveyor's preferred Remark on Overall Survey, two paragraphs. Each conclusion prints only once
+# its fact is ESTABLISHED by the surveyor's own record (overall_remark): coverage / admissibility (the
+# coverage confirmation + its documented basis), the Net Adjusted Loss (the surveyor's figure), the
+# assessment shared and the insured's consent (the mail's date, not after the report's, and the
+# consent recorded as received). Otherwise the sentence is the surveyor's red slot.
+REMARK_P1_INTRO = ("Based on our physical inspection, verification of the documents and information submitted "
+                   "by the Insured, ")
+REMARK_P1_COVERED = ("the cause of loss is {cause} which is found covered under the scope of subject policy. The "
+                     "cause of loss is found to be covered under the terms and conditions of the policy, and "
+                     "hence, the claim is admissible.")
+REMARK_P1_OPEN = ("the cause of loss is reported to be {cause}. Coverage of the loss under the terms and "
+                  "conditions of the policy and the admissibility of the claim: {fill}")
+REMARK_P2_NET = ("Accordingly, after applying all necessary adjustments and deductions as detailed in the "
+                 "report, the Net Adjusted Loss assessed by us is Rs. {net}.")
+REMARK_P2_SHARED = " The same is shared with the insured via mail on {date}"
+REMARK_P2_CONSENT = " and insured has given their consent on same."
+REMARK_P2_AWAITED = " and the insured's consent on the same is awaited."
+REMARK_P2_CONSENT_OPEN = " and the insured's consent on the same: {fill}"
+REMARK_P2_UNSHARED = " Sharing of the assessment with the insured and the insured's consent: {fill}"
+# the surveyor's coverage / consent records (MANUAL_KEYS; Builder radios)
+COVERAGE_KEY, COVERAGE_BASIS_KEY = "bfsr_coverage_confirmed", "bfsr_coverage_basis"
+SHARED_DATE_KEY, CONSENT_KEY = "bfsr_assessment_shared_date", "bfsr_insured_consent"
+DEAD_STOCK_PCT_KEY = "bfsr_dead_stock_pct"
+# Circumstances of Loss opens with the recorded water height (repo_narrative: the FSR prompt asks for
+# it; with_water_opening guarantees it from the grounded water reading)
+WATER_OPENING = "It was reported that the water level in and around the premises reached approximately"
 IST = timezone(timedelta(hours=5, minutes=30))      # India has no DST: a fixed offset is exact
 BANK_EVIDENCE_KEY = "_fsr_bank_evidence"            # repo level (doc_repo)
 BANK_CANDIDATES_KEY = "_fsr_bank_candidates"        # fields (read time, server-derived)
@@ -68,29 +116,32 @@ INSURER_CONFLICT_TAG = "FACT_CONFLICT: insurer (report format"
 NATURE_OF_BUSINESS_KEY = "fsr_nature_of_business"
 WATER_KEY = "fsr_water_level"
 WATER_FACTS_KEY = "fsr_water_level_facts"
-NARRATIVE_KEYS = ("fire_circumstances", "fire_nature_extent", "fire_pp_cause", "fire_semantic",
+NARRATIVE_KEYS = ("fire_circumstances", "fire_nature_extent", "fire_semantic",
                   "fire_eyewitness", "fire_statement", NATURE_OF_BUSINESS_KEY, WATER_KEY, WATER_FACTS_KEY)
-# The model-written prose the FSR prints, in the guard's order (Cause last: it reasons FROM the
-# damage findings, as in the Fire ILA) -- the print order is the template's.
-PROSE_KEYS = (NATURE_OF_BUSINESS_KEY, "fire_circumstances", "fire_nature_extent", WATER_KEY, "fire_pp_cause")
+# The model-written prose the FSR prints, in the guard's order -- the print order is the template's.
+# (Its Cause of Loss is the template's standard sentence: no model call writes it.)
+PROSE_KEYS = (NATURE_OF_BUSINESS_KEY, "fire_circumstances", "fire_nature_extent", WATER_KEY)
 
-# Builder keys composed from the facts: an untouched value follows the facts (the `_fire_seed`
-# fingerprint), an edited one prints as typed.
+# Builder keys composed from the facts or the template's standard wording: an untouched value
+# follows the facts (the `_fire_seed` fingerprint), an edited one prints as typed.
 DERIVED_KEYS = ("bfsr_appointment_date", "bfsr_contact_person", "bfsr_contact_number",
-                "bfsr_bank_name", "bfsr_bank_account_no", "bfsr_bank_branch",
+                "bfsr_bank_name", "bfsr_bank_account_no", "bfsr_bank_branch", "bfsr_cc_limit",
                 "bfsr_loss_address", "bfsr_pin_code", "bfsr_risk_location", "bfsr_occupancy",
-                "bfsr_si_rows", "bfsr_si_total", "bfsr_voucher_claim_no", "bfsr_voucher_policy_no",
+                "bfsr_si_rows", "bfsr_si_total", "bfsr_cause", "bfsr_liability_comment", "bfsr_dead_stock",
+                "bfsr_hypothecation_clause", "bfsr_overall_remark", "bfsr_surveyor_name",
+                "bfsr_voucher_print", "bfsr_voucher_claim_no", "bfsr_voucher_policy_no", "bfsr_voucher_loss_date",
                 # the documents relied upon (an edited list keeps the surveyor's lines: enclosure_merge)
                 "bfsr_enclosures")
 # The surveyor's own fields (the template's manual part): never derived, never AI.
-MANUAL_KEYS = ("bfsr_report_received_date", "bfsr_cc_limit", "bfsr_liability_comment",
-               "bfsr_dead_stock", "bfsr_salvage", "bfsr_var_rows", "bfsr_var_total",
+MANUAL_KEYS = ("bfsr_report_received_date", "bfsr_salvage", "bfsr_var_rows", "bfsr_var_total",
                "bfsr_var_total_remark", "bfsr_adequacy_var", "bfsr_adequacy_si",
-               "bfsr_adequacy_under_rs", "bfsr_adequacy_under_pct", "bfsr_hypothecation_clause",
+               "bfsr_adequacy_under_rs", "bfsr_adequacy_under_pct",
                "bfsr_endorsements", "bfsr_adjustment_headers", "bfsr_adjustment_rows",
                "bfsr_net_adjusted_loss", "bfsr_net_adjusted_other",
-               "bfsr_overall_remark", "bfsr_surveyor_name", "bfsr_voucher_include",
-               "bfsr_voucher_amount", "bfsr_voucher_loss", "bfsr_voucher_loss_date")
+               "bfsr_voucher_amount", "bfsr_voucher_loss",
+               # the surveyor's records the standard wording's conclusions rest on (overall_remark,
+               # dead_stock): never derived, never from the policy excess
+               DEAD_STOCK_PCT_KEY, COVERAGE_KEY, COVERAGE_BASIS_KEY, SHARED_DATE_KEY, CONSENT_KEY)
 # Builder tables (JSON lists of row dicts): never run through text formatting
 TABLE_KEYS = ("bfsr_si_rows", "bfsr_var_rows", "bfsr_adjustment_rows", "bfsr_adjustment_headers")
 VAR_COLS = ("description", "amount", "remark")
@@ -154,10 +205,17 @@ def _title(v: Any, keep: Sequence[str] = ()) -> str:
 
 
 def _addr(v: Any) -> str:
-    """One-line address as printed: natural title case of a shouting address, separator-only
-    segments and doubled gaps removed -- never a word, a figure or a separator inside a name."""
+    """One-line address as printed: natural title case of a shouting address, a capital on each
+    all-lower-case word of an address written mostly in lower case ('baunsa road' -> 'Baunsa Road';
+    a word already carrying a capital is kept), separator-only segments and doubled gaps removed --
+    never a word, a figure or a separator inside a name."""
     from backend.rag.report_text import clean_address, smart_title
-    s = clean_address(smart_title(str(v or "").strip())).replace("\n", ", ")
+    s = smart_title(str(v or "").strip())
+    words = re.findall(r"[A-Za-z]+", s)
+    if words and sum(w.islower() for w in words) >= 0.6 * len(words):
+        s = re.sub(r"\b[a-z]+\b", lambda m: m.group(0) if m.group(0) in ("and", "of", "the") else
+                   m.group(0).capitalize(), s)
+    s = clean_address(s).replace("\n", ", ")
     s = re.sub(r"\s*,[\s,.]*", ", ", s)
     return re.sub(r"\s{2,}", " ", s).strip().rstrip(".,")
 
@@ -165,28 +223,53 @@ def _addr(v: Any) -> str:
 # ═════════════════════════════════════════════════════════════════════════════
 # BANK DETAILS -- by content, labelled account numbers only, exact digit strings
 # ═════════════════════════════════════════════════════════════════════════════
+def _flat(text: Any) -> str:
+    """OCR table markup (HTML / markdown) as 'label: value' lines: every bank rule reads THIS, never
+    the raw markup -- a label and its value in two table cells (or split by a <br/>) are one run."""
+    from backend.rag.report_prefetch import _flatten_markup
+    return _flatten_markup(str(text or ""))
+
+
 _ACCT_LABEL_RE = re.compile(
-    r"(?:\b(?:S\.?\s?B\.?|C\.?\s?A\.?|C\.?\s?C\.?|O\.?\s?D\.?|Savings|Current|Cash\s+Credit|Overdraft)\s+)?"
-    r"(?:\bA\s*/\s*C\b|\bA/c\b|\bAcc(?:oun)?t\b\.?|\bAcct\b\.?)"
-    r"(?:\s*(?:No|Number|Num|#)\b\.?)?[\s:.\-–]*(?:is\s+)?(?=\d)", re.I)
-_DIGIT_RUN_RE = re.compile(r"\d+")
+    r"(?:\b(?:S\.?\s?B\.?|C\.?\s?A\.?|C\.?\s?C\.?|O\.?\s?D\.?|Savings|Current|Cash\s+Credit|Overdraft|Loan)\s+)?"
+    r"(?:\bA\s*/\s*C\b|\bA/c\b|\bAcc(?:oun)?t\b\.?|\bAcct\b\.?|\bA\.?\s?C\.?(?=\s*No\b))"
+    r"(?:\s*(?:No|Number|Num|#)\b\.?)?"
+    r"(?:\s*\([^()\n]{0,60}\))?"                          # '(as appearing in the cheque book)'
+    r"[\s:.\-–!]*(?:is\s+)?(?=\d)", re.I)
 _IFSC_LABEL_RE = re.compile(r"\bIFS\s*C?\b(?:\s*Code)?(?:\s*No\.?)?[\s:.\-–]*([A-Z]{4}[0O][A-Z0-9]{6})\b", re.I)
 _IFSC_BARE_RE = re.compile(r"\b([A-Z]{4}0[A-Z0-9]{6})\b")
-_CHEQUE_NO_RE = re.compile(r"\b(?:Cheque|Chq|Check)\.?\s*(?:No|Number)\b\.?[\s:.\-–]*(\d{6})\b", re.I)
+_CHEQUE_NO_RE = re.compile(r"\b(?:Cheque|Chq|Check)\.?\s*(?:No|Number)\b\.?[\s:.\-–]*(\d{6,10})\b", re.I)
 _MICR_RE = re.compile(r"\bMICR\b(?:\s*Code)?(?:\s*No\.?)?[\s:.\-–]*(\d{9})\b", re.I)
 _MICR_BAND_RE = re.compile(r"[⑈\"'|]\s*(\d{6})\s*[⑈\"'|]\s*(\d{9})\s*[⑆:;]")
 _HOLDER_RE = re.compile(
     r"\b(?:A/?c\.?\s*Holder(?:'?s)?(?:\s*Name)?|Account\s*Holder(?:'?s)?(?:\s*Name)?|"
     r"Name\s+of\s+(?:the\s+)?(?:Account\s*Holder|A/?c\s*Holder|Account)|Account\s*Name|A/?c\s*Name)"
+    r"(?:[\s:.\-–]*\([^()\n]{0,40}\))?"                   # '(As per Bank Account)'
     r"[\s:.\-–]+([A-Za-z][^\n|]{2,80})", re.I)
 _CHEQUE_FOR_RE = re.compile(r"(?im)^\s*For\s+((?:M/s\.?\s*)?[A-Za-z][^\n]{2,80}?)\s*$")
 _CERT_HOLDER_RE = re.compile(
     r"\b(?:M/s\.?|Mr\.?|Ms\.?|Mrs\.?)\s*([A-Za-z][A-Za-z0-9&.,'\- ]{2,80}?)\s+(?:is|are|has|have)\s+"
     r"(?:been\s+)?(?:maintaining|having|holding|holds|maintains|maintained)\b", re.I)
-_BRANCH_LABEL_RE = re.compile(r"\bBranch(?:\s*(?:Name|Office|Address))?\s*[:\-–]\s*([^\n|]{3,80})", re.I)
+# a branch LABEL ('Branch : X', 'Branch Name & Address :: X', '3: BRANCH: :: X') -- never 'Branch Tel No.',
+# 'Branch IFSC Code', 'Branch Head'
+_BRANCH_LABEL_RE = re.compile(
+    r"(?im)\bBranch(?:[ \t]*(?:Name|Office|Address)(?:[ \t]*(?:&|and)[ \t]*(?:Address|Name))?)?"
+    r"[ \t]*[:\-–][\s:\-–]*([^\n|]{2,80})")
+# a letterhead line naming the branch ('QZPUR MAIN BRANCH')
+_BRANCH_LINE_RE = re.compile(r"(?m)^[ \t#*]*([A-Z][A-Za-z.&'\- ]{1,40}?)[ \t]+(?:BRANCH|Branch)[ \t*:.]*$")
 _BRANCH_SUFFIX_RE = re.compile(r"([A-Za-z0-9][A-Za-z0-9.,&'()\- ]{2,60}?)\s+Branch\b", re.I)
+# a LABELLED bank name ('Bank Name :: X', 'Name of the Bank: X'); a bank signing / addressed ('For X Bank
+# of India', 'TO : X BANK') -- the name in capitalised words, never a phrase of prose
+_BANK_LABEL_RE = re.compile(r"(?im)\b(?:Bank(?:'?s)?[ \t]*Name|Name[ \t]+of[ \t]+(?:the[ \t]+)?Bank(?:er)?)\b"
+                            r"[ \t]*[:\-–][\s:\-–]*([^\n]{2,100})")
+_BANK_SIGN_RE = re.compile(r"(?:^|[\s:;,(])(?i:for|to)[ \t]*[:,]?[ \t]+((?:[A-Z][A-Za-z&.'\-]*[ \t]+){1,5}"
+                           r"(?:Bank|BANK)\b(?:[ \t]+(?:of|OF)[ \t]+[A-Z][A-Za-z]+)?(?:[ \t]+(?:Ltd|LTD|Limited|LIMITED)\.?)?)",
+                           re.M)
 _CHEQUE_DOC_RE = re.compile(r"\bor\s+bearer\b|\bor\s+order\b|\bcancel+ed\s+cheque\b|"
                             r"\bcheque\b[^\n]{0,40}\bcancel+ed\b", re.I)
+# a cheque LEAF as OCR reads it: its printed PAY ... RUPEES lines with a leaf's own marks
+_LEAF_RE = re.compile(r"\bpay\b[\s\S]{0,300}?\brupees\b", re.I)
+_LEAF_MARK_RE = re.compile(r"\bcheque\s*no\b|\bsign\s+above\b|\bCTS[\s-]*20\d\d\b|\bor\s+bearer\b|\bor\s+order\b", re.I)
 _CANCELLED_RE = re.compile(r"\bcancel+ed\b", re.I)
 _CERT_DOC_RE = re.compile(r"\bto\s+whom(?:so)?ever\s+it\s+may\s+concern\b|\bthis\s+is\s+to\s+certify\b|"
                           r"\bbank(?:er'?s)?\s+(?:certificate|confirmation|verification)\b|"
@@ -197,29 +280,58 @@ _STATEMENT_DOC_RE = re.compile(r"\bstatement\s+of\s+account\b|\baccount\s+statem
 _MANDATE_DOC_RE = re.compile(r"\b(?:neft|rtgs|ecs|e-?payment)\s+(?:mandate|form)\b|"
                              r"\bbank\s+(?:account\s+)?details\s+of\s+(?:the\s+)?(?:insured|claimant)\b|"
                              r"\binsured'?s\s+bank\s+(?:account\s+)?details\b", re.I)
+# a bank-details FORM: a labelled bank name beside the form's other bank labels (its instruction to
+# attach a cancelled cheque never makes it a cheque)
+_FORM_BANK_LABEL_RE = re.compile(r"\bbank(?:'?s)?\s*name\b|\bname\s+of\s+(?:the\s+)?bank\b", re.I)
+_FORM_OTHER_LABEL_RE = re.compile(r"\bIFS\s*C\b|\baccount\s*type\b|\bMICR\b|\bbranch\s*(?:name|address)\b", re.I)
+# a credit-facility document of the bank (a sanction / renewal letter, a loan application)
+_LOAN_DOC_RE = re.compile(r"\bletter\s+of\s+sanction\b|\bsanction\s+letter\b|\bcredit\s+facilit\w*|"
+                          r"\bsanctioned\s+limit\b|\bcash\s+credit\b|\bterm\s+loan\b|\bloan\s+account\b|"
+                          r"\brenewal\s+of\s+(?:the\s+)?(?:\w+\s+)?credit\b", re.I)
 _BANK_WORD_RE = re.compile(r"\bbank\b", re.I)
 _BANK_GENERIC = {"account", "accounts", "details", "statement", "certificate", "confirmation", "mandate",
                  "transfer", "charges", "loan", "loans", "our", "your", "my", "his", "her", "their", "said",
                  "through", "from", "with", "to", "by", "in", "at", "for", "banker", "bankers", "banking",
                  "branch", "ifsc", "micr", "cheque", "neft", "rtgs", "name", "address", "holder", "pay",
                  "payee", "drawn", "on", "please", "kindly", "the said"}
-# documentary authority for a bank reading (the user's priority order)
-KIND_RANK = {"cancelled_cheque": 5, "bank_certificate": 4, "account_statement": 3,
-             "claim_bank_details": 2, "other_record": 1}
+# documentary authority for a bank reading (the user's priority order); a loan document is the bank's
+# own letter; the policy's financier entry speaks only to an account it names
+KIND_RANK = {"cancelled_cheque": 5, "bank_certificate": 4, "account_statement": 3, "loan_document": 3,
+             "claim_bank_details": 2, "policy_financier": 2, "other_record": 1}
 _POLICY_TYPES = ("POLICY", "ENDORSEMENT")
+# a credit facility and its limit on one printed row: 'CASH CREDIT: 750000.0: ...', 'CC Limit (Rs.): 7,50,000',
+# '1: Term Loan: 500000' -- the FIRST figure after the facility (the existing / sanctioned limit column)
+_FACILITY_RE = re.compile(
+    r"(?im)^[ \t]*(?:\d{1,2}[ \t]*[:.)][ \t]*)?"
+    r"(?P<fac>cash[ \t]*credit(?:[ \t]*limit)?|c\.?[ \t]?c\.?[ \t]*limit|over[ \t]*draft(?:[ \t]*limit)?|"
+    r"o\.?[ \t]?d\.?[ \t]*limit|term[ \t]*loan|working[ \t]*capital(?:[ \t]*(?:limit|loan))?|"
+    r"(?:sanctioned|credit|loan)[ \t]*(?:limit|amount))\b"
+    r"[^\n\d]{0,40}?[:\-–][ \t]*(?:rs\.?|inr|₹)?[ \t]*(?P<amt>\d[\d,]*(?:\.\d+)?)")
+# the policy's FINANCIER entry: '<BANK> ( <branch> ) LOAN A/C-<acct>' / '<BANK> <PLACE> BRANCH LOAN A/C NO-<a> & <b>'
+_FIN_RE = re.compile(
+    r"(?P<bank>(?:[A-Z][A-Za-z&.'\-]*[ \t]+){0,5}?(?:BANK|Bank)\b(?:[ \t]+(?:OF|of)[ \t]+[A-Z][A-Za-z]+)?"
+    r"(?:[ \t]+(?:LTD|Ltd|LIMITED|Limited)\.?)?)"
+    r"[ \t]*(?:\([ \t]*(?P<br1>[^()\n]{2,60}?)[ \t]*\)|(?P<br2>(?:[A-Z][A-Za-z.'\-]*[ \t]+){1,4}?(?:BRANCH|Branch)\b))?"
+    r"[ \t,:\-]*(?P<loan>(?:LOAN|Loan)[ \t]+)?(?:A[ \t]*/[ \t]*C|ACCOUNT|Account)\.?[ \t]*(?:NO\.?|No\.?|NUMBER|Number)?"
+    r"[ \t]*[:.\-–]?[ \t]*(?P<acct>[A-Z0-9]{6,20}(?:\s*(?:&|,|AND|and)\s*[A-Z0-9]{6,20})*)")
 
 
 def _account_at(text: str, pos: int) -> Tuple[str, str]:
-    """(digits, raw) of the account number starting at `pos`: one run of 9-18 digits, or
-    groups of 2-6 digits separated by single spaces / hyphens adding up to 9-18 digits.
-    Leading zeroes are kept (a string, never a number); a partial reading is no number."""
+    """(digits, raw) of the account number starting at `pos`: one run of 9-18 digits, groups of 2-6
+    digits separated by single spaces / hyphens, or one digit per table cell ('0: 0: 6: 5: ...'),
+    adding up to 9-18 digits. Leading zeroes are kept (a string, never a number); a partial reading
+    is no number."""
     m = re.match(r"\d+", text[pos:])
     if not m:
         return "", ""
     first = m.group(0)
     if len(first) >= 9:
         return (first, first) if len(first) <= 18 else ("", "")
-    if len(first) < 2:
+    if len(first) == 1:
+        run = re.match(r"\d(?:[ \t]*[:|][ \t]*\d(?!\d)){8,17}", text[pos:])
+        if run:
+            digits = re.sub(r"\D", "", run.group(0))
+            return (digits, run.group(0)) if 9 <= len(digits) <= 18 else ("", "")
         return "", ""
     raw, digits, j = first, first, pos + len(first)
     while len(digits) < 18:
@@ -238,9 +350,36 @@ def _clean_name(v: str) -> str:
     return v
 
 
+def _bankish(name: str) -> bool:
+    words = re.findall(r"[A-Za-z&.'()\-]+", name)
+    return (bool(_BANK_WORD_RE.search(name) or re.search(r"(?i)co-?operative|credit\s+society", name))
+            and 1 <= len(words) <= 8 and not re.search(r"\d", name))
+
+
+def _bank_label(text: str) -> Tuple[str, str]:
+    """(name, branch hint) of a LABELLED bank name: 'Bank Name :: Qzpur Bank, Station Road, Branch,
+    Qzpur' -> ('Qzpur Bank', 'Station Road, Qzpur'). ('', '') when none."""
+    for m in _BANK_LABEL_RE.finditer(str(text or "")):
+        parts = [re.sub(r"\s+", " ", p).strip(" .:-–") for p in m.group(1).split(",")]
+        parts = [p for p in parts if p]
+        if parts and _bankish(parts[0]):
+            rest = [re.sub(r"(?i)^\s*branch\s*$|\bbranch\b\s*$", "", p).strip(" .") for p in parts[1:]]
+            return parts[0], ", ".join(p for p in rest if p)
+    return "", ""
+
+
 def _bank_name(text: str) -> str:
-    """The first bank NAME the text prints ('State Bank of India', 'Qzpur Co-operative Bank
-    Ltd.'): a short phrase of words around 'Bank', never 'bank account / details / branch'."""
+    """The bank NAME the text prints: a labelled one ('Bank Name :: X'), else the bank signing or
+    addressed ('For Qzpur Bank of India', 'TO : X BANK'), else the first short phrase of words
+    around 'Bank' ('State Bank of India', 'Qzpur Co-operative Bank Ltd.') -- never 'bank account /
+    details / branch'."""
+    lab = _bank_label(text)[0]
+    if lab:
+        return lab
+    for m in _BANK_SIGN_RE.finditer(str(text or "")):
+        nm = re.sub(r"\s+", " ", m.group(1)).strip()
+        if _bankish(nm) and not ({w.lower() for w in re.findall(r"[A-Za-z]+", nm)} & (_BANK_GENERIC - {"of"})):
+            return nm
     for line in str(text or "").split("\n"):
         for part in re.split(r"[,|;]", line):
             if not _BANK_WORD_RE.search(part) or re.search(r"\d", part):
@@ -259,13 +398,18 @@ def _bank_name(text: str) -> str:
     return ""
 
 
-def _branch(text: str, bank: str) -> str:
-    """The branch name the text prints beside a label ('Branch : Sector 18, Noida') or before
-    the word Branch ('SECTOR 18 NOIDA BRANCH', 'our Sector 18, Noida branch'). Never an IFSC /
-    MICR / phone number."""
+def _branch(text: str, bank: str, hint: str = "") -> str:
+    """The branch the text prints: beside a label ('Branch : Sector 18, Noida', 'Branch Name & Address ::
+    ...'), a letterhead line ('QZPUR MAIN BRANCH'), the rest of a labelled bank-name cell, or before
+    the word Branch ('our Sector 18, Noida branch'). Never an IFSC / MICR / phone number."""
     t = str(text or "")
     m = _BRANCH_LABEL_RE.search(t)
     v, suffix = (m.group(1) if m else ""), False
+    if not v:
+        m = _BRANCH_LINE_RE.search(t)
+        v, suffix = (m.group(1) if m else ""), bool(m)
+    if not v and hint:
+        v = hint
     if not v:
         m = _BRANCH_SUFFIX_RE.search(t)
         v, suffix = (m.group(1) if m else ""), bool(m)
@@ -274,6 +418,7 @@ def _branch(text: str, bank: str) -> str:
         v = re.sub(r"(?i)^.*\b(?:our|your|the|with|at|of)\s+", "", v)
     v = re.split(r"(?i)\b(?:IFS\s*C|MICR|Ph(?:one)?|Tel|Mob(?:ile)?|E-?mail|Fax|A/?c|Account)\b", v)[0]
     v = re.sub(r"\s+", " ", v).strip(" .,:;-–")
+    v = re.sub(r"\s*,[\s,]*", ", ", v)
     if suffix and v:
         v += " BRANCH" if v.isupper() else " Branch"          # the name as printed: '<place> Branch'
     return v if 2 < len(v) <= 70 and re.search(r"[A-Za-z]{3}", v) else ""
@@ -294,34 +439,65 @@ def _holder(text: str, kind: str) -> str:
 
 
 def _doc_kind(text: str) -> str:
-    t = str(text or "")
+    """A document's bank kind by its CONTENT (its flattened text): a bank-details form, a cheque (a
+    cancelled cheque, or a cheque leaf as OCR reads it), a bank certificate, an account statement, a
+    credit-facility document of the bank, a claim document's bank details, else another record."""
+    t = _flat(text)
     has_bank = bool(_IFSC_BARE_RE.search(t.upper()) or _MICR_RE.search(t) or _bank_name(t))
-    if _CHEQUE_DOC_RE.search(t) or (_CANCELLED_RE.search(t) and has_bank and re.search(r"(?i)\bcheque\b|\bpay\b", t)):
+    if _FORM_BANK_LABEL_RE.search(t) and _FORM_OTHER_LABEL_RE.search(t) and _ACCT_LABEL_RE.search(t):
+        return "claim_bank_details"
+    if (_CHEQUE_DOC_RE.search(t) or (_LEAF_RE.search(t) and (_LEAF_MARK_RE.search(t) or _ACCT_LABEL_RE.search(t)))
+            or (_CANCELLED_RE.search(t) and has_bank and re.search(r"(?i)\bcheque\b|\bpay\b", t))):
         return "cancelled_cheque"
     if _CERT_DOC_RE.search(t) and has_bank:
         return "bank_certificate"
     if _STATEMENT_DOC_RE.search(t) and has_bank:
         return "account_statement"
+    if _LOAN_DOC_RE.search(t) and (has_bank or _ACCT_LABEL_RE.search(t)):
+        return "loan_document"
     if _MANDATE_DOC_RE.search(t):
         return "claim_bank_details"
     return "other_record"
 
 
+def _facility_name(v: str) -> str:
+    s = re.sub(r"[\s.]+", " ", str(v or "")).strip().lower()
+    return ("Cash Credit" if s.startswith(("cash", "c c", "cc")) else "Overdraft" if s.startswith(("over", "o d", "od"))
+            else "Term Loan" if s.startswith("term") else "Working Capital" if s.startswith("working") else "Loan")
+
+
 def bank_evidence(pages: Dict[str, Sequence[Tuple[Any, str]]],
                   doc_types: Optional[Dict[str, str]] = None) -> List[Dict[str, Any]]:
-    """[{document, page, kind, account_number, account_raw, ifsc, bank_name, branch, holder,
-    cheque_number, micr, excerpt}] -- one per labelled account number a document prints. The
-    document's kind is read from its CONTENT (a file name is never evidence); a policy is never
-    a bank record. Deterministic, idempotent."""
+    """Every bank reading the case's documents print, each a dict with `reading`:
+      account    {document, page, kind, account_number, account_raw, ifsc, bank_name, branch, holder,
+                  cheque_number, micr, excerpt} -- one per labelled account number;
+      facility   {document, page, kind, facility, limit, account_number (the document's own account),
+                  bank_name, branch, excerpt} -- a credit facility's limit a bank document prints;
+      financier  {document, page, kind 'policy_financier', bank_name, branch, accounts, loan, excerpt} --
+                  the financier entry of a POLICY (a policy is read for these alone).
+    Every page is read through the markup flattener; a document's kind is its CONTENT's (a file name
+    is never evidence). Deterministic, idempotent, zero AI."""
+    from backend.rag.doc_repo import looks_like_schedule
     out: List[Dict[str, Any]] = []
     for doc in sorted(pages or {}):
-        if str((doc_types or {}).get(doc) or "").upper() in _POLICY_TYPES:
-            continue
-        pp = [(p, str(t or "")) for p, t in pages[doc] if str(t or "").strip()]
+        pp = [(p, _flat(t)) for p, t in pages[doc] if str(t or "").strip()]
         whole = "\n".join(t for _, t in pp)
+        if not whole.strip():
+            continue
+        if str((doc_types or {}).get(doc) or "").upper() in _POLICY_TYPES and looks_like_schedule(whole):
+            for page, text in pp:
+                for m in _FIN_RE.finditer(text):
+                    accts = [a for a in re.split(r"\s*(?:&|,|\band\b)\s*", m.group("acct"), flags=re.I)
+                             if sum(ch.isdigit() for ch in a) >= 4]
+                    if accts and _bankish(_s(m.group("bank"))):
+                        out.append({"reading": "financier", "document": doc, "page": page, "kind": "policy_financier",
+                                    "account_number": "", "accounts": accts, "bank_name": _s(m.group("bank")),
+                                    "branch": _s(m.group("br1") or m.group("br2")), "loan": bool(m.group("loan")),
+                                    "excerpt": _s(m.group(0))})
+            continue
         kind = _doc_kind(whole)
-        bank, branch = _bank_name(whole), ""
-        branch = _branch(whole, bank)
+        bank, hint = _bank_name(whole), _bank_label(whole)[1]
+        branch = _branch(whole, bank, hint)
         m = _IFSC_LABEL_RE.search(whole)
         ifsc = (m.group(1).upper()[:4] + "0" + m.group(1).upper()[5:]) if m else ""
         if not ifsc:
@@ -330,7 +506,7 @@ def bank_evidence(pages: Dict[str, Sequence[Tuple[Any, str]]],
         cheque = (_CHEQUE_NO_RE.search(whole) or _MICR_BAND_RE.search(whole))
         micr = _MICR_RE.search(whole) or _MICR_BAND_RE.search(whole)
         holder = _holder(whole, kind)
-        seen = set()
+        seen, first = set(), ""
         for page, text in pp:
             for lm in _ACCT_LABEL_RE.finditer(text):
                 digits, raw = _account_at(text, lm.end())
@@ -340,11 +516,25 @@ def bank_evidence(pages: Dict[str, Sequence[Tuple[Any, str]]],
                 if (cheque and digits == cheque.group(1)) or (micr and digits == micr.group(micr.lastindex)):
                     continue
                 seen.add(digits)
-                out.append({"document": doc, "page": page, "kind": kind, "account_number": digits,
-                            "account_raw": raw, "ifsc": ifsc, "bank_name": bank, "branch": branch,
-                            "holder": holder, "cheque_number": cheque.group(1) if cheque else "",
+                first = first or digits
+                out.append({"reading": "account", "document": doc, "page": page, "kind": kind,
+                            "account_number": digits, "account_raw": raw, "ifsc": ifsc, "bank_name": bank,
+                            "branch": branch, "holder": holder, "cheque_number": cheque.group(1) if cheque else "",
                             "micr": micr.group(micr.lastindex) if micr else "",
                             "excerpt": re.sub(r"\s+", " ", text[max(0, lm.start() - 60):lm.end() + 40]).strip()})
+        if kind == "other_record" and not bank:
+            continue                 # a facility limit is a BANK document's: never a figure of another record
+        for page, text in pp:
+            for fm in _FACILITY_RE.finditer(text):
+                try:
+                    amt = int(float(fm.group("amt").replace(",", "")))
+                except ValueError:
+                    continue
+                if amt < 1000:
+                    continue
+                out.append({"reading": "facility", "document": doc, "page": page, "kind": kind,
+                            "facility": _facility_name(fm.group("fac")), "limit": str(amt), "account_number": first,
+                            "bank_name": bank, "branch": branch, "excerpt": re.sub(r"\s+", " ", fm.group(0)).strip()})
     return out
 
 
@@ -374,22 +564,33 @@ def _party_words(v: str) -> set:
 
 def same_party(a: str, b: str) -> bool:
     """Two readings of one party's name: every distinctive word of the shorter in the longer,
-    and at least one of them (legal form, 'M/s.' and punctuation aside)."""
+    and at least one of them (legal form, 'M/s.' and punctuation aside) -- or the same letters
+    with the words run together or split ('QZETA GEN STORE' / 'Qzetagen Store')."""
     wa, wb = _party_words(a), _party_words(b)
     if not wa or not wb:
         return False
     short, long_ = (wa, wb) if len(wa) <= len(wb) else (wb, wa)
-    return short <= long_
+    run = lambda v: "".join(w for w in re.findall(r"[a-z0-9]+", str(v or "").lower()) if w not in _PARTY_STOP)
+    return short <= long_ or run(a) == run(b)
+
+
+def _accounts(cands: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    return [c for c in cands or [] if isinstance(c, dict) and c.get("reading", "account") == "account"
+            and c.get("account_number")]
 
 
 def bank_choice(cands: Iterable[Dict[str, Any]], insured: str = "") -> Dict[str, Any]:
     """{status: selected | conflict | none, selected: {...}, accounts: [...], notes: [...]}.
-    A reading the report may print: a cancelled cheque, a bank certificate / statement, a claim
-    document's bank details, or any other record whose holder is the insured (an invoice's
-    bank details are its supplier's). One account -> it; several -> the ONE whose holder is the
-    insured; otherwise none is chosen and every account is named. Never the first document."""
-    usable = [c for c in cands or [] if isinstance(c, dict) and c.get("account_number")
-              and (KIND_RANK.get(c.get("kind"), 1) >= 2 or (insured and same_party(c.get("holder"), insured)))]
+    A reading the report may print: a cancelled cheque, a bank certificate / statement, a loan
+    document of the bank, a claim document's bank details, or any other record whose holder is the
+    insured (an invoice's bank details are its supplier's). One account -> it; several -> the ONE
+    whose holder is the insured; otherwise none is chosen and every account is named. Never the first
+    document. The chosen account's bank name, branch, IFSC and holder are read from EVERY document
+    printing that number (the most authoritative first), and from a policy financier entry naming it."""
+    cands = [c for c in cands or [] if isinstance(c, dict)]
+    accts = _accounts(cands)
+    usable = [c for c in accts if KIND_RANK.get(c.get("kind"), 1) >= 2
+              or (insured and same_party(c.get("holder"), insured))]
     by_acct: Dict[str, List[Dict[str, Any]]] = {}
     for c in sorted(usable, key=lambda c: -KIND_RANK.get(c.get("kind"), 1)):
         by_acct.setdefault(c["account_number"], []).append(c)
@@ -409,7 +610,8 @@ def bank_choice(cands: Iterable[Dict[str, Any]], insured: str = "") -> Dict[str,
                            "established as the insured's account for this claim: the surveyor selects one"
                            % (len(accounts), " / ".join(describe(a) for a in accounts))))
         return {"status": "conflict", "selected": {}, "accounts": accounts, "notes": notes}
-    rows = by_acct[pick]
+    rows = sorted([c for c in accts if c["account_number"] == pick], key=lambda c: -KIND_RANK.get(c.get("kind"), 1))
+    rows += [c for c in cands if c.get("reading") == "financier" and pick in (c.get("accounts") or [])]
     sel = {"account_number": pick, "account_raw": rows[0].get("account_raw") or pick,
            "document": rows[0]["document"], "page": rows[0].get("page"), "kind": rows[0]["kind"],
            "sources": {"account_number": rows[0]["document"]}}       # the document each printed value is read from
@@ -418,7 +620,8 @@ def bank_choice(cands: Iterable[Dict[str, Any]], insured: str = "") -> Dict[str,
         sel[f] = vals[0] if vals else ""
         if vals:
             sel["sources"][f] = next(c["document"] for c in rows if _s(c.get(f)))
-        if f in ("bank_name", "ifsc") and len({re.sub(r"[^a-z0-9]", "", v.lower()) for v in vals}) > 1:
+        flat = list(dict.fromkeys(re.sub(r"[^a-z0-9]", "", v.lower()) for v in vals))
+        if f in ("bank_name", "ifsc") and any(not (a in b or b in a) for a in flat for b in flat):
             notes.append(_note("BANK_DETAIL_DIFFERS", "the %s of account %s is printed differently: %s"
                                % (f.replace("_", " "), pick, " / ".join(dict.fromkeys(vals)))))
     if insured and sel["holder"] and not same_party(sel["holder"], insured):
@@ -428,6 +631,78 @@ def bank_choice(cands: Iterable[Dict[str, Any]], insured: str = "") -> Dict[str,
         notes.append(_note("BANK_OTHER_ACCOUNTS", "other accounts printed in the documents, not used: %s"
                            % " / ".join(describe(a) for a in accounts if a != pick)))
     return {"status": "selected", "selected": sel, "accounts": accounts, "notes": notes}
+
+
+def _money(v: Any) -> str:
+    from backend.rag.report_text import fmt_money
+    return fmt_money(str(v))
+
+
+def loan_limit(cands: Iterable[Dict[str, Any]], account: str = "") -> Dict[str, Any]:
+    """{value, documents, basis, notes}: the CC limit / loan amount the BANK documents print -- the
+    facility readings of the selected account (or of a bank document printing no account); one limit
+    per facility ('Rs. 7,50,000 (Cash Credit)'); a facility printed with two different limits
+    (existing vs enhanced, two documents) is named for the surveyor and nothing is printed."""
+    facs = [c for c in cands or [] if isinstance(c, dict) and c.get("reading") == "facility" and c.get("limit")]
+    use = [c for c in facs if not account or not c.get("account_number") or c.get("account_number") == account]
+    by: Dict[str, List[Dict[str, Any]]] = {}
+    for c in use:
+        by.setdefault(c["facility"], []).append(c)
+    parts, docs, notes = [], [], []
+    for fac, rows in by.items():
+        amts = sorted({int(r["limit"]) for r in rows})
+        if len(amts) > 1:
+            notes.append(_note("CC_LIMIT_CONFLICT", "the %s limit is printed as %s (%s) - the surveyor confirms it"
+                               % (fac.lower(), " / ".join(_money(a) for a in amts),
+                                  ", ".join(sorted({r["document"] for r in rows})))))
+            return {"value": "", "documents": [], "basis": "", "notes": notes}
+        parts.append((fac, amts[0]))
+        docs = list(dict.fromkeys(docs + [r["document"] for r in rows]))
+    if not parts:
+        return {"value": "", "documents": [], "basis": "", "notes": notes}
+    value = ("%s (%s)" % (_money(parts[0][1]), parts[0][0]) if len(parts) == 1
+             else "; ".join("%s: %s" % (f, _money(a)) for f, a in parts))
+    return {"value": value, "documents": docs, "basis": "the bank's facility limit (%s)" % ", ".join(docs),
+            "notes": notes}
+
+
+_STREET_RE = re.compile(r"\b(Road|Rd\.?|Street|St\.?|Marg|Lane|Chowk|Bazaa?r|Market|Highway)\s+(?=[A-Z])")
+
+
+def hypothecation(cands: Iterable[Dict[str, Any]], selected: Optional[Dict[str, Any]] = None,
+                  policy_docs: Optional[Iterable[str]] = None) -> Dict[str, Any]:
+    """{value, documents, basis, source}: '<Bank>, <Branch>; loan A/c <account(s)>'. The policy's own
+    financier entry first (`policy_docs`: this policy's schedule documents, when known -- a related
+    policy's financier never), else the selected account when a bank document prints a credit facility
+    on it; '' otherwise (the surveyor's)."""
+    cands = [c for c in cands or [] if isinstance(c, dict)]
+    fins = [c for c in cands if c.get("reading") == "financier" and c.get("bank_name") and c.get("accounts")]
+    keep = set(policy_docs) if policy_docs is not None else None
+    if keep is not None:
+        fins = [c for c in fins if c["document"] in keep]
+
+    def line(bank, branch, accts, loan):
+        b = _STREET_RE.sub(r"\1, ", _title(branch)) if branch else ""
+        return "%s%s; %sA/c %s" % (_title(bank, _BANK_KEEP), ", " + b if b else "", "loan " if loan else "",
+                                   " & ".join(accts))
+    # one entry per financier: an entry whose accounts another entry of the same bank and branch names
+    # in full (the same list read twice, once cut short by a line break) is not a second financier
+    key = lambda c: (re.sub(r"[^a-z]", "", c["bank_name"].lower()), re.sub(r"[^a-z]", "", str(c.get("branch") or "").lower()))
+    fins = [c for c in fins if not any(o is not c and key(o) == key(c) and set(c["accounts"]) < set(o["accounts"])
+                                       for o in fins)]
+    lines = list(dict.fromkeys(line(c["bank_name"], c.get("branch"), c["accounts"], c.get("loan")) for c in fins))
+    if lines:
+        docs = list(dict.fromkeys(c["document"] for c in fins))
+        return {"value": "\n".join(lines), "documents": docs, "source": "POLICY",
+                "basis": "the policy's financier entry (%s)" % ", ".join(docs)}
+    sel = selected or {}
+    acct = sel.get("account_number") or ""
+    tied = [c for c in cands if c.get("reading") == "facility" and acct and c.get("account_number") == acct]
+    if acct and sel.get("bank_name") and tied:
+        docs = list(dict.fromkeys(c["document"] for c in tied))
+        return {"value": line(sel["bank_name"], sel.get("branch"), [acct], True), "documents": docs,
+                "source": "CLAIM DOCUMENT", "basis": "the account the bank's credit facility is on (%s)" % ", ".join(docs)}
+    return {"value": "", "documents": [], "source": "", "basis": ""}
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -479,30 +754,41 @@ def loss_address(api_place: str, documentary: Sequence[Tuple[str, str]]) -> Dict
             and not (pins(api) and pins(a) and not set(pins(api)) & set(pins(a)))
             and not (_house_numbers(api) and _house_numbers(a) and not _house_numbers(api) & _house_numbers(a))]
     other = [(a, d) for a, d in docs if (a, d) not in same]
-    for a, d in other:
-        notes.append(_note("LOSS_ADDRESS_CONFLICT", "the case record's place of loss '%s' is printed; %s records "
-                           "'%s' - the place of loss requires confirmation" % (api, d or "a claim document", a)))
     fuller = [(a, d) for a, d in same if _more_detailed(a, api)]
-    if fuller:
-        best = max(fuller, key=lambda x: (len(pins(x[0])), len(x[0])))
+    best = max(fuller, key=lambda x: (len(pins(x[0])), len(x[0]))) if fuller else None
+    for a, d in other:
+        notes.append(_note("LOSS_ADDRESS_CONFLICT", "the case record's place of loss '%s' is printed%s; %s records "
+                           "'%s' - the place of loss requires confirmation" % (
+                               api, " as completed from %s ('%s')" % (best[1] or "a claim document", best[0])
+                               if best else "", d or "a claim document", a)))
+    if best:
         return {"value": best[0], "basis": "case record's place of loss, completed from %s" % (best[1] or "a claim document"),
                 "source": best[1], "notes": notes}
     return {"value": api, "basis": "case record", "source": "case record", "notes": notes}
 
 
 def pin_code(place: str, risk: str) -> Dict[str, Any]:
-    """{value, basis, notes}: the PIN the place of loss prints; else the policy risk location's,
-    only when that location is the same premises (same locality, the same plot / house number
-    where both print one) and prints exactly one PIN; else '' for the surveyor."""
+    """{value, basis, notes}: the PIN the place of loss prints (of several readings, the ONE the
+    policy risk location of the same place also prints); else the policy risk location's, only when
+    that location is the same premises (same locality, the same plot / house number where both
+    print one) and prints exactly one PIN; else '' for the surveyor."""
     from backend.rag.loc_match import location_match
     notes: List[str] = []
-    pp = pins(place)
+    pp, rp = pins(place), pins(risk)
     if len(pp) == 1:
+        if len(rp) == 1 and rp != pp:
+            notes.append(_note("PIN_DIFFERS", "the place of loss prints PIN %s while the policy risk location prints "
+                               "%s - confirm the loss occurred at the insured premises" % (pp[0], rp[0])))
         return {"value": pp[0], "basis": "place of loss", "notes": notes}
     if len(pp) > 1:
+        # several 6-digit readings (a plot number split '417 986' reads like a PIN): the ONE the policy
+        # risk location of the same place also prints is the PIN; otherwise the surveyor's
+        both = [p for p in pp if p in rp]
+        if len(both) == 1 and risk and location_match(place, risk)[0]:
+            return {"value": both[0], "basis": "place of loss (the PIN the policy risk location also prints)",
+                    "notes": notes}
         notes.append(_note("PIN_UNRESOLVED", "the place of loss prints several PINs (%s)" % ", ".join(pp)))
         return {"value": "", "basis": "", "notes": notes}
-    rp = pins(risk)
     hp, hr = _house_numbers(place), _house_numbers(risk)
     if (place and risk and len(rp) == 1 and location_match(place, risk)[0]
             and not (hp and hr and not hp & hr)):
@@ -926,6 +1212,7 @@ ENCLOSURE_KINDS: Dict[str, Tuple[str, str, int]] = {
     "bank_confirmation": ("Bank Account Confirmation", "Bank Account Confirmations", 7),
     "bank_statement": ("Bank Account Statement", "Bank Account Statements", 7),
     "bank_mandate": ("Bank Mandate Form", "Bank Mandate Forms", 7),
+    "sanction_letter": ("Loan Sanction Letter", "Loan Sanction Letters", 7),
     "fire_brigade": ("Fire Brigade Report", "Fire Brigade Reports", 8),
     "fir": ("FIR Copy", "FIR Copies", 8),
     "police_complaint": ("Police Complaint Copy", "Police Complaint Copies", 8),
@@ -958,7 +1245,7 @@ _TITLE_KINDS = [(k, re.compile(_LEAD + rx, re.I)) for k, rx in (
     ("eyewitness_statement", r"statement\s+of\s+(?:the\s+|an\s+)?(?:eye\s*-?\s*witness|witness)|"
                              r"(?:eye\s*-?\s*witness|witness)(?:'s)?\s+statement"),
     ("insured_statement", r"statement\s+of\s+(?:the\s+)?(?:insured|claimant|proprietor|owner)|"
-                          r"(?:insured|claimant)'?s\s+statement"),
+                          r"(?:insured|claimant)(?:'?s)?\s+statement"),
     ("bank_statement", r"(?:bank\s+)?statement\s+of\s+account|(?:bank\s+)?account\s+statement|pass\s*book"),
     ("stock_statement", r"stock\s+statement|statement\s+of\s+stock|stock\s+(?:position|details|summary)\b"),
     ("stock_register", r"stock\s+(?:register|ledger)"),
@@ -976,6 +1263,7 @@ _TITLE_KINDS = [(k, re.compile(_LEAD + rx, re.I)) for k, rx in (
     ("cancelled_cheque", r"cancel+ed\s+cheque"),
     ("bank_certificate", r"bank(?:er'?s)?\s+certificate"),
     ("bank_confirmation", r"(?:bank\s+)?account\s+(?:confirmation|verification)|bank\s+(?:confirmation|verification)"),
+    ("sanction_letter", r"(?:letter\s+of\s+sanction|(?:loan\s+|credit\s+)?sanction\s+letter)"),
     ("gst_certificate", r"(?:gst|goods\s+and\s+services\s+tax)\s+registration\s+certificate|form\s+gst\s+reg-?\s?0?6"),
     ("endorsement", r"endorsement"),
     ("policy", r"policy\s+schedule|schedule\s+of\s+(?:the\s+)?policy"),
@@ -1081,6 +1369,15 @@ def document_kind(text: str, doc_type: str = "", roles: Sequence[str] = ()) -> D
         return {"kind": k, "title": "", "basis": "classified INVOICE"}
     if bank == "claim_bank_details":
         return {"kind": "bank_mandate", "title": "", "basis": "the insured's bank details (mandate)"}
+    # the OCR's own heading markup below a letterhead ('## STATEMENT OF STOCK POSITION') names the
+    # document as its title line does -- before the content roles (a stock statement written 'we give
+    # herebelow ...' reads as first-person content, never testimony)
+    for ln in head.split("\n"):
+        if ln.lstrip().startswith("#"):
+            ln = re.sub(r"\s+", " ", re.sub(r"</?[a-z][^>]*>", " ", ln)).strip(" |*#")
+            for k, rx in _TITLE_KINDS:
+                if rx.search(ln):
+                    return {"kind": _refine(k, t), "title": "", "basis": "its own heading ('%s')" % ln[:80]}
     for role, k in _ROLE_KINDS:
         if role in roles:
             if k == "police_complaint" and _FIR_RE.search(t):
@@ -1281,6 +1578,225 @@ def enclosure_handover(fields: Dict[str, Any], saved: Optional[Dict[str, Any]]) 
 
 
 # ═════════════════════════════════════════════════════════════════════════════
+# THE TEMPLATE'S STANDARD WORDING -- its variables, read from the facts
+# ═════════════════════════════════════════════════════════════════════════════
+# A policy occupancy naming a tariff CLASS, not the insured's business: '<class> - Others', 'Others
+# (<class>)', 'Other <class>', '... otherwise not provided for', 'Miscellaneous', 'General'. A specific
+# class ('Dwellings other than Co-operative Housing Society') is the policy's occupancy as printed.
+_GENERIC_OCC_RE = re.compile(
+    r"(?i)^\W*(?:[\w&/.,' ]+?\s*[-–:(/]\s*)?others?\W*$|^\W*others?\b|\botherwise\s+not\s+provided\b|"
+    r"^\W*(?:misc(?:ellaneous)?|general|not\s+specified|as\s+per\s+(?:proposal|schedule))\W*$")
+# '... operates a hardware store at ...', '... is engaged in the business of ...' (Nature of Business)
+_BIZ_RE = re.compile(
+    r"\b(?:operates|operating|runs|running|owns|carries\s+on|conducts|is\s+engaged\s+in|deals\s+in|trades\s+in)"
+    r"\s+(?:a|an|the|its|his|her|their)?\s*(?:business\s+of\s+)?([A-Za-z][A-Za-z&\s-]{2,50}?)"
+    r"(?=\s+(?:at|in|from|since|with|having|for|on|which|that)\b|[.,;(]|$)", re.I)
+
+
+def generic_occupancy(occupancy: Any) -> bool:
+    return bool(_GENERIC_OCC_RE.search(_s(occupancy)))
+
+
+def insured_business(raw: Dict[str, Any]) -> str:
+    """The insured's business as the evidence states it: the Fire semantic record's short phrase, else
+    what About the Insured / Nature of Business say the insured is engaged in / operates. '' when none
+    states one -- never guessed."""
+    from backend.api import report as R
+    biz = R._fire_business(_jd(raw.get("fire_semantic")), raw)
+    if not biz:
+        m = _BIZ_RE.search(re.sub(r"<[^>]+>", " ", R._gc(raw.get(NATURE_OF_BUSINESS_KEY))))
+        biz = m.group(1).strip() if m else ""
+    return re.sub(r"^(?:the|a|an)\s+", "", _s(biz), flags=re.I)
+
+
+# the documented peril as the liability sentence words it (storm family: the word the record uses)
+_PERIL_ORDER = ("storm", "flood", "fire", "lightning", "water_damage", "burglary", "earthquake", "impact",
+                "explosion", "riot_malicious", "aircraft", "landslide", "missile")
+_PERIL_WORDS = {"flood": "water inundation", "fire": "fire", "lightning": "lightning",
+                "water_damage": "bursting / overflowing of water tanks or pipes", "burglary": "burglary",
+                "earthquake": "earthquake", "impact": "impact damage", "explosion": "explosion",
+                "riot_malicious": "riot / malicious damage", "aircraft": "aircraft damage",
+                "landslide": "landslide / subsidence", "missile": "missile testing operations"}
+_STORM_WORD_RE = re.compile(r"\b(cyclone|hurricane|typhoon|tornado|tempest|storm|gale)", re.I)
+
+
+def peril_phrase(raw: Dict[str, Any]) -> str:
+    """The loss's peril(s) as the case's evidence records them (narrative_guard.perils_of: the claim
+    documents' cause first, else the case record's), worded for the liability sentence: 'water
+    inundation', 'cyclone and water inundation'. '' when nothing records a peril -- never the
+    department or the template."""
+    from backend.rag.narrative_guard import perils_of
+    per = perils_of(raw or {})
+    txt = " ".join(str((raw or {}).get(k) or "") for k in ("_fire_documented_cause", "cause_of_loss_short",
+                                                            "_fire_loss_brief", "cause_of_loss_brief"))
+    words = []
+    for p in _PERIL_ORDER:
+        if p in per:
+            m = _STORM_WORD_RE.search(txt) if p == "storm" else None
+            words.append(m.group(1).lower() if m else ("storm" if p == "storm" else _PERIL_WORDS[p]))
+    return (", ".join(words[:-1]) + " and " + words[-1]) if len(words) > 1 else (words[0] if words else "")
+
+
+def within_period(loss: str, start: str, end: str) -> Optional[bool]:
+    """Whether the date of loss (dd-mm-yyyy) lies inside the policy period; None when any is unknown."""
+    try:
+        d, a, b = (datetime.strptime(_s(x), "%d-%m-%Y") for x in (loss, start, end))
+    except ValueError:
+        return None
+    return a <= d <= b
+
+
+_YES_RE = re.compile(r"(?i)^\s*(?:yes|y|true|confirmed|received)\s*$")
+_NO_RE = re.compile(r"(?i)^\s*(?:no|n|false|not received|declined)\s*$")
+_DEAD_ROW_RE = re.compile(r"(?i)\b(?:dead|slow[\s-]*moving|non[\s-]*moving)\b")
+
+
+def dead_stock_pct(entered: Any) -> str:
+    """The surveyor's own dead-stock percentage ('5' / '5%' / '5 %' -> '5%'); '' when none is entered.
+    NEVER the policy excess percentage: an excess and a slow-moving allowance are separate deductions."""
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*%?\s*", _s(entered))
+    return (m.group(1) + "%") if m else ""
+
+
+def dead_stock_in_adjustment(rows: Sequence[Dict[str, Any]]) -> bool:
+    """Whether the surveyor's Adjustment of Loss carries a dead / slow-moving / non-moving stock row."""
+    return any(_DEAD_ROW_RE.search(" ".join(_s(v) for v in (r or {}).values())) for r in rows or [])
+
+
+def entered_date(v: Any) -> str:
+    """dd-mm-yyyy of a date the surveyor entered ('' when it is no calendar date)."""
+    from backend.api import report as R
+    t = _s(v)
+    d = (R._fire_date(t) or t) if t else ""
+    try:
+        datetime.strptime(d, "%d-%m-%Y")
+    except ValueError:
+        return ""
+    return d
+
+
+def overall_remark(cause: str, coverage: Any, basis: Any, net: Any, shared: Any, consent: Any,
+                   report_date: str) -> Tuple[str, List[Tuple[str, str]]]:
+    """(text, [(code, detail)]) -- the surveyor's two-paragraph Remark on Overall Survey with each
+    conclusion printed only when ESTABLISHED: coverage + admissibility only on the surveyor's coverage
+    confirmation WITH its documented basis; the Net Adjusted Loss only as the surveyor entered it; the
+    assessment 'shared' only with the mail's real date (never after the report's own date); the
+    insured's consent only when recorded as received. Every other conclusion is the red slot. Pure."""
+    from backend.rag.report_text import fmt_money
+    issues: List[Tuple[str, str]] = []
+    cz = _s(cause) or USER_FILL
+    if _YES_RE.match(_s(coverage)) and _s(basis):
+        p1 = REMARK_P1_INTRO + REMARK_P1_COVERED.format(cause=cz)
+    else:
+        p1 = REMARK_P1_INTRO + REMARK_P1_OPEN.format(cause=cz, fill=USER_FILL)
+        issues.append(("COVERAGE_UNCONFIRMED", (
+            "coverage is recorded as confirmed without its documented basis" if _YES_RE.match(_s(coverage))
+            else "the coverage of the peril and the admissibility of the claim are not confirmed")
+            + " - the remark states no coverage / admissibility conclusion until the surveyor records them"))
+    n = _s(net)
+    p2 = REMARK_P2_NET.format(net=re.sub(r"^\s*Rs\.?\s*", "", fmt_money(n)) if re.search(r"\d", n) else USER_FILL)
+    d = entered_date(shared)
+    try:
+        future = bool(d) and datetime.strptime(d, "%d-%m-%Y") > datetime.strptime(_s(report_date), "%d-%m-%Y")
+    except ValueError:
+        future = False
+    if future:
+        issues.append(("CONSENT_DATE_FUTURE", "the assessment-shared date %s is after the report date %s - it is "
+                       "never printed as an event already completed" % (d, report_date)))
+        d = ""
+    if d:
+        p2 += REMARK_P2_SHARED.format(date=d) + (
+            REMARK_P2_CONSENT if _YES_RE.match(_s(consent)) else REMARK_P2_AWAITED if _NO_RE.match(_s(consent))
+            else REMARK_P2_CONSENT_OPEN.format(fill=USER_FILL))
+    else:
+        p2 += REMARK_P2_UNSHARED.format(fill=USER_FILL)
+        if _YES_RE.match(_s(consent)):
+            issues.append(("CONSENT_UNSUPPORTED", "the insured's consent is recorded but no date the assessment "
+                           "was shared on - the consent is not printed"))
+    return p1 + "\n\n" + p2, issues
+
+
+_PCT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*%")
+_RS_RE = re.compile(r"(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d+)?)", re.I)
+
+
+def applicable_excess(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """{status: one | none | several, amount, percent, text, document}: the ONE excess provision the
+    policy decision found APPLICABLE to this loss (fire_excess_rows: policy_decision or the surveyor's
+    selection) -- 'Rs. 5,000' for a fixed excess, the clause as printed for a percentage one ('5% of
+    claim amount subject to minimum Rs. 10,000'), its percentage. Nothing is picked among several."""
+    from backend.rag.report_text import money_in_text
+    rows = [r for r in _jl(raw.get("fire_excess_rows")) if isinstance(r, dict) and _s(r.get("text"))]
+    texts = list(dict.fromkeys(_s(r["text"]) for r in rows))
+    if len(texts) != 1:
+        return {"status": "several" if texts else "none", "amount": "", "percent": "", "text": " / ".join(texts),
+                "document": ""}
+    t = texts[0]
+    pct = _PCT_RE.search(t)
+    rs = _RS_RE.search(t)
+    if pct:
+        amount = money_in_text(re.sub(r"(?i)^\s*(?:excess|deductible)\s*[:\-–]\s*", "", t)).strip().rstrip(".")
+    else:
+        amount = _money(rs.group(1)) if rs else ""
+    return {"status": "one" if amount else "none", "amount": amount, "percent": (pct.group(1) + "%") if pct else "",
+            "text": t, "document": _s(rows[0].get("source_file"))}
+
+
+def stock_involved(items: Sequence[Dict[str, Any]], raw: Dict[str, Any], nature: str = "") -> Optional[bool]:
+    """Whether the affected property holds STOCK: an affected item of the stock category, the semantic
+    record's insured category / damaged items, or the Nature & Extent naming stock. False only when
+    the affected property is KNOWN (items or the semantic record) and none of it is stock; None when
+    nothing tells."""
+    if any(item_category(it.get("item"), " ".join(_s(it.get(k)) for k in ("specification", "category"))) == "stock"
+           for it in items or []):
+        return True
+    pm = _jd(_jd(raw.get("fire_semantic")).get("property_match"))
+    sem = " ".join(_s(pm.get(k)) for k in ("insured_category", "damaged_items"))
+    if "stock" in categories(sem) or "stock" in categories("" if nature == USER_FILL else nature):
+        return True
+    return False if (items or sem.strip()) else None
+
+
+def water_reading(record: Any) -> Optional[Tuple[str, str]]:
+    """(value, unit) of the water level the FSR's water section GROUNDED in a document (fire_sections:
+    its quote on its page) -- one numeric reading (several readings agreeing are one); None otherwise."""
+    rd = []
+    for f in _jd(record).get("facts") or []:
+        if not (isinstance(f, dict) and f.get("grounded") and str(f.get("status") or "present") != "absent"):
+            continue
+        v, u = _s(f.get("value")), _s(f.get("unit")).lower().rstrip(".")
+        if not re.fullmatch(r"\d+(?:\.\d+)?", v) or not u:
+            continue
+        u = ({"ft": "feet", "feet": "feet", "foot": "feet", "inch": "inches", "inches": "inches", "in": "inches"}
+             .get(u, u))
+        rd.append((v, "foot" if u == "feet" and float(v) == 1 else u))
+    rd = list(dict.fromkeys(rd))
+    return rd[0] if len(rd) == 1 else None
+
+
+def with_water_opening(text: str, record: Any) -> str:
+    """Circumstances of Loss OPENS with the recorded water height (the template's standard opening):
+    the model's own opening sentence wherever it put it moves to the front; none written -> the standard
+    opening from the grounded reading. Unchanged without one grounded reading."""
+    from backend.rag.report_text import split_sentences
+    t = str(text or "").strip()
+    rd = water_reading(record)
+    if not t or not rd or t.lower().startswith(WATER_OPENING.lower()):
+        return text
+    paras = [p.strip() for p in re.split(r"\n\s*\n", t) if p.strip()]
+    opening = "%s %s %s." % (WATER_OPENING, rd[0], rd[1])
+    for i, p in enumerate(paras):
+        sents = split_sentences(p)
+        hit = next((j for j, s in enumerate(sents) if s.strip().lower().startswith(WATER_OPENING.lower())), None)
+        if hit is not None:
+            opening = sents[hit].strip()
+            left = " ".join(s.strip() for j, s in enumerate(sents) if j != hit).strip()
+            paras = paras[:i] + ([left] if left else []) + paras[i + 1:]
+            break
+    return "\n\n".join([(opening + " " + paras[0]) if paras else opening] + paras[1:])
+
+
+# ═════════════════════════════════════════════════════════════════════════════
 # THE MODEL (both renderers) + THE BUILDER HAND-OVER
 # ═════════════════════════════════════════════════════════════════════════════
 # The template's single-value rows, in its order: (template label, model key). The DOCX filler
@@ -1407,28 +1923,19 @@ def compose(report: Dict[str, Any]) -> Dict[str, Any]:
     doi = R._fire_date(raw.get("date_of_intimation")) if R._gc(raw.get("date_of_intimation")).strip() else ""
     rec("Date of Loss", dol or USER_FILL, R._fire_source(prov, "date_of_loss")[0] if dol else "missing")
     rec("Date of Intimation", doi or USER_FILL, R._fire_source(prov, "date_of_intimation")[0] if doi else "missing")
-    # the APPOINTMENT as a document evidences it: the appointing mail's own date (never the case
-    # record's date_of_appointment -- the legacy name of its intimation date -- never a survey date)
-    mails = [m for m in _jl(raw.get("_appointment_evidence")) if isinstance(m, dict) and m.get("date")]
-    if len({m["date"] for m in mails}) > 1:
-        notes.append(_note("APPOINTMENT_DATE_DIFFERS", "several appointing mails are dated differently (%s) - "
-                           "the earliest is shown" % ", ".join(dict.fromkeys(m["date"] for m in mails))))
-    appoint = derived("bfsr_appointment_date", R._fire_date(mails[0]["date"]) if mails else "",
-                      "Date of Surveyor Appointment", "CLAIM DOCUMENT",
-                      str(mails[0].get("document") or "") if mails else "")
-    if mails and not edited("bfsr_appointment_date"):
-        rely(mails[0].get("document"), "date of surveyor appointment")
-    # the loss contact the case record names (lossContactPerson / lossMobile): its own two fields
-    contact = R.api_value(raw, prov, "held_in_presence_of")
-    m = re.match(r"^(.*?)\s*\(([^()]*\d[^()]*)\)\s*$", contact or "")
-    person, mobile = ((m.group(1), m.group(2)) if m else (contact, ""))
-    mobile = re.sub(r"[^\d+\-/, ]", "", mobile).strip(" ,/")
-    derived("bfsr_contact_person", _s(person), "Surveyor Contact Person", "API", "lossContactPerson")
-    derived("bfsr_contact_number", mobile, "Contact Number", "API", "lossMobile")
+    # the APPOINTMENT: the case record's (website API) survey date -- this template's rule; none on
+    # the case record -> the surveyor's (a document's date is never put in its place)
+    sdate = R.api_value(raw, prov, "date_of_survey")
+    appoint = derived("bfsr_appointment_date", (R._fire_date(sdate) or "") if sdate else "",
+                      "Date of Surveyor Appointment", "API", "the case record's survey date (surveyDate)")
+    # the SURVEYOR's contact: the template's standard values
+    derived("bfsr_contact_person", CONTACT_PERSON, "Surveyor Contact Person", "TEMPLATE", "standard value")
+    derived("bfsr_contact_number", CONTACT_NUMBER, "Contact Number", "TEMPLATE", "standard value")
 
     # ── Hypothecations / Loan Particulars ────────────────────────────────────
     insured_line = R._party_caps(R._gc(R.canonical_party(raw.get("insured")))).split("\n")[0].strip()
-    bank = bank_choice(_jl(raw.get(BANK_CANDIDATES_KEY)), insured_line)
+    bank_reads = _jl(raw.get(BANK_CANDIDATES_KEY))
+    bank = bank_choice(bank_reads, insured_line)
     notes += bank["notes"]
     sel = bank["selected"]
     bdoc = "%s (%s, page %s)" % (sel.get("document"), str(sel.get("kind") or "").replace("_", " "),
@@ -1442,7 +1949,13 @@ def compose(report: Dict[str, Any]) -> Dict[str, Any]:
                    ("bfsr_bank_branch", "branch")):
         if sel and not edited(key):
             rely((sel.get("sources") or {}).get(f), "bank details")
-    manual("bfsr_cc_limit", "CC Limit / Loan amount")
+    # the CC limit / loan amount: the credit facility the bank's own documents print for this account
+    loan = loan_limit(bank_reads, sel.get("account_number") or "")
+    notes += loan["notes"]
+    derived("bfsr_cc_limit", loan["value"], "CC Limit / Loan amount", "CLAIM DOCUMENT", loan["basis"])
+    if loan["value"] and not edited("bfsr_cc_limit"):
+        for d in loan["documents"]:
+            rely(d, "cc limit / loan amount")
 
     # ── Insurance Policy Particulars ─────────────────────────────────────────
     rec("Insured's Name", insured_line or USER_FILL, R._fire_source(prov, "insured")[0] if insured_line else "missing")
@@ -1496,8 +2009,15 @@ def compose(report: Dict[str, Any]) -> Dict[str, Any]:
     occ = R._gc(raw.get("fire_policy_occupancy")).strip()
     if R._FIRE_OCC_BLANK_RE.match(occ.rstrip(".")):
         occ = ""
-    biz = R._fire_business(_jd(raw.get("fire_semantic")), raw)
-    occ_v = _title(occ) if occ else (biz[:1].upper() + biz[1:] if biz else "")
+    biz = insured_business(raw)
+    biz_v = " ".join(w[:1].upper() + w[1:] for w in biz.split())
+    if occ and biz_v and generic_occupancy(occ):
+        # a policy occupancy naming only a tariff CLASS ('Shops-Others') says nothing of the business:
+        # the insured's business as the documents state it prints instead
+        notes.append(_note("OCCUPANCY_GENERIC", "the policy prints the occupancy '%s' (a general class) - the "
+                           "insured's business as the documents state it ('%s') is printed" % (occ, biz)))
+        occ = ""
+    occ_v = _title(occ) if occ else biz_v
     occupancy = derived("bfsr_occupancy", occ_v, "Occupancy", "POLICY" if occ else "CLAIM DOCUMENT",
                         "occupancy printed in the policy" if occ else "the insured's business as the documents state it")
     if occ and not edited("bfsr_occupancy"):
@@ -1548,7 +2068,8 @@ def compose(report: Dict[str, Any]) -> Dict[str, Any]:
     # ── Survey particulars (second part) ─────────────────────────────────────
     nob = prose(NATURE_OF_BUSINESS_KEY, "Nature of Business", "NATURE OF BUSINESS")
     circ = prose("fire_circumstances", "Circumstances of Loss", "CIRCUMSTANCES OF LOSS")
-    cause = prose("fire_pp_cause", "Cause of Loss", "CAUSE OF LOSS")
+    # the template's standard Cause of Loss (no model call writes it)
+    cause = derived("bfsr_cause", CAUSE_TEXT, "Cause of Loss", "TEMPLATE", "standard wording")
     ned = prose("fire_nature_extent", "Nature & Extent of Damage", "NATURE & EXTENT OF DAMAGE",
                 "NATURE AND EXTENT OF DAMAGE")
     for gap in nature_extent_gaps(ned, items):
@@ -1564,7 +2085,7 @@ def compose(report: Dict[str, Any]) -> Dict[str, Any]:
     orig = {c["document"]: c["copy_of"] for c in cat if c.get("copy_of")}
     _flat = lambda t: re.sub(r"[\W_]+", " ", str(t or "")).strip().lower()
     printed_prose = {NATURE_OF_BUSINESS_KEY: ("nature of business", nob),
-                     "fire_circumstances": ("circumstances of loss", circ), "fire_pp_cause": ("cause of loss", cause),
+                     "fire_circumstances": ("circumstances of loss", circ),
                      "fire_nature_extent": ("nature & extent of damage", ned), WATER_KEY: ("water level", water)}
     for s in _jd(raw.get("_narrative_support")).get("sentences") or []:
         what, txt = printed_prose.get(str((s or {}).get("section") or ""), ("", USER_FILL))
@@ -1606,11 +2127,40 @@ def compose(report: Dict[str, Any]) -> Dict[str, Any]:
                                % (est, fmt_money(bill), R._fire_source(prov, "claim_bill_amount")[1] or "documents")))
     if re.search(r"\d", bill):                 # the insured's formal claim this report assesses
         rely(repo_doc("claim_bill_amount"), "insured's claim")
-    liab = manual("bfsr_liability_comment", "Our comment on Liability")
-    dead = manual("bfsr_dead_stock", "Dead Stock, Slow moving factor")
+    # ── Our comment on Liability / Dead Stock: the template's standard sentences, their variables
+    #    from the facts -- the documented peril, the date of loss against the policy period, the ONE
+    #    excess provision the policy decision found applicable (its amount, its percentage)
+    words, inside, ex = peril_phrase(raw), within_period(dol, start, end), applicable_excess(raw)
+    if inside is not True:
+        notes.append(_note("POLICY_PERIOD_REVIEW", (
+            "the date of loss %s lies outside the policy period printed (%s to %s)" % (dol, start, end)
+            if inside is False else "the date of loss or the policy period is not established")
+            + " - 'during the policy period' in the liability comment is left to the surveyor"))
+    if ex["status"] == "several":
+        notes.append(_note("EXCESS_WHICH", "several excess provisions are decided applicable to this loss (%s) - "
+                           "the liability comment names none: the surveyor states it" % ex["text"]))
+    liab = derived("bfsr_liability_comment", LIABILITY_TEXT.format(
+        cause=words or USER_FILL, period=" during the policy period" if inside else " " + USER_FILL,
+        excess=ex["amount"] or "Rs. " + USER_FILL), "Our comment on Liability", "TEMPLATE",
+        "standard wording (the documented peril, the policy period, the applicable excess)")
+    if ex["amount"] and not edited("bfsr_liability_comment"):
+        rely(ex["document"], "applicable excess")
+    # dead stock: an allowance on STOCK -- none among the affected property, the row is not applicable
+    has_stock = stock_involved(items, raw, ned)
+    #    the allowance's percentage is the SURVEYOR's own entry -- never the policy excess percentage
+    #    (separate deductions); 'has been considered' needs it in the Adjustment of Loss
     salv = manual("bfsr_salvage", "Salvage Component")
     var_rows = _filled(_rows_of(raw.get("bfsr_var_rows"), VAR_COLS))
     adj_rows = _filled(_rows_of(raw.get("bfsr_adjustment_rows"), ADJ_COLS))
+    dpct = dead_stock_pct(raw.get(DEAD_STOCK_PCT_KEY))
+    dead = derived("bfsr_dead_stock", DEAD_STOCK_NA if has_stock is False else DEAD_STOCK_TEXT.format(
+        pct=dpct or USER_FILL), "Dead Stock, Slow moving factor", "USER" if dpct else "TEMPLATE",
+        ("standard wording (the surveyor's dead-stock percentage)" if dpct else
+         "standard wording (the dead-stock percentage is the surveyor's)") if has_stock is not False
+        else "no stock among the affected property")
+    if re.search(r"(?i)has been considered", dead) and USER_FILL not in dead and not dead_stock_in_adjustment(adj_rows):
+        notes.append(_note("DEAD_STOCK_NOT_IN_ADJUSTMENT", "the dead-stock row says a deduction 'has been "
+                           "considered' but no Adjustment of Loss row carries it - add the row or edit the sentence"))
     heads = [R._gc(x) for x in _jl(raw.get("bfsr_adjustment_headers"))]
     heads = [heads[i] if i < len(heads) and heads[i] is not None else d for i, d in enumerate(ADJ_HEADERS)]
     # ── Enclosures: the documents relied upon, by professional name ─────────
@@ -1651,16 +2201,45 @@ def compose(report: Dict[str, Any]) -> Dict[str, Any]:
                                   "components": list(e["components"]) if e else [],
                                   "origin": ("suggested" if not mine else "added after your edit" if e in added
                                              else "surveyor")})
-    surveyor = R._gc(raw.get("bfsr_surveyor_name")).strip()
-    # the discharge voucher (an unsigned blank form for the settlement) prints only when the surveyor
-    # includes it -- never by default
-    voucher_on = bool(re.match(r"(?i)^\s*(?:yes|true|1|include)\s*$", R._gc(raw.get("bfsr_voucher_include"))))
+    # ── Hypothecation Clause: '<Bank>, <Branch>; loan A/c <account>' -- the primary policy's own
+    #    financier entry (a RELATED policy's never), else the account the bank's credit facility is on
+    related = {_s((r or {}).get("source_document")) for r in pp.get("related") or [] if isinstance(r, dict)}
+    hyp = hypothecation([c for c in bank_reads if not (isinstance(c, dict) and c.get("document") in related)], sel)
+    hypo = derived("bfsr_hypothecation_clause", hyp["value"], "Hypothecation Clause", hyp["source"] or "CLAIM DOCUMENT",
+                   hyp["basis"])
+    if hyp["value"] and not edited("bfsr_hypothecation_clause"):
+        for d in hyp["documents"]:
+            rely(d, "hypothecation clause")
+    # ── Remark on Overall Survey: the standard remark; its Net Adjusted Loss is the surveyor's own
+    #    figure in the Adjustment of Loss (never computed), the consent mail's date the surveyor's
+    #    each conclusion (coverage / admissibility, the assessment shared, the insured's consent) only
+    #    as the surveyor's own records establish it -- otherwise the red slot (overall_remark)
+    net = R._gc(raw.get("bfsr_net_adjusted_loss")).strip()
+    rtext, rissues = overall_remark(words, raw.get(COVERAGE_KEY), R._gc(raw.get(COVERAGE_BASIS_KEY)), net,
+                                    R._gc(raw.get(SHARED_DATE_KEY)), raw.get(CONSENT_KEY), date)
+    remark = derived("bfsr_overall_remark", rtext, "Remark on Overall Survey", "TEMPLATE",
+                     "standard wording (the surveyor's coverage, Net Adjusted Loss and consent records)")
+    if not edited("bfsr_overall_remark"):
+        notes += [_note(c, d) for c, d in rissues]
+    # the standard Cause / Remark name a cyclone's rain and flood: a loss the documents give another
+    # peril is named for the surveyor while either stands untouched
+    from backend.rag.narrative_guard import perils_of
+    per = perils_of(raw)
+    if per and not per & {"flood", "storm"} and not edited("bfsr_cause"):
+        notes.append(_note("STANDARD_TEXT_REVIEW", "the standard Cause of Loss names rain and flooding during a "
+                           "cyclone, while the documents record %s - edit it to this loss" % ", ".join(sorted(per))))
+    surveyor = derived("bfsr_surveyor_name", SURVEYOR_NAME, "Surveyor name (For :)", "TEMPLATE", "standard value")
+    # the Claim Discharge cum Satisfaction Voucher: the template's last page, printed with every report
+    # unless the surveyor leaves it out; claim / policy number and the date of loss prefilled, the
+    # settlement (amount, property) the surveyor's -- never signed or executed
+    derived("bfsr_voucher_print", "Yes", "Voucher: print", "TEMPLATE", "the template's last page")
+    voucher_on = not re.match(r"(?i)^\s*(?:no|false|0|exclude)\s*$", V["bfsr_voucher_print"])
     vclaim = derived("bfsr_voucher_claim_no", claim, "Voucher: Claim No.", "API")
     vpol = derived("bfsr_voucher_policy_no", pno, "Voucher: Policy Number", "API")
-    # the settlement itself is never prefilled: amount, loss and date are the surveyor's
+    derived("bfsr_voucher_loss_date", dol, "Voucher: on (date of loss)", "API")
     vamt = R._gc(raw.get("bfsr_voucher_amount")).strip()
     vloss = R._gc(raw.get("bfsr_voucher_loss")).strip()
-    vdate = R._gc(raw.get("bfsr_voucher_loss_date")).strip()
+    vdate = V["bfsr_voucher_loss_date"]
 
     # the Fire narrative's cross-section consistency check (fire_evidence.check) over THIS report's
     # own sections and the affected items it reads -- surveyor-only findings, never printed
@@ -1683,17 +2262,15 @@ def compose(report: Dict[str, Any]) -> Dict[str, Any]:
         "appointment_date": appoint or USER_FILL, "contact_person": V["bfsr_contact_person"] or USER_FILL,
         "contact_number": V["bfsr_contact_number"] or USER_FILL,
         "bank_name": V["bfsr_bank_name"] or USER_FILL, "bank_account_no": V["bfsr_bank_account_no"] or USER_FILL,
-        "bank_branch": V["bfsr_bank_branch"] or USER_FILL,
-        "cc_limit": R._gc(raw.get("bfsr_cc_limit")).strip() or USER_FILL,
+        "bank_branch": V["bfsr_bank_branch"] or USER_FILL, "cc_limit": V["bfsr_cc_limit"] or USER_FILL,
         "insured_name": insured_line or USER_FILL, "loss_address": place or USER_FILL,
         "pin_code": V["bfsr_pin_code"] or USER_FILL, "risk_location": risk or USER_FILL,
         "policy_type": ptype or USER_FILL, "policy_no": pno or USER_FILL, "occupancy": occupancy or USER_FILL,
         "nature_of_business": nob, "circumstances": circ, "cause": cause, "nature_extent": ned,
         "water_level": water, "claimed_amount": est or USER_FILL, "liability_comment": liab,
-        "dead_stock": dead, "salvage": salv,
-        "hypothecation_clause": R._gc(raw.get("bfsr_hypothecation_clause")).strip() or USER_FILL,
+        "dead_stock": dead, "salvage": salv, "hypothecation_clause": hypo,
         "endorsements": R._gc(raw.get("bfsr_endorsements")).strip() or USER_FILL,
-        "overall_remark": R._gc(raw.get("bfsr_overall_remark")).strip() or USER_FILL,
+        "overall_remark": remark,
     }
     model = {
         "version": VERSION, "template": TEMPLATE_ID, "date": date, "received_date": received,
@@ -1723,11 +2300,10 @@ def compose(report: Dict[str, Any]) -> Dict[str, Any]:
     ins = insurer_check(raw, prov)
     model["insurer"] = {"status": ins["status"], "readings": ins["readings"], "conflicts": ins["conflicts"]}
     model["notes"] = list(dict.fromkeys(model["notes"] + ins["notes"]))
-    # the seal and signature artwork: only on a FINAL issue (the generation's release record) with
-    # nothing left open -- a draft, a Builder read or an incomplete report is never signed
+    # what a FINAL issue still waits for; the AKG stamp is the template's standard presentation and
+    # prints on every issue (draft or FINAL) -- it neither releases nor approves anything
     model["release_blockers"] = release_blockers(model)
-    model["seal"] = (str(((report or {}).get("release") or {}).get("state") or "") == "FINAL"
-                     and not model["release_blockers"])
+    model["seal"] = True
     return model
 
 
@@ -1781,6 +2357,20 @@ def release_blockers(model: Dict[str, Any]) -> List[Dict[str, str]]:
         out.append({"code": "FSR_INSURER_UNCONFIRMED", "field": "Insurance Company",
                     "detail": "no case record or primary policy identifies the insurer"})
     return out
+
+
+def stale_autosaves(handed: Dict[str, Any], saved: Optional[Dict[str, Any]]) -> List[str]:
+    """The SAVED Builder values that are only autosaves of an EARLIER composition -- each still the
+    exact value its own saved `_fire_seed` fingerprinted, while today's composition hands another --
+    plus that seed itself when it is not today's. The Builder shows the handed value for them
+    (restore_superseded); a surveyor's real edit (any other saved value) is never among them. A read."""
+    from backend.api.report import _fire_fp, _gc, _gc_payload
+    saved = saved or {}
+    old, new = _jd(saved.get("_fire_seed")), _jd((handed or {}).get("_fire_seed"))
+    out = [k for k, fp in old.items() if k in saved and k != "_fire_seed"
+           and (_gc_payload if k in TABLE_KEYS else _gc)(saved.get(k)).strip()
+           and _fire_fp((_gc_payload if k in TABLE_KEYS else _gc)(saved.get(k)).strip()) == fp != new.get(k)]
+    return out + (["_fire_seed"] if "_fire_seed" in saved and old != new else [])
 
 
 def builder_fields(fields: Dict[str, Any], prov: Optional[Dict[str, Any]] = None,

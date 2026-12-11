@@ -28,8 +28,12 @@ ENCLOSURES_KEY = "bfsr_enclosures"
 SUGGESTIONS_KEY = "_fsr_enclosure_suggestions"
 ADJ_HEADERS_KEY = "bfsr_adjustment_headers"
 ADJ_DEFAULT_HEADERS = ["Description", "Description", "Description", "Assessment - Rs", "", "Remark"]
-VOUCHER_KEY = "bfsr_voucher_include"
-KEYS = set(TABLES) | {VOUCHER_KEY}
+VOUCHER_KEY = "bfsr_voucher_print"
+# (key) -> (options, default): the surveyor's explicit choices -- the default never asserts a conclusion
+CHOICES = {VOUCHER_KEY: (["Yes", "No"], "Yes"),
+           "bfsr_coverage_confirmed": (["Not confirmed", "Confirmed"], "Not confirmed"),
+           "bfsr_insured_consent": (["Not recorded", "Received", "Not received"], "Not recorded")}
+KEYS = set(TABLES) | set(CHOICES)
 _CAPTION = {
     "bfsr_si_rows": "Every category the policy schedules, in its own order (a sub-limit or component is not added to "
                     "the total). A remark joins an affected item's recorded condition to the ONE category it belongs "
@@ -94,11 +98,16 @@ def enclosure_note(ctx) -> None:
 
 def editor(ctx, key: str, label: str, section: str) -> None:
     gen = ctx.gen(section)
-    if key == VOUCHER_KEY:
-        # an unsigned blank settlement form: left out unless the surveyor includes it
-        cur = str(ctx.fields.get(key) or "No")
-        val = st.radio(label, ["Yes", "No"], index=0 if cur.strip().lower() in ("yes", "true", "1", "include") else 1,
-                       horizontal=True, key=f"_bv_{key}_g{gen}")
+    if key in CHOICES:
+        # the voucher (the template's last page, an unsigned form: printed unless left out) and the
+        # surveyor's coverage / consent records the standard remark's conclusions rest on
+        opts, default = CHOICES[key]
+        cur = str(ctx.fields.get(key) or default).strip().lower()
+        if key == VOUCHER_KEY:
+            idx = 1 if cur in ("no", "false", "0", "exclude") else 0
+        else:
+            idx = next((i for i, o in enumerate(opts) if o.lower() == cur), 0)
+        val = st.radio(label, opts, index=idx, horizontal=True, key=f"_bv_{key}_g{gen}")
         ctx.edited[key] = val
         st.session_state.rb_fields[key] = val
         return

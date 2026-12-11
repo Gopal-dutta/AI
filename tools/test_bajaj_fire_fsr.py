@@ -11,13 +11,21 @@
   D  the two artefacts: every template row filled, no template sample data, placeholders red,
      DOCX == PDF values, the voucher left out unless included.
   E  release: the insurer this format prints vs the policy's own (a CRITICAL conflict, the server's
-     copy), the AKG seal / signature only on a complete FINAL issue (never a draft, never in a draft
-     file), the FINAL blockers (409 FSR_FINAL_INCOMPLETE), the voucher optional / off by default /
+     copy), the AKG stamp on EVERY issue (draft and FINAL, once, the release state unchanged by it),
+     the FINAL blockers (409 FSR_FINAL_INCOMPLETE), the voucher optional / off by default /
      unexecuted, the Adjustment of Loss headings kept.
 
 Run: venv\\Scripts\\python.exe tools\\test_bajaj_fire_fsr.py
 """
 from __future__ import annotations
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 
 import copy
 import importlib.util
@@ -82,8 +90,17 @@ check("A1 a grouped reading keeps its digits ('0001 2000 4567 891' -> '000120004
       [e["account_number"] for e in F.bank_evidence({"x": [(1, "A/c No. 0001 2000 4567 891\nCheque No. 000457")]})]
       == ["000120004567891"] and [e["account_number"] for e in F.bank_evidence(
           {"x": [(1, "Account No: 0123456789 123456")]})] == ["0123456789"])
-pol = F.bank_evidence({"pol.pdf": [(1, "A/c No. 123456789012")]}, {"pol.pdf": "POLICY"})
-check("A1 a policy document is never a bank record", pol == [], pol)
+_pol_txt = ("POLICY SCHEDULE\nSum Insured: Rs. 10,00,000\nPeriod of Insurance: 01-04-2026 to 31-03-2027\n"
+            "Premium: Rs. 2,000\nPremium paid from A/c No. 123456789012")
+pol = F.bank_evidence({"pol.pdf": [(1, _pol_txt)]}, {"pol.pdf": "POLICY"})
+check("A1 a policy schedule is never a bank ACCOUNT record (read for its financier entries alone)",
+      [e for e in pol if e.get("reading") != "financier"] == [], pol)
+_sl = F.bank_evidence({"sanction.pdf": [(1, "LETTER OF SANCTION\nAccount No. : 123456789012\nCASH CREDIT: 500000.0\n"
+                                           "For Qzpur Co-operative Bank Ltd")]}, {"sanction.pdf": "POLICY"})
+check("A1 a document the classifier typed POLICY that does not read as a policy schedule (a bank's sanction "
+      "letter) is read by its content: its account and its credit facility",
+      [(e["reading"], e.get("account_number")) for e in _sl] == [("account", "123456789012"), ("facility", "123456789012")]
+      and _sl[0]["kind"] == "loan_document", _sl)
 cert = F.bank_evidence({"letter.txt": [(1, BF.BANK_LETTER)]})
 check("A1 a bank certificate (no cheque) yields the account, by content", len(cert) == 1
       and cert[0]["kind"] == "bank_certificate" and cert[0]["account_number"] == BF.ACCOUNT, cert)
@@ -214,21 +231,38 @@ check("A7 claim number, dates of loss / intimation, policy number / type from th
       ("QZ-CLM-2026-0042", "20-07-2026", "21-07-2026", BF.POLICY_NO, "Standard Fire and Special Perils Policy"), v0)
 check("A7 the policy period split into its start and end dates",
       m0["period"] == {"start": "01-04-2026", "end": "31-03-2027"}, m0["period"])
-check("A7 the contact person and number are the case record's lossContactPerson / lossMobile, apart",
-      (v0["contact_person"], v0["contact_number"]) == ("Qzaran Mehta", "98765 43210"), v0)
-check("A7 the appointment date is NEVER the case record's date_of_appointment (its intimation date) nor the "
-      "survey date: no appointing document -> the surveyor's", v0["appointment_date"] == U, v0["appointment_date"])
+check("A7 the SURVEYOR's contact person and number are the template's standard values (never the insured's "
+      "loss contact)", (v0["contact_person"], v0["contact_number"]) == (F.CONTACT_PERSON, F.CONTACT_NUMBER)
+      == ("Akg Surveyors", "011-26190298"), v0)
+check("A7 the appointment date is the case record's survey date (never its date_of_appointment, the legacy name "
+      "of the intimation date)", v0["appointment_date"] == "25-07-2026", v0["appointment_date"])
 check("A7 the insured's claimed amount is the case record's ESTIMATED loss", v0["claimed_amount"] == "Rs. 18,50,000")
 check("A7 the risk location prints in natural title case with its identifiers kept (Phase-II, the PIN)",
       v0["risk_location"] == "Plot 12, Qzpur Industrial Estate, Phase-II, Qzpur 400701", v0["risk_location"])
-manual = ("cc_limit", "liability_comment", "dead_stock", "salvage", "hypothecation_clause", "endorsements",
-          "overall_remark")
-check("A7 every manual field is the red placeholder until the surveyor fills it (no liability opinion, no "
-      "salvage, no underinsurance is ever composed)", all(v0[k] == U for k in manual)
-      and m0["received_date"] == U and m0["surveyor_name"] == U and m0["adequacy"] == ["", "", "", ""]
+manual = ("salvage", "endorsements")
+check("A7 the surveyor's own entries stay the red placeholder until filled (no salvage, endorsement or "
+      "underinsurance is ever composed)", all(v0[k] == U for k in manual)
+      and m0["received_date"] == U and m0["adequacy"] == ["", "", "", ""]
       and not m0["var"]["rows"] and not m0["adjustment"]["rows"] and m0["adjustment"]["net"] == ["", ""], m0)
-check("A7 the voucher is unexecuted: no settlement amount, loss or date (never the estimate / SI / reserve)",
-      m0["voucher"]["amount"] == "" and m0["voucher"]["loss"] == "" and m0["voucher"]["date"] == ""
+check("A7 the template's standard wording: Cause of Loss, the surveyor's name 'Akg Surveyors'",
+      v0["cause"] == F.CAUSE_TEXT == "The insured attributed the loss to rain and flooding during a cyclone."
+      and m0["surveyor_name"] == "Akg Surveyors", (v0["cause"], m0["surveyor_name"]))
+check("A7 liability: the documented peril, 'during the policy period' (the loss date inside it), the applicable "
+      "excess the surveyor's while no provision is decided",
+      v0["liability_comment"] == F.LIABILITY_TEXT.format(cause="storm and water inundation",
+                                                         period=" during the policy period", excess="Rs. " + U),
+      v0["liability_comment"])
+check("A7 dead stock: the standard allowance sentence, its percentage the surveyor's while no applicable excess "
+      "states one; the remark: the standard two paragraphs, Net Adjusted Loss and mail date the surveyor's",
+      v0["dead_stock"] == F.DEAD_STOCK_TEXT.format(pct=U)
+      and v0["overall_remark"].count(U) == 3 and "admissible." not in v0["overall_remark"]
+      and "consent on same" not in v0["overall_remark"], (v0["dead_stock"], v0["overall_remark"]))
+check("A7 no bank document: bank rows, CC limit and hypothecation clause are the surveyor's",
+      all(v0[k] == U for k in ("bank_name", "bank_account_no", "bank_branch", "cc_limit", "hypothecation_clause")), v0)
+check("A7 the voucher prints by default, unexecuted: claim / policy number and the date of loss filled, no "
+      "settlement amount or property (never the estimate / SI / reserve)",
+      m0["voucher"]["include"] is True and m0["voucher"]["amount"] == "" and m0["voucher"]["loss"] == ""
+      and m0["voucher"]["date"] == "20-07-2026"
       and m0["voucher"]["claim_no"] == "QZ-CLM-2026-0042" and m0["voucher"]["policy_no"] == BF.POLICY_NO, m0["voucher"])
 check("A7 the Survey Report Date is the issue date given at generation (both places print one value)",
       m0["date"] == "02-11-2026")
@@ -236,7 +270,7 @@ check("A7 a header date (the surveyor's) is kept", comp(dict(raw0), copy.deepcop
       == "05-11-2026")
 typed = dict(raw0, bfsr_liability_comment="Liability under Section I subject to policy terms.",
              bfsr_var_rows=json.dumps([{"description": "Stock as per books", "amount": "52,00,000", "remark": ""}]),
-             bfsr_salvage="Rs. 15,000 (wet rice bags)", bfsr_voucher_include="No")
+             bfsr_salvage="Rs. 15,000 (wet rice bags)", bfsr_voucher_print="No")
 mt = comp(typed, dict(copy.deepcopy(prov0), bfsr_liability_comment={"source": "manual"}))
 check("A7 the surveyor's manual entries print exactly as typed; a voucher excluded is excluded",
       mt["values"]["liability_comment"] == "Liability under Section I subject to policy terms."
@@ -251,8 +285,12 @@ no_api = {k: v for k, v in raw0.items() if k not in ("insurer_claim_no", "date_o
                                                      "md_intimated_loss")}
 mn = comp(no_api, {k: v for k, v in copy.deepcopy(prov0).items() if k in no_api})
 check("A7 a value the case record does not hold is the surveyor's (placeholder), never invented",
-      all(mn["values"][k] == U for k in ("claim_no", "date_of_loss", "contact_person", "contact_number",
-                                         "claimed_amount")), mn["values"])
+      all(mn["values"][k] == U for k in ("claim_no", "date_of_loss", "claimed_amount"))
+      and mn["values"]["contact_person"] == F.CONTACT_PERSON, mn["values"])
+mna = comp({k: v for k, v in raw0.items() if k != "date_of_survey"},
+           {k: v for k, v in copy.deepcopy(prov0).items() if k != "date_of_survey"})
+check("A7 no survey date on the case record: the appointment date is the surveyor's (no document's date in its place)",
+      mna["values"]["appointment_date"] == U, mna["values"]["appointment_date"])
 
 # A8 the template's own labels: every single-value row the composer fills exists in the template
 import docx                                             # noqa: E402
@@ -305,9 +343,27 @@ print("\nB  the narrative contract")
 import hashlib                                           # noqa: E402
 _h = lambda s: hashlib.sha256(s.encode("utf-8")).hexdigest()
 gold = json.loads((ROOT / "tools" / "fixtures" / "bajaj_fire_fsr" / "ila_prompt_golden.json").read_text(encoding="utf-8"))
-diff_p = [f for f, h in gold["prompts"].items() if _h(getattr(RN, f)(gold["facts"], "Fire", "ila")) != h]
-check("B1 every Fire ILA prompt is byte-identical to the validated checkpoint (depth 'ila', frozen fingerprints "
-      "of commit %s)" % gold["head"][:7], not diff_p, diff_p)
+# B1 reconciliation: d25aab57438a4b521b893433e3dda91e5f9d493d only.
+# All other ILA hashes and existing B1/B2/B3 rules remain frozen.
+_B1_APPROVED_CIRCUMSTANCES_SHA256 = 'b1c246e514fb3362de6b743f8753a1c32532e9014fe5fd7990227c7ea38552e1'
+_B1_FSR_PROMPTS = {'_p_fsr_circumstances': (['- Date of loss: 20-07-2026\n- Location of loss: Plot 12, Qzpur\nSTATEMENT(S) ON RECORD ...'], 'ad322afd8def8ae49ac17b406fb1ba8f1a545060174df1cb0082ec5c4ccb87c3'), '_p_fsr_nature': (['- Date of loss: 20-07-2026\n- Location of loss: Plot 12, Qzpur\nSTATEMENT(S) ON RECORD ...'], '49224b167797d2d7bb8790143041ec5c36d6889c115e2edc308c98450068266b'), '_p_fsr_nature_of_business': (['- Date of loss: 20-07-2026\n- Location of loss: Plot 12, Qzpur\nSTATEMENT(S) ON RECORD ...', 'Fire', 'fire_fsr'], '22b13037a0ed805b4d94d73acd910dda796838fd6edbfefa585e471f28fb691f'), '_p_fsr_water_level': (['- Date of loss: 20-07-2026\n- Location of loss: Plot 12, Qzpur\nSTATEMENT(S) ON RECORD ...', 'Fire', 'fire_fsr'], 'd85a2ae575d1778c8aea301ff98f53ca860cb91501696c64904b2b592eb1aa9b'), '_p_fire_circumstances': (['- Date of loss: 20-07-2026\n- Location of loss: Plot 12, Qzpur\nSTATEMENT(S) ON RECORD ...', 'Fire', 'fire_fsr'], 'ad322afd8def8ae49ac17b406fb1ba8f1a545060174df1cb0082ec5c4ccb87c3'), '_p_fire_nature': (['- Date of loss: 20-07-2026\n- Location of loss: Plot 12, Qzpur\nSTATEMENT(S) ON RECORD ...', 'Fire', 'fire_fsr'], '49224b167797d2d7bb8790143041ec5c36d6889c115e2edc308c98450068266b'), '_p_fire_pp_cause': (['- Date of loss: 20-07-2026\n- Location of loss: Plot 12, Qzpur\nSTATEMENT(S) ON RECORD ...', 'Fire', 'fire_fsr'], 'cd263def3e2bb383acea333d0c60fdf09cfbd82abc887de8c4a5da077d49a782'), '_p_fire_observations': (['- Date of loss: 20-07-2026\n- Location of loss: Plot 12, Qzpur\nSTATEMENT(S) ON RECORD ...', 'Fire', 'fire_fsr'], '0a3303d58cc4cfb047b9040cc38aa1bfda6a77d562f4b545ad80910322868daf'), '_p_fire_eyewitness': (['- Date of loss: 20-07-2026\n- Location of loss: Plot 12, Qzpur\nSTATEMENT(S) ON RECORD ...', 'Fire', 'fire_fsr'], 'c4d0bd706875ed7b67c68ab8852c704deceb4aee43b658d6a36688f451580cc9'), '_p_fire_semantic': (['- Date of loss: 20-07-2026\n- Location of loss: Plot 12, Qzpur\nSTATEMENT(S) ON RECORD ...', 'Fire', 'fire_fsr'], '4e72387cf94f802ee240a4945f8480a805ce6fedbf9dbfa52d54c72cb5a0647b'), '_p_fire_construction': (['- Date of loss: 20-07-2026\n- Location of loss: Plot 12, Qzpur\nSTATEMENT(S) ON RECORD ...', 'Fire', 'fire_fsr'], '41e5fa2ae6b8395f586404e114fba345608a6f610381b1b5b44f941ea36bdad2'), '_p_fire_news_police': (['- Date of loss: 20-07-2026\n- Location of loss: Plot 12, Qzpur\nSTATEMENT(S) ON RECORD ...', 'Fire', 'fire_fsr'], 'a6391a4b34568ac95a01dbcbfe64fca8c545b886f7459375d06e6c25d58ee275')}
+
+def _b1_ila_mismatches(module, checkpoint):
+    expected = dict(checkpoint["prompts"])
+    expected["_p_fire_circumstances"] = _B1_APPROVED_CIRCUMSTANCES_SHA256
+    return [name for name, digest in expected.items()
+            if _h(getattr(module, name)(checkpoint["facts"], "Fire", "ila")) != digest]
+
+def _b1_fsr_mismatches(module):
+    return [name for name, (args, digest) in _B1_FSR_PROMPTS.items()
+            if _h(getattr(module, name)(*args)) != digest]
+
+diff_p = _b1_ila_mismatches(RN, gold)
+check("B1 all ILA checkpoint hashes retained except the exact approved d25aab5 circumstances guidance",
+      not diff_p, diff_p)
+diff_fsr = _b1_fsr_mismatches(RN)
+check("B1 all original FSR-specific prompts and FSR-depth dispatch outputs remain byte-identical",
+      not diff_fsr, diff_fsr)
 check("B1 the Fire evidence rule and the global rules are unchanged for the ILA",
       _h(RN._FIRE_EVIDENCE_RULE) == gold["fire_evidence_rule"] and _h(RN._global_rules("ila")) == gold["global_rules_ila"]
       and _h(RN._global_rules("fsr")) == gold["global_rules_fsr"])
@@ -318,7 +374,9 @@ if "_p_fire_circumstances" in head_src:          # live HEAD as well, where its 
     head = importlib.util.module_from_spec(spec)
     exec(compile(head_src, "repo_narrative@HEAD", "exec"), head.__dict__)
     check("B1 ... and to the repository's HEAD",
-          all(getattr(RN, f)(gold["facts"], "Fire", "ila") == getattr(head, f)(gold["facts"], "Fire", "ila")
+          all((_h(getattr(RN, f)(gold["facts"], "Fire", "ila")) == _B1_APPROVED_CIRCUMSTANCES_SHA256
+             if f == "_p_fire_circumstances" else
+             getattr(RN, f)(gold["facts"], "Fire", "ila") == getattr(head, f)(gold["facts"], "Fire", "ila"))
               for f in gold["prompts"]))
 fsr_c = RN._p_fire_circumstances("FACTS", "Fire", RN.FIRE_FSR_DEPTH)
 check("B2 the FSR's Circumstances prompt: a FINAL SURVEY REPORT, the attributed statement summary (no "
@@ -333,9 +391,16 @@ check("B2 the FSR's Nature & Extent asks for every item's specification, quantit
       "testing, repair / replacement and later inspections -- never the remark column's one-liners",
       all(w in fsr_n for w in ("specification", "quantity", "verification status", "testing", "replacement",
                                "later", "never reduce this section to a list")), fsr_n[:200])
-fsr_k = RN._p_fire_pp_cause("FACTS", "Fire", RN.FIRE_FSR_DEPTH)
-check("B2 the FSR's Cause never makes reported circumstances a technical cause; conflicting explanations apart",
-      "never a conclusive technical cause" in fsr_k and "never choose one" in fsr_k)
+check("B2 the FSR's Circumstances prompt: plain everyday English (never the stiff record-keeping phrases) and "
+      "the OPENING with the recorded water height in the template's own words, never an estimated one",
+      "plain, simple, everyday English" in fsr_c and "professional surveyor prose" not in fsr_c
+      and "'It was reported that the water level in and around the premises reached approximately" in fsr_c
+      and "resulting in" in fsr_c and "never estimate one" in fsr_c and "'is recorded as having'" in fsr_c, fsr_c[:400])
+check("B2 the FSR asks no model for its Cause of Loss (the template's standard sentence): no cause job, no cause "
+      "in the FSR's guarded prose; the ILA's cause prompt unchanged at its own depth",
+      "fire_pp_cause" not in F.NARRATIVE_KEYS and "fire_pp_cause" not in F.PROSE_KEYS
+      and "fire_pp_cause" not in NG.FIRE_FSR_GUARD_ORDER and not hasattr(RN, "_p_fsr_cause")
+      and "Immediate Loss Advice" in RN._p_fire_pp_cause("FACTS", "Fire", "ila"))
 check("B2 the FSR runs under the FSR terminology rules (no 'ILA' / 'LOR')", RN._global_rules(RN.FIRE_FSR_DEPTH)
       == RN._global_rules("fsr"))
 wl = RN._p_fsr_water_level("FACTS", "Fire")
@@ -358,7 +423,7 @@ check("B4 the evidence package reads the ILA's responsibility unchanged; the FSR
       and "never retell it here" in FE.render(pkg, "fire_nature_extent")
       and "During our first visit on" in FE.render(pkg, "fire_nature_extent", fsr=True))
 check("B5 the profile: its own narrative keys, its own asset marker, the ILA's untouched",
-      R._narrative_keys("FSR", "Fire") == F.NARRATIVE_KEYS and R.narrative_marker("FSR", "Fire") == "bfsr-n1:FSR"
+      R._narrative_keys("FSR", "Fire") == F.NARRATIVE_KEYS and R.narrative_marker("FSR", "Fire") == "bfsr-n2:FSR"
       and R.narrative_marker("ILA", "Fire") == "fire-n8:ILA" and R._narrative_keys("ILA", "Fire")
       == R._FIRE_ILA_NARRATIVE_KEYS and NG.prose_keys("ILA", "Fire") == NG.GUARDED_KEYS)
 from backend.rag.report_schema import get_schema, CATEGORY_TREE   # noqa: E402
@@ -390,9 +455,10 @@ check("C1 the Builder's read of a prepared case: ready, the FSR narrative named 
 BF.prepare(sid_a)
 kinds = ROUTER.calls[n0:]
 check("C1 the explicit preparation writes the FSR narrative once: statement, circumstances, nature & extent, "
-      "cause, semantic facts, nature of business, water level (no ILA section, no observations)",
+      "semantic facts, nature of business, water level (no cause -- the template's sentence --, no ILA section, "
+      "no observations)",
       sorted(kinds) == sorted(["narrative:statement", "narrative:fsr_circumstances", "narrative:fsr_nature_extent",
-                               "narrative:fsr_cause", "narrative:fire_semantic", "narrative:fsr_nature_of_business",
+                               "narrative:fire_semantic", "narrative:fsr_nature_of_business",
                                "narrative:fsr_water_level"]), kinds)
 reqs = {k: (p, mt) for k, p, _c, mt, _s in ROUTER.requests[n0:]}
 circ_req = reqs.get("narrative:fsr_circumstances", ("", 0))[0]
@@ -414,8 +480,9 @@ m, v = gen_a["model"], gen_a["model"].get("values") or {}
 check("C1 the case record's values print in their rows", (v.get("claim_no"), v.get("date_of_loss"),
                                                            v.get("date_of_intimation"), v.get("policy_no")) ==
       ("QZ-CLM-2026-0042", "20-07-2026", "21-07-2026", BF.POLICY_NO), v)
-check("C1 the appointment date is the appointing mail's own date (22-07-2026), never the intimation / survey date",
-      v.get("appointment_date") == "22-07-2026", v.get("appointment_date"))
+check("C1 the appointment date is the case record's survey date (25-07-2026) -- never the appointing mail's own "
+      "date (22-07-2026) or the case record's intimation date",
+      v.get("appointment_date") == "25-07-2026", v.get("appointment_date"))
 check("C1 the bank details from the cancelled cheque: name, EXACT account number, branch",
       v.get("bank_account_no") == BF.ACCOUNT and "Co-Operative Bank" in v.get("bank_name", "")
       and v.get("bank_branch") == "Qzpur Main Branch" and v.get("cc_limit") == U, v)
@@ -452,8 +519,10 @@ check("C1 Nature & Extent: every item with quantity, specification, condition an
       "visit's findings and the consolidated position (55 bags, the failed winding)",
       all(w in ne for w in ("40 bags", "6 roof sheets", "15 HP", "insulation", "second visit", "55 bags",
                             "rewinding")) and ne != "\n".join(r.get("remark", "") for r in si.get("rows") or []), ne)
-check("C1 Cause: reported, attributed, open where not established", "reported" in v.get("cause", "")
-      and "requires confirmation" in v.get("cause", ""), v.get("cause"))
+check("C1 Cause: the template's standard sentence; Circumstances OPEN with the grounded water height in the "
+      "template's words", v.get("cause") == F.CAUSE_TEXT and circ.startswith(
+          "It was reported that the water level in and around the premises reached approximately 2 feet"),
+      (v.get("cause"), circ[:160]))
 wlv = v.get("water_level", "")
 check("C1 Water level: 2 feet as observed (water marks, our survey) and 'knee deep' as reported -- each apart, "
       "the unit as recorded, nothing converted", "2 feet" in wlv and "water marks" in wlv and "knee deep" in wlv
@@ -529,8 +598,9 @@ check("C2 the surveyor's manual sections and an edited derived row survive the R
 def material(gen, sid):
     mm = gen["model"]
     vv = dict(mm["values"])
-    for k in ("ref_no", "cc_limit", "salvage", "liability_comment", "bank_branch"):
-        vv.pop(k, None)                    # the case reference + the surveyor's own entries of case B
+    for k in ("ref_no", "cc_limit", "salvage", "liability_comment", "bank_branch", "overall_remark"):
+        vv.pop(k, None)                    # the case reference + the surveyor's own entries of case B (its
+        #                                    remark carries case B's Net Adjusted Loss)
     return {"values": vv, "si": mm["si"], "period": mm["period"],
             "notes": sorted(n for n in mm["notes"] if not n.startswith("FSR_BANK"))}
 A, B = material(gen_a, sid_a), material(gen_b2, sid_b)
@@ -559,8 +629,8 @@ gen_c = BF.generate(sid_c)
 vc = gen_c["model"]["values"]
 check("C4 a fire-only loss: NO water-level call, the water level left to the surveyor (never 'Nil', never "
       "invented)", "narrative:fsr_water_level" not in neg_router.calls and vc["water_level"] == U, (neg_router.calls, vc["water_level"]))
-check("C4 no appointing document: the appointment date is the surveyor's (never the intimation / survey date)",
-      vc["appointment_date"] == U, vc["appointment_date"])
+check("C4 no appointing document: the appointment date is still the case record's survey date (a document's "
+      "date is never needed for it)", vc["appointment_date"] == "25-07-2026", vc["appointment_date"])
 check("C4 the account the cheque does not print comes from the bank certificate; the supplier's invoice account "
       "is never used", vc["bank_account_no"] == BF.ACCOUNT and "998877665544" not in gen_c["docx"], vc["bank_account_no"])
 
@@ -640,10 +710,30 @@ with fitz.open(gen_a["pdf_path"]) as pdoc:
 check("D4 the PDF: A4 pages, the letterhead / stamp images drawn, a few pages", sizes == {(595, 842)}
       and imgs >= 3 and 3 <= pages <= 8, (sizes, imgs, pages))
 sid_v = sid_a
-gv = BF.generate(sid_v, manual=dict(BF.read(sid_v).get("fields") or {}, bfsr_voucher_include="No"))
-check("D5 a voucher excluded by the surveyor is absent from BOTH files -- and so is one nobody included "
-      "(the default)", "CLAIM DISCHARGE" not in gv["docx"] and "CLAIM DISCHARGE" not in gv["pdf"]
-      and "CLAIM DISCHARGE" not in gen_a["docx"] and "CLAIM DISCHARGE" not in gen_a["pdf"])
+gv = BF.generate(sid_v, manual=dict(BF.read(sid_v).get("fields") or {}, bfsr_voucher_print="No"))
+check("D5 the voucher prints at the end of BOTH files by default (the template's last page); one the surveyor "
+      "leaves out is absent from both", "CLAIM DISCHARGE" not in gv["docx"] and "CLAIM DISCHARGE" not in gv["pdf"]
+      and "CLAIM DISCHARGE" in gen_a["docx"] and "CLAIM DISCHARGE" in gen_a["pdf"])
+with fitz.open(gen_a["pdf_path"]) as pdoc:
+    vpages = [i for i, p in enumerate(pdoc) if "CLAIM DISCHARGE CUM SATISFACTION VOUCHER" in p.get_text()]
+    last_txt = pdoc[-1].get_text()
+    last_imgs = len(pdoc[-1].get_images())
+    n_pdf = len(pdoc)
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_vd = docx.Document(gen_a["docx_path"]).element.body
+_vparas = list(_vd.iter(_W + "p"))
+_vi = next(i for i, p in enumerate(_vparas) if "CLAIM DISCHARGE CUM SATISFACTION VOUCHER" in "".join(
+    t.text or "" for t in p.iter(_W + "t")))
+_brk = [p for p in _vparas[:_vi] if p.find(_W + "pPr") is not None
+        and p.find(_W + "pPr").find(_W + "pageBreakBefore") is not None]
+check("D5 the voucher is its OWN last page: in the PDF the last page alone carries it (no signatory line, no stamp, "
+      "every voucher line and both blank signature captions); in the DOCX the slip starts a new page",
+      vpages == [n_pdf - 1] and "Authorised Signatory" not in last_txt
+      and last_imgs == 0 and all(s in last_txt for s in (
+          "Bajaj General Insurance Limited", "Claim No.", "FULL & Final", "I am fully satisfied",
+          "Signature of Insured", "Attending Assessor / Surveyor"))
+      and len(_brk) == 1 and not "".join(t.text or "" for t in _brk[0].iter(_W + "t")).strip(),
+      (vpages, last_imgs, len(_brk)))
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -691,12 +781,15 @@ check("E1 the report prints the template's insurer whatever the case's, and the 
       and not any(F.INSURER_CONFLICT_TAG in str(x) for x in m0["values"].values()))
 
 # E2 the seal and the FINAL blockers on the composer
-check("E2 a report composed with no FINAL release record is never sealed", m0["seal"] is False)
+check("E2 a report composed with no FINAL release record still carries the AKG stamp (standard presentation)",
+      m0["seal"] is True)
 need = {b["field"] for b in m0["release_blockers"]}
-check("E2 the FINAL blockers of an untouched report name every red slot and the surveyor's assessment conclusion",
-      {"Report Received Date", "Our comment on Liability", "Salvage Component", "Surveyor name (For :)",
-       "Value at Risk - total", "Adequacy of Sum Insured - Underinsurance (%)", "Net Adjusted Loss",
-       "Enclosures Documents"} <= need
+check("E2 the FINAL blockers of an untouched report name every red slot -- the slots inside the standard "
+      "wording too (the applicable excess, the dead-stock percentage, the remark's Net Adjusted Loss and mail "
+      "date) -- and the surveyor's assessment conclusion; the standard values (surveyor name) are none",
+      {"Report Received Date", "Our comment on Liability", "Dead Stock, Slow moving factor", "Salvage Component",
+       "Remark on Overall Survey", "Value at Risk - total", "Adequacy of Sum Insured - Underinsurance (%)",
+       "Net Adjusted Loss", "Enclosures Documents"} <= need and "Surveyor name (For :)" not in need
       and all(b["code"] in ("FSR_PLACEHOLDER_UNRESOLVED", "FSR_ASSESSMENT_INCOMPLETE") for b in m0["release_blockers"]),
       sorted(need))
 COMPLETE = {"bfsr_report_received_date": "28-10-2026", "bfsr_cc_limit": "Nil (as stated by the insured)",
@@ -719,21 +812,21 @@ fprov = dict(copy.deepcopy(prov0), **{k: {"source": "manual"} for k in ("fsr_nat
 final = lambda raw: F.compose({"raw_fields": raw, "field_provenance": copy.deepcopy(fprov), "issue_date": "02-11-2026",
                                "release": {"state": "FINAL"}})
 md = comp(dict(full), copy.deepcopy(fprov))
-check("E2 a complete report composed as a DRAFT: nothing left for a FINAL issue, still not sealed",
-      not md["release_blockers"] and md["seal"] is False, md["release_blockers"])
+check("E2 a complete report composed as a DRAFT: nothing left for a FINAL issue, stamped",
+      not md["release_blockers"] and md["seal"] is True, md["release_blockers"])
 mfin = final(dict(full))
-check("E2 the same report as a FINAL issue: sealed", mfin["seal"] is True and not mfin["release_blockers"])
+check("E2 the same report as a FINAL issue: stamped", mfin["seal"] is True and not mfin["release_blockers"])
 part = dict(full)
 part.pop("bfsr_net_adjusted_loss")
 mpart = final(part)
-check("E2 a FINAL release record over an incomplete assessment is never sealed (the Net Adjusted Loss open)",
-      mpart["seal"] is False and [b["field"] for b in mpart["release_blockers"]] == ["Net Adjusted Loss"],
+check("E2 a FINAL release record over an incomplete assessment: the stamp prints, the blocker stays (Net Adjusted Loss)",
+      mpart["seal"] is True and [b["field"] for b in mpart["release_blockers"]] == ["Net Adjusted Loss"],
       mpart["release_blockers"])
 check("E2 'Nil' / 'Not applicable' is the surveyor's entry and completes it",
       not comp(dict(full, bfsr_var_total="Not applicable", bfsr_net_adjusted_loss="Nil"),
                copy.deepcopy(fprov))["release_blockers"])
 
-# E3 the two renderers: the seal is the template's own artwork, printed only when sealed
+# E3 the two renderers: the seal is the template's own artwork, printed on every issue
 tmp = Path(tempfile.mkdtemp(prefix="bfsr_seal_"))
 with zipfile.ZipFile(FR.TEMPLATE) as _z:
     STAMP = _z.read("word/media/" + FR.STAMP_MEDIA)
@@ -759,9 +852,9 @@ def pdf_stamps(path):
 
 d_draft, p_draft = FR.render_docx(md, str(tmp / "draft.docx")), FR.render_pdf(md, str(tmp / "draft.pdf"))
 d_fin, p_fin = FR.render_docx(mfin, str(tmp / "final.docx")), FR.render_pdf(mfin, str(tmp / "final.pdf"))
-check("E3 a draft DOCX carries no seal / signature: the picture is out of the sign-off AND the image is not in "
-      "the file", docx_seal(d_draft) == (0, False), docx_seal(d_draft))
-check("E3 a draft PDF draws no seal", pdf_stamps(p_draft) == [], pdf_stamps(p_draft))
+check("E3 a draft DOCX carries the template's own stamp exactly once", docx_seal(d_draft) == (1, True),
+      docx_seal(d_draft))
+check("E3 a draft PDF draws the stamp exactly once", len(pdf_stamps(p_draft)) == 1, pdf_stamps(p_draft))
 check("E3 a FINAL issue carries the template's own seal once, in both files",
       docx_seal(d_fin) == (1, True) and len(pdf_stamps(p_fin)) == 1, (docx_seal(d_fin), pdf_stamps(p_fin)))
 signoff = (F.CLOSING, "Authorised Signatory", "AKG INSURANCE SURVEYOR AND LOSS ASSESSORS PVT. LTD.",
@@ -772,19 +865,21 @@ check("E3 the sign-off is the template's either way (closing line, signatory lin
                        for s in signoff)
       and fitz.open(p_draft).page_count == fitz.open(p_fin).page_count)
 
-# E4 the discharge voucher: optional, off by default, never executed
-check("E4 the discharge voucher is left out unless the surveyor includes it (a blank choice -> excluded)",
-      m0["voucher"]["include"] is False and md["voucher"]["include"] is False
-      and comp(dict(full, bfsr_voucher_include="Yes"), copy.deepcopy(fprov))["voucher"]["include"] is True)
-mvf = final(dict(full, bfsr_voucher_include="Yes"))
+# E4 the discharge voucher: the template's last page, printed by default, never executed
+check("E4 the discharge voucher prints unless the surveyor leaves it out ('No')",
+      m0["voucher"]["include"] is True and md["voucher"]["include"] is True
+      and comp(dict(full, bfsr_voucher_print="No"), copy.deepcopy(fprov))["voucher"]["include"] is False)
+mvf = final(dict(full))
 d_v, p_v = FR.render_docx(mvf, str(tmp / "final_voucher.docx")), FR.render_pdf(mvf, str(tmp / "final_voucher.pdf"))
 tv_d, tv_p = BF.FX.docx_text(d_v), BF.FX.pdf_text(p_v)
-check("E4 an included voucher is the template's full form, unexecuted in both files: the claim and policy numbers "
-      "only, the settlement amount / loss / date and both signatures left as blank lines",
+check("E4 the voucher is the template's full form, unexecuted in both files: the claim and policy numbers and the "
+      "date of loss, the settlement amount / property and both signatures left as blank lines",
       all(BF.FX.flat(s) in BF.FX.flat(t) for t in (tv_d, tv_p)
           for s in ("CLAIM DISCHARGE CUM SATISFACTION VOUCHER", "Signature of Insured", "Attending Assessor / Surveyor",
-                    "I am fully satisfied with the Full & Final settlement", "QZ-CLM-2026-0042", BF.POLICY_NO))
+                    "I am fully satisfied with the Full & Final settlement", "QZ-CLM-2026-0042", BF.POLICY_NO,
+                    "20-07-2026"))
       and re.search(r"sum of\s*Rs\.\s*_{5,}", tv_d) is not None and re.search(r"sum of\s*Rs\.\s*_{5,}", tv_p) is not None
+      and re.search(r"loss of\s*_{5,}", tv_d) is not None
       and "13,750" not in tv_d.split("CLAIM DISCHARGE")[-1] and "1,29,950" not in tv_p.split("CLAIM DISCHARGE")[-1])
 check("E4 a FINAL issue with the voucher: the seal prints once (beside the report's sign-off), the voucher carries "
       "none", docx_seal(d_v) == (1, True) and len(pdf_stamps(p_v)) == 1, (docx_seal(d_v), pdf_stamps(p_v)))
@@ -829,11 +924,11 @@ check("E6 the synthetic case's policy is another insurer's: a FINAL issue is ref
       and len(ins_note) == 1 and BF.INSURER in ins_note[0]["note"] and snaps(sid_a) == n_a,
       getattr(ea, "detail", None))
 rel_a = gen_a["report"].get("release") or {}
-check("E6 its draft: unsigned, the insurer conflict an open critical conflict, the FINAL blockers recorded "
-      "(surveyor-only)", rel_a.get("seal_applied") is False and rel_a.get("state") == "DRAFT_UNRESOLVED_CONFLICTS"
+check("E6 its draft: stamped, still a draft, the insurer conflict an open critical conflict, the FINAL blockers "
+      "recorded (surveyor-only)", rel_a.get("seal_applied") is True and rel_a.get("state") == "DRAFT_UNRESOLVED_CONFLICTS"
       and any(c["note"].startswith(F.INSURER_CONFLICT_TAG) for c in rel_a.get("unconfirmed_critical") or [])
       and rel_a.get("fsr_blockers") and (rel_a.get("insurer_check") or {}).get("status") == "mismatch"
-      and docx_seal(gen_a["docx_path"]) == (0, False) and pdf_stamps(gen_a["pdf_path"]) == [], rel_a.get("state"))
+      and docx_seal(gen_a["docx_path"]) == (1, True) and len(pdf_stamps(gen_a["pdf_path"])) == 1, rel_a.get("state"))
 pf_a = BF.read(sid_a)
 check("E6 the Builder's read names it: the critical conflict in material_conflicts and the insurer notice "
       "(fsr_insurer, a read -- never a field)",
@@ -849,23 +944,24 @@ check("E6 a Builder post that empties the conflicts / candidates or types the te
 sid_e = BF.fresh_sid("bfsr_own_insurer")
 gen_e = BF.build_case(sid_e, insurer=F.INSURER)
 rel_e = gen_e["report"].get("release") or {}
-check("E6 a policy of the template's own insurer: no insurer conflict, and its draft is unsigned in both files",
+check("E6 a policy of the template's own insurer: no insurer conflict, its draft stays a draft, stamped in both files",
       (rel_e.get("insurer_check") or {}).get("status") == "consistent"
       and not any(c["note"].startswith(F.INSURER_CONFLICT_TAG) for c in rel_e.get("unconfirmed_critical") or [])
-      and rel_e.get("seal_applied") is False and rel_e.get("state") in ("DRAFT_ASSESSMENT_INCOMPLETE",)
-      and docx_seal(gen_e["docx_path"]) == (0, False) and pdf_stamps(gen_e["pdf_path"]) == [], rel_e)
+      and rel_e.get("seal_applied") is True and rel_e.get("state") in ("DRAFT_ASSESSMENT_INCOMPLETE",)
+      and docx_seal(gen_e["docx_path"]) == (1, True) and len(pdf_stamps(gen_e["pdf_path"])) == 1, rel_e)
 n_e = snaps(sid_e)
 # Automatic enclosures are already populated now. Explicitly clear them to exercise
 # the empty-list FINAL gate alongside the still-open manual assessment fields.
 ee = refused(sid_e, manual=dict(BF.read(sid_e).get("fields") or {}, bfsr_enclosures=""), finalize=True)
 check("E6 FINAL with the surveyor's part open is refused (409 FSR_FINAL_INCOMPLETE) naming every open entry, and "
       "nothing is written", ee is not None and ee.status_code == 409 and ee.detail.get("code") == "FSR_FINAL_INCOMPLETE"
-      and {"Our comment on Liability", "Net Adjusted Loss", "Surveyor name (For :)", "Enclosures Documents"}
+      and {"Remark on Overall Survey", "Net Adjusted Loss", "Salvage Component", "Enclosures Documents"}
       <= {b["field"] for b in ee.detail.get("fsr_blockers") or []} and snaps(sid_e) == n_e, getattr(ee, "detail", None))
-gen_f = BF.generate(sid_e, manual=dict(BF.read(sid_e).get("fields") or {}, **COMPLETE), finalize=True)
+gen_f = BF.generate(sid_e, manual=dict(BF.read(sid_e).get("fields") or {}, **COMPLETE, bfsr_voucher_print="No"),
+                    finalize=True)
 rel_f = gen_f["report"].get("release") or {}
-check("E6 FINAL with the surveyor's part complete: issued FINAL and sealed in both files, the voucher left out, the "
-      "manual entries as typed", rel_f.get("state") == "FINAL" and rel_f.get("seal_applied") is True
+check("E6 FINAL with the surveyor's part complete: issued FINAL and sealed in both files, the voucher left out by "
+      "the surveyor, the manual entries as typed", rel_f.get("state") == "FINAL" and rel_f.get("seal_applied") is True
       and not gen_f["model"]["release_blockers"] and docx_seal(gen_f["docx_path"]) == (1, True)
       and len(pdf_stamps(gen_f["pdf_path"])) == 1 and "CLAIM DISCHARGE" not in gen_f["docx"]
       and gen_f["model"]["values"]["liability_comment"] == COMPLETE["bfsr_liability_comment"]
@@ -881,6 +977,29 @@ if ea is not None:
           (gen_c["report"].get("release") or {}).get("state") == "FINAL" and gen_c["report"]["release"]["seal_applied"]
           and any(F.INSURER_CONFLICT_TAG in str(c.get("note")) for c in gen_c["report"]["release"].get("confirmations") or []),
           gen_c["report"].get("release"))
+
+# ═════════════════════════════════════════════════════════════════════════════
+print("\nF  two claims side by side: each FSR is built from its OWN case record and documents")
+sid_x, sid_y = BF.fresh_sid("bfsr_iso_x"), BF.fresh_sid("bfsr_iso_y")
+gx = BF.build_case(sid_x, insurer=F.INSURER)
+gy = BF.build_case(sid_y, names=BF.FIRST, insurer=F.INSURER, insurer_claim_no="QZ-CLM-2026-0999",
+                   md_intimated_loss="7,25,000.00")
+gx2 = BF.generate(sid_x)                      # X again AFTER Y ran: nothing of Y reached it
+tx, ty, tx2 = (g["docx"] + "\n" + g["pdf"] for g in (gx, gy, gx2))
+check("F1 each report prints its own claim number and estimate, never the other's",
+      "QZ-CLM-2026-0042" in tx and "18,50,000" in tx and "QZ-CLM-2026-0999" in ty and "7,25,000" in ty
+      and "QZ-CLM-2026-0999" not in tx + tx2 and "7,25,000" not in tx + tx2
+      and "QZ-CLM-2026-0042" not in ty and "18,50,000" not in ty)
+check("F2 a claim uploaded with fewer documents never prints a fact only the other claim's documents carry "
+      "(the second visit of 06-08-2026, printed in X)", "06-08-2026" in tx and "06-08-2026" not in ty, [l for l in ty.splitlines() if "06-08-2026" in l][:3])
+check("F3 the case folders, the documents and the case references stay apart; X re-generated after Y is unchanged",
+      sorted(os.listdir(BF.ING.session_upload_dir(sid_y))) != sorted(os.listdir(BF.ING.session_upload_dir(sid_x)))
+      and gx["model"]["values"] == gx2["model"]["values"] and gx["model"]["enclosures"] == gx2["model"]["enclosures"],
+      [k for k in gx["model"]["values"] if gx["model"]["values"][k] != gx2["model"]["values"].get(k)])
+check("F4 both carry the AKG stamp once and stay drafts with their own open entries",
+      gx["model"]["seal"] and gy["model"]["seal"] and docx_seal(gy["docx_path"]) == (1, True)
+      and len(pdf_stamps(gy["pdf_path"])) == 1
+      and str(gy["report"]["release"]["state"]).startswith("DRAFT"))
 
 print("\n%d checks, %d failed" % (CHECKS[0], len(FAILS)))
 for f in FAILS:

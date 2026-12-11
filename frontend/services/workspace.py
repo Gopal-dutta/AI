@@ -61,6 +61,64 @@ def ensure_files() -> None:
     st.session_state["_files_loaded_for"] = sid()
 
 
+def document_reading(name: str) -> dict:
+    """One case document as the backend's deterministic document reader read it (GET, no AI, no credit;
+    the reader's own analysis cache). Case-scoped, so never st.cache_data."""
+    from urllib.parse import quote
+    return api_get(f"/docint/{sid()}/document?name={quote(name)}", timeout=180)
+
+
+def docint_get(kind: str, **params) -> dict:
+    """A Document Analyser read (coverage / information / search / compare / chronology / transactions / review):
+    GET, deterministic, no AI, no credit. Case-scoped, so never st.cache_data."""
+    from urllib.parse import urlencode
+    q = urlencode({k: v for k, v in params.items() if v not in (None, "")})
+    return api_get(f"/docint/{sid()}/{kind}" + (f"?{q}" if q else ""), timeout=300)
+
+
+def docint_ask(question: str, documents=None, context=None, assisted: bool = False) -> dict:
+    """POST /docint/{case}/ask -- an evidence-grounded answer. Deterministic (no provider, no credit) unless `assisted`
+    is requested AND the backend has model assistance enabled; the answer's `mode` / `assisted` say which ran."""
+    return api_post(f"/docint/{sid()}/ask", json=dict(question=question, documents=documents or None,
+                                                       context=context or None, assisted=bool(assisted)), timeout=300)
+
+
+def docint_preview(name: str, version: str = "", sha256: str = "", page: int = 1, highlight: str = "") -> dict:
+    """The original document as the backend renders it: {png, headers} for a PDF page / image, {structured} for a
+    DOCX / XLSX / CSV / TXT text preview, {error, code} for a missing / mismatched / unsupported source."""
+    try:
+        r = requests.get(f"{API}/docint/{sid()}/preview", params=dict(name=name, version=version, sha256=sha256,
+                         page=page, highlight=highlight), timeout=120)
+    except Exception as e:
+        return {"error": str(e)}
+    if r.status_code != 200:
+        try:
+            d = (r.json() or {}).get("detail") or {}
+        except Exception:
+            d = {}
+        return {"error": d.get("detail") if isinstance(d, dict) else str(d), "code": d.get("code") if isinstance(d, dict) else "",
+                "status": r.status_code}
+    if r.headers.get("content-type", "").startswith("image/"):
+        return {"png": r.content, "headers": dict(r.headers)}
+    return {"structured": r.json()}
+
+
+def docint_review_submit(decision: dict, token: str) -> dict:
+    """POST one review decision with the reviewer's token (Authorization header); the actor is the backend's."""
+    try:
+        r = requests.post(f"{API}/docint/{sid()}/review", json=decision,
+                          headers={"Authorization": f"Bearer {token}"} if token else {}, timeout=300)
+        body = r.json()
+    except Exception as e:
+        return {"error": str(e)}
+    if r.status_code != 200:
+        d = body.get("detail") if isinstance(body, dict) else body
+        return {"error": (d or {}).get("detail") if isinstance(d, dict) else str(d),
+                "code": (d or {}).get("code") if isinstance(d, dict) else "", "status": r.status_code,
+                "current_token": (d or {}).get("current_token") if isinstance(d, dict) else None}
+    return body if isinstance(body, dict) else {"error": "unexpected response"}
+
+
 def upload_files(file_objs) -> tuple:
     """POST /upload — (ok, message). Ingestion continues in the background.
 

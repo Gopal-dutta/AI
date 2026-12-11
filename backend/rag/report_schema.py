@@ -741,7 +741,7 @@ SECTION_FIRE_FSR_TEMPLATE: List[FieldDef] = [
              section="INSURANCE POLICY PARTICULARS"),
     FieldDef(key="fsr_nature_of_business", label="Nature of Business", section="SURVEY PARTICULARS"),
     FieldDef(key="fire_circumstances", label="Circumstances of Loss", section="SURVEY PARTICULARS", required=True),
-    FieldDef(key="fire_pp_cause", label="Cause of Loss", section="SURVEY PARTICULARS", required=True),
+    FieldDef(key="bfsr_cause", label="Cause of Loss", section="SURVEY PARTICULARS", required=True),
     FieldDef(key="fire_nature_extent", label="Nature & Extent of damage", section="SURVEY PARTICULARS",
              required=True),
     FieldDef(key="fsr_water_level", label="Water level inside the premises", section="SURVEY PARTICULARS"),

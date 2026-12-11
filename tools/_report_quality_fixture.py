@@ -449,7 +449,11 @@ def docx_text(path) -> str:
     d = docx.Document(path)
     out = []
     for p in d.element.body.iter(qn("w:p")):
-        t = "".join(x.text or "" for x in p.iter(qn("w:t")))
+        # Read the actual run structure: joining only w:t silently concatenates
+        # words separated by explicit Word breaks/tabs, including nested cells.
+        t = "".join((x.text or "") if x.tag == qn("w:t") else
+                    "\n" if x.tag in (qn("w:br"), qn("w:cr")) else
+                    "\t" if x.tag == qn("w:tab") else "" for x in p.iter())
         if t.strip():
             out.append(t)
     return "\n".join(out)

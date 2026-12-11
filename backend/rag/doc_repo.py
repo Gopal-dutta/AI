@@ -940,13 +940,17 @@ def extract_policy_structure_all(fn: str, cache_bundle: str, router,
     `_CALL_GATE`) and are merged afterwards in window order — the merge is
     order-deterministic regardless of completion order.
     """
+    from backend.llm.router import UNAVAILABLE_KINDS, last_call_failure
+    _why: List[str] = []            # router.FAILURE_KINDS the window calls met (same thread)
+
     if not windows:
         data, ok = extract_policy_structure(
             fn, cache_bundle, router, loss_context=loss_context,
             domain_hints=domain_hints, return_status=True, profile=profile)
         if ok:
             return data
-        return {"_incomplete_windows": ["unknown"]}
+        _cause = last_call_failure()
+        return dict({"_incomplete_windows": ["unknown"]}, **({"_incomplete_reason": _cause} if _cause else {}))
 
     def _recover_window(w, use_bundle=False, depth=0, budget=None):
         """Return only complete subresults plus labels of unresolved pieces.
@@ -983,6 +987,12 @@ def extract_policy_structure_all(fn: str, cache_bundle: str, router,
                         _r.setdefault("source_pages", label)
             return data, []
         SR.fail("STRICT_POLICY_EXTRACTION_INCOMPLETE")
+        _cause = last_call_failure()
+        if _cause:
+            _why.append(_cause)
+        if _cause in UNAVAILABLE_KINDS:
+            # refused by the spending limit / the provider: halves are refused the same way
+            return {}, [label]
         halves =(_split_window(w, max(4000, len(w[2]) // 2))
                   if depth < _RECOVERY_MAX_DEPTH else [w])
         if len(halves) <= 1:
@@ -1009,6 +1019,8 @@ def extract_policy_structure_all(fn: str, cache_bundle: str, router,
             data, incomplete = _recover_window(windows[0], use_bundle=True)
         if incomplete:
             data.setdefault("_incomplete_windows", incomplete)
+            if _why:
+                data["_incomplete_reason"] = _main_cause(_why)
         return data
 
     from backend.llm.router import case_scope as _ps_scope, get_case as _ps_case
@@ -1056,6 +1068,8 @@ def extract_policy_structure_all(fn: str, cache_bundle: str, router,
                     "NOT in this structure", fn, len(_empty), len(windows),
                     ", ".join(_empty))
         out.setdefault("_incomplete_windows", _empty)
+        if _why:
+            out["_incomplete_reason"] = _main_cause(_why)
     log.info("policy_structure for %s merged over %d window(s)", fn, len(windows))
     return out
 
@@ -1443,6 +1457,28 @@ def _incomplete_pages(labels) -> set:
             a, b = int(m.group(1)), int(m.group(2) or m.group(1))
             out.update(range(min(a, b), max(a, b) + 1))
     return out
+
+
+def _main_cause(kinds) -> str:
+    """The failure kind (router.FAILURE_KINDS) met most often -- the cause a note names."""
+    kinds = [k for k in kinds or () if k]
+    return max(sorted(set(kinds)), key=kinds.count) if kinds else ""
+
+
+def _policy_windows_unread(rec: Dict[str, Any]) -> list:
+    """The windows a record's policy-structure read left incomplete ([] = none)."""
+    ps = (rec.get("fields") or {}).get("policy_structure") if isinstance(rec, dict) else None
+    return list((ps or {}).get("_incomplete_windows") or []) if isinstance(ps, dict) else []
+
+
+def fire_policy_read_incomplete(rec: Dict[str, Any]) -> bool:
+    """A v1 Fire policy record whose ONE read (_FIRE_POLICY_QUESTION) left windows unread: the
+    explicit Re-Extract reads it again (a reused record never re-read it, so a read the
+    spending limit refused stayed unread for good)."""
+    return (isinstance(rec, dict) and not rec.get("policy_read")
+            and str(rec.get("extraction_profile") or "") == "fire"
+            and str(rec.get("doc_type") or "").upper() in ("POLICY", "ENDORSEMENT")
+            and bool(_policy_windows_unread(rec)))
 
 
 _WIN_PAGE_RE = re.compile(r"^\[p\d+(?:\.\d+)?\]$", re.M)
@@ -2356,6 +2392,11 @@ def build_repo(
         or (prev_docs.get(fn, {}) or {}).get("extraction_profile", "") not in _ok_profiles
         # a native read made by another version of the reader is not this reader's output
         or (_pe_extract is not None and not _pe_extract.read_current(prev_docs.get(fn, {}) or {}))
+        # the explicit Re-Extract: a Fire policy whose ONE read left windows unread is read
+        # again -- whole, because that read merges its windows into one set of facts and rows
+        # ponytail: whole-document re-read; a window-level merge if partial policy reads recur
+        or (retry_incomplete and profile == "fire" and not _pe_v2
+            and fire_policy_read_incomplete(prev_docs.get(fn, {}) or {}))
     ]
     # The fact cache is CONTENT-keyed: a claim document uploaded again under another name
     # (the earlier name no longer in the case) is the same text -- its record is reused,
@@ -2508,12 +2549,15 @@ def build_repo(
             _fn, _rec = _extract_one_inner(fn, prime, only_pages)
         if isinstance(_rec, dict):
             # what THIS record is: the schema it was asked, the text it was read from, the
-            # profile / model, when, and whether every window completed
+            # profile / model, when, and whether every window completed -- the policy read's
+            # own windows included (a Fire policy read that left every window unread was
+            # stamped 'complete')
             _rec["fact_cache"] = {
                 "schema": _EXTRACTION_SCHEMA, "src_hash": src_hash.get(fn, ""),
                 "profile": _rec.get("extraction_profile", profile), "model": _deep_model_name(),
                 "extracted_at": datetime.utcnow().isoformat(timespec="seconds"),
-                "status": "incomplete" if _rec.get("incomplete_windows") else "complete",
+                "status": "incomplete" if (_rec.get("incomplete_windows")
+                                           or _policy_windows_unread(_rec)) else "complete",
                 "pages": sorted(only_pages) if only_pages else len(groups.get(fn) or [])}
         return _fn, _rec
 
@@ -2649,13 +2693,16 @@ def build_repo(
         # even for non-policy docs — give it enough room not to truncate.
         _mt = 5000 if dtype in ("POLICY", "ENDORSEMENT") else 4000
 
+        _why: List[str] = []          # router.FAILURE_KINDS met by this document's calls
+
         def _call(prompt, mt):
-            """(fields, complete).
+            """(fields, complete, failure).
 
             P0-A: `complete` is False when the provider stopped on the token
             budget or the JSON had to be salvaged. A salvaged object parses and
             reads like a finished extraction, so without this flag a document
             cut off at field 12 of 40 was stored as if it had only 12 values.
+            `failure`: why NO text came back (router.FAILURE_KINDS), else "".
             """
             try:
                 from backend.llm.router import call_with_completion
@@ -2678,14 +2725,16 @@ def build_repo(
                 # return, but logged as the defect it is.
                 log.error("repo extract BUG for %s: %s: %s",
                           fn, type(e).__name__, e, exc_info=True)
-                return {}, False
+                return {}, False, ""
             except Exception as e:
                 log.warning("repo extract failed for %s: %s", fn, e)
-                return {}, False
+                return {}, False, ""
+            if outcome.failure:
+                _why.append(outcome.failure)
             parsed, whole = _parse_json_checked(raw)
             cl = {k: _clean_value(v) for k, v in (parsed or {}).items()}
             return ({k: v for k, v in cl.items() if v is not None},
-                    bool(whole and outcome.complete))
+                    bool(whole and outcome.complete), outcome.failure)
 
         def _one_window(iw):
             with _case_scope(_ledger_case, "extract",
@@ -2697,10 +2746,16 @@ def build_repo(
             so a failure here can never make another window (or the whole case)
             re-run."""
             _wi, _w = iw
-            part, complete = _call(_prompt_for(_w), _mt)
+            part, complete, _failure = _call(_prompt_for(_w), _mt)
             if part and complete:
                 return _wi, part, []
             SR.fail("STRICT_DOCUMENT_EXTRACTION_INCOMPLETE")
+            from backend.llm.router import UNAVAILABLE_KINDS
+            if _failure in UNAVAILABLE_KINDS:
+                # the spending limit / the provider refused it: a smaller request is refused the
+                # same way -- the window stays incomplete, named with its cause (the explicit
+                # Re-Extract reads it once the cause is resolved)
+                return _wi, {}, [str(_w[0]) if _w[0] == _w[1] else "%s-%s" % (_w[0], _w[1])]
             # Either NOTHING came back, or what came back was CUT OFF mid-JSON.
             # Both mean the answer did not cover the window; a partial object is
             # NOT a result (P0-A) — it just happens to parse. Re-sending the
@@ -2721,7 +2776,7 @@ def build_repo(
                 merged: Dict[str, Any] = {}
                 missing_parts: List[str] = []
                 for h in halves:
-                    sub, _sub_ok = _call(_prompt_for(h), _mt)
+                    sub, _sub_ok, _ = _call(_prompt_for(h), _mt)
                     if sub and _sub_ok:
                         _merge_flat(merged, sub)
                     else:
@@ -2809,6 +2864,8 @@ def build_repo(
         return fn, {"doc_type": dtype, "fields": cleaned,
                     "field_pages": field_pages,
                     "incomplete_windows": _incomplete_flat,
+                    # why those windows came back empty (router.FAILURE_KINDS), for the surveyor
+                    **({"incomplete_reason": _main_cause(_why)} if _incomplete_flat and _why else {}),
                     "ps_skipped": _ps_skipped,
                     "src_hash": src_hash.get(fn, ""),
                     # NEVER JUDGED YET. The extraction pass no longer decides
@@ -2878,6 +2935,9 @@ def build_repo(
             if k not in (old.get("fields") or {}) and ((part or {}).get("field_pages") or {}).get(k):
                 fp[k] = part["field_pages"][k]
         left = list((part or {}).get("incomplete_windows") or [])
+        old.pop("incomplete_reason", None)
+        if left and (part or {}).get("incomplete_reason"):
+            old["incomplete_reason"] = part["incomplete_reason"]
         old.update(fields=f, field_pages=fp, incomplete_windows=left,
                    fact_cache=dict(old.get("fact_cache") or {}, status="incomplete" if left else "complete",
                                    retried_pages=sorted(pages_missing),
@@ -3062,6 +3122,9 @@ def build_repo(
             _save_repo(session_id, repo)
         except Exception as e:
             log.debug("repo persist skipped: %s", e)
+        # GEF v1 shadow sidecar (GEF_SHADOW_ENABLED only; never raises, never read by a report)
+        from backend.rag.evidence_shadow import emit_after_build
+        emit_after_build(session_id, repo)
 
     return repo
 

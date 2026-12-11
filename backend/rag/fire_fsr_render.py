@@ -9,9 +9,8 @@
   render_pdf    the same rows, labels, spans, shading and banners drawn with ReportLab; a long value
                 is several splittable rows drawn as ONE cell, so it flows across pages.
 
-The template's AKG seal + signature artwork (STAMP_MEDIA) prints ONLY when the model says the report
-is a FINAL issue that passed every gate (`model["seal"]`): a draft keeps the sign-off layout with the
-stamp area empty, and its DOCX does not even carry the image. The seal stands to the RIGHT of the
+The template's AKG stamp artwork (STAMP_MEDIA) prints on EVERY report, draft or FINAL (the standard
+presentation; the release state is the model's own and never changed by it). The seal stands to the RIGHT of the
 'Authorised Signatory' line and the firm's line, at the template's own size and place relative to
 them, and always on their page (_place_seal: anchored in the signatory paragraph, the sign-off row
 never split; the PDF draws the same offsets in the same unsplittable row). The voucher is never
@@ -339,8 +338,13 @@ def _fill_voucher(body, tbl, model: Dict[str, Any]) -> None:
             txt += t.text or ""
             if not seen_a and anchor in txt:
                 seen_a = True
-                if "_" in (t.text or "") and (t.text or "").rfind(anchor.split()[-1]) < (t.text or "").find("_"):
-                    t.text = re.sub(r"_{2,}", " " + value + " ", t.text, count=1)
+                # the first blank AFTER the anchor in this run (a run may carry the end of the previous
+                # blank before it: '_____ on ______')
+                tt = t.text or ""
+                k = tt.rfind(anchor.split()[-1])
+                b = re.compile(r"_{2,}").search(tt, k + 1) if k >= 0 else None
+                if b:
+                    t.text = tt[:b.start()] + " " + value + " " + tt[b.end():]
                     return
                 continue
             if seen_a and "_" in (t.text or ""):
@@ -364,6 +368,35 @@ def _fill_voucher(body, tbl, model: Dict[str, Any]) -> None:
             fill(p, "Policy Number", v["policy_no"])
             fill(p, "loss of", v["loss"])
             fill(p, " on", v["date"])
+    # the voucher is one tear-off slip: from its dashed tear line to the signatures it is kept together on
+    # one page (keep with next + keep lines), never split by Word
+    paras = [p for p in after if p.tag == _q("p")]
+    first = next((i for i, p in enumerate(paras) if any(e.tag in (_q("drawing"), _q("pict")) for e in p.iter())), None)
+    last = next((i for i, p in enumerate(paras) if "Signature of Insured" in _text(p)), None)
+    if first is not None and last is not None:
+        for p in paras[first:last + 1]:
+            ppr = p.find(_q("pPr"))
+            if ppr is None:
+                ppr = _el("pPr")
+                p.insert(0, ppr)
+            at = 1 if ppr.find(_q("pStyle")) is not None else 0     # schema order: pStyle, keepNext, keepLines
+            if p is not paras[last] and ppr.find(_q("keepNext")) is None:
+                ppr.insert(at, _el("keepNext"))
+            if ppr.find(_q("keepLines")) is None:
+                kn = ppr.find(_q("keepNext"))
+                if kn is not None:
+                    kn.addnext(_el("keepLines"))
+                else:
+                    ppr.insert(at, _el("keepLines"))
+        # the voucher is the report's own LAST PAGE: the spacing paragraphs that led into the template's
+        # tear line go, and the slip starts a new page (pageBreakBefore follows keepNext / keepLines)
+        for p in paras[:first]:
+            if not _text(p).strip():
+                body.remove(p)
+        ppr = paras[first].find(_q("pPr"))
+        if ppr.find(_q("pageBreakBefore")) is None:
+            kl = ppr.find(_q("keepLines"))
+            kl.addnext(_el("pageBreakBefore"))
 
 
 _WP = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
@@ -414,33 +447,46 @@ def _place_seal(tbl) -> bool:
     return False
 
 
-def _remove_seal(d) -> int:
-    """A report that is not a gated FINAL issue is never signed: the template's seal / signature
-    picture leaves the sign-off (its anchoring paragraph stays, so the layout is the template's) and
-    its image part is dropped, so the file does not carry the artwork at all. Returns how many."""
-    part, n = d.part, 0
-    for blip in list(d.element.body.iter("{%s}blip" % _A)):
-        rid = blip.get("{%s}embed" % _R)
-        target = part.related_parts.get(rid) if rid else None
-        if target is None or not str(target.partname).endswith("/" + STAMP_MEDIA):
-            continue
-        run = next(blip.iterancestors(_q("r")), None)
-        if run is not None:
-            run.getparent().remove(run)
-            n += 1
-        part.drop_rel(rid)
-    return n
+def _apply_grid(tbl) -> None:
+    """The template table's column grid set to `_GRID` (the PDF's), and the preferred width of every
+    cell whose edge sits on a changed column boundary set to its span's new width -- Word lays the
+    table out by them."""
+    cols = tbl.findall("%s/%s" % (_q("tblGrid"), _q("gridCol")))
+    if len(cols) != len(_GRID):
+        return
+    orig = [int(c.get(_q("w"))) for c in cols]
+    moved = {i for i in range(1, len(_GRID)) if sum(_GRID[:i]) != sum(orig[:i])}
+    for c, w in zip(cols, _GRID):
+        c.set(_q("w"), str(w))
+    for tr in tbl.findall(_q("tr")):
+        col = 0
+        for tc in tr.findall(_q("tc")):
+            sp = tc.find("%s/%s" % (_q("tcPr"), _q("gridSpan")))
+            n = int(sp.get(_q("val"))) if sp is not None else 1
+            tcw = tc.find("%s/%s" % (_q("tcPr"), _q("tcW")))
+            if tcw is not None and (col in moved or col + n in moved):
+                tcw.set(_q("w"), str(sum(_GRID[col:col + n])))
+                tcw.set(_q("type"), "dxa")
+                # never wrap a figure inside it: Word's autofit widens the column instead
+                pr = tcw.getparent()
+                if pr.find(_q("noWrap")) is None:
+                    after = [pr.find(_q(t)) for t in ("tcMar", "textDirection", "tcFitText", "vAlign", "hideMark")]
+                    nxt = next((e for e in after if e is not None), None)
+                    if nxt is not None:
+                        nxt.addprevious(_el("noWrap"))
+                    else:
+                        pr.append(_el("noWrap"))
+            col += n
 
 
 def render_docx(model: Dict[str, Any], out_path: str) -> str:
     import docx
     d = docx.Document(TEMPLATE)
     tbl = d.tables[0]._tbl
+    _apply_grid(tbl)
     _fill_table(tbl.findall(_q("tr")), tbl, model)
     _place_seal(tbl)
     _fill_voucher(d.element.body, tbl, model)
-    if not model.get("seal"):
-        _remove_seal(d)
     d.core_properties.title = "Survey Report"
     d.core_properties.author = "AKG Insurance Surveyor and Loss Assessors Pvt. Ltd."
     d.save(out_path)
@@ -496,8 +542,12 @@ def _media(name: str) -> Optional[io.BytesIO]:
         return None
 
 
-# the template's grid (twips) -> points
-_GRID = [1910, 1910, 2065, 419, 1185, 1040, 525, 507, 1206]
+# the template's grid (twips) -> points. The two cells under 'Underinsurance' (RS | %) are the only
+# cells on the boundary between its last two columns: the RS cell takes width from the % cell, so an
+# amount in lakhs / crores ('1,40,00,000') stays on one line (the template's 1032 twips split
+# '14,40,000'). Both renderers use this grid (render_docx writes it into the template's own).
+_UNDER_RS_SHIFT = 300
+_GRID = [1910, 1910, 2065, 419, 1185, 1040, 525, 507 + _UNDER_RS_SHIFT, 1206 - _UNDER_RS_SHIFT]
 _CM = 72 / 2.54
 
 
@@ -531,12 +581,12 @@ def render_pdf(model: Dict[str, Any], out_path: str) -> str:
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.utils import ImageReader
     from reportlab.platypus import (BaseDocTemplate, Frame, Image, PageTemplate, Paragraph, Spacer, Table,
-                                    TableStyle, NextPageTemplate, KeepTogether)
+                                    TableStyle, NextPageTemplate, KeepTogether, PageBreak)
     fn = _fonts()
     W, H = A4
     lm, rm, tm, bm = 0.75 * _CM, 1.0 * _CM, 0.75 * _CM, 2.25 * _CM
     head_img, foot_img = _media("image1.jpeg"), _media("image3.png")
-    stamp_img = _media(STAMP_MEDIA) if model.get("seal") else None      # a gated FINAL issue only
+    stamp_img = _media(STAMP_MEDIA)                                     # every issue, draft or FINAL
     head_h = W * 2599178 / 7553960
     foot_h = W * 815340 / 7554007
     cols = [w / 20.0 for w in _GRID]
@@ -734,9 +784,7 @@ def render_pdf(model: Dict[str, Any], out_path: str) -> str:
             + [Paragraph(_markup("For : " + model["surveyor_name"]), sig)] + blank(4))
     seal_w, seal_h = SEAL_EXTENT_EMU[0] / 12700.0, SEAL_EXTENT_EMU[1] / 12700.0
     seal_top = 6 * L + (SEAL_OFFSET_V_EMU - 3 * SEAL_LINE_EMU) / 12700.0     # the signatory line's top + the offset
-    # the seal area keeps its size unsigned, so a draft and its FINAL issue share one layout
-    right = ([Spacer(1, seal_top), Image(io.BytesIO(stamp_img.getvalue()), width=seal_w, height=seal_h)]
-             if stamp_img else [Spacer(1, seal_top + seal_h)])
+    right = [Spacer(1, seal_top), Image(io.BytesIO(stamp_img.getvalue()), width=seal_w, height=seal_h)]
     sx = SEAL_OFFSET_H_EMU / 12700.0
     sign = Table([[left, right]], colWidths=[sx, sum(cols) - 2 * 5.4 - sx])
     sign.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("ALIGN", (0, 0), (-1, -1), "LEFT")]
@@ -751,22 +799,25 @@ def render_pdf(model: Dict[str, Any], out_path: str) -> str:
     if v["include"]:
         blank = lambda val, n: _esc(val) if val else "_" * n
         from reportlab.platypus import HRFlowable
-        story += [Spacer(1, 70), HRFlowable(width="100%", thickness=0.8, color=colors.black, dash=(3, 2)),
-                  Spacer(1, 22), Paragraph("Bajaj General Insurance Limited", st["vblue"]), Spacer(1, 4),
+        story += [PageBreak()]             # the voucher is the report's own last page
+        slip = [HRFlowable(width="100%", thickness=0.8, color=colors.black, dash=(3, 2)),
+                Spacer(1, 22), Paragraph("Bajaj General Insurance Limited", st["vblue"]), Spacer(1, 4),
                   Paragraph("CLAIM DISCHARGE CUM SATISFACTION VOUCHER", st["vb"]), Spacer(1, 6),
                   Paragraph("Claim No. : %s" % blank(v["claim_no"], 35), st["v"]),
                   Paragraph("Received from <b>Bajaj General Insurance Limited</b> the sum of Rs.%s towards FULL &amp; "
                             "<b>Final Settlement of Claim</b> under Policy Number %s in respect of damage to / loss "
                             "of %s on %s" % (blank(v["amount"], 17), blank(v["policy_no"], 32),
                                              blank(v["loss"], 37), blank(v["date"], 22)), st["v"]),
-                  Paragraph("I am fully satisfied with the Full &amp; Final settlement with respect to my claim.", st["v"]),
-                  Spacer(1, 60)]
+                Paragraph("I am fully satisfied with the Full &amp; Final settlement with respect to my claim.", st["v"]),
+                Spacer(1, 60)]
         sig = Table([[Paragraph("-" * 46, st["v"]), Paragraph("-" * 46, st["v"])],
                      [Paragraph("Signature of Insured", st["vb"]), Paragraph("Attending Assessor / Surveyor", st["vb"])]],
                     colWidths=[sum(cols) / 2, sum(cols) / 2])
         sig.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0),
                                  ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
-        story += [KeepTogether([sig])]
+        # the voucher is one tear-off slip: never split over two pages (whole on the next page when the
+        # report's last page has no room for it)
+        story += [KeepTogether(slip + [sig])]
 
     def first(c, doc):
         c.saveState()

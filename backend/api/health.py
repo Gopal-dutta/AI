@@ -163,7 +163,9 @@ def health():
             "openai_key":    openai_k,
             "gcp_key":       gcp_k,
             "llm_failures":  fails["count"],
+            "llm_failure_kinds": fails["kinds"],
             "last_llm_error":fails["last_error"],
+            "last_llm_failure_kind": fails["last_kind"],
             "degraded":      fails["count"] > 0,
             **engine,
         }
@@ -178,7 +180,9 @@ def health():
         "fast":    os.getenv("FAST_LLM_MODEL",  "llama3.2:3b"),
         "vision":  os.getenv("VISION_MODEL",     "minicpm-v"),
         "llm_failures":   fails["count"],
+        "llm_failure_kinds": fails["kinds"],
         "last_llm_error": fails["last_error"],
+        "last_llm_failure_kind": fails["last_kind"],
         "degraded":       fails["count"] > 0,
         **engine,
     }

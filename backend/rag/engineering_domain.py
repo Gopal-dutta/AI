@@ -425,7 +425,11 @@ def domain_notes(profile_id: str, fields: Dict[str, Any],
 
     # IC 77 MB general instruction 5 — machines under erection/testing are
     # insured under MB only after successful commissioning.
-    if "mb_commissioned_before_cover" in checks and comm and p_from and comm > p_from:
+    # a commissioning dated AFTER the loss is the machine's return to service after the repair,
+    # never its original commissioning (the machine was running when it broke down)
+    _dol = _as_date(_g("date_of_loss"))
+    if ("mb_commissioned_before_cover" in checks and comm and p_from and comm > p_from
+            and not (_dol and comm > _dol)):
         notes.append(
             f"{_PREFIX} MB_COMMISSIONING: the machine's commissioning "
             f"({comm.isoformat()}) is after the policy inception "

@@ -51,7 +51,8 @@ ISSUES = [
 
 def main():
     latest, full = {}, []
-    for path in sorted((ROOT/'audit/validation').glob('*/result.json')):
+    for path in sorted((ROOT/'audit/validation').glob('**/result.json'),
+                       key=lambda p: int(p.parent.name) if p.parent.name.isdigit() else p.stat().st_mtime_ns):
         result = json.loads(path.read_text(encoding='utf-8'))
         if result.get('tier') == 'full':
             full.append((path, result))

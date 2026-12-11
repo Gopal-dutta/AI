@@ -93,6 +93,7 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_policy_structured_output.py` | the post-real-run repairs, offline: `parse_reply` stays strict (fenced / prose-wrapped replies rejected); `mapping.output_schema(request)` is REQUEST-SPECIFIC and grouped by record TYPE (A89: one branch per type present, `id` an `enum` of that type's requested ids, the type's legal answers — validated with jsonschema: every legal answer representable, every cross-type answer, unrequested id, misplaced trigger / subject field and other event id impossible; duplicates / omissions schema-representable and rejected by `map_policy`; optional properties <= 24 and union locations <= 16 on the maximal eight-type schema; no nullable / type-array union; the REAL 03986 request rebuilt offline from the audit, `P9_SCHEMA_03986=0` skips), closed objects, no unsupported construct; the router's `output_schema` (mocked httpx: Anthropic `output_config.format` json_schema, Haiku classify tier, no beta header, timeout / cached prefix / ledger unchanged; no schema = the old request byte-for-byte; OpenAI / local refuse before transport); the ONE P9 seam builds the schema from the prompt's request (a prompt with no request is refused before the router) and P8 never passes one; A85 labelled single-figure cells keep their amount; A87 a sectionless value is never DIFFERENT_SECTION |
 | `test_policy_validation_runner.py` | P11 offline acceptance of the resumable validation runner `tools/policy_validation_runner.py`: P8 raw-reply-first / native reuse, P9 raw + MappingResult checkpoints (any saved attempt of the SAME request is replayed, never re-sent), the outbound guard (case, operation, cost cap, unknown-cost stop, pre-summary stop — refusals are `ProviderGuardStop`, a BaseException, so no semantic `except Exception` turns a refusal into a provider attempt), atomic install, the production-wired fake P8 -> P9 -> derive -> install -> report route + its zero-delta rerun, multi-document resume, the 11-point production-wired crash matrix (crashes are BaseException kills; per-row first / restart P8 / P9 calls, completed-request repeats 0, DOCX / PDF generated vs reused), DOCX / PDF reuse bound to the FULL report snapshot identity (case state, report data, derivation, mapping, engine + suffix, EXTRACT_VERSION, MAPPING_VERSION) AND the artifact SHA, with negative tests per component, the CLI `--run-real` path with an INJECTED provider transport (`--authorized CASE` must equal `--case`, allowed operations, cost cap, unknown cost, every report-stage provider operation refused), SUMMARY_COMPLETE before FIRST_TRANSPORT, `--dry-run`, the REPORT PROFILE (department / sub_type from the saved report-prefetch slot, `--report-type` explicit, never ReportRequest's 'Solar' default; part of the report snapshot identity) and the zero-AI REPORT READINESS gate (`--through-report` with a narrative asset not saved where `_resolve_narrative` reuses it stops in PRECHECK, `REPORT_NOT_DETERMINISTIC_READY`, 0 transport; a semantic run is never blocked and the same audit later resumes `--through-report` with 0 repeated P8 / P9), the A88 rules (a structurally valid but incomplete mapping stops at P9 with `MAPPING_INCOMPLETE`: case state untouched, no derive / install, evidence kept, a rerun makes no new call; the current mapping version (p9.5) then completes with 0 P8 calls and installs into `installs/attempt-001`; two install attempts leave attempt-001 byte-identical); the historical unknown-cost ACKNOWLEDGEMENT (an unacknowledged unknown attempt blocks; a wrong request id / case / attempt / evidence / operator, a copied audit, an edited fingerprint or ledger row never unblocks; `--acknowledge-unknown` needs `--authorized CASE` and never runs with `--run-real`; the exact one excuses ONE `policy_mapping` transport and is consumed first; the ledger still counts the attempt unknown; a new unknown attempt, `policy_read` and report operations stay blocked). It stubs `load_project_env` (a later import reloads `.env` with override=True and pointed the synthetic cases at REAL storage) and asserts every run stays inside its temp tree |
 | `test_provider_accounting.py` | provider timeout + accounting (P11 H2 / H3), offline (scripted httpx, temp ledger, budget file untouched): the read timeout is REQUEST-AWARE and bounded (`router.read_timeout`: a P8 full read gets its allowance-sized timeout, classify / narrative keep the base, the ceiling holds); EVERY outbound attempt is a ledger row (success observed; timeout / transport / HTTP error with usage unavailable, cost unknown, tokens and cost NULL — never 0; a malformed body keeps its reported usage); attempts numbered, retries bounded, repeated timeouts fail closed; no secret in any row; `get_case_ledger`, the attribution telemetry and `llm_cost_report.py` count unknown attempts apart; historical rows load |
+| `test_provider_failure_diagnosis.py` | the first real Bajaj Fire FSR run (2026-11-03), offline: every way a provider call comes back without text has its kind (`router.FAILURE_KINDS`) on the outcome and in `/api/credits` -- this application's spending limit (before transport: no request, no ledger row), a missing / rejected key, the provider quota (never retried), rate limit, timeout, network, an over-long request, other HTTP errors, empty / malformed replies, OpenAI and Anthropic, every transported attempt still ledgered (H3); the admission waits for in-flight reservations when the attempt alone fits (bounded, never past the limit) and refuses at once when it does not; a refused window is never decomposed; the REAL FSR path behind the limit (refused documents / policy read stored incomplete and named with the cause, the narrative stops sending and is never finished, GET pays nothing, facts kept) and after it is raised (Re-Extract reads only what was not read, the policy included; the narrative finishes, each call once); the surveyor's words per kind |
 
 | `test_report_quality_contract.py` | the report-quality pass, Fire ILA + Engineering ILA through the REAL path (`tools/_report_quality_fixture.py`: prepared narrative on a scripted router -> GET hand-over -> Builder edits -> `_generate_report_impl` -> DOCX + PDF): SCREEN == REPORT for ~30 field kinds incl. structure edits, edit 2 replaces edit 1, untouched derived value recomposes / real edit wins; soft wraps, NBSP, tabs, no line break in a justified paragraph; casing (sentence case, Smart Title, protected tokens, idempotent); numeric Annexures (1 first, contiguous, same source same number, DOCX = PDF, no file name); observations (no cap, grouping, varied openers, no fact lost); zero network |
 | `test_builder_structured_policy.py` | Sum Insured / Excess as plain tables in the Builder (Fire + Engineering, no visible JSON anywhere), a cell edit keeps the row's metadata, the payload's SI rebuild, the REAL Builder via AppTest (edits through widgets land in the structured record; the Common-card claim-number edit survives -- one widget per fact) |
@@ -131,10 +132,22 @@ No pytest. Assert-based suites in `tools/`, each runnable directly:
 | `test_fire_ila_layout_20261023.py` | the 2026-10-23 Fire ILA presentation standard: PROVISION AMOUNT the instructed sentence verbatim for every loss (no estimate / Sum Insured / item), only the slot red in DOCX + PDF, an entered reserve instead, LOSS CLAIMED + PROVISION AMOUNT rows kept, the real path (a typed reserve prints and is never overwritten, edit 2 replaces edit 1, an edited paragraph verbatim, zero provider calls); the page-1 photograph FRAME (DOCX fixed-width exact-height bordered cell, one empty paragraph, no icon / text; PDF the same frame; inside the margins, clear of the footer, banners + identification block kept; the chosen photo contain-fitted, an unchosen one never; page 1 too full -> no frame, the photo to the grid; Word COM: a picture inserted, resized, replaced, saved and re-opened in the frame on page 1, page count unchanged; `FIRE_FORMAT_WORD=0` skips Word); the grid geometry from the page, sign-off before the appendix, no padding duplicate, header + "Page X of Y" on every later page |
 | `test_fire_targeted_20261023.py` | frozen snapshots of two real Fire cases (`tools/fixtures/fire_targeted_20261023/`, read-only evidence): a property-definition verdict never a whole-loss coverage verdict (per-item preliminary allocation, parent / child Sum Insured never added, `PROPERTY_COVERAGE_UNRESOLVED` / `BLANKET_NON_COVERAGE`); the case record's date of loss kept beside a documentary one; malformed OCR dates (calendar-validated) and supporting-structure contradictions as `SOURCE_EVIDENCE_REVIEW`; a garbled source's equipment roles / serial readings as `EQUIPMENT_IDENTITY_REVIEW`, never counted; replacement / unaffected units out of the damage table; statement review hints ('S HP') keep a statement pending; the Sarvam image cache hit; one Quote / Unquote; on the REAL path the source review reaches the release gate and an emptied Builder echo never clears it |
 | `test_fire_ila_sections_20261024.py` | the Fire ILA section order (Claim Details, Preamble, Policy Particulars, About, Construction, Circumstances, statement, Newspaper Cutting / Police Report, Nature & Extent, Observations, Purview, Insured's Claim, Provision, Status, Declaration) in the model, the Builder, DOCX and PDF; CONSTRUCTION and NEWSPAPER / POLICE from located evidence (`fire_sections`: policy schedule pages only, content not file names, embedded in JIR / MOM / statement); grounding; the guard's section rules (documentary vs our observation, absence only as recorded, plot vs built-up area, invented dimensions / materials / business / damage, reference numbers, registration, 'confirms', 'no FIR', the insured named by a news report); conflict findings; blank = heading + one empty line, no call, no release item; failed / unusable section never fails the narrative; an older asset served with the sections blank; existing prompts byte-identical; Engineering unchanged |
+| `test_fire_ila_narrative_contract.py` | the Fire ILA section-writing contract (`fire_ila_contract`): no document names in narrative sections (Purview cause included, a policy citation kept), section boundaries, at most ten numbered observations with verified-visit headings, approved static wording, the blank-Nature shadowing fix, construction read by cells, our survey site, survey dates |
+| `test_fire_ila_postint_regressions.py` | the post-integration regressions, synthetic: a stale `_derived_version` is changed evidence re-derived once in mode 'open' (a current one starts nothing; the re-read places dropped from a stale read); `survey_record_role` by type, content and content roles (a GENERAL survey note keeps the place-of-loss / survey-site separation, another party's record never supplies our survey site or date); a typed Observations section through Builder -> save (real overrides router, isolated DB) -> reopen -> DOCX + PDF exactly as typed, blank lines kept; the approved inspection wording kept with its CRITICAL item and the 409 FINAL; the runner's counts, `no_output` never a pass, the mid-scan file race |
+| `test_fire_ila_final_corrections.py` | the 2026-11-21 final corrections, synthetic: disagreeing printed policy totals (schedule 'As per Annexure' row vs an annexure total) a FACT_CONFLICT, never chosen / summed; a limit line never a schedule item; annexure rows never added to the referring row; a sub-location inside premises is no other place; an unreliable transcription's one-letter misreading superseded by a reliable reading (prose corrected, surveyor text never); an e-mail is correspondence, never a statement; '9:10:00 AM' never '10:00 AM'; equipment roles (original reported defective / conversion / replacement / installation / condition not established) only where a repair part is recorded; a non-date never printed in a date field (CRITICAL); purchase-order amounts a role of their own; photo duplicate / near-duplicate / damaged-file flags; MB recommissioning after the loss; insurer office (identifier labels, passive appointment, separator lines); server-derived surveyor notes |
 
 | `test_incremental_reextract.py` | incremental ingestion + complete re-extraction + fresh regeneration + multi-visit, through the REAL upload endpoint -> ingestion (fake embeddings, temp Qdrant) -> background prefetch -> narrative -> GET -> generation -> DOCX + PDF (`tools/_incremental_fixture.py`): first-time full quality (every document extracted, both narratives, all sections), prefetch enabled vs disabled equivalent; only the new document ingested / embedded / extracted; duplicates (same name, other name, same batch) never ingested; a replaced document superseded (kept, old vectors dropped); a failed document never report evidence; the upload pays no narrative on a case with a report (common narrative kept + flagged); Re-Extract reuses every fact record and rewrites the stale common narrative; regeneration fresh; later inspection = current damage position, earlier figure its visit's history; incremental == batch; a manual edit made against earlier evidence prints as typed and holds FINAL; nothing changed -> zero calls; narrative / report history; a failed Re-Extract keeps the previous data; the plan read; document removal; incomplete pages re-read only on Re-Extract; visit detection, single-visit prompts byte-identical, the visit checks, the multi-item quantity rule; a run marked running before the endpoint answers; TEN documents + one later == all eleven at once (every narrative request, sections, DOCX / PDF, the fact ledger), a PDF read once (the OCR content cache after), none of the earlier ILA's prose in a regeneration request, and with `POLICY_ENGINE` unset no v2-only engine function reached |
-| `test_bajaj_fire_fsr.py` | the Bajaj General Fire FSR (§6.8) on a synthetic case (`tools/_bajaj_fsr_fixture.py`, scripted router, every provider / OCR / socket edge blocked): the pure rules (bank readings by content and label -- never a cheque no. / MICR / IFSC / a payee's account --, address completion and PIN, the Sum Insured table + damage remarks, the issue date); the narrative contract (the FSR prompts; every Fire ILA prompt byte-identical to the frozen fingerprints `tools/fixtures/bajaj_fire_fsr/ila_prompt_golden.json`); the REAL path upload -> ingestion -> prefetch -> FSR narrative -> generation -> DOCX + PDF, first-time AND an initial batch + later documents + Re-Extract (every material fact equal), saved manual sections surviving the Re-Extract, negatives (Fire ILA untouched, no appointment mail, a cheque without an account, a Fire FSR without its template refused, the registered office never the place of loss, a photograph-derived water level never printed, a Nature & Extent omission named as `FSR_NATURE_EXTENT_INCOMPLETE`); the DOCX keeps the template's structure with none of its sample text, PDF == DOCX values, surveyor notes never printed; the release (E): the insurer check (another insurer a critical conflict read from the server's copy, an earlier name the same insurer, a related policy never a reading), the seal only on a complete FINAL issue (absent from a draft's DOCX package and PDF, present once on FINAL), 409 `FSR_FINAL_INCOMPLETE`, the attributed confirmation opening the gate, the voucher off by default / unexecuted, the Adjustment of Loss headings kept |
-| `test_bajaj_fsr_builder.py` | the REAL Builder (AppTest, scripted backend) for the Fire FSR template: the template an explicit choice (never preselected, setup not ready without it), the template's tabs and fixed rows (no rename / add / hide), tables as plain cells (never JSON), a remark edit changes that row only, Value at Risk / Adjustment of Loss rows added and typed and a heading renamed, the generated request (Fire / FSR / template, zero AI) carries every edit, no Engineering FSR wording seeded, the voucher 'No' by default, the insurer warning, the Download tab's unsigned-draft notice and FINAL held back while the latest preview lists open entries |
+| `test_bajaj_fire_fsr.py` | the Bajaj General Fire FSR (§6.8) on a synthetic case (`tools/_bajaj_fsr_fixture.py`, scripted router, every provider / OCR / socket edge blocked): the pure rules (bank readings by content and label -- never a cheque no. / MICR / IFSC / a payee's account --, address completion and PIN, the Sum Insured table + damage remarks, the issue date); the narrative contract (the FSR prompts; every Fire ILA prompt byte-identical to the frozen fingerprints `tools/fixtures/bajaj_fire_fsr/ila_prompt_golden.json`); the REAL path upload -> ingestion -> prefetch -> FSR narrative -> generation -> DOCX + PDF, first-time AND an initial batch + later documents + Re-Extract (every material fact equal), saved manual sections surviving the Re-Extract, negatives (Fire ILA untouched, no appointment mail, a cheque without an account, a Fire FSR without its template refused, the registered office never the place of loss, a photograph-derived water level never printed, a Nature & Extent omission named as `FSR_NATURE_EXTENT_INCOMPLETE`); the DOCX keeps the template's structure with none of its sample text, PDF == DOCX values, surveyor notes never printed; the release (E): the insurer check (another insurer a critical conflict read from the server's copy, an earlier name the same insurer, a related policy never a reading), the AKG stamp once on EVERY issue (draft and FINAL, DOCX and PDF; the release state unchanged by it), 409 `FSR_FINAL_INCOMPLETE`, the attributed confirmation opening the gate, the voucher printed by default (claim / policy number and date of loss; 'No' leaves it out) and unexecuted, the Adjustment of Loss headings kept; two claims side by side (each prints only its own case record and documents, the first re-generated after the second unchanged) |
+| `test_bajaj_fsr_builder.py` | the REAL Builder (AppTest, scripted backend) for the Fire FSR template: the template an explicit choice (never preselected, setup not ready without it), the template's tabs and fixed rows (no rename / add / hide), tables as plain cells (never JSON), a remark edit changes that row only, Value at Risk / Adjustment of Loss rows added and typed and a heading renamed, the generated request (Fire / FSR / template, zero AI) carries every edit, no Engineering FSR wording seeded, the voucher 'Yes' by default, the Cause of Loss the template's sentence, the insurer warning, the Download tab's notice (the stamp on every issue, a draft stays a draft) and FINAL held back while the latest preview lists open entries |
+
+`tools/test_bajaj_fsr_corrections.py` covers the surveyor review of the Fire FSR (§6.8) on documents
+of the real SHAPES with fictional values: OCR-markup cheque leaves, bank mandate forms (labelled name
+/ branch, '(as appearing in the cheque book)', one digit per cell), a sanction letter typed POLICY,
+policy financier entries (broken over a line), the account's details across documents, the CC limit
+and its conflict, the hypothecation clause, the generic occupancy, the standard wording and its
+variables (peril, policy period, applicable excess, stock gate, Net Adjusted Loss), the voucher, saved
+autosaves of an earlier composition, the water reading grounded with its context elsewhere in the
+record, the Circumstances water opening; and the REAL path printing every corrected row in DOCX + PDF.
 
 `tools/report_final_quality_offline.py [OUT_DIR]` is not a test -- it writes the STRESS
 simulated-AI Fire ILA, Engineering ILA and FSR (DOCX + PDF) for the visual gate (default
@@ -147,8 +160,8 @@ part) as DOCX + PDF + its model for the visual check (default
 
 `tools/test_bajaj_fsr_enclosures.py` covers content classification, documentary reliance and
 source links, duplicate copies versus distinct dated JIRs, saved edits and incremental Re-Extract,
-DOCX/PDF numbering, the Word page-boundary sweep and original-anchor regression proof, unsigned
-drafts/vouchers, and affirmative insurer identity including forged-payload safeguards.
+DOCX/PDF numbering, the Word page-boundary sweep and original-anchor regression proof, the stamp
+beside the signatory lines on drafts AND FINAL issues (incl. a long draft), unsigned vouchers, and affirmative insurer identity including forged-payload safeguards.
 
 `tools/report_quality_offline.py [OUT_DIR]` is not a test -- it writes the offline
 SIMULATED-AI Fire ILA (English + Hindi statement), Engineering ILA and FSR DOCX / PDF
@@ -1083,13 +1096,23 @@ whose input changed is repeated.
 - **Every derived state records its `evidence_inventory`** ({name: sha256}); the read compares it
   with the active documents (`report.evidence_state`: current / changed with added / removed /
   replaced / unknown). The upload overwrites no prefetch slot. A non-forced refresh re-runs a
-  ready state only when its evidence changed.
+  ready state only when its evidence changed. A READY state whose `_derived_version` is not the
+  current one (`derived_version.DERIVED_VERSION`, bumped whenever a derived field's MEANING
+  changes) is CHANGED evidence too (`evidence.derivation`): the Builder's open re-derives it ONCE
+  in mode 'open' (cached evidence only: no OCR, no embedding, no narrative on a case with a
+  report); the new state carries the current stamp, so nothing repeats; overrides, API values,
+  approvals and fact records are untouched. Nothing re-derives a case nobody opens.
 - **The per-document fact cache is content-keyed** (`doc_repo.build_repo`): a record is reused
   while its `src_hash` (page texts + `_EXTRACTION_SCHEMA`), profile and reader version match,
   under any name (a renamed claim document reuses its record; a policy-class record never moves).
   Every record carries `fact_cache` (schema, source hash, profile, model, when, status) and
   `file_sha256`. Pages an earlier extraction left incomplete are re-read ONLY by the explicit
-  Re-Extract (`retry_incomplete`), only those pages, merged fill-if-empty.
+  Re-Extract (`retry_incomplete`), only those pages, merged fill-if-empty. A v1 Fire policy whose
+  ONE read left windows unread is `fact_cache.status: incomplete` and is read again WHOLE by the
+  Re-Extract (`doc_repo.fire_policy_read_incomplete`; the plan lists it as a read) -- a reused record
+  used to keep a refused policy read unread for good. An incomplete record names its cause
+  (`incomplete_reason` / `policy_structure._incomplete_reason`, router.FAILURE_KINDS) in the
+  EXTRACTION_INCOMPLETE / FIRE_POLICY_PAGES_NOT_READ notes.
 - **The field cache is evidence-aware**: `save_fields` records the documents' `evidence_digest`
   with every common-field save; the prefetch and the report-time fill use cached values only
   while the case holds the same documents (a record without a digest: only while no active
@@ -1314,9 +1337,12 @@ marker is written ONLY for a FINISHED generation: a run with a job the provider 
 complete (an HTTP error, a blocked budget, an empty or twice-truncated answer --
 `generate_narrative`'s `failed`) writes NO marker and persists nothing as the asset, a
 saved copy stays exactly as it was, and the failure is recorded beside the asset
-(`_generation_failed`): every read names it (`narrative_reason` `GENERATION_FAILED` for a
-missing narrative, `narrative_failure` in every state) and the Builder never retries it on
-its own. A marker beside no written prose section is no finished asset (`report._finished`;
+(`_generation_failed`: sections, `reasons` = router.FAILURE_KINDS per key -- a job not sent after
+the run met an unavailable kind is `<KIND>:NOT_SENT` --, `causes_recorded`): every read names it
+(`narrative_reason` `GENERATION_FAILED` for a missing narrative, `narrative_failure` in every state),
+the Builder states the cause and its fix, and never retries it on its own. A report-type run
+(`generate_narrative(all_or_nothing=True)`) stops sending jobs once a run-failing section meets
+router.UNAVAILABLE_KINDS: each would be billed and then discarded. A marker beside no written prose section is no finished asset (`report._finished`;
 the old rule saved exactly that for a failed run). A
 generated asset is persisted under the (case, report type) lock the moment it
 exists, case-keyed (`uploads/<case>/reports/<TYPE>.narrative.json`, never the
@@ -1915,6 +1941,41 @@ reads claim documents only (`doc_repo.fire_narrative_groups`), and
   Excess; add, remove, restore a held-back `_fire_candidates` row); a cell edit
   changes THAT record, every other key kept; never JSON on screen.
 - **Section order** (`report.FIRE_SECTION_ORDER`, the ONE order): CLAIM DETAILS, PREAMBLE, POLICY PARTICULARS, ABOUT THE INSURED, CONSTRUCTION, CIRCUMSTANCES OF LOSS, STATEMENT OF EYEWITNESS, NEWSPAPER CUTTING / POLICE REPORT, NATURE & EXTENT, OBSERVATIONS & FINDINGS, POLICY PURVIEW, INSURED'S CLAIM, PROVISION AMOUNT, STATUS, then DECLARATION, authorized signatory and PHOTOGRAPHS. The composer sorts by it; both renderers print the model as sorted; the Builder mirrors it (the Preamble is its own Builder section `PREAMBLE` on the Claim tab; the two new fields sit in report order in `3. REPORT NARRATIVE`).
+- **Final-correction rules (2026-11-21)**: two printed policy totals that disagree (a schedule row
+  referring to an annexure and the annexure's own 'Total Sum Insured') print both with their basis
+  ("Requires reconciliation"), a `FACT_CONFLICT: total sum insured` note, never one chosen or summed;
+  an annexure's rows beside the row that refers to it are components, never added (`fire_si_counted`);
+  a LIMIT line ('covered upto 10% of SI') is never a schedule item or an insured interest. A place
+  reading that is an area INSIDE premises (`repo_fill.is_sublocation`) refines the case record's place,
+  never another place; an UNRELIABLE transcription's one-letter misreading of a reliable document's
+  reading is that reading (`FIRE_LOCATION_VARIANT`, model prose corrected, surveyor text never). An
+  e-mail (own From / Sent / To header, no testimony title, no first-person account) is
+  `correspondence`, never quoted as a statement. Equipment roles from the extraction
+  (`repo_fill.equipment_status`) label an affected-item row only where a part supplied for the repair
+  is recorded for that item -- never 'confirmed' from wording, ordinary damage lists unchanged. A DATE
+  field never prints a non-date (`report.not_a_date` -> red slot + `DATE_FIELD_INVALID`, CRITICAL). A
+  purchase / work order's totals are their own amount role (`_order_amounts`,
+  `CLAIM_AMOUNT_RECONCILIATION`). Appendix photographs are checked (`photo_check`: duplicate /
+  near-identical / damaged file), flagged, never removed. `_coverage_notes` / `_fact_conflicts` are
+  server-derived: a posted or DB-saved copy never replaces them. A Builder header holding only the
+  insurer's name never hides the office the evidence establishes.
+- **Our survey record is a ROLE, decided by type and CONTENT** (`repo_fill.survey_record_role`:
+  ours / other / unknown): a JIR / minutes / survey record, a document recording what was
+  physically verified during our visit, or (no type known) a fact whose content roles carry
+  MEETING_RECORD is ours; a policy / endorsement / intimation / invoice / police record /
+  statement, a source carrying the contract's content and no meeting record, an OEM / repairer
+  service record or another surveyor's loss advice is another party's. Only a POSITIVE
+  other-party role is excluded -- from the survey site (`_fire_locations`) and from the
+  survey-date comparison (`_fire_chronology_discrepancies`); an untyped / GENERAL record is
+  still read and compared (a bare date never establishes attendance). A file name decides nothing.
+- **A surveyor-typed Observations section prints AS TYPED** (its numbering, bullets,
+  punctuation and blank lines; a `verbatim` paragraph section in both renderers); the numbered /
+  visit-wise form belongs to generated points only.
+- **Approved wording that states our inspection** (the PREAMBLE's 'physical inspection' / 'our
+  inspection', the PROVISION sentence) is never rewritten: without a reliable survey record of
+  ours it is `PHYSICAL_INSPECTION_NOT_ESTABLISHED` (CRITICAL, FINAL waits); a surveyor-typed
+  section is theirs. A historical construction record is never printed as the structure at the
+  date of loss; its qualifier stays internal (`CONSTRUCTION_HISTORICAL_READING_REVIEW`).
 - **CONSTRUCTION / NEWSPAPER CUTTING / POLICE REPORT** (`backend/rag/fire_sections.py`): written only from LOCATED evidence -- `doc_repo.build_repo` (Fire profile) stores `_fire_section_evidence`, the construction / media / police passages of EVERY active document found by CONTENT (a policy on its schedule pages only, never its standard wording; a JIR / MOM / statement that quotes a clipping or a police record included), recomputed on every build (no re-billing); an older repo falls back to the bundle's claim documents. Each section is ONE call in the Fire narrative (`fire_construction`, `fire_newspaper_police_report`), asked only when its evidence exists, answering STRICT JSON: located facts / records, each quoting its passage, plus the prose. `fire_sections.ground` keeps a fact only on its own quote in the document and page it names (`fire_construction_facts` / `fire_newspaper_police_facts`, surveyor-only); prose prints only when at least one fact is located. A failed / unparsed section is blank and named in its record -- never a reason to discard the narrative. The guard's section rules (`narrative_guard._section_rule`, against `Evidence.section_view`: claim passages + the section's located passages, statement pages excluded): every structural term recorded; OUR observation ('during our inspection') only as our survey record records it; a feature's ABSENCE only where a record affirmatively records it (absence of evidence is not evidence of absence); a measurement with its unit and area kind (plot is never built-up); a conversion only marked 'derived'; construction only (no business, no damage); a police reference number as a police record prints it; 'registered' only for a recorded registration; never 'proves / confirms / established'; never 'no FIR' unless recorded; a news report names the insured only where its text does. The new keys are guarded LAST (a repeat is theirs to lose). Blank -> the heading with one empty, editable line, never a placeholder. No source evidence means no release item; located source passages with a blank/failed narrative require section-specific MAJOR review (CONSTRUCTION_EVIDENCE_NOT_NARRATED / MEDIA_POLICE_EVIDENCE_NOT_NARRATED), without discarding completed sibling sections. `CONSTRUCTION_EVIDENCE_DIFFERS` / `MEDIA_POLICE_DATE_DIFFERS` (MAJOR) name disagreeing readings. Existing sections' prompts are untouched; an asset written before these sections is served whole with them blank (the Builder says why); the asset marker stays `fire-n8`.
 - **Builder structure prints** (`_fire_builder_structure`): a renamed field prints
   under its new label, a removed field / hidden section does not print, an added
@@ -2140,31 +2201,54 @@ Department Fire, report type FSR, sub-type `fire_fsr.TEMPLATE_ID`. `backend/rag/
   copy of `Cyclone-Arnab.docx`; the one `.gitignore` exception for a .docx) is filled by
   `render_docx` -- every value cell overwritten, tables grown by cloning a template row, none of
   the template's sample text ever printed; `render_pdf` draws the same rows, spans, shading and
-  banners (the template's own media) with ReportLab. `{User Need to Fill It}` (`USER_FILL`)
+  banners (the template's own media) with ReportLab. ONE column grid for both (`fire_fsr_render._GRID`,
+  written into the template's own by `_apply_grid`): the RS cell under 'Underinsurance' takes width from
+  its '%' cell and never wraps a figure (Word: `noWrap`) -- an amount in crores stays on one line. `{User Need to Fill It}` (`USER_FILL`)
   prints red in both.
 - **Survey Report Date** is the generation date in India's time (`issue_date()`), fixed in the
   saved revision (`report["issue_date"]`): a saved report re-renders with its own date.
-- **Values**: claim no., dates of loss / intimation, policy no. / type / period, insured, the
-  contact person and number (the case record's loss contact) follow API DISPLAY PRECEDENCE as in
-  the Fire ILA. Insured's Claimed Amount is the case record's estimated loss
+- **Values**: claim no., dates of loss / intimation, policy no. / type / period, insured follow API
+  DISPLAY PRECEDENCE as in the Fire ILA. Insured's Claimed Amount is the case record's estimated loss
   (`md_intimated_loss`); a different formal claim on record is `FSR_CLAIM_AMOUNT_DIFFERS`, never
-  printed in its place. Date of Surveyor Appointment is the appointing mail's own date
-  (`_appointment_evidence`), never the case record's intimation or survey date; none -> the slot.
+  printed in its place. Date of Surveyor Appointment is the case record's (API) survey date
+  (`api_value(date_of_survey)`), never a document's date or the case record's intimation date; none
+  -> the slot. Surveyor Contact Person / Contact Number are the SURVEYOR's: the template's standard
+  values (`CONTACT_PERSON`, `CONTACT_NUMBER`), never the insured's loss contact.
 - **Bank** (`bank_evidence`, stored by `doc_repo` on every Fire build as `_fsr_bank_evidence`, no
-  re-billing, outside `source_revision`): LABELLED account numbers only, kept as exact digit
-  strings (leading zeros), from documents ranked by CONTENT (cancelled cheque > bank certificate /
-  statement > a claim document's own statement of the insured's bank details); a cheque number,
-  MICR, IFSC or customer id is never an account, and a policy's or invoice's payee details are
-  never the insured's. `bank_choice`: one account -> it; several -> the insured's unique one;
-  otherwise `FSR_BANK_ACCOUNT_CONFLICT` and the slot. No branch from a lookup; the CC limit is
-  always the surveyor's.
+  re-billing, outside `source_revision`; an existing case gets it by a Re-Extract): every page read
+  through the markup flattener (`_flatten_markup`: a label and its value in two table cells, or
+  split by a `<br/>`, are one run). ACCOUNT readings: LABELLED account numbers only (a qualifier
+  '(as appearing in the cheque book)', 'AC No', one digit per table cell), exact digit strings
+  (leading zeros); a cheque number, MICR, IFSC or customer id is never an account. Kinds by CONTENT:
+  a bank-details FORM (labelled bank name beside its other bank labels -- its 'attach a cancelled
+  cheque' instruction never makes it a cheque), a cheque (cancelled, or a LEAF: PAY ... RUPEES with a
+  leaf's marks), a bank certificate, an account statement, a bank's LOAN document (sanction / renewal);
+  a POLICY schedule (`looks_like_schedule`) is read for its FINANCIER entries alone -- a document the
+  classifier typed POLICY that is not schedule-like (a sanction letter) is read by its content; an
+  invoice's payee is never the insured's. `bank_choice`: one account -> it; several -> the insured's
+  unique one; otherwise `FSR_BANK_ACCOUNT_CONFLICT` and the slot; the chosen account's bank name /
+  branch / holder come from EVERY document printing that number (the most authoritative first).
+  **CC Limit / Loan amount** (`loan_limit`): the credit-facility limit a bank document prints for the
+  selected account (the first figure of the facility's row: the existing / sanctioned limit; never a
+  security value or prose), 'Rs. X (Cash Credit)'; two limits for one facility ->
+  `FSR_CC_LIMIT_CONFLICT` and the slot. **Hypothecation Clause** (`hypothecation`): '<Bank>, <Branch>;
+  loan A/c <account(s)>' from the PRIMARY policy's financier entry (a related policy's never; one list
+  read twice, cut by a line break, is one entry), else the selected account when a bank document
+  prints a credit facility on it, else the slot. No branch from a lookup.
 - **Place of loss / PIN / risk location**: the case record's place, COMPLETED by a claim document's
   fuller reading of the same place (no conflicting PIN / plot); a different place never prints
-  over it (`FSR_LOSS_ADDRESS_CONFLICT`). PIN: the printed place's own, else the risk location's
-  only when it is the same premises (`FSR_PIN_UNRESOLVED`). Risk Location: the policy's insured
-  premises, never an insurer office (`FSR_RISK_LOCATION_REVIEW`). Occupancy is the policy's (the
-  Fire ILA rule); Nature of Business is its own evidence-led section (`fsr_nature_of_business`);
-  neither stands in for the other.
+  over it (`FSR_LOSS_ADDRESS_CONFLICT`, naming the address actually printed). An address written mostly
+  in lower case prints a capital on each lower-case word (`_addr`; a shouting one keeps the natural title
+  case, a word with a capital is kept). PIN: the printed place's own (of several 6-digit readings --
+  a split plot number reads like one -- the ONE the risk location of the same place also prints),
+  else the risk location's only when it is the same premises (`FSR_PIN_UNRESOLVED`). Risk Location: the policy's insured
+  premises, never an insurer office (`FSR_RISK_LOCATION_REVIEW`). Occupancy is the policy's when it
+  names the occupancy; a policy occupancy naming only a tariff CLASS (`generic_occupancy`: '<class> -
+  Others', 'Others', 'Other <class>', '... otherwise not provided for', 'Miscellaneous') prints the
+  insured's business as the documents state it (`insured_business`: the semantic record's short
+  phrase, else what About the Insured / Nature of Business say the insured is engaged in / operates),
+  named `FSR_OCCUPANCY_GENERIC`; with no business on record the policy's wording stays. Nature of
+  Business is its own evidence-led section (`fsr_nature_of_business`).
 - **Section-wise Sum Insured**: every scheduled row of `_fire_property_schedule`, hierarchy and
   headings kept, a sub-limit labelled and never added; the total is the policy's printed total
   first (`FSR_SI_TOTAL_MISMATCH` when the rows disagree). The 'If any Remark' column is a
@@ -2172,10 +2256,16 @@ Department Fire, report type FSR, sub-type `fire_fsr.TEMPLATE_ID`. `backend/rag/
   ONE scheduled category its head noun names (`item_category`); an item fitting none or several
   is `FSR_SI_REMARK_UNMAPPED`, never forced. It is never a coverage decision and never written
   back into a policy fact; Policy Engine v1 is untouched.
-- **Narrative**: the report-type asset `FSR` (marker `bfsr-n1`, depth
+- **Narrative**: the report-type asset `FSR` (marker `bfsr-n2`, depth
   `repo_narrative.FIRE_FSR_DEPTH`) writes the Fire narrative keys (circumstances, nature &
-  extent, cause, the semantic record, the statement) with its OWN prompts, plus
-  `fsr_nature_of_business` and `fsr_water_level`, through the Fire evidence package
+  extent, the semantic record, the statement) with its OWN prompts, plus
+  `fsr_nature_of_business` and `fsr_water_level` -- never a Cause of Loss (the template's standard
+  sentence: no model call writes it). Circumstances is plain, everyday English and OPENS with the
+  recorded water height: 'It was reported that the water level in and around the premises reached
+  approximately <N> <unit>, resulting in <what was lost>' (the prompt asks; `fire_fsr.with_water_opening`
+  guarantees it from the water section's grounded reading -- the model's own sentence moves to the
+  front, else the standard opening is prepended -- before the guard checks it). It is written through
+  the Fire evidence package
   (`render(..., fsr=True)`, `RESPONSIBILITY_FSR`: no Observations section, visit-wise findings in
   Nature & Extent), the full Fire guard (`narrative_guard.FIRE_FSR_GUARD_ORDER`) and the Fire
   consistency check over its own sections (`release.narrative_consistency`, surveyor-only). The
@@ -2185,22 +2275,53 @@ Department Fire, report type FSR, sub-type `fire_fsr.TEMPLATE_ID`. `backend/rag/
   rewritten).
 - **Water level** is a located-evidence section (`fire_sections` topic `water`; never a policy
   page): a value only as a record states it (measurement, unit, place, who and when), a
-  conversion marked derived, never 'Nil', never from photographs; nothing located -> blank.
-- **The surveyor's part** (`MANUAL_KEYS`: report received date, CC limit, liability, dead stock,
-  salvage, Value at Risk, adequacy, hypothecation clause, endorsements, Adjustment of Loss + net,
-  remark, surveyor name, the voucher's entries) is never derived, never AI, never
-  overwritten by a Re-Extract; the adjustment table's headings are editable (the template's
-  placeholder heading starts blank). Derived rows (`DERIVED_KEYS`) follow the facts while
-  untouched (`_fire_seed`) and print as typed once edited.
+  conversion marked derived, never 'Nil', never from photographs; nothing located -> blank. A reading
+  is grounded on its OWN value on its quote's page; the attributes that place it (date, time,
+  location, area: `fire_sections.CONTEXT`) may stand elsewhere in the same document (a survey date on
+  the report's first page), and one the document never prints is blanked and named
+  (`context_dropped`) -- never a reason to reject the reading. The Fire ILA's sections ground every
+  value on the quote's page.
+- **The template's standard wording** (derived rows, `DERIVED_KEYS`: untouched they follow the facts
+  their variables read, `_fire_seed`; edited they print as typed): Cause of Loss `CAUSE_TEXT`; Our
+  comment on Liability `LIABILITY_TEXT` -- the documented peril (`peril_phrase` over
+  `narrative_guard.perils_of`: flood 'water inundation', the storm family's recorded word), ' during
+  the policy period' only when the date of loss lies inside the printed period (else the slot +
+  `FSR_POLICY_PERIOD_REVIEW`), the ONE excess provision the policy decision found applicable
+  (`applicable_excess` over `fire_excess_rows`: a fixed 'Rs. X', a percentage clause as printed;
+  several -> the slot + `FSR_EXCESS_WHICH`); Dead Stock `DEAD_STOCK_TEXT` with the SURVEYOR's own
+  percentage (`bfsr_dead_stock_pct`; never the policy excess percentage -- separate deductions; none
+  -> the slot), 'has been considered' with no Adjustment of Loss row carrying it named
+  (`FSR_DEAD_STOCK_NOT_IN_ADJUSTMENT`), 'Not applicable.' when the affected property is known and
+  holds no stock (`stock_involved`); Remark on Overall Survey (`overall_remark`, two paragraphs): each
+  conclusion only as the surveyor's own records establish it -- 'found covered ... admissible' only on
+  `bfsr_coverage_confirmed` 'Confirmed' WITH `bfsr_coverage_basis` (else 'reported to be <peril>' +
+  the slot, `FSR_COVERAGE_UNCONFIRMED`), the Net Adjusted Loss as entered (never computed), 'shared
+  ... via mail on' only with `bfsr_assessment_shared_date` not after the report date
+  (`FSR_CONSENT_DATE_FUTURE`), 'given their consent' only with `bfsr_insured_consent` 'Received' ('Not
+  received' -> awaited; not recorded -> the slot; consent without a shared date
+  `FSR_CONSENT_UNSUPPORTED`); the Builder's radios start at the choice that asserts nothing; a typed
+  remark prints as typed. The sign-off 'For : ' `SURVEYOR_NAME`. A documented peril other than flood /
+  storm names the cyclone-flood Cause of Loss for review (`FSR_STANDARD_TEXT_REVIEW`). Every slot left
+  inside the wording is a FINAL blocker.
+- **The surveyor's part** (`MANUAL_KEYS`: report received date, salvage, Value at Risk, adequacy,
+  endorsements, Adjustment of Loss + net, the voucher's settlement amount and property, the dead-stock
+  percentage and the coverage / shared-date / consent records) is never
+  derived, never AI, never overwritten by a Re-Extract; the adjustment table's headings are editable
+  (the template's placeholder heading starts blank). A SAVED Builder value that is only the autosave
+  of an EARLIER composition (equal to its own saved `_fire_seed` fingerprint while today's composition
+  hands another) shows today's value with today's seed (`fire_fsr.stale_autosaves` ->
+  `narrative_superseded_keys`), never a surveyor edit.
 - **Enclosures** are derived from printed facts' provenance and located narrative support, never
-  from the upload inventory. Content supplies professional names; internal source filenames remain
-  linked. Copies group once, distinct dates/quantities and later pages prevent false duplicates.
+  from the upload inventory. Content supplies professional names (`document_kind`: the document's own
+  title line, its classification, then an OCR heading below a letterhead, then its content roles);
+  internal source filenames remain linked. Copies group once, distinct dates/quantities and later pages prevent false duplicates.
   An edited list retains its order, names, additions and deletions (including blank or Nil);
   Re-Extract adds a newly relied-upon kind under the recorded merge basis and names it for review.
-- **Claim Discharge cum Satisfaction Voucher**: the template's own last page, printed ONLY when the
-  surveyor includes it (`bfsr_voucher_include` 'Yes'; blank = excluded), prefilled with the claim and
-  policy numbers only; the settlement amount, loss and date are the surveyor's; no signature, seal
-  or acceptance is ever filled.
+- **Claim Discharge cum Satisfaction Voucher**: the template's own last page, printed at the end of
+  every report unless the surveyor leaves it out (`bfsr_voucher_print` 'No'), prefilled with the claim
+  and policy numbers and the date of loss; the settlement amount and the property are the
+  surveyor's; no signature, seal or acceptance is ever filled. It is the report's OWN last page in both
+  files (DOCX `pageBreakBefore` on its tear line, PDF `PageBreak`), never sharing the signatory page.
 - **The insurer this format prints vs the policy's own** (`insurer_check`): the case record's and the
   primary policy documents' insurer readings (`_party_candidates`, the policy particulars; a related
   policy never) are compared against the template's legal name and its recorded former
@@ -2213,14 +2334,16 @@ Department Fire, report type FSR, sub-type `fire_fsr.TEMPLATE_ID`. `backend/rag/
   mismatch never opens this gate. No reading -> `FSR_INSURER_UNCONFIRMED`, also blocking FINAL
   from the server's evidence even if a Builder post supplies an insurer. The GET read carries
   `fsr_insurer` (top level, never a field) for the Builder's warning.
-- **Seal and signature only on a complete FINAL issue**: the template's AKG seal / signature
-  artwork (`fire_fsr_render.STAMP_MEDIA`) prints only when `model["seal"]` -- the release state is
-  FINAL and `release_blockers` is empty (every red slot, the Value at Risk total, the four adequacy
-  cells, the Net Adjusted Loss and >= 1 enclosure filled; 'Nil' / 'Not applicable' count). A draft
-  keeps the sign-off layout with the stamp area empty and its DOCX does not carry the image. A FINAL
-  request with blockers is refused with 409 `FSR_FINAL_INCOMPLETE` (`fsr_blockers`) before anything
-  is written; a draft records them (`release.fsr_blockers`, `DRAFT_ASSESSMENT_INCOMPLETE`,
-  `seal_applied`). The Builder holds FINAL back while the latest preview lists blockers.
+- **The AKG stamp prints on EVERY issue** (2026-11-03 correction): the template's stamp artwork
+  (`fire_fsr_render.STAMP_MEDIA`) is part of the standard presentation -- once, beside the two
+  signatory lines, in every DRAFT and FINAL, DOCX and PDF (`model["seal"]` / `release.seal_applied`
+  always true). It never changes the release state and never approves an open entry: a FINAL issue
+  still needs `release_blockers` empty (every red slot, the Value at Risk total, the four adequacy
+  cells, the Net Adjusted Loss and >= 1 enclosure filled; 'Nil' / 'Not applicable' count) and the
+  insurer gate; a FINAL request with blockers is refused with 409 `FSR_FINAL_INCOMPLETE`
+  (`fsr_blockers`) before anything is written; a draft records them (`release.fsr_blockers`,
+  `DRAFT_ASSESSMENT_INCOMPLETE` / `DRAFT_UNRESOLVED_CONFLICTS`). The Builder holds FINAL back while
+  the latest preview lists blockers. The voucher is never stamped.
   The sign-off row cannot split; the artwork is anchored in Authorised Signatory with the
   reference geometry re-expressed against that paragraph. PDF uses matching offsets beside
   both signatory/company lines, never over text or the footer.
@@ -2332,7 +2455,10 @@ is MISSING, not empty; an unrecoverable unit is reported to the surveyor.
 Retry bound for one logical unit: HTTP retries up to `OPENAI_MAX_RETRIES` (the
 truncation retry CONSUMES one of them rather than adding a fourth), then
 decomposition (not a retry), then at most ONE larger-budget retry and only on the
-first window of a document. Nothing multiplies across a case.
+first window of a document. Nothing multiplies across a case. Decomposition is for an answer
+that did not complete: a call refused for a router.UNAVAILABLE_KINDS reason (the spending limit,
+authentication, the provider quota -- a quota refusal is never retried either) is not decomposed;
+the unit stays incomplete and named with its cause until the explicit Re-Extract.
 
 ## 9. Cost and concurrency
 
@@ -2447,10 +2573,26 @@ first window of a document. Nothing multiplies across a case.
   anchor and the related terms are embedded together by
   `query_engine._qdrant_search_many`. The Qdrant client's health probe runs at
   most once per `QDRANT_HEALTH_TTL_SEC`, not once per `get_qdrant_client()`.
-- Budget guard: `CLAUDE_BUDGET_USD` against `storage/credit_spend.json`. Reset =
-  top up, raise the limit, delete that file. A blocked call returns `""`, which
-  downstream `except: pass` turns into a complete-looking report with blank
-  narrative — `record_llm_failure` + `/api/health.degraded` is the only signal.
+- Budget guard: `CLAUDE_BUDGET_USD` against `storage/credit_spend.json` (cumulative across
+  every case since the file was reset; read at import -- an `.env` change needs a backend
+  restart). Reset = top up, raise the limit, delete that file. A blocked call returns `""`
+  BEFORE transport (no request, no ledger row). Every attempt reserves its worst case first
+  (`admit_spend`); one that ALONE fits waits (bounded by `LLM_MAX_READ_TIMEOUT_SEC`) for the
+  reservations in flight to settle instead of being refused -- near the limit an immediate
+  refusal failed most of a concurrent fan-out with headroom to spare; one that alone could pass
+  the limit is refused at once. Nothing is ever admitted past the limit.
+  `CLAUDE_BUDGET_USD=unlimited` (or none / off / disabled; `router.parse_budget`) removes ONLY this
+  internal cap: usage is still priced, recorded in `credit_spend.json` and ledgered; provider
+  quota / auth / rate-limit refusals, timeouts, bounded retries and the concurrency governor are
+  unchanged. `/api/credits` says `budget_cap_enabled`; spend is an ESTIMATE from provider-reported
+  tokens and `provider_balance_known` is false -- the provider's account balance is never read.
+- **Every blank provider answer says why** (`router.FAILURE_KINDS`: SPENDING_LIMIT,
+  AUTHENTICATION, QUOTA_EXCEEDED, RATE_LIMITED, TIMEOUT, NETWORK, CONTEXT_TOO_LONG,
+  PROVIDER_ERROR, EMPTY_RESPONSE, MALFORMED_RESPONSE; `failure_kind(exc)` reads the class, HTTP
+  status and provider error code). `record_llm_failure(task, err, kind)` keeps it per thread
+  (`CompletionOutcome.failure`, `last_call_failure()`) and per process (`/api/credits` and
+  `/api/health`: `llm_failure_kinds`, `last_llm_failure_kind`); `FAILURE_TEXT` words it for notes.
+  A refusal by THIS application's limit is never 'the provider returned no answer'.
 - Observability: `GET /api/llm/stats` (token counts are what the provider
   reported; `cost_basis` says when a RATE is an estimate) and
   `GET/DELETE /api/llm/ledger/{session_id}` (per-case, append-only).
@@ -2641,7 +2783,11 @@ test that stubs a provider transport supplies its own fake key),
 redirects persistence, and installs an audit-hook network/live-write guard. Safety
 refusals fail the suite. Logs, durations, failed-check counts and slowest suites are
 saved under `audit/validation`. Never interpret an exit-code-only suite as a known
-number of assertions. The synthetic corpus uses scripted model output and does
+number of assertions: each row records `count_evidence` (counted / unittest / pass_lines /
+summary_only / no_output, `run_validation.count_checks`), and a run that printed nothing or
+counted zero checks is never a pass. A suite run outside the allocated workspace re-launches
+itself through the runner (`contain_legacy_test`): a pre/post comparison uses the runner on both
+trees, never `runpy` (which skipped every `__main__`-guarded suite). The synthetic corpus uses scripted model output and does
 not certify real OCR/model accuracy. A Fire FSR exists only as a named template (§6.8)
 and Marine FSR remains unimplemented; unsupported layouts must never borrow another
 department's schema silently. The sandbox reads tiktoken's encoding from the copy an

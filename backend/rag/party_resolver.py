@@ -192,6 +192,8 @@ _OFFICE_RES = (
 )
 _LEAD_LABEL_RE = re.compile(r"^(?:Regd\.?\s+Office|Registered\s+(?:and\s+Head\s+)?Office|Head\s+Office|Corporate\s+"
                             r"Office|Issuing\s+Office|Correspondence\s+address)\s*[:\-–]?\s*", re.I)
+_ID_LABEL_RE = re.compile(r"^(?:(?:policy|reference|ref|receipt|customer\s+id|certificate|proposal|"
+                          r"claim|invoice)\s*(?:no\.?|number|#|id)\s*[:\-]?\s*[A-Z0-9][A-Z0-9/\-.]*\s*)+", re.I)
 _INSURER_NAME_RE = re.compile(r"\b([A-Z][A-Za-z\s&\.]{2,60}?(?:General\s+)?Insurance(?:\s+Company)?\s+"
                               r"(?:Limited|Ltd\.?))", re.I)
 _LETTERHEAD_ADDR_RE = re.compile(r"([A-Z0-9][^\n]{15,300}\d{6}(?:\s*\([A-Za-z]+\))?)")
@@ -213,6 +215,7 @@ def office_candidates(repo: Dict[str, Any], fields: Dict[str, Any],
 
     def add(doc: str, name: str, block: str, kind: str) -> None:
         addr = _LEAD_LABEL_RE.sub("", _strict_addr_clean(re.sub(r"\s*\n\s*", " ", block)) or "").strip()
+        addr = _ID_LABEL_RE.sub("", addr).strip(" ,:-")
         if not addr or len(addr) <= 15 or not re.search(r"\d", addr):
             return
         pol = str(((docs.get(doc) or {}).get("fields") or {}).get("policy_no") or "").strip()
@@ -256,7 +259,8 @@ _NOT_INSURER_RE = re.compile(r"\bsurveyors?\b|\bloss\s+assessors?\b|\binsurance\
 _MAIL_FROM_RE = re.compile(r"(?im)^\W{0,3}f?rom\s*:")
 # the insurer's appointment of the surveyor (repo_fill._APPOINT_RE's words)
 _APPOINT_RE = re.compile(r"\b(?:hereby\s+)?(?:appoint(?:ed|ing)?|depute[ds]?|assign(?:ed)?|nominat(?:e|ed))\s+"
-                         r"(?:you|m/s\.?|the\s+surveyor|your\s+(?:firm|office))\b", re.I)
+                         r"(?:you|m/s\.?|the\s+surveyor|your\s+(?:firm|office))\b|"
+                         r"\byou\s+(?:are|have\s+been)\s+(?:hereby\s+)?(?:appointed|deputed|assigned|nominated)\b", re.I)
 _PIN_LINE_RE = re.compile(r"(?<!\d)\d{3}\s?\d{3}(?!\d)")
 _CONTACT_LINE_RE = re.compile(r"^\W*(?:e-?mail|contact|tel|ph(?:one)?|mob(?:ile)?|fax|www\.|https?:|cin\b|gst)",
                               re.I)
@@ -290,8 +294,10 @@ def appointment_candidates(repo: Dict[str, Any], fields: Dict[str, Any],
                 if not nm or (insurer and not same_name(insurer, nm.group(1))):
                     continue
                 addr: List[str] = []
-                for nxt in lines[i + 1:i + 6]:
+                for nxt in lines[i + 1:i + 7]:
                     s = nxt.strip(" ,")
+                    if s and not re.search(r"[A-Za-z0-9]", s):
+                        continue                # a rule / separator line
                     if not s or _CONTACT_LINE_RE.match(s):
                         break
                     addr.append(s)

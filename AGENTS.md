@@ -97,3 +97,27 @@ critical regression coverage is missing.** A failure reproduced on the baseline
 must still be disclosed and remains a release-readiness limitation.
 
 Do not commit, merge, push, or deploy without explicit user approval.
+
+## Permanent modular report architecture and development sequence
+
+The mandatory repository policy in
+[docs/report-architecture-and-development-sequence.md](docs/report-architecture-and-development-sequence.md)
+applies to every future implementation. Read it before report-format onboarding,
+shared document-intelligence changes, or work in the staged improvement sequence.
+It supplements this regression-protection policy; neither policy replaces the other.
+
+**One shared evidence-intelligence pipeline, multiple independent report-format
+modules, consistent technical verification, minimal API cost and no unapproved
+regression of previously working functionality.**
+
+## Permanent test storage and housekeeping
+
+For every future task, follow the mandatory
+[test storage, audit retention and cleanup policy](docs/test-storage-and-cleanup-policy.md).
+Use `D:\ClaimBrain_TestWorkspace` for owned disposable test data, with default
+targets of 2 GiB per ordinary task and at most two isolated workspaces. Use scoped
+test environments and automatic cleanup with containment and ownership checks.
+Keep one audit folder per task. Never bulk-clear system Temp or existing audits.
+Preserve Stage 1 patches and evidence pending production/historical review,
+application data, unrelated files and active worktrees. Classify legacy artifacts
+before deletion; record exact deletion manifests and disk measurements.

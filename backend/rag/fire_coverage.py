@@ -19,6 +19,47 @@ def categories(text):
     return [name for name, pattern in rules.items() if re.search(pattern, str(text or ""), re.I)] or ["other assets"]
 
 
+# FIRE-1: the affected item's CLASS, internal only (the canonical fact view; never printed, never a
+# coverage verdict). Read from the row's OWN item / specification / group words; categories() above
+# is unchanged (it feeds the approved purview text). One class word -> that class; none or several
+# -> UNRESOLVED (never forced). Stock carries its sub-class only where the row names it.
+_CLASS_RULES = (
+    ("building", r"\b(?:building|roof(?:ing)?|shed|walls?|ceiling(?!\s+fans?)|structur\w*|floor(?:ing)?|plinth|"
+                 r"compound\s+wall|godown\s+structure)\b"),
+    ("electrical", r"\b(?:wir(?:e|es|ing)|cables?|switch(?:es|gear|board)?|MCB|ELCB|RCCB|distribution\s+board|"
+                   r"DB\s+box|panel\s+board|LT\s+panel|HT\s+panel|bus\s*bar|transformer|meter(?:ing)?|"
+                   r"lights?|lighting|fans?|sockets?|electrical\s+fittings?)\b"),
+    ("plant_machinery", r"\b(?:plant|machiner\w*|machines?|motors?|pumps?|compressors?|generators?|DG\s+set|"
+                        r"boilers?|inverters?|UPS|controllers?|lifts?|cranes?|conveyors?|equipment|"
+                        r"solar\s+(?:panels?|modules?)|computers?|servers?|printers?|air\s+condition\w*|AC)\b"),
+    ("stock", r"\b(?:stocks?|raw\s+materials?|finished\s+goods|goods\s+in\s+process|work[\s-]in[\s-]process|"
+              r"work[\s-]in[\s-]progress|WIP|stock\s+in\s+process|merchandise|inventory|bales?|bags?\s+of)\b"),
+    ("contents", r"\b(?:contents?|furniture|fixtures?|fittings?|partitions?|hand\s+tools?|almirah|racks?|"
+                 r"shelves|bookshelves|cupboards?|office\s+equipment|tables?|chairs?)\b"),
+)
+_STOCK_SUB = (("raw_material", r"\braw\s+materials?\b"),
+              ("wip", r"\b(?:goods\s+in\s+process|work[\s-]in[\s-]pro(?:cess|gress)|WIP|stock\s+in\s+process|semi[\s-]finished)\b"),
+              ("finished_goods", r"\bfinished\s+(?:goods|products?)\b"))
+
+
+def item_class(row):
+    """{class, subclass, basis, status} of ONE affected-item row from its own words (internal)."""
+    row = row if isinstance(row, dict) else {"item": row}
+    text = " ".join(str(row.get(k) or "") for k in ("item", "specification", "group", "category"))
+    hits = [name for name, pattern in _CLASS_RULES if re.search(pattern, text, re.I)]
+    if "electrical" in hits and "plant_machinery" in hits and re.search(r"\b(?:panel|cables?|wiring)\b", text, re.I) \
+            and not re.search(r"\bsolar\b", text, re.I):
+        hits = ["electrical"]                       # an electrical panel / cable is electrical
+    if len(hits) != 1:
+        return {"class": "UNRESOLVED", "subclass": None, "basis": hits or [],
+                "status": "UNRESOLVED" if hits else "NO_CLASS_WORD"}
+    sub = None
+    if hits[0] == "stock":
+        subs = [n for n, p in _STOCK_SUB if re.search(p, text, re.I)]
+        sub = subs[0] if len(subs) == 1 else None
+    return {"class": hits[0], "subclass": sub, "basis": [hits[0]], "status": "DERIVED_FROM_ROW_WORDS"}
+
+
 def _json(value, default):
     try:
         parsed = json.loads(value) if isinstance(value, str) else value
@@ -168,8 +209,8 @@ def preliminary_text(fields, item_names, fallback_rows=(), label_formatter=None)
     for (cats, entries), names in groups.items():
         possible = [label_formatter(label) if label_formatter else label
                     for label in entries]
-        names = list(dict.fromkeys(names))
-        label = ", ".join(names) if len(names) <= 3 else "%s (%d inventory entries)" % (
+        names = list(dict.fromkeys(str(n).strip().rstrip('.').strip() for n in names))
+        label = ", ".join(names) if len(names) <= 3 else "%s (%d affected items)" % (
             "Book stock" if all(book_item(fields, n) for n in names) and cats == ("stock",)
             else ", ".join(cats).capitalize(), len(names))
         lines.append("%s (%s): %s" % (label, ", ".join(cats),

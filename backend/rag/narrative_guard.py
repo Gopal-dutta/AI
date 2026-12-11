@@ -232,6 +232,7 @@ class Evidence:
                  record_values: Optional[Iterable[str]] = None,
                  contract_passages: Sequence[Tuple[str, Optional[int], str]] = (),
                  unreliable_docs: Iterable[str] = (), name_extra: str = "",
+                 uncertain_words: Iterable[str] = (),
                  section_passages: Optional[Dict[str, Sequence[Tuple[str, Optional[int], str]]]] = None,
                  insured_name: str = ""):
         # what this evidence was built from: a SECTION VIEW (section_view) is the same
@@ -246,6 +247,10 @@ class Evidence:
         # documents whose transcription is unreliable (handwriting OCR nothing else
         # corroborates, evidence_reconcile.document_reliability): they support no NAME
         self.unreliable_docs = set(unreliable_docs or ())
+        # FIELD-level misreadings of otherwise reliable transcriptions (one OCR-misread word of
+        # an entity name, evidence_reconcile.document_reliability): that word supports no name,
+        # the document's other words still do
+        self.uncertain_words = {str(w).lower() for w in uncertain_words or () if str(w).strip()}
         self._name_pool: Optional[set] = None
         self._name_extra = str(name_extra or "")
         # our own survey records (a joint inspection report, minutes of meeting, a list
@@ -355,8 +360,13 @@ class Evidence:
             txt = "\n".join([t for d, _, t in self.passages if d not in self.unreliable_docs]
                             + list(self.record_values) + [t for _, _, t in self.testimony]
                             + list(self.statement_sentences) + [self.contract_text, self._name_extra])
-            self._name_pool = set(re.findall(r"[a-z]{3,}", txt.lower()))
-        return all(_word_seen(w, self._name_pool) for w in _distinct_words(name))
+            self._name_pool = set(re.findall(r"[a-z]{3,}", txt.lower())) - self.uncertain_words
+        from backend.rag.incident_taxonomy import INSTITUTION_TYPES
+        if INSTITUTION_TYPES.match(str(name or "").strip()):
+            return True                  # a generic institution TYPE ('Forensic Science Laboratory'), no proper name
+        return all(_word_seen(w, self._name_pool) for w in _distinct_words(name)
+                   if w not in self.uncertain_words) and not any(
+            w in self.uncertain_words for w in _distinct_words(name))
 
     def records(self, rx: "re.Pattern") -> bool:
         """True when a passage RECORDS the term: an occurrence that is not an option
@@ -678,8 +688,8 @@ def _fire_doc_status(s: str, ev: "Evidence") -> Optional[str]:
 # A figure written AS money: 'Rs. 2,40,000', 'INR 50000', '₹ 1,000', '2,40,000/-'.
 _MONEY_RE = re.compile(r"(?:\brs\.?|\binr\b|₹)\s*(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s*/-", re.I)
 
-_TIME_RE = re.compile(r"\b(\d{1,2})[:.](\d{2})\s*(?:hrs?|hours)?\s*(am|pm|a\.m\.|p\.m\.)?|"
-                      r"\b(\d{1,2})\s*(am|pm|a\.m\.|p\.m\.)", re.I)
+_TIME_RE = re.compile(r"(?<![\d:.])\b(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?\s*(?:hrs?|hours)?\s*(am|pm|a\.m\.|p\.m\.)?|"
+                      r"(?<![\d:.])\b(\d{1,2})\s*(am|pm|a\.m\.|p\.m\.)", re.I)
 # EVENTS: what a clause says HAPPENED at a time / on a date. One event is never
 # another: noticed is not occurred, noticed is not intimated, the insurer's
 # intimation is not the surveyor's appointment.
@@ -1006,6 +1016,7 @@ def _attribute_to_statement(s: str) -> str:
 # reported' unless recorded; the insured named by a news report only where its text does.
 from backend.rag.fire_sections import CONSTRUCTION_KEY as _CONSTRUCTION, NEWS_KEY as _NEWS, WATER_KEY as _WATER
 SECTION_RULE_KEYS = (_CONSTRUCTION, _NEWS)
+from backend.rag.report_text import INCIDENT_SUBSECTION_LABELS as _INCIDENT_LABELS  # noqa: E402
 # Sections about the INSURED itself (the about-view: the policy's own facts may support them, a
 # document status never belongs in them): About the Insured, and the Bajaj General Fire FSR's
 # Nature of Business.
@@ -1177,7 +1188,19 @@ _P_REG_EVIDENCE_RE = re.compile(r"\bregist\w*|\bF\.?\s?I\.?\s?R\.?\s*(?:No|numbe
 _P_CONFIRM_RE = re.compile(r"\b(?:prov(?:e|es|ed|en|ing)|confirm(?:s|ed|ing|ation)?|establish(?:es|ed|ing)?|"
                            r"conclusive\w*|corroborat\w*|substantiat\w*|concluded|verif(?:y|ies|ied))\b", re.I)
 _P_SOURCE_RE = re.compile(r"\b(?:news\w*|clipping|cutting|article|media|publication|report\w*|F\.?\s?I\.?\s?R\.?|"
-                          r"complaint|police|investigation)\b", re.I)
+                          r"complaint|police|investigation|fire\s*(?:brigade|service|station|officer)|panch\w*nama|"
+                          r"tehsildar|patwari|authority|certificate)\b", re.I)
+# INCIDENT REPORTING (FIRE-1): the fire brigade / service, its attendance, its own report, and an
+# absence of it -- each only as a record on file states it
+_P_FIRE_RE = re.compile(r"\bfire\s*(?:brigade|service|services|station|tenders?|engines?|officer|department)\b|"
+                        r"\bdamkal\b|अग्निशमन|दमकल", re.I)
+_P_ATTEND_RE = re.compile(r"\battend\w*|\barrived\b|\breached\b|\bdoused\b|\bextinguish\w*|\bcontrolled\b", re.I)
+_P_FIRE_DOC_RE = re.compile(r"\b(?:report|certificate|occurrence|fire\s+call\s+(?:no|number|slip))\b", re.I)
+_P_FIRE_ABSENT_RE = re.compile(r"\bno\s+fire\s*(?:brigade|service|tender)\w*|\bfire\s*(?:brigade|service|tenders?)\s+"
+                               r"(?:was|were|had|has)\s+not\s+(?:been\s+)?(?:called|informed|intimated|summoned)|"
+                               r"\bfire\s*(?:brigade|service|tenders?)\s+(?:did|could)\s+not\s+(?:attend|arrive|reach)|"
+                               r"\bwithout\s+(?:the\s+)?(?:help|assistance|aid)\s+of\s+(?:the\s+)?fire\s*(?:brigade|service)",
+                               re.I)
 _P_NOT_FILED_RE = re.compile(r"\bno\s+(?:F\.?\s?I\.?\s?R\.?|police\s+(?:complaint|report|case)|complaint|newspaper|"
                              r"news|media)\b|\b(?:F\.?\s?I\.?\s?R\.?|complaint|police\s+report)\s+(?:was|has|had)\s+not\s+"
                              r"(?:been\s+)?(?:lodged|filed|registered|reported|made)|\bnot\s+(?:been\s+)?(?:reported|"
@@ -1188,11 +1211,490 @@ _P_NOT_NAMED_RE = re.compile(r"\b(?:does|did|do)\s+not\s+(?:name|mention|identif
                              r"identifying|mentioning)|\bnot\s+(?:expressly\s+)?(?:named|mentioned|identified)", re.I)
 
 
+# '<subject> states / records / certifies ...': a subject naming an AUTHORITY's record needs a source on
+# file that IS that authority's record (fire_sections source role) -- never a witness passage, a claim
+# form or a survey report that mentions the authority
+# the subject ENDS with a record noun (an optional printed reference in brackets after it)
+_RECORD_SUBJECT_RE = re.compile(
+    r"^\s*(?:The|A|An)\s+(?P<subj>[^.;:“”\"]{0,120}?\b(?:records?|reports?|certificates?|FIR|F\.I\.R\.?|entry|diary|"
+    r"G\.?\s?D|D\.?\s?D|DDR|NCR|panch\w*nama|panchnama|memo|letter|communication|complaint|findings?)\b(?:\s*\([^)]{0,80}\))?)"
+    r"\s+(?:states?|records?|reports?|certif(?:ies|y)|shows?|notes?|mentions?|confirms?|establish(?:es)?|"
+    r"is\s+on\s+file)\b", re.I)
+
+
+def _record_subject_rule(s: str, ev: "Evidence") -> Optional[str]:
+    m = _RECORD_SUBJECT_RE.match(s)
+    if not m:
+        return None
+    rest = s[m.end():]
+    q = re.search(r"[“\"](.{6,600}?)[”\"]", rest)
+    # an UNQUOTED paraphrase / summary ('records that X') is the record's content too: X must be
+    # recorded by the SAME record unit that establishes the identity, never by another page
+    content = None if q else re.sub(r"^\s*(?:that\b|:)?\s*", "", rest).strip()
+    return _record_binding(m.group("subj"), q.group(1) if q else None, ev, content or None)
+
+
+# FIRE-1 final correction -- RECORD IDENTITY. '<subject> states ...' stands only when ONE source
+# record on file establishes everything the subject names: the authority role (fire_sections source
+# role), the document kind it names (an OEM report is an OEM report, never a JIR), every proper
+# name it uses (a Delhi FIR never stands as a 'Mumbai police FIR') and every reference it prints --
+# and, for a quotation, the quoted words on that same record. Used by the verbatim shortcut AND the
+# ordinary guard path.
+_SUBJECT_KINDS = (
+    (re.compile(r"\bO\.?E\.?M\b|\bmanufacturer\w*|\bservice\s+(?:engineer|report|cent(?:re|er))", re.I), (),
+     re.compile(r"\bO\.?E\.?M\b|\bmanufacturer|\bservice\s+(?:engineer|report|cent(?:re|er))", re.I)),
+    (re.compile(r"\bjoint\s+inspection|\bJ\.?I\.?R\b", re.I), ("JIR",), re.compile(r"\bjoint\s+inspection|\bJIR\b", re.I)),
+    (re.compile(r"\bminutes\b|\bM\.?O\.?M\b", re.I), ("MOM",), re.compile(r"\bminutes\s+of\b|\bMOM\b", re.I)),
+    (re.compile(r"\bclaim\s+form\b", re.I), ("CLAIM_FORM",), re.compile(r"\bclaim\s+form\b", re.I)),
+    (re.compile(r"\bsurvey\s+report\b", re.I), ("SURVEY",), re.compile(r"\bsurvey\s+report\b", re.I)),
+    (re.compile(r"\binvoice\b", re.I), ("INVOICE",), re.compile(r"\b(?:tax\s+)?invoice\b", re.I)),
+    (re.compile(r"\bstatement\b|\baffidavit\b", re.I), ("STATEMENT", "DECLARATION"),
+     re.compile(r"\bstatement\b|\baffidavit\b", re.I)),
+)
+# words a subject uses to NAME a kind of record, never an identity of its own
+_GENERIC_SUBJECT_WORDS = {
+    "the", "a", "an", "of", "its", "own", "record", "records", "report", "reports", "certificate", "entry", "diary",
+    "memo", "letter", "communication", "complaint", "finding", "findings", "no", "number", "fire", "brigade",
+    "service", "services", "station", "department", "officer", "tender", "tenders", "emergency", "police", "fir",
+    "first", "information", "general", "daily", "local", "authority", "official", "inspector", "government",
+    "panchanama", "panchnama", "oem", "manufacturer", "joint", "inspection", "minutes", "meeting", "claim", "form",
+    "survey", "invoice", "statement", "affidavit", "news", "newspaper", "paper", "cutting", "clipping", "intimation"}
+
+
+# FIRE-1 boundary correction -- a POLICE record's KIND is part of its identity: an FIR, a General
+# Diary (GD), a Daily Diary (DD) entry, a DDR and an NCR are different records. The kind a subject
+# names must be the kind the record's own head prints first (its title), never merely 'a police
+# record'.
+_POLICE_KINDS = (
+    ("FIR", re.compile(r"\bF\.?\s?I\.?\s?R\b|\bfirst\s+information\s+report|प्राथमिकी", re.I)),
+    ("GD", re.compile(r"\bG\.?\s?D\b(?!\.?\s?R\b)|\bgeneral\s+diary", re.I)),
+    ("DDR", re.compile(r"\bD\.?\s?D\.?\s?R\b|\bdaily\s+diary\s+report", re.I)),
+    ("DD", re.compile(r"\bD\.?\s?D\b(?!\.?\s?R\b)|\bdaily\s+diary(?!\s+report)", re.I)),
+    ("NCR", re.compile(r"\bN\.?\s?C\.?\s?R\b|\bnon[\s-]?cogni[sz]able", re.I)),
+)
+
+
+def _police_kinds(text: str) -> List[str]:
+    return [k for k, rx in _POLICE_KINDS if rx.search(text or "")]
+
+
+def _record_police_kind(text: str) -> str:
+    """The police record kind the text's HEAD prints first ('' when it prints none)."""
+    head = str(text or "")[:300]
+    hits = [(m.start(), k) for k, rx in _POLICE_KINDS for m in [rx.search(head)] if m]
+    return min(hits)[1] if hits else ""
+
+
+# a word that DESCRIBES a record without naming an identity ('the concerned police station's record')
+_SUBJECT_MODIFIERS = {
+    "concerned", "said", "relevant", "above", "aforesaid", "written", "registered", "available", "signed",
+    "original", "copy", "jurisdictional", "nearest", "attending", "respective", "same", "this", "that",
+    "such", "his", "her", "their", "our", "your", "issued", "on", "file", "in", "by", "for", "and", "dated",
+    "gd", "dd", "ddr", "ncr", "e", "efir", "entry", "diary", "ps", "thana", "insured", "claimant", "witness",
+    "owner", "surveyor", "surveyors", "repairer", "company", "site", "loss", "incident", "attendance", "occurrence",
+    "call", "slip", "preliminary", "final", "initial", "detailed", "brief", "inquiry", "enquiry", "investigation",
+    "spot", "case", "crime", "reference", "ref", "local", "station", "with"}
+_REF_TOKEN_RE = re.compile(r"[A-Z0-9][A-Z0-9/\-.]*\d[A-Z0-9/\-]*", re.I)
+
+
+def _ref_core(tok: str) -> str:
+    """A printed reference without its record-kind prefix or trailing separators ('FIR/45/2026' ->
+    '45/2026'); the digits and their separators are the identifier and stay whole."""
+    t = str(tok or "").strip().strip(".-/").upper()
+    core = re.sub(r"^(?:E[\-\s]?)?(?:F\.?I\.?R|G\.?D|D\.?D\.?R?|N\.?C\.?R|NO|REF)\.?[\-/.\s]+(?=\d)", "", t)
+    return core if re.search(r"\d", core) else t
+
+
+def _ref_tokens(text: str) -> set:
+    return {_ref_core(m.group(0)) for m in _REF_TOKEN_RE.finditer(str(text or ""))}
+
+
+# FIRE-1 acceptance correction -- ONE logical record establishes every identity component (kind,
+# authority, name, reference, quoted words). Identity is never assembled from a whole document: a
+# page is one record unit, and another page of the SAME document joins it only on deterministic
+# evidence of the same record -- an explicit continuation mark at its head (printing no other
+# record reference), or, with no record title of its own at its head, the same labelled record
+# reference. A Delhi FIR on page 1 and a Mumbai FIR on page 2 stay two records (fail closed).
+_UNIT_REF_RE = re.compile(r"\b(?:F\.?\s?I\.?\s?R|G\.?\s?D|D\.?\s?D\.?\s?R?|N\.?\s?C\.?\s?R|entry|case|crime|diary|report|"
+                          r"certificate|call|occurrence)\s*(?:No\.?|Number|#)\s*[:.\-]?\s*([A-Z]{0,4}[\-/]?\d[\w/\-]*)", re.I)
+_CONTINUATION_RE = re.compile(r"^\s*\(?\s*(?:contd|cont['’]?d|continued|continuation)\b", re.I)
+
+
+def _record_units(ev: "Evidence") -> Dict[Tuple[str, str], Tuple[str, str]]:
+    """{(document, page): (the record unit's text, the unit's first page text)}."""
+    from backend.rag import fire_sections as _FS
+    by_doc: Dict[str, List[Tuple[Any, str]]] = {}
+    for d, p, t in ev.passages:
+        by_doc.setdefault(d, []).append((p, str(t or "")))
+    out: Dict[Tuple[str, str], Tuple[str, str]] = {}
+    for d, pages in by_doc.items():
+        pages.sort(key=lambda x: (_FS._page(x[0]) is None, _FS._page(x[0]) or 0))
+        refs = [{_ref_core(m.group(1)) for m in _UNIT_REF_RE.finditer(t)} for _p, t in pages]
+        group = list(range(len(pages)))
+        for i in range(1, len(pages)):
+            t = _FS._clean(pages[i][1]).lstrip()
+            prev = [k for k in range(i) if group[k] == group[i - 1]]
+            prev_refs = set().union(*(refs[k] for k in prev))
+            if _CONTINUATION_RE.search(t) and refs[i] <= prev_refs:
+                group[i] = group[i - 1]
+                continue
+            titled = any((m := rx.search(t[:200])) and m.start() <= 120 for _r, rx in _FS._ROLE_TITLES)
+            same = next((k for k in range(i) if refs[i] and refs[i] == refs[k]), None)
+            if not titled and same is not None:
+                group[i] = group[same]
+        for i, (p, _t) in enumerate(pages):
+            members = [k for k in range(len(pages)) if group[k] == group[i]]
+            out[(d, str(p))] = ("\n".join(pages[k][1] for k in members), _FS._clean(pages[members[0]][1]).lstrip())
+    return out
+
+
+# FIRE-1 semantic paraphrase grounding -- '<record> records that X' stands only when ONE sentence of
+# that record states the PROPOSITION X: every content word of X (actor, action, object, qualifier)
+# in that sentence, inflection aside (a closed list of irregular forms and of explicit equivalents,
+# never a fuzzy synonym), every figure / date / clock time of X there too, and the SAME polarity
+# (a negation governing the matched words on one side only is a contradiction). Word overlap with
+# the record is never support. Deterministic, offline; fails closed.
+_P_NEG_RE = re.compile(r"\b(?:not|no|never|none|nobody|nothing|neither|nor|without|unable|denied|denies|deny|"
+                       r"cannot|can't|didn't|wasn't|weren't|isn't|aren't|hasn't|haven't|hadn't|couldn't|won't|"
+                       r"wouldn't|don't|doesn't)\b|n['’]t\b", re.I)
+_P_NUM_WORDS = {w: str(i) for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+    "seventeen eighteen nineteen twenty".split())}
+# irregular forms of one verb / noun (never two different words)
+_P_IRREGULAR = {"saw": "see", "seen": "see", "sees": "see", "heard": "hear", "burnt": "burn", "found": "find",
+                "took": "take", "taken": "take", "gave": "give", "given": "give", "came": "come", "went": "go",
+                "gone": "go", "caught": "catch", "fell": "fall", "fallen": "fall", "broke": "break",
+                "broken": "break", "told": "tell", "said": "say", "made": "make", "spread": "spread",
+                "began": "begin", "begun": "begin", "felt": "feel", "held": "hold", "kept": "keep",
+                "left": "leave", "lost": "lose", "met": "meet", "ran": "run", "rose": "rise", "risen": "rise",
+                "stood": "stand", "struck": "strike", "thrown": "throw", "threw": "throw", "wrote": "write",
+                "written": "write", "men": "man", "women": "woman", "people": "person", "persons": "person"}
+# explicit equivalents of ONE fact (closed list; anything else must be the same word)
+_P_EQUIV = {"arriv": "reach", "electric": "electrical"}
+_P_STOP = {"the", "a", "an", "and", "that", "this", "these", "those", "was", "were", "is", "are", "be", "been",
+           "being", "has", "have", "had", "did", "does", "do", "it", "its", "he", "she", "they", "them", "his",
+           "her", "their", "there", "which", "who", "whom", "of", "to", "at", "on", "in", "by", "for", "as",
+           "also", "then", "hrs", "hours", "hour", "am", "pm", "approximately", "about", "around"}
+
+
+def _p_stem(w: str) -> str:
+    w = w.lower().strip("'’")
+    w = _P_IRREGULAR.get(w, w)
+    for suf in ("ing", "ed", "es", "s"):
+        if len(w) > len(suf) + 2 and w.endswith(suf) and not w.endswith("ss"):
+            w = w[:-len(suf)]
+            break
+    w = w[:-1] if len(w) > 3 and w.endswith("e") else w
+    w = re.sub(r"(.)\1$", r"\1", w) if len(w) > 3 else w          # 'stopp' (stopped) -> 'stop'
+    return _P_EQUIV.get(w, w)
+
+
+# FIRE-1 relation binding (2026-11-24) -- the words of a proposition must belong to ONE clause of the
+# record and stand there in the SAME roles: ACTOR -> ACTION -> OBJECT / QUALIFIERS, polarity, figures.
+# A source sentence is split into atomic clauses (';' ',' and / but / while / whereas / although /
+# however / after / before / when / because, only where BOTH sides carry a finite verb), a reported-
+# speech frame ('X told Y that Z', 'X stated that Z', 'Police recorded that Z') is two clauses: the
+# speaker's act and the content Z, whose pronoun subject is the speaker (the ONLY pronoun resolved);
+# a recipient ('the police' in 'told the police') is never Z's actor. A pronoun anywhere else, a
+# passive with no 'by' agent, or a clause with no finite verb gives NO actor -- a claim naming an
+# actor then fails closed. Deterministic, offline, no synonym list beyond the closed tables above.
+_P_WORD_RE = re.compile(r"[A-Za-z]+(?:['’][a-z]+)?|\d[\d,:./-]*\d|\d|[,;:]")
+_P_BOUND = {"and", "but", "while", "whilst", "whereas", "although", "though", "however", "after", "before",
+            "when", "because", "whereupon"}
+_P_AUX = {"was", "were", "is", "are", "am", "be", "been", "being", "had", "has", "have", "did", "does", "do",
+          "will", "would", "could", "can", "may", "might", "shall", "should", "must"}
+_P_BE = {"was", "were", "is", "are", "am", "be", "been", "being"}
+_P_DET = {"the", "a", "an", "this", "that", "these", "those", "its", "his", "her", "their", "our", "my", "your",
+          "each", "every", "any", "some", "no"}
+_P_PREP = {"near", "from", "at", "in", "on", "of", "to", "with", "during", "inside", "outside", "behind", "under",
+           "over", "into", "after", "before", "around"}
+# a preposition that relates a complement to the action (never interchangeable with the object)
+_P_ROLE_PREP = {"near", "from", "in", "inside", "within", "outside", "on", "onto", "upon", "under", "over", "behind",
+                "beside", "at", "into", "through", "with", "to", "towards", "toward", "across", "along", "against",
+                "around", "below", "above", "beneath", "during", "for", "off", "out"}
+_P_PREP_EQ = {"inside": "in", "within": "in", "onto": "on", "upon": "on", "toward": "towards", "beneath": "under",
+              "below": "under"}
+_P_PRON = {"he", "she", "they", "it", "him", "her", "them", "i", "we", "who", "which", "whom"}
+_P_NOT_VERB = {"insured", "hundred", "shed", "speed", "need", "seed", "feed", "accused", "deceased", "concerned",
+               "aforesaid", "said"}
+_P_PAST = {w for w, v in _P_IRREGULAR.items() if v not in ("man", "woman", "person")} | {"spoke", "spoken"}
+_P_SPEECH = {_p_stem(w) for w in (
+    "told tell tells informed informs stated states said says reported reports recorded records alleged alleges "
+    "mentioned mentions deposed declared complained narrated submitted confirmed confirms certified certifies "
+    "noted notes explained claimed admitted").split()}
+
+
+def _p_norm(text: str) -> str:
+    t = re.sub(r"\bNo\.?\s*(?=\d)", "number ", str(text or ""))          # 'FIR No. 245' is no negation
+    t = re.sub(r"['’]s\b", "", t)                                        # possessive
+    return re.sub(r"\b(" + "|".join(_P_NUM_WORDS) + r")\b", lambda m: _P_NUM_WORDS[m.group(1).lower()], t, flags=re.I)
+
+
+def _p_verb_at(ws: List[str], i: int) -> Optional[Tuple[int, int, bool]]:
+    """(first token of the verb group, the verb's token, passive) when a finite verb starts at i."""
+    lw = ws[i].lower()
+    if not lw[0].isalpha():
+        return None
+    if lw in _P_AUX:
+        j = i + 1
+        while j < len(ws) and _P_NEG_RE.fullmatch(ws[j]):
+            j += 1
+        while j < len(ws) and ws[j].lower() in _P_AUX:          # 'has been', 'did not have'
+            j += 1
+        if j < len(ws) and ws[j][0].isalpha() and ws[j].lower() not in _P_STOP and ws[j].lower() not in _P_DET:
+            part = ws[j].lower().endswith("ed") or ws[j].lower() in _P_PAST
+            return i, j, part and ws[j - 1].lower() in _P_BE
+        return i, i, False                                      # a copula: 'the panel was in flames'
+    if i and ws[i][0].isupper():
+        return None                                             # a proper name mid-sentence
+    if i and ws[i - 1].lower() in _P_DET:
+        return None                                             # 'the insured', 'the burnt motor'
+    if lw in _P_NOT_VERB:
+        return None
+    if lw in _P_PAST or (len(lw) > 4 and lw.endswith("ed")) or (lw.endswith("s") and _p_stem(lw) in _P_SPEECH):
+        return i, i, False
+    return None
+
+
+def _p_first_verb(ws: List[str]) -> Optional[Tuple[int, int, bool]]:
+    for i in range(len(ws)):
+        v = _p_verb_at(ws, i)
+        if v:
+            return v
+    return None
+
+
+def _p_np(ws: List[str]) -> Tuple[Optional[set], Optional[str], bool]:
+    """(content stems, head stem, is-a-pronoun) of a noun phrase; (None, None, ...) = no actor."""
+    if ";" in ws or ":" in ws or "," in ws:
+        ws = ws[max(k for k, w in enumerate(ws) if w in ",;:") + 1:]   # after a leading phrase
+    words = [w for w in ws if w[0].isalpha()]
+    content = [w for w in words if w.lower() not in _P_STOP and w.lower() not in _P_DET
+               and w.lower() not in _P_PRON and not _P_NEG_RE.fullmatch(w)]
+    if not content:
+        return None, None, any(w.lower() in _P_PRON for w in words)
+    stems = [_p_stem(w) for w in content]
+    return set(stems), stems[-1], False
+
+
+def _p_clauses(ws: List[str], speaker=None) -> List[Dict[str, Any]]:
+    """The atomic clauses of one sentence's tokens (see above)."""
+    cuts = [k for k, w in enumerate(ws) if w in ",;" or w.lower() in _P_BOUND]
+    segs, start = [], 0
+    for k in cuts + [len(ws)]:
+        segs.append([start, k, ws[k].lower() if k < len(ws) else ""])
+        start = k + 1
+    merged: List[List[Any]] = []
+    for seg in segs:                                            # a verbless segment joins its neighbour
+        if seg[0] >= seg[1]:
+            continue
+        has_v = _p_first_verb(ws[seg[0]:seg[1]]) is not None
+        if merged and (not has_v or not merged[-1][3]):
+            merged[-1][1] = seg[1]
+            merged[-1][3] = merged[-1][3] or has_v
+        else:
+            merged.append([seg[0], seg[1], seg[2], has_v])
+    out: List[Dict[str, Any]] = []
+    prev_agent = None
+    for n, (a, b, _cut, _hv) in enumerate(merged):
+        cw = ws[a:b]
+        v = _p_first_verb(cw)
+        if not v:
+            out.append({"verb": None, "agent": None, "head": None, "words": cw, "obj": set(), "rels": []})
+            continue
+        g, vi, passive = v
+        tail = cw[vi + 1:]
+        inner = None
+        if _p_stem(cw[vi]) in _P_SPEECH and "that" in [w.lower() for w in tail[:8]]:
+            t = [w.lower() for w in tail].index("that")
+            if _p_first_verb(tail[:t]) is None:
+                inner, tail = tail[t + 1:], tail[:t]
+        agent_ws = cw[:g]
+        stems, head, pron = _p_np(agent_ws)
+        if passive:
+            by = [k for k, w in enumerate(tail) if w.lower() == "by"]
+            patient = stems or set()
+            end = len(tail)
+            if by:                                              # 'by the witness' ends at a preposition
+                end = next((k for k in range(by[0] + 2, len(tail)) if tail[k].lower() in _P_PREP
+                            or not tail[k][0].isalnum()), len(tail))
+            stems, head, pron = _p_np(tail[by[0] + 1:end]) if by else (None, None, False)
+            rest = (tail[:by[0]] + tail[end:] if by else tail)
+            obj, rels = _p_roles(rest)
+            obj = patient | obj
+        else:
+            if stems is None and pron and speaker is not None and n == 0:
+                stems, head, pron = speaker                     # 'X stated that HE saw ...'
+            elif stems is None and not pron and not [w for w in agent_ws if w[0].isalpha()] and prev_agent:
+                stems, head, pron = prev_agent                  # '... and called the police'
+            lead = agent_ws[:max([k for k, w in enumerate(agent_ws) if w in ",;:"] or [-1]) + 1]
+            obj, rels = _p_roles(tail)
+            rels = _p_roles([w for w in lead if w[0].isalpha()], lead=True)[1] + rels
+        verb = "be" if cw[vi].lower() in _P_AUX else _p_stem(cw[vi])
+        if verb == "reach":                     # 'reached the premises' == 'arrived at the premises'
+            obj = obj | set().union(*[x for pr, x in rels if pr == "at"])
+            rels = [r for r in rels if r[0] != "at"]
+        cl = {"verb": verb, "agent": stems, "head": head, "pronoun": pron and stems is None,
+              "words": cw[:vi + 1] + tail, "obj": obj, "rels": rels}
+        out.append(cl)
+        prev_agent = (stems, head, False) if stems is not None else None
+        if inner:
+            sub = _p_clauses(inner, (stems, head, False) if stems is not None else None)
+            out.extend(sub)
+            # a coordinated continuation after the reported content ('... that the insured observed
+            # smoke and SAW flames') belongs to the content's own actor, never to the speaker
+            last = sub[-1] if sub else None
+            prev_agent = (last["agent"], last["head"], False) if last and last.get("agent") is not None else None
+    return out
+
+
+def _p_roles(ws: List[str], lead: bool = False) -> Tuple[set, List[Tuple[str, set]]]:
+    """(direct object stems, [(preposition, its complement stems)]) of the words after a verb: the
+    words before the first material preposition are the object, each preposition owns the words up
+    to the next one -- 'saw the guard near the panel' is object {guard}, ('near', {panel})."""
+    obj: set = set()
+    rels: List[Tuple[str, set]] = []
+    cur = None
+    for w in ws:
+        lw = w.lower()
+        if lw in _P_ROLE_PREP:
+            cur = (_P_PREP_EQ.get(lw, lw), set())
+            rels.append(cur)
+            continue
+        if not w[0].isalpha() or lw in _P_STOP or lw in _P_DET or lw in _P_PRON or lw in _P_BE or lw in _P_AUX                 or _P_NEG_RE.fullmatch(w):
+            continue
+        (cur[1] if cur is not None else obj).add(_p_stem(w))
+    if lead and obj:
+        rels.insert(0, ("", obj))
+        obj = set()
+    return obj, rels
+
+
+def _p_props(text: str) -> List[Dict[str, Any]]:
+    text = _p_norm(text)
+    cls = _p_clauses(_P_WORD_RE.findall(text))
+    for cl in cls:
+        t = " ".join(cl.pop("words"))
+        cl["neg"] = bool(_P_NEG_RE.search(t))
+        cl["figs"], cl["dates"], cl["times"] = claim_figures(t), set(dates_in(t)), _clock_times(t)
+        cl["all"] = (cl["agent"] or set()) | cl["obj"] | set().union(*[x for _p, x in cl["rels"]]) | ({cl["verb"]} if cl["verb"] else set()) | {
+            _p_stem(w) for w in t.split() if w[0].isalpha() and w.lower() not in _P_STOP}
+    return cls
+
+
+def _p_supports(c: Dict[str, Any], s: Dict[str, Any]) -> bool:
+    """Does source clause `s` state claim clause `c` -- same actor, action, object, polarity, figures?"""
+    if c["neg"] != s["neg"] or not (c["figs"] <= s["figs"] and c["dates"] <= s["dates"] and c["times"] <= s["times"]):
+        return False
+    if c["verb"] is None:                       # a verbless claim: every word inside ONE clause
+        need = {x for x in c["all"] if x not in _P_DET and x not in _P_PRON and not _P_NEG_RE.fullmatch(x)}
+        return need <= s["all"]
+    if c["verb"] != s["verb"] or c["pronoun"]:
+        return False
+    if c["agent"] is not None and (s["agent"] is None or c["head"] != s["head"] or not c["agent"] <= s["agent"]):
+        return False
+    if not c["obj"] <= s["obj"]:
+        return False                            # the object must be the source's object, never its complement
+    return all(not x or any(p == q and x <= y for q, y in s["rels"]) for p, x in c["rels"])
+
+
+def supports_proposition(claim: str, record_text: str) -> bool:
+    """True when ONE sentence of `record_text` states the proposition `claim`: every clause of the
+    claim is stated by a clause of that sentence in the same roles (see above)."""
+    from backend.rag.report_text import split_sentences
+    claims = [c for c in _p_props(claim) if c["verb"] is not None or c["all"] or c["figs"]]
+    if not claims:
+        return True                       # the attribution states no proposition to check
+    sents = [s for line in str(record_text or "").splitlines() for s in split_sentences(line) if s.strip()]
+    for s in sents:
+        src = _p_props(s)
+        if all(any(_p_supports(c, x) for x in src) for c in claims):
+            return True
+    return False
+
+
+def _record_binding(subject: str, quote: Optional[str], ev: "Evidence",
+                    content: Optional[str] = None) -> Optional[str]:
+    """None when one record on file establishes the subject's role, kind, names and references
+    (and holds `quote`, when one is given, or records the paraphrased `content` -- `_text_records`
+    over the record unit's own text); else the reason it does not."""
+    subj = str(subject or "")
+    need = _subject_roles(subj)
+    kinds = [(types, head_rx) for rx, types, head_rx in _SUBJECT_KINDS if rx.search(subj)]
+    pkinds = _police_kinds(re.sub(r"\([^)]*\)", " ", subj))
+    # every word the subject uses to NAME an identity (a place / body / person), in ANY case -- not a
+    # kind-of-record word or a describing word ('mumbai' / 'MUMBAI' / 'Mumbai' alike)
+    names = [w for w in (re.sub(r"['’]s$", "", x) for x in re.findall(r"[^\W\d_][\w\-'’]*", re.sub(
+             r"\([^)]*\)", " ", subj))) if len(w) >= 3 and w.lower() not in _GENERIC_SUBJECT_WORDS
+             and w.lower() not in _SUBJECT_MODIFIERS]
+    refs = [_ref_core(x) for x in _REF_TOKEN_RE.findall(subj)]
+    if not (need or kinds or pkinds or names or refs):
+        return None                       # the subject names no record identity
+    norm = lambda t: re.sub(r"\s+", " ", str(t or "")).strip().lower()
+    from backend.rag import fire_sections as _FS
+    roles = _record_roles(ev)
+    units = _record_units(ev)              # ONE record per unit -- never the whole document
+    q = norm(quote) if quote else ""
+    for d, p, t in ev.passages:
+        unit, unit_head = units.get((d, str(p)), (str(t or ""), str(t or "")))
+        if need and _FS.role_of(roles, d, p) not in need:
+            continue
+        if kinds:
+            dtype = str(ev.doc_types.get(d) or "").upper()
+            labels = " ".join(str(x) for x in (ev.doc_labels.get(d), ev.label(d), _FS.type_label(dtype)) if x)
+            head = _FS._clean(t).lstrip()[:300]
+            if not all(dtype in types or head_rx.search(labels) or head_rx.search(head) for types, head_rx in kinds):
+                continue
+        if pkinds:
+            # the record's own kind: its page head's title, else its record unit's first page title
+            own = _record_police_kind(_FS._clean(t).lstrip()) or _record_police_kind(unit_head)
+            if own not in pkinds:
+                continue                  # a GD / DD is never an FIR (and an FIR never a GD)
+        whole = norm(unit)
+        if any(not re.search(r"(?<!\w)" + re.escape(w.lower()) + r"(?!\w)", whole) for w in names):
+            continue
+        if refs and not set(refs) <= _ref_tokens(unit):
+            continue                      # whole reference tokens only: 45/2026 is never 245/2026
+        if q and q not in whole:
+            continue
+        if content and not supports_proposition(content, unit):
+            continue                      # the record does not state THAT proposition
+        return None
+    what = "/".join(list(need or ()) + ["named-kind" for _ in kinds[:1]]) or "named"
+    return ("RECORD_SOURCE_UNSUPPORTED (no %s record on file establishes the attribution%s)"
+            % (what.replace("_", " "), " and its quoted words" if q else
+               " and its recorded content" if content else ""))
+
+
+# an AUTHORITY stated as the observer ('The police observed smoke'): the authority's own record must
+# state that very observation, its actor included -- the insured's account is never the police's
+_AUTH_ACTOR_RE = re.compile(
+    r"^\s*(?:The\s+)?(?P<subj>(?:local\s+|jurisdictional\s+|attending\s+)?(?:police|fire\s*(?:brigade|services?|"
+    r"station|department|officers?|tenders?|personnel))\b[^.,;:]{0,40}?)\s+(?:had\s+|has\s+)?(?:observed|found|"
+    r"noticed|saw|detected|inspected|examined|discovered|witnessed)\b", re.I)
+
+
+def _authority_actor_rule(s: str, ev: "Evidence") -> Optional[str]:
+    m = _AUTH_ACTOR_RE.match(s)
+    need = _subject_roles(m.group("subj")) if m else None
+    if not need:
+        return None
+    from backend.rag import fire_sections as _FS
+    roles, units = _record_roles(ev), _record_units(ev)
+    if any(_FS.role_of(roles, d, p) in need and supports_proposition(s, units.get((d, str(p)), (t, ""))[0])
+           for d, p, t in ev.passages):
+        return None
+    return "RECORD_SOURCE_UNSUPPORTED (no %s record on file states that observation)" % "/".join(need).replace("_", " ")
+
+
 def _news_rule(s: str, ev: "Evidence") -> Optional[str]:
+    why = _record_subject_rule(s, ev) or _authority_actor_rule(s, ev)
+    if why:
+        return why
     police = [t for _d, _p, t in ev.passages if _P_POLICE_RE.search(t)]
     for m in _P_REF_RE.finditer(s):
         tok = re.sub(r"[\s.]", "", m.group(1)).lower()
-        if not any(tok in re.sub(r"[\s.]", "", t).lower() for t in police):
+        if not any(_ref_core(tok) in _ref_tokens(t) for t in police):   # whole reference tokens
             return "POLICE_REFERENCE_UNSUPPORTED (%s - no police record on record prints it)" % m.group(1)
     if _P_REGISTERED_RE.search(s) and _P_POLICE_RE.search(s) and \
             not any(_P_REG_EVIDENCE_RE.search(t) for t in police):
@@ -1210,6 +1712,17 @@ def _news_rule(s: str, ev: "Evidence") -> Optional[str]:
         word = re.compile(r"\b(?:F\.?\s?I\.?\s?R|police|complaint|news\w*|media)\b", re.I)
         if not _records_absence(word, ev.passages):
             return "POLICE_ABSENCE_UNSUPPORTED (no document records that no report was made)"
+    if _P_FIRE_RE.search(s):
+        fire = [t for _d, _p, t in ev.passages if _P_FIRE_RE.search(t)]
+        if _P_FIRE_ABSENT_RE.search(s) and not any(_P_FIRE_ABSENT_RE.search(t) for _d, _p, t in ev.passages):
+            return "FIRE_SERVICE_ABSENCE_UNSUPPORTED (no document records that the fire brigade was not involved)"
+        if _P_ATTEND_RE.search(s) and not _P_FIRE_ABSENT_RE.search(s) and \
+                not any(_P_ATTEND_RE.search(t) for t in fire):
+            return "FIRE_SERVICE_ATTENDANCE_UNSUPPORTED (no record on file states the fire brigade's attendance)"
+        if re.search(r"\b(?:fire\s*(?:brigade|service)\w*|fire\s+station)['’]?s?\s+(?:own\s+)?(?:report|certificate)\b|"
+                     r"\b(?:report|certificate)\s+(?:issued\s+)?(?:by|of|from)\s+(?:the\s+)?fire\s*(?:brigade|service|station)",
+                     s, re.I) and not any(_P_FIRE_DOC_RE.search(t) for t in fire):
+            return "FIRE_SERVICE_REPORT_UNSUPPORTED (no fire brigade report / certificate is on file)"
     if ev.insured_name and _P_MEDIA_RE.search(s) and not _P_NOT_NAMED_RE.search(s):
         from backend.rag.evidence_reconcile import _distinct_words
         words = [w for w in _distinct_words(ev.insured_name) if len(w) >= 4 and w not in _LEGAL_FORM]
@@ -1221,6 +1734,91 @@ def _news_rule(s: str, ev: "Evidence") -> Optional[str]:
                     r"\b" + re.escape(w), low)):
                 return "MEDIA_PREMISES_UNSUPPORTED (the news report on record does not name the insured)"
     return None
+
+
+_RECORD_QUOTE_RE = re.compile(r"^\s*(?:The|A)\s[^“”\"]{3,90}?\sstates:\s*[“\"](.{12,600})[”\"]\s*$")
+
+
+def _verbatim_record_quote(body: str, ev: "Evidence") -> bool:
+    """INCIDENT REPORTING: the whole line is ONE attributed quotation ('The fire brigade's record
+    (Fire Report No. X) states: "..."') whose quoted words a located passage prints word for word
+    (spacing / case aside) and whose subject names no figure the passage lacks."""
+    m = _RECORD_QUOTE_RE.match(str(body or ""))
+    if not m:
+        return False
+    norm = lambda t: re.sub(r"\s+", " ", str(t or "")).strip().lower()
+    q = norm(m.group(1))
+    head = body[:m.start(1)]
+    if _P_CONFIRM_RE.search(head) or _P_FIRE_ABSENT_RE.search(head) or _P_NOT_FILED_RE.search(head):
+        return False                 # the attribution itself asserts nothing
+    if _record_binding(re.sub(r"\s+states:\s*[“\"]?\s*$", "", head), m.group(1), ev):
+        return False                 # no ONE record establishes the named identity and holds the words
+    from backend.rag import fire_sections as _FS
+    roles = _record_roles(ev)
+    refs = {_ref_core(x) for x in _REF_TOKEN_RE.findall(head)}
+    units = _record_units(ev)
+    for d, p, t in ev.passages:
+        unit = units.get((d, str(p)), (str(t or ""), ""))[0]
+        nt = norm(unit)
+        if not (q and q in nt and refs <= _ref_tokens(unit)):
+            continue
+        # the quote must come from the SAME record the attribution names: the subject's authority
+        # is that passage's own source role, or the subject names that document's kind
+        role = _FS.role_of(roles, d, p)
+        need = _subject_roles(head)
+        if need is not None:
+            if role in need:
+                return True
+            continue
+        labels = {str(x).lower() for x in (ev.doc_labels.get(d), ev.label(d), _FS.type_label(ev.doc_types.get(d)))
+                  if x and x != "documents on record"}
+        if any(lb in head.lower() for lb in labels):
+            return True
+        if _INTIMATION_SUBJECT_RE.search(head) and _FS.classify_record(
+                {"quote": m.group(1), "source_role": role}) == "fire_service_intimation":
+            return True
+    return False
+
+
+# the authority an attribution's SUBJECT names -> the source roles that may be quoted under it
+# (fire_sections.OFFICIAL_ROLES); None = the subject names no authority (a document / an intimation)
+_INTIMATION_SUBJECT_RE = re.compile(r"^\s*The\s+record\s+of\s+the\s+intimation\s+to\s+the\s+fire\s+brigade\b", re.I)
+_SUBJECT_ROLES = (
+    (re.compile(r"\bpanch\s*a?\s*nama\b|\bpanchnama\b", re.I), ("panchanama", "police", "local_authority")),
+    (re.compile(r"\bF\.?\s?I\.?\s?R\b|\bpolice\b|\bthana\b|\bG\.?\s?D\.?\b(?:\s*entry)?|\bDDR\b|\bD\.?\s?D\.?\s+entry|"
+                r"\bD\.?\s?D\b(?!\.?\s?R\b)|\bN\.?C\.?R\b|\bgeneral\s+diary|\bdaily\s+diary", re.I), ("police",)),
+    (re.compile(r"\bfire\s*(?:brigade|services?|station|department|officer|tenders?)|\bfire\s+report|"
+                r"\bfire\s*(?:&|and)\s*emergency", re.I), ("fire_service",)),
+    (re.compile(r"\blocal\s+authority|\btehsildar|\btahsildar|\bpatwari|\blekhpal|\btalathi|\bsarpanch|"
+                r"\bgram\s+panchayat|\bmunicipal|\bnagar\s+(?:nigam|palika)|\bcollector|\bS\.?D\.?M\b", re.I),
+     ("local_authority",)),
+    (re.compile(r"\bofficial\b|\binspector\b|\bauthority\b|\bgovernment\b", re.I), ("other_official",)),
+)
+
+
+def _subject_roles(head: str) -> Optional[Tuple[str, ...]]:
+    if _INTIMATION_SUBJECT_RE.search(head):
+        return None
+    for rx, roles in _SUBJECT_ROLES:
+        if rx.search(head):
+            return roles
+    return None
+
+
+def _record_roles(ev: "Evidence") -> Dict[str, Any]:
+    """The source role of every (document, page) the evidence holds (fire_sections.roles_from_pages,
+    the longest text of each page -- a whole page carries its own head)."""
+    if getattr(ev, "_fs_roles", None) is None:
+        from backend.rag import fire_sections as _FS
+        best: Dict[Tuple[str, Any], str] = {}
+        for d, p, t in ev.passages:
+            if len(str(t or "")) > len(best.get((d, p), "")):
+                best[(d, p)] = str(t or "")
+        pages: Dict[str, List[Tuple[Any, str]]] = {}
+        for (d, p), t in best.items():
+            pages.setdefault(d, []).append((p, t))
+        ev._fs_roles = _FS.roles_from_pages(pages, ev.doc_types)
+    return ev._fs_roles
 
 
 def _section_rule(s: str, ev: "Evidence", section: str, attributed: bool) -> Optional[str]:
@@ -1267,7 +1865,7 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: boo
     # Fire ILA, a case holding an UNRELIABLE transcription: a PROPER NAME (place, person,
     # organisation) only as a reliable source writes it -- never an OCR garble of
     # handwriting the model 'repaired' into a name
-    if ev.fire_ila and ev.unreliable_docs:
+    if ev.fire_ila and (ev.unreliable_docs or ev.uncertain_words):
         for nm in _proper_names(s):
             if not ev.name_supported(nm):
                 types.append("name")
@@ -1483,6 +2081,13 @@ def _findings(s: str, ev: "Evidence", perils: set, section: str, ctx_attrib: boo
             if kinds and not kinds & set(_KIND_TYPES[kind]):
                 return types, srcs, "EVENT_TIME_RELABELLED (%02d:%02d is recorded as %s, not %s)" % (
                     t[0], t[1], "/".join(sorted(str(k) for k in kinds)), kind)
+    if ev.fire_ila and kind == "intimation" and times:
+        _rec = {tuple(x.get("hm") or ()) for x in (ev.times or [])
+                if set(_KIND_TYPES["intimation"]) & {x.get("event_type")}}
+        for t in times:
+            if t not in _rec:
+                return types, srcs, ("EVENT_TIME_UNSUPPORTED (no document records an intimation "
+                                     "at %02d:%02d)" % (t[0], t[1]))
     if kind == "intimation" and dates:
         for d in dates:
             if d not in ev.intimation_dates:
@@ -2150,6 +2755,19 @@ def guard_text(text: str, ev: "Evidence", perils: set, section: str
         if not body.strip():
             out_lines.append(line)
             continue
+        if section == _NEWS and not lead and body.strip() in _INCIDENT_LABELS:
+            # an INCIDENT REPORTING subsection label (fire_sections.compose_incident): structure the
+            # code wrote from the grounded records, not a claim -- it stays with its records
+            out_lines.append(line)
+            continue
+        if section == _NEWS and _verbatim_record_quote(body, ev):
+            # '<record> states: "<its own sentence>"' -- the record's words quoted exactly as a located
+            # passage prints them and attributed to it: the record says it, nothing is asserted beyond
+            recs.append({"section": section, "text": body.strip(), "status": "kept",
+                         "reason": "VERBATIM_RECORD_QUOTE (the located record's own words, attributed)"})
+            out_lines.append(line)
+            kept_before.append(body.strip())
+            continue
         if ev.identifiers:
             # an identifier the documents read differently: the corroborated reading
             # replaces one that fails its format check; a disputed one never prints
@@ -2254,6 +2872,12 @@ def guard_text(text: str, ev: "Evidence", perils: set, section: str
             out_lines.append(lead + " ".join(keep))
             kept_before.extend(keep)
     out = re.sub(r"\n{3,}", "\n\n", "\n".join(out_lines)).strip()
+    if section == _NEWS and any(ln.strip() in _INCIDENT_LABELS for ln in out.split("\n")):
+        # a subsection label whose every record the guard removed goes with them
+        paras = [p for p in out.split("\n\n")]
+        out = "\n\n".join(p for i, p in enumerate(paras)
+                          if not (p.strip() in _INCIDENT_LABELS
+                                  and (i + 1 >= len(paras) or paras[i + 1].strip() in _INCIDENT_LABELS)))
     return out, recs
 
 
@@ -2273,10 +2897,9 @@ _REPORT_PROSE = {"ILA": ("ila_occurrence",),
 MODEL_PROSE_KEYS = tuple(dict.fromkeys(GUARDED_KEYS + COMMON_PROSE_KEYS
                                        + _REPORT_PROSE["ILA"] + _REPORT_PROSE["FSR"] + FIRE_FSR_PROSE_KEYS))
 # The Bajaj General Fire FSR's prose in the guard's order (fire_fsr.PROSE_KEYS): Nature of Business,
-# Circumstances, Nature & Extent, Water level, then the Cause, which reasons FROM the damage findings
-# (_CITES_EVIDENCE) -- as the Fire ILA guards its cause last.
-FIRE_FSR_GUARD_ORDER = ("fsr_nature_of_business", "fire_circumstances", "fire_nature_extent", _WATER,
-                        "fire_pp_cause")
+# Circumstances, Nature & Extent, Water level (its Cause of Loss is the template's standard sentence,
+# never model text).
+FIRE_FSR_GUARD_ORDER = ("fsr_nature_of_business", "fire_circumstances", "fire_nature_extent", _WATER)
 
 
 def prose_keys(report_type: str = "ILA", department: str = "") -> Tuple[str, ...]:
@@ -2562,6 +3185,17 @@ def _unreliable_docs(repo: Dict[str, Any], fields: Dict[str, Any], prov: Optiona
         return set()
 
 
+def _uncertain_words(repo: Dict[str, Any], fields: Dict[str, Any], prov: Optional[Dict[str, Any]]) -> set:
+    """The field-level misread words of otherwise reliable transcriptions (evidence_reconcile)."""
+    try:
+        from backend.rag.evidence_reconcile import document_reliability
+        from backend.rag.repo_fill import case_record
+        return {w for r in document_reliability(repo, case_record(fields, prov or {})).values()
+                if r.get("reliable", True) for w in r.get("uncertain_words") or ()}
+    except Exception:
+        return set()
+
+
 def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
                  exclude_docs: Iterable[str] = (), prov: Optional[Dict[str, Any]] = None,
                  fire_ila: bool = False) -> Evidence:
@@ -2691,6 +3325,7 @@ def evidence_for(repo: Dict[str, Any], fields: Dict[str, Any],
                     event_conflicts=econf if isinstance(econf, dict) else {},
                     unverified_amounts=unver, doc_labels=labels, fire_ila=fire_ila,
                     unreliable_docs=_unreliable_docs(repo, fields, prov) if fire_ila else (),
+                    uncertain_words=_uncertain_words(repo, fields, prov) if fire_ila else (),
                     # the affected items as the table prints them: an item's own name is the
                     # table's word, never an invented place or person
                     name_extra="\n".join(str((fields or {}).get(k) or "") for k in (

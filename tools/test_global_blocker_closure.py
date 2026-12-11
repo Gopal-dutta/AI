@@ -5,6 +5,14 @@ template, material-conflict confirmation and the release gate, and explicit
 narrative regeneration. Synthetic only, zero network. Run through
 tools/run_validation.py.
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import asyncio
 import copy
 import json

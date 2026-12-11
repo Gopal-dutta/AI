@@ -22,6 +22,14 @@
 Zero network, every provider entry point poisoned (tools/_report_quality_fixture.offline)."""
 from __future__ import annotations
 
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
+
 import copy
 import json
 import re
@@ -54,7 +62,7 @@ def ok(cond, msg):
 
 
 ORDER_TITLES = ["CLAIM DETAILS", "PREAMBLE", "POLICY PARTICULARS", "ABOUT THE INSURED", "CONSTRUCTION",
-                "CIRCUMSTANCES OF LOSS", "STATEMENT OF EYEWITNESS", "NEWSPAPER CUTTING / POLICE REPORT",
+                "CIRCUMSTANCES OF LOSS", "STATEMENT OF EYEWITNESS", "INCIDENT REPORTING / EXTERNAL CORROBORATION",
                 "NATURE & EXTENT OF DAMAGE", "OBSERVATIONS & FINDINGS", "POLICY PURVIEW", "INSURED’S CLAIM",
                 "PROVISION AMOUNT", "STATUS", "DECLARATION:"]
 
@@ -250,7 +258,7 @@ g1 = INC.prepare(gsid)["fields"]
 ok(not INC_NEW and not g1.get(FS.NEWS_KEY) and facts_of(g1, FS.NEWS_KEY).get("status") == FS.NO_EVIDENCE,
    "G1 the first ILA: no media / police evidence located -> no call, the section blank (record: no_evidence)")
 G1 = INC.generate(gsid)
-ok("NEWSPAPER CUTTING / POLICE REPORT" in G1["docx"], "G1 the heading stays in the first ILA")
+ok("INCIDENT REPORTING / EXTERNAL CORROBORATION" in G1["docx"], "G1 the heading stays in the first ILA")
 INC.upload(gsid, [CLIP_INC_NAME], {CLIP_INC_NAME: CLIP_INC})
 from backend.rag.doc_repo import load_repo  # noqa: E402
 INC.refresh(gsid, force=True)                                # the explicit Re-Extract
@@ -515,7 +523,7 @@ for tbl in doc0.tables:
         rows = tbl.rows
 ok(rows is not None and len(rows) == 2 and not rows[1].cells[0].text.strip(),
    "F a blank section in the DOCX is its heading plus ONE empty, editable row")
-ok("CONSTRUCTION" in FX.pdf_text(p0) and "NEWSPAPER CUTTING / POLICE REPORT" in FX.pdf_text(p0),
+ok("CONSTRUCTION" in FX.pdf_text(p0) and "INCIDENT REPORTING / EXTERNAL CORROBORATION" in FX.pdf_text(p0),
    "F a blank section keeps its heading in the PDF")
 
 # D: the existing sections' prompts are byte-identical with or without the new sections

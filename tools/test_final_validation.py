@@ -20,6 +20,14 @@ Covers, in order:
   J  incomplete markers survive
   K  call counts, by category
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import hashlib
 import io
 import json
@@ -227,7 +235,8 @@ EXTRACT_CALLS = []       # every document the model was asked to extract
 
 class _Outcome:
     def __init__(self, text):
-        self.text, self.complete, self.reason = text, True, ""
+        # the router's CompletionOutcome for a completed answer (no failure kind)
+        self.text, self.complete, self.reason, self.failure = text, True, "", ""
 
 
 def _fake_call(router, method, *a, **kw):
@@ -487,7 +496,8 @@ head("L. Truncated extraction — behavioural, not static")
 
 class _Trunc:
     def __init__(self, text):
-        self.text, self.complete, self.reason = text, False, "provider_truncated"
+        # the router's CompletionOutcome: text came back (truncated), so no failure kind
+        self.text, self.complete, self.reason, self.failure = text, False, "provider_truncated", ""
 
 
 _TRUNC_CALLS = []
@@ -528,7 +538,7 @@ _NARR_SEQ = [0]
 
 
 def _fake_narr(repo, fields, router, sub_type="Solar", cache_bundle="",
-               only_missing=True, depth="ila", keys=None):
+               only_missing=True, depth="ila", keys=None, all_or_nothing=False):
     asked = sorted(keys or {k for k, *_ in RN._NARRATIVE_SPEC})
     _NARR_CALLS.append((depth, tuple(asked)))
     _NARR_SEQ[0] += 1

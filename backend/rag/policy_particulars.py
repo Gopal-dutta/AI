@@ -169,6 +169,57 @@ def printed_total_si(pages: List[Tuple[int, str]]) -> Optional[Dict[str, Any]]:
     return None
 
 
+def printed_totals_si(pages: List[Tuple[int, str]]) -> List[Dict[str, Any]]:
+    """EVERY labelled 'Total Sum Insured' figure a contract document prints, one per
+    distinct amount (first page kept). A schedule and its annexure can print totals of
+    different scopes; printed_total_si keeps the first, this one lets a caller see that
+    they disagree instead of choosing one."""
+    out: Dict[int, Dict[str, Any]] = {}
+    for p, t in ((p, _flat(t)) for p, t in pages):
+        for m in _TOTAL_FIG_RE.finditer(t):
+            if (_SHORT_TOTAL_RE.match(m.group(0))
+                    and not _SCHEDULE_CONTEXT_RE.search(t[:m.start()] + t[m.end():])):
+                continue
+            v = int(m.group(1).replace(",", ""))
+            if v >= 1000 and v not in out:
+                out[v] = {"amount": v, "figure": indian_grouping(v), "page": p,
+                          "basis": "‘Total Sum Insured’ printed on page %s" % p}
+    return list(out.values())
+
+
+# A schedule row that REFERS to an annexure / list for its breakdown carries a policy-level
+# figure ("As per Annexure 'B'  100,000,000.00"): the annexure's rows are its components.
+_REFERENCE_ROW_RE = re.compile(
+    r"^\W*(?:as\s+per|refer(?:\s+to)?|vide|see)\s+(?:the\s+)?(?:attached\s+)?"
+    r"(?:annexure|annex|schedule|list|enclosure|statement|appendix)\b", re.I)
+
+
+def reference_si_rows(doc: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Main Sum Insured rows of a policy read whose label refers to an annexure / list
+    (a policy-level figure whose breakdown is printed elsewhere)."""
+    ps = ((doc or {}).get("fields") or {}).get("policy_structure") or {}
+    if isinstance(ps, str):
+        try:
+            ps = json.loads(ps)
+        except Exception:
+            ps = {}
+    out = []
+    for r in (ps.get("sum_insured_rows") or []) if isinstance(ps, dict) else []:
+        if (isinstance(r, dict) and _REFERENCE_ROW_RE.match(str(r.get("description") or ""))
+                and str(r.get("value_kind") or "main_si") == "main_si"):
+            v = money_value(re.sub(r"(?i)^(?:rs\.?|inr|₹)\s*", "", str(r.get("amount") or "")))
+            if v and v >= 1000:
+                out.append({"amount": v, "figure": indian_grouping(v),
+                            "basis": "policy schedule, ‘%s’" % str(r.get("description")).strip()})
+    return out
+
+
+# A LIMIT / liability line is never a schedule item, whatever its figure adds up to.
+_LIMIT_ROW_RE = re.compile(r"covered\s+up\s*to|\bupto\b|%\s*of\s*(?:the\s+)?(?:s\.?\s?i\b|sum)|"
+                           r"\blimit\b|liabilit|any\s+one\s+(?:accident|occurrence|event)|"
+                           r"\baoa\b|\baoy\b|in\s+the\s+aggregate", re.I)
+
+
 def native_total_si(read: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """A verified policy_si value the native read printed as a policy/section TOTAL
     (one only; two different ones are not a total)."""
@@ -956,16 +1007,28 @@ def build_policy_particulars(repo: Dict[str, Any],
         rec["recorded_excess"] = [dict(r, section_hint=excess_section_hint(
             str(r.get("condition") or ""), next((t for p, t in pgs if p == r.get("page")), "")))
             for r in recorded_excess_candidates(fn, [{"page": p, "text": t} for p, t in pgs])]
+        # Two printed totals that disagree (a schedule's policy-level figure and an
+        # annexure's own total, say) are NOT one total: neither is chosen, neither is
+        # added to the other -- both are kept with their basis for reconciliation.
+        _cands: Dict[int, Dict[str, Any]] = {}
+        for c in reference_si_rows(d) + printed_totals_si(pgs):
+            _cands.setdefault(c["amount"], dict(c, document=fn))
+        if len(_cands) > 1:
+            rec["total_si_conflict"] = list(_cands.values())
+            tot = None
         if tot:
             rec["total_si"] = dict(tot, figure=indian_grouping(tot["amount"]), document=fn)
             pdf = os.path.join(upload_dir, fn) if upload_dir and fn else ""
             geo = schedule_item_rows(pdf, tot["amount"], prefer_page=tot.get("page"))
+            if geo and any(_LIMIT_ROW_RE.search(str(r.get("description") or ""))
+                           for r in geo.get("rows") or []):
+                geo = {}            # a limit "adding up" to the total is coincidence, not a schedule
             if geo:
                 rec["items"] = [dict(r, page=geo["page"], document=fn,
                                      amount=indian_grouping(r["value"]))
                                 for r in geo["rows"]]
                 rec["items_method"] = "schedule table geometry; amounts add up to the printed total"
-        elif ref.get("sum_insured"):
+        elif ref.get("sum_insured") and not rec.get("total_si_conflict"):
             v = money_value(re.sub(r"(?i)^(?:rs\.?|inr|₹)\s*", "", ref["sum_insured"]))
             if v:
                 rec["total_si"] = {"amount": v, "figure": indian_grouping(v),
@@ -1106,3 +1169,17 @@ if __name__ == "__main__":                                   # self-check, offli
         ("1111/22/3333/0001", "9999/11/2026/1"), ("1111/48/3333/0002", "9999/48/2027/2")}
     assert claim_for_policy(refs, "9999/48/2027/2", 2)[0] == "1111/48/3333/0002"
     print("policy_particulars self-check OK")
+
+
+def total_si_conflict_note(pp: Dict[str, Any]) -> str:
+    """One '; '-free FACT_CONFLICT line naming every printed total of the primary policy
+    when they disagree ('' otherwise)."""
+    prim = (pp or {}).get("primary") or {}
+    cs = [c for c in prim.get("total_si_conflict") or [] if isinstance(c, dict)]
+    if len(cs) < 2:
+        return ""
+    return ("FACT_CONFLICT: total sum insured stated as " + " / ".join(
+        "Rs. %s (%s)" % (c["figure"], str(c.get("basis") or "").replace(";", ",")) for c in cs)
+            + " in Policy No. %s - the totals differ in scope or amount, none is chosen and none "
+              "is added to another, requires reconciliation" % (prim.get("policy_no") or ""))
+

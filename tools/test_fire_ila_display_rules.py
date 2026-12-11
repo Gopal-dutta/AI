@@ -30,6 +30,14 @@ GET hand-over -> generation -> DOCX + PDF) where the rule is a report rule.
      never decide; a surveyor's edit prints as typed and is named for review (Builder
      read and generation); the statement section and its quotation are untouched.
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import copy
 import json
 import re
@@ -256,7 +264,8 @@ ok(RT.deshout_segments(RT.deshout_segments(OBS_BAD)) == RT.deshout_segments(OBS_
 bcase = FX.fire_case()
 bcase["router"] = FX.ScriptRouter()
 _obs = FX.FIRE_NARRATIVE["fire_observations"]
-FX.FIRE_NARRATIVE["fire_observations"] = _obs + "\n- " + OBS_BAD + "\n- " + OBS_NAME_RP
+# (first: Observations prints at most ten points -- fire_ila_contract)
+FX.FIRE_NARRATIVE["fire_observations"] = "- " + OBS_BAD + "\n- " + OBS_NAME_RP + "\n" + _obs
 INV = "06-Invoice.pdf"
 bcase["repo"]["documents"][INV] = {"doc_type": "INVOICE"}
 bcase["repo"]["_cache_bundle"] += ("\n===== DOCUMENT: %s (TYPE: INVOICE) =====\n[p1]\nInvoices in the name of "
@@ -284,7 +293,10 @@ ok(R._style_value("about_the_insured", OBS_BAD) == OBS_BAD and R._style_value("i
    "B9 non-Fire prose keys keep the whole-sentence rule (no segment restyle)")
 edited = dict(bh, fire_observations_final="• " + OBS_BAD)
 erep2 = BH.generate(edited)
-ok(ADDR in " ".join(next(s for s in erep2["fire_ila"]["sections"] if s["key"] == "observations")["items"]),
+# 2026-11-21 (D3): an edited Observations section is stored and printed AS TYPED -- verbatim
+# paragraphs, never re-itemised -- so the typed text is read from `paras`, not `items`.
+obs2 = next(s for s in erep2["fire_ila"]["sections"] if s["key"] == "observations")
+ok(obs2.get("verbatim") and "items" not in obs2 and ADDR in " ".join(obs2.get("paras") or []),
    "B10 a surveyor's own edit prints as typed")
 # About the Insured is the SHARED narrative (an Engineering report of the same case reads
 # it): the Fire ILA restyles its own presentation -- the Builder's copy and the report --
@@ -502,12 +514,12 @@ ok(keys.index("circumstances") < keys.index("eyewitness") < keys.index("nature")
    "D9 CIRCUMSTANCES -> STATEMENT OF EYEWITNESS -> NATURE & EXTENT")
 ok(" ".join(blk["quote"]) == " ".join(R._fire_statement_paras(FX.STATEMENT_HI_EN)),
    "D9 the full English statement between Quote and Unquote, never a summary")
-# the AKG layout (2026-10-15): the specific statuses print; the generic draft label does not --
-# the block keeps its draft state for the Builder and the release gate
-ok(any("Completeness not established" in n for n in blk["note"]) and SF.DRAFT_NOTE not in blk["note"]
+# the narrative contract (2026-11-20): no completeness / translation status prints in the issued
+# report; the specific status stays in the block's review notes for the Builder and the release gate
+ok(any("Completeness not established" in n for n in blk.get("review_notes") or []) and not blk["note"]
    and not any("unreadable or unclear" in n for n in blk["note"])
    and "[unclear]" in " ".join(blk["quote"]) and blk.get("draft") is True,
-   "D9 labelled: completeness not established, the unclear passage; a draft in its record: %r" % blk["note"])
+   "D9 completeness not established kept for review (never printed), the unclear passage; a draft in its record: %r" % blk.get("review_notes"))
 try:
     UH.generate(dict(uh), finalize=True)
     ok(False, "D10 FINAL refused for an UNACCOUNTED statement")
@@ -638,7 +650,8 @@ try:
     vsec = next(s for s in vrep["fire_ila"]["sections"] if s["key"] == "eyewitness")
     vblk = R._statement_blocks(vsec)[0]
     ok(" ".join(vblk["quote"]) == " ".join(R._fire_statement_paras(FX.STATEMENT_HI_EN))
-       and vblk.get("draft") is True and any("Completeness not established" in n for n in vblk["note"]),
+       and vblk.get("draft") is True and any("Completeness not established" in n for n in vblk.get("review_notes") or [])
+       and not vblk["note"],
        "E9 the statement section keeps the complete candidate translation, a draft in its record")
     # a COMPLETE (English, read word for word) statement: the same sentence is its account
     ccase = FX.fire_case()

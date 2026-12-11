@@ -105,7 +105,24 @@ def statement_source_role(src: str) -> str:
     head = without_prompt[:300]
     if testimony_title(head) or len(_FIRST_PERSON.findall(without_prompt)) >= 2:
         return ""
+    if is_mail_correspondence(without_prompt):
+        # an e-mail (its own From / Sent|Date / To header, no testimony title and no
+        # first-person account) is correspondence, never a signed written statement
+        return "correspondence"
     return "notice" if _FORM_HEAD.search(head) else ""
+
+
+_MAIL_LINE = {k: re.compile(p, re.I | re.M) for k, p in (
+    ("from", r"^\W{0,4}from\b\s*:?\s*\S"), ("when", r"^\W{0,4}(?:sent|date)\b\s*:?\s*\S"),
+    ("to", r"^\W{0,4}to\b\s*:?\s*\S"), ("subject", r"^\W{0,4}(?:#+\s*)?(?:subject\s*:|re\s*:|fw\s*:|fwd\s*:)"))}
+
+
+def is_mail_correspondence(text: str) -> bool:
+    """An e-mail by its own header block: From, Sent / Date and To lines (a Subject /
+    'Re:' line counts for a missing date) in the first 1,500 characters."""
+    head = re.sub(r"<[^>]+>", "\n", str(text or ""))[:1500]
+    hits = {k for k, rx in _MAIL_LINE.items() if rx.search(head)}
+    return "from" in hits and "to" in hits and bool(hits & {"when", "subject"})
 COVERAGE_MIN = 1.0
 SUBSTITUTION_MAX = 0.0             # share of words the source does not carry: none -- a
                                    # "corrected" word is a guess the source never verified
@@ -472,12 +489,14 @@ def apply(fields: Dict[str, Any], prov: Dict[str, Any], repo: Dict[str, Any],
             # an incident notice / form is not testimony: nothing is quoted from it and
             # its pages stay evidence for the narrative (statement_pages names none)
             fid = {"status": NOT_A_STATEMENT, "source_role": role,
-                   "reason": "the source reads as an incident notice / form, not a statement"}
+                   "reason": "the source reads as %s, not a statement" % (
+                       "e-mail correspondence" if role == "correspondence" else "an incident notice / form")}
             rec["fidelity"] = fid
             fields[text_key(i)] = ""
-            prev.append("%s: %s reads as an incident notice / form (no statement title, no first-person "
+            prev.append("%s: %s reads as %s (no statement title, no first-person "
                         "account) - it is not quoted as testimony and its facts remain claim evidence"
-                        % (NOT_STATEMENT_TAG, rec.get("source_document") or "the source"))
+                        % (NOT_STATEMENT_TAG, rec.get("source_document") or "the source",
+                           "e-mail correspondence" if role == "correspondence" else "an incident notice / form"))
         else:
             fid = check(rec, src_text, image_source(upload_dir or "", rec))
             if fid["status"] == REQUIRES:
@@ -1051,6 +1070,10 @@ def maker_description(rec: Dict[str, Any], insured_name: str = "", text: str = "
     only when the statement gives it (in the report's script); the relationship to the
     insured only when the statement states an ownership role and names the insured."""
     role = re.sub(r"^(?:the|a|an)\s+", "", str(rec.get("speaker_role") or "").strip(), flags=re.I).rstrip(".,;")
+    if rec.get("role_conflict"):
+        # another record contradicts the role (another person in it, a non-owner relation, the
+        # maker's own words): the name stands on its own, the role waits for the surveyor
+        role = ""
     name = maker_name_latin(rec)
     body = " ".join(str(rec.get(k) or "") for k in ("transcription_original", "translation_english")) + " " + text
     ins = re.sub(r"^M/s\.?\s*", "", str(insured_name or "").split("\n")[0], flags=re.I).strip()

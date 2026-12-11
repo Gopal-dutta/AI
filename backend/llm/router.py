@@ -23,7 +23,26 @@ log = logging.getLogger(__name__)
 # Every Claude call's cost is computed from the usage tokens the API returns and
 # accumulated in storage/credit_spend.json. When spent >= budget, cloud calls
 # are refused so a runaway job cannot drain the whole Anthropic balance.
-_BUDGET_USD  = float(os.getenv("CLAUDE_BUDGET_USD", "5"))
+# CLAUDE_BUDGET_USD=unlimited (or none / off / disabled) removes ONLY this local cap:
+# spend is still recorded, priced and ledgered; provider quota / auth / rate-limit errors,
+# timeouts, bounded retries and the concurrency governor are untouched. A number keeps the cap.
+_UNLIMITED_WORDS = {"unlimited", "none", "off", "disabled", "no_limit", "no-limit"}
+
+
+def parse_budget(raw) -> "float | None":
+    """None = no internal cap; a number = the cap; unset / unparseable = the old default 5."""
+    v = str(raw if raw is not None else "5").strip().lower()
+    if v in _UNLIMITED_WORDS:
+        return None
+    try:
+        return float(v)
+    except ValueError:
+        log_ = logging.getLogger(__name__)
+        log_.error("CLAUDE_BUDGET_USD=%r is neither a number nor 'unlimited': the default cap 5 applies", raw)
+        return 5.0
+
+
+_BUDGET_USD  = parse_budget(os.getenv("CLAUDE_BUDGET_USD", "5"))
 _WARN_LEFT   = float(os.getenv("CLAUDE_BUDGET_WARN_USD", "1"))
 _SPEND_FILE  = Path(__file__).resolve().parent.parent.parent / "storage" / "credit_spend.json"
 _spend_lock  = threading.Lock()
@@ -193,10 +212,73 @@ def _record_spend(cost: float) -> float:
 # can say so out loud. Process-local on purpose: it answers "is this run
 # degraded", not "how many failures ever".
 _fail_lock = threading.Lock()
-_FAILS = {"count": 0, "last_error": "", "last_task": ""}
+_FAILS = {"count": 0, "last_error": "", "last_task": "", "last_kind": "", "kinds": {}}
+
+# WHAT a "" from a provider call means. A blank answer used to read as "the provider
+# returned no answer" whatever happened -- a call this application's own spending limit
+# refused BEFORE it was sent looked exactly like an empty reply.
+#   SPENDING_LIMIT     CLAUDE_BUDGET_USD (this application's limit) refused it before transport
+#   AUTHENTICATION     API key missing, or HTTP 401 / 403
+#   QUOTA_EXCEEDED     the provider account's quota / credit is used up (never retried)
+#   RATE_LIMITED       HTTP 429 after the bounded retries
+#   TIMEOUT / NETWORK  no answer within the read timeout / the connection failed
+#   CONTEXT_TOO_LONG   the request exceeds the model's context
+#   PROVIDER_ERROR     any other HTTP error
+#   EMPTY_RESPONSE     HTTP 200 carrying no text (a refusal, or the budget spent on reasoning)
+#   MALFORMED_RESPONSE a body that is not an answer
+FAILURE_KINDS = ("SPENDING_LIMIT", "AUTHENTICATION", "QUOTA_EXCEEDED", "RATE_LIMITED", "TIMEOUT",
+                 "NETWORK", "CONTEXT_TOO_LONG", "PROVIDER_ERROR", "EMPTY_RESPONSE", "MALFORMED_RESPONSE")
+# kinds the next attempt of the same run cannot fix: a run that meets one stops sending work
+UNAVAILABLE_KINDS = frozenset({"SPENDING_LIMIT", "AUTHENTICATION", "QUOTA_EXCEEDED"})
+# the surveyor's words for each kind (one '; '-free clause, safe inside a tagged note)
+FAILURE_TEXT = {
+    "SPENDING_LIMIT": "not sent - this application's spending limit (CLAUDE_BUDGET_USD) refused the call",
+    "AUTHENTICATION": "the AI provider rejected the API key (or none is configured)",
+    "QUOTA_EXCEEDED": "the AI provider account's quota or credit is used up",
+    "RATE_LIMITED": "the AI provider rate-limited the call",
+    "TIMEOUT": "the AI provider did not answer within the time limit",
+    "NETWORK": "the AI provider could not be reached",
+    "CONTEXT_TOO_LONG": "the request is longer than the model accepts",
+    "PROVIDER_ERROR": "the AI provider returned an error",
+    "EMPTY_RESPONSE": "the AI provider returned an empty answer",
+    "MALFORMED_RESPONSE": "the AI provider's answer could not be read",
+}
+_QUOTA_MARKERS = ("insufficient_quota", "exceeded your current quota", "credit balance is too low",
+                  "billing_hard_limit", "billing_not_active")
+_CONTEXT_MARKERS = ("context_length_exceeded", "maximum context length", "prompt is too long",
+                    "too many tokens")
 
 
-def record_llm_failure(task: str, err: str) -> None:
+def failure_kind(err: BaseException) -> str:
+    """The FAILURE_KINDS entry of a provider exception: its class, HTTP status and the
+    provider's error code -- read, never printed."""
+    import httpx
+    if isinstance(err, (httpx.TimeoutException, TimeoutError)):
+        return "TIMEOUT"
+    resp = getattr(err, "response", None)
+    status = getattr(resp, "status_code", None)
+    if isinstance(err, httpx.HTTPStatusError) and status:
+        try:
+            body = str(resp.text or "").lower()
+        except Exception:
+            body = ""
+        if status == 402 or any(m in body for m in _QUOTA_MARKERS):
+            return "QUOTA_EXCEEDED"
+        if status in (401, 403):
+            return "AUTHENTICATION"
+        if status == 429:
+            return "RATE_LIMITED"
+        if any(m in body for m in _CONTEXT_MARKERS):
+            return "CONTEXT_TOO_LONG"
+        return "PROVIDER_ERROR"
+    if isinstance(err, httpx.TransportError):
+        return "NETWORK"
+    return "MALFORMED_RESPONSE"
+
+
+def record_llm_failure(task: str, err: str, kind: str = "PROVIDER_ERROR") -> None:
+    kind = kind if kind in FAILURE_KINDS else "PROVIDER_ERROR"
+    _call_state.failure = kind              # what THIS thread's last call met (call_with_completion)
     try:
         with _tel_lock:
             _TEL["total"]["failures"] += 1
@@ -206,11 +288,18 @@ def record_llm_failure(task: str, err: str) -> None:
         _FAILS["count"] += 1
         _FAILS["last_task"] = str(task or "")
         _FAILS["last_error"] = str(err or "")[:300]
+        _FAILS["last_kind"] = kind
+        _FAILS["kinds"][kind] = _FAILS["kinds"].get(kind, 0) + 1
 
 
 def get_llm_failures() -> dict:
     with _fail_lock:
-        return dict(_FAILS)
+        return dict(_FAILS, kinds=dict(_FAILS["kinds"]))
+
+
+def last_call_failure() -> str:
+    """The FAILURE_KINDS entry the most recent provider call on THIS thread met ("" = none)."""
+    return str(getattr(_call_state, "failure", "") or "")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -335,6 +424,7 @@ class CompletionOutcome:
     text: str
     complete: bool
     reason: str = ""
+    failure: str = ""      # FAILURE_KINDS: why no text came back ("" when text came back)
 
 
 def call_with_completion(router, method: str, *args, **kwargs) -> CompletionOutcome:
@@ -345,6 +435,7 @@ def call_with_completion(router, method: str, *args, **kwargs) -> CompletionOutc
     """
     SR.checkpoint()
     _set_truncated(False)
+    _call_state.failure = ""
     text = str(getattr(router, method)(*args, **kwargs) or "")
     truncated = last_call_truncated()
     if SR.enabled() and (truncated or not text.strip()):
@@ -353,6 +444,7 @@ def call_with_completion(router, method: str, *args, **kwargs) -> CompletionOutc
         text=text,
         complete=bool(text.strip()) and not truncated,
         reason="provider_truncated" if truncated else ("" if text.strip() else "empty"),
+        failure="" if text.strip() else (last_call_failure() or "EMPTY_RESPONSE"),
     )
 
 
@@ -602,20 +694,34 @@ def reset_case_ledger(case_id: str) -> bool:
         return False
 
 
+def _left(spent: float):
+    """USD left under the internal cap; None when no cap is configured."""
+    return None if _BUDGET_USD is None else _BUDGET_USD - spent
+
+
 def get_credit_status() -> dict:
     spent = _read_spend()
-    left  = max(_BUDGET_USD - spent, 0.0)
+    cap = _BUDGET_USD is not None
+    left  = max(_BUDGET_USD - spent, 0.0) if cap else None
+    exhausted = cap and spent >= _BUDGET_USD
     fails = get_llm_failures()
     return {
-        "budget_usd": round(_BUDGET_USD, 2),
+        # The INTERNAL cap only (CLAUDE_BUDGET_USD) -- never the provider's account balance,
+        # which this application does not read.
+        "budget_cap_enabled": cap,
+        "budget_usd": round(_BUDGET_USD, 2) if cap else None,
         "spent_usd":  round(spent, 4),
-        "left_usd":   round(left, 4),
-        "low":        left <= _WARN_LEFT,
-        "exhausted":  spent >= _BUDGET_USD,
+        "spent_basis": "estimated from provider-reported tokens at configured rates",
+        "left_usd":   round(left, 4) if cap else None,
+        "low":        cap and left <= _WARN_LEFT,
+        "exhausted":  exhausted,
+        "provider_balance_known": False,
         "llm_failures":   fails["count"],
+        "llm_failure_kinds": fails["kinds"],
         "last_llm_error": fails["last_error"],
         "last_llm_task":  fails["last_task"],
-        "degraded":       fails["count"] > 0 or spent >= _BUDGET_USD,
+        "last_llm_failure_kind": fails["last_kind"],
+        "degraded":       fails["count"] > 0 or exhausted,
     }
 
 
@@ -628,34 +734,65 @@ def get_credit_status() -> dict:
 # (the one spending limit, whatever the provider). The reservation is released when
 # the attempt's observed cost is recorded (settle_spend) or it ends without one.
 _reserve_lock = threading.Lock()
+_reserve_cv = threading.Condition(_reserve_lock)
 _reserved = {"usd": 0.0}
 
 
-def admit_spend(worst: float) -> bool:
-    """Reserve `worst` USD for ONE attempt; False (nothing reserved) when it could pass the limit."""
-    with _reserve_lock:
-        status = get_credit_status()
-        spent, budget = status.get("spent_usd"), status.get("budget_usd")
-        if status.get("exhausted"):
-            return False
-        if isinstance(spent, (int, float)) and isinstance(budget, (int, float)) \
-                and spent + _reserved["usd"] + worst > budget:
-            return False
-        _reserved["usd"] += worst
-        return True
+def admit_spend(worst: float, wait_s: float = 0.0) -> bool:
+    """Reserve `worst` USD for ONE attempt; False (nothing reserved) when it could pass the limit.
+
+    `wait_s`: while only the reservations IN FLIGHT stand in the way -- this attempt ALONE fits
+    the limit -- wait up to that long for them to settle instead of refusing a call the limit
+    allows. Near the limit an immediate refusal failed most of a concurrent fan-out (worst cases
+    reserved side by side) although the calls, run as the reservations settled, fit; the limit
+    itself is unchanged: nothing is admitted past it. An attempt that alone could pass it is
+    refused at once."""
+    deadline = time.monotonic() + max(0.0, float(wait_s or 0.0))
+    with _reserve_cv:
+        while True:
+            status = get_credit_status()
+            spent, budget = status.get("spent_usd"), status.get("budget_usd")
+            if status.get("exhausted"):
+                return False
+            if budget is None:      # no internal cap: nothing to reserve against
+                _reserved["usd"] += worst
+                return True
+            known = isinstance(spent, (int, float)) and isinstance(budget, (int, float))
+            if known and spent + worst > budget:
+                return False
+            if not known or spent + _reserved["usd"] + worst <= budget:
+                _reserved["usd"] += worst
+                return True
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return False
+            _reserve_cv.wait(left)
 
 
 def settle_spend(worst: float, cost: float) -> float:
     """Record the attempt's observed cost and release its reservation, under one lock."""
-    with _reserve_lock:
+    with _reserve_cv:
         total = _record_spend(cost)
         _reserved["usd"] = max(0.0, _reserved["usd"] - worst)
+        _reserve_cv.notify_all()
         return total
 
 
 def release_spend(worst: float) -> None:
-    with _reserve_lock:
+    with _reserve_cv:
         _reserved["usd"] = max(0.0, _reserved["usd"] - worst)
+        _reserve_cv.notify_all()
+
+
+def _refused(task: str, worst: float, provider: str) -> str:
+    """A pre-transport refusal by CLAUDE_BUDGET_USD: logged, counted as SPENDING_LIMIT, ''."""
+    st = get_credit_status()
+    log.error("%s [%s] BLOCKED before transport by the spending limit (CLAUDE_BUDGET_USD): its worst "
+              "case $%.4f cannot fit beside $%.2f spent of $%.2f -- raise CLAUDE_BUDGET_USD in .env "
+              "(and restart) or reset storage/credit_spend.json", provider, task, worst,
+              st.get("spent_usd") or 0.0, st.get("budget_usd") or 0.0)
+    record_llm_failure(task, "spending limit", "SPENDING_LIMIT")
+    return ""
 
 
 def _request_bytes(*parts: str) -> int:
@@ -843,7 +980,7 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
     model = _HAIKU_MODEL if task in ("chunk", "fast", "classify") else _SONNET_MODEL
     if not _ANTHROPIC_KEY:
         SR.fail("STRICT_PROVIDER_KEY_MISSING")
-        record_llm_failure(task, "Anthropic API key missing")
+        record_llm_failure(task, "Anthropic API key missing", "AUTHENTICATION")
         return ""
     t0 = time.time()
 
@@ -852,7 +989,7 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
         log.error("Claude [%s] BLOCKED — budget exhausted: spent $%.2f of $%.2f "
                   "(raise CLAUDE_BUDGET_USD in .env or reset storage/credit_spend.json)",
                   task, status["spent_usd"], status["budget_usd"])
-        record_llm_failure(task, "budget exhausted")
+        record_llm_failure(task, "budget exhausted", "SPENDING_LIMIT")
         return ""
     _set_truncated(False)
     _worst = 0.0
@@ -890,10 +1027,9 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
         # a scarce provider slot while no provider work is happening.
         _timeout = read_timeout(max_tokens, _ANTHROPIC_TIMEOUT)
         _worst = worst_case_cost(model, _request_bytes(json.dumps(body, ensure_ascii=False)), max_tokens)
-        if not admit_spend(_worst):
-            _worst = 0.0
-            record_llm_failure(task, "spending limit")
-            return ""
+        if not admit_spend(_worst, _MAX_READ_TIMEOUT_SEC):
+            _w, _worst = _worst, 0.0
+            return _refused(task, _w, "Claude")
         with llm_gate():
             resp = httpx.post(
                 "https://api.anthropic.com/v1/messages",
@@ -930,7 +1066,7 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
         if cost is None:
             release_spend(_worst)
         _settled = True
-        left  = _BUDGET_USD - spent
+        left  = _left(spent)
         # V-13 completion: telemetry was OpenAI-only, so a run on the Anthropic
         # provider reported zero calls at GET /api/llm/stats.
         if u:
@@ -960,37 +1096,37 @@ def _claude_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
         ledgered = True
         if _malformed:
             log.error("Claude API [%s] returned no text block (usage recorded)", task)
-            record_llm_failure(task, "malformed response: no text block")
+            record_llm_failure(task, "malformed response: no text block", "MALFORMED_RESPONSE")
             return ""
         log.info(
             "Claude [%s] %s %.1fs in=%s out=%s cache_write=%s cache_read=%s "
-            "cost=$%.4f spent=$%.2f left=$%.2f",
+            "cost=$%.4f spent=$%.2f left=%s",
             model, task, time.time() - t0,
             u.get("input_tokens", 0), u.get("output_tokens", 0),
             u.get("cache_creation_input_tokens", 0),
             u.get("cache_read_input_tokens", 0),
-            cost or 0.0, spent, left,
+            cost or 0.0, spent, "unlimited" if left is None else "$%.2f" % left,
         )
-        if left <= _WARN_LEFT:
+        if left is not None and left <= _WARN_LEFT:
             log.warning("⚠️ Claude budget LOW — only $%.2f left of $%.2f. "
                         "Please increase CLAUDE_BUDGET_USD / add credits.",
                         max(left, 0.0), _BUDGET_USD)
         return text
     except httpx.HTTPStatusError as e:
         if SR.enabled():
-            record_llm_failure(task, "STRICT_PROVIDER_HTTP_ERROR")
+            record_llm_failure(task, "STRICT_PROVIDER_HTTP_ERROR", failure_kind(e))
             record_failed_attempt(model, task, t0, 1, e, timeout=_timeout, provider="anthropic")
             return ""
         # U-13: every return-"" path must register, or a degraded run reports
         # clean and the report ships with silently blank narrative.
         log.error(f"Claude API [{task}] failed: {e} — {e.response.text[:300]}")
-        record_llm_failure(task, f"{e} — {e.response.text[:200]}")
+        record_llm_failure(task, f"{e} — {e.response.text[:200]}", failure_kind(e))
         record_failed_attempt(model, task, t0, 1, e, timeout=_timeout, provider="anthropic")
         return ""
     except Exception as e:
         _safe_error = type(e).__name__ if SR.enabled() else str(e)
         log.error("Claude API [%s] failed: %s", task, _safe_error)
-        record_llm_failure(task, _safe_error)
+        record_llm_failure(task, _safe_error, failure_kind(e))
         if not ledgered:                            # no usage was ever recorded for this attempt
             record_failed_attempt(model, task, t0, 1, e, timeout=_timeout, provider="anthropic")
         return ""
@@ -1022,7 +1158,7 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
     import httpx
     if not _OPENAI_KEY:
         SR.fail("STRICT_PROVIDER_KEY_MISSING")
-        record_llm_failure(task, "OpenAI API key missing")
+        record_llm_failure(task, "OpenAI API key missing", "AUTHENTICATION")
         return ""
     if task == "classify":
         model, effort = _OA_MID_MODEL, _OA_MID_EFFORT
@@ -1038,7 +1174,7 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
         log.error("OpenAI [%s] BLOCKED — budget exhausted: spent $%.2f of $%.2f "
                   "(raise CLAUDE_BUDGET_USD in .env or reset storage/credit_spend.json)",
                   task, status["spent_usd"], status["budget_usd"])
-        record_llm_failure(task, "budget exhausted")
+        record_llm_failure(task, "budget exhausted", "SPENDING_LIMIT")
         return ""
 
     msgs = []
@@ -1059,7 +1195,7 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
                "content-type": "application/json"}
     resp_api = _use_responses(model)
     url      = f"{_OA_BASE}/{'responses' if resp_api else 'chat/completions'}"
-    last_err = ""
+    last_err, last_kind = "", "PROVIDER_ERROR"
     ledgered, _timeout = 0, 0.0
     schema_format = ({"type": "json_schema", "name": "structured_output", "strict": True,
                       "schema": _openai_schema(output_schema)} if output_schema is not None else None)
@@ -1084,11 +1220,8 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
                                            "json_schema": {k: v for k, v in schema_format.items() if k != "type"}}
         # every attempt (a retry included) reserves its own worst case before transport
         _worst = worst_case_cost(model, _request_bytes(json.dumps(body, ensure_ascii=False)), budget)
-        if not admit_spend(_worst):
-            log.error("OpenAI [%s] BLOCKED before transport — its worst case ($%.4f) could pass the "
-                      "spending limit (CLAUDE_BUDGET_USD)", task, _worst)
-            record_llm_failure(task, "spending limit")
-            return ""
+        if not admit_spend(_worst, _MAX_READ_TIMEOUT_SEC):
+            return _refused(task, _worst, "OpenAI")
         _settled = False
         try:
             # The semaphore covers only the actual provider request. In
@@ -1143,7 +1276,7 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
             if cost is None:
                 release_spend(_worst)
             _settled = True
-            left  = _BUDGET_USD - spent
+            left  = _left(spent)
             if u:
                 record_llm_call(task, model, tok_in, cached, tok_out, reasoning,
                                 cost, time.time() - t0, retries=attempt - 1,
@@ -1164,12 +1297,12 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
             ledgered = attempt
             log.info(
                 "OpenAI [%s] %s %.1fs in=%s cached=%s out=%s reasoning=%s "
-                "cost=$%.4f spent=$%.2f left=$%.2f",
+                "cost=$%.4f spent=$%.2f left=%s",
                 model, task, time.time() - t0,
                 tok_in, cached, tok_out, reasoning,
-                cost or 0.0, spent, left,
+                cost or 0.0, spent, "unlimited" if left is None else "$%.2f" % left,
             )
-            if left <= _WARN_LEFT:
+            if left is not None and left <= _WARN_LEFT:
                 log.warning("⚠️ AI budget LOW — only $%.2f left of $%.2f. "
                             "Please increase CLAUDE_BUDGET_USD / add credits.",
                             max(left, 0.0), _BUDGET_USD)
@@ -1194,10 +1327,11 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
                             "with a token budget of %s", task, budget)
                 continue
             _set_truncated(bool(truncated))
-            record_llm_failure(task, "empty or refused provider response")
+            record_llm_failure(task, "empty or refused provider response", "EMPTY_RESPONSE")
             return ""
         except Exception as e:
             last_err = type(e).__name__ if SR.enabled() else str(e)
+            last_kind = failure_kind(e)
             # H3: an attempt that produced no usage block is still an outbound
             # attempt -- ledgered with unknown cost (a parse failure after the
             # usage was recorded above is not written twice)
@@ -1207,9 +1341,11 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
             if isinstance(e, httpx.HTTPStatusError) and e.response is not None:
                 if not SR.enabled():
                     last_err += f" — {e.response.text[:300]}"
-                if e.response.status_code not in (408, 409, 429, 500, 502, 503, 504):
+                # a used-up quota is not transient: a retry only repeats the refusal
+                if e.response.status_code not in (408, 409, 429, 500, 502, 503, 504) \
+                        or last_kind == "QUOTA_EXCEEDED":
                     log.error("OpenAI API [%s] failed: %s", task, last_err)
-                    record_llm_failure(task, last_err)
+                    record_llm_failure(task, last_err, last_kind)
                     return ""
             if not _settled:
                 release_spend(_worst)
@@ -1226,7 +1362,7 @@ def _openai_complete(prompt: str, task: str = "deep", max_tokens: int = 2048,
                 release_spend(_worst)
     log.error("OpenAI API [%s] failed after %s attempts: %s",
               task, attempt, last_err[:300])
-    record_llm_failure(task, last_err)
+    record_llm_failure(task, last_err, last_kind)
     return ""
 
 

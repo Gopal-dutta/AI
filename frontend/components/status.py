@@ -209,17 +209,55 @@ def completion_summary() -> None:
 
 
 # ── Installation health ──────────────────────────────────────────────────────
+# What a failed AI call MEANS (the backend's router.FAILURE_KINDS) and what fixes it. A call
+# this application's own spending limit refused never reached the AI provider.
+AI_FAILURE_TEXT = {
+    "SPENDING_LIMIT": ("refused before sending by this application's spending limit",
+                       "raise CLAUDE_BUDGET_USD in .env and restart the backend (or reset "
+                       "storage/credit_spend.json once the provider balance is confirmed)"),
+    "AUTHENTICATION": ("rejected by the AI provider: the API key is missing or invalid",
+                       "correct the API key in .env and restart the backend"),
+    "QUOTA_EXCEEDED": ("refused by the AI provider: the account's quota or credit is used up",
+                       "add credit / raise the usage limit in the provider's billing console"),
+    "RATE_LIMITED": ("rate-limited by the AI provider", "wait a few minutes"),
+    "TIMEOUT": ("not answered by the AI provider in time", "try again later"),
+    "NETWORK": ("not delivered: the AI provider could not be reached", "check the network connection"),
+    "CONTEXT_TOO_LONG": ("refused by the AI provider: the request is too long", "report this case to support"),
+    "PROVIDER_ERROR": ("refused by the AI provider with an error", "see the backend log"),
+    "EMPTY_RESPONSE": ("answered by the AI provider with no text", "try again"),
+    "MALFORMED_RESPONSE": ("answered by the AI provider with an unreadable reply", "try again"),
+}
+
+
+def ai_failure_lines(kinds) -> list:
+    """'<what happened>: <what fixes it>' for each failure kind (a reason such as
+    'SPENDING_LIMIT:NOT_SENT' counts as its kind), most decisive first."""
+    seen = []
+    for k in kinds or ():
+        k = str(k or "").split(":")[0]
+        if k and k not in seen:
+            seen.append(k)
+    order = list(AI_FAILURE_TEXT)
+    seen.sort(key=lambda k: order.index(k) if k in order else len(order))
+    return ["%s — %s" % AI_FAILURE_TEXT[k] if k in AI_FAILURE_TEXT else k for k in seen]
+
+
 def degraded_banner() -> None:
     """Only shown when the backend reports failed AI calls — otherwise silent."""
     health = get_health()
     if not health.get("degraded"):
         return
+    kinds = health.get("llm_failure_kinds") or {}
+    by_kind = ", ".join("%s %s" % (n, k.replace("_", " ").lower()) for k, n in kinds.items())
     st.markdown(
         f'<div class="banner banner-err">AI calls have failed this session '
-        f'({esc(health.get("llm_failures", 0))}). Narrative sections may be '
-        f'blank — check the credit balance before sending the report.</div>',
+        f'({esc(health.get("llm_failures", 0))}{": " + esc(by_kind) if by_kind else ""}). '
+        f'Extraction or narrative sections may be incomplete.</div>',
         unsafe_allow_html=True)
-    if health.get("last_llm_error"):
+    lines = ai_failure_lines(kinds)
+    if lines:
+        st.caption(" · ".join(lines))
+    elif health.get("last_llm_error"):
         st.caption(str(health["last_llm_error"])[:180])
 
 
@@ -230,19 +268,27 @@ def system_panel() -> None:
     cr = get_credits()
     health = get_health()
     label = "System"
+    capped = bool(cr) and "error" not in cr and cr.get("budget_cap_enabled", True)         and cr.get("budget_usd") is not None
     if cr and "error" not in cr:
-        label = f"System · ${cr.get('left_usd', 0):.2f} left"
+        label = (f"System · ${cr.get('left_usd') or 0:.2f} left" if capped
+                 else "System · no internal spending cap")
     with st.expander(label, expanded=False):
         if "error" in cr:
             st.caption("Credit status unavailable.")
         else:
             c1, c2 = st.columns(2)
-            c1.metric("Budget", f"${cr.get('budget_usd', 0):.2f}")
-            c2.metric("Remaining", f"${cr.get('left_usd', 0):.2f}")
+            if capped:
+                c1.metric("Internal cap", f"${cr.get('budget_usd') or 0:.2f}")
+                c2.metric("Under cap", f"${cr.get('left_usd') or 0:.2f}")
+            else:
+                c1.metric("Internal cap", "Disabled")
+                c2.metric("Estimated usage", f"${cr.get('spent_usd') or 0:.2f}")
+            st.caption("Estimated from provider-reported tokens at configured rates -- "
+                       "not the AI provider's account balance, which is not read here.")
             if cr.get("exhausted"):
-                banner("Credit budget exhausted — AI calls are blocked.", "err")
+                banner("Internal spending cap reached — AI calls are blocked before sending.", "err")
             elif cr.get("low"):
-                banner("Credit balance is low (under $1).", "warn")
+                banner("Under $1 left before the internal spending cap.", "warn")
 
         mode = health.get("mode", "local")
         if mode == "cloud":

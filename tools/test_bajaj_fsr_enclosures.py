@@ -14,7 +14,7 @@ Offline, synthetic, zero network.
      loaded by the Builder's own rules across a Re-Extract; DOCX / PDF numbering and parity
   F  the AKG seal beside 'Authorised Signatory' and the firm's line: the template's geometry, the DOCX
      anchor and unsplittable sign-off row, the PDF offsets, a long narrative / expanded tables / a long
-     enclosure list, never on a draft, once on a FINAL issue, never on the voucher; the Word rendering
+     enclosure list, once on EVERY issue (draft and FINAL alike), never on the voucher; the Word rendering
      (BFSR_WORD=0 skips it -- a skip is printed, never counted as a pass)
   G  the insurer safeguard: only an affirmative, documented confirmation that the policy IS the
      template insurer's issues the format FINAL; acknowledgement / another insurer / no evidence never
@@ -25,6 +25,14 @@ from a generated report.
 Run: venv\\Scripts\\python.exe tools\\test_bajaj_fsr_enclosures.py
 """
 from __future__ import annotations
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 
 import copy
 import io
@@ -347,12 +355,13 @@ COMPLETE = {"bfsr_report_received_date": "28-10-2026", "bfsr_cc_limit": "Nil (as
             "insured's cooperation.", "bfsr_surveyor_name": "Q. Surveyor (fictional)"}
 
 # E1 all at once (the template's own insurer): the documents relied upon, from the synthetic sources --
-# the appointment mail (the appointment date), the claim form (the insured's formal claim), the policy
-# schedule (risk location, occupancy, Sum Insured), both JIRs (place, items, narrative, water level),
-# the plant manager's statement (attributed testimony) and the cancelled cheque (bank details)
-EXPECT = ["Surveyor Appointment Email", "Claim Form", "Insurance Policy Copy", "Joint Inspection Reports",
-          "Eyewitness Statement", "Cancelled Cheque Copy"]
-EXPECT_SRC = {"Surveyor Appointment Email": ["01-Appointment mail.txt"], "Claim Form": ["07-Claim form.txt"],
+# the claim form (the insured's formal claim), the policy schedule (risk location, occupancy, Sum
+# Insured), both JIRs (place, items, narrative, water level), the plant manager's statement (attributed
+# testimony) and the cancelled cheque (bank details). The appointment mail is no enclosure: the
+# appointment date is the case record's survey date, nothing printed rests on the mail (2026-11-03).
+EXPECT = ["Claim Form", "Insurance Policy Copy", "Joint Inspection Reports", "Eyewitness Statement",
+          "Cancelled Cheque Copy"]
+EXPECT_SRC = {"Claim Form": ["07-Claim form.txt"],
               "Insurance Policy Copy": ["02-Policy schedule.txt"],
               "Joint Inspection Reports": ["03-JIR first visit.txt", "06-JIR second visit.txt"],
               "Eyewitness Statement": ["04-Statement of plant manager.txt"],
@@ -438,7 +447,7 @@ BF.prepare(sid_b)
 _pf, b1 = builder_open(sid_b)
 first = F.parse_enclosures(b1.get(K))
 check("E3 the first batch (no claim form, one JIR): its own documents only, singular JIR",
-      first == ["Surveyor Appointment Email", "Insurance Policy Copy", "Joint Inspection Report", "Eyewitness Statement",
+      first == ["Insurance Policy Copy", "Joint Inspection Report", "Eyewitness Statement",
                 "Cancelled Cheque Copy"], first)
 MINE = ["Insurance Policy Copy", "Surveyor Appointment Email", "Joint Inspection Report",
         "Cancelled Cheque (Qzpur Co-operative Bank)", "Fire Brigade Certificate"]
@@ -619,9 +628,12 @@ check("F2 DOCX FINAL: the seal is anchored IN the 'Authorised Signatory' paragra
       and so[2] == t_h and so[3] == t_v - 3 * FR.SEAL_LINE_EMU and so[4] == t_ext, so)
 check("F2 ... exactly one seal, the template's own image", seals(g_fin["docx_path"]) == (1, True))
 dr = signoff(g_a["docx_path"])
-check("F3 a draft: no seal picture and no seal image in the file; the signatory line itself intact",
-      seals(g_a["docx_path"]) == (0, False) and dr and dr[0] and dr[1] == "" and
-      "Authorised Signatory  : " + "_" * 40 in g_a["docx"], (seals(g_a["docx_path"]), dr))
+check("F3 a draft (%s): the same one seal, anchored in the signatory paragraph exactly as a FINAL issue's, the "
+      "signatory line intact, the release state still a draft" % (g_a["report"].get("release") or {}).get("state"),
+      seals(g_a["docx_path"]) == (1, True) and dr == so and
+      "Authorised Signatory  : " + "_" * 40 in g_a["docx"]
+      and str((g_a["report"].get("release") or {}).get("state") or "").startswith("DRAFT"),
+      (seals(g_a["docx_path"]), dr))
 
 # the seal's top against the signatory line's TEXT top, as the template's own Word rendering prints it: the
 # template's offset re-expressed against that line, less the gap from the line's top to its glyphs (Calibri
@@ -679,7 +691,8 @@ geo_fin = geometry(g_fin["pdf_path"], PDF_BM)
 ok, det = seal_ok(geo_fin, "pdf")
 check("F4 PDF FINAL: one seal, right of 'Authorised Signatory' and the firm's line, spanning both at the template's "
       "vertical place and size, on their page, over no text / border / footer", ok, det)
-check("F4 PDF draft: no seal drawn", not geometry(g_a["pdf_path"], PDF_BM)["seals"])
+ok, det = seal_ok(geometry(g_a["pdf_path"], PDF_BM), "pdf draft")
+check("F4 PDF draft: the same one seal at the same place beside both lines", ok, det)
 
 # F5 reflow: a long Nature & Extent, an expanded assessment table and a long enclosure list
 LONG = copy.deepcopy(g_fin["model"])
@@ -692,6 +705,10 @@ LONG["adjustment"]["rows"] = [{"c1": "Item %d" % i, "c2": "%d Nos" % i, "c3": "1
 LONG["enclosures"] = ["Enclosure document number %d" % i for i in range(1, 26)]
 tmp = Path(tempfile.mkdtemp(prefix="bfsr_encl_"))
 variants = {"long": LONG}
+DLONG = copy.deepcopy(g_a["model"])                      # the same expansion on a DRAFT (open entries, conflicts)
+for _k in ("values", "adjustment", "enclosures"):
+    DLONG[_k] = copy.deepcopy(LONG[_k])
+variants["draft_long"] = DLONG
 SHIFTS = list(range(0, 31, 3))        # the sign-off pushed down, line by line, across a page boundary
 for shift in SHIFTS:
     v = copy.deepcopy(g_fin["model"])
@@ -873,10 +890,10 @@ if ins:
           getattr(e3, "detail", None))
     d_ack = gen(sid_b, dict(gb, _conflict_confirmations=mk(basis="ACKNOWLEDGED_UNRESOLVED", confirmed_value="")))
     rel = d_ack["report"].get("release") or {}
-    check("G2 the draft with an acknowledgement: unsigned, the insurer an open FINAL blocker in its release record",
-          rel.get("seal_applied") is False and any(b.get("code") == "FSR_INSURER_UNRESOLVED"
-                                                   for b in rel.get("fsr_blockers") or [])
-          and seals(d_ack["docx_path"]) == (0, False), rel.get("fsr_blockers"))
+    check("G2 the draft with an acknowledgement: still a draft (stamped), the insurer an open FINAL blocker in its "
+          "release record", rel.get("seal_applied") is True and rel.get("state") != "FINAL"
+          and any(b.get("code") == "FSR_INSURER_UNRESOLVED" for b in rel.get("fsr_blockers") or [])
+          and seals(d_ack["docx_path"]) == (1, True), rel.get("fsr_blockers"))
     g_ok = gen(sid_b, dict(gb, _conflict_confirmations=mk()), finalize=True)
     check("G2 the template's insurer confirmed in writing, documented and attributed: FINAL, sealed",
           (g_ok["report"].get("release") or {}).get("state") == "FINAL" and g_ok["report"]["release"].get("seal_applied")
@@ -887,8 +904,8 @@ check("G3 a policy of the template's own insurer needs no confirmation (E5 issue
 sid_unknown = BF.fresh_sid("encl_unknown_insurer")
 g_unknown = BF.build_case(sid_unknown, insurer="General Insurance Company")
 unknown_release = g_unknown["report"].get("release") or {}
-check("G4 no insurer identity on record: draft remains possible, unsigned, with an explicit identity blocker",
-      unknown_release.get("seal_applied") is False
+check("G4 no insurer identity on record: draft remains possible (stamped, not FINAL), with an explicit identity blocker",
+      unknown_release.get("seal_applied") is True and unknown_release.get("state") != "FINAL"
       and unknown_release.get("insurer_check", {}).get("status") == "unknown"
       and any(b["code"] == "FSR_INSURER_UNCONFIRMED" for b in unknown_release.get("fsr_blockers") or []),
       unknown_release.get("fsr_blockers"))

@@ -459,7 +459,8 @@ def build_affected_items_spec(value: Any) -> str:
         line = _item_line(r)
         if not line:
             continue
-        cat = r["category"]
+        from backend.rag.affected_items import group_heading
+        cat = group_heading(r["category"])        # a form's field / section label heads no group
         if cat and cat != seen_cat:
             out.append(f"<b>{cat}</b>")
             seen_cat = cat
@@ -3290,7 +3291,7 @@ _FIRE_TIME_ORDER = ["JIR", "STATEMENT", "POLICE", "GENERAL", "INTIMATION", "INVO
 # The intimation states the time the loss was REPORTED as; a statement, the time it was noticed.
 _FIRE_INTIMATED_ORDER = ["INTIMATION", "GENERAL", "POLICY", "POLICE", "JIR", "MOM", "STATEMENT"]
 _FIRE_TIME_IN_TEXT = re.compile(
-    r"(?:(?:approx\.?|approximately|about|around|at)\s*)?\b\d{1,2}(?:[:.]\d{2})?\s*"
+    r"(?:(?:approx\.?|approximately|about|around|at)\s*)?(?<![\d:.])\b\d{1,2}(?:[:.]\d{2}){0,2}\s*"
     r"(?:a\.?\s?m\b\.?|p\.?\s?m\b\.?|hrs\b\.?|hours\b)", re.I)
 _FIRE_STOCK_KEYS = (("stock_total_value", "fire_stock_total"),
                     ("stock_damaged_value", "fire_stock_damaged"),
@@ -3321,9 +3322,14 @@ def _amount_value(v: Any) -> Optional[int]:
     if not m:
         return None
     try:
-        return int(round(float(m.group(0).replace(",", ""))))
+        n = float(m.group(0).replace(",", ""))
     except ValueError:
         return None
+    # a figure stated in lakh / crore ('12 lakh', 'Rs. 1.2 crore') is that many rupees, never 12
+    sc = re.match(r"\s*(lakhs?|lacs?|crores?|cr)\b", str(v or "")[m.end():], re.I)
+    if sc:
+        n *= 10000000 if sc.group(1).lower().startswith("c") else 100000
+    return int(round(n))
 
 
 def fire_si_counted(rows: List[Dict[str, Any]]) -> List[bool]:
@@ -3331,8 +3337,17 @@ def fire_si_counted(rows: List[Dict[str, Any]]) -> List[bool]:
     an earlier printed row of the SAME section (a deeper level) is part of that
     row -- a sub-limit or a component -- and is not counted twice."""
     flags, stack, prev_sec = [], [], None
+    from backend.rag.policy_particulars import _REFERENCE_ROW_RE
+    ref_secs = {_norm_name(r.get("section")) for r in rows or []
+                if isinstance(r, dict) and _REFERENCE_ROW_RE.match(str(r.get("description") or ""))
+                and _amount_value(r.get("amount")) is not None}
     for r in rows or []:
         sec = _norm_name(r.get("section"))
+        if ref_secs and sec not in ref_secs:
+            # an annexure's own row beside the schedule row that refers to it: a
+            # component / allocation of that policy-level figure, never added to it
+            flags.append(False)
+            continue
         # A new section label starts a new scope -- unless the row still sits
         # under a printed parent: a SECTION row (level 0) scopes every deeper
         # row after it, and a row whose section label NAMES a printed row
@@ -3455,10 +3470,53 @@ def _fire_locations(repo: Dict[str, Any], fields: Dict[str, str],
         same(sp(c["value"]), repair), _fire_loc_rank(str(c["value"])),
         _FIRE_LOSS_LOC_ORDER.index(c.get("doc_type"))
         if c.get("doc_type") in _FIRE_LOSS_LOC_ORDER else 99))
-    surv_c = sorted(_cands("place_held_at"), key=by_addr)
+    from backend.rag.evidence_reconcile import document_reliability as _drel
+    _rel0 = _drel(repo, case_record)
+    _ok = lambda c: bool((_rel0.get(str(c.get("source") or "")) or {}).get("reliable", True))
+    variants: List[Dict[str, str]] = []
+    for i, c in enumerate(loss_c):
+        if _ok(c):
+            continue
+        for o in loss_c:
+            if o is not c and _ok(o) and _place_variant(str(c["value"]), str(o["value"])):
+                variants.append({"from": sp(c["value"]), "to": sp(o["value"]),
+                                 "source": str(c.get("source") or ""), "by": str(o.get("source") or "")})
+                loss_c[i] = dict(c, value=o["value"])
+                break
+    # CANONICAL ENTITY (FIRE-1 real-document correction): an OCR transcription that misreads the
+    # insured's / insurer's name inside a place reading ('Madhvi Traders, Plot 4 ...' for the
+    # canonical 'Madhavi Traders') prints the canonical name; the reading as transcribed stays in
+    # provenance and is named to the surveyor -- never printed as the premises name.
+    from backend.rag.entity_reconcile import canonicalize_text as _canon
+    _ent_notes: List[str] = []
+
+    def _canon_cand(c):
+        recs = (_rel0.get(str(c.get("source") or "")) or {}).get("entity_misreadings") or []
+        v = str(c.get("value") or "")
+        nv = v
+        for e in recs:
+            nv, ch = _canon(nv, [(e["misread"], e["canonical"])], e.get("context") or [])
+            if ch:
+                _ent_notes.append("ENTITY_VARIANT_RECONCILED: %s reads the %s name as '%s' where the case record "
+                                  "and the other sources read '%s' - the canonical name is used, verify against "
+                                  "the source" % (c.get("source"), e.get("entity"), str(e.get("read_as") or "").replace(";", ","),
+                                                  str(e.get("canonical_value") or "").replace(";", ",")))
+        return dict(c, value=nv, read_as=v) if nv != v else c
+    loss_c = [_canon_cand(c) for c in loss_c]
+    # OUR survey site never comes from ANOTHER party's record: a place another party's report
+    # says ITS inspection was held at (an earlier firm's report, an OEM / repairer visit, a
+    # policy-typed annexure) is that party's event (survey_record_role, by role and CONTENT;
+    # a survey note the classifier left GENERAL is still read)
+    from backend.rag.narrative_guard import passages_from_bundle as _pfb
+    _dtext: Dict[str, str] = {}
+    for _d, _p, _t in _pfb(str(repo.get("_cache_bundle") or "")):
+        _dtext[_d] = (_dtext.get(_d, "") + "\n" + str(_t or ""))[:20000]
+    _dt = lambda c: str(c.get("doc_type") or (repo.get("doc_types") or {}).get(c.get("source")) or "").upper()
+    _not_ours = lambda c: survey_record_role(_dt(c), _dtext.get(str(c.get("source") or ""), "")) == "other"
+    surv_c = sorted([_canon_cand(c) for c in _cands("place_held_at") if not _not_ours(c)], key=by_addr)
     # every site a meeting record lists the survey at (a survey held at two sites names both)
     for c in repo_get_all(repo, "survey_locations"):
-        if c.get("source") in schedule or not isinstance(c.get("value"), list):
+        if c.get("source") in schedule or not isinstance(c.get("value"), list) or _not_ours(c):
             continue
         for v in c["value"]:
             if str(v or "").strip() and not any(sp(v) == sp(x.get("value")) for x in surv_c):
@@ -3487,7 +3545,11 @@ def _fire_locations(repo: Dict[str, Any], fields: Dict[str, str],
     # (doc_loss vs survey is deliberately not compared: two addresses in one
     # town share a PIN, and location_match treats a shared PIN as identity.)
     note, src, place = "", None, recorded or doc_loss
-    if recorded and doc_loss and not same(recorded, doc_loss):
+    if recorded and doc_loss and not same(recorded, doc_loss) and is_sublocation(doc_loss):
+        # an area inside the premises the case record names: the same place, stated finer
+        src = str(loss_c[0].get("source") or "")
+        place = "%s, %s" % (doc_loss.rstrip(" ,"), recorded)
+    elif recorded and doc_loss and not same(recorded, doc_loss):
         why = ("where the survey was held" if same(recorded, survey) else
                "where the property was sent for repair" if same(recorded, repair) else "")
         if why:
@@ -3523,7 +3585,11 @@ def _fire_locations(repo: Dict[str, Any], fields: Dict[str, str],
         extra = {t for t in set(_tokens(_LANDMARK_RE.sub(" ", x))) - mine
                  if not any(_word_variant(t, p) for p in mine)}
         return x if extra else ""
-    note = "; ".join([n for n in [note] + held_notes if n])
+    held_notes += ["FIRE_LOCATION_VARIANT: %s reads the place of loss as '%s' - an unreliable transcription "
+                   "of the reading '%s' (%s), which is used - verify against the source"
+                   % (v["source"], v["from"].replace(";", ","), v["to"].replace(";", ","), v["by"])
+                   for v in variants]
+    note = "; ".join([n for n in [note] + held_notes + list(dict.fromkeys(_ent_notes)) if n])
     _doc = (doc_loss,) if doc_loss and not same(doc_loss, repair) else ()
     # every recorded survey site that is not the place of loss (a store the damaged property
     # was taken to, a second site): each named, never only the first
@@ -3533,6 +3599,85 @@ def _fire_locations(repo: Dict[str, Any], fields: Dict[str, str],
         if e and not any(same(e, x) for x in sites):
             sites.append(e)
     return (place if src else ""), " and ".join(sites), elsewhere(repair, ()), note, src
+
+
+_SUBLOC_WORDS = frozenset((
+    "area areas utility utilities plant shed room section department dept unit floor godown store stores "
+    "yard bay hall workshop panel dg etp stp wtp boiler house compressor basement ground first second "
+    "third terrace roof premises factory site production line building block office warehouse the of in "
+    "at insured insureds s inside within main rear front side process processing packing packaging "
+    "storage pump substation transformer yard canteen lab laboratory").split())
+
+
+# Document roles that never record OUR survey: a contract, an intimation, a bill, a police
+# record or a witness statement can print a date or a place, never our attendance.
+NOT_OUR_SURVEY_TYPES = frozenset(("POLICY", "ENDORSEMENT", "INTIMATION", "INVOICE", "POLICE", "STATEMENT"))
+OUR_SURVEY_TYPES = frozenset(("JIR", "MOM", "SURVEY"))
+# Another party's inspection, by CONTENT: an OEM / repairer service record, or another
+# surveyor's loss advice / survey report (ours carries the AKG name).
+_SERVICE_REPORT_RE = re.compile(r"\b(?:service\s+(?:report|engineer|call)|job\s+card|breakdown\s+call|"
+                                r"field\s+service|warranty\s+(?:inspection|claim)|repair\s+report)\b", re.I)
+_LOSS_ADVICE_RE = re.compile(r"\b(?:(?:interim|immediate|preliminary)\s+loss\s+advice|"
+                             r"(?:preliminary|final)\s+survey\s+report)\b", re.I)
+_AKG_RE = re.compile(r"\bAKG\b", re.I)
+
+
+def survey_record_role(doc_type: str = "", text: str = "", roles=()) -> str:
+    """'ours' / 'other' / 'unknown': whether a document can be OUR survey record.
+
+    OUR record: a JIR / minutes / survey record (classified type), or a document whose own
+    text records what was physically verified during our visit (narrative_guard, by content).
+    ANOTHER party's: a role that never records our survey, or content that is an OEM /
+    repairer service record or another surveyor's loss advice. `roles`: the fact's own
+    content roles (source_roles) where no type is known -- a source carrying the CONTRACT's
+    content and no meeting record (an earlier firm's report quoting the policy) is not ours.
+    A file name decides nothing and an untyped document with no signal is 'unknown' -- its
+    recorded survey site is still read (it never establishes attendance on its own, a bare
+    date being no visit)."""
+    t = str(doc_type or "").upper()
+    rs = {str(r).upper() for r in roles or ()}
+    if t in OUR_SURVEY_TYPES or (not t and "MEETING_RECORD" in rs):
+        return "ours"
+    if not t and "POLICY_CONTRACT" in rs:
+        return "other"
+    if text:
+        from backend.rag.narrative_guard import _records_our_verification
+        if t not in NOT_OUR_SURVEY_TYPES and _records_our_verification(text):
+            return "ours"
+    if t in NOT_OUR_SURVEY_TYPES:
+        return "other"
+    if text and (_SERVICE_REPORT_RE.search(text) or (_LOSS_ADVICE_RE.search(text) and not _AKG_RE.search(text))):
+        return "other"
+    return "unknown"
+
+
+def is_sublocation(v: str) -> bool:
+    """A place reading that is an AREA INSIDE premises (utilities area, plant room, shed,
+    'near ETP' ...) and carries no address of its own: no number, no place name."""
+    v = str(v or "")
+    if not v.strip() or re.search(r"\d", v):
+        return False
+    toks = re.findall(r"[a-z]+", _LANDMARK_RE.sub(" ", v).lower())
+    return bool(toks) and len(toks) <= 6 and all(t in _SUBLOC_WORDS for t in toks)
+
+
+def _place_variant(a: str, b: str) -> bool:
+    """Two readings of one place differing ONLY in one alphabetic word misread by one
+    letter ('Near FTP' / 'Near ETP'); numbers never vary."""
+    ta, tb = re.findall(r"[a-z0-9]+", a.lower()), re.findall(r"[a-z0-9]+", b.lower())
+    if len(ta) != len(tb) or len(ta) < 2:
+        return False
+    diff = [(x, y) for x, y in zip(ta, tb) if x != y]
+    return (len(diff) == 1 and diff[0][0].isalpha() and diff[0][1].isalpha()
+            and len(diff[0][0]) == len(diff[0][1])
+            and sum(p != q for p, q in zip(*diff[0])) == 1)
+
+
+def location_variants(note_text: str) -> List[Tuple[str, str]]:
+    """(misread, reading) pairs named by FIRE_LOCATION_VARIANT notes."""
+    return [(m.group(1), m.group(2)) for m in re.finditer(
+        r"FIRE_LOCATION_VARIANT: \S+ reads the place of loss as '([^']+)' - an unreliable "
+        r"transcription of the reading '([^']+)'", str(note_text or ""))]
 
 
 _LANDMARK_RE = re.compile(r"\b(?:near|opp(?:osite)?\.?|behind|beside|adjacent\s+to|next\s+to|"
@@ -3839,6 +3984,12 @@ def reconcile_facts(repo: Dict[str, Any], fields: Dict[str, str],
     notes += ["AMOUNT_UNVERIFIED: %s read as %s from %s - %s - requires confirmation"
               % (u.get("field"), u.get("value"), u.get("source"), str(u.get("reason") or "").replace(";", ","))
               for u in _json_or(fields.get(ER.UNVERIFIED_AMOUNTS_KEY)) or [] if isinstance(u, dict)]
+    # a date a claim document writes with the date of loss's day / month but another YEAR: kept as
+    # written (quotations never rewritten), named for review -- any profile, any document
+    from backend.rag.evidence_normalize import year_conflicts
+    notes += ["DATE_YEAR_REVIEW: %s writes the date %s - its year differs from the date of loss on record "
+              "(%s) - the source is kept as written, confirm the date" % (y["document"], y["written"], y["canonical_year"])
+              for y in year_conflicts(_passages, fields.get("date_of_loss"))]
     for _key, _val in ((ER.IDENTIFIER_KEY, _ids), (ER.EVENT_KEY, _events)):
         if _val:
             fields[_key] = _json.dumps(_val, ensure_ascii=False)
@@ -4207,9 +4358,36 @@ def fill_fire_fields(repo: Dict[str, Any], fields: Dict[str, str],
     tl = sorted((c for c in _time_candidates if loss_time_supported(repo, c)),
                 key=lambda c: (_FIRE_TIME_ORDER.index(c.get("doc_type"))
                                if c.get("doc_type") in _FIRE_TIME_ORDER else 99))
+    # FIRE-1 real-document correction: readings no clause places (a form cell, a paraphrase) that
+    # independently agree -- '10 PM', 'about 10:00 PM', '2200 hrs' -- with no incompatible reading
+    # and none placed in a meeting / survey clause corroborate one time of loss; compatible
+    # readings are never a conflict. Only a reading INCOMPATIBLE with the chosen time (or one
+    # placed elsewhere) is named.
+    from backend.rag.fact_semantics import loss_time_context
+    from backend.rag.evidence_normalize import time_relation, DIFFERENT, UNKNOWN as _TU
+    _ctx = {id(c): loss_time_context(repo, c) for c in _time_candidates}
+    if not tl:
+        _unpl = [c for c in _time_candidates if _ctx[id(c)] == "unplaced"]
+        if len({str(c.get("source") or "") for c in _unpl}) >= 2 and not any(
+                _ctx[id(c)] == "other" for c in _time_candidates) and all(
+                time_relation(a["value"], b["value"]) not in (DIFFERENT, _TU) for a in _unpl for b in _unpl):
+            tl = sorted(_unpl, key=lambda c: (_FIRE_TIME_ORDER.index(c.get("doc_type"))
+                                              if c.get("doc_type") in _FIRE_TIME_ORDER else 99))
+            from backend.rag.evidence_normalize import parse_time as _pt
+            _t0 = _pt(tl[0]["value"])
+            _disp = tl[0]["value"]
+            if _t0 and _t0["meridiem_known"]:
+                _h, _mi = divmod(_t0["minutes"], 60)
+                _disp = "%s%d:%02d %s" % ("Approximately " if _t0["approximate"] else "", (_h % 12) or 12, _mi,
+                                         "PM" if _h >= 12 else "AM")
+            tl = [dict(tl[0], value=_disp, read_as=tl[0]["value"],
+                       basis="corroborated by %d documents" % len({str(c.get("source") or "") for c in _unpl}))]
     _put("fire_time_of_loss", str(tl[0]["value"]).strip() if tl else "",
          tl[0] if tl else None)
-    if len(tl) != len(_time_candidates):
+    _withheld = [c for c in _time_candidates if c not in tl and not (tl and c.get("source") == tl[0].get("source")
+                                                                     and c.get("value") == tl[0].get("value"))]
+    _incompatible = [c for c in _withheld if not tl or time_relation(c["value"], tl[0]["value"]) in (DIFFERENT, _TU)]
+    if _incompatible and (tl or len(_withheld) > 1):
         fields['_coverage_notes'] = '; '.join(filter(None, [fields.get('_coverage_notes'),
             'FACT_CONFLICT: time of loss requires confirmation - unrelated event times were withheld']))
     # The time the loss was INTIMATED as (the claim intimation's "date of loss ...
@@ -4476,7 +4654,7 @@ def _fire_source_item_rows(repo: Dict[str, Any], fields: Dict[str, Any],
         conds = [c for k, c in enumerate(conds) if (k == 0 and cond) or not any(
             k != j and _stems[k] and (_stems[k] < _stems[j] or (_stems[k] == _stems[j] and j < k))
             for j in range(len(conds)))]
-        joined = "; ".join(c[:1].upper() + c[1:] for c in conds)
+        joined = "; ".join(c[:1].upper() + c[1:].rstrip(". ") for c in conds)
         row = {"row_id": "%s#%d" % (src, i + 1), "source_document": src, "source_page": pages,
                "source_index": i + 1, "group": cat, "item": name,
                "specification": g("specification", "spec", "model", "make_model"),
@@ -4543,7 +4721,85 @@ def _fire_source_item_rows(repo: Dict[str, Any], fields: Dict[str, Any],
                 extra_row["supplementary_component"] = True
                 out.append(extra_row)
                 identities.append(words)
+    if include_supplementary:
+        for row in out:
+            st = equipment_status(repo, row, _schedule_docs(repo))
+            if st:
+                row["equipment_status"], row["equipment_status_basis"] = st
+                row["condition"] = st[0] + (". Recorded condition: " + row["condition"] if row.get("condition") else "")
     return out
+
+
+# The equipment ROLE every claim document records for a row's item (extraction
+# `equipment_role`): an original part reported / found damaged, a part SUPPLIED for the
+# repair (replacement / conversion), or a part recorded sound. A part bought for the repair
+# is never an originally damaged item because a list names it.
+_EQUIP_STOP = {"with", "and", "the", "of", "for", "new", "old", "a", "an", "set", "nos", "no"}
+_CONVERSION_RE = re.compile(r"conver|upgrad|modif|retrofit|kit", re.I)
+_INSTALL_RE = re.compile(r"adapt|o[\s-]?ring|gasket|fitting|bracket|accessor|bolt|clamp|seal", re.I)
+
+
+def _equip_tokens(name: str) -> set:
+    n = re.sub(r"([a-z])\s+(\d)", r"", str(name or "").lower())
+    out = set()
+    for t in re.findall(r"[a-z0-9]+", n):
+        if t in _EQUIP_STOP or len(t) < 2:
+            continue
+        out.add(t.replace("o", "0") if re.search(r"\d", t) else t[:5])
+    return out
+
+
+def _equip_same(a: str, b: str) -> bool:
+    """One item named twice ('Harness Engine' / 'Engine Harnes', 'PS0601 conversion kit' /
+    'PSO601'): every token of the shorter name is in the longer one (stem / one misread
+    letter / O-for-0 in an identifier)."""
+    ta, tb = _equip_tokens(a), _equip_tokens(b)
+    if not ta or not tb:
+        return False
+    short, long_ = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
+
+    def has(t):
+        return t in long_ or any(len(t) == len(u) >= 3 and t.isalpha() and u.isalpha()
+                                 and sum(x != y for x, y in zip(t, u)) == 1 for u in long_)
+    return all(has(t) for t in short)
+
+
+def equipment_status(repo: Dict[str, Any], row: Dict[str, Any], schedule: set
+                     ) -> Optional[Tuple[str, List[Dict[str, str]]]]:
+    """(label, basis) of an affected-item row from the equipment roles the claim documents
+    record for the same item, or None when no document records a role. Labels:
+    original component confirmed damaged / reported defective, replacement component,
+    conversion or modification component, associated installation component, condition
+    not established. Nothing is removed or counted twice."""
+    name = str(row.get("item") or "")
+    basis = []
+    for c in repo_get_all(repo, "item_quantities"):
+        if c.get("source") in schedule or not isinstance(c.get("value"), list):
+            continue
+        for r in c["value"]:
+            if isinstance(r, dict) and _equip_same(name, str(r.get("item") or "")):
+                role = str(r.get("equipment_role") or "").upper()
+                if role:
+                    basis.append({"document": str(c.get("source") or ""), "item": str(r.get("item") or ""),
+                                  "role": role, "verification": str(r.get("verification_status") or "").upper(),
+                                  "condition": str(r.get("condition") or "")})
+    roles = {b["role"] for b in basis}
+    # Only where a part SUPPLIED for the repair is recorded for this item does the role need
+    # stating: elsewhere (an ordinary damage list) the row's presentation is left alone --
+    # a same-named item in another place recorded sound is a different item, not a dispute.
+    if "REPLACEMENT" not in roles:
+        return None
+    names = name + " " + " ".join(b["item"] for b in basis)
+    if "ORIGINAL_DAMAGED" not in roles:
+        kind = ("Conversion / modification component" if _CONVERSION_RE.search(names) else
+                "Associated installation component" if _INSTALL_RE.search(name) else
+                "Replacement component")
+        return kind + " (supplied for the repair; not an original damaged part)", basis
+    if "UNAFFECTED" in roles:
+        return ("Condition not established (reported damaged; recorded as checked OK at another "
+                "inspection); replaced during repair", basis)
+    # never 'confirmed' from a document's wording: a reported defect stays reported
+    return "Original component reported defective; replaced during repair", basis
 
 
 ATTENDEES_KEY = "_survey_attendees"
@@ -4723,7 +4979,8 @@ def statement_detection(repo: Dict[str, Any]) -> List[Dict[str, Any]]:
 # An appointment of the surveyor in a mail's own words ('we hereby appoint you to
 # carry out the survey'); the mail header's Sent / Date line dates it.
 _APPOINT_RE = re.compile(r"\b(?:hereby\s+)?(?:appoint(?:ed|ing)?|depute[ds]?|assign(?:ed)?|"
-                         r"nominat(?:e|ed))\s+(?:you|m/s\.?|akg|the\s+surveyor|your\s+(?:firm|office))\b",
+                         r"nominat(?:e|ed))\s+(?:you|m/s\.?|akg|the\s+surveyor|your\s+(?:firm|office))\b|"
+                         r"\byou\s+(?:are|have\s+been)\s+(?:hereby\s+)?(?:appointed|deputed|assigned|nominated)\b",
                          re.I)
 _MAIL_FROM_RE = re.compile(r"(?im)^\s*from\s*:")
 _MAIL_DATE_RE = re.compile(r"(?im)^\s*(?:sent|date)\s*:\s*\n?\s*([^\n]{6,70})")
@@ -4800,6 +5057,27 @@ def incident_locations(repo: Dict[str, Any]) -> List[Dict[str, Any]]:
             continue
         out.append({"document": str(c.get("source") or ""), "value": v,
                     "doc_type": str(c.get("doc_type") or ""), "pages": str(c.get("pages") or "")})
+    # an unreliable transcription's reading that is one misread letter of a reliable
+    # document's reading of the same place ('Near FTP' / 'Near ETP') is that reading
+    # (_fire_locations names it FIRE_LOCATION_VARIANT) -- never a second incident site
+    try:
+        from backend.rag.evidence_reconcile import document_reliability
+        rel = document_reliability(repo, None)
+        from backend.rag.entity_reconcile import canonicalize_text as _canon
+        for r in out:
+            for e in (rel.get(r["document"]) or {}).get("entity_misreadings") or []:
+                nv, ch = _canon(r["value"], [(e["misread"], e["canonical"])], e.get("context") or [])
+                if ch:
+                    r.setdefault("read_as", r["value"])
+                    r["value"] = nv
+        good = [r for r in out if (rel.get(r["document"]) or {}).get("reliable", True)]
+        for r in out:
+            if not (rel.get(r["document"]) or {}).get("reliable", True):
+                o = next((g for g in good if _place_variant(r["value"], g["value"])), None)
+                if o:
+                    r["read_as"], r["value"] = r["value"], o["value"]
+    except Exception:
+        pass
     return out
 
 
@@ -4958,6 +5236,76 @@ def untranslated_item_rows(repo: Dict[str, Any]) -> List[Dict[str, Any]]:
     return list(out.values())
 
 
+ORDER_AMOUNTS_KEY = "_order_amounts"
+_ORDER_NO_KEY_RE = re.compile(r"\b(?:p\.?\s*o\.?|purchase\s+order|work\s+order|w\.?\s*o\.?)\s*(?:no|number|#)", re.I)
+_ORDER_TOTAL_KEY_RE = re.compile(r"^\s*(?:sub[\s-]*total|total(?:\s+amount)?|grand\s+total|net\s+amount|"
+                                 r"taxable\s+(?:value|amount))\s*$", re.I)
+
+
+def order_amounts(repo: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Each PURCHASE / WORK ORDER's own amounts as its key/value record prints them (its
+    number, date and every total line, verbatim) -- an amount ROLE of its own: an order for
+    parts is never the insured's formal claim, an estimate or an assessment. Read only."""
+    out = []
+    for fn, d in ((repo or {}).get("documents") or {}).items():
+        kv = ((d or {}).get("fields") or {}).get("key_values")
+        if not isinstance(kv, dict):
+            continue
+        no = next((str(v) for k, v in kv.items() if _ORDER_NO_KEY_RE.search(str(k)) and str(v).strip()), "")
+        totals = [{"label": str(k), "amount": str(v)} for k, v in kv.items()
+                  if _ORDER_TOTAL_KEY_RE.match(str(k)) and re.search(r"\d", str(v))]
+        if no and totals:
+            out.append({"document": fn, "order_no": no,
+                        "date": str(kv.get("Date") or kv.get("date") or kv.get("PO Date") or ""),
+                        "totals": totals})
+    return out
+
+
+ENTITY_PROSE_KEYS = ("fire_circumstances", "fire_nature_extent", "fire_observations", "fire_pp_cause",
+                     "fire_semantic", "about_the_insured", "fire_construction", "fire_newspaper_police_report")
+ENTITY_PLACE_KEYS = ("fire_loss_location", "fire_survey_location", "fire_repair_location", "location_of_loss")
+
+
+def canonical_entities(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """FIRE-1 real-document correction, in place, idempotent: an OCR misreading of the insured's /
+    insurer's name (evidence_reconcile.entity_misreadings: one OCR-variant word against the
+    canonical entity the stronger sources agree on) is replaced by the canonical word in the
+    derived place fields and the MODEL-written prose -- only beside the rest of the entity's name.
+    API / manual values are never touched; the reading as transcribed stays in provenance
+    (`entity_reconciled`) and in one ENTITY_VARIANT_RECONCILED surveyor note per variant."""
+    from backend.rag.evidence_reconcile import document_reliability
+    from backend.rag.entity_reconcile import canonicalize_text
+    rel = document_reliability(repo, case_record(fields, prov))
+    recs: List[Dict[str, Any]] = []
+    for doc, r in rel.items():
+        for e in r.get("entity_misreadings") or []:
+            if e not in recs:
+                recs.append(dict(e, document=doc))
+    changed = []
+    for k in ENTITY_PLACE_KEYS + ENTITY_PROSE_KEYS:
+        v = fields.get(k)
+        if not isinstance(v, str) or not v.strip() or _is_protected(prov, k) or \
+                str((prov.get(k) or {}).get("source") or "") in ("user", "user_saved", "authorized_override"):
+            continue
+        nv = v
+        for e in recs:
+            nv, ch = canonicalize_text(nv, [(e["misread"], e["canonical"])], e.get("context") or [])
+            if ch:
+                changed.append({"key": k, "document": e["document"], "read_as": e["misread"], "canonical": e["canonical"]})
+        if nv != v:
+            fields[k] = nv
+            prov[k] = dict(prov.get(k) or {}, entity_reconciled=[c for c in changed if c["key"] == k])
+    notes = [n.strip() for n in str(fields.get("_coverage_notes") or "").split(";")
+             if n.strip() and not n.strip().startswith("ENTITY_VARIANT_RECONCILED:")]
+    for e in recs:
+        notes.append("ENTITY_VARIANT_RECONCILED: %s reads the %s name as '%s' where the case record and the other "
+                     "sources read '%s' - the canonical name is used, verify against the source"
+                     % (e["document"], e.get("entity"), str(e.get("read_as") or "").replace(";", ","),
+                        str(e.get("canonical_value") or "").replace(";", ",")))
+    fields["_coverage_notes"] = "; ".join(dict.fromkeys(notes))
+    return changed
+
+
 def fire_read_evidence(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[str, Any]) -> None:
     """The Fire ILA's read-time evidence, in place. Zero AI; idempotent (each value is
     recomputed and each note replaces its own earlier copy). The case record's (API)
@@ -4976,6 +5324,14 @@ def fire_read_evidence(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[
     elif "_page_kinds" in repo or stored_count.get("source_revision") != str(fields.get("source_revision") or ""):
         fields.pop("_fire_book_count", None)
     try:
+        po = order_amounts(repo)
+        if po:
+            fields[ORDER_AMOUNTS_KEY] = json.dumps(po, ensure_ascii=False)
+        else:
+            fields.pop(ORDER_AMOUNTS_KEY, None)
+    except Exception as e:                                   # evidence, never a blocker
+        steps.append("order amounts: %s" % e)
+    try:
         rows = _fire_source_item_rows(repo, fields, prov)
         if rows:
             fields[FIRE_ITEM_SOURCE_KEY] = json.dumps(rows, ensure_ascii=False)
@@ -4983,6 +5339,22 @@ def fire_read_evidence(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[
             fields.pop(FIRE_ITEM_SOURCE_KEY, None)
     except Exception as e:                                   # evidence, never a blocker
         steps.append("items: %s" % e)
+    try:
+        # OUR survey site, recomputed from the stored repo (the rule fill_fire_fields
+        # applies): a saved derived value read from another party's report never stands
+        if (repo.get("documents") and not _is_protected(prov, "fire_survey_location")
+                and str((prov.get("fire_survey_location") or {}).get("source") or "") in ("", "repo:multi", "multi")):
+            _s = _fire_locations(repo, fields, _schedule_docs(repo), case_record(fields, prov))[1]
+            if _s:
+                fields["fire_survey_location"] = _s
+            else:
+                fields.pop("fire_survey_location", None)
+    except Exception as e:                                   # evidence, never a blocker
+        steps.append("survey site: %s" % e)
+    try:
+        canonical_entities(repo, fields, prov)
+    except Exception as e:                                   # evidence, never a blocker
+        steps.append("canonical entities: %s" % e)
     try:
         untranslated = untranslated_item_rows(repo)
         if untranslated:
@@ -5203,13 +5575,20 @@ def apply_fire_policy(repo: Dict[str, Any], ps: Dict[str, Any],
             fields.pop(key, None)
             prov.pop(key, None)
 
+    from backend.llm.router import FAILURE_TEXT as _FT
+    from backend.rag.doc_repo import fire_policy_read_incomplete
     for _c in repo_get_all(repo, "policy_structure"):
         _iw = (_c.get("value") or {}).get("_incomplete_windows")
         if _iw:
-            notes.append("FIRE_POLICY_PAGES_NOT_READ: %s pages %s returned no "
-                         "structure - sum insured or excess printed there are NOT "
-                         "in this report" % (_c.get("source") or "policy",
-                                             ", ".join(map(str, _iw))))
+            # WHY they were not read: a call the spending limit refused never reached the
+            # provider, which is not a page that "returned no structure"
+            _why = _FT.get(str((_c.get("value") or {}).get("_incomplete_reason") or ""), "")
+            _again = fire_policy_read_incomplete((repo.get("documents") or {}).get(_c.get("source")) or {})
+            notes.append("FIRE_POLICY_PAGES_NOT_READ: %s pages %s were not read (%s) - sum insured or "
+                         "excess printed there are NOT in this report%s"
+                         % (_c.get("source") or "policy", ", ".join(dict.fromkeys(map(str, _iw))),
+                            _why or "the policy read returned no complete structure",
+                            " - a Re-Extract reads them again" if _again else ""))
     # This writer owns the FIRE_ notes: replace its own, keep everyone else's.
     _prev = [p.strip() for p in str(fields.get("_policy_discrepancies") or "").split(";")
              if p.strip() and not p.strip().startswith("FIRE_")]

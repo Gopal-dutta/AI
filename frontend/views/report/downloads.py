@@ -114,21 +114,21 @@ def render(ctx) -> None:
                  if ctx.dept == "Fire" and ctx.rtype == "ILA" else [])   # the Fire FSR quotes no statement
     # Fire ILA: the narrative findings (critical / major) and the review of your own text
     review_open = ws.open_review_items() if ctx.dept == "Fire" else []
-    # Bajaj General Fire FSR: the seal and signature are applied only to a complete FINAL issue
+    # Bajaj General Fire FSR: a FINAL issue waits for the surveyor's part; the AKG stamp prints on every issue
     fsr = ctx.dept == "Fire" and ctx.rtype == "FSR"
     fsr_open = (ws.fsr_final_blockers() if fsr else None) or []
     if fsr:
-        st.caption("A draft prints WITHOUT the AKG seal and signature. They are applied only to a FINAL "
-                   "issue, once every red entry, the Value at Risk total, the adequacy row, the Net Adjusted "
-                   "Loss and the enclosures are complete (write 'Nil' or 'Not applicable' where nothing "
-                   "applies). The discharge voucher prints only when you include it, always unsigned.")
+        st.caption("The AKG stamp prints beside the signatory lines on every issue; a draft stays a draft. "
+                   "A FINAL issue needs every red entry, the Value at Risk total, the adequacy row, the Net "
+                   "Adjusted Loss and the enclosures complete (write 'Nil' or 'Not applicable' where nothing "
+                   "applies). The discharge voucher prints at the end unless you leave it out, always unsigned.")
     if finalize and fsr and ws.fsr_final_blockers() is None:
         st.info("Build a preview (Preview tab) to see what a FINAL issue still needs; the server refuses an "
                 "incomplete FINAL report.")
     if finalize and fsr_open:
         st.warning("Not ready for a FINAL issue (as of the last preview) - complete: "
                    + "; ".join(str(b.get("field") or "") for b in fsr_open)
-                   + ". Then build the preview again, or generate an unsigned draft.")
+                   + ". Then build the preview again, or generate a draft.")
     blocked = bool(finalize and (open_ or stmt_open or review_open or fsr_open))
     if finalize and open_:
         st.warning("%d material conflict(s) are not yet confirmed or acknowledged. "
@@ -170,9 +170,13 @@ def render(ctx) -> None:
                 st.session_state.rb_jobs = {}
                 st.session_state["_jobs_finished"] = set()
                 st.session_state.rb_preview = None
-                if (st.session_state.get("rb_narrative") or {}).get("failure"):
-                    st.error("The narrative was NOT regenerated: the AI provider did not complete it. "
-                             "Nothing changed.")
+                _fail = (st.session_state.get("rb_narrative") or {}).get("failure")
+                if _fail:
+                    from components.status import ai_failure_lines
+                    _why = (ai_failure_lines((_fail.get("reasons") or {}).values())
+                            if _fail.get("causes_recorded") else [])
+                    st.error("The narrative was NOT regenerated%s. Nothing changed."
+                             % (": " + "; ".join(_why) if _why else ": the AI step did not complete"))
                 else:
                     st.success("Narrative regenerated. Generate the files again to "
                                "pick it up." + (" Your edited sections were kept: "

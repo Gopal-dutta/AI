@@ -1147,6 +1147,9 @@ def _p_fire_circumstances(facts: str, sub_type: str, depth: str = "ila") -> str:
         "Write the 'CIRCUMSTANCES OF LOSS' section of a property (Fire-department) "
         "Immediate Loss Advice in short prose paragraphs as the material facts "
         "require, separated by a blank line.\n"
+        "- FIRE ILA DETAIL GUIDE: approximately 3-5 distinct points for a simple incident, "
+        "5-7 for a moderately complex account and up to 10 when supported. Keep the "
+        "existing paragraph presentation. Never pad or discard a material event to meet a count.\n"
         "- WHAT HAPPENED - when (date written DD-MM-YYYY, time as "
         "recorded), how the incident was discovered and by whom (by role, "
         "e.g. 'a neighbour', 'the proprietor'), and the immediate and emergency "
@@ -1291,8 +1294,7 @@ def _p_fire_observations(facts: str, sub_type: str, depth: str = "ila") -> str:
 
 
 def _p_fire_pp_cause(facts: str, sub_type: str, depth: str = "ila") -> str:
-    if depth == FIRE_FSR_DEPTH:
-        return _p_fsr_cause(facts)
+    # (the Bajaj General Fire FSR's Cause of Loss is its template's standard sentence: never asked)
     return (
         "Write 'CAUSE OF LOSS' for the POLICY PURVIEW of a property (Fire-department) "
         "Immediate Loss Advice: the ACTUAL, evidence-grounded cause, using only "
@@ -1472,6 +1474,68 @@ def _p_fire_news_police(facts: str, sub_type: str, depth: str = "ila") -> str:
         f"VERIFIED FACTS:\n{facts}\n\nReturn ONLY the JSON object.")
 
 
+def _p_fire_incident_reporting(facts: str, sub_type: str, depth: str = "ila") -> str:
+    """The Fire ILA's INCIDENT REPORTING / EXTERNAL CORROBORATION section (FIRE-1): one record per
+    police / fire-brigade / media / panchanama / local-authority / other official source, each with
+    its own narrative; the code (fire_sections.compose_incident) types every record from its own
+    grounded words and orders the subsections. Any other depth keeps _p_fire_news_police exactly
+    (that prompt is frozen, unchanged)."""
+    if depth != "ila":
+        return _p_fire_news_police(facts, sub_type, depth)
+    return (
+        "Write the 'INCIDENT REPORTING / EXTERNAL CORROBORATION' section (formerly the "
+        "'NEWSPAPER CUTTING / POLICE REPORT' section) of a property (Fire-department) Immediate Loss "
+        "Advice: what the records of authorities and the media on record say about the reported "
+        "incident, and nothing else.\n"
+        "STEP 1 - RECORDS. From the EVIDENCE passages below (MEDIA, POLICE, FIRE_SERVICE, PANCHANAMA, "
+        "AUTHORITY; the documents are context), list EVERY such record separately - one record per "
+        "document and page, never two sources merged into one - whatever document carries it (the "
+        "record itself, or a report, minutes or statement that quotes or refers to one). For each give:\n"
+        "  kind - exactly one of: police_intimation (a complaint, letter, application or call to the "
+        "police with no registration shown), police_record (an FIR, GD / DD / DDR entry, NCR or a "
+        "registered case), fire_service_intimation (the fire brigade informed / called), "
+        "fire_service_report (the fire brigade's own report, attendance / occurrence certificate or "
+        "fire call record), newspaper (a printed newspaper cutting), media_other (online / electronic "
+        "media), panchanama, local_authority (a revenue / municipal / village authority's record), "
+        "other_official (another official body's record);\n"
+        "  document (exactly as in the passage header); page; quote (copied WORD FOR WORD from that "
+        "passage); embedded 'standalone' or 'quoted in another document'; authority / publication; and "
+        "ONLY the details the source states (reference number, police / fire station, dates, "
+        "complainant, the reported incident date, time, location and description);\n"
+        "  narrative - one or two sentences stating ONLY what THIS record records, attributed to it "
+        "('The FIR records ...', 'The fire brigade's certificate states ...', 'The claim form records "
+        "that the fire brigade was informed ...', 'The newspaper cutting reports ...').\n"
+        "RULES:\n"
+        "- A record of a request is not the thing requested: an application for a fire report is not "
+        "an issued report; a telephone call is an intimation, never a registration; a fire tender "
+        "named in another document is not a fire-service report or attendance certificate; a "
+        "panchanama is never a police FIR; a news report is evidence of what was published, never "
+        "proof of the incident or its cause.\n"
+        "- 'Registered' only for a registration the record shows; 'attended' only where a record "
+        "states the attendance.\n"
+        "- A finding of the police, the fire brigade or another authority (a cause, 'no foul play') is "
+        "stated as THAT authority's finding, attributed - never as our conclusion, and never with "
+        "'proves', 'confirms' or 'establishes'.\n"
+        "- Never write that no police report, fire brigade attendance or media report exists unless a "
+        "document affirmatively records that.\n"
+        "- A regional report that does not name the insured's premises is stated as such; a record "
+        "dating the incident differently from the date of loss is stated with its own date, attributed.\n"
+        "- Never invent a number, a station, a date, a publication or an authority.\n"
+        + _FIRE_SECTION_LANGUAGE +
+        "If no such record is on record, answer {\"records\": [], \"paragraphs\": []}.\n"
+        "Answer STRICT JSON only (\"paragraphs\" stays empty - every sentence belongs to its record's "
+        "narrative):\n"
+        "{\"records\": [{\"kind\": \"\", \"type\": \"media|police|fire_service|panchanama|authority|official\", "
+        "\"document\": \"\", \"page\": 0, \"quote\": \"\", \"embedded\": \"standalone|quoted in another "
+        "document\", \"authority\": \"\", \"publication\": \"\", \"medium\": \"\", \"headline\": \"\", "
+        "\"published_date\": \"\", \"record_type\": \"\", \"reference_no\": \"\", \"police_station\": \"\", "
+        "\"complaint_date\": \"\", \"registration_date\": \"\", \"complainant\": \"\", "
+        "\"investigation_status\": \"\", \"reported_incident_date\": \"\", \"reported_incident_time\": \"\", "
+        "\"reported_location\": \"\", \"incident_description\": \"\", \"property_described\": \"\", "
+        "\"insured_premises_named\": \"yes|no\", \"narrative\": \"\"}], \"paragraphs\": []}\n\n"
+        f"VERIFIED FACTS:\n{facts}\n\nReturn ONLY the JSON object.")
+
+
 # ── Bajaj General Fire FSR (fire_fsr): the Fire ILA's evidence, rules, guard and evidence
 #    package, written for a FINAL SURVEY REPORT. Selected by depth="fire_fsr" -- the ILA's own
 #    prompts above are untouched (byte-identical for depth "ila"). The FSR prints no statement
@@ -1490,8 +1554,18 @@ FIRE_FSR_DEPTH = "fire_fsr"
 def _p_fsr_circumstances(facts: str) -> str:
     return (
         "Write the 'CIRCUMSTANCES OF LOSS' section of a property (Fire-department) FINAL SURVEY REPORT "
-        "in professional surveyor prose: as many short paragraphs as the material facts require, "
+        "in plain, simple, everyday English: as many short paragraphs as the material facts require, "
         "separated by a blank line.\n"
+        "- OPENING: where the evidence records how high the water rose in or around the premises (a "
+        "height or a water mark, e.g. '4.5 feet'), the FIRST sentence is exactly: 'It was reported that "
+        "the water level in and around the premises reached approximately <the height and unit as "
+        "recorded>, resulting in <what was damaged or lost, in a few plain words>.' - then continue with "
+        "the account. Where no height is recorded, never write this sentence and never estimate one.\n"
+        "- PLAIN LANGUAGE: short sentences and common words, the way an experienced surveyor tells the "
+        "insurer what happened ('The insured first noticed the loss on ... at about ...'); never stiff "
+        "record-keeping phrases such as 'is recorded as having', 'was reported as occurring', 'the "
+        "recorded date of first notice', '... was recorded as not applicable'. A doubt is said once, "
+        "simply ('the exact date of the loss needs to be confirmed').\n"
         "- WHAT HAPPENED, in date order: the date (DD-MM-YYYY) and time as recorded, the actual place of "
         "loss, the events preceding the loss, how and by whom (by role) the incident was discovered, the "
         "immediate actions and the emergency response (fire brigade / police / others) as recorded, then "
@@ -1537,25 +1611,6 @@ def _p_fsr_nature(facts: str) -> str:
         "explain the damage.\n"
         "- A supported affected component missing from the affected-items list is still described, with "
         "its verification status.\n"
-        f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_FSR_EVIDENCE_RULE}\n"
-        f"VERIFIED FACTS:\n{facts}\n\nReturn only the paragraph(s)."
-    )
-
-
-def _p_fsr_cause(facts: str) -> str:
-    return (
-        "Write the 'CAUSE OF LOSS' section of a property (Fire-department) FINAL SURVEY REPORT: the cause "
-        "as the evidence establishes it, in one or two short paragraphs.\n"
-        "- State the REPORTED cause (attributed to who reported it), the technical explanation where a "
-        "document records one, the physical evidence relevant to the cause, and the findings of any "
-        "expert, repairer, fire service or police record (attributed) - and whether the cause is "
-        "established.\n"
-        "- Make the cause exactly as strong as the evidence makes it: reported circumstances are never a "
-        "conclusive technical cause. Where the documents do not establish the cause, say plainly that it "
-        "has not been conclusively established. Where explanations conflict, state each, attributed, and "
-        "that the cause requires confirmation - never choose one.\n"
-        "- No retelling of the chronology (Circumstances of Loss), no list of damaged parts (Nature & "
-        "Extent of Damage), no coverage or admissibility conclusion.\n"
         f"- {_NO_AMOUNT_RULE}{_FIRE_NO_POLICY}{_FIRE_FSR_EVIDENCE_RULE}\n"
         f"VERIFIED FACTS:\n{facts}\n\nReturn only the paragraph(s)."
     )
@@ -1963,7 +2018,7 @@ def _statement_terminology(repo: Dict[str, Any], statement_doc: str) -> str:
               "names or ratings under unclear and retain the original reading.") if candidates else ""
 
 
-def statement_path(repo: Dict[str, Any], router, cache_bundle: str = "") -> Optional[Dict[str, Any]]:
+def statement_path(repo: Dict[str, Any], router, cache_bundle: str = "", *, fire_ila: bool = False) -> Optional[Dict[str, Any]]:
     """The statement container (statement_fidelity.CONTRACT) from the full pages of
     every candidate document, or None when no reply could be read at all (the
     caller then writes nothing -- an earlier valid asset is never overwritten)."""
@@ -1986,6 +2041,16 @@ def statement_path(repo: Dict[str, Any], router, cache_bundle: str = "") -> Opti
     for src in sources:
         doc = src["document"]
         searched.append(doc)
+        if fire_ila:
+            from backend.rag.fire_ila_statement import native_record, ordered_pages
+            exact = native_record(src, doc, ((repo or {}).get('_page_kinds') or {}).get(doc) or {})
+            if exact:
+                statements.append(exact)
+                any_reply = True
+                continue
+            order, _ = ordered_pages(src['pages'])
+            rank = {p: i for i, p in enumerate(order)}
+            src = dict(src, pages=sorted(src['pages'], key=lambda item: rank[item[0]]))
         units: List[Tuple[List[Tuple[int, str]], Optional[Dict[str, Any]]]] = []
         for win in _statement_windows(src["pages"]):
             try:
@@ -2296,7 +2361,7 @@ _NARRATIVE_SPEC = [
     ("fire_semantic",              _p_fire_semantic, _fire_semantic_json, "field"),
     # each its own JSON answer (located facts + prose), finished by fire_sections
     ("fire_construction",          _p_fire_construction, _clean_out, "field"),
-    ("fire_newspaper_police_report", _p_fire_news_police, _clean_out, "field"),
+    ("fire_newspaper_police_report", _p_fire_incident_reporting, _clean_out, "field"),
     # BAJAJ GENERAL FIRE FSR -- on demand, for that report only
     ("fsr_nature_of_business",     _p_fsr_nature_of_business, _flatten_para, "field"),
     ("fsr_water_level",            _p_fsr_water_level, _clean_out, "field"),
@@ -2378,6 +2443,7 @@ def generate_narrative(
     only_missing: bool = True,
     depth: str = "ila",
     keys: Optional[set] = None,
+    all_or_nothing: bool = False,
 ) -> Dict[str, Any]:
     """Generate narrative fields with Sonnet, reusing the cached document bundle.
 
@@ -2390,6 +2456,11 @@ def generate_narrative(
     keys:         restrict generation to these field keys. This is the ONLY way
                   to reach an _ON_DEMAND_FIELDS entry (report-type-specific
                   narrative); the case-level prefetch pass leaves them alone.
+    all_or_nothing: the caller discards the whole run when a section that fails the run is
+                  missing (the report-type asset). Once such a section meets a failure the
+                  next call cannot escape (router.UNAVAILABLE_KINDS: the spending limit,
+                  authentication, the provider quota), the jobs not started yet are not sent
+                  -- each would be billed and then discarded.
 
     Returns: {"fields": {...}, "detailed_observations": {...}, "failed": [...]}
              `failed`: the keys whose provider call never completed (an HTTP error, a
@@ -2579,7 +2650,7 @@ def generate_narrative(
     _stmt_container = None
     if keys is not None and "fire_eyewitness" in keys:
         try:
-            _stmt_container = statement_path(repo, router, cache_bundle or "")
+            _stmt_container = statement_path(repo, router, cache_bundle or "", fire_ila=not _fire_fsr)
         except Exception as _se:
             log.warning("fire statement path failed: %s", _se)
             _stmt_container = None
@@ -2688,9 +2759,14 @@ def generate_narrative(
     jobs = list(_groups.items())          # [(prompt, [job, ...])]
 
     failure_reasons = {}
+    _halt = {}            # all_or_nothing: the unavailable kind that ended this run
 
     def _one(item):
         prompt, group = item
+        if _halt:
+            for g in group:
+                failure_reasons[g[0]] = _halt["kind"] + ":NOT_SENT"
+            return [(g[0], g[3], None) for g in group]
         _names = ", ".join(g[0] for g in group)
         # The statement is a COMPLETE transcription (+ translation): it gets
         # room for the whole text, and its one retry never asks for brevity --
@@ -2711,12 +2787,19 @@ def generate_narrative(
                        "\n\nBe concise enough to finish this section completely.")
         reason = "EMPTY_RESPONSE"
         try:
-            from backend.llm.router import call_with_completion
+            from backend.llm.router import call_with_completion, UNAVAILABLE_KINDS
             _outcome = call_with_completion(
                 router, "cached_complete", prompt, cache_context=cache_bundle,
                 task="deep", max_tokens=_budget,
                 system=_system)
             raw = _outcome.text
+            if not str(raw).strip():
+                # WHY nothing came back (router.FAILURE_KINDS): a refusal by the spending
+                # limit before transport is not an empty answer from the provider
+                reason = _outcome.failure or reason
+                if (all_or_nothing and reason in UNAVAILABLE_KINDS
+                        and any(g[0] not in _SECTION_KEYS for g in group)):
+                    _halt.setdefault("kind", reason)
             # P0-A: prose stopped by the token budget ends mid-sentence and
             # would be written into the report exactly like that. One retry
             # with room to finish; if that truncates too, NOTHING is written —
@@ -2847,7 +2930,31 @@ def generate_narrative(
         for _sk in _sec_ask:
             _fk = _FS.FACTS_KEY[_sk]
             if _sk in _sec_skipped:
-                out_fields[_sk], out_fields[_fk] = "", _FS.record(_sk, _FS.NO_EVIDENCE, pack=_section_pack())
+                _det = []
+                if _sk == _FS.NEWS_KEY and not _fire_fsr:
+                    # INCIDENT REPORTING with no media / police / panchanama record: the fire brigade /
+                    # authority records located in the documents are written WITHOUT a provider call
+                    # (fire_sections.located_records: each record's own sentence, quoted, attributed),
+                    # grounded like a model record -- the section is never left blank beside them
+                    try:
+                        from backend.rag.statement_fidelity import statement_page_map as _spm
+                        _det = _FS.located_records(_section_pack(), _spm(dict(fields, **out_fields)))
+                        if _det:
+                            from backend.rag import narrative_guard as _NGd
+                            from backend.rag.repo_fill import _schedule_docs as _sdd
+                            _evd = _NGd.evidence_for(dict(repo or {}, _cache_bundle=cache_bundle or ""),
+                                                     dict(fields, **out_fields), _sdd(repo or {}), fire_ila=True)
+                            _vd = _evd.section_view(_sk)
+                            _det = _FS.ground(_det, list(_vd.passages) + list(_vd.testimony))
+                    except Exception as _de:
+                        log.warning("located incident records not composed: %s", _de)
+                        _det = []
+                if any(i.get("grounded") for i in _det):
+                    out_fields[_sk] = _FS.compose_incident(_det, [])
+                    out_fields[_fk] = _FS.record(_sk, _FS.OK, _det, _section_pack(),
+                                                 "written from the located records without a provider call")
+                else:
+                    out_fields[_sk], out_fields[_fk] = "", _FS.record(_sk, _FS.NO_EVIDENCE, pack=_section_pack())
                 continue
             if _sk in failed:
                 failed.discard(_sk)
@@ -2871,13 +2978,29 @@ def generate_narrative(
                     log.warning("section evidence not built: %s", _ee)
                     _sev = False
             _view = _sev.section_view(_sk) if _sev else None
-            _items = _FS.ground(_parsed["items"], (list(_view.passages) + list(_view.testimony)) if _view else [])
+            _items = _FS.ground(_parsed["items"], (list(_view.passages) + list(_view.testimony)) if _view else [],
+                                context=_FS.CONTEXT.get(_sk, ()))
+            if _sk == _FS.NEWS_KEY:
+                # each record's SOURCE role (the page its quote stands on): an official kind needs it
+                _items = _FS.with_roles(_items, _section_pack())
             _ok = any(i.get("grounded") for i in _items)
             _none = not _items and not _parsed["paragraphs"]          # 'nothing recorded' -- a finding
-            out_fields[_sk] = "\n\n".join(_parsed["paragraphs"]) if _ok else ""
+            # INCIDENT REPORTING: the stored text is built from the GROUNDED records (one subsection
+            # label per record kind present, each record's narrative kept apart); a reply in the
+            # pre-FIRE-1 shape (no per-record narrative) keeps its paragraphs exactly as before
+            out_fields[_sk] = ((_FS.compose_incident(_items, _parsed["paragraphs"]) if _sk == _FS.NEWS_KEY
+                                else "\n\n".join(_parsed["paragraphs"])) if _ok else "")
             out_fields[_fk] = _FS.record(_sk, _FS.OK if (_ok or _none) else _FS.UNGROUNDED, _items,
                                          _section_pack(), "" if (_ok or _none) else
                                          "no fact of the answer is located in the documents on record")
+
+    # Bajaj General Fire FSR: Circumstances of Loss OPENS with the water height the water section just
+    # grounded (the template's standard opening -- the prompt asks for it, this guarantees it; the
+    # evidence guard below checks the result like any model sentence)
+    if _fire_fsr and str(out_fields.get("fire_circumstances") or "").strip() and out_fields.get("fsr_water_level_facts"):
+        from backend.rag.fire_fsr import with_water_opening as _water_opening
+        out_fields["fire_circumstances"] = _water_opening(out_fields["fire_circumstances"],
+                                                          out_fields["fsr_water_level_facts"])
 
     # EVERY report family: the EVIDENCE CONTRACT (narrative_guard) on what is about
     # to be stored -- peril language, negative findings, totals / figures, physical

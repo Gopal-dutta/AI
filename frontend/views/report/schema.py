@@ -80,9 +80,9 @@ LONG_FIELDS = {
     "fire_pp_interest", "fire_insured_claim", "fire_provision_text", "fire_status",
     "fire_related_policies", "fire_construction", "fire_newspaper_police_report",
     # Bajaj General Fire FSR prose / addresses / manual remarks
-    "bfsr_loss_address", "bfsr_risk_location", "fsr_nature_of_business", "fsr_water_level",
+    "bfsr_loss_address", "bfsr_risk_location", "fsr_nature_of_business", "fsr_water_level", "bfsr_cause",
     "bfsr_liability_comment", "bfsr_dead_stock", "bfsr_salvage", "bfsr_hypothecation_clause",
-    "bfsr_endorsements", "bfsr_enclosures", "bfsr_overall_remark", "bfsr_voucher_loss",
+    "bfsr_endorsements", "bfsr_enclosures", "bfsr_overall_remark", "bfsr_voucher_loss", "bfsr_coverage_basis",
 }
 
 # Fields whose lines are auto-bulleted when the payload is built.
@@ -222,7 +222,7 @@ _FIRE_POLICY = [
 # its own section, shown on the Claim tab.
 _FIRE_PREAMBLE = [("fire_preamble", "Preamble")]
 
-# In report order. CONSTRUCTION and NEWSPAPER CUTTING / POLICE REPORT are written from the
+# In report order. CONSTRUCTION and INCIDENT REPORTING / EXTERNAL CORROBORATION are written from the
 # evidence located in the documents; blank (and editable) when none is located.
 _FIRE_NARRATIVE = [
     ("about_the_insured", "About the Insured"),
@@ -230,7 +230,7 @@ _FIRE_NARRATIVE = [
     ("fire_circumstances", "Circumstances of Loss"),
     # rendered as the STATEMENT REVIEW panel (views/report/statement.py)
     ("fire_eyewitness", "Statement of Eyewitness (the complete statement, printed between Quote and Unquote)"),
-    ("fire_newspaper_police_report", "Newspaper Cutting / Police Report"),
+    ("fire_newspaper_police_report", "Incident Reporting / External Corroboration"),
     ("fire_nature_extent", "Nature & Extent of Damage"),
     ("fire_observations_final", "Observations & Findings"),
 ]
@@ -274,11 +274,12 @@ FIRE_FSR_SECTIONS = {
         ("bfsr_report_received_date", "Report Received Date (dd-mm-yyyy)"),
         ("insurer_claim_no", "Claim Number"), ("date_of_loss", "Date of Loss"),
         ("date_of_intimation", "Date of Intimation"),
-        ("bfsr_appointment_date", "Date of Surveyor Appointment (the appointing document's own date)"),
+        ("bfsr_appointment_date", "Date of Surveyor Appointment (the case record's survey date)"),
         ("bfsr_contact_person", "Surveyor Contact Person"), ("bfsr_contact_number", "Contact Number")],
     "FSR 2. HYPOTHECATIONS / LOAN PARTICULARS": [
         ("bfsr_bank_name", "Bank Name"), ("bfsr_bank_account_no", "Bank Account Number (exact digits)"),
-        ("bfsr_bank_branch", "Bank Branch Name"), ("bfsr_cc_limit", "CC Limit / Loan amount")],
+        ("bfsr_bank_branch", "Bank Branch Name"),
+        ("bfsr_cc_limit", "CC Limit / Loan amount (the bank's sanction / renewal documents)")],
     "FSR 3. INSURANCE POLICY PARTICULARS": [
         ("insured", "Insured's Name"), ("bfsr_loss_address", "Place of Loss Detailed Address"),
         ("bfsr_pin_code", "Pin Code"), ("bfsr_risk_location", "Risk Location (as per Policy)"),
@@ -288,11 +289,13 @@ FIRE_FSR_SECTIONS = {
         ("bfsr_si_total", "Total Sum Insured (the policy's own printed total)")],
     "FSR 4. SURVEY PARTICULARS": [
         ("fsr_nature_of_business", "Nature of Business"), ("fire_circumstances", "Circumstances of Loss"),
-        ("fire_pp_cause", "Cause of Loss"), ("fire_nature_extent", "Nature & Extent of Damage"),
+        ("bfsr_cause", "Cause of Loss"), ("fire_nature_extent", "Nature & Extent of Damage"),
         ("fsr_water_level", "Water Level inside the Premises"),
         ("md_intimated_loss", "Insured's Claimed Amount (the case record's estimated loss)")],
     "FSR 5. LIABILITY & ADEQUACY": [
         ("bfsr_liability_comment", "Our Comment on Liability"),
+        ("bfsr_dead_stock_pct", "Dead stock / slow-moving deduction % (your assessment basis -- never the policy "
+                                "excess; blank = not established)"),
         ("bfsr_dead_stock", "Dead Stock, Slow Moving Factor"), ("bfsr_salvage", "Salvage Component"),
         ("bfsr_var_rows", "Value at Risk (Calculation)"), ("bfsr_var_total", "Value at Risk - total (Rs.)"),
         ("bfsr_var_total_remark", "Value at Risk - total remark"),
@@ -306,14 +309,18 @@ FIRE_FSR_SECTIONS = {
         ("bfsr_net_adjusted_other", "Net Adjusted Loss - (column 5 / remark)")],
     "FSR 7. ENCLOSURES & SIGN-OFF": [
         ("bfsr_enclosures", "Enclosures Documents (one per line)"),
+        ("bfsr_coverage_confirmed", "Coverage of the peril and admissibility verified by you"),
+        ("bfsr_coverage_basis", "Coverage verification basis (policy wording / document / page you verified)"),
+        ("bfsr_assessment_shared_date", "Date the assessment was mailed to the insured (dd-mm-yyyy)"),
+        ("bfsr_insured_consent", "Insured's consent to the assessment"),
         ("bfsr_overall_remark", "Remark on Overall Survey"), ("bfsr_surveyor_name", "Surveyor Name")],
     "FSR 8. CLAIM DISCHARGE VOUCHER": [
-        ("bfsr_voucher_include", "Include the Claim Discharge cum Satisfaction Voucher "
-                                 "(an unsigned blank form - left out unless you include it)"),
+        ("bfsr_voucher_print", "Print the Claim Discharge cum Satisfaction Voucher at the end of the report "
+                               "(an unsigned form)"),
         ("bfsr_voucher_claim_no", "Voucher: Claim No."), ("bfsr_voucher_policy_no", "Voucher: Policy Number"),
         ("bfsr_voucher_amount", "Voucher: settlement amount (blank until settlement is approved)"),
         ("bfsr_voucher_loss", "Voucher: damage to / loss of (blank = a line to fill)"),
-        ("bfsr_voucher_loss_date", "Voucher: on (date)")],
+        ("bfsr_voucher_loss_date", "Voucher: on (the date of loss)")],
 }
 FIRE_FSR_TABS = [("Survey report", ["FSR 1. SURVEY REPORT", "FSR 2. HYPOTHECATIONS / LOAN PARTICULARS"]),
                  ("Policy & sum insured", ["FSR 3. INSURANCE POLICY PARTICULARS"]),

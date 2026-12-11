@@ -916,8 +916,18 @@ SECTION_HEADINGS = {
     "project_description": ("Project Description", "Project Details"),
     "fire_insured_claim": ("Insured's Claim",), "fire_status": ("Status",),
     "fire_construction": ("Construction",),
-    "fire_newspaper_police_report": ("Newspaper Cutting / Police Report", "Newspaper Cutting", "Police Report"),
+    "fire_newspaper_police_report": ("Incident Reporting / External Corroboration",
+                                     "Newspaper Cutting / Police Report", "Newspaper Cutting", "Police Report"),
 }
+
+# INCIDENT REPORTING / EXTERNAL CORROBORATION (Fire ILA): the subsection labels the section's
+# stored text carries on lines of their own (fire_sections.compose_incident), in the order they
+# print. Title Case, so the Fire casing pass (deshout_segments) leaves them as they are. A line
+# that IS one of them is a subsection label, never a repeated section heading to strip.
+INCIDENT_SUBSECTION_LABELS = (
+    "Police Intimation", "Police Report / GD / DDR / FIR", "Fire Brigade Intimation",
+    "Fire Brigade Attendance / Incident Report", "Newspaper Cutting", "Media Report",
+    "Panchanama / Local Authority Record", "Other Official Corroboration")
 
 
 def _heading_rx(title: str) -> str:
@@ -936,6 +946,8 @@ def strip_section_heading(text, titles) -> str:
     """`text` without a leading copy of one of its section `titles`. Idempotent."""
     if not text or not isinstance(text, str) or not titles:
         return text
+    if text.strip().split("\n", 1)[0].strip() in INCIDENT_SUBSECTION_LABELS:
+        return text                   # a subsection label of its own section, not its heading
     for t in titles:
         m = re.match(r"\s*(#+\s*)?(\*\*)?(" + _heading_rx(t) + r")(\*\*)?", text, re.I)
         if not m:

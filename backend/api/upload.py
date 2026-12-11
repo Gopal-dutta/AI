@@ -294,7 +294,9 @@ async def upload_files(
     for f in files:
         ext = Path(f.filename or "").suffix.lower()
         if ext not in ALLOWED_EXT:
-            raise HTTPException(400, f"File type {ext} not supported")
+            from backend.rag.document_capabilities import capability
+            cap = capability(f.filename or "")
+            raise HTTPException(400, f"File type {ext} not supported ({cap['status']}: {cap['reason']})")
         fname   = _sanitize(f.filename)
         content = await f.read()
         if len(content) > MAX_MB * 1024 * 1024:
@@ -324,6 +326,10 @@ async def upload_files(
             continue
         rec = {"status": "pending", "indexed": False, "sha256": sha, "size": len(content),
                "uploaded_at": datetime.utcnow().isoformat(timespec="seconds"), "error": ""}
+        from backend.rag.document_capabilities import assess
+        _cap = assess(fname, content[:1024])   # recorded, never a gate: ingestion decides (a PDF header may follow
+        #                                       leading whitespace: D-003)
+        rec["capability"] = {k: _cap.get(k) for k in ("status", "route", "content_match")}
         if os.path.isfile(fpath):
             old_sha = file_sha256(fpath)
             if old_sha and old_sha != sha:

@@ -17,6 +17,14 @@ re-derived offline too (stored extraction + stored narrative, no AI).
 """
 from __future__ import annotations
 
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
+
 import inspect
 import io
 import json
@@ -270,7 +278,14 @@ def test_compose_and_render(f, p):
     ok(claim["PLACE OF LOSS"] == R._fire_addr(f["location_of_loss"]) and "Unit 4" not in claim["PLACE OF LOSS"],
        "PLACE OF LOSS prints the case record's place of loss: %r" % claim["PLACE OF LOSS"])
     pre = S["preamble"]["paras"][0]
-    ok("Vega Rewinding Works" in pre, "preamble: inspection at the survey location")
+    # 2026-11-21: the approved preamble wording names the recorded survey site; an inspection
+    # it states without a survey record of ours is a CRITICAL release item (never silent)
+    _fc = [(x["code"], x["section"], x["severity"]) for x in json.loads(m["values"]["_narrative_consistency"])]
+    ok("Vega Rewinding Works" in pre
+       and ("inspection" not in pre.lower()
+            or ("PHYSICAL_INSPECTION_NOT_ESTABLISHED", "preamble", "critical") in _fc
+            or "SURVEY_EVIDENCE_NOT_ESTABLISHED" in [c[0] for c in _fc]),
+       "preamble names the recorded survey site; an unestablished inspection is a release item: %r" % _fc[:8])
     _pl = pur["PLACE (RISK LOCATION)"]
     ok("Unit 4" in _pl and "Vega Rewinding Works" in _pl and "requires confirmation" in _pl
        and "matches" not in _pl,
@@ -284,21 +299,28 @@ def test_compose_and_render(f, p):
     ok("2950 RPM" in rating_review and "2900 RPM" in rating_review,
        "every disputed reading remains available in review provenance")
     ok("eyewitness" not in S, "no statement -> no eyewitness section")
-    ok("To Be Filled By User" == claim["PROVISION AMOUNT"], "provision amount stays manual")
+    # 2026-11-21 (approved static wording): the missing reserve is the red manual slot, never a
+    # figure; it is a CRITICAL release item until the surveyor enters it
+    ok(claim["PROVISION AMOUNT"] == R.FIRE_USER_FILL
+       and "RESERVE_DECISION_REQUIRED" in m["values"]["_narrative_consistency"],
+       "missing provision prints the red slot and is a release item")
     ok(pur["INSURABLE INTEREST"] == "To Be Filled By User",
        "unresolved insurable interest stays a visible manual slot")
     ok("an estimated loss of Rs. 41,000" in S["insured_claim"]["paras"][0]
        and "provisional" not in json.dumps(m, ensure_ascii=False), "'estimated', never 'provisional'")
     st = S["status"]["paras"][0]
-    # 2026-10-22: STATUS is the ONE standard LOR sentence; with no LOR date on record its
-    # date is the red slot the surveyor completes (never a borrowed date)
-    ok(st == R.FIRE_LOR_STATUS.format(date=R._FIRE_SLOT),
-       "no lorDate: the standard sentence with the red date slot, no survey / report / loss date borrowed: %r" % st)
+    # No LOR issue date exists in this fixture. 2026-11-21 (approved static wording, CLAUDE.md
+    # §6.7 STATUS): the ONE standard sentence with the red date slot (never a borrowed date);
+    # the unverified LOR position is a release item, FINAL waits for it
+    ok(st == R.FIRE_LOR_STATUS.format(date="[" + R.FIRE_USER_FILL + "]")
+       and "LOR_STATUS_UNVERIFIED" in m["values"]["_narrative_consistency"],
+       "missing LOR date: standard sentence with the red slot + release item: %r" % st)
     for d in ("05-08-2026", "06-08-2026", "03-08-2026"):
         ok(d not in st, f"status never borrows {d}")
     m2 = R.compose_fire_ila(_report(f, p, lor_date="07 Aug 2026"))
     st2 = [s for s in m2["sections"] if s["key"] == "status"][0]["paras"][0]
-    ok(st2 == R.FIRE_LOR_STATUS.format(date="07-08-2026"), "status uses the API lorDate")
+    ok(st2 == R.FIRE_LOR_STATUS.format(date="07-08-2026"),
+       "status: the standard sentence with the formatted API LOR date: %r" % st2)
     m3 = R.compose_fire_ila(_report(f, p, fire_policy_occupancy="Others"))
     pol3 = {r["label"]: r["value"] for s in m3["sections"] if s["key"] == "policy_particulars"
             for r in s["rows"]}
@@ -446,7 +468,7 @@ def test_builder_canonical(f, p):
     ok(v2["fire_total_sum_insured"] == "To Be Filled By User",
        "untouched total follows the rows (none left -> the placeholder the report prints)")
     ok(v2["fire_status"] == R.FIRE_LOR_STATUS.format(date="07-08-2026"),
-       "untouched status follows the LOR date typed in the editor")
+       "untouched status follows the corrected LOR date (standard sentence)")
     # Edited values print verbatim, with USER provenance.
     mine = "The affected motor is individually listed in the policy annexure."
     m3 = R.compose_fire_ila(_report_from(dict(shown, fire_pp_property=mine,
@@ -462,8 +484,11 @@ def test_builder_canonical(f, p):
     # 2026-10-23: the provision is the ONE standard reserve sentence; the edited total
     # prints in TOTAL SUM INSURED (above), never repeated there
     _prov3 = [s for s in m3["sections"] if s["key"] == "provision"][0]["paras"][0]
-    ok(_prov3 == R.FIRE_PROVISION_TEXT.format(amount="Rs. " + R._FIRE_SLOT) and "5,00,000" not in _prov3,
-       "the provision sentence is the standard wording, never the edited total: %r" % _prov3)
+    # 2026-11-21: the ONE standard Provision sentence, its reserve the red slot (never the
+    # edited total or any other figure)
+    ok(_prov3 == R.FIRE_PROVISION_TEXT.format(amount="Rs. [" + R.FIRE_USER_FILL + "]")
+       and "5,00,000" not in _prov3,
+       "missing reserve: the standard sentence with the red slot, no borrowed figure: %r" % _prov3)
     ok("‘Cold Chain Storage’" in pur3["RISK OCCUPANCY"], "risk occupancy follows the edited type of shop")
     srcs = {x["field"]: x["source"] for x in m3["provenance"]}
     ok(srcs.get("Purview: Property (Item Covered)") == "USER" and srcs.get("Total Sum Insured") == "USER",
@@ -472,11 +497,13 @@ def test_builder_canonical(f, p):
     # A bullet the surveyor deleted never comes back (here: the ratings line).
     obs = [x for x in shown["fire_observations_final"].split("\n") if x.strip()]
     ok("technical rating remains subject to verification" in obs[-1], "the deterministic ratings line is on screen")
-    items4 = [s for s in R.compose_fire_ila(_report_from(dict(
+    # 2026-11-21 (D3): an edited Observations section prints AS TYPED (verbatim paragraphs)
+    sec4 = [s for s in R.compose_fire_ila(_report_from(dict(
         shown, fire_observations_final="\n".join(obs[:-1])), prov))["sections"]
-        if s["key"] == "observations"][0]["items"]
-    ok(len(items4) == len(obs) - 1 and not any("technical rating remains subject to verification" in i for i in items4),
-       "a deleted observation bullet never comes back")
+        if s["key"] == "observations"][0]
+    ok(sec4.get("verbatim") and sec4["paras"] == ["\n".join(obs[:-1])]
+       and "technical rating remains subject to verification" not in sec4["paras"][0],
+       "a deleted observation bullet never comes back (the typed text prints as typed)")
 
 
 def test_verification(f, p):
@@ -542,7 +569,7 @@ def test_three_locations():
     ok(claim["PLACE OF LOSS"] == R._fire_addr(WORKSHOP) and "Warehouse" not in claim["PLACE OF LOSS"],
        "PLACE OF LOSS prints the case record's place (API display precedence), never the survey site")
     ok("Central Warehouse" in S["preamble"]["paras"][0] and "Vega" not in S["preamble"]["paras"][0],
-       "preamble: inspection at the survey location, not the repairer")
+       "preamble retains the recorded survey site separately from the repairer")
     ok("Unit 4" in place and "requires confirmation" in place and "matches" not in place
        and "Central Warehouse" in place,
        "the documents' place of loss stated beside the case record's; the survey site named apart")

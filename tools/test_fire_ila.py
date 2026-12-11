@@ -455,7 +455,7 @@ def _docx_checks(docx, si, ex, sections):
     paras += d.paragraphs
     text = "\n".join(p.text for p in paras)
     for title in ("CLAIM DETAILS", "POLICY PARTICULARS", "PREAMBLE",
-                  "CIRCUMSTANCES OF LOSS", "STATEMENT OF EYEWITNESS",
+                  "CIRCUMSTANCES OF LOSS", "EYEWITNESS STATEMENT",
                   "NATURE & EXTENT OF DAMAGE", "OBSERVATIONS & FINDINGS",
                   "POLICY PURVIEW", "PHOTOGRAPHS"):
         ok(title in text, f"DOCX has {title}")
@@ -488,7 +488,8 @@ def _docx_checks(docx, si, ex, sections):
     uq = [p for p in paras if p.text.strip() == "Unquote"]
     ok(len(q) == 1 and len(uq) == 1, "DOCX Quote / Unquote once each")
     ok(q[0].paragraph_format.keep_with_next, "DOCX Quote kept with the statement")
-    stmt = sections["STATEMENT OF EYEWITNESS"]["quote"]
+    statement = next(s for s in sections.values() if s.get("key") == "eyewitness")
+    stmt = statement["blocks"][0]["quote"]
     sp = [p for p in paras if stmt[0][:40] in p.text]
     ok(sp and all(r.italic for r in sp[0].runs if r.text.strip()),
        "DOCX eyewitness statement is italic")
@@ -631,8 +632,14 @@ def _run():
                                                                                  "PROVISION AMOUNT"]
        and "ESTIMATED LOSS (AS INTIMATED)" not in claim_rows,
        "Claim Details: LOSS CLAIMED (the case record's estimate) then PROVISION AMOUNT, no estimate row")
-    ok(claim_rows["PROVISION AMOUNT"] == "To Be Filled By User",
-       "Claim Details provision placeholder")
+    # 2026-11-21 (approved static wording, CLAUDE.md §6.7): a missing reserve prints the red
+    # manual slot -- never a computed or substitute figure / sentence -- and FINAL waits for it
+    from backend.api.report import FIRE_USER_FILL as _FUF
+    ok(claim_rows["PROVISION AMOUNT"] == _FUF,
+       "Claim Details: a missing reserve prints the red manual slot, never a figure")
+    _codes = [f.get("code") for f in json.loads(model["values"].get("_narrative_consistency") or "[]")]
+    ok("RESERVE_DECISION_REQUIRED" in _codes and "UNRESOLVED_REPORT_PLACEHOLDER" in _codes,
+       "the missing reserve is a release item (FINAL waits): %r" % sorted(set(_codes))[:12])
 
     pol = {r["label"]: r for r in sections["POLICY PARTICULARS"]["rows"]}
     ok(FIRE_API_SUMMARY["policyNo"] in pol["POLICY TYPE & NO."]["value"],
@@ -664,10 +671,21 @@ def _run():
     # appoint a surveyor'); no mail appoints us and the case record's date of
     # appointment is its intimation date -- so the preamble names no mail date (it used
     # to print the intimation date as 'vide email dated 10-09-2026')
-    ok(sections["PREAMBLE"]["paras"][0].startswith(
-        "Pursuant to the instructions received from your office, we contacted")
-       and "vide email dated" not in sections["PREAMBLE"]["paras"][0],
-       "Preamble: no intimation date stated as an appointment mail's date")
+    _intro = sections["PREAMBLE"]["paras"][0]
+    _preamble_all = "\n".join(sections["PREAMBLE"]["paras"])
+    # 2026-11-21 (approved static preamble wording): the sentence is never rewritten; the mail
+    # date is never borrowed; an inspection it states without a survey record of ours is a
+    # CRITICAL release item (FINAL waits) -- never silent
+    _survey = (json.loads(raw.get("_fire_evidence_package") or "{}").get("survey") or {})
+    _ours = _survey.get("our_observation_allowed") is True and bool(_survey.get("records"))
+    _pre_items = [f for f in json.loads(model["values"].get("_narrative_consistency") or "[]")
+                  if f.get("code") == "PHYSICAL_INSPECTION_NOT_ESTABLISHED" and f.get("section") == "preamble"]
+    ok(_intro.startswith("Pursuant to the instructions received from your office,")
+       and "vide email dated" not in _preamble_all
+       and (not re.search(r"\b(?:physical inspection|our (?:physical )?inspection)\b", _preamble_all, re.I)
+            or _ours or (_pre_items and _pre_items[0]["severity"] == "critical")),
+       "Preamble: approved wording, no borrowed appointment date; an unestablished inspection is a "
+       "CRITICAL release item (ours=%s, items=%d)" % (_ours, len(_pre_items)))
     ok("readymade garments" in "\n".join(sections["ABOUT THE INSURED"]["paras"]).lower(),
        "About the Insured generated")
     ok(len(sections["CIRCUMSTANCES OF LOSS"]["paras"]) == 2,
@@ -681,13 +699,13 @@ def _run():
     # own RECORD -- its maker and date as the statement records them -- never "During
     # our Survey, we met ... and took his statement" (the removed fire_eyewitness_intro
     # named the survey contact and guessed a pronoun from a title)
-    _ew_intro = sections["STATEMENT OF EYEWITNESS"]["intro"]
+    _ew_intro = sections_by_key["eyewitness"]["blocks"][0]["intro"][0]
     # 2026-10-15 (root-cause pass): the AKG introduction -- 'we met' only for the persons a
     # meeting / inspection record documents (none here), else the written statement 'was
     # obtained'; the maker as the statement records them; no date / translation / draft line
-    ok(_ew_intro.startswith("The written statement of the proprietor of the insured, M/s. Demo Garments "
-                            "Showroom, was obtained, as per which the sequence of loss is quoted as under:"),
-       "Eyewitness intro: the maker the statement records, obtained: %r" % _ew_intro[:160])
+    ok(_ew_intro.startswith("Eyewitness Statement of ") and "proprietor" in _ew_intro
+       and "Demo Garments" in _ew_intro and "was obtained" not in _ew_intro,
+       "Classified statement intro retains its source maker without inventing a recording event: %r" % _ew_intro[:160])
     ok(FIRE_API_SUMMARY["intematePerson"] not in _ew_intro and "we met" not in _ew_intro
        and "During our survey" not in _ew_intro,
        "Eyewitness intro never names the intimating person, never 'we met' without a meeting record")
@@ -722,7 +740,7 @@ def _run():
     _eng_src = _insp.getsource(_eng_pre)
     ok("as per instruction received from" in _eng_src and "intimation received" not in _eng_src,
        "Engineering Preamble: instruction received, never intimation")
-    ok(sections["STATEMENT OF EYEWITNESS"]["kind"] == "statement",
+    ok(sections_by_key["eyewitness"]["kind"] == "statement",
        "Eyewitness statement is renderer-marked as statement text")
     ok(len(sections["NATURE & EXTENT OF DAMAGE"]["paras"]) == 1,
        "Nature & Extent is one paragraph")
@@ -755,8 +773,12 @@ def _run():
     ok("Rs. 14,50,000" in sections_by_key["insured_claim"]["paras"][0]
        and "Rs. 7,50,000" not in sections_by_key["insured_claim"]["paras"][0],
        "Insured's Claim does not use policy SI as claimed-content total")
-    ok("To Be Filled By User" in sections_by_key["provision"]["paras"][0],
-       "Provision reserve placeholder (visible, red, flagged before FINAL)")
+    # 2026-11-21 (approved static wording, CLAUDE.md §6.7): the ONE standard Provision sentence,
+    # its reserve the red slot -- never a fictitious / computed amount
+    from backend.api.report import FIRE_PROVISION_TEXT as _FPT
+    ok(sections_by_key["provision"]["paras"] == [_FPT.format(amount="Rs. [" + _FUF + "]")]
+       and "14,50,000" not in sections_by_key["provision"]["paras"][0],
+       "Provision: the standard sentence with the red reserve slot, never a fictitious amount")
     ok("12-09-2026" in sections_by_key["status"]["paras"][0], "Status uses API LOR date")
 
     ok(Path(pdf).exists() and Path(pdf).stat().st_size > 5000, "PDF generated")

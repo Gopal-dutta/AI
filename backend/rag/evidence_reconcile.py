@@ -185,16 +185,22 @@ def document_reliability(repo: Dict[str, Any], fields: Optional[Dict[str, Any]] 
     texts: Dict[str, str] = {}
     for d0, _, t0 in claim_passages(repo or {}):
         texts[d0] = texts.get(d0, "") + "\n" + str(t0 or "")
+    try:
+        _ent = entity_misreadings(repo, fields)
+    except Exception:
+        _ent = {}
     for fn, d in ((repo or {}).get("documents") or {}).items():
         if not isinstance(d, dict):
             continue
         if str((d.get("fields") or {}).get("transcription_quality") or "").lower() == "garbled":
             # the extraction itself read the transcription as garbled
-            out[fn] = {"checked": 0, "uncorroborated": [], "reliable": False, "basis": "extraction"}
+            out[fn] = {"checked": 0, "uncorroborated": [], "reliable": False, "observations_reliable": False,
+                      "uncertain_words": [], "basis": "extraction"}
             continue
         if not is_raster(fn, kinds):
             continue
         pool = word_pool(repo, fields, exclude=fn)
+        _ent_words = {str(e["misread"]).lower() for e in _ent.get(fn) or ()}
         checked, bad = 0, []
         # ANCHOR: the case record's own insured name, as this transcription prints it. A
         # word misread beside the rest of that name ('Qzorb Electricity Supply' for
@@ -207,11 +213,89 @@ def document_reliability(repo: Dict[str, Any], fields: Optional[Dict[str, Any]] 
                     continue
                 checked += 1
                 ok, miss = corroborated(v, pool)
+                # a word that is a resolved OCR variant of the canonical entity (entity_misreadings)
+                # is ONE field defect, already accounted for: never counted again as the reading's
+                # own uncorroborated word (a single misread name must not make the document systemic)
+                miss = [w for w in miss if w not in _ent_words]
+                ok = not miss
                 if not ok:
                     bad.append((k, v, miss))
+        # FACT-LEVEL reliability (FIRE-1 real-document correction): a SYSTEMIC failure (most
+        # checkable readings uncorroborated) makes the transcription unreliable for names and
+        # for observations alike. ONE misread word of the case record's own name is a FIELD
+        # defect: that reading (and every reading carrying the misread word) is uncertain --
+        # resolved to the better-supported canonical entity where entity_reconcile can, else
+        # withheld -- while the document's other facts, its authority and its observations
+        # stand. Document role and fact confidence are separate questions.
+        systemic = checked >= 2 and len(bad) * 2 >= checked
+        uncertain = sorted(({mis[0].lower()} if mis else set())
+                           | {str(e["misread"]).lower() for e in _ent.get(fn) or ()})
         out[fn] = {"checked": checked, "uncorroborated": bad,
                    "anchor_misreading": list(mis) if mis else [],
-                   "reliable": not mis and (checked < 2 or len(bad) * 2 < checked)}
+                   "reliable": not systemic,
+                   "observations_reliable": not systemic,
+                   "uncertain_words": uncertain,
+                   "entity_misreadings": _ent.get(fn) or [],
+                   "basis": "systemic" if systemic else ("field" if (mis or uncertain) else "ok")}
+    return out
+
+
+_ENTITY_KEYS = {"insured": ("insured", "insured_name"), "insurer": ("insurer",)}
+_ENTITY_LABEL_RE = {"insured": re.compile(r"\bname\s+of\s+(?:the\s+)?insured\b|^insured(?:'s)?\s*(?:name)?$", re.I),
+                    "insurer": re.compile(r"\bname\s+of\s+(?:the\s+)?insurer\b|^insurer$", re.I)}
+
+
+def entity_misreadings(repo: Dict[str, Any], fields: Optional[Dict[str, Any]] = None
+                       ) -> Dict[str, List[Dict[str, Any]]]:
+    """{document: [{entity, misread, canonical, context, canonical_value}]} -- the readings of
+    the insured / insurer an OCR transcription states that are one OCR variant of the canonical
+    entity the stronger sources agree on (entity_reconcile.resolve: case record > digital
+    document > typed > OCR). AMBIGUOUS entities give nothing (fail closed). The anchor
+    misreadings of document_reliability are included."""
+    from backend.rag import entity_reconcile as EN
+    kinds = (repo or {}).get("_page_kinds") or {}
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    for ent, keys in _ENTITY_KEYS.items():
+        cands = []
+        for k in keys:
+            v = str((fields or {}).get(k) or "").split("\n")[0].strip()
+            if v:
+                cands.append({"value": v, "source": "case record", "kind": "api"})
+                break
+        for fn, d in ((repo or {}).get("documents") or {}).items():
+            if not isinstance(d, dict):
+                continue
+            f = d.get("fields") or {}
+            vals = [f.get(k) for k in keys] + [v for lab, v in (f.get("key_values") or {}).items()
+                                               if isinstance(lab, str) and _ENTITY_LABEL_RE[ent].search(lab.strip())]
+            kind = ("digital" if any(x == "digital" for x in (kinds.get(fn) or {}).values())
+                    else "ocr" if is_raster(fn, kinds) else "typed")
+            for v in vals:
+                if isinstance(v, str) and v.strip():
+                    cands.append({"value": v.split("\n")[0].strip(), "source": fn, "kind": kind})
+        r = EN.resolve(cands)
+        if r["status"] != "RESOLVED":
+            continue
+        canon_tokens = EN.core_tokens(r["canonical"])
+        for v in r["variants"]:
+            if v.get("source") in (None, "case record"):
+                continue
+            rec = {"entity": ent, "misread": v["misread"], "canonical": v["canonical_word"],
+                   "context": [t for t in canon_tokens if t != v["canonical_word"]],
+                   "canonical_value": r["canonical"], "read_as": v["value"]}
+            if rec not in out.setdefault(v["source"], []):
+                out[v["source"]].append(rec)
+    return out
+
+
+def uncertain_readings(rel: Dict[str, Dict[str, Any]]) -> Dict[str, List[Tuple[str, str]]]:
+    """{document: [(misread word, canonical word)]} -- the field-level misreadings of each
+    otherwise reliable transcription (document_reliability's anchor misreadings)."""
+    out: Dict[str, List[Tuple[str, str]]] = {}
+    for fn, r in (rel or {}).items():
+        mis = r.get("anchor_misreading") or []
+        if len(mis) == 2 and r.get("reliable", True):
+            out.setdefault(fn, []).append((str(mis[0]), str(mis[1])))
     return out
 
 
@@ -236,8 +320,14 @@ def reliable_reading(repo: Dict[str, Any], fields: Optional[Dict[str, Any]], doc
     """(may this document's reading print?, the uncorroborated words). A reading of an
     UNRELIABLE raster document prints only when another source corroborates it."""
     rel = (reliability if reliability is not None else document_reliability(repo, fields)).get(doc)
-    if not rel or rel["reliable"]:
+    if not rel:
         return True, []
+    if rel["reliable"]:
+        # a field-level misread word in an otherwise reliable transcription: that reading
+        # prints only when its other words are corroborated (the misread word is resolved
+        # by the caller to the canonical entity, never printed as read)
+        bad = [w for w in _distinct_words(value) if w in set(rel.get("uncertain_words") or ())]
+        return (not bad), bad
     return corroborated(value, word_pool(repo, fields, exclude=doc))
 
 
@@ -588,9 +678,19 @@ def unverified_amount(repo: Dict[str, Any], fields: Dict[str, Any], prov: Dict[s
         return None
     if any(k == "digital" for k in kinds.values()):
         return None
+    from backend.rag.evidence_normalize import money_relation, EQUAL, COMPATIBLE
+    _mv = str(value) if re.search(r"(?:Rs|INR|₹|lakh|lac|crore)", str(value), re.I) else "Rs. %s" % value
     for k, v in (fields or {}).items():
-        if str((prov.get(k) or {}).get("source") or "") in ("website_api", "api", "manual") \
-                and amount in _figures(v):
+        if str((prov.get(k) or {}).get("source") or "") not in ("website_api", "api", "manual"):
+            continue
+        if amount in _figures(v):
+            return None
+        # the same amount stated another way ('about 12 lakh' / 'Rs. 12,00,000'): an approximate
+        # reading compatible with the case record's figure is stated by another source
+        _v = str(v or "").strip()
+        if re.fullmatch(r"[\d,]+(?:\.\d+)?", _v):
+            _v = "Rs. " + _v
+        if _v and money_relation(_mv, _v) in (EQUAL, COMPATIBLE):
             return None
     page_kinds_of = (repo or {}).get("_page_kinds") or {}
     for d, page, text in claim_passages(repo):

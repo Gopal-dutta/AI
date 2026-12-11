@@ -1,4 +1,12 @@
 """Strict runtime contract, entirely fake transports and temporary accounting."""
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import json
 import os
 from pathlib import Path

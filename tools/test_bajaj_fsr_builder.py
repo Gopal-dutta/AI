@@ -6,11 +6,19 @@ hand-over (fire_fsr.builder_fields) composes for a synthetic case.
   workspace the template's tabs, the fixed rows (no rename / remove / add), the tables as plain cells
             (never JSON), an edited remark kept with its row, the manual tables editable
   payload   the generated request: Fire / FSR / Bajaj General, every bfsr_ field, zero AI; the discharge
-            voucher 'No' unless the surveyor includes it
-  release   a policy of another insurer warned on screen; the Download tab says a draft is unsigned;
+            voucher 'Yes' unless the surveyor leaves it out; the Cause of Loss the template's sentence
+  release   a policy of another insurer warned on screen; the Download tab says the stamp prints on every issue;
             FINAL held back while the last preview lists open entries, offered when it lists none
 """
 from __future__ import annotations
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 
 import copy
 import json
@@ -38,6 +46,7 @@ import backend.env_loader as _EL                         # noqa: E402
 _EL.load_project_env = lambda *a, **k: None
 from backend.rag import fire_fsr as F                    # noqa: E402
 import _bajaj_fsr_fixture as BF                          # noqa: E402  (synthetic values only; no pipeline run)
+from views.report.schema import FIRE_FSR_SECTIONS        # noqa: E402  (the Builder's own row map)
 
 SID = "syn_bfsr_builder"
 RAW = dict(BF.API, ref_no="SYN/FIRE/BJ/0007",
@@ -244,9 +253,21 @@ check("the Engineering FSR's standard wording is never seeded into a Fire FSR",
 check("no network, no paid endpoint beyond the zero-AI render job",
       not [c for c in CALLS if c["method"] == "POST" and c["path"].endswith(("/refresh", "/narrative", "/query"))])
 radios = {r.key: r.value for r in at.radio if r.key}
-check("the discharge voucher choice starts at 'No' (an unsigned blank form, left out unless included) and the "
-      "request says so", any(k.startswith("_bv_bfsr_voucher_include") and v == "No" for k, v in radios.items())
-      and mf.get("bfsr_voucher_include") == "No", (radios, mf.get("bfsr_voucher_include")))
+check("the discharge voucher choice starts at 'Yes' (the template's last page, printed unless the surveyor "
+      "leaves it out) and the request says so",
+      any(k.startswith("_bv_bfsr_voucher_print") and v == "Yes" for k, v in radios.items())
+      and mf.get("bfsr_voucher_print") == "Yes", (radios, mf.get("bfsr_voucher_print")))
+check("the coverage and consent records start at the choice that asserts nothing ('Not confirmed', 'Not "
+      "recorded'), and the request carries them; the dead-stock percentage is its own manual field",
+      any(k.startswith("_bv_bfsr_coverage_confirmed") and v == "Not confirmed" for k, v in radios.items())
+      and any(k.startswith("_bv_bfsr_insured_consent") and v == "Not recorded" for k, v in radios.items())
+      and mf.get("bfsr_coverage_confirmed") == "Not confirmed" and mf.get("bfsr_insured_consent") == "Not recorded"
+      and "bfsr_dead_stock_pct" in [k for k, _ in FIRE_FSR_SECTIONS["FSR 5. LIABILITY & ADEQUACY"]],
+      {k: v for k, v in radios.items()})
+check("the Cause of Loss row is the template's standard sentence (bfsr_cause), never a model narrative key",
+      mf.get("bfsr_cause") == F.CAUSE_TEXT and "fire_pp_cause" not in [k for k, _ in
+                                                                        FIRE_FSR_SECTIONS["FSR 4. SURVEY PARTICULARS"]],
+      mf.get("bfsr_cause"))
 
 print("\nrelease")
 CHK = dict(F.insurer_check(RAW, PROV), template_insurer=F.INSURER)       # the synthetic case: another insurer
@@ -271,8 +292,9 @@ at = ws_app(rb_fsr_insurer=dict(CHK, status="consistent", readings=[{"name": F.I
 check("the template's own insurer: no insurer warning",
       not at.exception and not any(BF.INSURER in str(w.value) for w in at.warning), err(at))
 caps = " ".join(str(c.value) for c in at.caption)
-check("the Download tab says a draft is unsigned and the seal comes only with a complete FINAL issue",
-      "WITHOUT the AKG seal and signature" in caps and "FINAL" in caps, caps[-400:])
+check("the Download tab says the AKG stamp prints on every issue, a draft stays a draft, and what FINAL needs",
+      "AKG stamp prints beside the signatory lines on every issue" in caps and "a draft stays a draft" in caps
+      and "FINAL issue needs" in caps, caps[-400:])
 at = ws_app(rb_finalize=True, rb_preview={"fire_fsr": {"values": {"insurance_company": F.INSURER},
                                                         "release_blockers": BLOCKERS}})
 gen_btns = [b for b in at.button if b.key in ("gen_pdf_Bajaj General", "gen_docx_Bajaj General")]
@@ -291,6 +313,45 @@ gen_btns = [b for b in at.button if b.key in ("gen_pdf_Bajaj General", "gen_docx
 check("FINAL ticked with no preview yet: told to build one (the server refuses an incomplete FINAL), not blocked",
       not at.exception and any("Build a preview" in str(i.value) for i in at.info)
       and not any(b.disabled for b in gen_btns), err(at))
+
+print("\nnarrative failure notice")
+
+
+def failed_app(failure):
+    """The opened workspace after a narrative attempt that did not finish (the read says so)."""
+    STATE["prefetch"].update(narrative_status="missing", narrative_reason="GENERATION_FAILED",
+                             narrative_failure=failure)
+    try:
+        return app(rb_step=3, rb_department="Fire", rb_report_type="FSR", rb_sub_type="Bajaj General",
+                   rb_prefetch_status="ready", rb_overrides_loaded=True, rb_fields=copy.deepcopy(HANDED),
+                   rb_evidence=STATE["prefetch"]["evidence"],
+                   rb_narrative={"status": "missing", "reason": "GENERATION_FAILED", "failure": failure,
+                                 "keys": list(F.NARRATIVE_KEYS), "handed": {}, "superseded": []}).run()
+    finally:
+        STATE["prefetch"].update(narrative_status="ready", narrative_reason="", narrative_failure=None)
+
+
+# the shape the real 2026-11-03 run left: refused by THIS application's spending limit, the
+# later jobs not sent at all
+REFUSED = {"sections": ["fire_nature_extent", "fsr_nature_of_business"], "at": "2026-11-03T12:01:09",
+           "reasons": {"fire_nature_extent": "SPENDING_LIMIT", "fsr_nature_of_business": "SPENDING_LIMIT:NOT_SENT",
+                       "fsr_water_level": "SPENDING_LIMIT:NOT_SENT"}, "causes_recorded": True}
+n0 = len(CALLS)
+at = failed_app(REFUSED)
+warn = " ".join(str(w.value) for w in at.warning)
+check("a narrative the spending limit refused: the notice names the sections, the cause and the fix",
+      not at.exception and "Nature & Extent of Damage" in warn and "Nature of Business" in warn
+      and "spending limit" in warn and "CLAUDE_BUDGET_USD" in warn and "billed" in warn
+      and "returned no answer" not in warn, (err(at), warn[:600]))
+check("... opening it never retries the failed narrative on its own (no POST .../narrative)",
+      not [c for c in CALLS[n0:] if c["method"] == "POST" and c["path"].endswith("/narrative")],
+      [c["path"] for c in CALLS[n0:] if c["method"] == "POST"])
+at = failed_app({"sections": ["fire_nature_extent"], "at": "2026-11-03T12:01:09",
+                 "reasons": {"fire_nature_extent": "EMPTY_RESPONSE"}})
+warn = " ".join(str(w.value) for w in at.warning)
+check("a record written before causes were kept is never presented as an empty answer from the provider",
+      not at.exception and "not recorded" in warn and "no text" not in warn and "billed" in warn,
+      (err(at), warn[:600]))
 
 print("\n%d checks, %d failed" % (CHECKS[0], len(FAILS)))
 for f in FAILS:

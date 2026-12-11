@@ -921,7 +921,7 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
     # path makes the pipeline treat it as a second, new document).
     _seen: set = set()
     _paths = []
-    for _pat in ("*.pdf", "*.docx", "*.xlsx", "*.txt", "*.png", "*.jpg", "*.jpeg",
+    for _pat in ("*.pdf", "*.docx", "*.xlsx", "*.csv", "*.txt", "*.png", "*.jpg", "*.jpeg",
                  "*.webp", "*.bmp", "*.tif", "*.tiff"):
         for _p in _glob.glob(os.path.join(session_dir, _pat)):
             _rp = os.path.realpath(_p)
@@ -1014,7 +1014,7 @@ def _get_all_pages(session_id: str, selected_docs: Optional[List[str]] = None) -
             # engine.extract_image_text). No second implementation.
             try:
                 from backend.rag.ingestion import _extract_text_from_file
-                _kind = "digital" if _ext in (".docx", ".xlsx", ".txt") else "ocr"
+                _kind = "digital" if _ext in (".docx", ".xlsx", ".csv", ".txt") else "ocr"
                 for _i, _d in enumerate(_extract_text_from_file(p) or [], 1):
                     for _flag in (_d.metadata or {}).get('source_quality_flags') or []:
                         _cov.append('%s: %s - source values require confirmation' % (_flag, fn))
@@ -5015,19 +5015,22 @@ def reextract_plan(session_id: str, department: str) -> Dict[str, Any]:
     earlier evidence), and an ESTIMATE of that extraction + narrative cost."""
     import math
     from backend.rag.ingestion import IngestionPipeline, active_documents, inventory_of, inventory_changes
-    from backend.rag.doc_repo import load_repo
+    from backend.rag.doc_repo import load_repo, fire_policy_read_incomplete
     pf = IngestionPipeline(session_id).get_report_prefetch(department) or {}
     docs = (load_repo(session_id) or {}).get("documents") or {}
     active = active_documents(session_id)
     changes = inventory_changes(pf.get("evidence_inventory") if isinstance(pf.get("evidence_inventory"), dict)
                                 else None, inventory_of(active))
     changed = set(changes.get("added") or []) | set(changes.get("replaced") or [])
+    from backend.policy_engine import engine_version as _pe_version
+    _policy_reread = str(department or "").strip().lower() == "fire" and _pe_version() != "v2"
     to_read, reused, retry = [], [], []
     for d in active:
         rec = docs.get(d["name"]) or {}
         same = (rec.get("file_sha256") == d["sha256"]) if rec.get("file_sha256") else (
             bool(rec) and d["name"] not in changed)
-        if rec.get("fields") and same:
+        # a Fire policy whose one read left windows unread is read again whole (doc_repo, v1)
+        if rec.get("fields") and same and not (_policy_reread and fire_policy_read_incomplete(rec)):
             reused.append(d["name"])
             if rec.get("incomplete_windows") and not rec.get("policy_read"):
                 retry.append(d["name"])
@@ -7000,6 +7003,10 @@ JSON:"""
                 _ptc = _ppm.type_conflict_note(fields, prov, _pp, api_display=_fire)
                 if _ptc:
                     _fc.append(_ptc)
+                _fc = [n for n in _fc if not n.startswith("FACT_CONFLICT: total sum insured")]
+                _tsc = _ppm.total_si_conflict_note(_pp)
+                if _tsc:
+                    _fc.append(_tsc)
                 if _fc:
                     fields["_fact_conflicts"] = "; ".join(_fc)
                     prov["_fact_conflicts"] = {"source": "repo:multi"}
@@ -7033,14 +7040,17 @@ JSON:"""
             # reached looked exactly like a field the document does not
             # carry. Surveyor-visible only; never printed in the report.
             try:
+                from backend.llm.router import FAILURE_TEXT as _FT
                 for _fn, _d in (repo.get('documents') or {}).items():
                     _iw = _d.get('incomplete_windows') or []
                     if _iw:
+                        _why = _FT.get(str(_d.get('incomplete_reason') or ''), '')
                         _cov.append(
                             'EXTRACTION_INCOMPLETE: %s pages %s were not '
-                            'fully extracted - values printed there may be '
+                            'fully extracted%s - values printed there may be '
                             'missing from this report'
-                            % (_fn, ', '.join(map(str, _iw))))
+                            % (_fn, ', '.join(dict.fromkeys(map(str, _iw))),
+                               ' (%s)' % _why if _why else ''))
                     # R-2: the relevance re-judge answer was incomplete, so
                     # these rows kept the verdict they already carried.
                     _ri = _d.get('relevance_incomplete') or []

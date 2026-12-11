@@ -19,6 +19,14 @@ every provider entry point poisoned.
 """
 from __future__ import annotations
 
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
+
 import copy
 import json
 import re
@@ -252,11 +260,18 @@ wt = " ".join(ptexts)
 ok(" " not in wt, "no NBSP inside printed text")
 ann_d = re.findall(r"Annexure[^\d)]{0,3}(\d+)", dt)
 ann_p = re.findall(r"Annexure[^\d)]{0,3}(\d+)", pt)
-ok(ann_d and ann_d == ann_p, "47 DOCX and PDF number the citations identically: %s / %s" % (ann_d, ann_p))
-ok(ann_d[:1] == ["1"], "40 the first cited source is Annexure 1")
-ok(sorted(set(map(int, ann_d))) == list(range(1, len(set(ann_d)) + 1)), "43 numbering contiguous")
-ok(ann_d.count("1") >= 2, "42 the same source keeps the same number (JIR cited twice)")
-ok("2" in ann_d, "41 the second source is Annexure 2")
+# the Fire ILA narrative contract (2026-11-20): normal narrative sections carry no annexure
+# citation; whatever citation remains (Policy Purview) is numbered identically in both files
+ok(ann_d == ann_p, "47 DOCX and PDF number the citations identically: %s / %s" % (ann_d, ann_p))
+# the numbering rule itself, on the renderers' own numberer (reading order, same source same number)
+_nb = R._AnnexNumberer(R._annex_known_files(rep))
+_seq = _nb.rewrite("A (Annexure: " + FX.FIRE_JIR_FILE + ") B (Annexure: " + FX.FIRE_MAIL_FILE
+                   + ") C (Annexure: " + FX.FIRE_JIR_FILE + ")")
+_nums = re.findall(r"Annexure[^\d)]{0,3}(\d+)", _seq)
+ok(_nums[:1] == ["1"], "40 the first cited source is Annexure 1: %s" % _nums)
+ok(sorted(set(map(int, _nums))) == list(range(1, len(set(_nums)) + 1)), "43 numbering contiguous")
+ok(_nums.count("1") >= 2, "42 the same source keeps the same number (JIR cited twice)")
+ok("2" in _nums, "41 the second source is Annexure 2")
 for t in (dt, pt):
     ok("Annexure:" not in t and not re.search(r"Annexure\s*[:\-–]", t), "44 no 'Annexure:' form")
     ok("Annexure: Policy Copy" not in t and "(Annexure Policy" not in t, "45 no document-type name")

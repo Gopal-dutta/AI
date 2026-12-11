@@ -15,6 +15,14 @@ counted across the corpus and written to audit/final_blocker_acceptance.json.
 Offline: the socket layer and every provider entry point are poisoned; storage is a
 temporary tree; no real case is read. venv\\Scripts\\python.exe tools\\test_final_blocker_e2e.py
 """
+
+if __name__ == '__main__':
+    if __package__:
+        from ._test_workspace import contain_legacy_test
+    else:
+        from _test_workspace import contain_legacy_test
+    contain_legacy_test(__file__, __name__)
+
 import copy
 import json
 import os
@@ -459,11 +467,11 @@ for number, (name, dept, subtype, item, account) in enumerate(CASES, 1):
             for kind, text in (('docx', dt), ('pdf', pt)):
                 t = flat(text)
                 q = t.find('Quote ')
-                # the AKG layout (2026-10-15): the specific incompleteness prints before Quote;
-                # the generic draft label does not (the draft state stays in the record + gate)
-                ck(q > 0 and 'I saw the [cropped]' in t[q:] and 0 <= t.find('Incomplete') < q
+                # the narrative contract (2026-11-20): no completeness / review status prints; the
+                # gap stays marked IN the quotation, the status in the record + release gate
+                ck(q > 0 and 'I saw the [cropped]' in t[q:] and t.find('Incomplete') < 0
                    and t.find('requires source verification') < 0,
-                   (name, kind, 'the incomplete statement prints with its incompleteness, nothing invented'),
+                   (name, kind, 'the incomplete statement prints with its gap marked in place, no status notice, nothing invented'),
                    'FABRICATED_STATEMENT_COUNT')
             ck({'STATEMENT_INCOMPLETE', 'STATEMENT_REVIEW_REQUIRED'}
                <= {b['code'] for b in (report.get('release') or {}).get('statement_blockers') or []},
